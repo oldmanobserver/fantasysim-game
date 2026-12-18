@@ -1,0 +1,473 @@
+ART DIRECTION / VISUAL DEVELOPMENT 01
+
+
+
+
+Fantasy Observer
+A Fantasy City Builder
+
+
+
+
+THE VISUAL PROMISE
+
+
+A player should recognize the same cottage while planning a road, riding home
+at dusk or tracing the history of its first family. Use big shapes to guide the eye
+and small signs of life to reward a closer look.
+
+
+OldManObserver / Tiki Tropical LLC / Powered by Observer Engine
+
+V0.1 / DECEMBER 18, 2026 GDD REVIEW 46 / PHASE G
+FANTASY OBSERVER / ART DIRECTION                                         STYLE GUIDE / REVIEW 46
+
+
+
+
+How the world should read
+01     Start with the route
+       At map scale, preserve rivers, roads and district masses. At town scale add working landmarks,
+       entrances and queues. At walking height reveal grain, stitching and tool marks. If a small accent
+       competes with an essential path, simplify it.
+
+
+
+02     Build a family of shapes
+       Alderford uses steep gables and pale arches. Copperdeep uses terraces, chamfered piers and broad
+       stairs. Canopy homes use leaf curves and open air. A mixed district can borrow trim or structure while
+       keeping the purpose of each building legible.
+
+
+
+03     Paint the material
+       Group light, middle and dark values. Place broad warm highlights on worn edges and cool color in
+       recesses. Paint local contact shade under eaves. Leave the sun direction to the renderer so a wall still
+       works after rotation.
+
+
+
+04     Use color with restraint
+       Each plate offers five proposed sRGB starting colors. Apply the first few to large surfaces and reserve
+       vivid accents for a focal point. Check the scene in grayscale. A route or active gate must remain
+       identifiable without hue.
+
+
+
+05     Give motion a cause
+       A mill turns when it has power. Wind nudges foliage in groups. Loading gear moves when a shipment
+       is handled. At a distance keep only the broad motion. At street level preserve hoof contact, wheel
+       alignment and the timing of a handoff.
+
+
+
+06     Read the plates as a collection
+       Pages 3–12 follow the ten approved concepts in order. Each is an independent image. Perspective,
+       building placement and details vary. Use a single spatial layout for the actual game. The images are
+       references, not captures from the Rust and wgpu engine.
+
+
+
+
+DESIGN STUDY / DEC 2026 / V0.1                                                                             02 / 13
+FANTASY OBSERVER / ART DIRECTION                                        01 / CAPITAL • G11 + C
+
+
+
+
+Alderford from above
+
+
+
+
+#C45634                 #EED4A3               #244799               #238980                      #5E7530
+
+
+The eye should travel from the pale bridge, through the market fountain, up the road to the
+blue castle. A player returning after a week away should know where to resume building.
+
+
+
+Town houses                                               Civic orientation
+Repeat cream plaster and heavy beam ends. Vary roof       Use banners at decisions along the route. Keep
+pitch, dormer position and frontage. Group several        enough unbroken paving around the fountain for the
+red roofs into one district mass. Save cobalt peaks for   next exit to read clearly. Preserve open gardens
+the seat of government.                                   behind the dense frontage.
+
+
+
+
+  VISUAL CHECK
+
+  Zoom out until people disappear. Can a viewer still locate the gate, market and seat of power?
+
+
+
+
+DESIGN STUDY / DEC 2026 / V0.1                                                                             03 / 13
+FANTASY OBSERVER / ART DIRECTION                                       02 / PRIMARY TARGET • G10
+
+
+
+
+The windmill village
+
+
+
+
+#D99236                 #F3CB68               #75903A              #90432A                 #67A0BD
+
+
+At the fork in the road, a farmer can see the mill, the fields it serves and the crossing to the
+next settlement. This is the first scene to judge as a whole.
+
+
+
+Rural rhythm                                             A recognizable home
+Let wheat read as one golden shape against green         Choose the red cottage beside the garden. Its
+pasture. Use fence turns to describe field boundaries.   projecting porch, asymmetrical roof and chimney
+Cluster pink blossoms in the orchard and keep the        identify it at different heights. Give neighboring
+central lane clear.                                      houses different profiles within the same family.
+
+
+
+
+  VISUAL CHECK
+
+  Approach the cottage from the bridge at midday and dusk. Its door must stay visible and reachable.
+
+
+
+
+DESIGN STUDY / DEC 2026 / V0.1                                                                           04 / 13
+FANTASY OBSERVER / ART DIRECTION                                          03 / DWARVEN FOUNDRY • X04 + B
+
+
+
+
+Copperdeep
+
+
+
+
+#303856                 #685968                #BD683F                #FFAB33                 #4AD3D9
+
+
+Heat and heavy freight explain the shape of the city. The great lift on the left and the
+furnace on the right give each terrace a clear purpose.
+
+
+
+Weight and structure                                       Underground light
+Use chamfered stone piers, thick lintels, inset metal      Use orange for working furnaces, amber for
+bands and repeated bays. Put the largest masses            habitation and cool turquoise for mineral seams.
+beneath heavy work. Mark the lip of stairs with a          Leave quiet blue stone between lights. Smoke should
+narrow, lighter tread.                                     rise into space above the occupied route.
+
+
+
+
+  VISUAL CHECK
+
+  Dim the foundry. Can the player still distinguish a safe stair from the edge of an open shaft?
+
+
+
+
+DESIGN STUDY / DEC 2026 / V0.1                                                                             05 / 13
+FANTASY OBSERVER / ART DIRECTION                                        04 / ELVEN SETTLEMENT • X04 + B
+
+
+
+
+The living canopy
+
+
+
+
+#356B56                 #86A445                #E8D6A4              #CE9E43                 #9C72BC
+
+
+The trunks hold the composition together. The eye follows the curves of the paths between
+them. Enough open air beneath each crossing makes the difference in height tangible.
+
+
+
+Load and growth                                           Connections
+Wrap galleries around substantial forks. Shape roofs      Give walking decks pale surfaces and continuous rails.
+like a pair of swept leaves. Repeat fine gold edging on   Frame the basket lift against open space. Hang
+civic buildings and use restrained timber edging on       wisteria below the rail line where it cannot obscure a
+residences.                                               landing.
+
+
+
+
+  VISUAL CHECK
+
+  From a cutaway, trace a pedestrian route and a freight transfer without mistaking a branch for a bridge.
+
+
+
+
+DESIGN STUDY / DEC 2026 / V0.1                                                                               06 / 13
+FANTASY OBSERVER / ART DIRECTION                                         05 / PEOPLE AND COMMERCE • G08 + C
+
+
+
+
+Market day
+
+
+
+
+#A93A30                 #E1B557               #527041                 #663E29                #EED5B8
+
+
+The apple changing hands is the focal point. The open lane behind it must still carry porters,
+local residents and a cart. Build character through gesture and silhouette.
+
+
+
+Body language                                              Trading details
+Give the vendor a forward reach, the dwarf a stable        Use awnings as the long-distance sign for a market. At
+low stance and the traveler a long relaxed line. Keep      close range group goods in baskets and bundles. As
+hands readable against contrasting cloth. Vary builds      stock sells, reduce the display. Leave customer
+and professions within each community.                     approach space beside loaded carts.
+
+
+
+
+  VISUAL CHECK
+
+  At ordinary play distance, identify the seller, customer and passing porter with faces and labels hidden.
+
+
+
+
+DESIGN STUDY / DEC 2026 / V0.1                                                                                07 / 13
+FANTASY OBSERVER / ART DIRECTION                                       06 / PORT AND CUSTOMS • C + E
+
+
+
+
+The harbor approach
+
+
+
+
+#077E90                 #53C6C5             #C56237                #F4DBAC                 #75452B
+
+
+Watch the cargo move from the ship to a crane, then follow it inland through the customs
+gate. This route should be visible even with the trade overlay closed.
+
+
+
+Maritime construction                                    Water and motion
+Vary curved warehouse gables over matching loading       Use broad bands of deeper blue along channels and
+doors. Repeat bollards and heavy posts along the         broken pale accents near stones. Reserve wake lines
+quay. Preserve recognizable hull markings when a         for moving craft. A docked ship should sit quietly
+merchant changes sails.                                  beside its moorings.
+
+
+
+
+  VISUAL CHECK
+
+  From the harbor mouth, distinguish a free berth, an occupied berth and the navigable approach.
+
+
+
+
+DESIGN STUDY / DEC 2026 / V0.1                                                                         08 / 13
+FANTASY OBSERVER / ART DIRECTION                                        07 / MOUNTAIN FORTRESS • D
+
+
+
+
+Greywatch
+
+
+
+
+#53618B                 #CDB19A              #805038                #D49737                 #384C3A
+
+
+The wall follows the ridge. A winding road links the quarry, drawbridge and courtyard. Each
+section of the silhouette should correspond to something the player built.
+
+
+
+Castle kit                                                Material memory
+Use square keeps, round flanking towers, repeating        Carry the pale local stone from the quarry into the
+wall bays and a gatehouse with a visible lifting          wall. Let later repairs show different tooling. Use a
+mechanism. Strong horizontal stone bands make             single golden tree as a courtyard landmark and spare
+changes of elevation easier to read.                      accents on gate banners.
+
+
+
+
+  VISUAL CHECK
+
+  Remove a wall bay in the planning preview. Its neighbors should retain clean ends and visible support.
+
+
+
+
+DESIGN STUDY / DEC 2026 / V0.1                                                                             09 / 13
+FANTASY OBSERVER / ART DIRECTION                                        08 / LANTERN STREET • G09 + C
+
+
+
+
+Alderford after dark
+
+
+
+
+#25345F                 #605185                #F5AB3B              #62DFED                  #A9473F
+
+
+The same square now belongs to musicians and diners. Keep the fountain and banner
+positions stable in the actual game as the street changes use.
+
+
+
+Light hierarchy                                           An evening shift
+Amber windows sit below stronger pools of lantern         As merchants dismantle stalls, open the central space
+light. Cyan crystals identify magical infrastructure.     to performers. Let tables occupy permitted edges.
+Keep their glow local. A distant pale castle remains      Retain dark roof masses and short, broken reflections
+just bright enough for orientation.                       beneath the bridge.
+
+
+
+
+  VISUAL CHECK
+
+  Disable magical lights. The remaining route must be legible, and a power loss must differ from dawn.
+
+
+
+
+DESIGN STUDY / DEC 2026 / V0.1                                                                           10 / 13
+FANTASY OBSERVER / ART DIRECTION                                      09 / MOUNTED EXPLORATION • G10 + B
+
+
+
+
+Through the gate
+
+
+
+
+#8C472B                 #C8B69F               #204797              #E5AC39               #6993BD
+
+
+The ears and mane establish the rider’s height. A guard, passing cart and busy gate show
+what the city feels like to cross. The street ahead remains the main subject.
+
+
+
+Scale and surfaces                                      Camera comfort
+Keep parapets below the mounted sight line. Spend       Offer reduced bob and a stable horizon. Pull
+texture detail on timber joints, door handles, paving   foreground leaves out of view before hiding a
+edges and worn thresholds. Paint broad wear where       landmark. Make a return to the overhead camera
+feet and wheels actually pass.                          immediate and preserve the selected subject.
+
+
+
+
+  VISUAL CHECK
+
+  Ride toward the nearest arch. The horse clears it, the road continues and no doorway moves during the
+  approach.
+
+
+
+DESIGN STUDY / DEC 2026 / V0.1                                                                            11 / 13
+FANTASY OBSERVER / ART DIRECTION                                         10 / PLANNING INTERFACE • G10 + A
+
+
+
+
+Drawing the next street
+
+
+
+
+#202831                 #B69252                  #F5E8CC             #94E6A0                 #C3563C
+
+
+The road preview should win the first glance. The second glance finds cost and distance, and
+the third finds the action buttons. Keep most of the town visible.
+
+
+
+Panel treatment                                            Overlay treatment
+Use quiet slate panels, thin brass rules and light text.   Give valid roads a double edge and endpoint handles.
+Reserve ornate edging for major headings. Show the         Draw future parcels with dashed lines. Use hatching, a
+selected paving with a bright outline and a check as       barrier icon and a written reason for blocked spans.
+well as its material sample.                               Keep cost away from the cursor.
+
+
+
+
+  VISUAL CHECK
+
+  Try the same alignment over grass, cobble, water and shadow in monochrome. Confirm and cancel must
+  remain distinct.
+
+
+
+DESIGN STUDY / DEC 2026 / V0.1                                                                               12 / 13
+FANTASY OBSERVER / ART DIRECTION                                        STYLE GUIDE / REVIEW 46
+
+
+
+
+Village review sheet
+01     Capture the same journey
+       Use concept 02 as the main reference. Fix a village seed, camera stops, time, weather and graphics
+       profile. Save the kit revision and machine profile with the captures. Compare 01 for distance, 08 for
+       night, 09 for approach and 10 for the overlay.
+
+
+
+02     01 / Hilltop
+       Show 10 to 20 cottages, windmill, river, bridge, roads, crops, fences and grazing animals. Ask a viewer
+       to point out the mill, crossing and marked garden cottage. If any are lost, adjust massing and contrast
+       before adding more props.
+
+
+
+03     02 / Gate and garden
+       Cross the bridge and approach the marked door. Check height, clear path width, chimney placement
+       and shadow contact. Revisit after unloading the region. A moved entrance, altered roof choice or
+       inaccessible path blocks approval.
+
+
+
+04     03 / Dusk and overlays
+       Repeat the approach at dusk. Preview a curved road over grass and stone. Check the scene with
+       reduced effects, larger text and no color cues. Capture a still and a short moving sequence to reveal
+       flicker, sudden changes and repeated animations.
+
+
+
+05     04 / Variation and age
+       Compare a row of houses with identical materials. Check adjacent silhouettes, repeated windows and
+       prominent texture seams. Add one repaired roof. The change should be local and dated. Weather
+       alone must never silently remodel a building.
+
+
+
+06     Record a decision
+       Mark each check Pass, Revise or Blocked. Log the view, problem, proposed change and a repeat
+       capture. The art review informs G10. G11 measures cost at scale. G12 evaluates browser options
+       separately. No results are claimed in this edition.
+
+
+
+
+DESIGN STUDY / DEC 2026 / V0.1                                                                           13 / 13
+
