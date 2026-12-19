@@ -37,6 +37,13 @@ enum Action {
     Load,
     Back,
     Reset,
+    Plan(Kind),
+    Inspect,
+    Issue(Order),
+    Track(u8),
+    Member(u8),
+    View(bool),
+    Ignore,
 }
 pub struct Game {
     pub active: bool,
@@ -47,6 +54,9 @@ pub struct Game {
     page: Page,
     return_to: Page,
     tool: Action,
+    lot: Option<u8>,
+    family: Option<u8>,
+    member: u8,
     anchor: Option<u8>,
     hover: Option<u8>,
     cursor: (f32, f32),
@@ -89,6 +99,9 @@ impl Game {
             page: Page::Review,
             return_to: Page::Review,
             tool: Action::Dirt,
+            lot: None,
+            family: None,
+            member: 0,
             anchor: None,
             hover: None,
             cursor: (0., 0.),
@@ -171,7 +184,14 @@ impl Game {
         self.redraw = true;
     }
     fn build(&mut self, id: u8) {
-        if self.tool == Action::Close {
+        if let Action::Plan(k) = self.tool {
+            self.lot = Some(id);
+            self.submit(Order::Zone(id, k))
+        } else if self.tool == Action::Inspect {
+            self.family = None;
+            self.lot = Some(id);
+            self.notice.clear()
+        } else if self.tool == Action::Close {
             self.submit(Order::Close(id))
         } else if let Some(a) = self.anchor.take() {
             self.submit(Order::Lay(
@@ -230,7 +250,39 @@ impl Game {
                     }
                 }
             }
-            Dirt | Stone | Close => {
+            Ignore => {}
+            Issue(o) => self.submit(o),
+            Track(i) => {
+                self.page = Page::Map;
+                self.family = Some(i);
+                self.member = 1;
+                self.act(View(false))
+            }
+            Member(j) => {
+                self.member = j;
+                self.act(View(self.camera.pitch < 0.3))
+            }
+            View(street) => {
+                if let Some(i) = self.family {
+                    let p = valley::resident_point(&self.town, (i * 3 + self.member) as usize);
+                    self.camera = Camera {
+                        target: p + V::Y * 0.7,
+                        radius: if street { 6.8 } else { 15. },
+                        pitch: if street { 0.14 } else { 0.96 },
+                        yaw: 0.,
+                    };
+                    self.tool = Inspect;
+                    self.anchor = None;
+                    self.lot = None;
+                    self.notice.clear();
+                }
+            }
+            Dirt | Stone | Close | Plan(_) | Inspect => {
+                self.family = None;
+                self.lot = None;
+                if self.camera.pitch < 0.3 {
+                    self.camera = home()
+                }
                 self.tool = a;
                 self.anchor = None;
                 self.notice.clear()
@@ -251,6 +303,9 @@ impl Game {
                 self.notice.clear()
             }
             Reset => {
+                self.family = None;
+                self.lot = None;
+                self.tool = Dirt;
                 self.camera = home();
                 self.anchor = None;
                 self.hover = None;
@@ -263,8 +318,10 @@ impl Game {
                 }
             }
             Load => match self.town.load(&saves()) {
+                Ok(t) if t.city.families.len() != 8 => self.notice = "Synthetic trial save".into(),
                 Ok(t) => {
                     self.town = t;
+                    self.act(Reset);
                     self.arrive();
                     self.paused = true;
                     self.anchor = None;
@@ -367,6 +424,11 @@ impl Game {
                         (Page::Families | Page::Ledger, Escape | Enter | KeyF | KeyL) => Back,
                         (Page::Map, Digit1) => Dirt,
                         (Page::Map, Digit2) => Stone,
+                        (Page::Map, Digit4) => Plan(Kind::Home),
+                        (Page::Map, Digit5) => Plan(Kind::Farm),
+                        (Page::Map, Digit6) => Plan(Kind::Market),
+                        (Page::Map, Digit7) => Plan(Kind::Pave),
+                        (Page::Map, KeyI) => Inspect,
                         (Page::Map, Digit3) => Close,
                         (Page::Map, KeyG) => Gate,
                         (Page::Map, KeyC) => Send,
@@ -400,7 +462,19 @@ impl Game {
                     self.dirty = true;
                     self.notice.clear()
                 }
+                let changed = !self.town.pending.is_empty();
+                let cart = self.town.city.shipment.is_some();
                 self.town.step();
+                if let Some(i) = self.family {
+                    self.camera.target =
+                        valley::resident_point(&self.town, (i * 3 + self.member) as usize)
+                            + V::Y * 0.7;
+                }
+                if changed || self.town.city.shipment.is_some() || cart {
+                    self.dirty = true;
+                    self.people.0.clear();
+                }
+
                 self.redraw = true;
                 if self.town.scout != self.last_scout {
                     self.last_scout = self.town.scout;
@@ -478,6 +552,44 @@ impl Game {
                 self.build(JUNCTION);
                 self.tick(1.)
             }
+            "works" => {
+                self.build(JUNCTION);
+                self.tick(1.);
+                for (id, k) in [(42, Kind::Home), (44, Kind::Farm), (47, Kind::Market)] {
+                    self.act(Action::Plan(k));
+                    self.build(id);
+                    self.tick(1.);
+                    self.act(Action::Issue(Order::Approve(id)));
+                    self.tick(1.);
+                    if k != Kind::Market {
+                        self.act(Action::Issue(Order::Approve(id)));
+                        self.tick(1.);
+                    }
+                }
+                self.camera.radius = 22.;
+                self.camera.target = valley::point(45);
+            }
+            "disruption" => {
+                self.submit(Order::Approve(47));
+                self.tick(3.);
+                self.submit(Order::Close(62));
+                self.tick(1.);
+                self.camera = home();
+            }
+            "market_day" => {
+                self.submit(Order::Close(62));
+                self.tick(8.);
+                self.camera.radius = 19.;
+                self.camera.pitch = 0.62;
+                self.camera.target = valley::point(45);
+            }
+            "household_view" => {
+                let f = self.town.city.sites[&42].family.unwrap();
+                self.act(Action::Track(f));
+                self.submit(Order::Favorite(f));
+                self.tick(1.);
+                self.act(Action::View(true));
+            }
             _ => {}
         }
         self.refresh()
@@ -513,5 +625,39 @@ mod tests {
         assert!(g.town.connected());
         g.capture("closed");
         assert!(!g.town.connected())
+    }
+
+    #[test]
+    fn camera_and_frame_schedule_independence() {
+        fn replay(rate: u32, offset: f32) -> Town {
+            let mut g = start();
+            g.arrive();
+            g.camera.target.x += offset;
+            for order in [
+                Order::Lay(CAMP, STORE, Surface::Dirt),
+                Order::Zone(42, Kind::Home),
+                Order::Approve(42),
+                Order::Approve(42),
+                Order::Zone(47, Kind::Market),
+                Order::Approve(47),
+                Order::Approve(47),
+            ] {
+                g.town.queue(order).unwrap();
+                for _ in 0..rate {
+                    g.tick(1. / rate as f32);
+                    std::hint::black_box(g.project(42));
+                }
+            }
+            g.tick(120.);
+            g.town
+        }
+        let expected = replay(16, 0.);
+        std::thread::scope(|scope| {
+            let jobs = [(32, -5.), (64, 3.), (128, 7.), (8, -9.)]
+                .map(|(rate, x)| scope.spawn(move || replay(rate, x)));
+            for job in jobs {
+                assert_eq!(job.join().unwrap(), expected);
+            }
+        });
     }
 }

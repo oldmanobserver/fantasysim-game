@@ -620,6 +620,10 @@ impl Gpu {
             "junction",
             "connected",
             "closed",
+            "works",
+            "disruption",
+            "market_day",
+            "household_view",
         ];
         for name in first_names {
             frames.push((name, self.pose(0), 8., 0.));
@@ -646,6 +650,14 @@ impl Gpu {
                 pose = first.camera;
                 if name == "connected" && !first.town.connected()
                     || name == "closed" && first.town.connected()
+                    || name == "disruption"
+                        && !first
+                            .town
+                            .city
+                            .shipment
+                            .as_ref()
+                            .is_some_and(|d| d.blocked && d.loaded)
+                    || name == "market_day" && first.town.city.loads != 1
                 {
                     return Err("map access regression".into());
                 }

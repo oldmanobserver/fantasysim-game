@@ -338,6 +338,7 @@ pub fn point(id: u8) -> V {
     V::new(x as f32, 0.55, z as f32)
 }
 pub fn roads(m: &mut Mesh, t: &Town, guide: &[u8], hover: Option<u8>) {
+    works(m, t);
     if !t.gate {
         block(m, V::new(0., 0.5, -9.34), 2.11, 1.55, 0.55, WOOD)
     }
@@ -419,12 +420,7 @@ pub fn people(m: &mut Mesh, t: &Town, progress: f32) {
             continue;
         }
         let a = std::f32::consts::TAU * (i % 9) as f32 / 9.;
-        let offset = if i < 6 {
-            V::new(-13.61, 0.53, i as f32 * 1.95 - 6.5)
-        } else {
-            V::new(if i < 15 { -18.6 } else { -14.35 }, 0.53, 7.88)
-                + V::new(a.cos(), 0., a.sin()) * 1.52
-        };
+        let offset = resident_point(t, i);
         let start = V::new(
             -24. - (i / 3) as f32 * 0.97,
             0.53,
@@ -474,5 +470,125 @@ pub fn people(m: &mut Mesh, t: &Town, progress: f32) {
             v[2] += p.z
         }
         flag(m, p, MINT)
+    }
+}
+pub fn resident_point(t: &Town, i: usize) -> V {
+    if i == 0 {
+        if let Some(id) = t.scout {
+            return point(id);
+        }
+    }
+    if let Some(id) = t.city.families[i / 3].home {
+        point(id) + V::new((i % 3) as f32 * 0.61 - 0.61, 0.03, 0.98)
+    } else {
+        camp_point(i)
+    }
+}
+fn camp_point(i: usize) -> V {
+    let a = std::f32::consts::TAU * (i % 9) as f32 / 9.;
+    if i < 6 {
+        V::new(-13.61, 0.53, i as f32 * 1.95 - 6.5)
+    } else {
+        V::new(if i < 15 { -18.6 } else { -14.35 }, 0.53, 7.88)
+            + V::new(a.cos(), 0., a.sin()) * 1.52
+    }
+}
+fn works(m: &mut Mesh, t: &Town) {
+    for (&id, s) in &t.city.sites {
+        let p = point(id) + V::Y * 0.045;
+        if s.phase < 2 {
+            rect(m, p, 1.85, 1.85, if s.phase == 0 { MINT } else { STONE });
+            for x in [-0.78, 0.78] {
+                for z in [-0.78, 0.78] {
+                    block(
+                        m,
+                        p + V::new(x, 0., z),
+                        0.12,
+                        0.45 + s.phase as f32,
+                        0.12,
+                        WOOD,
+                    )
+                }
+            }
+            if s.stone {
+                block(m, p, 0.68, 0.45, 0.53, STONE)
+            }
+            continue;
+        }
+        match s.kind {
+            Kind::Home => {
+                block(m, p, 1.55, 2.14, 1.21, CANVAS);
+                roof(m, p + V::Y * 2.14, 1.91, 1.52, 0.94, RED);
+                block(m, p + V::new(-0.51, 2.19, -0.24), 0.28, 0.81, 0.29, STONE);
+                for x in [-0.72, 0.72] {
+                    block(m, p + V::new(x, 0., 0.61), 0.11, 2.15, 0.1, WOOD)
+                }
+                block(m, p + V::new(0.29, 0., 0.61), 0.54, 1.22, 0.09, WOOD);
+                block(m, p + V::new(-0.33, 0.63, 0.61), 0.43, 0.56, 0.08, INK);
+                for x in [-0.42, -0.24] {
+                    block(
+                        m,
+                        p + V::new(x, 0.71, 0.66),
+                        0.125,
+                        0.39,
+                        0.04,
+                        [1., 0.58, 0.1],
+                    )
+                }
+            }
+            Kind::Farm => {
+                rect(m, p, 1.9, 1.9, WOOD);
+                for i in 0..6 {
+                    for j in 0..12 {
+                        let q = p + V::new(i as f32 * 0.31 - 0.78, 0., j as f32 * 0.14 - 0.78);
+                        block(m, q, 0.12, 0.48, 0.1, [0.37, 0.52, 0.07]);
+                        block(
+                            m,
+                            q + V::Y * 0.45,
+                            0.14,
+                            0.12 + 0.05 * ((i + j) % 3) as f32,
+                            0.11,
+                            [1., 0.66, 0.12],
+                        )
+                    }
+                }
+            }
+            Kind::Market => {
+                for x in [-0.79, 0.79] {
+                    for z in [-0.55, 0.55] {
+                        block(m, p + V::new(x, 0., z), 0.11, 1.7, 0.11, WOOD)
+                    }
+                }
+                for j in 0..7 {
+                    let q = p + V::X * (j as f32 - 3.) * 0.27;
+                    let color = if j % 2 == 0 { RED } else { CANVAS };
+                    block(m, q + V::Y * 1.73, 0.27, 0.12, 1.62, color);
+                    block(m, q + V::new(0., 1.53, 0.79), 0.27, 0.25, 0.09, color);
+                    block(
+                        m,
+                        q + V::new(0., 0.71, 0.41),
+                        0.19,
+                        0.18,
+                        0.19,
+                        if j < 4 { RED } else { MINT },
+                    )
+                }
+                block(m, p + V::Z * 0.4, 1.78, 0.72, 0.57, WOOD);
+            }
+            Kind::Pave => {}
+        }
+    }
+    if let Some(d) = &t.city.shipment {
+        let p = point(d.tile) + V::Y * 0.29;
+        block(m, p, 1.13, 0.45, 0.78, WOOD);
+        for s in [-1., 1.] {
+            block(m, p + V::Z * 0.45 * s, 0.46, 0.46, 0.1, INK)
+        }
+        if d.loaded {
+            block(m, p + V::Y * 0.43, 0.93, 0.27, 0.63, CANVAS)
+        }
+        if d.blocked {
+            flag(m, p, RED)
+        }
     }
 }

@@ -1,4 +1,7 @@
 // East Ford. One tick is 12 game minutes. All commands commit at tick boundaries.
+mod city;
+mod trial;
+pub use city::*;
 use observer_content::Founding;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -8,6 +11,7 @@ use std::{
     io::Write,
     path::{Path, PathBuf},
 };
+pub use trial::city_verify;
 pub const DAY: u64 = 120;
 pub const CAMP: u8 = 52;
 pub const STORE: u8 = 64;
@@ -72,6 +76,12 @@ pub enum Order {
     Close(u8),
     Gate,
     Dispatch,
+    Zone(u8, Kind),
+    Approve(u8),
+    Cancel(u8),
+    Sell(u8),
+    Favorite(u8),
+    Trial100,
 }
 impl Order {
     pub fn label(self) -> &'static str {
@@ -79,6 +89,12 @@ impl Order {
             Self::Lay(_, _, Surface::Dirt) => "Dirt road",
             Self::Lay(..) => "Cobblestone",
             Self::Close(_) => "Road restriction",
+            Self::Zone(_, k) => k.name(),
+            Self::Approve(_) => "Phase approved",
+            Self::Cancel(_) => "Cancelled works",
+            Self::Sell(_) => "Stone sold",
+            Self::Favorite(_) => "Family bookmark",
+            Self::Trial100 => "Population trial",
             Self::Gate => "Well gate",
             Self::Dispatch => "Scout dispatched",
         }
@@ -92,6 +108,7 @@ pub struct Commit {
 }
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct Town {
+    pub city: City,
     pub seed: u32,
     pub charter: Founding,
     pub tick: u64,
@@ -107,6 +124,7 @@ pub struct Town {
 impl Town {
     pub fn new(seed: u32, f: &Founding) -> Self {
         Self {
+            city: City::new(24),
             seed,
             charter: f.clone(),
             tick: 0,
@@ -179,6 +197,9 @@ impl Town {
         match o {
             Order::Lay(a, b, material) => {
                 for p in line(a, b)? {
+                    if self.city.sites.contains_key(&p) {
+                        return Err("Route crosses a reserved lot".into());
+                    }
                     self.roads
                         .entry(p)
                         .and_modify(|r| r.material = material)
@@ -203,6 +224,7 @@ impl Town {
                 self.scout = Some(CAMP);
                 self.inspected = false
             }
+            other => self.city_order(other)?,
         }
         Ok(())
     }
@@ -228,9 +250,7 @@ impl Town {
             self.apply(c.order).expect("validated order");
             self.history.push(c)
         }
-        if self.tick.is_multiple_of(DAY) {
-            self.food = self.food.saturating_sub(24)
-        }
+        self.city_tick();
         if let Some(id) = self.scout {
             if self.roads[&id].material == Surface::Dirt && self.tick % 2 == 1 {
                 return;

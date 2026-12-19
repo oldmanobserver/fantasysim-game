@@ -14,7 +14,7 @@ if ($env:OS -eq 'Windows_NT') {
     }
 }
 $portable = $Prebuilt -or !(Get-Command cargo -CommandType Application -ErrorAction SilentlyContinue)
-$bin = Join-Path $root 'target/first-playable-win64'
+$bin = Join-Path $root 'target/city-construction-win64'
 $items = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ItemsRoot)
 $fixture = Join-Path $items 'fixtures/observer/v1/terrain.json'
 $out = Join-Path $root ("target/reviews/" + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
@@ -50,7 +50,7 @@ try {
     $report.items=Get-TreeState $items
     $report.prebuilt = $portable
     if ($portable) {
-        Write-Host 'Bundled First Playable runtime checks only. Source compilation and unit tests skipped.'
+        Write-Host 'Bundled City Construction runtime checks only. Source compilation and unit tests skipped.'
         foreach ($step in 'format','build','lint','tests') {
             $report.checks+=@{name=$step;status='skipped'}
         }
@@ -67,6 +67,8 @@ try {
         Invoke-Check tests (@('test','--locked')+$scope)
         Invoke-Check replay @('run','--locked','-p','observer-runner','--',$fixture,$out)
     }
+    $report.city=Get-Content (Join-Path $out 'city.json') -Raw | ConvertFrom-Json
+    if ($report.city.residents -ne 100 -or !$report.city.recovered -or !$report.city.material_sale -or !$report.city.staff_recovered) {throw 'City recovery or works validation failed'}
     $report.founding=Get-Content (Join-Path $out 'founding.json') -Raw | ConvertFrom-Json
     if (!$report.founding.pending_applied_once -or !$report.founding.wall_blocked -or !$report.founding.closure_blocked -or $report.founding.scout_rounds -ne 1) {throw 'Founding or route check failed'}
     $report.storage=Get-Content (Join-Path $out 'storage.json') -Raw | ConvertFrom-Json
@@ -84,7 +86,7 @@ try {
         }
         $report.graphics=Get-Content (Join-Path $out 'graphics.json') -Raw | ConvertFrom-Json
         if (!(Test-Path (Join-Path $out 'preview.png')) -or $report.graphics.seed -ne $report.seed -or $report.graphics.synchronized_frame_ms.Count -ne 10) {throw 'Missing capture evidence'}
-        foreach ($name in 'overhead','street','morning','sunset','flow','boundary_before','boundary_after','away','return','detail','paint_0','paint_90','paint_180','paint_270','paint_far','paint_shift','variants','cottages','plots','porch','mounted','dusk','locked','rerolled','reloaded','meadow','gust','garden','distance','calm','calm_later','bridge','approach','farm','alignment','village','mill','span','lane','marked','walkers','night','planning','tunnel','canopy','stride','sails','evening','lamps','grass','unload','restored','districts','expedition','families','arrival','camp','junction','connected','closed') {
+        foreach ($name in 'overhead','street','morning','sunset','flow','boundary_before','boundary_after','away','return','detail','paint_0','paint_90','paint_180','paint_270','paint_far','paint_shift','variants','cottages','plots','porch','mounted','dusk','locked','rerolled','reloaded','meadow','gust','garden','distance','calm','calm_later','bridge','approach','farm','alignment','village','mill','span','lane','marked','walkers','night','planning','tunnel','canopy','stride','sails','evening','lamps','grass','unload','restored','districts','expedition','families','arrival','camp','junction','connected','closed','works','disruption','market_day','household_view') {
             if (!(Test-Path (Join-Path $out "$name.png"))) {throw "Missing $name capture"}
         }
         $report.density=Get-Content (Join-Path $out 'density.json') -Raw | ConvertFrom-Json

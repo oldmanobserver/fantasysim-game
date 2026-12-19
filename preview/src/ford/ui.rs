@@ -192,7 +192,16 @@ pub fn draw(g: &mut Game) -> Vec<[f32; 6]> {
                 for (i, family) in f.families.iter().enumerate() {
                     let y = 185. + i as f32 * 45.;
                     c.rect([300., y - 6., 672., 1.], PANEL);
-                    c.text(300., y + 5., 2, family, WHITE);
+                    if g.return_to == Page::Map {
+                        c.button(
+                            [296., y, 155., 32.],
+                            family,
+                            Track(i as u8),
+                            t.city.families[i].favorite,
+                        )
+                    } else {
+                        c.text(300., y + 5., 2, family, WHITE);
+                    }
                     c.text(
                         857.,
                         y + 7.,
@@ -224,11 +233,14 @@ pub fn draw(g: &mut Game) -> Vec<[f32; 6]> {
                     1,
                     &format!(
                         "Food   {} person-days      Treasury   {}      Held   {}",
-                        t.food, f.crowns, f.hold
+                        t.food,
+                        f.crowns + t.city.income - t.city.spent,
+                        f.hold + t.city.held()
                     ),
                     WHITE,
                 );
-                c.text(300., 244., 0, "MOST RECENT ORDERS", GOLD);
+                c.text(300.,226.,0,&format!("Works held {}    /    Paid {}    /    Sales {}    /    Timber left {}    /    Stone {}",t.city.held(),t.city.spent,t.city.income,24-t.city.timber_used,t.city.stone),SOFT);
+                c.text(300., 251., 0, "MOST RECENT ORDERS", GOLD);
                 if t.history.is_empty() && t.pending.is_empty() {
                     c.text(
                         300.,
@@ -272,7 +284,7 @@ pub fn draw(g: &mut Game) -> Vec<[f32; 6]> {
                 ),
                 ("FOUNDERS", "24   /   8 families".into()),
                 ("FOOD", format!("{} days", t.food / 24)),
-                ("AVAILABLE", format!("{} crowns", f.crowns - f.hold)),
+                ("AVAILABLE", format!("{} crowns", t.available())),
             ]
             .into_iter()
             .enumerate()
@@ -334,6 +346,7 @@ pub fn draw(g: &mut Game) -> Vec<[f32; 6]> {
                     },
                 );
             }
+            city_panel(&mut c, g);
             c.panel([0., 609., 1280., 111.], BG);
             let mut x = 17.;
             for (action, label, w) in [
@@ -368,6 +381,14 @@ pub fn draw(g: &mut Game) -> Vec<[f32; 6]> {
                 }
             } else if !g.notice.is_empty() {
                 g.notice.clone()
+            } else if g.family.is_some() {
+                "Click a name to follow that resident. R returns to the map.".into()
+            } else if g.tool == Plan(Kind::Pave) {
+                "Choose connected dirt, then approve both phases.".into()
+            } else if matches!(g.tool, Plan(_)) {
+                "Click a vacant dot beside a road. Approve each phase on the right.".into()
+            } else if g.tool == Inspect {
+                "Click a building or work site. F opens the family register.".into()
             } else if g.tool == Close {
                 "Click a road tile to close or reopen it.".into()
             } else if t.scout.is_some() {
@@ -428,4 +449,211 @@ pub fn draw(g: &mut Game) -> Vec<[f32; 6]> {
     }
     g.buttons = c.buttons;
     c.mesh
+}
+fn city_panel(c: &mut Canvas, g: &Game) {
+    use Action::*;
+    let t = &g.town;
+    let city = &t.city;
+    c.panel([16., 78., 708., 48.], BG);
+    for (i, k) in [Kind::Home, Kind::Farm, Kind::Market, Kind::Pave]
+        .into_iter()
+        .enumerate()
+    {
+        let label = if k == Kind::Pave { "Pave" } else { k.name() };
+        c.button(
+            [23. + i as f32 * 145., 85., 138., 34.],
+            &format!("{}  {}  {}", 4 + i, label, t.charter.works[i]),
+            Plan(k),
+            g.tool == Plan(k),
+        )
+    }
+    c.button(
+        [603., 85., 114., 34.],
+        "I   Inspect",
+        Inspect,
+        g.tool == Inspect && g.family.is_none(),
+    );
+    let blocked = city.shipment.as_ref().is_some_and(|d| d.blocked);
+    let alert = if blocked {
+        "Cart stranded  /  restore access"
+    } else if city.missed > 0 {
+        "Missed meals  /  check roads"
+    } else if city
+        .sites
+        .values()
+        .any(|s| s.phase == 2 && matches!(s.kind, Kind::Market | Kind::Farm) && !t.staffed(s))
+    {
+        "Worker cannot reach shift"
+    } else if city.stock == 0 && city.site(Kind::Market).is_some() && city.shipment.is_none() {
+        "No supply  /  check farm or store"
+    } else {
+        ""
+    };
+    if !alert.is_empty() {
+        c.panel([16., 132., 280., 34.], BG);
+        c.text(28., 139., 2, alert, RED);
+    }
+    let x = 992.;
+    if let Some(i) = g.family {
+        let h = &city.families[i as usize];
+        c.panel([974., 78., 290., 258.], BG);
+        c.buttons.push(([974., 78., 290., 258.], Ignore));
+        c.text(x, 94., 0, "HOUSEHOLD   /   EAST FORD", GOLD);
+        c.text(x, 117., 3, &t.charter.families[i as usize], WHITE);
+        for j in 0..3 {
+            let n = i * 3 + j;
+            c.buttons
+                .push(([x, 154. + j as f32 * 22., 251., 22.], Member(j)));
+            let job = city
+                .sites
+                .values()
+                .find(|s| s.worker == Some(n))
+                .map_or("Home", |s| s.kind.name());
+            c.text(
+                x,
+                156. + j as f32 * 22.,
+                1,
+                &format!("#{:02}    {}    /    {}", n + 1, FIRST[n as usize], job),
+                if j == g.member { GOLD } else { SOFT },
+            );
+        }
+        c.text(
+            x,
+            226.,
+            0,
+            &format!(
+                "{}    /    {} market meals",
+                h.home.map_or("Camp".into(), |v| format!("Lot {v}")),
+                h.meals
+            ),
+            GOLD,
+        );
+        c.button([x, 252., 120., 32.], "Overhead", View(false), false);
+        c.button([1120., 252., 124., 32.], "Street", View(true), false);
+        c.button(
+            [x, 291., 252., 32.],
+            if h.favorite {
+                "Remove favorite"
+            } else {
+                "Mark favorite"
+            },
+            Issue(Order::Favorite(i)),
+            h.favorite,
+        );
+    } else if let Some((id, s)) = g.lot.and_then(|id| city.sites.get(&id).map(|s| (id, s))) {
+        c.panel([974., 78., 290., 255.], BG);
+        c.buttons.push(([974., 78., 290., 255.], Ignore));
+        c.text(
+            x,
+            94.,
+            0,
+            &format!(
+                "LOT {}    /    {}",
+                id,
+                ["RESERVED", "FOUNDATIONS", "OPEN"][s.phase as usize]
+            ),
+            GOLD,
+        );
+        c.text(x, 118., 3, s.kind.name(), WHITE);
+        let label = if let Some(f) = s.family {
+            format!("{} family", t.charter.families[f as usize])
+        } else if let Some(w) = s.worker {
+            format!(
+                "{}   /   {}",
+                FIRST[w as usize],
+                if t.staffed(s) { "On duty" } else { "Blocked" }
+            )
+        } else {
+            "Public works".into()
+        };
+        c.text(x, 158., 2, &label, SOFT);
+        if s.phase < 2 {
+            c.text(
+                x,
+                183.,
+                1,
+                &format!(
+                    "Held {}    /    Paid {}",
+                    s.held,
+                    t.charter.works[s.kind as usize] - s.held
+                ),
+                WHITE,
+            );
+            c.button(
+                [x, 214., 252., 42.],
+                if s.phase == 0 {
+                    "Approve foundation"
+                } else {
+                    "Approve completion"
+                },
+                Issue(Order::Approve(id)),
+                true,
+            );
+            c.button(
+                [x, 267., 106., 39.],
+                "Cancel",
+                Issue(Order::Cancel(id)),
+                false,
+            );
+            if s.stone {
+                c.button(
+                    [1106., 267., 138., 39.],
+                    "Sell stone +4",
+                    Issue(Order::Sell(id)),
+                    false,
+                )
+            }
+        } else {
+            c.text(
+                x,
+                193.,
+                1,
+                &format!(
+                    "Farm {}     Market {}     Store {}",
+                    city.farm, city.stock, city.supplier
+                ),
+                WHITE,
+            );
+            c.text(
+                x,
+                220.,
+                0,
+                &format!(
+                    "{} deliveries    /    {} imported",
+                    city.loads, city.imports
+                ),
+                GOLD,
+            );
+            if let Some(i) = s.family {
+                c.button([x, 262., 252., 42.], "Find family", Track(i), true)
+            } else if let Some(d) = &city.shipment {
+                c.text(
+                    x,
+                    263.,
+                    2,
+                    &format!(
+                        "{} food   /   {}",
+                        d.units,
+                        if d.blocked {
+                            "Waiting"
+                        } else if d.loaded {
+                            "In transit"
+                        } else {
+                            "Reserved"
+                        }
+                    ),
+                    if blocked { RED } else { WHITE },
+                );
+                c.text(x, 292., 0, &format!("Cart at tile {}", d.tile), SOFT);
+            } else {
+                c.text(
+                    x,
+                    267.,
+                    2,
+                    &format!("Next meal in {} ticks", DAY - t.tick % DAY),
+                    SOFT,
+                );
+            }
+        }
+    }
 }
