@@ -22,3 +22,15 @@ Append date, task IDs, decisions, evidence and next action. Keep deferred gates 
 P01 uses the supplied GDD Review 46, TDD revision 2 and supporting snapshots. P02 trial figures reconcile to 30 days of food, three residents per household on average and 400 available crowns. P03 player review of the five UI screens remains open. P04 uses the PHASE-0.md capture route, no active simulated population in rendering and eight logical ticks for replay. Normal day duration, save budget, pause budget and representative GPU remain undecided. P05 limits this work to a local desktop demonstration and independent replay.
 
 Game changes include Cargo workspace, sim, content, runner, preview, scripts and launchers. Items changes include fixtures/observer/v1/terrain.json and the v1 notes. No migration of existing assets. Full and headless verification passed. The invalid fixture run failed with exit 1 and retained logs as expected. See PHASE-0.md for commands. Check local Git status before merging. Follow up with native Windows verification and input review before claiming desktop acceptance.
+
+## G02 and G03 | 18 December 2026
+
+Phase 0 Windows prebuilt verification passed on NVIDIA GeForce RTX 4090, Vulkan driver 610.88. Source checks were skipped on that run. The ten synchronized preview samples averaged 0.267 ms at 1280 by 720.
+
+G02 implements moving sun, shadow mapping, ambient lighting, sky and distance fog. G03 implements camera-driven terrain residency, animated river shading and boundary checks. See G02-G03.md for controls and acceptance evidence. The game loader, viewer, Play.cmd, verifier and bundled binaries change together with the items terrain fixture and its notes. The delivery simulation is unchanged. Linux software Vulkan capture and Windows cross-build are separate evidence. Native Windows acceptance remains pending for this revision.
+
+## G04 | 18 December 2026
+
+G02/G03 Windows prebuilt verification passed on RTX 4090 Vulkan. Preview, street and overhead averaged 0.328, 0.406 and 0.300 ms respectively in the synchronized capture test. The original scene reloaded with zero changed channels above the comparison tolerance.
+
+G04 adds a versioned palette to the items fixture and content loader, a procedural texture baker, building UVs and a repeatable inspection route. Updated launchers and Win64 binaries use target/g04-win64. See G04.md for controls and acceptance criteria. Native Windows visual approval for G04 is pending.

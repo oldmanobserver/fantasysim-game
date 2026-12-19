@@ -9,8 +9,8 @@ if errorlevel 1 goto bundled
 cargo.exe run --locked -p observer-preview
 goto finish
 :bundled
-echo Using bundled Phase 0 Windows build. Local source edits are not compiled.
-"target\phase0-win64\observer-preview.exe" "..\fantasysim-items\fixtures\observer\v1\terrain.json"
+echo Using bundled G04 Windows build. Local source edits are not compiled.
+"target\g04-win64\observer-preview.exe" "..\fantasysim-items\fixtures\observer\v1\terrain.json"
 :finish
 set "result=%errorlevel%"
 popd

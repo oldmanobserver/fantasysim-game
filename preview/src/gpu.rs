@@ -1,9 +1,32 @@
-use crate::scene::{Camera, Mesh};
+use crate::scene::{self, Camera, Cell};
+use glam::{Mat4, Vec3};
+use observer_content::Terrain;
+use std::collections::BTreeMap;
+type Batch = (Buffer, u32);
+fn upload(device: &Device, data: &[[f32; 6]]) -> Batch {
+    (
+        device.create_buffer_init(&util::BufferInitDescriptor {
+            label: None,
+            contents: bytemuck::cast_slice(data),
+            usage: BufferUsages::VERTEX,
+        }),
+        data.len() as u32,
+    )
+}
+
 use wgpu::{util::DeviceExt, *};
 pub struct Gpu {
+    pub gallery: u32,
+    hud: Option<Batch>,
     pub device: Device,
     queue: Queue,
-    vertices: Buffer,
+    tiles: BTreeMap<Cell, Batch>,
+    sky: Batch,
+    terrain: Terrain,
+    shadow: TextureView,
+    caster: RenderPipeline,
+    caster_group: BindGroup,
+
     count: u32,
     pipeline: RenderPipeline,
     camera: Buffer,
@@ -14,7 +37,7 @@ impl Gpu {
     pub async fn new(
         instance: &Instance,
         surface: Option<&Surface<'_>>,
-        mesh: Mesh,
+        terrain: Terrain,
     ) -> Result<Self, String> {
         let adapter = instance
             .request_adapter(&RequestAdapterOptions {
@@ -30,14 +53,17 @@ impl Gpu {
         let format = surface
             .map(|s| s.get_capabilities(&adapter).formats[0])
             .unwrap_or(TextureFormat::Rgba8UnormSrgb);
-        let vertices = device.create_buffer_init(&util::BufferInitDescriptor {
-            label: None,
-            contents: bytemuck::cast_slice(&mesh.0),
-            usage: BufferUsages::VERTEX,
-        });
+        let sky = upload(
+            &device,
+            &[
+                [-1., -1., 0., -2., 0., 0.],
+                [3., -1., 0., -2., 0., 0.],
+                [-1., 3., 0., -2., 0., 0.],
+            ],
+        );
         let camera = device.create_buffer(&BufferDescriptor {
             label: None,
-            size: 64,
+            size: 240,
             usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -70,19 +96,111 @@ impl Gpu {
             multisample: Default::default(),
             multiview: None,
         });
-        let group = device.create_bind_group(&BindGroupDescriptor {
+        let caster = device.create_render_pipeline(&RenderPipelineDescriptor {
             label: None,
-            layout: &pipeline.get_bind_group_layout(0),
+            layout: None,
+            vertex: VertexState {
+                module: &shader,
+                entry_point: "shadow",
+                buffers: &[VertexBufferLayout {
+                    array_stride: 24,
+                    step_mode: VertexStepMode::Vertex,
+                    attributes: &vertex_attr_array![0=>Float32x3],
+                }],
+            },
+            fragment: None,
+            primitive: Default::default(),
+            multisample: Default::default(),
+            multiview: None,
+            depth_stencil: Some(DepthStencilState {
+                format: TextureFormat::Depth32Float,
+                depth_write_enabled: true,
+                depth_compare: CompareFunction::Less,
+                stencil: Default::default(),
+                bias: DepthBiasState {
+                    constant: 2,
+                    slope_scale: 1.6,
+                    clamp: 0.,
+                },
+            }),
+        });
+        let caster_group = device.create_bind_group(&BindGroupDescriptor {
+            label: None,
+            layout: &caster.get_bind_group_layout(0),
             entries: &[BindGroupEntry {
                 binding: 0,
                 resource: camera.as_entire_binding(),
             }],
         });
+        let shadow = device
+            .create_texture(&TextureDescriptor {
+                label: None,
+                size: Extent3d {
+                    width: 2048,
+                    height: 2048,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: TextureDimension::D2,
+                format: TextureFormat::Depth32Float,
+                usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            })
+            .create_view(&Default::default());
+        let sampler = device.create_sampler(&SamplerDescriptor {
+            compare: Some(CompareFunction::LessEqual),
+            mag_filter: FilterMode::Linear,
+            min_filter: FilterMode::Linear,
+            ..Default::default()
+        });
+        let albedo = crate::paint::atlas(&device, &queue, &terrain.materials);
+        let filter = device.create_sampler(&SamplerDescriptor {
+            address_mode_u: AddressMode::Repeat,
+            address_mode_v: AddressMode::Repeat,
+            mag_filter: FilterMode::Linear,
+            min_filter: FilterMode::Linear,
+            mipmap_filter: FilterMode::Linear,
+            ..Default::default()
+        });
+        let group = device.create_bind_group(&BindGroupDescriptor {
+            label: None,
+            layout: &pipeline.get_bind_group_layout(0),
+            entries: &[
+                BindGroupEntry {
+                    binding: 0,
+                    resource: camera.as_entire_binding(),
+                },
+                BindGroupEntry {
+                    binding: 1,
+                    resource: BindingResource::TextureView(&shadow),
+                },
+                BindGroupEntry {
+                    binding: 2,
+                    resource: BindingResource::Sampler(&sampler),
+                },
+                BindGroupEntry {
+                    binding: 3,
+                    resource: BindingResource::TextureView(&albedo),
+                },
+                BindGroupEntry {
+                    binding: 4,
+                    resource: BindingResource::Sampler(&filter),
+                },
+            ],
+        });
         Ok(Self {
+            hud: None,
+            gallery: 0,
             device,
             queue,
-            vertices,
-            count: mesh.0.len() as u32,
+            terrain,
+            sky,
+            tiles: BTreeMap::new(),
+            shadow,
+            caster,
+            caster_group,
+            count: 0,
             pipeline,
             camera,
             group,
@@ -114,14 +232,70 @@ impl Gpu {
             view_formats: &[],
         })
     }
-    pub fn draw(&self, target: &Texture, depth: &Texture, cam: &Camera) {
-        let matrix = cam.matrix(target.width() as f32 / target.height() as f32);
-        self.queue.write_buffer(
-            &self.camera,
-            0,
-            bytemuck::cast_slice(&matrix.to_cols_array()),
+
+    pub fn stats(&mut self, width: u32, height: u32, fps: Option<f32>) {
+        self.hud = fps.map(|v| upload(&self.device, &crate::hud::panel(width, height, v)));
+    }
+    pub fn hour(&self) -> f32 {
+        self.terrain.valley.hour
+    }
+    fn stream(&mut self, (x, z): Cell) {
+        self.tiles
+            .retain(|&(i, j), _| (i - x).abs() <= 2 && (j - z).abs() <= 2);
+        for i in x - 2..=x + 2 {
+            for j in z - 2..=z + 2 {
+                self.tiles.entry((i, j)).or_insert_with(|| {
+                    upload(&self.device, &scene::build(&self.terrain, (i, j)).0)
+                });
+            }
+        }
+        self.count = self.tiles.values().map(|b| b.1).sum();
+    }
+    pub fn draw(&mut self, target: &Texture, depth: &Texture, cam: &Camera, hour: f32, time: f32) {
+        let (eye, vp) = cam.view(
+            &self.terrain,
+            target.width() as f32 / target.height() as f32,
         );
+        self.stream(scene::cell(eye));
+        let a = (hour - 6.) * std::f32::consts::PI / 12.;
+        let sun = Vec3::new(a.cos(), 0.12 + a.sin(), 0.42).normalize();
+        let center = eye + (cam.target - eye) * 0.66;
+        let light = Mat4::orthographic_rh(-46., 46., -46., 46., 1., 200.)
+            * Mat4::look_at_rh(center + sun * 95., center, Vec3::Y);
+        let mut data = [0f32; 60];
+        data[..16].copy_from_slice(&vp.to_cols_array());
+        data[16..32].copy_from_slice(&light.to_cols_array());
+        data[32..48].copy_from_slice(&vp.inverse().to_cols_array());
+        data[48..52].copy_from_slice(&eye.extend(time).to_array());
+        data[52..56].copy_from_slice(&sun.extend(hour).to_array());
+        data[56..60].copy_from_slice(&[
+            self.terrain.seed as f32 * 0.13,
+            self.terrain.valley.river_width_m * 0.5,
+            self.terrain.valley.flow_mps,
+            self.gallery as f32,
+        ]);
+        self.queue
+            .write_buffer(&self.camera, 0, bytemuck::cast_slice(&data));
         let mut enc = self.device.create_command_encoder(&Default::default());
+        {
+            let mut pass = enc.begin_render_pass(&RenderPassDescriptor {
+                depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
+                    view: &self.shadow,
+                    depth_ops: Some(Operations {
+                        load: LoadOp::Clear(1.),
+                        store: StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                ..Default::default()
+            });
+            pass.set_pipeline(&self.caster);
+            pass.set_bind_group(0, &self.caster_group, &[]);
+            for (buf, n) in self.tiles.values() {
+                pass.set_vertex_buffer(0, buf.slice(..));
+                pass.draw(0..*n, 0..1);
+            }
+        }
         {
             let color_view = target.create_view(&Default::default());
             let depth_view = depth.create_view(&Default::default());
@@ -151,13 +325,21 @@ impl Gpu {
             });
             pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &self.group, &[]);
-            pass.set_vertex_buffer(0, self.vertices.slice(..));
-            pass.draw(0..self.count, 0..1);
+            for (buf, n) in self
+                .tiles
+                .values()
+                .filter(|_| self.gallery == 0)
+                .chain(std::iter::once(&self.sky))
+                .chain(self.hud.iter())
+            {
+                pass.set_vertex_buffer(0, buf.slice(..));
+                pass.draw(0..*n, 0..1);
+            }
         }
         self.queue.submit(Some(enc.finish()));
     }
     pub fn capture(
-        &self,
+        &mut self,
         out: &std::path::Path,
         seed: u32,
     ) -> Result<(), Box<dyn std::error::Error>> {
@@ -166,19 +348,72 @@ impl Gpu {
         let (w, h) = (1280, 720);
         let color = self.texture(w, h, false);
         let depth = self.texture(w, h, true);
-        for (name, pose) in [
-            ("overhead", Camera::overhead()),
-            ("street", Camera::street()),
-            ("preview", Camera::default()),
+
+        let hour = self.hour();
+        let mut baseline = None::<Vec<u8>>;
+        let mut metrics = serde_json::Map::new();
+        let mut reference = Vec::<[f64; 3]>::new();
+        let mut distant = None::<Vec<u8>>;
+        for (name, pose, hour, time) in [
+            ("preview", Camera::default(), hour, 0.),
+            ("overhead", Camera::overhead(), hour, 0.),
+            ("street", Camera::street(), hour, 0.),
+            (
+                "morning",
+                Camera::default(),
+                if hour < 11. { 15. } else { 8. },
+                0.,
+            ),
+            (
+                "sunset",
+                Camera::default(),
+                if hour > 17. { 13. } else { 17.7 },
+                0.,
+            ),
+            ("flow", Camera::default(), hour, 0.55),
+            ("boundary_before", Camera::crossing(15.95), hour, 0.),
+            ("boundary_after", Camera::crossing(16.05), hour, 0.),
+            ("away", Camera::crossing(115.), hour, 0.),
+            ("return", Camera::default(), hour, 0.),
+            ("detail", Camera::detail(), hour, 0.),
+            ("paint_0", Camera::default(), 12., 0.),
+            ("paint_90", Camera::default(), 12., 0.),
+            ("paint_180", Camera::default(), 12., 0.),
+            ("paint_270", Camera::default(), 12., 0.),
+            ("paint_far", Camera::default(), 12., 0.),
+            ("paint_shift", Camera::default(), 12., 0.),
         ] {
+            self.gallery = match name {
+                "paint_0" => 1,
+                "paint_90" => 2,
+                "paint_180" => 3,
+                "paint_270" => 4,
+                "paint_far" => 5,
+                "paint_shift" => 6,
+                _ => 0,
+            };
+            let eye = pose.view(&self.terrain, w as f32 / h as f32).0;
             let mut times = vec![];
-            for i in 0..13 {
+            for i in 0..if matches!(name, "preview" | "overhead" | "street") {
+                13
+            } else {
+                4
+            } {
                 let now = Instant::now();
-                self.draw(&color, &depth, &pose);
+                self.draw(&color, &depth, &pose, hour, time);
                 self.device.poll(Maintain::Wait);
                 if i >= 3 {
                     times.push(now.elapsed().as_secs_f64() * 1000.)
                 }
+            }
+            let origin_present = self.tiles.contains_key(&(0, 0));
+            if self.tiles.len() != 25
+                || (name == "away" && origin_present)
+                || (name == "return" && !origin_present)
+                || (name == "boundary_before" && scene::cell(eye) != (0, 0))
+                || (name == "boundary_after" && scene::cell(eye) != (0, 1))
+            {
+                return Err(format!("streaming invariant failed at {name}").into());
             }
             let buf = self.device.create_buffer(&BufferDescriptor {
                 label: None,
@@ -229,8 +464,82 @@ impl Gpu {
             {
                 return Err("invalid or blank capture".into());
             }
+            if self.gallery > 0 {
+                let mut averages = vec![];
+                for col in 0..3 {
+                    let mut total = [0u64; 3];
+                    let mut low = 255;
+                    let mut high = 0;
+                    for y in 160..560 {
+                        for x in 14 + col * 426..414 + col * 426 {
+                            let offset = (y * 1280 + x) * 4;
+                            for i in 0..3 {
+                                total[i] += pixels[offset + i] as u64;
+                            }
+                            low = low.min(pixels[offset]);
+                            high = high.max(pixels[offset]);
+                        }
+                    }
+                    if high - low < 5 {
+                        return Err(format!("flat swatch {col} in {name}").into());
+                    }
+                    averages.push(total.map(|v| v as f64 / 160000.));
+                }
+                if self.gallery == 1 {
+                    reference = averages.clone();
+                }
+                if self.gallery <= 4 {
+                    let drift = averages
+                        .iter()
+                        .flatten()
+                        .zip(reference.iter().flatten())
+                        .map(|(a, b)| (a - b).abs())
+                        .fold(0.0, f64::max);
+                    if drift > 2.0 {
+                        return Err(format!("rotation color drift: {name} {drift}").into());
+                    }
+                    metrics.insert(format!("{name}_max_drift"), serde_json::json!(drift));
+                }
+                metrics.insert(format!("{name}_rgb"), serde_json::json!(averages));
+                if self.gallery == 5 {
+                    distant = Some(pixels.clone());
+                }
+                if self.gallery == 6 {
+                    let diff = distant
+                        .as_ref()
+                        .unwrap()
+                        .iter()
+                        .zip(&pixels)
+                        .map(|(a, b)| a.abs_diff(*b) as u64)
+                        .sum::<u64>() as f64
+                        / (w * h * 3) as f64;
+                    metrics.insert("far_mean_abs_rgb".into(), serde_json::json!(diff));
+                    if diff > 6. {
+                        return Err(format!("excessive distant variation {diff}").into());
+                    }
+                }
+            }
+            if let Some(base) = baseline.as_ref() {
+                let diff = base
+                    .iter()
+                    .zip(&pixels)
+                    .filter(|(a, b)| a.abs_diff(**b) > 3)
+                    .count();
+                metrics.insert(name.into(), serde_json::json!(diff));
+                if (matches!(name, "morning" | "sunset") && diff < 10000)
+                    || (name == "flow" && diff < 100)
+                    || (name == "return" && diff > 0)
+                {
+                    return Err(format!(
+                        "capture comparison failed: {name}, {diff} changed channels"
+                    )
+                    .into());
+                }
+            } else {
+                baseline = Some(pixels)
+            }
             let info = self.adapter.get_info();
-            let report = serde_json::json!({"seed":seed,"adapter":info.name,"backend":format!("{:?}",info.backend),"type":format!("{:?}",info.device_type),"driver":info.driver_info,"limits":format!("{:?}",self.adapter.limits()),"viewport":[w,h],"warmup":3,"synchronized_frame_ms":times,"triangles":self.count/3});
+            let report = serde_json::json!({"paint_seed":self.terrain.materials.seed,"gallery":self.gallery,"origin_present":origin_present,"hour":hour,"water_seconds":time,"eye":eye.to_array(),"cell":scene::cell(eye),"resident":self.tiles.len(),"seed":seed,"adapter":info.name,"backend":format!("{:?}",info.backend),"type":format!("{:?}",info.device_type),"driver":info.driver_info,"limits":format!("{:?}",self.adapter.limits()),"viewport":[w,h],"warmup":3,"synchronized_frame_ms":times,"triangles":self.count/3});
             fs::write(
                 out.join(if name == "preview" {
                     "graphics.json".to_string()
@@ -240,6 +549,10 @@ impl Gpu {
                 serde_json::to_vec_pretty(&report)?,
             )?;
         }
+        fs::write(
+            out.join("comparisons.json"),
+            serde_json::to_vec_pretty(&metrics)?,
+        )?;
         Ok(())
     }
 }

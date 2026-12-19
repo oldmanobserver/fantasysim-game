@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 mod gpu;
+mod hud;
+mod paint;
 mod scene;
 use scene::Camera;
 use std::{path::PathBuf, sync::Arc};
@@ -16,15 +18,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map(PathBuf::from)
         .unwrap_or_else(|| "../fantasysim-items/fixtures/observer/v1/terrain.json".into());
     let terrain = observer_content::load(&path)?;
-    let mesh = scene::build(&terrain);
+    let seed = terrain.seed;
     let instance = wgpu::Instance::default();
     if let Some(flag) = args.next() {
         if flag != "--capture" {
             return Err("expected --capture DIRECTORY".into());
         }
         let dir = args.next().ok_or("missing output directory")?;
-        return pollster::block_on(gpu::Gpu::new(&instance, None, mesh))?
-            .capture(dir.as_ref(), terrain.seed);
+        return pollster::block_on(gpu::Gpu::new(&instance, None, terrain))?
+            .capture(dir.as_ref(), seed);
     }
     let events = EventLoop::new()?;
     let window = Arc::new(
@@ -34,7 +36,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .build(&events)?,
     );
     let surface = instance.create_surface(window.clone())?;
-    let gpu = pollster::block_on(gpu::Gpu::new(&instance, Some(&surface), mesh))?;
+    let mut gpu = pollster::block_on(gpu::Gpu::new(&instance, Some(&surface), terrain))?;
     let size = window.inner_size();
     let mut cfg = surface
         .get_default_config(&gpu.adapter, size.width.max(1), size.height.max(1))
@@ -42,12 +44,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     surface.configure(&gpu.device, &cfg);
     let mut depth = gpu.texture(cfg.width, cfg.height, true);
     let mut cam = Camera::default();
+    let mut actual = cam;
+    let mut hour = gpu.hour();
+    let mut cycle = false;
+    let mut stats = true;
+    let start = std::time::Instant::now();
+    let mut last_frame = start;
+    let mut last_stats = start;
+    let mut frames = 0;
+    let mut keys = std::collections::HashSet::new();
     let (mut orbit, mut pan, mut last) = (false, false, None::<(f32, f32)>);
-    events.run(move |event, el| {
+    let handler = move |event: Event<()>, el: &winit::event_loop::EventLoopWindowTarget<()>| {
         let Event::WindowEvent { event, .. } = event else {
             return;
         };
         match event {
+            WindowEvent::KeyboardInput { event, .. } if !event.state.is_pressed() => {
+                keys.remove(&event.physical_key);
+            }
             WindowEvent::CloseRequested => el.exit(),
             WindowEvent::Resized(s) if s.width > 0 && s.height > 0 => {
                 cfg.width = s.width;
@@ -57,6 +71,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             WindowEvent::Focused(false) => {
                 orbit = false;
+                keys.clear();
                 pan = false;
                 last = None
             }
@@ -82,8 +97,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 MouseScrollDelta::PixelDelta(p) => -p.y as f32 * 0.002,
             }),
             WindowEvent::KeyboardInput { event, .. } if event.state.is_pressed() => {
+                keys.insert(event.physical_key);
                 match event.physical_key {
-                    PhysicalKey::Code(KeyCode::KeyR) => cam = Camera::default(),
+                    PhysicalKey::Code(KeyCode::KeyM) if !event.repeat => {
+                        gpu.gallery = (gpu.gallery + 1) % 6
+                    }
+                    PhysicalKey::Code(KeyCode::Digit4) => {
+                        gpu.gallery = 0;
+                        cam = Camera::detail()
+                    }
+                    PhysicalKey::Code(KeyCode::KeyT) if !event.repeat => cycle = !cycle,
+                    PhysicalKey::Code(KeyCode::F3) if !event.repeat => stats = !stats,
+                    PhysicalKey::Code(KeyCode::BracketLeft) => {
+                        cycle = false;
+                        hour = (hour - 0.5).max(6.)
+                    }
+                    PhysicalKey::Code(KeyCode::BracketRight) => {
+                        cycle = false;
+                        hour = (hour + 0.5).min(18.)
+                    }
+                    PhysicalKey::Code(KeyCode::Digit3) => cam = Camera::crossing(17.),
+
+                    PhysicalKey::Code(KeyCode::KeyR) => {
+                        gpu.gallery = 0;
+                        cam = Camera::default();
+                        cycle = false;
+                        hour = gpu.hour()
+                    }
                     PhysicalKey::Code(KeyCode::Digit1) => cam = Camera::overhead(),
                     PhysicalKey::Code(KeyCode::Digit2) => cam = Camera::street(),
                     PhysicalKey::Code(KeyCode::Escape) => el.exit(),
@@ -95,9 +135,51 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if s.width == 0 || s.height == 0 {
                     return;
                 }
+                let now = std::time::Instant::now();
+                let dt = (now - last_frame).as_secs_f32().min(0.08);
+                last_frame = now;
+                if cycle {
+                    hour += dt * 0.32;
+                    if hour > 18. {
+                        hour = 6.
+                    }
+                }
+                let down = |k| {
+                    if keys.contains(&PhysicalKey::Code(k)) {
+                        1.0
+                    } else {
+                        0.0
+                    }
+                };
+                cam.pan(
+                    (down(KeyCode::KeyD) - down(KeyCode::KeyA)) * dt * 0.54,
+                    (down(KeyCode::KeyS) - down(KeyCode::KeyW)) * dt * 0.54,
+                );
+                actual.ease(cam, dt);
+                let elapsed = (now - last_stats).as_secs_f32();
+                if elapsed >= 0.5 {
+                    let fps = frames as f32 / elapsed;
+                    let title = if stats {
+                        format!("Fantasy Observer | G04 | {fps:.0} FPS | {:.1} ms | {:.0}:{:02} | 25 cells",1000./fps.max(1.),hour.floor(),(hour.fract()*60.) as u32)
+                    } else {
+                        "Fantasy Observer".into()
+                    };
+                    gpu.stats(s.width, s.height, stats.then_some(fps));
+                    window.set_title(&title);
+                    frames = 0;
+                    last_stats = now;
+                }
+                window.request_redraw();
                 match surface.get_current_texture() {
                     Ok(frame) => {
-                        gpu.draw(&frame.texture, &depth, &cam);
+                        gpu.draw(
+                            &frame.texture,
+                            &depth,
+                            &actual,
+                            hour,
+                            start.elapsed().as_secs_f32(),
+                        );
+                        frames += 1;
                         frame.present();
                         return;
                     }
@@ -114,6 +196,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             _ => return,
         }
         window.request_redraw();
-    })?;
+    };
+    events.run(handler)?;
     Ok(())
 }

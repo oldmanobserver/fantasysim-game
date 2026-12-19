@@ -8,6 +8,48 @@ pub struct Terrain {
     pub seed: u32,
     pub side_samples: u32,
     pub spacing_cm: u32,
+    #[serde(default)]
+    pub valley: Valley,
+    #[serde(default)]
+    pub materials: Materials,
+}
+#[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Materials {
+    pub version: u32,
+    pub seed: u32,
+    pub stone: [u8; 3],
+    pub timber: [u8; 3],
+    pub roof: [u8; 3],
+}
+impl Default for Materials {
+    fn default() -> Self {
+        Self {
+            version: 1,
+            seed: 804,
+            stone: [223, 189, 136],
+            timber: [145, 81, 42],
+            roof: [200, 76, 39],
+        }
+    }
+}
+#[derive(serde::Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Valley {
+    pub river_width_m: f32,
+    pub tree_attempts: u32,
+    pub hour: f32,
+    pub flow_mps: f32,
+}
+impl Default for Valley {
+    fn default() -> Self {
+        Self {
+            river_width_m: 4.5,
+            tree_attempts: 72,
+            hour: 15.5,
+            flow_mps: 1.35,
+        }
+    }
 }
 pub fn load(path: &Path) -> Result<Terrain, String> {
     let read = || -> Result<Terrain, Box<dyn std::error::Error>> {
@@ -31,6 +73,22 @@ pub fn load(path: &Path) -> Result<Terrain, String> {
         if !(1..=1000).contains(&t.spacing_cm) {
             return Err("spacing_cm outside 1..1000".into());
         }
+        let v = &t.valley;
+        if !(2.0..=7.0).contains(&v.river_width_m) {
+            return Err("river_width_m outside 2..7".into());
+        }
+        if !(6.0..=18.0).contains(&v.hour) {
+            return Err("hour outside 6..18".into());
+        }
+        if v.tree_attempts > 200 {
+            return Err("tree_attempts exceeds 200".into());
+        }
+        if !(0.1..=4.0).contains(&v.flow_mps) {
+            return Err("flow_mps outside 0.1..4".into());
+        }
+        if t.materials.version != 1 {
+            return Err("materials.version must be 1".into());
+        }
         Ok(t)
     };
     read().map_err(|e| format!("{}: {e}", path.display()))
@@ -46,6 +104,15 @@ fn rejects_bad_content() {
         "{".into(),
         " ".repeat(4097),
         valid.replace("33", "258"),
+        valid.replace("100}",r#"100,"materials":{"version":2,"seed":1,"stone":[1,2,3],"roof":[1,2,3],"timber":[1,2,3]}}"#),
+        valid.replace(
+            "100}",
+            r#"100,"valley":{"river_width_m":4,"tree_attempts":201,"hour":12,"flow_mps":1}}"#,
+        ),
+        valid.replace(
+            "100}",
+            r#"100,"valley":{"river_width_m":9,"tree_attempts":32,"hour":12,"flow_mps":1}}"#,
+        ),
         valid.replace("100", "0"),
         valid.replace(":1,", ":2,"),
         valid.replace("46", "false"),
