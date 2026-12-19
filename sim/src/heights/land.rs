@@ -1,7 +1,7 @@
 //! Three Neighborhoods. Ground ownership, excavation and leases use the same
 //! horizontal tile IDs. Each layer owns its own permission and occupancy.
 use super::Layer;
-use crate::meadow::{adjacent, Id, SIDE, SIZE};
+use crate::meadow::{adjacent, Id, PLANE as SIZE, SIDE};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 

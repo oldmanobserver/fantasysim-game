@@ -23,7 +23,7 @@ fn local(id: Id, center: Id) -> V {
 fn ring(m: &mut Mesh, p: V, r: f32, t: f32, h: f32, c: Dye) {
     m.ring(p.to_array(), r, t, h, 8, c)
 }
-fn planks(m: &mut Mesh, p: V) {
+pub(super) fn planks(m: &mut Mesh, p: V) {
     block(m, p - V::Y * 0.19, 1.99, 0.14, 1.99, BEAM);
     for i in 0..6 {
         block(
@@ -64,7 +64,7 @@ fn forge(m: &mut Mesh, p: V) {
     block(m, anvil, 0.25, 0.2, 0.27, OAK);
     block(m, anvil + V::Y * 0.2, 0.51, 0.11, 0.26, IRON);
 }
-fn loft(m: &mut Mesh, p: V) {
+pub(super) fn loft(m: &mut Mesh, p: V) {
     planks(m, p);
     for x in [-0.91, 0.91] {
         block(m, p + V::X * x, 0.09, 0.43, 1.86, CREAM);
@@ -93,7 +93,7 @@ fn loft(m: &mut Mesh, p: V) {
     block(m, desk, 0.6, 0.3, 0.36, OAK);
     ring(m, desk + V::Y * 0.3, 0.07, 0.04, 0.16, SUN);
 }
-fn tree(m: &mut Mesh, p: V, protected: bool) {
+pub(super) fn tree(m: &mut Mesh, p: V, protected: bool) {
     ring(m, p, 0.36, 0.16, 1.78, OAK);
     for i in 0..5 {
         let (s, c) = (i as f32 * 2.4).sin_cos();
@@ -141,7 +141,7 @@ fn mine(m: &mut Mesh, p: V, braced: bool) {
         block(m, p + V::new(0., 0.81, -0.65), 0.14, 0.22, 0.14, SUN);
     }
 }
-fn portal(m: &mut Mesh, p: V, lift: bool, open: bool) {
+pub(super) fn portal(m: &mut Mesh, p: V, lift: bool, open: bool) {
     let sign = if open { MINT } else { RUST };
     for x in [-0.48, 0.48] {
         block(m, p + V::X * x, 0.11, 1.28, 0.13, BEAM);

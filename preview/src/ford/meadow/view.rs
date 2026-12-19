@@ -27,10 +27,239 @@ fn hash(i: u32) -> u32 {
 fn noise(i: u32) -> f32 {
     hash(i) as f32 / u32::MAX as f32
 }
-pub fn land() -> Mesh {
+// Draw the surface as context below the live deck. Basement rock stays
+// beneath the pick plane so that the whole brush remains visible.
+fn strata_ground(layer: u16) -> Mesh {
+    let mut m = Mesh::default();
+    let base = match layer {
+        1 => [0.068, 0.056, 0.083],
+        2 => [0.034, 0.15, 0.071],
+        _ => [0.18, 0.32, 0.105],
+    };
+    let drop = if layer == 1 { 0.085 } else { 3.7 };
+    rect(&mut m, V::Y * (0.4 - drop), 520., 520., base);
+    for id in 0..PLANE {
+        let p = point(id) - V::Y * drop;
+        let seed = noise(id as u32);
+        let wave = (p.x * 0.138 + p.z * 0.073).sin() + (p.z * 0.28).cos();
+        let k = 1.05 + seed * 0.23 + wave * 0.12;
+        rect(&mut m, p, 1.989, 1.989, base.map(|v| v * k));
+        if layer == 1 && seed > 0.965 {
+            for j in 0..3 {
+                let v = noise(id as u32 + j + 72);
+                let q = p + V::new(0.19 * j as f32 - 0.22, 0., 0.36 * v - 0.14);
+                m.ring(
+                    q.to_array(),
+                    0.195,
+                    0.013,
+                    0.035 + v * 0.025,
+                    5,
+                    if seed > 0.987 {
+                        [0.025, 0.54, 0.48]
+                    } else {
+                        [0.36, 0.21, 0.6]
+                    },
+                );
+            }
+        }
+    }
+    m
+}
+
+fn undercroft(g: &Meadow, m: &mut Mesh) {
+    let city = &g.city;
+    let st = &city.world.strata;
+    for i in 0..PLANE {
+        let p = point(i) - V::Y * 3.69;
+        if let Some(l) = city.world.lots.get(&i) {
+            if l.kind.road() {
+                rect(m, p, 2., 2., [0.46, 0.31, 0.18]);
+            } else if l.built() {
+                block(m, p, 1.39, 0.79, 1.13, PLASTER);
+                roof(
+                    m,
+                    p + V::Y * 0.79,
+                    1.73,
+                    1.52,
+                    0.47,
+                    if i.is_multiple_of(3) { BRICK } else { SLATE },
+                );
+            } else if city.root(i) == i {
+                rect(m, p, 1.88, 1.88, color(l.kind).map(|v| 0.64 * v));
+            }
+        } else {
+            let seed = noise(i as u32);
+            if st.trees.contains(&i) {
+                m.ring(p.to_array(), 0.36, 0.21, 3.64, 8, WOOD);
+                let crown = p + V::Y * 2.16;
+                for j in 0..3 {
+                    let (z, x) = (j as f32 * 2.09 + seed * 6.).sin_cos();
+                    let a = crown + V::new(x * 0.49, 0.18 * j as f32, z * 0.49);
+                    let tint = [0.13, 0.31 + 0.16 * seed, 0.055];
+                    m.ring((a - V::Y * 0.6).to_array(), 0.44, 0.92, 0.6, 6, tint);
+                    m.ring(a.to_array(), 0.92, 0., 0.78, 6, tint);
+                }
+                let marker = if st.protected.contains(&i) {
+                    color(Inspect)
+                } else {
+                    [0.12, 0.88, 0.5]
+                };
+                m.ring((p + V::Y * 3.56).to_array(), 0.29, 0.29, 0.09, 8, marker);
+            } else if seed > if g.layer == 2 { 0.78 } else { 0.92 } {
+                let q = p + V::new(seed - 0.5, 0., seed - 0.5);
+                m.ring(q.to_array(), 0.13, 0.09, 1., 6, WOOD);
+                m.ring(
+                    (q + V::Y * 0.53).to_array(),
+                    0.91,
+                    0.1,
+                    1.86,
+                    6,
+                    [0.039, 0.21 + noise(i as u32 + 22) * 0.12, 0.084],
+                );
+            }
+        }
+    }
+}
+
+fn infrastructure(g: &Meadow, m: &mut Mesh) {
+    let st = &g.city.world.strata;
+    if g.layer >= 2 {
+        undercroft(g, m);
+    }
+    if g.layer == 0 {
+        for &i in &st.trees {
+            heights_view::tree(m, point(i), st.protected.contains(&i));
+        }
+    }
+    for &i in st.terrain.iter().filter(|&&i| floor(i) == g.layer) {
+        let p = point(i);
+        let q = p - V::Y * 0.033;
+        if g.layer == 1 {
+            rect(m, q, 2., 2., [0.344, 0.245, 0.165]);
+            for n in adjacent(i).filter(|n| !st.terrain.contains(n)) {
+                let edge = (point(n) - p) * 0.5;
+                let center = q + edge * 0.93;
+                let h = 0.13 + noise(n as u32) * 0.24;
+                block(
+                    m,
+                    center,
+                    if edge.x == 0. { 2. } else { 0.14 },
+                    h,
+                    if edge.z == 0. { 2. } else { 0.14 },
+                    [0.19, 0.15, 0.205],
+                );
+            }
+            if st.supports.contains(&i) {
+                for x in [-0.85, 0.85] {
+                    let post = p + V::new(x, 0., -0.85);
+                    block(m, post, 0.13, 0.76, 0.13, WOOD);
+                    block(m, post + V::Y * 0.72, 0.23, 0.18, 0.23, [1., 0.49, 0.068]);
+                    block(m, post + V::Y * 0.9, 0.24, 0.04, 0.24, SLATE);
+                }
+            }
+        } else {
+            heights_view::planks(m, q);
+            for n in adjacent(i).filter(|n| !st.terrain.contains(n)) {
+                let off = (point(n) - p) * 0.5;
+                let fence = p + off * 0.93;
+                let along = V::new(off.z, 0., -off.x);
+                for a in [-0.82, 0.82] {
+                    block(m, fence + along * a, 0.085, 0.32, 0.085, WOOD);
+                }
+                block(
+                    m,
+                    fence + V::Y * 0.23,
+                    if off.x == 0. { 2. } else { 0.075 },
+                    0.065,
+                    if off.z == 0. { 2. } else { 0.075 },
+                    WOOD,
+                );
+            }
+            if g.layer == 3 {
+                block(m, p - V::Y * 3.68, 1.89, 3.49, 1.89, PLASTER);
+            } else {
+                for x in [-0.86, 0.86] {
+                    block(m, p + V::new(x, -3.69, 0.86), 0.14, 3.52, 0.14, WOOD);
+                }
+            }
+        }
+    }
+    if g.layer == 1 {
+        // Survey lines locate the roads above before the first shaft is cut.
+        for (&id, lot) in g.city.world.lots.range(..PLANE) {
+            let i = id + PLANE;
+            if st.terrain.contains(&i) {
+                continue;
+            }
+            let p = point(i) - V::Y * 0.019;
+            if lot.kind.road() {
+                rect(m, p, 1.91, 1.91, [0.19, 0.17, 0.22]);
+                rect(m, p + V::Y * 0.002, 0.17, 0.17, [0.52, 0.44, 0.29]);
+            } else if lot.built() || g.city.root(id) != id {
+                rect(m, p, 1.91, 1.91, [0.13, 0.098, 0.135]);
+            }
+        }
+        for &id in &st.protected {
+            let p = point(id);
+            m.ring(p.to_array(), 0.57, 0.23, 0.33, 7, [0.31, 0.16, 0.068]);
+            m.ring(
+                (p + V::Y * 0.33).to_array(),
+                0.25,
+                0.19,
+                0.08,
+                7,
+                color(Inspect),
+            );
+        }
+    }
+    // Multiple links can share an address. Give each a separate gate.
+    let mut portals = std::collections::BTreeMap::<Id, Vec<(bool, bool)>>::new();
+    for (lift, links) in [(false, &st.stairs), (true, &st.lifts)] {
+        for &i in links {
+            if g.layer != 0 && floor(i) != g.layer {
+                continue;
+            }
+            let slot = if g.layer == 0 { i % PLANE } else { i };
+            portals
+                .entry(slot)
+                .or_default()
+                .push((lift, !g.city.links(i, lift).is_empty()));
+        }
+    }
+    for (id, links) in portals {
+        let width = if links.len() > 1 { 2 } else { 1 };
+        let rows = links.len().div_ceil(width);
+        let scale = if rows > 1 {
+            0.45
+        } else if width == 2 {
+            0.69
+        } else {
+            1.
+        };
+        for (index, (lift, open)) in links.into_iter().enumerate() {
+            let offset = |n: usize, count: usize| (2. * n as f32 + 1.) / count as f32 - 1.;
+            let p = point(id)
+                + V::new(
+                    offset(index % width, width),
+                    0.,
+                    offset(index / width, rows),
+                );
+            let start = m.0.len();
+            heights_view::portal(m, p, lift, open);
+            for v in &mut m.0[start..] {
+                v[0] = p.x + (v[0] - p.x) * scale;
+                v[2] = p.z + (v[2] - p.z) * scale;
+            }
+        }
+    }
+}
+pub fn land(g: &Meadow) -> Mesh {
+    if g.layer != 0 {
+        return strata_ground(g.layer);
+    }
     let mut m = Mesh::default();
     rect(&mut m, V::Y * 0.46, 520., 520., [0.19, 0.38, 0.077]);
-    for id in 0..SIZE {
+    for id in 0..PLANE {
         let p = point(id) - V::Y * 0.05;
         let n = 0.026 * noise(id as u32)
             + 0.02 * (p.x * 0.23 + p.z * 0.1).sin()
@@ -65,8 +294,12 @@ pub fn land() -> Mesh {
 }
 pub fn groves(g: &Meadow) -> Mesh {
     let mut m = Mesh::default();
-    for id in 0..SIZE {
-        if g.city.world.lots.contains_key(&id) {
+    infrastructure(g, &mut m);
+    if g.layer != 0 {
+        return m;
+    }
+    for id in 0..PLANE {
+        if g.city.world.strata.trees.contains(&id) || g.city.world.lots.contains_key(&id) {
             continue;
         }
         let i = id as u32 + g.city.world.seed;
@@ -125,6 +358,8 @@ pub fn groves(g: &Meadow) -> Mesh {
 }
 fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
     let roof_color = match k {
+        Homes if floor(id) == 1 => [0.21, 0.17, 0.29],
+        Homes if floor(id) == 2 => [0.056, 0.4, 0.27],
         Industry => SLATE,
         Clinic => [0.05, 0.4, 0.32],
         School => [0.28, 0.14, 0.37],
@@ -135,7 +370,9 @@ fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
     } else {
         1.54
     };
-    let wall = if k == Industry {
+    let wall = if floor(id) == 1 {
+        [0.65, 0.48, 0.32]
+    } else if k == Industry {
         [0.54, 0.31, 0.17]
     } else {
         PLASTER
@@ -310,7 +547,7 @@ pub fn occluders(g: &Meadow) -> Vec<Id> {
         .lots
         .iter()
         .filter_map(|(&id, l)| {
-            if l.kind.road() || !l.built() {
+            if floor(id) != g.layer || l.kind.road() || !l.built() {
                 return None;
             }
             g.city
@@ -331,7 +568,7 @@ pub fn occluders(g: &Meadow) -> Vec<Id> {
 pub fn buildings(g: &Meadow) -> Mesh {
     let mut m = Mesh::default();
     for (&id, &l) in &g.city.world.lots {
-        if g.city.root(id) != id {
+        if floor(id) != g.layer || g.city.root(id) != id {
             continue;
         }
         let plot = g.city.world.plots.get(&id);
@@ -349,6 +586,12 @@ pub fn buildings(g: &Meadow) -> Mesh {
         if g.hidden.binary_search(&id).is_ok() {
             for cell in g.city.property(id) {
                 rect(&mut m, point(cell), 1.98, 1.98, [0.42, 0.38, 0.25]);
+            }
+            continue;
+        }
+        if g.layer == 3 && l.built() && l.kind == Homes {
+            for i in g.city.property(id) {
+                heights_view::loft(&mut m, point(i));
             }
             continue;
         }
@@ -372,7 +615,7 @@ pub fn buildings(g: &Meadow) -> Mesh {
 }
 pub fn brush(g: &Meadow) -> Mesh {
     let mut m = Mesh::default();
-    if let Some(id) = g.selected {
+    if let Some(id) = g.selected.filter(|&i| floor(i) == g.layer) {
         if let Some(plot) = g.city.world.plots.get(&g.city.root(id)) {
             rect(
                 &mut m,
@@ -386,8 +629,29 @@ pub fn brush(g: &Meadow) -> Mesh {
             outline(&mut m, i, color(Inspect))
         }
     }
-    if let Some(b) = g.hover {
+    if let Some(b) = g.hover.filter(|&i| floor(i) == g.layer) {
         let a = g.stroke.unwrap_or(b);
+        if let Some(tool) = g.build {
+            match g.city.layer_preview(a, b, tool) {
+                Ok(ids) => {
+                    let tint = if tool == Build::Remove {
+                        color(Erase)
+                    } else {
+                        [0.034, 0.61, 0.46]
+                    };
+                    for i in ids {
+                        rect(&mut m, point(i) + V::Y * 0.056, 1.91, 1.91, tint);
+                        outline(&mut m, i, color(Inspect));
+                    }
+                }
+                Err(_) => {
+                    for i in area(a, b, Inspect) {
+                        outline(&mut m, i, color(Erase));
+                    }
+                }
+            }
+            return m;
+        }
         if g.tool.special() {
             if let Some(plot) = g.city.placement(a, g.tool) {
                 rect(
@@ -427,7 +691,8 @@ pub fn brush(g: &Meadow) -> Mesh {
                 continue;
             }
             let c = color(g.tool);
-            let occupied = g.city.root(id) != id
+            let occupied = !g.city.can_zone(id, g.tool)
+                || g.city.root(id) != id
                 || g.city.world.lots.get(&id).is_some_and(|l| {
                     if l.kind.road() {
                         !g.tool.road()
@@ -456,7 +721,7 @@ pub fn people(g: &Meadow) -> Mesh {
     let e = &g.city.world.economy;
     let mut occupied = std::collections::BTreeSet::new();
     for (&farm, r) in &e.deliveries {
-        if r.at >= SIZE || r.next >= SIZE {
+        if r.at >= SIZE || r.next >= SIZE || floor(r.at) != g.layer {
             continue;
         }
         let p = point(r.at).lerp(point(r.next), g.clock) + V::Y * 0.018;
@@ -485,12 +750,12 @@ pub fn people(g: &Meadow) -> Mesh {
         }
     }
     for (&id, r) in &e.residents {
-        if r.at >= SIZE || r.next >= SIZE {
+        if r.at >= SIZE || r.next >= SIZE || floor(r.at) != g.layer {
             continue;
         }
         let a = point(r.at);
         let delta = point(r.next) - a;
-        let dwarf = g.city.family(r.home).1;
+        let dwarf = g.city.family(r.home).1 || g.city.mixed(r.home) && id.is_multiple_of(2);
         let mut pos = a + delta * g.clock + V::Y * 0.016;
         if r.target.is_none() && g.follow != Some(Focus::Person(id)) {
             continue;
@@ -523,6 +788,17 @@ pub fn people(g: &Meadow) -> Mesh {
                 0.16,
                 6,
                 color(Inspect),
+            );
+        }
+        let elf = g.city.elves(r.home);
+        if elf {
+            m.ring(
+                (pos + V::Y * 0.42).to_array(),
+                0.12,
+                0.,
+                0.23,
+                6,
+                [0.05, 0.64, 0.49],
             );
         }
         let start = m.0.len();
@@ -568,6 +844,34 @@ fn height_scale(dwarf: bool) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_current_level_draws_properties() {
+        let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
+        let mut g = Meadow::new(&t);
+        let base = tile(32, 47).unwrap();
+        let below = base + PLANE;
+        g.city.build_layer(below, below, Build::Stairs).unwrap();
+        let surface = buildings(&g).0.len();
+        assert!(surface > 0);
+        g.city
+            .build_layer(below + 1, below + 2, Build::Dig)
+            .unwrap();
+        g.city.edit(below + 1, below + 2, Road);
+        assert_eq!(surface, buildings(&g).0.len());
+        g.layer = 1;
+        assert!(buildings(&g).0.len() > surface);
+        assert_eq!(point(base), point(below));
+        g.layer = 2;
+        assert!(buildings(&g).0.is_empty());
+    }
+    #[test]
+    fn strata_keep_the_pick_plane_clear() {
+        for layer in 1..=3 {
+            let m = strata_ground(layer);
+            assert!(!m.0.is_empty());
+            assert!(m.0.iter().all(|v| v[1] < point(0).y));
+        }
+    }
     #[test]
     fn proportions() {
         let height = |dwarf: bool| {

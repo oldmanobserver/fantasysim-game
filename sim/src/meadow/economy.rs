@@ -90,9 +90,14 @@ impl City {
     }
 
     // A removed road under a carrier strands it until that tile is restored.
-    fn hop(&self, from: Id, to: Id) -> Option<Id> {
+    fn hop(&self, from: Id, to: Id, freight: bool) -> Option<Id> {
         let end = self.door(to)?;
-        if from >= SIZE || self.network[from as usize] != self.network[end as usize] {
+        let net = if freight {
+            &self.freight_net
+        } else {
+            &self.network
+        };
+        if from >= SIZE || net[from as usize] != net[end as usize] {
             return None;
         }
         if from == end {
@@ -102,11 +107,11 @@ impl City {
         let mut seen = [false; SIZE as usize];
         seen[end as usize] = true;
         while let Some(i) = queue.pop_front() {
-            for n in adjacent(i) {
+            for n in adjacent(i).chain(self.links(i, freight)) {
                 if n == from {
                     return Some(i);
                 }
-                if self.network[n as usize] != SIZE && !seen[n as usize] {
+                if net[n as usize] != SIZE && !seen[n as usize] {
                     seen[n as usize] = true;
                     queue.push_back(n)
                 }
@@ -248,7 +253,14 @@ impl City {
                 }
             }
         }
-        self.freight(&mut e, &sites, &active, &markets, advance);
+        let mut depots = BTreeMap::<Id, Vec<Id>>::new();
+        for &id in markets.values().flatten() {
+            depots
+                .entry(self.freight_district(id).unwrap())
+                .or_default()
+                .push(id);
+        }
+        self.freight(&mut e, &sites, &active, &depots, advance);
         for (&id, r) in &mut e.residents {
             let home = r.home;
             if advance {
@@ -296,7 +308,7 @@ impl City {
                     r.target = r.target.or(r.job);
                 }
             }
-            let next = r.target.and_then(|t| self.hop(r.at, t));
+            let next = r.target.and_then(|t| self.hop(r.at, t, false));
             r.blocked = r.target.is_some() && next.is_none();
             r.next = next.unwrap_or(r.at);
         }
@@ -327,11 +339,11 @@ impl City {
                     d.at = d.next
                 }
             }
-            let next = self.hop(d.at, d.market);
+            let next = self.hop(d.at, d.market, true);
             d.blocked = next.is_none()
                 || !active.contains(farm)
                 || !active.contains(&d.market)
-                || self.district(*farm) != self.district(d.market);
+                || self.freight_district(*farm) != self.freight_district(d.market);
             d.next = if d.blocked {
                 d.at
             } else {
@@ -355,7 +367,7 @@ impl City {
             if sites[&farm] != Farms || e.deliveries.contains_key(&farm) || e.stock[&farm] < 12 {
                 continue;
             }
-            let Some(list) = markets.get(&self.district(farm).unwrap()) else {
+            let Some(list) = markets.get(&self.freight_district(farm).unwrap()) else {
                 continue;
             };
             let level = |m: &Id| {

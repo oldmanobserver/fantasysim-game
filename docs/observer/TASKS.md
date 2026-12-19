@@ -2,9 +2,18 @@
 
 ## Current handoff | 19 December 2026
 
-- **Playable** is [Three Neighborhoods](../../Three-Neighborhoods.md), B01–06. Run Play.cmd then F4. Alder Vale retains the paused empty default. F4 is a prepared scenario with its own two populations and FO-TIER1 slots. F3 still opens East Ford.
-- **Review** The owner confirmed clinic and school placement works and requested the next milestone. The F4 scenario split is an implementation choice. Gate A newcomer observation remains outstanding. Gate B needs human review of the four levels at 48,48, named journeys, interruptions and legibility at scale. First next action is to reconcile both trees, then reproduce any B feedback against the evidence below. No C acceptance, branching, publication or legacy conversion.
-- **Evidence** See target/reviews/20261219-060725-115.zip, report.json, heights-check.json and tier_{surface,mine,upstairs,canopy,seam,crowd}.png. Reviewed six cutaways and routes, corrected shader tint, enlarged the loft and moved the crowd camera to the residential lanes. Desktop play by a newcomer and wider hardware remain open.
+- **Playable** is [Alder Vale layered Free Build](../../Three-Neighborhoods.md). Play.cmd starts paused and empty. F4 cycles the same address. F6 Surface, F7 Mine, F8 Canopy, F10 Loft. One new FO-LAND4 save in Meadow-v4. East Ford remains on F3.
+- **Owner decision** Integrate Three Neighborhoods into Free Build so players create their own underground and canopy towns. AV12 records this requirement. The old F4 split is superseded. The prepared district remains a verification fixture only.
+- **Review** Await player feedback on starting a mine or deck, stacking addresses and following interlevel traffic. First next action is to check both trees and reproduce feedback against the Free Build captures. Gate A newcomer observation and Gate B readability still need human evidence. Do not advance to C without review.
+- **Evidence** target/reviews/20261219-062526-128.zip and matching directory. Read layers-check.json and free_{surface,mine,canopy,loft}.png for the actual player-built trial. The earlier tier images and heights-check.json are separate fixture checks.
+
+## 19 December 2026 | One layered Free Build city
+
+Both main trees began clean. Game D:/data/github/fantasysim-game at 44182d0ad2dfe931f1b99fa63e54cb130c43ec55. Items D:/data/github/fantasysim-items at 9778ecac5479107af43adf2ad4b4606aa4091c56. No branching, commits or pushes. Changed game docs README, START-HERE, Three-Neighborhoods, Alder-Vale and docs/observer/{PLAN,TASKS}, sim/src/heights/land.rs, meadow.rs and meadow/{strata,parcel,economy,free_trial}.rs, preview/src/{main,gpu}.rs, ford/meadow/{grounds,heights_view,mod,panel,view}.rs, runner/src/main.rs and scripts/Verify.ps1. Items changed docs/observer/CONTENT.md and 2026/Requirements/Fantasy_City_Builder_Requirements_v0.1.md.
+
+Ran locked release build and full scripts/Verify.ps1 per START-HERE. Format, build, strict Clippy, 70 tests, replay, 90 captures and ZIP integrity passed. Reviewed all four level views. Seed 46 trial grew 38 surface, 30 mine, 44 canopy and 36 loft residents. Received 262 meals. Tests cover mixed-level travel, independent stairs and lifts, held freight, single recovery receipt, undo, protected foundations, tree naming, ore accounting, level picking and current save replay.
+
+The same 96 by 96 addresses exist on each level. Horizontal coordinates use id modulo PLANE, while SIZE is now the four-level sentinel. Planning, household policy, service demand, clock and ledger live in the meadow world. Timber supports and deck anchors are automatic. Lower levels use simplified context scenery. Prepared caravan streaming, ride tour and worn shortcut checks remain fixture-only. Rates, policy defaults and visuals are trial choices. No backward save conversion.
 
 ## 19 December 2026 | Three Neighborhoods
 

@@ -2,13 +2,17 @@
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
 pub const SIDE: u16 = 96;
-pub const SIZE: u16 = SIDE * SIDE;
+pub const PLANE: Id = SIDE * SIDE;
+pub const SIZE: Id = 4 * PLANE;
+pub fn floor(id: Id) -> u16 {
+    id / PLANE
+}
 pub type Id = u16;
 pub fn tile(x: i32, z: i32) -> Option<Id> {
     ((0..96).contains(&x) && (0..96).contains(&z)).then(|| z as Id * SIDE + x as Id)
 }
 pub fn adjacent(id: Id) -> impl Iterator<Item = Id> {
-    let (x, z) = ((id % SIDE) as i32, (id / SIDE) as i32);
+    let (x, z) = ((id % SIDE) as i32, (id % PLANE / SIDE) as i32);
     [
         tile(x, z + 1),
         tile(x, z - 1),
@@ -17,6 +21,7 @@ pub fn adjacent(id: Id) -> impl Iterator<Item = Id> {
     ]
     .into_iter()
     .flatten()
+    .map(move |n| n + floor(id) * PLANE)
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Use {
@@ -33,6 +38,10 @@ pub enum Use {
 }
 use Use::*;
 pub mod economy;
+mod free_trial;
+pub use free_trial::*;
+mod strata;
+pub use strata::*;
 mod parcel;
 pub use economy::*;
 mod trial;
@@ -62,7 +71,7 @@ impl Use {
     }
 }
 pub fn area(a: Id, b: Id, k: Use) -> Vec<Id> {
-    if a >= SIZE || b >= SIZE {
+    if a >= SIZE || b >= SIZE || floor(a) != floor(b) {
         return vec![];
     }
     let (x, y, u, v) = (a % SIDE, a / SIDE, b % SIDE, b / SIDE);
@@ -91,6 +100,7 @@ pub struct District {
     pub people: u32,
     pub households: u32,
     pub dwarves: u32,
+    pub elves: u32,
     pub staffed: [u32; 5],
     pub open: [u32; 5],
     pub pending: [u32; 5],
@@ -99,6 +109,9 @@ pub struct District {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct World {
+    pub strata: Strata,
+    policies: [u8; 4],
+    origins: BTreeMap<Id, u8>,
     pub seed: u32,
     pub ticks: u64,
     pub economy: Economy,
@@ -110,6 +123,7 @@ pub struct City {
     pub world: World,
     owners: Vec<Id>,
     pub network: Vec<Id>,
+    freight_net: Vec<Id>,
     pub districts: BTreeMap<Id, District>,
     pub total: District,
     pub civic: [(u8, u8); 2],
@@ -121,7 +135,10 @@ impl City {
     pub fn new(seed: u32, capacity: [u32; 5]) -> Self {
         Self {
             world: World {
+                strata: Strata::default(),
                 seed,
+                policies: [0, 1, 1, 0],
+                origins: BTreeMap::new(),
                 ticks: 0,
                 economy: Economy::default(),
                 plots: BTreeMap::new(),
@@ -129,6 +146,7 @@ impl City {
             },
             owners: (0..SIZE).collect(),
             network: vec![SIZE; SIZE as usize],
+            freight_net: vec![SIZE; SIZE as usize],
             districts: BTreeMap::new(),
             total: District::default(),
             civic: [(2, 2), (3, 2)],
@@ -142,10 +160,64 @@ impl City {
         c.civic = t.specialties.each_ref().map(|s| (s.frontage, s.depth));
         c
     }
+    pub fn policy(&self, level: u16) -> &'static str {
+        ["Open", "Preferred", "Strict"][self.world.policies[level as usize] as usize]
+    }
+    pub fn cycle_policy(&mut self, level: u16) {
+        if level >= 4 {
+            return;
+        }
+        self.checkpoint();
+        let p = &mut self.world.policies[level as usize];
+        *p = (*p + 1) % 3;
+    }
+    pub fn mixed(&self, id: Id) -> bool {
+        self.world.origins.get(&id) == Some(&3)
+    }
+    pub fn elves(&self, id: Id) -> bool {
+        self.world.origins.get(&id) == Some(&2)
+    }
+    fn admit(&mut self, id: Id) {
+        let level = floor(id);
+        let local = match level {
+            1 => 1,
+            2 => 2,
+            _ => 0,
+        };
+        let p = self.world.policies[level as usize];
+        let pick = if p == 2 || p == 1 && !(id ^ self.world.seed as u16).is_multiple_of(4) {
+            local
+        } else if level == 3 && self.family(id).0 > 1 && id.is_multiple_of(2) {
+            // Consecutive resident IDs alternate species in a mixed loft.
+            3
+        } else if level != 0 && id.is_multiple_of(3) {
+            2
+        } else {
+            u8::from(self.family(id).1)
+        };
+        self.world.origins.insert(id, pick);
+    }
+    fn valid_origins(&self) -> bool {
+        self.world.policies.iter().all(|p| *p <= 2)
+            && self.world.origins.iter().all(|(id, v)| {
+                *v <= 3 && self.world.plots.contains_key(id) && self.world.lots[id].kind == Homes
+            })
+            && self
+                .world
+                .plots
+                .keys()
+                .all(|id| self.world.lots[id].kind != Homes || self.world.origins.contains_key(id))
+    }
     pub fn family(&self, id: Id) -> (u32, bool) {
         let mut n = (id as u32 ^ self.world.seed).wrapping_mul(0x9e3779b9);
         n ^= n >> 16;
-        (1 + n % 6, (n >> 8) % 5 < 2)
+        (
+            1 + n % 6,
+            self.world
+                .origins
+                .get(&id)
+                .map_or((n >> 8) % 5 < 2, |v| *v == 1),
+        )
     }
     pub fn door(&self, id: Id) -> Option<Id> {
         let id = self.root(id);
@@ -158,7 +230,7 @@ impl City {
         self.door(id).map(|d| self.network[d as usize])
     }
     pub fn edit(&mut self, a: Id, b: Id, k: Use) -> usize {
-        if a >= SIZE || b >= SIZE || k == Inspect {
+        if a >= SIZE || b >= SIZE || floor(a) != floor(b) || k == Inspect {
             return 0;
         }
         let special = if k.special() {
@@ -174,7 +246,7 @@ impl City {
         } else if k == Erase {
             area(a, b, k)
                 .into_iter()
-                .filter(|i| self.world.lots.contains_key(i))
+                .filter(|i| self.world.lots.contains_key(i) && self.can_erase(*i))
                 .map(|i| self.root(i))
                 .collect::<std::collections::BTreeSet<_>>()
                 .into_iter()
@@ -183,7 +255,7 @@ impl City {
         } else {
             area(a, b, k)
                 .into_iter()
-                .filter(|&i| self.root(i) == i)
+                .filter(|&i| self.root(i) == i && self.can_zone(i, k))
                 .filter(|id| match self.world.lots.get(id) {
                     None => k != Erase,
                     Some(l) => {
@@ -201,15 +273,12 @@ impl City {
         if ids.is_empty() {
             return 0;
         }
-        if self.undo.len() >= 64 {
-            self.undo.pop_front();
-        }
-        self.undo.push_back(self.world.clone());
-        self.redo.clear();
+        self.checkpoint();
         for &id in &ids {
             if k == Erase {
                 self.world.lots.remove(&id);
                 self.world.plots.remove(&id);
+                self.world.origins.remove(&id);
             } else {
                 self.world.lots.insert(
                     id,
@@ -229,6 +298,13 @@ impl City {
         }
         self.rebuild();
         ids.len()
+    }
+    fn checkpoint(&mut self) {
+        if self.undo.len() >= 64 {
+            self.undo.pop_front();
+        }
+        self.undo.push_back(self.world.clone());
+        self.redo.clear();
     }
     pub fn undo(&mut self, redo: bool) -> bool {
         if redo {
@@ -262,28 +338,54 @@ impl City {
                 self.owners[i as usize] = id
             }
         }
-        self.network.fill(SIZE);
-        self.districts.clear();
+        self.reach(false);
+        if self.world.strata.stairs.is_empty() && self.world.strata.lifts.is_empty() {
+            self.freight_net.clone_from(&self.network)
+        } else {
+            self.reach(true)
+        }
+    }
+    fn freight_district(&self, id: Id) -> Option<Id> {
+        self.door(id).map(|d| self.freight_net[d as usize])
+    }
+    fn reach(&mut self, freight: bool) {
+        let mut net = vec![SIZE; SIZE as usize];
+        if !freight {
+            self.districts.clear();
+        }
         for (&start, l) in &self.world.lots {
-            if !l.kind.road() || self.network[start as usize] != SIZE {
+            if !l.kind.road() || net[start as usize] != SIZE {
                 continue;
             }
-            self.districts.insert(start, District::default());
-            self.network[start as usize] = start;
+            if !freight {
+                self.districts.insert(start, District::default());
+            }
+            net[start as usize] = start;
             let mut q = VecDeque::from([start]);
             while let Some(p) = q.pop_front() {
-                for n in adjacent(p) {
-                    if self.network[n as usize] == SIZE
+                for n in adjacent(p).chain(self.links(p, freight)) {
+                    if net[n as usize] == SIZE
                         && self.world.lots.get(&n).is_some_and(|l| l.kind.road())
                     {
-                        self.network[n as usize] = start;
+                        net[n as usize] = start;
                         q.push_back(n)
                     }
                 }
             }
         }
+        if freight {
+            self.freight_net = net
+        } else {
+            self.network = net
+        }
     }
     fn census(&mut self) {
+        let mut mixed_dwarves = BTreeMap::<Id, u32>::new();
+        for (&pid, r) in &self.world.economy.residents {
+            if pid.is_multiple_of(2) && self.mixed(r.home) {
+                *mixed_dwarves.entry(r.home).or_default() += 1;
+            }
+        }
         for d in self.districts.values_mut() {
             *d = District::default()
         }
@@ -294,12 +396,17 @@ impl City {
             }
             let key = self.district(id).unwrap_or(SIZE);
             let (size, dwarf) = self.family(id);
+            let elf = self.elves(id);
             let staffed = l.kind.service().is_some() && self.staffed(id);
             let d = self.districts.entry(key).or_default();
             if l.kind == Homes && l.built() {
                 d.people += size;
                 d.households += 1;
-                if dwarf {
+                if let Some(count) = mixed_dwarves.get(&id) {
+                    d.dwarves += count;
+                } else if elf {
+                    d.elves += size;
+                } else if dwarf {
                     d.dwarves += size
                 }
             } else if let Some(i) = l.kind.service() {
@@ -316,6 +423,7 @@ impl City {
         for d in self.districts.values_mut() {
             self.total.people += d.people;
             self.total.dwarves += d.dwarves;
+            self.total.elves += d.elves;
             self.total.households += d.households;
             for i in 0..5 {
                 let threshold = [1, 2, 4, 8, 12][i];
@@ -345,7 +453,7 @@ impl City {
             }
         }
         while let Some(d) = queue.pop_front() {
-            for n in adjacent(d) {
+            for n in adjacent(d).chain(self.links(d, false)) {
                 if self.network[n as usize] != SIZE && next[n as usize] == SIZE {
                     next[n as usize] = d;
                     queue.push_back(n)
@@ -392,6 +500,9 @@ impl City {
                     }
                     *n -= 1;
                 }
+                if l.kind == Homes {
+                    self.admit(id);
+                }
                 self.claim(id, p);
                 starts += 1;
             }
@@ -407,7 +518,7 @@ impl City {
     }
     pub fn encode(&self) -> Result<Vec<u8>, String> {
         let bytes = serde_json::to_vec(&self.world).map_err(|e| e.to_string())?;
-        let mut out = b"FO-LAND3".to_vec();
+        let mut out = b"FO-LAND4".to_vec();
         out.extend(crc32fast::hash(&bytes).to_le_bytes());
         out.extend(bytes);
         Ok(out)
@@ -415,7 +526,7 @@ impl City {
     pub fn restore(&mut self, data: &[u8]) -> Result<(), String> {
         if data.len() < 12
             || data.len() > 16_000_000
-            || &data[..8] != b"FO-LAND3"
+            || &data[..8] != b"FO-LAND4"
             || data[8..12] != crc32fast::hash(&data[12..]).to_le_bytes()
         {
             return Err("Invalid meadow save".into());
@@ -437,7 +548,8 @@ impl City {
         candidate.civic = self.civic;
         candidate.world = w;
         candidate.connect();
-        if !candidate.validate_economy() {
+        if !candidate.valid_origins() || !candidate.valid_strata() || !candidate.validate_economy()
+        {
             return Err("Invalid neighborhood ledger".into());
         }
         candidate.census();
@@ -495,12 +607,22 @@ pub fn verify(seed: u32, capacity: [u32; 5]) -> Result<serde_json::Value, String
         return Err("Parcel reload".into());
     }
     Ok(
-        serde_json::json!({"properties":true,"tiles":SIZE,"people":pop,"households":c.total.households,"dwarves":c.total.dwarves,"open":c.total.open,"undo_redo":true}),
+        serde_json::json!({"properties":true,"tiles":PLANE,"people":pop,"households":c.total.households,"dwarves":c.total.dwarves,"open":c.total.open,"undo_redo":true}),
     )
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn plane_boundaries() {
+        for level in 0..4 {
+            let first = level * PLANE;
+            assert!(adjacent(first).all(|n| floor(n) == level));
+            assert_eq!(adjacent(first + PLANE - 1).count(), 2);
+            assert_eq!(area(first, first + SIDE + 1, Homes).len(), 4);
+        }
+        assert!(area(0, PLANE, Road).is_empty());
+    }
     #[test]
     fn free_growth() {
         verify(46, [18, 12, 16, 30, 24]).unwrap();

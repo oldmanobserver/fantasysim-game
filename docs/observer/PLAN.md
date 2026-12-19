@@ -34,7 +34,7 @@ Proposed next review, A17–A24. Deliver together. Keep Alder Vale as the playab
 
 ## B | Three Neighborhoods
 
-The [F4 district trial](../../Three-Neighborhoods.md) exercises B01–06 in the existing viewer with separate current-build state. Keep the empty Free Build start. Verify V02 wrapped caravan admission and eviction and V03 independent access. Compare 24 and 1,000 residents across save, closure and recovery. Inspect authority and lease at the same address on all four levels. Require player feedback on readability and traversal before advancing. Gate A newcomer observation remains separate.
+The [layered town](../../Three-Neighborhoods.md) belongs in one Free Build world. Test surface, mine, canopy and upper-floor growth together. F4 cycles levels. Keep the prepared B01–06 routes only as automated fixtures. Keep the empty Free Build start. Verify V02 wrapped caravan admission and eviction and V03 independent access. Compare 24 and 1,000 residents across save, closure and recovery. Inspect authority and lease at the same address on all four levels. Require player feedback on readability and traversal before advancing. Gate A newcomer observation remains separate.
 
 ## Engineering boundaries
 

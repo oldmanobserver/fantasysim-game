@@ -68,7 +68,11 @@ fn barn(m: &mut Mesh, p: V) {
 pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32) {
     let rear = 1. - 2. * d;
     let center = p + V::Z * (1. - d);
-    let grass = if matches!(k, Industry | Commerce) {
+    let grass = if floor(id) == 1 {
+        [0.36, 0.27, 0.23]
+    } else if floor(id) == 2 {
+        [0.44, 0.235, 0.086]
+    } else if matches!(k, Industry | Commerce) {
         [0.54, 0.39, 0.19]
     } else {
         [0.245 + noise(id as u32) * 0.065, 0.48, 0.097]

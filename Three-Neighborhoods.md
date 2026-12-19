@@ -1,32 +1,25 @@
-# Three Neighborhoods | B01–B06
+# Alder Vale | Build across levels
 
-Launch Play.cmd. Press **F4** from Alder Vale or click **Three districts**. The district scenario starts paused with 24 residents. F4 returns to the same Free Build town. The two clocks advance independently while each view is active. Switching pauses the destination.
+Start **Play.cmd**. You have one empty, paused city. The four tabs keep the camera over the same address. Press **F4** to cycle, or use **F6 Surface**, **F7 Mine**, **F8 Canopy** and **F10 Loft**. The top bar counts everyone. The selected level shows how many live there.
 
-## One address, four views
+## Build your first underground street
 
-At **48,48**, press **1** for the miners' tunnel, **2** for the forge, **3** for the human and dwarf family upstairs and **4** for the wardens' canopy. Click a tile to inspect its rights and lease. A level change keeps the address selected. **R** returns to the forge address on the current level. Coordinates start at zero. Pan with right drag, tilt with middle drag, rotate with Q/E and zoom with the wheel.
+1. Draw a surface road. Switch to Mine and choose Stairs. Click over the road. A landing creates a road tile at each end. You can also start on bare ground without drawing the surface road first.
+2. Choose Dig. Drag a rectangle about 12 squares wide and 5 deep that includes or touches the landing. Timber supports are automatic. A newly excavated square yields four stone once. Support adds masonry for two stone.
+3. Use 1 or 2 to run a road through the prepared area from the landing. Paint Homes along that road. Add workplaces and services using the familiar Free Build tools.
+4. Press Space. Return to the surface to see your entrance. Inspect a resident to follow a trip. Stairs carry workers and shoppers. Place a Lift for food shipments between levels. A lift can share a stair landing.
 
-## Follow a journey
+## Grow a canopy or add an upper floor
 
-- Choose **Mira** and press Space. Follow the worker from the loft through the mine and canopy. Ride with Mira to cover two horizontal route steps per tick. T cycles speeds. Pan to release the camera.
-- Toggle **Mine stairs** closed. Check the blocked passenger and increasing delivered ore count. Reopen the stairs, then close the freight lift while loaded. The cart keeps its four crates. Reopening allows a single receipt. Closing the canopy link isolates the deck without transferring the lease.
-- Choose **Tarin**. The caravan crosses from 95 to 0 after two ticks from a fresh start. Check the origin, crossings and admission count.
-- **1,000 residents** switches to a separate busy district. **Small district** returns to your changes. F5 and F9 save and load the displayed district in its own slot without touching Free Build.
+On Canopy, place Stairs and drag **Deck** from the landing. The city adds trees or posts as anchors. Add roads and zones on the deck. Surface homes can remain below. Plant trees on the surface, inspect to name them, or use Protect to prevent excavation through their roots.
 
-## Change the district
+For a Loft, build the street and properties below first. Place stairs over the street, extend **Loft** across the finished buildings and street, then draw the upper road above the street. Paint homes above buildings. A lower property stays protected while occupied space depends on it.
 
-Select a level and a tile before using the right panel. Actions take effect while paused.
+## Access and changes
 
-| Level | Try this |
-| --- | --- |
-| Mine | Support 45,48 for two stone. Excavate 45,47 for four. A second cut yields nothing. Old Rowan protects 44,47. |
-| Surface | Name the tree at 52,47 using up to 18 letters, digits, spaces, hyphens or apostrophes. Press Enter. Toggle protection to preserve its roots. |
-| Canopy | Build a deck at 51,47. Extensions need an adjacent platform and a nearby tree. |
-| Surface | After Mira crosses 47,48 twice, pave it. The worn track alone grants no frontage at 47,47. Unused wear fades every 48 ticks. |
-| Mine | Change policy to Preferred or Strict. Lease at 47,48 to admit the mixed family. Strict canopy has no eligible applicant in this trial. Existing leases remain. |
+- Click a stair or lift again with its own tool to close or reopen it. Inspect either end to check the connection. For a route between mine and canopy, connect the two surface landings by road. Freight needs lifts at both ends.
+- X erases zones, roads and whole properties on the selected level. Remove clears a landing's links or unused terrain. Remove upper uses before clearing their foundation. Restore a missing road to reactivate a landing.
+- Policy applies to future household sites. Preferred favors dwarves underground and elves in the canopy. Strict reserves new homes for the level's preferred species, human on Surface and Loft. Open lofts can welcome mixed households.
+- Undo and redo rewind the entire city together. F5 and F9 use a new Meadow-v4 slot with all levels, residents, trees, cargo and links. Start fresh.
 
-## Scope of this build
-
-This is a prepared scenario with fixed transfers and an independent replenishing ore supply. Excavated construction stone is accounted separately. Each level has one lease policy. Open accepts the first pair, Preferred favors a household with a locally preferred member and Strict requires one. The two bids are human and human–dwarf. Elves already occupy the canopy. Local errands follow short street routes. The camera shows up to four local residents per tile. The rolling stream covers the caravan corridor. The wider region stays in memory.
-
-Verify.cmd records heights-check.json and six tier images with the existing evidence. Compare the two population runs and inspect the cutaways, route interruptions and crossing. Automation does not establish that players understand the stacked address.
+The former prepared district is retained for automated testing. Its fixed caravan, riding tour, shortcut trial and population switch are separate from Free Build. Verify.cmd captures the player-built town in free_surface, free_mine, free_canopy and free_loft and records layers-check.json.

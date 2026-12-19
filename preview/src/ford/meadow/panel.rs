@@ -1,6 +1,227 @@
 use super::super::ui::{Canvas, BG, GOLD, PANEL, RED, SOFT, WHITE};
 use super::*;
 use Button::*;
+const LEVELS: [&str; 4] = ["Surface", "Mine", "Canopy", "Loft"];
+
+fn layer_controls(c: &mut Canvas<Button>, g: &Meadow) {
+    let city = &g.city;
+    let tab = [248., 82., 658., 76.];
+    c.panel(tab, BG);
+    c.buttons.push((tab, Ignore));
+    for (i, label) in ["F6   Surface", "F7   Mine", "F8   Canopy", "F10   Loft"]
+        .into_iter()
+        .enumerate()
+    {
+        c.button(
+            [258. + i as f32 * 161., 91., 155., 34.],
+            label,
+            Level(i as u16),
+            i as u16 == g.layer,
+        );
+    }
+    let population = city
+        .world
+        .economy
+        .residents
+        .values()
+        .filter(|r| floor(r.home) == g.layer)
+        .count();
+    let s = &city.world.strata;
+    c.text(
+        262.,
+        133.,
+        0,
+        &format!("{} residents here", population),
+        WHITE,
+    );
+    c.text(433., 133., 0, &format!("Stone   {}", s.stone), GOLD);
+    c.text(
+        552.,
+        133.,
+        0,
+        &format!(
+            "Stairs   {} open",
+            s.stairs
+                .iter()
+                .filter(|&&id| !city.links(id, false).is_empty())
+                .count()
+        ),
+        SOFT,
+    );
+    c.text(
+        720.,
+        133.,
+        0,
+        &format!(
+            "Freight lifts   {} open",
+            s.lifts
+                .iter()
+                .filter(|&&id| !city.links(id, true).is_empty())
+                .count()
+        ),
+        SOFT,
+    );
+
+    let area = [16., 82., 206., 539.];
+    c.panel(area, BG);
+    c.buttons.push((area, Ignore));
+    let actions: &[(Build, &str)] = match g.layer {
+        1 => &[
+            (Build::Stairs, "Stairs"),
+            (Build::Lift, "Lift"),
+            (Build::Dig, "Dig"),
+            (Build::Support, "Support"),
+            (Build::Remove, "Remove"),
+        ],
+        2 => &[
+            (Build::Stairs, "Stairs"),
+            (Build::Lift, "Lift"),
+            (Build::Deck, "Deck"),
+            (Build::Remove, "Remove"),
+        ],
+        3 => &[
+            (Build::Stairs, "Stairs"),
+            (Build::Lift, "Lift"),
+            (Build::Loft, "Loft"),
+            (Build::Remove, "Remove"),
+        ],
+        _ => &[
+            (Build::Tree, "Plant"),
+            (Build::Protect, "Protect"),
+            (Build::Remove, "Remove"),
+        ],
+    };
+    c.text(
+        26.,
+        91.,
+        0,
+        match g.layer {
+            0 => "TREES",
+            1 => "MINE WORKS",
+            2 => "CANOPY WORKS",
+            _ => "UPPER FLOOR",
+        },
+        GOLD,
+    );
+    let mut y = 113.;
+    for (index, &(build, label)) in actions.iter().enumerate() {
+        let wide = index + 1 == actions.len() && index % 2 == 0;
+        c.button(
+            [
+                26. + (index % 2) as f32 * 95.,
+                y,
+                if wide { 186. } else { 91. },
+                30.,
+            ],
+            label,
+            BuildTool(build),
+            g.build == Some(build),
+        );
+        if wide || index % 2 == 1 {
+            y += 34.;
+        }
+    }
+    c.button(
+        [26., y, 186., 30.],
+        &format!("Policy   /   {}", city.policy(g.layer)),
+        Policy,
+        false,
+    );
+    y += 39.;
+    let tools = [
+        Road, Stone, Homes, Commerce, Industry, Farms, Clinic, School, Erase, Inspect,
+    ];
+    let labels = ["1", "2", "3", "4", "5", "6", "7", "8", "X", "I"];
+    for (i, k) in tools.into_iter().enumerate() {
+        if let Some(title) = match i {
+            0 => Some("ROADS"),
+            2 => Some("ZONES"),
+            6 => Some("SPECIAL BUILDINGS"),
+            8 => Some("TOOLS"),
+            _ => None,
+        } {
+            c.text(26., y, 0, title, GOLD);
+            y += 21.;
+        }
+        let name = match k {
+            Clinic | School => {
+                let (w, d) = city.civic[usize::from(k == School)];
+                format!("{} {w}x{d}", k.label())
+            }
+            Road => "Dirt".into(),
+            Stone => "Stone".into(),
+            _ => k.label().to_owned(),
+        };
+        let pair = !(2..8).contains(&i);
+        let x = if pair && i % 2 == 1 { 121. } else { 26. };
+        c.button(
+            [x, y, if pair { 91. } else { 186. }, 29.],
+            &format!("{}  {name}", labels[i]),
+            Tool(k),
+            g.build.is_none() && g.tool == k,
+        );
+        c.rect([x, y, 5., 29.], view::color(k));
+        if !pair || i % 2 == 1 {
+            y += 33.;
+        }
+    }
+}
+
+fn ground_status(g: &Meadow, id: Id) -> &'static str {
+    let s = &g.city.world.strata;
+    if s.protected.contains(&id) {
+        return "Protected tree";
+    }
+    if s.trees.contains(&id) {
+        return "Tree";
+    }
+    if s.supports.contains(&id) {
+        return if floor(id) == 2 {
+            "Deck support"
+        } else {
+            "Mine support"
+        };
+    }
+    match (floor(id), g.city.ready(id)) {
+        (1, true) => "Excavated tunnel",
+        (1, false) => "Rock   /   Excavate here",
+        (2, true) => "Canopy deck",
+        (2, false) => "Open air   /   Build a deck",
+        (3, true) => "Upper floor",
+        (3, false) => "Open air   /   Build a loft",
+        _ => "Open land",
+    }
+}
+fn link_status(g: &Meadow, id: Id) -> String {
+    let s = &g.city.world.strata;
+    let mut links = vec![];
+    for layer in 1..=3 {
+        let peer = id % PLANE + layer * PLANE;
+        if floor(id) != 0 && peer != id {
+            continue;
+        }
+        for (label, installed, closed) in [
+            ("Stairs", &s.stairs, &s.closed_stairs),
+            ("Lift", &s.lifts, &s.closed_lifts),
+        ] {
+            if installed.contains(&peer) {
+                links.push(format!(
+                    "{label} / {} / {}",
+                    LEVELS[layer as usize],
+                    if g.city.links(peer, label == "Lift").is_empty() && !closed.contains(&peer) {
+                        "Missing road"
+                    } else if closed.contains(&peer) {
+                        "Closed"
+                    } else {
+                        "Open"
+                    }
+                ));
+            }
+        }
+    }
+    links.join("\n")
+}
+
 pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     let mut c = Canvas::new(
         2. * g.scale() / g.size.0 as f32,
@@ -14,11 +235,12 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     c.text(21., 7., 3, "Alder Vale", WHITE);
     c.text(22., 41., 0, "FREE BUILD    /    96 x 96", GOLD);
     for (x, title, v) in [
-        (200., "POPULATION", d.people.to_string()),
-        (323., "HOMES", d.households.to_string()),
-        (409., "HUMANS", (d.people - d.dwarves).to_string()),
-        (505., "DWARVES", d.dwarves.to_string()),
-        (612., "DAY", (1 + city.world.ticks / 120).to_string()),
+        (200., "PEOPLE", d.people.to_string()),
+        (280., "HOMES", d.households.to_string()),
+        (360., "HUMANS", (d.people - d.dwarves - d.elves).to_string()),
+        (447., "DWARVES", d.dwarves.to_string()),
+        (540., "ELVES", d.elves.to_string()),
+        (620., "DAY", (1 + city.world.ticks / 120).to_string()),
     ] {
         c.text(x, 12., 0, title, GOLD);
         c.text(x, 34., 2, &v, WHITE)
@@ -39,44 +261,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     c.button([973., 13., 79., 40.], "Redo", Redo, false);
     c.button([1067., 13., 90., 40.], "Save F5", Save, false);
     c.button([1164., 13., 95., 40.], "Load F9", Load, false);
-    let tools = [
-        Road, Stone, Homes, Commerce, Industry, Farms, Clinic, School, Erase, Inspect,
-    ];
-    let labels = ["1", "2", "3", "4", "5", "6", "7", "8", "X", "I"];
-    let mut y = 94.;
-    c.panel([16., 85., 181., 500.], BG);
-    c.buttons.push(([16., 85., 181., 500.], Ignore));
-    for (i, k) in tools.into_iter().enumerate() {
-        if let Some(title) = match i {
-            0 => Some("ROADS"),
-            2 => Some("ZONES"),
-            6 => Some("SPECIAL BUILDINGS"),
-            8 => Some("TOOLS"),
-            _ => None,
-        } {
-            c.text(28., y, 0, title, GOLD);
-            y += 25.;
-        }
-        c.button(
-            [26., y, 161., 33.],
-            &format!(
-                "{}   {}",
-                labels[i],
-                match k {
-                    Clinic | School => {
-                        let (w, d) = city.civic[usize::from(k == School)];
-                        format!("{} {w}x{d}", k.label())
-                    }
-
-                    _ => k.label().to_owned(),
-                }
-            ),
-            Tool(k),
-            g.tool == k,
-        );
-        c.rect([26., y, 6., 33.], view::color(k));
-        y += 38.;
-    }
+    layer_controls(&mut c, g);
     let x = 936.;
     let e = &city.world.economy;
     let selected = g.selected.map(|id| city.root(id));
@@ -178,7 +363,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
             })
             .count();
         let status = if blocked > 0 {
-            format!("Blocked loads {blocked}  /  Repair roads")
+            format!("Blocked loads {blocked}  /  Check roads & lifts")
         } else if let Some(lost) = city
             .districts
             .get(&SIZE)
@@ -215,7 +400,12 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
             x,
             y + 12.,
             0,
-            &format!("PARCEL {id}    /    {} , {}", id % SIDE + 1, id / SIDE + 1),
+            &format!(
+                "{}   /   Parcel {id}   /   {}, {}",
+                LEVELS[floor(id) as usize],
+                id % SIDE + 1,
+                id % PLANE / SIDE + 1
+            ),
             GOLD,
         );
         if let Some(l) = city.world.lots.get(&id) {
@@ -259,7 +449,15 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                 let (n, dwarf) = city.family(id);
                 format!(
                     "{} household  /  Residents {n}",
-                    if dwarf { "Dwarf" } else { "Human" }
+                    if city.mixed(id) {
+                        "Mixed"
+                    } else if city.elves(id) {
+                        "Elf"
+                    } else if dwarf {
+                        "Dwarf"
+                    } else {
+                        "Human"
+                    }
                 )
             } else if city.staffed(id) {
                 let i = l.kind.service().unwrap();
@@ -271,6 +469,11 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                 "No worker / Connect more homes".into()
             };
             c.text(x, y + 65., 0, &line, SOFT);
+            if l.kind.road() {
+                for (i, line) in link_status(g, id).lines().take(6).enumerate() {
+                    c.text(x, y + 88. + i as f32 * 18., 0, line, GOLD);
+                }
+            }
             if l.built() {
                 let stock = e.stock.get(&id).copied().unwrap_or_default();
                 let info = match l.kind {
@@ -321,7 +524,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                         x,
                         y + 135.,
                         0,
-                        &format!("{action}  /  Home {}  /  {} meals held", r.home, r.basket),
+                        &format!("{action}  /  Home {}  /  {} meals", r.home, r.basket),
                         SOFT,
                     );
                     let f = Focus::Person(pid);
@@ -369,7 +572,24 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                 }
             }
         } else {
-            c.text(x, y + 42., 1, "Open land", WHITE);
+            c.text(x, y + 42., 1, ground_status(g, id), WHITE);
+            if city.world.strata.trees.contains(&id) {
+                c.text(
+                    x,
+                    y + 76.,
+                    1,
+                    city.world
+                        .strata
+                        .names
+                        .get(&id)
+                        .map_or("Unnamed", String::as_str),
+                    GOLD,
+                );
+                c.button([x, y + 115., 180., 34.], "Name tree", NameTree(id), false);
+            }
+            for (i, line) in link_status(g, id).lines().enumerate() {
+                c.text(x, y + 76. + i as f32 * 21., 0, line, GOLD);
+            }
         }
     }
     c.panel([0., 632., 1280., 88.], BG);
@@ -384,12 +604,42 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     );
     let hint = if !g.message.is_empty() {
         g.message.as_str()
+    } else if let Some(build) = g.build {
+        match build {
+            Build::Dig => "Drag from stairs to dig for stone. Add roads and zone the tunnel.",
+            Build::Deck => "Drag from the stair to extend the deck. Add roads and zone homes.",
+            Build::Loft => "Extend from stairs above finished buildings and roads.",
+            Build::Stairs => {
+                "Click to link this level to the surface. Click again to close or reopen."
+            }
+            Build::Lift => "Connect freight to the surface. Residents also need stairs.",
+            Build::Support => "Reinforce an excavated tile for two stone.",
+            Build::Tree => "Plant a tree on the surface.",
+            Build::Protect => "Click a tree to protect it. Click again to release protection.",
+            Build::Remove if g.layer == 0 => {
+                "Remove an unprotected tree. Use X to erase zoning or properties."
+            }
+            Build::Remove => "Remove a link or unused ground. Use X to erase zoning or properties.",
+        }
+    } else if g.layer != 0
+        && city
+            .world
+            .strata
+            .terrain
+            .range(g.layer * PLANE..(g.layer + 1) * PLANE)
+            .next()
+            .is_none()
+    {
+        "Begin with Stairs to connect this level to the surface."
     } else {
         match g.tool {
+            Road | Stone if g.layer != 0 => {
+                "Drag roads across prepared ground. Zone homes along the road."
+            }
             Road | Stone => {
                 "Drag a road anywhere. Paint homes beside it, then press Space to grow."
             }
-            Homes => "Drag beside a road. Families arrive automatically when time runs.",
+            Homes => "Drag beside a road. Policy sets which households can move in.",
             Farms => "Paint at least 3x2 or 2x3 by a road. Allow 4x4 for a large farm.",
             Commerce | Industry => {
                 "Drag a zone beside a road. Local demand determines when it develops."
@@ -404,18 +654,49 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
         648.,
         1,
         &hint.chars().take(80).collect::<String>(),
-        if g.tool == Erase { RED } else { WHITE },
+        if g.build == Some(Build::Remove) || g.build.is_none() && g.tool == Erase {
+            RED
+        } else {
+            WHITE
+        },
     );
     c.text(21.,685.,0,"Right drag   Pan       Middle drag   Orbit & tilt       Wheel   Zoom       Space   Time       Ctrl+Z / Y   Undo / redo",SOFT);
     c.button([896., 651., 107., 44.], "Q   Left", Turn(-1), false);
     c.button([1010., 651., 110., 44.], "E   Right", Turn(1), false);
     c.button([1127., 651., 133., 44.], "R   Reset", Reset, false);
-    c.button(
-        [16., 594., 181., 32.],
-        "F4   Three districts",
-        District(district::Command::Switch),
-        false,
-    );
     g.buttons = c.buttons;
     c.mesh
+}
+
+#[test]
+fn all_layer_tools_have_clickable_centers() {
+    let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
+    let mut g = Meadow::new(&t);
+    for layer in 0..4 {
+        g.layer = layer;
+        draw(&mut g);
+        assert_eq!(
+            g.buttons
+                .iter()
+                .filter(|(_, b)| matches!(b, Level(_)))
+                .count(),
+            4
+        );
+        assert_eq!(
+            g.buttons
+                .iter()
+                .filter(|(_, b)| matches!(b, Tool(_)))
+                .count(),
+            10
+        );
+        for ([x, y, w, h], button) in g.buttons.clone() {
+            if button != Ignore {
+                g.cursor = (x + w / 2., y + h / 2.);
+                assert!(
+                    g.button() == Some(button),
+                    "Layer {layer}, target at {x}, {y}"
+                );
+            }
+        }
+    }
 }

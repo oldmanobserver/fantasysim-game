@@ -17,6 +17,10 @@ use Use::*;
 #[derive(Clone, Copy, PartialEq)]
 enum Button {
     Tool(Use),
+    Level(u16),
+    NameTree(Id),
+    BuildTool(Build),
+    Policy,
     Undo,
     Redo,
     Play,
@@ -34,6 +38,9 @@ pub struct Meadow {
     district: Option<Box<district::Lab>>,
     in_district: bool,
     city: City,
+    layer: u16,
+    build: Option<Build>,
+    naming: Option<(Id, String)>,
     paused: bool,
     speed: u32,
     clock: f32,
@@ -72,13 +79,13 @@ fn directory() -> PathBuf {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("target"))
         .join("FantasyObserver")
-        .join("Meadow-v3")
+        .join("Meadow-v4")
 }
 fn point(id: Id) -> V {
     V::new(
         (id % SIDE) as f32 * 2. - 95.,
         0.55,
-        (id / SIDE) as f32 * 2. - 95.,
+        (id % PLANE / SIDE) as f32 * 2. - 95.,
     )
 }
 impl Meadow {
@@ -88,6 +95,9 @@ impl Meadow {
             district: None,
             in_district: false,
             city: City::from_terrain(t),
+            layer: 0,
+            build: None,
+            naming: None,
             paused: true,
             speed: 1,
             clock: 0.,
@@ -162,6 +172,13 @@ impl Meadow {
             },
             ((p.z + 96.) / 2.).floor() as i32,
         )
+        .map(|id| {
+            if self.in_district {
+                id
+            } else {
+                id + self.layer * PLANE
+            }
+        })
     }
     fn button(&self) -> Option<Button> {
         let (x, y) = self.cursor;
@@ -181,6 +198,7 @@ impl Meadow {
     }
     fn act(&mut self, b: Button) {
         self.stroke = None;
+        self.naming = None;
         if let Button::District(cmd) = b {
             self.district_action(cmd);
             return;
@@ -213,7 +231,34 @@ impl Meadow {
                     Some(f)
                 };
             }
+            Button::Level(level) => {
+                self.layer = level;
+                self.build = None;
+                self.tool = Inspect;
+                self.follow = None;
+                self.selected = self.selected.map(|i| i % PLANE + level * PLANE);
+                self.refresh();
+            }
+            Button::BuildTool(tool) => {
+                self.build = Some(tool);
+                self.follow = None;
+                self.selected = None;
+                self.tool = Inspect;
+            }
+            Button::NameTree(id) => {
+                self.paused = true;
+                self.naming = Some((id, String::new()));
+                self.message = "Type a name and press Enter. Esc cancels.".into();
+            }
+            Button::Policy => {
+                self.city.cycle_policy(self.layer);
+                self.message = format!(
+                    "{} policy applies to future homes on this level.",
+                    self.city.policy(self.layer)
+                );
+            }
             Button::Tool(k) => {
+                self.build = None;
                 self.tool = k;
                 self.selected = None
             }
@@ -262,7 +307,7 @@ impl Meadow {
                     .and_then(|file| {
                         use std::io::Read;
                         let mut bytes = Vec::new();
-                        file.take(16 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
+                        file.take(64_000_001).read_to_end(&mut bytes)?;
                         Ok(bytes)
                     })
                     .map_err(|_| "No saved meadow".to_string())
@@ -290,7 +335,16 @@ impl Meadow {
         }
         self.follow = None;
         self.message.clear();
-        if self.tool == Inspect {
+        self.naming = None;
+        if let Some(tool) = self.build {
+            match self.city.build_layer(a, b, tool) {
+                Ok(_) => {
+                    self.refresh();
+                    self.selected = Some(a);
+                }
+                Err(message) => self.message = message,
+            }
+        } else if self.tool == Inspect {
             self.selected = Some(self.city.root(b))
         } else {
             let n = self.city.edit(a, b, self.tool);
@@ -304,6 +358,8 @@ impl Meadow {
                     self.message =
                         "Site reserved. Add a road at the gold gate to start construction.".into();
                 }
+            } else if self.layer != 0 && !self.city.ready(a) {
+                self.message = "Start with stairs, then extend the ground before painting.".into()
             } else if self.tool.special() {
                 self.message =
                     "Choose unbuilt land with room for the site and gate. Keep roads clear.".into()
@@ -337,11 +393,46 @@ impl Meadow {
                 if event.state.is_pressed() && !event.repeat =>
             {
                 if let PhysicalKey::Code(k) = event.physical_key {
+                    if let Some((id, name)) = &mut self.naming {
+                        self.hud = true;
+                        match k {
+                            Escape => {
+                                self.naming = None;
+                                self.message.clear();
+                            }
+                            Enter => {
+                                if self.city.rename_tree(*id, name) {
+                                    self.naming = None;
+                                    self.message = "Tree named".into();
+                                }
+                            }
+                            _ => {
+                                if k == Backspace {
+                                    name.pop();
+                                } else if let Some(text) = event.text.as_deref() {
+                                    for c in text.chars() {
+                                        if (c.is_ascii_alphanumeric() || " -'".contains(c))
+                                            && name.len() < 18
+                                        {
+                                            name.push(c);
+                                        }
+                                    }
+                                }
+                                self.message =
+                                    format!("Tree name   {name}_    Enter to keep   Esc to cancel");
+                            }
+                        }
+                        return;
+                    }
                     if self.in_district && self.tree_key(k, event.text.as_deref()) {
                         return;
                     }
                     let b = match k {
-                        F4 => District(district::Command::Switch),
+                        F4 => Level((self.layer + 1) % 4),
+                        F6 => Level(0),
+                        F7 => Level(1),
+                        F8 => Level(2),
+                        F10 => Level(3),
                         KeyZ if self.control && self.shift => Redo,
                         KeyZ if self.control => Button::Undo,
                         KeyY if self.control => Redo,
@@ -462,7 +553,9 @@ impl Meadow {
             self.clock += dt * self.speed as f32;
             while self.clock >= 1. {
                 self.clock -= 1.;
-                self.world |= self.city.step();
+                let changed = self.city.step();
+                self.world |= changed;
+                self.vegetation |= changed && self.layer >= 2;
                 self.hud = true
             }
             self.actors = true;
@@ -474,6 +567,10 @@ impl Meadow {
                 Focus::Freight(id) => e.deliveries.get(&id).map(|r| (r.at, r.next)),
             };
             if let Some((a, b)) = pair.filter(|&(a, b)| a < SIZE && b < SIZE) {
+                if self.layer != floor(a) {
+                    self.layer = floor(a);
+                    self.refresh();
+                }
                 self.camera.target = point(a).lerp(point(b), self.clock);
                 self.hover = self.hit();
                 self.mark = true;
@@ -494,7 +591,7 @@ impl Meadow {
             return;
         }
         if self.base {
-            g.board(&view::land());
+            g.board(&view::land(self));
             g.layer(4, &Mesh::default());
             self.base = false
         }
@@ -523,6 +620,26 @@ impl Meadow {
         }
     }
     pub fn capture(&mut self, name: &str) {
+        if name.starts_with("free_") {
+            self.city = layered_town(self.city.world.seed, self.city.capacity)
+                .expect("Free Build district trial");
+            self.paused = true;
+            self.clock = 0.;
+            self.camera = home();
+            self.camera.radius = 25.;
+            self.zoom = 25.;
+            self.camera.yaw = 0.26;
+            self.camera.pitch = 0.91;
+            self.act(Button::Level(match name {
+                "free_mine" => 1,
+                "free_canopy" => 2,
+                "free_loft" => 3,
+                _ => 0,
+            }));
+            self.selected = Some(self.layer * PLANE + tile(48, 48).unwrap());
+            self.hover = None;
+            return;
+        }
         if name.starts_with("tier_") {
             self.district_capture(name);
             return;
@@ -586,6 +703,48 @@ impl Meadow {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn player_builds_a_linked_town_without_leaving_free_build() {
+        let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
+        let mut g = Meadow::new(&t);
+        let start = tile(48, 48).unwrap();
+        g.act(Button::Tool(Road));
+        g.commit(start, start + 6);
+        for (level, tool) in [(1, Build::Dig), (2, Build::Deck)] {
+            g.act(Button::Level(level));
+            g.cursor = (640., 360.);
+            assert_eq!(floor(g.hit().unwrap()), level);
+            let a = start + PLANE * level;
+            g.act(Button::BuildTool(Build::Stairs));
+            g.commit(a, a);
+            g.act(Button::BuildTool(tool));
+            g.commit(a, a + 6 + 2 * SIDE);
+            g.act(Button::Tool(Road));
+            g.commit(a, a + 6);
+            g.act(Button::Policy);
+            g.act(Button::Tool(Homes));
+            g.commit(a + SIDE, a + 6 + 2 * SIDE);
+        }
+        g.act(Button::Level(0));
+        assert_eq!(g.city.world.ticks, 0);
+        assert!(!g.in_district);
+        g.act(Button::Play);
+        g.tick(20.);
+        assert!(g.city.total.elves > 0 && g.city.total.dwarves > 0);
+        assert_eq!(g.city.total.households, 14);
+        assert_eq!(
+            g.city.district(start + PLANE + SIDE),
+            g.city.district(start + 2 * PLANE + SIDE)
+        );
+        g.act(Button::BuildTool(Build::Tree));
+        g.commit(1, 1);
+        g.act(Button::NameTree(1));
+        assert!(g.city.rename_tree(1, "Amber Oak"));
+        g.act(Button::Undo);
+        assert!(!g.city.world.strata.names.contains_key(&1));
+        g.act(Button::Redo);
+        assert_eq!(g.city.world.strata.names[&1], "Amber Oak");
+    }
     #[test]
     fn pick_after_rotation() {
         let mut g=Meadow::new(&serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap());

@@ -27,13 +27,13 @@ impl Plot {
         if id >= SIZE || !adjacent(id).any(|n| n == self.front) {
             return vec![];
         }
-        let (x, z) = ((id % SIDE) as i32, (id / SIDE) as i32);
+        let (x, z) = ((id % SIDE) as i32, (id % PLANE / SIDE) as i32);
         let dx = x - (self.front % SIDE) as i32;
-        let dz = z - (self.front / SIDE) as i32;
+        let dz = z - (self.front % PLANE / SIDE) as i32;
         let w = (self.width as i32 - 1) * if self.reverse { -1 } else { 1 };
         let d = self.depth as i32 - 1;
         tile(x + dx * d + dz.abs() * w, z + dz * d + dx.abs() * w)
-            .map_or_else(Vec::new, |b| area(id, b, Inspect))
+            .map_or_else(Vec::new, |b| area(id, b + floor(id) * PLANE, Inspect))
     }
 }
 impl City {
@@ -90,6 +90,7 @@ impl City {
                     };
                     let cells = p.cells(id);
                     if !cells.is_empty()
+                        && cells.iter().all(|&i| self.can_zone(i, k))
                         && cells.iter().all(|&i| match self.world.lots.get(&i) {
                             None => k.special(),
                             Some(l) => {
