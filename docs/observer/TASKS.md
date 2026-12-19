@@ -1,4 +1,23 @@
-# Phase 0 tracker
+# Fantasy Observer | Session tracker
+
+## Current handoff | 19 December 2026
+
+- **Latest playable** is Alder Vale Properties. The attached source snapshot is fantasysim.0001.zip. The current change is documentation only. No runtime or schema changed.
+- **Active review** is the city-building loop. Proposed next implementation is A17–A24 together in [PLAN.md](PLAN.md). It has not started. Gate A remains open. No approval of B or release readiness is recorded.
+- **First action** is to check both working trees and establish a source-built Windows baseline, then reproduce the plan in PLAN.md. Start in sim/src/meadow.rs, sim/src/meadow/parcel.rs and preview/src/ford/meadow. Check content/src/lib.rs and sibling fixtures/observer/v1/terrain.json. Integrate runner/src/main.rs, preview/src/gpu.rs and scripts/Verify.ps1 for evidence.
+- **Owner decisions** are empty paused Free Build, automatic growth, real properties, individually placed specialty buildings, larger integrated reviews and lead-managed parallel agents. Start fresh. Defer old map and save compatibility until requested. The existing FO-LAND1 branch still exists in source. Remove it with A17. Keep current-format round trips.
+- **Evidence** from 20261219-052102-215.zip includes report.json, vale-check.json and 74 PNGs. Prebuilt Properties replay and capture passed on RTX 4090 Vulkan. Route targets met. The scripted check reports 9,216 tiles, 36 households, 121 residents, 76 dwarves, property and undo/redo checks true. Format, build, lint and tests were skipped in this report. The previous build log records 43 tests separately. The source archive excludes target binaries.
+- **Player view** in two screenshots shows a separate paused town of 82 people in 27 homes, 64 humans and 18 dwarves. Needs show food +2, shops +3, workshops +2, health +1 and education +2. Use it as a usability example. No exact save or reproduction is assumed. Check overlapping walkers, service explanations and whether the remaining farm land fits a whole site before diagnosing defects.
+- **Open evidence** includes actual Alder Vale interaction timing, representative hardware beyond this run, first-time player understanding and integrated delivery/accounting under interruption. Previous graphics and engine trials are evidence for specific scenes only. G12 remains conditional.
+
+## 19 December 2026 | Documentation handoff
+
+Game changes cover AGENTS.md, README.md, START-HERE.md and docs/observer/{PLAN,TASKS}.md. Items changes cover AGENTS.md, README.md, docs/observer/CONTENT.md and the nine Markdown design documents in 2026/Requirements. Compared both ZIP inventories, report, code paths and design decisions. Checked changed-only overlay bytes and Markdown file links against the supplied trees. No new executable or runtime testing in this documentation pass.
+
+## Prior implementation history
+
+Earlier next-step suggestions, compatibility promises and pending Windows checks are historical. Use the current block above.
+
 
 Cloud implementation status as of 18 December 2026. Record owner, commands, evidence path and any remaining risk for each. Keep just one main demonstration and one bounded experiment active.
 

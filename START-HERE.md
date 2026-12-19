@@ -1,0 +1,49 @@
+# Fantasy Observer | Starting or continuing on desktop
+
+Open a local coding session with both existing folders accessible. A chat with only an attachment can work on that copy. Confirm the actual workspace before editing. The two repositories stay independent.
+
+## First desktop session
+
+Paste this into a local session when ready to implement the proposed next update.
+
+```text
+Work directly in D:\data\github\fantasysim-game and D:\data\github\fantasysim-items. Read both AGENTS.md files, the game START-HERE.md, docs/observer/PLAN.md and the current block of TASKS.md, then the items docs/observer/CONTENT.md, Requirements section 2 and Development Roadmap section 13 under 2026/Requirements. Check both Git states and current source before editing. Preserve my changes.
+
+If Properties is still the latest build, implement the whole Working Neighborhood review A17–A24 in Alder Vale. Otherwise resume the active review recorded in TASKS.md. Manage parallel agents yourself when useful. Integrate, build, test, inspect captures and update the tracker. I start fresh. No backward compatibility work until I request it. Keep going through the full review unless genuinely blocked. No branch, commit or push. Give me one playable result, the verification summary and a short list of things to look at.
+```
+
+## Every later chat
+
+```text
+Continue Fantasy Observer in the two local fantasysim repositories under D:\data\github. Follow START-HERE.md and both AGENTS.md files. Read the current TASKS.md block, PLAN.md, items CONTENT.md and live 2026/Requirements. Reconcile actual files and both working trees with the last evidence. Resume unfinished work first. If the prior review is accepted, implement the next full roadmap group. Coordinate agents, verify the integrated result and refresh the handoff. Preserve local changes. No legacy map support, branching, commits or pushes. Ask only about genuine blockers.
+```
+
+## When returning playtest feedback
+
+```text
+Review the attached report and screenshots against the current build and my notes. Stay on the current milestone. Reproduce and fix the issues together, add focused regression coverage, run integrated verification once and update requirements for my explicit decisions. Record what remains open before starting another phase.
+```
+
+## Session routine
+
+1. Run Get-Location and git status --short --branch in each root. Check git rev-parse --show-toplevel and git rev-parse HEAD where available. Compare modified and untracked files to TASKS. Do not reset, clean, stash or overwrite unrelated work. If operating on extracted files without Git metadata, record that fact. Never initialize a parent repository.
+2. Check rustc -V, cargo -V and the installed Windows build tools. From the game directory, use the commands below in PowerShell. The uploaded repository snapshot omits target and executables. An older installed prebuilt can verify stale code. Build the current source for development.
+3. Assign independent files and checks. Suggested split after contracts settle is simulation and tests, viewer and controls, then content or verification as needed. The lead integrates, reviews cross-repo changes and owns shared interfaces. Work sequentially if workers are unavailable. Avoid duplicated builds and simultaneous fixture edits.
+4. Keep the city playable. Review one integrated update with the owner. If interrupted, record partial work, exact remaining steps and a failing reproduction before ending. When the session resumes, verify the checkpoint against the files. Do not depend on chat memory.
+
+### PowerShell from fantasysim-game
+
+```powershell
+cargo build --release --locked -p observer-preview -p observer-runner
+if ($LASTEXITCODE -ne 0) { throw "Release build failed" }
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Verify.ps1
+if ($LASTEXITCODE -ne 0) { throw "Verification failed" }
+```
+
+For interactive review run .\Play.cmd after successful source verification. Use .\Verify.cmd manually if desired. It pauses at the end. For automation invoke the script directly. Check target/reviews for report.json, the generated ZIP, screenshots and replay results. Review skipped steps and performanceReview separately from status. A headless run omits graphics. A prebuilt run skips format, build, lint and source tests. If Cargo is unavailable report that limitation and identify any bundled runtime actually tested.
+
+### Closing a session
+
+Update the current block in docs/observer/TASKS.md in place and append a dated entry. Record milestone, owner decisions versus suggestions, both revisions or snapshot names, touched paths, commands, results and skips, evidence location, unresolved issues, first next action and acceptance status. Update PLAN and live items requirements when scope changes. Do not silently close a player review.
+
+Local sessions edit the files directly. If a ZIP is requested, compare against both starting trees, include just changed and new files with both root names intact, and report deletions separately. Include rebuilt optimized Windows executables only for requested playable packages, with matching launch and verification paths. Exclude caches, saves, .git and unrelated files. Check the overlay on a clean copy.

@@ -1,21 +1,39 @@
-# Phase 0 • engineering brief
+# Fantasy Observer | Desktop development plan
 
-## Design authority
+Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
-Use baseline/ as a dated snapshot. Start with Development_Roadmap P01 to P05, X01, X02 and G01, then TDD revision 2. GDD v0.2 Review 46 governs player behavior. Requirements, Simulation Design, Data Architecture and User Interface Design clarify constraints. Consult Procedural Asset Generation, Development Feasibility and Art-Direction-text for visual tests. The art extract omits images. Obtain the original art PDF before visual approval. Log unresolved discrepancies and distinguish trial parameters from approved rules.
+## Decision order
 
-## Proposed boundaries
+1. Apply the owner's latest explicit decisions and record changes in the affected requirements and tracker.
+2. Use the sibling [Requirements §2](../../../fantasysim-items/2026/Requirements/Fantasy_City_Builder_Requirements_v0.1.md) and [Roadmap §13](../../../fantasysim-items/2026/Requirements/Fantasy_City_Builder_Development_Roadmap_v0.1.md). Use this plan for integrated work and the tracker for implementation status. Keep tuning values distinct from requirements.
+3. Read relevant chapters of the live GDD, TDD, Simulation Design, Data Architecture, UI and Procedural Asset Generation under the same items directory. Preserve the broader design, including optional exploration, layered habitats, mana, diplomacy, optional threats, succession, scenario creation and history. Use the original art PDF and concept archive for visual review. Feasibility is a dated risk assessment.
+4. Game docs/observer/baseline is an immutable historical snapshot. Old milestone guides, screenshots, task logs and review numbers do not override current decisions. Never infer a complete product feature from an isolated test.
 
-Use a Cargo workspace inside fantasysim-game. Adapt names to existing code. A desktop binary owns the window, input, lifecycle and clock. A renderer consumes read-only scene data using wgpu and WGSL. A pure simulation library owns state and fixed ticks. A headless runner links simulation without graphics or a window. A content loader validates definitions before building immutable inputs. No renderer dependency in simulation, no camera-dependent state changes. Stable IDs, integer quantities, explicit seeds and sorted state comparisons make replay failures diagnosable.
+## A extension | A working neighborhood
 
-## First demonstration
+Proposed next review, A17–A24. Deliver together. Keep Alder Vale as the playable surface. East Ford contains useful tested logic and example scenarios. Reuse applicable logic without bringing its starting camp, fixed roster or approval flow into Free Build.
 
-Build a Windows desktop preview of a small seeded height field with a visible landmark, orbit, pan, zoom and reset. Handle resize, minimize and surface recovery. Support a repeatable capture command at a fixed seed, viewport and pose. A small mesh is sufficient. Streaming, final art, economy systems, production persistence, browser delivery and multiplayer are outside this milestone.
+| ID | Deliverable | Observable acceptance |
+| --- | --- | --- |
+| A17 | Fresh start and property integrity | Enforce AV01–04 and AV11. Remove obsolete FO-LAND1 conversion and its migration test when updating storage. Verify current-only load, corruption rejection, bounds, occupancy, entrance removal, undo and redo across development. No map conversion service. |
+| A18 | Growth and demand explanations | Explain unfilled strips, space, frontage, service shortfalls and disconnected districts. Preview the needed rectangle and entrance for one special building. Distinguish residents, capacity, pending sites and required new sites. A 2×2 farm patch should explain how to expand. |
+| A19 | Residents, jobs and trips | Give households and workers stable identities. Connect home, available job and reachable workplace. Follow a selected resident through a work or shopping trip. Keep counts, routes and visible activity consistent when zooming or pausing. |
+| A20 | Real farm to market loop | Let the first households establish food production without a circular prerequisite. Use a documented starter allowance or explicit external supply if needed. Track production, reservation, pickup, transit, receipt and consumption. Reconcile stock at every transfer. A capacity counter alone cannot feed a household. |
+| A21 | Industry and civic services | Show an actual workshop job and output with a named local use. Model reachable clinic and school service, staffing, capacity and unmet needs. Define reusable service data so other specialties can be added without new zone brushes. |
+| A22 | Disruption and recovery | Interrupt a delivery, explain the local shortage and reconnect or reroute. Goods stay with their custodian. Test repeated commands, cancellation and current-format reload during closure. Restore service without phantom deliveries or a second charge. Preserve automatic work and test the relevant A06 accounting separately. |
+| A23 | Street readability and input | Vary frontage, yards, farm complexes and shop silhouettes. Review ground contact and overlapping pedestrians at intersections. Exercise rotated placement, side roads, camera cutaway, scaled people, readable HUD and whole-property highlight. Measure AV10 on this map. |
+| A24 | Integrated demonstration | Automate the scenario below, include the new replay and captures in Verify, and record source checks and remaining Gate A evidence. Provide one playable release and one short review request for the entire chunk. |
 
-For X02 run a single delivery once per scenario. Compare canonical inventory, custody, delivery count and tick after equal simulated time across pause/resume, acceleration, reordered input iteration and headless execution. Assert conserved quantities and no second transfer on replay of the same delivery ID. Keep this fixture separate from the full East Gate test.
+### Reproduction and exit
 
-## Verification contract
+1. From fresh paused land, lay a road and branch, zone three-deep homes, shops and workshops, one 4×4 farm and an undersized farm. Place a clinic and school on clear frontage. Undo and redo one. Confirm zero elapsed time. Capture the plan.
+2. Resume. Follow an identifiable worker, a food consignment and a purchasing household on the same network. Show stock, staffing and any deficit. A second isolated district must not receive this service. Capture a street and an inspected property.
+3. Cut the only freight route during transit. Save using the current build. Reload, reconnect and verify one receipt and recovery. Compare normalized outcomes across headless, paused, accelerated and camera-varied execution. Verify occupied property restoration and conservation separately. Capture the cause and recovery.
+4. Repeat on a populated map including the A08 100-resident workload. Record hardware, seed, quantities, frame and input latency distributions, slow samples, load and recovery times. Compare against a baseline on the same hardware. Keep East Ford metrics labeled separately.
+5. Check original A01–A08 residuals, X dependencies and TDD V01, V04 and V06 including the small sale and stair fixtures. Record automation, visual review and newcomer housing/food observation separately. Leave unobserved gates open. Do not skip into B to work around a broken city loop.
 
-Provide a single Windows entry point scripts/Verify.ps1 runnable from any working directory. Resolve paths relative to the script. Support an explicit items root and a headless-only switch. Document commands in a new development guide. Run formatting checks, workspace build, Clippy with warnings denied, unit and integration tests, deterministic replay and item validation. Check each native exit code. Full mode must also launch a bounded capture run, validate PNG dimensions and nonblank output and close automatically.
+## Engineering boundaries
 
-Create a fresh ignored output directory per run. Include JSON with per-check status, commands, seed, revision and dirty state for each repo, compiler, adapter, backend, graphics limits, viewport and measured frame timings after warmup. Record failures and skips explicitly. Bundle logs, screenshots and JSON in a review ZIP even on failure when possible. Exit nonzero on required failures or missing required evidence. Headless success never implies GPU success. Do not compare exact screenshots across adapters.
+Use the game Cargo workspace. Simulation owns authoritative state, stable IDs, seeded decisions, fixed ticks, explicit units and deterministic replay. Keep graphics and camera out of simulation. The preview owns window, input and rendering. The headless runner verifies the same rules. The content loader validates sibling definitions without rewriting them. Never identify residents by disposable mesh or count a plot once per cell.
+
+Keep manifests and shared contracts under the lead. Run focused checks during development and one integrated verification after merging changes. Use START-HERE for commands and evidence. Preserve recovery from interrupted current writes. Cross-version support remains suspended until the owner reactivates it.

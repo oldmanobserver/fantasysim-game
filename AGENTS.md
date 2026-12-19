@@ -1,7 +1,9 @@
-# Fantasy Observer • game and Observer Engine
+# Fantasy Observer | Game and Observer Engine
 
-Read docs/observer/PLAN.md and TASKS.md before changing code. Use the sibling fantasysim-items instructions for content work. Keep both working trees independent. Do not create a parent workspace in Git or move existing files.
+Read START-HERE.md, docs/observer/PLAN.md and the current block of docs/observer/TASKS.md before implementation. Read sibling fantasysim-items/AGENTS.md, docs/observer/CONTENT.md and the current 2026/Requirements. Use the live requirements and roadmap. The game baseline and early milestone guides are historical. Continue the recorded review instead of restarting Phase 0.
 
-The lead owns the workspace manifest, lockfile, shared interfaces, acceptance checks and integration. Use one agent until shared contracts compile. If delegated work is requested and available, use up to two additional workers with exclusive file ownership, one for rendering and one for simulation. Give each a bounded test and review both diffs before integration. Otherwise run those tasks sequentially. Never let concurrent workers edit the same file. Update TASKS.md after verification.
+The owner authorizes large integrated work packages and parallel agents where useful. The lead chooses staffing, owns workspace manifests, shared contracts, lockfile and integration. Give workers disjoint files and focused checks. Reconcile their diffs, run integrated verification and update TASKS before handoff. Keep going between subtasks without repeated approvals. Preserve human acceptance for gameplay decisions.
 
-Use stable Rust, explicit units and error context. Keep unsafe code out of the initial implementation. Use rustfmt and Clippy. Prefer small modules and minimal maintained dependencies. Keep application lockfile tracked. No machine-specific paths in source, secrets, generated reports or build outputs in Git. Preserve existing work and current branches. Do not commit or push unless requested.
+Keep Alder Vale's paused empty start, automatic private development, individually placed services and multi-square properties. No backwards compatibility for experimental maps or saves until explicitly requested. Preserve current-build round trips and safe failure. Use stable Rust, explicit units, error context, rustfmt, strict Clippy, small modules, minimal dependencies and a tracked application lockfile. Avoid unsafe code.
+
+Keep both Git roots separate. Preserve local changes and existing branches. No new branches, commits or pushes unless requested. No machine-specific paths in source, secrets, reports, generated assets or build outputs in Git.
