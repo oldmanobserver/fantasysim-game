@@ -740,8 +740,129 @@ fn outline(m: &mut Mesh, id: Id, c: Color) {
         rect(m, point(id) + V::new(0., 0.064, s * 0.94), 1.96, 0.08, c)
     }
 }
+// The default template has three open water cells between the two landings.
+// Custom crossings keep their bank markers without covering player buildings.
+fn ferry(g: &Meadow, m: &mut Mesh) {
+    let Some(([a, b], sailing)) = g.city.ferry_crossing() else {
+        return;
+    };
+    let lamp = if sailing {
+        [0.18, 0.95, 0.74]
+    } else {
+        [1., 0.33, 0.08]
+    };
+    for id in [a, b] {
+        if floor(id) != g.layer {
+            continue;
+        }
+        let post = point(id) + V::new(0., 0., -0.78);
+        block(m, post, 0.11, 1.05, 0.11, WOOD);
+        block(m, post + V::Y * 0.94, 0.31, 0.29, 0.31, lamp);
+        block(m, post + V::Y * 1.23, 0.37, 0.07, 0.37, SLATE);
+    }
+    let left = a.min(b);
+    if floor(left) != g.layer || a.abs_diff(b) != 4 || a / SIDE != b / SIDE {
+        return;
+    }
+    let center = point(left + 2) + V::Y * 0.03;
+    let clear = |row: i32| {
+        (1..4).all(|dx| {
+            let Some(local) = tile(
+                i32::from(left % SIDE) + dx,
+                i32::from(left % PLANE / SIDE) + row,
+            ) else {
+                return false;
+            };
+            let id = local + g.layer * PLANE;
+            !g.city.world.lots.contains_key(&id)
+                && !g.city.castle_reserved(id)
+                && !g.city.world.strata.trees.contains(&id)
+                && g.city.ready(id)
+        })
+    };
+    if !clear(0) {
+        return;
+    }
+    let mut lo = 0;
+    let mut hi = 0;
+    while lo > -2 && clear(lo - 1) {
+        lo -= 1
+    }
+    while hi < 3 && clear(hi + 1) {
+        hi += 1
+    }
+    let water = center + V::Z * (lo + hi) as f32;
+    let length = (hi - lo + 1) as f32 * 2.;
+    rect(m, water, 6., length, [0.035, 0.32, 0.45]);
+    rect(m, water + V::Y * 0.005, 4.8, length, [0.026, 0.24, 0.38]);
+    for i in 0..25 {
+        let p = water
+            + V::new(
+                (noise(i) - 0.5) * 4.6,
+                0.012,
+                (noise(i + 87) - 0.5) * (length - 0.3),
+            );
+        rect(m, p, 0.25 + noise(i + 1) * 0.48, 0.038, [0.27, 0.73, 0.81]);
+    }
+    for side in [-1., 1.] {
+        let pier = center + V::X * side * 2.48;
+        for n in -2..=2 {
+            block(
+                m,
+                pier + V::Z * n as f32 * 0.3,
+                1.16,
+                0.115,
+                0.27,
+                [0.48, 0.26, 0.1],
+            );
+        }
+        for end in [-0.69, 0.69] {
+            block(
+                m,
+                pier + V::new(-side * 0.49, 0., end),
+                0.14,
+                0.44,
+                0.14,
+                WOOD,
+            );
+        }
+    }
+    let phase = if sailing {
+        (g.time() * 0.14).cos()
+    } else {
+        -1.
+    };
+    let boat = center + V::X * phase * 1.02;
+    block(m, boat, 1.65, 0.22, 0.81, WOOD);
+    block(m, boat + V::Y * 0.22, 1.84, 0.10, 0.92, [0.76, 0.44, 0.16]);
+    block(m, boat + V::Y * 0.32, 0.07, 1.19, 0.07, WOOD);
+    for i in [-1., 1.] {
+        block(
+            m,
+            boat + V::new(i * 0.49, 0.32, 0.),
+            0.38,
+            0.29,
+            0.43,
+            [0.9, 0.61, 0.23],
+        );
+    }
+    if sailing {
+        for i in 0..6 {
+            let width = 0.83 - 0.11 * i as f32;
+            block(
+                m,
+                boat + V::new(width * 0.5, 0.67 + 0.13 * i as f32, 0.),
+                width,
+                0.13,
+                0.06,
+                if i % 2 == 0 { PLASTER } else { BRICK },
+            );
+        }
+    }
+}
 pub fn people(g: &Meadow) -> Mesh {
     let mut m = Mesh::default();
+    ferry(g, &mut m);
     keep_view::actors(g, &mut m);
     lantern::actors(g, &mut m);
     let e = &g.city.world.economy;

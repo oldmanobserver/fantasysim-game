@@ -52,6 +52,13 @@ fn visibility(p:vec3f)->f32{
  return mix(lit,1.,smoothstep(0.87,1.,max(abs(lp.x),abs(lp.y))));
 }
 @fragment fn fs(v:Vertex)->@location(0) vec4f{
+ let pixel=shade(v);
+ if f.stream.w < -2.5 {
+   return vec4f(vec3f(dot(pixel.rgb,vec3f(0.2126,0.7152,0.0722))),1.);
+ }
+ return pixel;
+}
+fn shade(v:Vertex)->vec4f{
  let p=v.world;
  let uv=v.tint.yz;
  let dx=dpdx(uv);

@@ -48,6 +48,10 @@ The owner requested C01–C08 directly in Alder Vale. AV13 records the decision.
 
 AV14 integrates [The Breach](../../The-Breach.md) into the existing city. The player places a complete castle and chooses the survey site. Local workers patrol, prepare shelter or pack supplies automatically. The internal parts serve simulation, rendering and tests. Keep peaceful progress available. Verify the same response with the party watched and off camera, including ongoing construction, gate access, interrupted routes, recovery, revival and estate exclusivity. For Gate D watch a player follow the discovery from digging to exploration, keep building while the party travels and return to the same encounter. Keep previous human reviews open.
 
+## E and F | Historical simulation and creation
+
+[Generations](../../Generations.md) adds household succession, regional history, provenance and branching to Free Build. [Creator](../../Creator.md) adds optional authoring and a repeatable starter village. Keep the unedited city empty and paused by default. The current desktop implementation supports one editable supply, interval and title rule chain with two settlement templates, local package copies, illustrated historical playback and recovery. Assess any expansion of the editor against the simulation priority. The automated gates cover one local guest instance, injected storage failures and a fixed-tick endurance run. Keep production release pending independent player and hardware observations.
+
 ## Engineering boundaries
 
 Use the game Cargo workspace. Simulation owns authoritative state, stable IDs, seeded decisions, fixed ticks, explicit units and deterministic replay. Keep graphics and camera out of simulation. The preview owns window, input and rendering. The headless runner verifies the same rules. The content loader validates sibling definitions without rewriting them. Never identify residents by disposable mesh or count a plot once per cell.

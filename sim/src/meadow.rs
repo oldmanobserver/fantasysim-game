@@ -37,8 +37,11 @@ pub enum Use {
     Inspect,
 }
 use Use::*;
+pub mod book;
+pub mod creator;
 pub mod economy;
 pub mod evidence;
+pub mod exchange;
 mod generations;
 pub mod lineage;
 pub mod realms;
@@ -132,6 +135,7 @@ pub struct District {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct World {
+    pub creator: creator::Creator,
     pub lineage: lineage::Lineage,
     pub evidence: evidence::Evidence,
     pub realms: realms::Realms,
@@ -168,6 +172,7 @@ impl City {
     pub fn new(seed: u32, capacity: [u32; 5]) -> Self {
         Self {
             world: World {
+                creator: Default::default(),
                 lineage: Default::default(),
                 evidence: Default::default(),
                 realms: Default::default(),
@@ -602,7 +607,7 @@ impl City {
         if bytes.len() > 63_999_988 {
             return Err("Archive exceeds the 64 MB world limit".into());
         }
-        let mut out = b"FO-LAND8".to_vec();
+        let mut out = b"FO-LAND9".to_vec();
         out.extend(crc32fast::hash(&bytes).to_le_bytes());
         out.extend(bytes);
         Ok(out)
@@ -610,7 +615,7 @@ impl City {
     pub fn restore(&mut self, data: &[u8]) -> Result<(), String> {
         if data.len() < 12
             || data.len() > 64_000_000
-            || &data[..8] != b"FO-LAND8"
+            || &data[..8] != b"FO-LAND9"
             || data[8..12] != crc32fast::hash(&data[12..]).to_le_bytes()
         {
             return Err("Invalid meadow save".into());
@@ -632,7 +637,8 @@ impl City {
         candidate.civic = self.civic;
         candidate.world = w;
         candidate.connect();
-        if !candidate.valid_archive()
+        if !candidate.valid_creator()
+            || !candidate.valid_archive()
             || !candidate.valid_castle()
             || !candidate.valid_expedition()
             || !candidate.valid_defense()

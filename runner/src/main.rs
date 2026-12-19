@@ -60,6 +60,13 @@ fn validate(
             t.service_capacity,
         )?)?,
     )?;
+    std::fs::write(
+        out.join("creator-check.json"),
+        serde_json::to_vec_pretty(
+            &serde_json::json!({"session":observer_sim::meadow::creator::session_check(t.seed,t.service_capacity)?,"ferry":observer_sim::meadow::creator::creator_check()?,"exchange":observer_sim::meadow::exchange::exchange_check()?}),
+        )?,
+    )?;
+    visitor_trial(out, t)?;
     let founding = observer_sim::founding::verify(t.seed, &t.founding, &dir)?;
     std::fs::write(
         out.join("development.json"),
@@ -82,5 +89,39 @@ fn validate(
         out.join("simulation.json"),
         serde_json::to_vec_pretty(&scale)?,
     )?;
+    Ok(())
+}
+
+/// Ship review artifacts from the same APIs used by the desktop creator.
+fn visitor_trial(
+    out: &std::path::Path,
+    t: &observer_content::Terrain,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use observer_sim::meadow::{book::Export, creator::Action, tile, City, Decision};
+    let mut source = City::from_terrain(t);
+    let at = tile(38, 48).ok_or("Invalid ferry trial")?;
+    for _ in 0..3 {
+        source.decide(Decision::Era);
+    }
+    source.author(Action::Ferry, at, at)?;
+    for _ in 0..40 {
+        source.step();
+    }
+    source.author(Action::Start, at, at)?;
+    source.project(89, None);
+    let bytes = source.package()?;
+    let mut guest = City::from_terrain(t);
+    guest.import_package(&bytes)?;
+    guest.project(1, None);
+    if guest.world.creator.award != Some(guest.day()) || source.package()? != bytes {
+        return Err("Guest trial diverged".into());
+    }
+    guest.decide(Decision::Library);
+    guest.project(365 * 40, None);
+    guest.decide(Decision::Memorial);
+    let mut export = Export::new(&guest, u64::MAX);
+    while !export.step() {}
+    std::fs::write(out.join("Ferry-Day89.foworld"), bytes)?;
+    std::fs::write(out.join("Chronicle.html"), export.finish()?)?;
     Ok(())
 }

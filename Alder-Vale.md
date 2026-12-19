@@ -31,7 +31,7 @@ Try a straight road 16 squares long. Paint green homes three squares deep on one
 
 ### Current saves
 
-F5 writes FO-LAND7. F9 validates the map, sites, residents and food ledger before replacing the city. Start fresh for this build.
+F1 opens the guide. J opens [Creator](Creator.md) and H opens [Generations](Generations.md). F5 writes FO-LAND9 and retains the last valid save as a backup. F9 validates the map, sites, residents and food ledger before replacing the city. Start fresh for this build.
 
 ## Controls
 
@@ -52,7 +52,7 @@ F5 writes FO-LAND7. F9 validates the map, sites, residents and food ledger befor
 | F3 | Switch to East Ford or back |
 | F2 | Toggle the scenery preview |
 
-Undo pauses the game and restores the entire map and clock to just before the edit, including intervening construction. Redo restores the later state. Up to 64 edits are retained in memory. A new edit clears redo. Loading clears both histories. F5 replaces the single Alder Vale slot in %LOCALAPPDATA%\FantasyObserver\Meadow-v7. F3 then F9 opens an older East Ford save separately.
+Undo pauses the game and restores the entire map and clock to just before the edit, including intervening construction. Redo restores the later state. Up to 64 edits are retained in memory. A new edit clears redo. Loading clears both histories. F5 replaces the single Alder Vale slot in %LOCALAPPDATA%\FantasyObserver\Meadow-v9. F3 then F9 opens an older East Ford save separately.
 
 ## Trial rules
 

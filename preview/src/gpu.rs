@@ -48,6 +48,7 @@ fn stream_vertices(
 }
 pub struct Gpu {
     pub vale: bool,
+    pub grayscale: bool,
     layers: [Option<Batch>; 5],
     pub plants: crate::foliage::Foliage,
     pub plan: bool,
@@ -256,6 +257,7 @@ impl Gpu {
             reduced: false,
             wind_time: None,
             vale: false,
+            grayscale: false,
             layers: Default::default(),
             hud: None,
             studio: None,
@@ -463,7 +465,11 @@ impl Gpu {
             self.terrain.valley.river_width_m * 0.5,
             self.terrain.valley.flow_mps,
             if self.vale {
-                -2.
+                if self.grayscale {
+                    -3.
+                } else {
+                    -2.
+                }
             } else if studio && self.gallery == 0 {
                 -1.
             } else {
@@ -716,6 +722,9 @@ impl Gpu {
             "breach_party",
             "breach_defense",
             "breach_plan",
+            "creator_rules",
+            "creator_access",
+            "creator_share",
             "history_family",
             "history_museum",
             "history_realms",

@@ -3,9 +3,15 @@
 ## Current handoff | 19 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd opens empty Alder Vale. H opens [Generations](../../Generations.md), C defense, L street, F4 levels. Fresh FO-LAND8 saves in Meadow-v8.
-- **Evidence** target/reviews/20261219-140446-518.zip. See generations-check.json and history_family, history_realms and history_museum images.
-- **Next** Continue F01 through F06. Human acceptance and testing on additional hardware remain open.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use fresh FO-LAND9 saves in Meadow-v9.
+- **Evidence** target/reviews/20261219-141302-993.zip and matching directory. Drop Ferry-Day89.foworld on Free Build, choose Open copy and advance one day. Open Chronicle.html separately for historical playback. See creator_rules.png, creator_access.png, creator_share.png, history_family.png, history_realms.png and history_museum.png.
+- **Next** Preserve current changes, check the owner's feedback and repeat the guest trial with another player. Watch them import, locate an objective, recover a broken supply interval, export a book and return to their original world. Keep earlier human gates open. No public release decision until independent play, long wall-clock use and slower hardware checks. The owner requested one tested main commit for each milestone in each affected repository. No pushes.
+
+## 19 December 2026 | Creator and release readiness F01 through F06
+
+Started from game main f3d8331 and items main 737ce9a. Game changes cover sim/src/meadow.rs and meadow/{creator,exchange,book,generations}, preview/src/ford/meadow/{mod,studio,access,panel,view}, GPU and shader, runner, Play.cmd, scripts/Verify.ps1 and player guides. Updated items docs/observer/CONTENT.md. Integrated Ferry into Alder Vale. Default rule uses two bank districts, a three-day reserve and 90 consecutive days. The template shows a crossing over clear space. Custom banks show markers. The water is a visual representation of the link. The rule editor is limited to the supply, timer and title chain. Local packages use a generic credit and a single bundled asset kit. The guide alone has a German layout. History uses projections as described in Generations.md.
+
+Ran cargo fmt --all, cargo build --release --locked -p observer-preview -p observer-runner and scripts/Verify.ps1. Final review 20261219-141302-993 passed strict Clippy, 115 tests, replay, 105 PNG captures and route targets. Inspected the new panels and checked ZIP CRCs for E and F. A 43,200-tick trial with 12 verified reloads ran in 1,179 ms. V12 injected interruptions and storage exhaustion before replacement. V13 rejected a cycle and retired a day-89 interval before awarding on the replacement interval. V15 used the silent keyboard opening, grayscale and immersive return. Checked a second local city importing the package, earning the title and producing Chronicle.html. Chrome virtual time yielded only a header. A real-time headless Chrome check exercised page seeking and playback and decoded a five-page 960 by 360 WebM of 23,819 bytes. No external sharing. Local review build only. Outstanding human and hardware checks above.
 
 ## 19 December 2026 | Generations E01 through E06
 

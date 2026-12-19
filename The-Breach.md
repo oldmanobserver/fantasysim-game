@@ -1,6 +1,6 @@
 # The Breach in Alder Vale
 
-Start Play.cmd. The map opens empty and paused. Place a complete castle from the surface palette just below Clinic and School. Press **C** for Expedition and Defense or **L** for Lantern Street. F5 and F9 share a fresh Meadow-v7 slot.
+Start Play.cmd. The map opens empty and paused. Place a complete castle from the surface palette just below Clinic and School. Press **C** for Expedition and Defense or **L** for Lantern Street. F5 and F9 share a fresh Meadow-v9 slot.
 
 ## Choose a castle
 

@@ -62,11 +62,21 @@ fn layer_controls(c: &mut Canvas<Button>, g: &Meadow) {
         SOFT,
     );
 
+    if g.studio.page != 0 {
+        studio::controls(c, g);
+        return;
+    }
     if g.history.page != 0 {
         history::controls(c, g);
         return;
     }
     if g.lantern.tab.is_none() && g.breach.tab.is_none() {
+        c.button(
+            [434., 203., 180., 33.],
+            "J   Creator",
+            Studio(studio::Command::Toggle),
+            g.studio.draft.is_some(),
+        );
         c.button(
             [248., 203., 180., 33.],
             "H   Generations",
@@ -305,7 +315,11 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     c.button([1067., 13., 90., 40.], "Save F5", Save, false);
     c.button([1164., 13., 95., 40.], "Load F9", Load, false);
     layer_controls(&mut c, g);
-    if g.history.page == 0 && g.lantern.tab.is_none() && g.breach.tab.is_none() {
+    if g.studio.page == 0
+        && g.history.page == 0
+        && g.lantern.tab.is_none()
+        && g.breach.tab.is_none()
+    {
         let x = 936.;
         let e = &city.world.economy;
         let selected = g
@@ -681,6 +695,10 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     );
     let hint = if !g.message.is_empty() {
         g.message.as_str()
+    } else if g.studio.page == 2 {
+        "Publish and open local copies or export an illustrated history."
+    } else if g.studio.page != 0 {
+        "Choose a template and click open land. Drag to copy roads or set banks."
     } else if g.history.page != 0 {
         "Select a home for its lineage. Jumps hold street activity still."
     } else if let Some(k) = g.estate {
@@ -760,6 +778,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     c.button([896., 651., 107., 44.], "Q   Left", Turn(-1), false);
     c.button([1010., 651., 110., 44.], "E   Right", Turn(1), false);
     c.button([1127., 651., 133., 44.], "R   Reset", Reset, false);
+    access::controls(&mut c, g);
     g.buttons = c.buttons;
     c.mesh
 }

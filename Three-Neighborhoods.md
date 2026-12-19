@@ -5,7 +5,7 @@ Start **Play.cmd**. You have one empty, paused city. The four tabs keep the came
 ## Build your first underground street
 
 1. Draw a surface road. Switch to Mine and choose Stairs. Click over the road. A landing creates a road tile at each end. You can also start on bare ground without drawing the surface road first.
-2. Choose Dig. Drag a rectangle about 12 squares wide and 5 deep that includes or touches the landing. Timber supports are automatic. A newly excavated square yields four stone once. Support adds masonry for two stone.
+2. For an independent mine, skip the landing and dig anywhere clear of protected roots. For a linked mine, choose Dig. Drag a rectangle about 12 squares wide and 5 deep that includes or touches the landing. Timber supports are automatic. A newly excavated square yields four stone once. Support adds masonry for two stone.
 3. Use 1 or 2 to run a road through the prepared area from the landing. Paint Homes along that road. Add workplaces and services using the familiar Free Build tools.
 4. Press Space. Return to the surface to see your entrance. Inspect a resident to follow a trip. Stairs carry workers and shoppers. Place a Lift for food shipments between levels. A lift can share a stair landing.
 
@@ -20,6 +20,6 @@ For a Loft, build the street and properties below first. Place stairs over the s
 - Click a stair or lift again with its own tool to close or reopen it. Inspect either end to check the connection. For a route between mine and canopy, connect the two surface landings by road. Freight needs lifts at both ends.
 - X erases zones, roads and whole properties on the selected level. Remove clears a landing's links or unused terrain. Remove upper uses before clearing their foundation. Restore a missing road to reactivate a landing.
 - Policy applies to future household sites. Preferred favors dwarves underground and elves in the canopy. Strict reserves new homes for the level's preferred species, human on Surface and Loft. Open lofts can welcome mixed households.
-- Undo and redo rewind the entire city together. F5 and F9 use a new Meadow-v7 slot with all levels, residents, trees, cargo and links. Start fresh.
+- Undo and redo rewind the entire city together. F5 and F9 use a new Meadow-v9 slot with all levels, residents, trees, cargo and links. Start fresh.
 
 The former prepared district is retained for automated testing. Its fixed caravan, riding tour, shortcut trial and population switch are separate from Free Build. Verify.cmd captures the player-built town in free_surface, free_mine, free_canopy and free_loft and records layers-check.json.

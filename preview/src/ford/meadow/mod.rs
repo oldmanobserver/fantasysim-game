@@ -8,12 +8,14 @@ enum Focus {
     Patrol(Id),
     Party,
 }
+mod access;
 mod breach;
 mod history;
 mod keep_view;
 mod lantern;
 mod panel;
 mod street_view;
+mod studio;
 mod view;
 use super::{
     Camera, Gpu, KeyCode, Mesh, MouseButton, MouseScrollDelta, PhysicalKey, Terrain, WindowEvent, V,
@@ -23,6 +25,8 @@ use std::{fs, path::PathBuf};
 use Use::*;
 #[derive(Clone, Copy, PartialEq)]
 enum Button {
+    Access(access::Action),
+    Studio(studio::Command),
     History(history::Action),
     Lantern(lantern::Command),
     Breach(breach::Command),
@@ -50,6 +54,8 @@ pub struct Meadow {
     in_district: bool,
     city: City,
     lantern: lantern::Menu,
+    access: access::Menu,
+    studio: studio::Menu,
     history: history::Menu,
     breach: breach::Menu,
     layer: u16,
@@ -94,7 +100,7 @@ fn directory() -> PathBuf {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("target"))
         .join("FantasyObserver")
-        .join("Meadow-v8")
+        .join("Meadow-v9")
 }
 fn point(id: Id) -> V {
     V::new(
@@ -111,6 +117,8 @@ impl Meadow {
             in_district: false,
             city: City::from_terrain(t),
             lantern: Default::default(),
+            access: Default::default(),
+            studio: Default::default(),
             history: Default::default(),
             breach: Default::default(),
             layer: 0,
@@ -208,16 +216,29 @@ impl Meadow {
             .map(|e| e.1)
     }
     fn save(&self) -> Result<(), String> {
-        let bytes = self.city.encode()?;
-        let dir = directory();
-        fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        let tmp = dir.join("new.part");
-        fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
-        fs::rename(tmp, dir.join("meadow.sav")).map_err(|e| e.to_string())
+        self.city.save_verified(&directory())
     }
     fn act(&mut self, b: Button) {
         self.stroke = None;
         self.naming = None;
+        if let Button::Access(a) = b {
+            self.access_action(a);
+            return;
+        }
+        if self.studio.draft.is_some()
+            && matches!(
+                b,
+                Button::Load
+                    | Button::Save
+                    | Button::History(
+                        history::Action::Fork | history::Action::Return | history::Action::Pin
+                    )
+            )
+        {
+            self.message = "Test branch. Return to the draft in J before saving.".into();
+            self.hud = true;
+            return;
+        }
         if let Button::District(cmd) = b {
             self.district_action(cmd);
             return;
@@ -271,7 +292,22 @@ impl Meadow {
         ) {
             self.history = Default::default();
         }
+        if matches!(
+            b,
+            Button::Tool(_)
+                | Button::BuildTool(_)
+                | Button::Estate(_)
+                | Button::Lantern(_)
+                | Button::Breach(_)
+                | Button::History(_)
+                | Button::Load
+        ) {
+            self.studio.page = 0;
+            self.studio.tool = None;
+        }
         match b {
+            Button::Access(_) => unreachable!(),
+            Button::Studio(cmd) => self.studio_action(cmd),
             Button::History(a) => self.history_action(a),
             Button::Breach(cmd) => {
                 self.lantern = Default::default();
@@ -373,22 +409,13 @@ impl Meadow {
                 }
             }
             Button::Load => {
-                self.message = match fs::File::open(directory().join("meadow.sav"))
-                    .and_then(|file| {
-                        use std::io::Read;
-                        let mut bytes = Vec::new();
-                        file.take(64_000_001).read_to_end(&mut bytes)?;
-                        Ok(bytes)
-                    })
-                    .map_err(|_| "No saved meadow".to_string())
-                    .and_then(|data| self.city.restore(&data))
-                {
-                    Ok(()) => {
+                self.message = match self.city.load_verified(&directory()) {
+                    Ok(msg) => {
                         self.paused = true;
                         self.clock = 0.;
                         self.refresh();
                         self.selected = None;
-                        "Meadow loaded   /   Paused".into()
+                        msg
                     }
                     Err(e) => e,
                 }
@@ -399,6 +426,13 @@ impl Meadow {
         self.actors = true;
     }
     fn commit(&mut self, a: Id, b: Id) {
+        if self.access.help || self.access.immersive {
+            return;
+        }
+        if self.studio.page != 0 {
+            self.studio_commit(a, b);
+            return;
+        }
         if self.in_district {
             self.district_action(district::Command::Select(b));
             return;
@@ -453,7 +487,12 @@ impl Meadow {
                         "Site reserved. Add a road at the gold gate to start construction.".into();
                 }
             } else if self.layer != 0 && !self.city.ready(a) {
-                self.message = "Start with stairs, then extend the ground before painting.".into()
+                self.message = if self.layer == 1 {
+                    "Dig a floor before painting. Stairs are optional."
+                } else {
+                    "Start with stairs, then extend the ground before painting."
+                }
+                .into()
             } else if self.tool.special() {
                 self.message =
                     "Choose unbuilt land with room for the site and gate. Keep roads clear.".into()
@@ -469,6 +508,7 @@ impl Meadow {
         use Button::*;
         use KeyCode::*;
         match event {
+            WindowEvent::DroppedFile(path) => self.offer_package(path),
             WindowEvent::Focused(false) => {
                 self.paused = true;
                 self.stroke = None;
@@ -524,7 +564,11 @@ impl Meadow {
                     if self.in_district && self.tree_key(k, event.text.as_deref()) {
                         return;
                     }
+                    if self.access_key(k) {
+                        return;
+                    }
                     let b = match k {
+                        KeyJ => Studio(studio::Command::Toggle),
                         F4 => Level((self.layer + 1) % 4),
                         F6 => Level(0),
                         F7 => Level(1),
@@ -563,6 +607,7 @@ impl Meadow {
                 }
             }
             WindowEvent::CursorMoved { position, .. } => {
+                self.hud |= self.access.large;
                 let (x, y) = self.cursor;
                 let sc = self.scale();
                 self.cursor = (
@@ -652,6 +697,7 @@ impl Meadow {
             self.tick_district(dt);
             return;
         }
+        self.studio_tick();
         self.history_tick();
         if !self.paused {
             self.clock += dt * self.speed as f32;
@@ -702,6 +748,7 @@ impl Meadow {
             self.hud = true
         }
         g.vale = true;
+        g.grayscale = self.access.gray;
         if self.in_district {
             self.render_district(g);
             return;
@@ -740,6 +787,12 @@ impl Meadow {
         self.breach = Default::default();
         self.estate = None;
         self.history = Default::default();
+        self.studio = Default::default();
+        self.access = Default::default();
+        if name.starts_with("creator_") {
+            self.capture_studio(name);
+            return;
+        }
         if name.starts_with("history_") {
             self.capture("free_surface");
             self.history.page = match name {
