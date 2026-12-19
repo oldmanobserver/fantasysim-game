@@ -611,10 +611,12 @@ pub fn buildings(g: &Meadow) -> Mesh {
             }
         }
     }
+    street_view::draw(g, &mut m);
     m
 }
 pub fn brush(g: &Meadow) -> Mesh {
     let mut m = Mesh::default();
+    street_view::preview(g, &mut m);
     if let Some(id) = g.selected.filter(|&i| floor(i) == g.layer) {
         if let Some(plot) = g.city.world.plots.get(&g.city.root(id)) {
             rect(
@@ -628,6 +630,9 @@ pub fn brush(g: &Meadow) -> Mesh {
         for i in g.city.property(id) {
             outline(&mut m, i, color(Inspect))
         }
+    }
+    if g.lantern.tab == Some(lantern::Tab::Street) && !g.lantern.look {
+        return m;
     }
     if let Some(b) = g.hover.filter(|&i| floor(i) == g.layer) {
         let a = g.stroke.unwrap_or(b);
@@ -718,6 +723,7 @@ fn outline(m: &mut Mesh, id: Id, c: Color) {
 }
 pub fn people(g: &Meadow) -> Mesh {
     let mut m = Mesh::default();
+    lantern::actors(g, &mut m);
     let e = &g.city.world.economy;
     let mut occupied = std::collections::BTreeSet::new();
     for (&farm, r) in &e.deliveries {

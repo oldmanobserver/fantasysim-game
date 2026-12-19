@@ -6,7 +6,9 @@ enum Focus {
     Person(u64),
     Freight(Id),
 }
+mod lantern;
 mod panel;
+mod street_view;
 mod view;
 use super::{
     Camera, Gpu, KeyCode, Mesh, MouseButton, MouseScrollDelta, PhysicalKey, Terrain, WindowEvent, V,
@@ -16,6 +18,7 @@ use std::{fs, path::PathBuf};
 use Use::*;
 #[derive(Clone, Copy, PartialEq)]
 enum Button {
+    Lantern(lantern::Command),
     Tool(Use),
     Level(u16),
     NameTree(Id),
@@ -38,6 +41,7 @@ pub struct Meadow {
     district: Option<Box<district::Lab>>,
     in_district: bool,
     city: City,
+    lantern: lantern::Menu,
     layer: u16,
     build: Option<Build>,
     naming: Option<(Id, String)>,
@@ -79,7 +83,7 @@ fn directory() -> PathBuf {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("target"))
         .join("FantasyObserver")
-        .join("Meadow-v4")
+        .join("Meadow-v5")
 }
 fn point(id: Id) -> V {
     V::new(
@@ -95,6 +99,7 @@ impl Meadow {
             district: None,
             in_district: false,
             city: City::from_terrain(t),
+            lantern: Default::default(),
             layer: 0,
             build: None,
             naming: None,
@@ -221,7 +226,12 @@ impl Meadow {
         ) {
             self.follow = None;
         }
+        if matches!(b, Button::Tool(_) | Button::BuildTool(_)) {
+            self.lantern = Default::default();
+            self.world = true;
+        }
         match b {
+            Button::Lantern(cmd) => self.lantern_command(cmd),
             Button::District(_) => unreachable!(),
             Button::Follow(f) => {
                 self.actors = true;
@@ -336,6 +346,10 @@ impl Meadow {
         self.follow = None;
         self.message.clear();
         self.naming = None;
+        if self.lantern.tab.is_some() {
+            self.lantern_commit(a, b);
+            return;
+        }
         if let Some(tool) = self.build {
             match self.city.build_layer(a, b, tool) {
                 Ok(_) => {
@@ -393,6 +407,9 @@ impl Meadow {
                 if event.state.is_pressed() && !event.repeat =>
             {
                 if let PhysicalKey::Code(k) = event.physical_key {
+                    if self.ledger_key(k, event.text.as_deref()) {
+                        return;
+                    }
                     if let Some((id, name)) = &mut self.naming {
                         self.hud = true;
                         match k {
@@ -446,6 +463,7 @@ impl Meadow {
                         Digit8 => Tool(School),
                         KeyX => Tool(Erase),
                         KeyI => Tool(Inspect),
+                        KeyL => Lantern(lantern::Command::Toggle),
                         KeyQ => Turn(-1),
                         KeyE => Turn(1),
                         KeyR => Reset,
@@ -554,7 +572,8 @@ impl Meadow {
             while self.clock >= 1. {
                 self.clock -= 1.;
                 let changed = self.city.step();
-                self.world |= changed;
+                self.world |= changed || self.city.lantern().is_some();
+                self.mark |= self.lantern.tab.is_some();
                 self.vegetation |= changed && self.layer >= 2;
                 self.hud = true
             }
@@ -620,6 +639,11 @@ impl Meadow {
         }
     }
     pub fn capture(&mut self, name: &str) {
+        self.lantern = Default::default();
+        if name.starts_with("lantern_") {
+            self.capture_lantern(name);
+            return;
+        }
         if name.starts_with("free_") {
             self.city = layered_town(self.city.world.seed, self.city.capacity)
                 .expect("Free Build district trial");

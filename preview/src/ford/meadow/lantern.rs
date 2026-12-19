@@ -1,0 +1,497 @@
+use super::super::{
+    ui::{Canvas, BG, GOLD, SOFT, WHITE},
+    valley::block,
+};
+use super::*;
+use Button::Lantern;
+#[derive(Copy, Clone, PartialEq)]
+pub(super) enum Tab {
+    Street,
+    Trade,
+    Utilities,
+}
+#[derive(Copy, Clone, PartialEq)]
+pub(super) enum Command {
+    Toggle,
+    Page(Tab),
+    Street(StreetAction),
+    Trade(TradeAction),
+    Utility(UtilityAction),
+    Phase(Option<u16>),
+    Look,
+    Locate,
+    Search,
+}
+use Command::*;
+pub(super) struct Menu {
+    pub tab: Option<Tab>,
+    pub street: StreetAction,
+    pub phase: Option<u16>,
+    trade: TradeAction,
+    utility: UtilityAction,
+    pub look: bool,
+    query: Option<String>,
+    offset: usize,
+}
+impl Default for Menu {
+    fn default() -> Self {
+        Self {
+            tab: None,
+            street: StreetAction::Designate,
+            phase: None,
+            trade: TradeAction::Gate,
+            utility: UtilityAction::Source,
+            look: false,
+            query: None,
+            offset: 0,
+        }
+    }
+}
+fn clock(m: u16) -> String {
+    format!("{:02}:{:02}", m / 60, m % 60)
+}
+impl Meadow {
+    pub(super) fn ledger_key(&mut self, key: KeyCode, text: Option<&str>) -> bool {
+        let Some(query) = self.lantern.query.as_mut() else {
+            return false;
+        };
+        self.hud = true;
+        use KeyCode::*;
+        match key {
+            Escape | Enter => self.lantern.query = None,
+            ArrowDown => {
+                let n = self.city.world.trade.lookup_trade(query).len();
+                self.lantern.offset = (self.lantern.offset + 1).min(n.saturating_sub(5));
+            }
+            ArrowUp => self.lantern.offset = self.lantern.offset.saturating_sub(1),
+            Backspace => {
+                query.pop();
+                self.lantern.offset = 0;
+            }
+            _ => {
+                if let Some(s) = text {
+                    for ch in s.chars().filter(|c| c.is_ascii_alphanumeric() || *c == ' ') {
+                        if query.len() < 22 {
+                            query.push(ch);
+                            self.lantern.offset = 0;
+                        }
+                    }
+                }
+            }
+        }
+        true
+    }
+    pub fn hour(&self) -> f32 {
+        if self.city.lantern().is_some() || self.lantern.tab.is_some() {
+            self.lantern.phase.unwrap_or_else(|| self.city.minute()) as f32 / 60.
+        } else {
+            10.
+        }
+    }
+    pub(super) fn lantern_command(&mut self, cmd: Command) {
+        self.tool = Inspect;
+        self.build = None;
+        self.follow = None;
+        let menu = &mut self.lantern;
+        menu.look = matches!(cmd, Look | Locate);
+        menu.query = None;
+        match cmd {
+            Search => {
+                menu.look = true;
+                menu.query = Some(String::new());
+                menu.offset = 0;
+            }
+            Toggle if menu.tab.is_some() => *menu = Menu::default(),
+            Toggle => menu.tab = Some(Tab::Street),
+            Page(tab) => {
+                menu.tab = Some(tab);
+                menu.phase = None;
+            }
+            Street(a) => {
+                menu.street = a;
+                menu.phase = None;
+            }
+            Trade(a) => menu.trade = a,
+            Utility(a) => menu.utility = a,
+            Phase(m) => {
+                menu.phase = m;
+                menu.look = true;
+            }
+            Look => {}
+            Locate => {
+                if let Some(id) = self.city.world.trade.porter.or(self.city.world.trade.wagon) {
+                    self.layer = floor(id);
+                    self.camera.target = point(id);
+                    self.selected = Some(id);
+                } else {
+                    self.message = "No shipment in transit".into();
+                }
+            }
+        }
+        self.refresh()
+    }
+    pub(super) fn lantern_commit(&mut self, a: Id, b: Id) {
+        self.selected = Some(a);
+        if !self.lantern.look {
+            let result = match self.lantern.tab.unwrap() {
+                Tab::Street => self.city.street_action(a, b, self.lantern.street),
+                Tab::Trade => self.city.trade_action(a, self.lantern.trade),
+                Tab::Utilities => self.city.utility_action(a, self.lantern.utility),
+            };
+            match result {
+                Err(e) => self.message = e,
+                Ok(()) => {
+                    self.message = "Updated. Inspect a tile or choose the next tool.".into();
+                    self.lantern.look = true;
+                }
+            }
+        }
+        self.refresh()
+    }
+    pub(super) fn capture_lantern(&mut self, name: &str) {
+        self.city = lantern_town().expect("Lantern Street integration");
+        let mut tab = Tab::Street;
+        let id = tile(48, 48).unwrap();
+        match name {
+            "lantern_trade" => {
+                tab = Tab::Trade;
+                for _ in 0..8 {
+                    self.city.step();
+                }
+            }
+            "lantern_utilities" => {
+                tab = Tab::Utilities;
+                for _ in 0..12 {
+                    self.city.step();
+                }
+            }
+            "lantern_night" => {
+                while self.city.minute() != 540 {
+                    self.city.step();
+                }
+                self.city
+                    .street_action(id, id, StreetAction::Repair)
+                    .unwrap();
+                self.city.utility_action(id, UtilityAction::Oil).unwrap();
+                while self.city.minute() != 1200 {
+                    self.city.step();
+                }
+            }
+            _ => {
+                while self.city.minute() != 600 {
+                    self.city.step();
+                }
+            }
+        }
+        self.layer = 0;
+        self.paused = true;
+        self.clock = 0.;
+        self.camera = home();
+        self.camera.target = point(tile(46, 48).unwrap()) + V::X * 0.65;
+        self.camera.radius = if tab == Tab::Street { 14. } else { 20. };
+        self.camera.pitch = 0.81;
+        self.camera.yaw = 0.33;
+        self.zoom = self.camera.radius;
+        self.selected = Some(id);
+        self.act(Lantern(Page(tab)));
+        self.act(Lantern(Look));
+    }
+}
+pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
+    let city = &g.city;
+    let menu = &g.lantern;
+    let time = clock(city.minute());
+    let mut button =
+        |x, w, label: &str, cmd, sel| c.button([x, 164., w, 33.], label, Lantern(cmd), sel);
+    let Some(tab) = menu.tab else {
+        button(
+            248.,
+            258.,
+            &format!("L   Lantern Street    {time}"),
+            Toggle,
+            false,
+        );
+        return;
+    };
+    button(248., 144., &format!("L  Exit   {time}"), Toggle, false);
+    for (i, (label, page)) in [
+        ("Street", Tab::Street),
+        ("Trade", Tab::Trade),
+        ("Utilities", Tab::Utilities),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        button(398. + i as f32 * 171., 165., label, Page(page), tab == page);
+    }
+    for area in [[16., 82., 217., 539.], [926., 82., 338., 539.]] {
+        c.panel(area, BG);
+        c.buttons.push((area, Button::Ignore));
+    }
+    c.text(30., 100., 1, "LANTERN STREET", GOLD);
+    let mut y = 133.;
+    let mut tool = |label: &str, cmd, active: bool| {
+        c.button(
+            [26., y, 197., 35.],
+            label,
+            Lantern(cmd),
+            active && !menu.look,
+        );
+        y += 40.;
+    };
+    let id = g
+        .selected
+        .or_else(|| city.lantern())
+        .unwrap_or(tile(48, 48).unwrap());
+    let (title, lines, tips) = match tab {
+        Tab::Street => {
+            for &(a, label) in STREET_ACTIONS.iter() {
+                tool(label, Street(a), menu.street == a);
+            }
+            let m = menu.phase.unwrap_or_else(|| city.minute());
+            let s = city.street_status(id, m);
+            let lines = if s.designated {
+                vec![
+                    format!("{}   /   {}", clock(m), s.phase),
+                    format!(
+                        "Width   {} m     Historic   {}",
+                        s.width,
+                        if s.locked { "Yes" } else { "No" }
+                    ),
+                    format!(
+                        "Stalls   {} / {}     Sales   {}",
+                        s.occupied, s.pitches, s.sales
+                    ),
+                    format!("Noise   {}     Repair   {} min", s.noise, s.repair),
+                    format!("Flour delivered   {}   /   Stock   {}", s.flour, s.stock),
+                    format!(
+                        "Crew   {}     Packing   {}",
+                        if s.crew { "On site" } else { "Away" },
+                        s.pack
+                    ),
+                ]
+            } else {
+                vec![
+                    "Drag along an existing surface road.".into(),
+                    "Inspect a section to see its schedule.".into(),
+                ]
+            };
+            c.text(942., 353., 1, "COMPARE HOURS", GOLD);
+            for (i, m) in [None, Some(480), Some(600), Some(1200)]
+                .into_iter()
+                .enumerate()
+            {
+                c.button(
+                    [
+                        942. + (i % 2) as f32 * 155.,
+                        382. + (i / 2) as f32 * 40.,
+                        149.,
+                        34.,
+                    ],
+                    &m.map_or("Live".into(), clock),
+                    Lantern(Phase(m)),
+                    menu.phase == m,
+                );
+            }
+            (
+                "Street section",
+                lines,
+                [
+                    "08:58   Wagon fault",
+                    "09:00   Clear carts for the market",
+                    "18:00   Reopen after packing",
+                    "20:00   Evening entertainment",
+                ],
+            )
+        }
+        Tab::Trade => {
+            for &(a, label) in TRADE_ACTIONS.iter() {
+                tool(label, Trade(a), menu.trade == a);
+            }
+            tool("Find cargo", Locate, false);
+            tool("Search receipts", Search, false);
+            if let Some(query) = &menu.query {
+                let hits = city.world.trade.lookup_trade(query);
+                let mut lines = vec![
+                    format!("Search   {query}_"),
+                    format!("{} records    Offset {}", hits.len(), menu.offset),
+                ];
+                for line in hits.iter().rev().skip(menu.offset).take(5) {
+                    let (a, b) =
+                        line.split_at(line[..line.len().min(39)].rfind(" / ").unwrap_or(0));
+                    lines.push(a.to_string());
+                    lines.push(b.trim_start_matches(" / ").to_string());
+                }
+                (
+                    "Receipt history",
+                    lines,
+                    [
+                        "Type a name, entry, gate or treaty.",
+                        "Use Up and Down to scroll.",
+                        "Newest assessments appear first.",
+                        "Enter or Esc returns to the ledger.",
+                    ],
+                )
+            } else {
+                (
+                    "Customs ledger",
+                    city.trade_info(id),
+                    [
+                        "Set a road gate and a road depot.",
+                        "Choose a built shop, then dispatch.",
+                        "Buy or sell a forge on Industry.",
+                        "Inspect to check title and cargo.",
+                    ],
+                )
+            }
+        }
+        Tab::Utilities => {
+            for &a in UTILITY_TOOLS.iter() {
+                tool(a.label(), Utility(a), menu.utility == a);
+            }
+            (
+                "Utility network",
+                city.utility_info(id),
+                [
+                    "Click a road to change its services.",
+                    "Connect the source to a clinic.",
+                    "Check the limit at each conduit.",
+                    "Inspect after changing the load.",
+                ],
+            )
+        }
+    };
+    c.button([26., 570., 197., 38.], "Inspect", Lantern(Look), menu.look);
+    c.text(942., 100., 2, title, GOLD);
+    c.text(
+        942.,
+        132.,
+        0,
+        &format!(
+            "{}    /    {} , {}",
+            if menu.phase.is_some() {
+                "PREVIEW"
+            } else if g.selected.is_some() {
+                "SELECTED"
+            } else {
+                "OVERVIEW"
+            },
+            id % SIDE,
+            id % PLANE / SIDE
+        ),
+        SOFT,
+    );
+    for (i, line) in lines.iter().take(12).enumerate() {
+        c.text(942., 162. + 24. * i as f32, 0, line, WHITE);
+    }
+    for (i, line) in tips.iter().enumerate() {
+        c.text(942., 491. + 27. * i as f32, 0, line, SOFT);
+    }
+}
+pub(super) fn actors(g: &Meadow, m: &mut Mesh) {
+    let t = &g.city.world.trade;
+    for (i, id) in [t.gate, t.depot, t.wagon, t.porter].into_iter().enumerate() {
+        if let Some(id) = id.filter(|&id| floor(id) == g.layer) {
+            let p = point(id);
+            let color = [GOLD, [0.18, 0.76, 0.85], [0.86, 0.24, 0.08], WHITE][i];
+            if i < 2 {
+                for x in [-0.78, 0.78] {
+                    block(m, p + V::X * x, 0.10, 1.23, 0.10, color);
+                }
+                block(m, p + V::Y * 1.23, 1.64, 0.16, 0.18, color);
+            } else {
+                let p = p + V::Z * 0.33;
+                if i == 2 {
+                    block(m, p + V::Y * 0.13, 0.75, 0.26, 0.44, color);
+                    for x in [-0.26, 0.26] {
+                        block(m, p + V::X * x, 0.15, 0.2, 0.52, BG);
+                    }
+                } else {
+                    block(m, p, 0.17, 0.43, 0.17, color);
+                }
+                block(m, p + V::Y * 0.43, 0.29, 0.24, 0.29, GOLD);
+                m.ring((p + V::Y * 0.88).to_array(), 0.02, 0.16, 0.22, 8, color);
+            }
+        }
+    }
+    if g.lantern.tab == Some(Tab::Utilities) {
+        for (id, col) in g.city.utility_marks() {
+            if floor(id) == g.layer {
+                m.ring(
+                    (point(id) + V::Y * 0.18).to_array(),
+                    0.04,
+                    0.65,
+                    0.76,
+                    12,
+                    col,
+                );
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn start() -> Meadow {
+        let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
+        Meadow::new(&t)
+    }
+    #[test]
+    fn street_is_a_normal_free_build_edit() {
+        let mut g = start();
+        let a = tile(40, 48).unwrap();
+        g.commit(a, a + 8);
+        g.act(Lantern(Toggle));
+        g.commit(a, a + 4);
+        assert_eq!(g.city.lantern(), Some(a));
+        g.act(Lantern(Phase(Some(600))));
+        assert_eq!(g.hour(), 10.);
+        assert!(g.city.cart_open(a));
+        g.act(Lantern(Page(Tab::Utilities)));
+        g.commit(a, a);
+        assert!(!g.city.utility_marks().is_empty());
+        g.act(Button::Undo);
+        assert!(g.city.utility_marks().is_empty());
+        g.act(Button::Redo);
+        g.act(Lantern(Toggle));
+        assert!(!g.in_district && g.lantern.tab.is_none() && g.paused);
+        assert_eq!(g.city.world.ticks, 0);
+    }
+    #[test]
+    fn trade_boundaries_survive_view_and_speed() {
+        let mut live = start();
+        live.city = lantern_town().unwrap();
+        live.act(Lantern(Page(Tab::Trade)));
+        live.act(Button::Play);
+        let mut seen = std::collections::BTreeSet::new();
+        for _ in 0..80 {
+            live.tick(1.);
+            let info = live.city.trade_info(0);
+            for phase in ["Assessed", "Paid", "Unloaded", "HalfSold"] {
+                if info.iter().any(|s| s.ends_with(phase)) && seen.insert(phase) {
+                    let mut copy = start();
+                    copy.city = City::new(live.city.world.seed, live.city.capacity);
+                    copy.city.restore(&live.city.encode().unwrap()).unwrap();
+                    copy.city.restore(&copy.city.encode().unwrap()).unwrap();
+                    copy.act(Button::Turn(1));
+                    copy.act(Button::Level(1));
+                    copy.act(Button::Speed);
+                    let mut reference = live.city.clone();
+                    for _ in 0..5 {
+                        copy.tick(1.);
+                        for _ in 0..4 {
+                            reference.step();
+                        }
+                    }
+                    assert_eq!(copy.city.world, reference.world);
+                }
+            }
+        }
+        assert_eq!(seen.len(), 4);
+        live.act(Lantern(Search));
+        assert!(live.ledger_key(KeyCode::KeyM, Some("Mira")));
+        assert_eq!(live.city.world.trade.lookup_trade("Mira").len(), 1);
+        assert!(!panel::draw(&mut live).is_empty());
+    }
+}

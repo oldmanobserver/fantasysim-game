@@ -45,6 +45,10 @@ fn validate(
             t.service_capacity,
         )?)?,
     )?;
+    std::fs::write(
+        out.join("lantern-check.json"),
+        serde_json::to_vec_pretty(&observer_sim::meadow::lantern_check()?)?,
+    )?;
     let founding = observer_sim::founding::verify(t.seed, &t.founding, &dir)?;
     std::fs::write(
         out.join("development.json"),

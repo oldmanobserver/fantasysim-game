@@ -9,7 +9,7 @@ if errorlevel 1 goto bundled
 cargo.exe run --release --locked -p observer-preview
 goto finish
 :bundled
-echo Using local Three Neighborhoods release Windows build. Local source edits are not compiled.
+echo Using local Lantern Street release Windows build. Local source edits are not compiled.
 "target\release\observer-preview.exe" "..\fantasysim-items\fixtures\observer\v1\terrain.json"
 :finish
 set "result=%errorlevel%"

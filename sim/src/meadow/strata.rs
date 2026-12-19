@@ -100,7 +100,7 @@ impl City {
         if matches!(k, Erase | Inspect) {
             return true;
         }
-        if !self.ready(id) {
+        if !self.ready(id) || self.street_reserved(id) {
             return false;
         }
         let s = &self.world.strata;
@@ -121,6 +121,8 @@ impl City {
     }
     pub fn can_erase(&self, id: Id) -> bool {
         id < SIZE
+            && !self.street_protected(id)
+            && !self.trade_protected(self.root(id))
             && (floor(id) != 0
                 || self
                     .property(id)
@@ -140,7 +142,9 @@ impl City {
         if id >= SIZE || built.is_empty() || !self.has_road(id) {
             return Vec::new();
         }
-        let active = |n: &Id| built.contains(n) && !closed.contains(n);
+        let active = |n: &Id| {
+            built.contains(n) && !closed.contains(n) && (!freight || self.utility_lift(*n))
+        };
         if id < PLANE {
             (1..4)
                 .map(|i| i * PLANE + id)
@@ -160,6 +164,9 @@ impl City {
         }
         let s = &self.world.strata;
         let under = a % PLANE;
+        if matches!(tool, Stairs | Lift | Tree) && self.street_reserved(under) {
+            return Err("Reserved for street frontage".into());
+        }
         match tool {
             Dig | Deck | Loft => {
                 if !matches!((tool, floor(a)), (Dig, 1) | (Deck, 2) | (Loft, 3)) {

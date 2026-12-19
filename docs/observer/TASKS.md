@@ -2,10 +2,22 @@
 
 ## Current handoff | 19 December 2026
 
-- **Playable** is [Alder Vale layered Free Build](../../Three-Neighborhoods.md). Play.cmd starts paused and empty. F4 cycles the same address. F6 Surface, F7 Mine, F8 Canopy, F10 Loft. One new FO-LAND4 save in Meadow-v4. East Ford remains on F3.
-- **Owner decision** Integrate Three Neighborhoods into Free Build so players create their own underground and canopy towns. AV12 records this requirement. The old F4 split is superseded. The prepared district remains a verification fixture only.
-- **Review** Await player feedback on starting a mine or deck, stacking addresses and following interlevel traffic. First next action is to check both trees and reproduce feedback against the Free Build captures. Gate A newcomer observation and Gate B readability still need human evidence. Do not advance to C without review.
-- **Evidence** target/reviews/20261219-062526-128.zip and matching directory. Read layers-check.json and free_{surface,mine,canopy,loft}.png for the actual player-built trial. The earlier tier images and heights-check.json are separate fixture checks.
+- **Playable** [Lantern Street](../../Lantern-Street.md) is integrated directly in Alder Vale Free Build. Play.cmd opens the paused empty city. Press L to turn surface roads into markets, set trade sites or manage utilities. The four levels, undo and the FO-LAND5 slot in Meadow-v5 are shared. Start fresh. F4 still cycles levels and F3 still opens East Ford.
+- **Decision** The owner requested C01–C08 in Free Build. AV13 records the decision. The layered build remains playable. Prepared towns exist only for automated checks.
+- **Evidence** target/reviews/20261219-071109-660.zip and the matching folder contain report.json, lantern-check.json and lantern_day, lantern_night, lantern_trade and lantern_utilities PNGs.
+- **Next** Reproduce player feedback against the above captures. Watch a reviewer identify the bridge and tariff recipients, trace both lots and handle the market closure two ways. Keep Gate C and slower hardware measurements open. Earlier A newcomer observation and B readability still need human evidence. The next roadmap milestone is D.
+
+## 19 December 2026 | C01–C08 Lantern Street
+
+Both main working trees started clean. Game D:/data/github/fantasysim-game at 160738389bed68bd82e7f27c2be8903a5d12207e. Items D:/data/github/fantasysim-items at 6c84df6ddacca2deb797009c28266b4fdc90ae51. No branch changes, commits or pushes.
+
+Changed game Play.cmd, README, START-HERE, Alder-Vale, Three-Neighborhoods, Lantern-Street, docs/observer/PLAN and TASKS, sim/src/meadow.rs and meadow/{street,customs,utilities,lantern_trial,economy,strata}.rs, preview/src/{main,gpu}.rs, preview/src/ford/meadow/{mod,view,panel,lantern,street_view}.rs, runner/src/main.rs and scripts/Verify.ps1. Items changed 2026/Requirements/Fantasy_City_Builder_Requirements_v0.1.md and docs/observer/CONTENT.md.
+
+Ran cargo fmt --all, cargo build --release --locked -p observer-preview -p observer-runner and powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Verify.ps1. Full build, formatting, strict Clippy, 80 tests, replay, 94 screenshots and ZIP integrity passed in 20261219-071109-660. Route performance result was route targets met. No verification stages skipped. Review the four Lantern Street captures alongside the guide.
+
+V05 paid once, with 2 crowns to the guild and 9 to the treasury. The detour delivered eight crates and left four at the depot. Four replay boundaries cover assessment, payment, unload and partial sale including camera and speed changes. Separate tests exercise interruption, border closure, lost shop, forge transfer and repeat entry. V07 reconciled water, funded lift descent and exercised three stored intervals against the 7-unit shortfall. Storms default off. Simulation p95 per tick in milliseconds was 0.715 at 256 residents, 1.338 at 1,000 and 16.963 at 10,000. All matched after reloading. The benchmark uses local streets and a Copperdeep contract over 96 ticks. It does not measure rendering or establish a supported city limit.
+
+Trial decisions include a single shared market schedule, one disabled flour wagon per city, whole-tile verge reservations, one active merchant wagon, one forge contract, pedestrian district mains and fixed optional storm windows. Copperdeep is represented by shipment and financial records. The on-map route starts at the player gate. Trade tools and flour use different ledgers. Keep tuning and human acceptance separate from replay success.
 
 ## 19 December 2026 | One layered Free Build city
 

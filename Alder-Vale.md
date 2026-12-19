@@ -2,6 +2,8 @@
 
 Open Play.cmd. Alder Vale starts paused with 9,216 editable cells, zero residents and no buildings. No founding action or starting connection is required. The road can begin anywhere.
 
+Press L for [Lantern Street](Lantern-Street.md). Build the market, trade route and utility network directly in this town.
+
 ## Plan your first neighborhood
 
 1. Left-drag a road. The route bends horizontally first in map coordinates. Click a single cell for a short extension.
@@ -29,7 +31,7 @@ Try a straight road 16 squares long. Paint green homes three squares deep on one
 
 ### Current saves
 
-F5 writes FO-LAND4. F9 validates the map, sites, residents and food ledger before replacing the city. Start fresh for this build.
+F5 writes FO-LAND5. F9 validates the map, sites, residents and food ledger before replacing the city. Start fresh for this build.
 
 ## Controls
 
@@ -50,7 +52,7 @@ F5 writes FO-LAND4. F9 validates the map, sites, residents and food ledger befor
 | F3 | Switch to East Ford or back |
 | F2 | Toggle the scenery preview |
 
-Undo pauses the game and restores the entire map and clock to just before the edit, including intervening construction. Redo restores the later state. Up to 64 edits are retained in memory. A new edit clears redo. Loading clears both histories. F5 replaces the single Alder Vale slot in %LOCALAPPDATA%\FantasyObserver\Meadow-v4. F3 then F9 opens an older East Ford save separately.
+Undo pauses the game and restores the entire map and clock to just before the edit, including intervening construction. Redo restores the later state. Up to 64 edits are retained in memory. A new edit clears redo. Loading clears both histories. F5 replaces the single Alder Vale slot in %LOCALAPPDATA%\FantasyObserver\Meadow-v5. F3 then F9 opens an older East Ford save separately.
 
 ## Trial rules
 

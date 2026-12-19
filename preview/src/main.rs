@@ -154,7 +154,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     } else {
                         meadow.tick(dt);
                         meadow.render(&mut gpu, s.width, s.height);
-                        (meadow.camera, 10., meadow.time())
+                        (meadow.camera, meadow.hour(), meadow.time())
                     };
                     window.request_redraw();
                     match surface.get_current_texture() {

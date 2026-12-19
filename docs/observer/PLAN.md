@@ -11,7 +11,7 @@ Read the current block in [TASKS.md](TASKS.md) for the active review and [START-
 
 ## A extension | A working neighborhood
 
-Proposed next review, A17–A24. Deliver together. Keep Alder Vale as the playable surface. East Ford contains useful tested logic and example scenarios. Reuse applicable logic without bringing its starting camp, fixed roster or approval flow into Free Build.
+A17–A24 form the implemented foundation. Keep Alder Vale as the playable surface. East Ford contains useful tested logic and example scenarios. Reuse applicable logic without bringing its starting camp, fixed roster or approval flow into Free Build.
 
 | ID | Deliverable | Observable acceptance |
 | --- | --- | --- |
@@ -35,6 +35,10 @@ Proposed next review, A17–A24. Deliver together. Keep Alder Vale as the playab
 ## B | Three Neighborhoods
 
 The [layered town](../../Three-Neighborhoods.md) belongs in one Free Build world. Test surface, mine, canopy and upper-floor growth together. F4 cycles levels. Keep the prepared B01–06 routes only as automated fixtures. Keep the empty Free Build start. Verify V02 wrapped caravan admission and eviction and V03 independent access. Compare 24 and 1,000 residents across save, closure and recovery. Inspect authority and lease at the same address on all four levels. Require player feedback on readability and traversal before advancing. Gate A newcomer observation remains separate.
+
+## C | Lantern Street in Free Build
+
+The owner requested C01–C08 directly in Alder Vale. AV13 records the decision. Use [the street guide](../../Lantern-Street.md) and the latest tracker entry. Keep schedules, customs and utilities in the same city simulation. Review V05 and V07 with the mixed population trial and four captures. For Gate C, observe a player tracing both beneficiaries and both lots, then clearing a route two ways. Keep slower hardware profiling and earlier human observations open.
 
 ## Engineering boundaries
 

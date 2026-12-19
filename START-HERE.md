@@ -9,7 +9,7 @@ Paste this into a local session when ready to implement the proposed next update
 ```text
 Work directly in D:\data\github\fantasysim-game and D:\data\github\fantasysim-items. Read both AGENTS.md files, the game START-HERE.md, docs/observer/PLAN.md and the current block of TASKS.md, then the items docs/observer/CONTENT.md, Requirements section 2 and Development Roadmap section 13 under 2026/Requirements. Check both Git states and current source before editing. Preserve my changes.
 
-Resume the active review recorded in TASKS.md. Three Neighborhoods is integrated into Alder Vale Free Build. See Three-Neighborhoods.md. F4 cycles the four levels. Keep player acceptance separate from automated verification. Manage parallel agents yourself when useful. Integrate, build, test, inspect captures and update the tracker. I start fresh. No backward compatibility work until I request it. Keep going through the full review unless genuinely blocked. No branch, commit or push. Give me one playable result, the verification summary and a short list of things to look at.
+Resume the active review recorded in TASKS.md. Lantern Street and Three Neighborhoods are integrated into Alder Vale Free Build. L opens street, trade and utility tools. See Lantern-Street.md and Three-Neighborhoods.md. F4 cycles the four levels. Keep player acceptance separate from automated verification. Manage parallel agents yourself when useful. Integrate, build, test, inspect captures and update the tracker. I start fresh. No backward compatibility work until I request it. Keep going through the full review unless genuinely blocked. No branch, commit or push. Give me one playable result, the verification summary and a short list of things to look at.
 ```
 
 ## Every later chat

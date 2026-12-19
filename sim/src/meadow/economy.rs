@@ -91,13 +91,19 @@ impl City {
 
     // A removed road under a carrier strands it until that tile is restored.
     fn hop(&self, from: Id, to: Id, freight: bool) -> Option<Id> {
-        let end = self.door(to)?;
+        self.route_step(from, self.door(to)?, freight)
+    }
+    pub fn route_step(&self, from: Id, end: Id, freight: bool) -> Option<Id> {
         let net = if freight {
             &self.freight_net
         } else {
             &self.network
         };
-        if from >= SIZE || net[from as usize] != net[end as usize] {
+        if from >= SIZE
+            || end >= SIZE
+            || net[from as usize] == SIZE
+            || net[from as usize] != net[end as usize]
+        {
             return None;
         }
         if from == end {
@@ -255,10 +261,9 @@ impl City {
         }
         let mut depots = BTreeMap::<Id, Vec<Id>>::new();
         for &id in markets.values().flatten() {
-            depots
-                .entry(self.freight_district(id).unwrap())
-                .or_default()
-                .push(id);
+            if let Some(key) = self.freight_district(id) {
+                depots.entry(key).or_default().push(id);
+            }
         }
         self.freight(&mut e, &sites, &active, &depots, advance);
         for (&id, r) in &mut e.residents {
@@ -367,7 +372,10 @@ impl City {
             if sites[&farm] != Farms || e.deliveries.contains_key(&farm) || e.stock[&farm] < 12 {
                 continue;
             }
-            let Some(list) = markets.get(&self.freight_district(farm).unwrap()) else {
+            let Some(list) = self
+                .freight_district(farm)
+                .and_then(|key| markets.get(&key))
+            else {
                 continue;
             };
             let level = |m: &Id| {

@@ -707,6 +707,10 @@ impl Gpu {
             "free_mine",
             "free_canopy",
             "free_loft",
+            "lantern_day",
+            "lantern_night",
+            "lantern_trade",
+            "lantern_utilities",
             "tier_surface",
             "tier_mine",
             "tier_upstairs",
@@ -715,7 +719,12 @@ impl Gpu {
             "tier_crowd",
         ];
         for name in first_names.into_iter().chain(meadow_names) {
-            frames.push((name, self.pose(0), 8., 0.));
+            frames.push((
+                name,
+                self.pose(0),
+                if name == "lantern_night" { 20. } else { 8. },
+                0.,
+            ));
         }
         frames.rotate_right(first_names.len() + meadow_names.len());
         for (name, mut pose, hour, time) in frames {

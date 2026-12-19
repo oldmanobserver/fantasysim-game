@@ -38,6 +38,14 @@ pub enum Use {
 }
 use Use::*;
 pub mod economy;
+mod street;
+pub use street::*;
+mod customs;
+pub use customs::*;
+mod utilities;
+pub use utilities::*;
+mod lantern_trial;
+pub use lantern_trial::*;
 mod free_trial;
 pub use free_trial::*;
 mod strata;
@@ -109,6 +117,9 @@ pub struct District {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct World {
+    pub street: Street,
+    pub trade: Trade,
+    pub utilities: Utilities,
     pub strata: Strata,
     policies: [u8; 4],
     origins: BTreeMap<Id, u8>,
@@ -135,6 +146,9 @@ impl City {
     pub fn new(seed: u32, capacity: [u32; 5]) -> Self {
         Self {
             world: World {
+                street: Street::default(),
+                trade: Trade::default(),
+                utilities: Utilities::default(),
                 strata: Strata::default(),
                 seed,
                 policies: [0, 1, 1, 0],
@@ -326,6 +340,7 @@ impl City {
     }
     fn rebuild(&mut self) {
         self.connect();
+        self.utility_cleanup();
         self.sync_economy();
         self.census();
     }
@@ -339,14 +354,19 @@ impl City {
             }
         }
         self.reach(false);
-        if self.world.strata.stairs.is_empty() && self.world.strata.lifts.is_empty() {
+        if self.lantern().is_none()
+            && self.world.strata.stairs.is_empty()
+            && self.world.strata.lifts.is_empty()
+        {
             self.freight_net.clone_from(&self.network)
         } else {
             self.reach(true)
         }
     }
     fn freight_district(&self, id: Id) -> Option<Id> {
-        self.door(id).map(|d| self.freight_net[d as usize])
+        self.door(id)
+            .map(|d| self.freight_net[d as usize])
+            .filter(|&d| d != SIZE)
     }
     fn reach(&mut self, freight: bool) {
         let mut net = vec![SIZE; SIZE as usize];
@@ -354,7 +374,7 @@ impl City {
             self.districts.clear();
         }
         for (&start, l) in &self.world.lots {
-            if !l.kind.road() || net[start as usize] != SIZE {
+            if !l.kind.road() || freight && !self.cart_open(start) || net[start as usize] != SIZE {
                 continue;
             }
             if !freight {
@@ -365,6 +385,7 @@ impl City {
             while let Some(p) = q.pop_front() {
                 for n in adjacent(p).chain(self.links(p, freight)) {
                     if net[n as usize] == SIZE
+                        && (!freight || self.cart_open(n))
                         && self.world.lots.get(&n).is_some_and(|l| l.kind.road())
                     {
                         net[n as usize] = start;
@@ -397,7 +418,9 @@ impl City {
             let key = self.district(id).unwrap_or(SIZE);
             let (size, dwarf) = self.family(id);
             let elf = self.elves(id);
-            let staffed = l.kind.service().is_some() && self.staffed(id);
+            let staffed = l.kind.service().is_some()
+                && self.staffed(id)
+                && (l.kind != Clinic || self.utility_clinic(id));
             let d = self.districts.entry(key).or_default();
             if l.kind == Homes && l.built() {
                 d.people += size;
@@ -462,8 +485,15 @@ impl City {
         }
         next
     }
+    pub fn minute(&self) -> u16 {
+        (480 + (self.world.ticks % 720) as u16 * 2) % 1440
+    }
     pub fn step(&mut self) -> bool {
         self.world.ticks += 1;
+        if self.street_step() {
+            self.connect();
+            self.census();
+        }
         let mut changes = vec![];
         let mut starts = 0;
         for id in self.world.lots.keys().copied().collect::<Vec<_>>() {
@@ -513,12 +543,14 @@ impl City {
             self.world.lots.get_mut(&id).unwrap().progress += 1
         }
         self.advance_economy();
+        self.utility_step();
+        self.trade_step();
         self.census();
         developed
     }
     pub fn encode(&self) -> Result<Vec<u8>, String> {
         let bytes = serde_json::to_vec(&self.world).map_err(|e| e.to_string())?;
-        let mut out = b"FO-LAND4".to_vec();
+        let mut out = b"FO-LAND5".to_vec();
         out.extend(crc32fast::hash(&bytes).to_le_bytes());
         out.extend(bytes);
         Ok(out)
@@ -526,7 +558,7 @@ impl City {
     pub fn restore(&mut self, data: &[u8]) -> Result<(), String> {
         if data.len() < 12
             || data.len() > 16_000_000
-            || &data[..8] != b"FO-LAND4"
+            || &data[..8] != b"FO-LAND5"
             || data[8..12] != crc32fast::hash(&data[12..]).to_le_bytes()
         {
             return Err("Invalid meadow save".into());
@@ -548,10 +580,16 @@ impl City {
         candidate.civic = self.civic;
         candidate.world = w;
         candidate.connect();
-        if !candidate.valid_origins() || !candidate.valid_strata() || !candidate.validate_economy()
+        if !candidate.valid_street()
+            || !candidate.valid_trade()
+            || !candidate.valid_utilities()
+            || !candidate.valid_origins()
+            || !candidate.valid_strata()
+            || !candidate.validate_economy()
         {
             return Err("Invalid neighborhood ledger".into());
         }
+        candidate.utility_cleanup();
         candidate.census();
         *self = candidate;
         Ok(())
