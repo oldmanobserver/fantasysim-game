@@ -32,8 +32,12 @@ pub enum Use {
     Inspect,
 }
 use Use::*;
+pub mod economy;
 mod parcel;
+pub use economy::*;
+mod trial;
 pub use parcel::*;
+pub use trial::*;
 pub const SERVICES: [Use; 5] = [Farms, Commerce, Industry, Clinic, School];
 impl Use {
     pub fn label(self) -> &'static str {
@@ -87,15 +91,17 @@ pub struct District {
     pub people: u32,
     pub households: u32,
     pub dwarves: u32,
+    pub staffed: [u32; 5],
     pub open: [u32; 5],
     pub pending: [u32; 5],
     pub needs: [u32; 5],
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct World {
     pub seed: u32,
     pub ticks: u64,
-    #[serde(default)]
+    pub economy: Economy,
     pub plots: BTreeMap<Id, Plot>,
     pub lots: BTreeMap<Id, Lot>,
 }
@@ -106,6 +112,7 @@ pub struct City {
     pub network: Vec<Id>,
     pub districts: BTreeMap<Id, District>,
     pub total: District,
+    pub civic: [(u8, u8); 2],
     pub capacity: [u32; 5],
     undo: VecDeque<World>,
     redo: Vec<World>,
@@ -116,6 +123,7 @@ impl City {
             world: World {
                 seed,
                 ticks: 0,
+                economy: Economy::default(),
                 plots: BTreeMap::new(),
                 lots: BTreeMap::new(),
             },
@@ -123,10 +131,16 @@ impl City {
             network: vec![SIZE; SIZE as usize],
             districts: BTreeMap::new(),
             total: District::default(),
+            civic: [(2, 2), (3, 2)],
             capacity,
             undo: VecDeque::new(),
             redo: vec![],
         }
+    }
+    pub fn from_terrain(t: &observer_content::Terrain) -> Self {
+        let mut c = Self::new(t.seed, t.service_capacity);
+        c.civic = t.specialties.each_ref().map(|s| (s.frontage, s.depth));
+        c
     }
     pub fn family(&self, id: Id) -> (u32, bool) {
         let mut n = (id as u32 ^ self.world.seed).wrapping_mul(0x9e3779b9);
@@ -144,7 +158,7 @@ impl City {
         self.door(id).map(|d| self.network[d as usize])
     }
     pub fn edit(&mut self, a: Id, b: Id, k: Use) -> usize {
-        if k == Inspect {
+        if a >= SIZE || b >= SIZE || k == Inspect {
             return 0;
         }
         let special = if k.special() {
@@ -235,6 +249,11 @@ impl City {
         (self.undo.len(), self.redo.len())
     }
     fn rebuild(&mut self) {
+        self.connect();
+        self.sync_economy();
+        self.census();
+    }
+    fn connect(&mut self) {
         for (i, v) in self.owners.iter_mut().enumerate() {
             *v = i as Id
         }
@@ -263,7 +282,6 @@ impl City {
                 }
             }
         }
-        self.census()
     }
     fn census(&mut self) {
         for d in self.districts.values_mut() {
@@ -276,6 +294,7 @@ impl City {
             }
             let key = self.district(id).unwrap_or(SIZE);
             let (size, dwarf) = self.family(id);
+            let staffed = l.kind.service().is_some() && self.staffed(id);
             let d = self.districts.entry(key).or_default();
             if l.kind == Homes && l.built() {
                 d.people += size;
@@ -286,7 +305,8 @@ impl City {
             } else if let Some(i) = l.kind.service() {
                 if key != SIZE {
                     if l.built() {
-                        d.open[i] += 1
+                        d.open[i] += 1;
+                        d.staffed[i] += u32::from(staffed)
                     } else {
                         d.pending[i] += 1
                     }
@@ -305,6 +325,7 @@ impl City {
                     d.people.div_ceil(self.capacity[i])
                 };
                 d.needs[i] = target.saturating_sub(d.open[i] + d.pending[i]);
+                self.total.staffed[i] += d.staffed[i];
                 self.total.open[i] += d.open[i];
                 self.total.pending[i] += d.pending[i];
                 self.total.needs[i] += d.needs[i]
@@ -376,35 +397,31 @@ impl City {
             }
             changes.push(id)
         }
-        if changes.is_empty() {
-            return false;
-        }
+        let developed = !changes.is_empty();
         for id in changes {
             self.world.lots.get_mut(&id).unwrap().progress += 1
         }
+        self.advance_economy();
         self.census();
-        true
+        developed
     }
     pub fn encode(&self) -> Result<Vec<u8>, String> {
         let bytes = serde_json::to_vec(&self.world).map_err(|e| e.to_string())?;
-        let mut out = b"FO-LAND2".to_vec();
+        let mut out = b"FO-LAND3".to_vec();
         out.extend(crc32fast::hash(&bytes).to_le_bytes());
         out.extend(bytes);
         Ok(out)
     }
     pub fn restore(&mut self, data: &[u8]) -> Result<(), String> {
         if data.len() < 12
-            || data.len() > 2_000_000
-            || !matches!(&data[..8], b"FO-LAND1" | b"FO-LAND2")
+            || data.len() > 16_000_000
+            || &data[..8] != b"FO-LAND3"
             || data[8..12] != crc32fast::hash(&data[12..]).to_le_bytes()
         {
             return Err("Invalid meadow save".into());
         }
-        let mut w: World = serde_json::from_slice(&data[12..]).map_err(|_| "Unreadable map")?;
-        if &data[..8] == b"FO-LAND1" && w.plots.is_empty() {
-            w.lots.retain(|_, l| !l.kind.special() || l.progress > 0);
-        }
-        if !w.valid_plots()
+        let w: World = serde_json::from_slice(&data[12..]).map_err(|_| "Unreadable map")?;
+        if !w.valid_plots(&self.civic)
             || w.seed != self.world.seed
             || w.ticks > u64::MAX / 2
             || w.lots.iter().any(|(&id, l)| {
@@ -416,10 +433,15 @@ impl City {
         {
             return Err("Incompatible map".into());
         }
-        self.world = w;
-        self.undo.clear();
-        self.redo.clear();
-        self.rebuild();
+        let mut candidate = Self::new(w.seed, self.capacity);
+        candidate.civic = self.civic;
+        candidate.world = w;
+        candidate.connect();
+        if !candidate.validate_economy() {
+            return Err("Invalid neighborhood ledger".into());
+        }
+        candidate.census();
+        *self = candidate;
         Ok(())
     }
 }

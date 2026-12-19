@@ -313,12 +313,17 @@ pub fn occluders(g: &Meadow) -> Vec<Id> {
             if l.kind.road() || !l.built() {
                 return None;
             }
-            let off = point(id) - cam.target;
-            let depth = s * off.x + c * off.z;
-            (depth > 0.4
-                && depth < cam.radius * cam.pitch.cos() + 0.9
-                && (off.x * c - off.z * s).abs() < 1.75
-                && depth * cam.pitch.tan() < 2.45)
+            g.city
+                .property(id)
+                .into_iter()
+                .any(|cell| {
+                    let off = point(cell) - cam.target;
+                    let depth = s * off.x + c * off.z;
+                    depth > 0.4
+                        && depth < cam.radius * cam.pitch.cos() + 0.9
+                        && (off.x * c - off.z * s).abs() < 1.75
+                        && depth * cam.pitch.tan() < 2.45
+                })
                 .then_some(id)
         })
         .collect()
@@ -342,13 +347,21 @@ pub fn buildings(g: &Meadow) -> Mesh {
         }
         let start = m.0.len();
         if g.hidden.binary_search(&id).is_ok() {
-            rect(&mut m, p, 1.88, 1.88, [0.42, 0.38, 0.25]);
+            for cell in g.city.property(id) {
+                rect(&mut m, point(cell), 1.98, 1.98, [0.42, 0.38, 0.25]);
+            }
             continue;
         }
         build(&mut m, p, l, id, w, d);
         if let Some(front) = front.filter(|_| !l.kind.road()) {
             for v in &mut m.0[start..] {
-                let x = v[0] - p.x;
+                let side = V::new(front.z, 0., -front.x);
+                let x = (v[0] - p.x)
+                    * if (point(id) - p).dot(side) > 0. {
+                        -1.
+                    } else {
+                        1.
+                    };
                 let z = v[2] - p.z;
                 v[0] = p.x + x * front.z + z * front.x;
                 v[2] = p.z + z * front.z - x * front.x;
@@ -360,6 +373,15 @@ pub fn buildings(g: &Meadow) -> Mesh {
 pub fn brush(g: &Meadow) -> Mesh {
     let mut m = Mesh::default();
     if let Some(id) = g.selected {
+        if let Some(plot) = g.city.world.plots.get(&g.city.root(id)) {
+            rect(
+                &mut m,
+                point(plot.front) + V::Y * 0.08,
+                0.58,
+                0.58,
+                color(Inspect),
+            );
+        }
         for i in g.city.property(id) {
             outline(&mut m, i, color(Inspect))
         }
@@ -368,12 +390,32 @@ pub fn brush(g: &Meadow) -> Mesh {
         let a = g.stroke.unwrap_or(b);
         if g.tool.special() {
             if let Some(plot) = g.city.placement(a, g.tool) {
+                rect(
+                    &mut m,
+                    point(plot.front) + V::Y * 0.08,
+                    0.58,
+                    0.58,
+                    color(Inspect),
+                );
+                rect(
+                    &mut m,
+                    (point(a) + point(plot.front)) * 0.5 + V::Y * 0.08,
+                    0.42,
+                    0.42,
+                    color(Inspect),
+                );
                 for i in plot.cells(a) {
                     rect(&mut m, point(i) + V::Y * 0.058, 1.95, 1.95, color(g.tool));
                     outline(&mut m, i, PLASTER)
                 }
             } else {
-                outline(&mut m, a, color(Erase))
+                if let Some(plot) = g.city.preview_site(a, g.tool) {
+                    for i in plot.cells(a) {
+                        outline(&mut m, i, color(Erase));
+                    }
+                } else {
+                    outline(&mut m, a, color(Erase))
+                }
             }
             return m;
         }
@@ -411,78 +453,106 @@ fn outline(m: &mut Mesh, id: Id, c: Color) {
 }
 pub fn people(g: &Meadow) -> Mesh {
     let mut m = Mesh::default();
-    for (&id, l) in &g.city.world.lots {
-        if l.kind != Homes || !l.built() {
+    let e = &g.city.world.economy;
+    let mut occupied = std::collections::BTreeSet::new();
+    for (&farm, r) in &e.deliveries {
+        if r.at >= SIZE || r.next >= SIZE {
             continue;
         }
-        let Some(d) = g.city.door(id) else { continue };
-        let (members, dwarf) = g.city.family(id);
-        let p = point(d);
-        if p.distance(g.camera.target) > g.camera.radius * 1.3 + 85. {
+        let p = point(r.at).lerp(point(r.next), g.clock) + V::Y * 0.018;
+        block(&mut m, p + V::Y * 0.09, 0.38, 0.14, 0.38, WOOD);
+        for x in [-0.15, 0.15] {
+            for z in [-0.15, 0.15] {
+                block(&mut m, p + V::new(x, 0., z), 0.09, 0.16, 0.09, SLATE);
+            }
+        }
+        if r.picked {
+            block(&mut m, p + V::Y * 0.23, 0.33, 0.21, 0.33, color(Industry));
+        }
+        if r.blocked || g.follow == Some(Focus::Freight(farm)) {
+            m.ring(
+                (p + V::Y * 0.63).to_array(),
+                0.02,
+                0.12,
+                0.19,
+                6,
+                if r.blocked {
+                    color(Erase)
+                } else {
+                    color(Inspect)
+                },
+            );
+        }
+    }
+    for (&id, r) in &e.residents {
+        if r.at >= SIZE || r.next >= SIZE {
             continue;
         }
-        for j in 0..members.min(2) {
-            let links = &g.routes[(id as usize + j as usize) % 2];
-            let mut path = [d; 65];
-            let mut len = 0;
-            while len < 64 {
-                let next = links[path[len] as usize];
-                if next == SIZE || next == path[len] {
-                    break;
-                }
-                len += 1;
-                path[len] = next;
-            }
-            if len == 0 {
-                if let Some(end) = adjacent(d).find(|&i| g.city.network[i as usize] != SIZE) {
-                    path[1] = end;
-                    len = 1
-                }
-            }
-            let travel = len.max(1) as f32;
-            let phase = (g.time() * 0.23 + (noise(id as u32) * 2. + j as f32) * travel)
-                .rem_euclid(2. * travel);
-            let dir = if phase < travel { 1. } else { -1. };
-            let at = travel - (phase - travel).abs();
-            let step = (at as usize).min(len.saturating_sub(1));
-            let a = point(path[step]);
-            let delta = point(path[step + 1]) - a;
-            let lane = (if id / SIDE > d / SIDE { -1. } else { 1. })
-                * (0.21 + 0.24 * j as f32 + noise(id as u32 + 157) * 0.13);
-            let side = V::new(lane, 0.024, lane);
-            let pos = a + delta * (at - step as f32) + side;
-            let (s, c) = (delta.z * dir).atan2(delta.x * dir).sin_cos();
-            if pos.distance(g.camera.target) > g.camera.radius * 1.45 + 4. {
-                continue;
-            }
-            let start = m.0.len();
-            if g.camera.radius > 36. {
-                m.ring(
-                    pos.to_array(),
-                    0.064,
-                    0.057,
-                    if dwarf { 0.29 } else { 0.43 },
-                    5,
-                    if dwarf { BRICK } else { SLATE },
-                );
-            } else {
-                crate::actors::walker(
-                    &mut m,
-                    g.time() * 1.24 + id as f32,
-                    dwarf,
-                    g.city.world.seed.wrapping_add(id as u32 + j),
-                );
-                for v in &mut m.0[start..] {
-                    let x = v[0] * 0.22;
-                    let z = v[2] * 0.22;
-                    v[0] = pos.x + c * x - s * z;
-                    v[2] = pos.z + s * x + c * z;
-                    v[1] = pos.y + v[1] * height_scale(dwarf);
-                }
-            }
+        let a = point(r.at);
+        let delta = point(r.next) - a;
+        let dwarf = g.city.family(r.home).1;
+        let mut pos = a + delta * g.clock + V::Y * 0.016;
+        if r.target.is_none() && g.follow != Some(Focus::Person(id)) {
+            continue;
         }
-        if m.0.len() > 420000 {
-            break;
+        for j in 0..32 {
+            let lane = (hash(id as u32).wrapping_add(j)) % 32;
+            let offset = |v: u32| {
+                if v < 2 {
+                    -0.78 + v as f32 * 0.27
+                } else {
+                    0.51 + (v - 2) as f32 * 0.27
+                }
+            };
+            let candidate = pos + V::new(offset(lane % 4), 0., (lane / 4) as f32 * 0.22 - 0.77);
+            pos = candidate;
+            if occupied.insert((
+                (candidate.x * 4.).round() as i32,
+                (candidate.z * 4.).round() as i32,
+            )) {
+                break;
+            }
+            pos = a + delta * g.clock + V::Y * 0.016;
+        }
+        let (s, c) = delta.z.atan2(delta.x).sin_cos();
+        if g.follow == Some(Focus::Person(id)) {
+            m.ring(
+                (pos + V::Y * 0.68).to_array(),
+                0.01,
+                0.1,
+                0.16,
+                6,
+                color(Inspect),
+            );
+        }
+        let start = m.0.len();
+        if g.camera.radius > 36. {
+            m.ring(
+                pos.to_array(),
+                0.064,
+                0.057,
+                if dwarf { 0.29 } else { 0.43 },
+                5,
+                if dwarf { BRICK } else { SLATE },
+            );
+        } else {
+            crate::actors::walker(
+                &mut m,
+                if r.at == r.next {
+                    0.
+                } else {
+                    g.time() * 1.24 + noise(id as u32)
+                },
+                dwarf,
+                g.city.world.seed.wrapping_add(id as u32),
+            );
+            for v in &mut m.0[start..] {
+                let x = v[0] * 0.22;
+                let z = v[2] * 0.22;
+                v[0] = pos.x + c * x - s * z;
+                v[2] = pos.z + s * x + c * z;
+                v[1] = pos.y + v[1] * height_scale(dwarf);
+            }
         }
     }
     m

@@ -682,6 +682,13 @@ impl Gpu {
             "growth",
         ];
         let mut vale = crate::ford::meadow::Meadow::new(&self.terrain);
+        let timing = vale.benchmark(self, &targets[1].2, &targets[1].3)?;
+        fs::write(
+            out.join("alder-interaction.json"),
+            serde_json::to_vec_pretty(&timing)?,
+        )?;
+        self.set_row(None, None);
+        self.hud = None;
         let meadow_names = [
             "wilds",
             "blueprint",
@@ -690,6 +697,12 @@ impl Gpu {
             "farmstead",
             "yards",
             "campus",
+            "working_plan",
+            "worker",
+            "shopping",
+            "freight",
+            "closure",
+            "supplied",
         ];
         for name in first_names.into_iter().chain(meadow_names) {
             frames.push((name, self.pose(0), 8., 0.));
@@ -744,7 +757,9 @@ impl Gpu {
                 self.recent.clear();
             }
             // Freeze plants for the independent water and lighting comparisons.
-            self.actors_at = Some(if matches!(name, "stride" | "sails") {
+            self.actors_at = Some(if meadow_names.contains(&name) {
+                vale.time()
+            } else if matches!(name, "stride" | "sails") {
                 time
             } else {
                 0.
@@ -815,7 +830,9 @@ impl Gpu {
                     depth,
                     &pose,
                     hour,
-                    if matches!(name, "stride" | "sails") {
+                    if meadow_names.contains(&name) {
+                        vale.time()
+                    } else if matches!(name, "stride" | "sails") {
                         0.
                     } else {
                         time

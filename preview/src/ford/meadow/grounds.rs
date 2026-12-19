@@ -74,10 +74,19 @@ pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32) {
         [0.245 + noise(id as u32) * 0.065, 0.48, 0.097]
     };
     rect(m, center, w * 2. - 0.03, d * 2. - 0.03, grass);
-    let gate = if k == Farms && w >= 2. { -w + 1. } else { 0. };
+    let gate = if w >= 2. { -w + 1. } else { 0. };
     let path = p + V::new(gate, 0.013, 0.);
     rect(m, path, 0.4, 2., [0.72, 0.51, 0.26]);
-    let rail = if k == Farms {
+    if w > 1. && k != Farms {
+        rect(
+            m,
+            p + V::new(gate * 0.5, 0.015, 0.52),
+            gate.abs() + 0.4,
+            0.32,
+            [0.72, 0.51, 0.26],
+        );
+    }
+    let rail = if k == Farms || (k == Homes && id.is_multiple_of(3)) {
         WOOD
     } else {
         [0.135, 0.285, 0.043]
@@ -162,16 +171,31 @@ pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32) {
             p + V::new(0., 0., rear + 0.21 + len * 0.5),
             2. * w - 0.45,
             len,
-            true,
+            id.is_multiple_of(2),
         );
         garden(m, p + V::new(gate, 0., -1.55), 1.53, 0.77, false);
         return;
     }
-    let z = if d >= 2. { -0.69 } else { -0.14 };
+    let z = if k == Homes && d >= 2. {
+        -0.43 - noise(id as u32 + 37) * 0.49
+    } else if d >= 2. {
+        -0.69
+    } else {
+        -0.14
+    };
     let q = p + V::Z * z;
     match k {
         Commerce => {
             stall(m, q);
+            if d > 1. && !id.is_multiple_of(4) {
+                block(m, q - V::Z * 1.09, 1.42, 1.08, 0.83, PLASTER);
+                roof(m, q + V::new(0., 1.08, -1.09), 1.66, 1.05, 0.48, SLATE);
+            }
+            if w > 1. {
+                let sign = q + V::new(-1.26, 0., 0.74);
+                block(m, sign, 0.065, 1.12, 0.065, WOOD);
+                block(m, sign + V::Y * 0.81, 0.45, 0.25, 0.07, color(Commerce));
+            }
             if w > 1. {
                 fruit(m, q + V::X * 1.33)
             }

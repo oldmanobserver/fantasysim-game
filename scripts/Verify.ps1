@@ -14,7 +14,7 @@ if ($env:OS -eq 'Windows_NT') {
     }
 }
 $portable = $Prebuilt -or !(Get-Command cargo -CommandType Application -ErrorAction SilentlyContinue)
-$bin = Join-Path $root 'target/properties-win64'
+$bin = Join-Path $root 'target/release'
 $items = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ItemsRoot)
 $fixture = Join-Path $items 'fixtures/observer/v1/terrain.json'
 $out = Join-Path $root ("target/reviews/" + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
@@ -50,7 +50,7 @@ try {
     $report.items=Get-TreeState $items
     $report.prebuilt = $portable
     if ($portable) {
-        Write-Host 'Bundled Properties release runtime checks only. Source compilation and unit tests skipped.'
+        Write-Host 'Local Working Neighborhood release runtime checks only. Source compilation and unit tests skipped.'
         foreach ($step in 'format','build','lint','tests') {
             $report.checks+=@{name=$step;status='skipped'}
         }
@@ -67,6 +67,8 @@ try {
         Invoke-Check tests (@('test','--locked')+$scope)
         Invoke-Check replay @('run','--release','--locked','-p','observer-runner','--',$fixture,$out)
     }
+    $report.working=Get-Content (Join-Path $out 'working-check.json') -Raw | ConvertFrom-Json
+    if (!$report.working) {throw 'Missing Working Neighborhood replay'}
     $report.meadow=Get-Content (Join-Path $out 'vale-check.json') -Raw | ConvertFrom-Json
     if ($report.meadow.tiles -ne 9216 -or $report.meadow.people -le 24 -or !$report.meadow.undo_redo -or !$report.meadow.properties) {throw 'Meadow growth failed'}
     $report.growth=Get-Content (Join-Path $out 'development.json') -Raw | ConvertFrom-Json
@@ -88,6 +90,11 @@ try {
         } else {
             Invoke-Check capture @('run','--release','--locked','-p','observer-preview','--',$fixture,'--capture',$out)
         }
+        $report.alder=Get-Content (Join-Path $out 'alder-interaction.json') -Raw | ConvertFrom-Json
+        if ($report.alder.runs.Count -ne 6) {throw 'Missing Alder Vale workloads'}
+        foreach ($run in $report.alder.runs) {
+            if ($run.frame_us.samples.Count -ne 24 -or ($run.populated -and $run.people -lt 100)) {throw 'Incomplete Alder Vale interaction trial'}
+        }
         $report.interaction=Get-Content (Join-Path $out 'interaction.json') -Raw | ConvertFrom-Json
         if ($report.interaction.samples -ne 48 -or !$report.interaction.preview_before_tick) {throw 'Interaction test failed'}
         foreach ($stage in 'brush','paint','zoom','growth') {
@@ -95,7 +102,7 @@ try {
         }
         $report.graphics=Get-Content (Join-Path $out 'graphics.json') -Raw | ConvertFrom-Json
         if (!(Test-Path (Join-Path $out 'preview.png')) -or $report.graphics.seed -ne $report.seed -or $report.graphics.synchronized_frame_ms.Count -ne 10) {throw 'Missing capture evidence'}
-        foreach ($name in 'overhead','street','morning','sunset','flow','boundary_before','boundary_after','away','return','detail','paint_0','paint_90','paint_180','paint_270','paint_far','paint_shift','variants','cottages','plots','porch','mounted','dusk','locked','rerolled','reloaded','meadow','gust','garden','distance','calm','calm_later','bridge','approach','farm','alignment','village','mill','span','lane','marked','walkers','night','planning','tunnel','canopy','stride','sails','evening','lamps','grass','unload','restored','districts','expedition','families','arrival','camp','junction','connected','closed','zoning','works','disruption','market_day','household_view','growth','wilds','blueprint','neighborhood','scale_view','farmstead','yards','campus') {
+        foreach ($name in 'overhead','street','morning','sunset','flow','boundary_before','boundary_after','away','return','detail','paint_0','paint_90','paint_180','paint_270','paint_far','paint_shift','variants','cottages','plots','porch','mounted','dusk','locked','rerolled','reloaded','meadow','gust','garden','distance','calm','calm_later','bridge','approach','farm','alignment','village','mill','span','lane','marked','walkers','night','planning','tunnel','canopy','stride','sails','evening','lamps','grass','unload','restored','districts','expedition','families','arrival','camp','junction','connected','closed','zoning','works','disruption','market_day','household_view','growth','wilds','blueprint','neighborhood','scale_view','farmstead','yards','campus','working_plan','worker','shopping','freight','closure','supplied') {
             if (!(Test-Path (Join-Path $out "$name.png"))) {throw "Missing $name capture"}
         }
         $report.density=Get-Content (Join-Path $out 'density.json') -Raw | ConvertFrom-Json

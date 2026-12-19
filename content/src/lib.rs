@@ -1,9 +1,36 @@
 #![forbid(unsafe_code)]
 pub mod cottage;
+#[derive(serde::Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct Specialty {
+    pub id: String,
+    pub service: String,
+    pub frontage: u8,
+    pub depth: u8,
+    pub entrance: String,
+    pub workers: u8,
+    pub residents: u32,
+}
+fn specialties() -> [Specialty; 2] {
+    [("clinic", "health", 2, 30), ("school", "education", 3, 24)].map(
+        |(id, service, frontage, residents)| Specialty {
+            id: id.into(),
+            service: service.into(),
+            frontage,
+            depth: 2,
+            entrance: "road".into(),
+            workers: 1,
+            residents,
+        },
+    )
+}
+
 use std::{io::Read, path::Path};
 #[derive(serde::Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Terrain {
+    #[serde(default = "specialties")]
+    pub specialties: [Specialty; 2],
     #[serde(default = "service_capacity")]
     pub service_capacity: [u32; 5],
     schema_version: u32,
@@ -207,7 +234,7 @@ pub fn load(path: &Path) -> Result<Terrain, String> {
         if data.len() > 4096 {
             return Err("definition exceeds 4096 bytes".into());
         }
-        let t: Terrain = serde_json::from_slice(&data)?;
+        let mut t: Terrain = serde_json::from_slice(&data)?;
         if t.schema_version != 1 {
             return Err("schema_version must be 1".into());
         }
@@ -240,6 +267,19 @@ pub fn load(path: &Path) -> Result<Terrain, String> {
         t.vegetation.validate()?;
         if t.service_capacity.iter().any(|v| !(1..=256).contains(v)) {
             return Err("service capacities must be between 1 and 256".into());
+        }
+        for (i, (site, expected)) in t.specialties.iter().zip(specialties()).enumerate() {
+            if site.id != expected.id
+                || site.service != expected.service
+                || site.entrance != "road"
+                || site.workers != 1
+                || !(2..=6).contains(&site.frontage)
+                || !(2..=6).contains(&site.depth)
+                || !(1..=256).contains(&site.residents)
+            {
+                return Err(format!("invalid specialty {}", site.id).into());
+            }
+            t.service_capacity[i + 3] = site.residents;
         }
         let f = &t.founding;
         if !(1..=60).contains(&f.phase_ticks)
@@ -292,6 +332,7 @@ fn rejects_bad_content() {
     let valid = r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#;
     for bad in [
         "{".into(),
+        valid.replace("100}",r#"100,"specialties":[{"id":"clinic","service":"health","frontage":0,"depth":2,"entrance":"road","workers":1,"residents":30},{"id":"school","service":"education","frontage":3,"depth":2,"entrance":"road","workers":1,"residents":24}]}"#),
         " ".repeat(4097),
         valid.replace("33", "258"),
         valid.replace("100}",r#"100,"materials":{"version":2,"seed":1,"stone":[1,2,3],"roof":[1,2,3],"timber":[1,2,3]}}"#),

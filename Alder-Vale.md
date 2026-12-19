@@ -1,28 +1,35 @@
-# Alder Vale | Free build
+# Alder Vale | Working Neighborhood
 
-Extract the two folders over Alder Vale, replacing matching files. Keep the earlier files in place. Open Play.cmd. Alder Vale starts paused with 9,216 editable cells, zero residents and no buildings. No founding action or starting connection is required. The road can begin anywhere.
+Open Play.cmd. Alder Vale starts paused with 9,216 editable cells, zero residents and no buildings. No founding action or starting connection is required. The road can begin anywhere.
 
 ## Plan your first neighborhood
 
 1. Left-drag a road. The route bends horizontally first in map coordinates. Click a single cell for a short extension.
 2. Press 3 and drag green Homes along the road. Buildings need an adjacent road. Use 4 for blue Commerce, 5 for yellow Industry and 6 for orange Farms. A rectangle fills all eligible tiles. Right-click cancels a stroke.
 3. Press Space to watch construction. Each completed home brings one household of one to six residents. Household size and species vary with the world seed and lot, so restoring a save keeps the same population.
-4. Check Resident Needs. A +2 means two more sites are wanted across the map. Select I and click a parcel to see shortages on its own road network. A disconnected street cannot serve another neighborhood. Reconnect isolated homes to restore service.
+4. Read the service table. Places counts residents covered by staffed sites. Staff shows staffed versus built sites. Build counts pending projects. Need counts additional sites after construction finishes. Select I and click a parcel to see shortages on its own road network. A disconnected street cannot serve another neighborhood. Reconnect isolated homes to restore service.
 5. Paint more business sites as demand grows. Click once with 7 for a clinic or 8 for a school. Public buildings can be planned ahead of demand. Slower housing growth signals unmet food or commerce needs in a larger neighborhood.
 
 ## Properties
 
-Try a straight road 16 squares long. Paint green homes three squares deep on one side and a 4 by 4 orange farm zone on the other. Leave clear ground beside the street for public buildings. Press Space. The first occupied homes create demand for food on that road network.
+Try a straight road 16 squares long. Paint green homes three squares deep on one side and a 4 by 4 orange farm zone on the other. You can place public buildings directly over the paint before private builders claim it. Press Space. The first occupied homes create demand for food on that road network.
 
 - Homes use one square of frontage and up to three squares of depth. One square still works on tight streets. Leave more depth for a larger private garden.
 - Shops and workshops can use up to 2 by 3 squares including their work yards. Private lots form when construction begins. Extra zoned land can stay vacant if demand is met or there is no road access.
-- Farms need a clear rectangle of orange land, at least 3 by 2 or 2 by 3, with one front corner touching a road. A farm can use up to 4 by 4 squares. Its buildings and fields serve 36 residents as one business. The farmhouse does not create an extra household.
-- Clinics take 2 by 2 squares. Schools take 3 by 2. Hover over an empty roadside corner. The preview shows the site facing the road. Red indicates a blocked placement. Clear any painted zones first. One click reserves one building, even when paused. Resume to finish construction.
+- Farms need a clear rectangle of orange land, at least 3 by 2 or 2 by 3, with one front corner touching a road. A farm can use up to 4 by 4 squares. Its planning capacity is 36 residents. Actual food depends on deliveries. The farmhouse does not create an extra household.
+- Clinics take 2 by 2 squares. Schools take 3 by 2. Click on bare ground or across any mix of unbuilt zones. Only the footprint is replaced. Undo restores the original paint. Red means blocked. Roads, construction sites and completed properties stay protected. You can place before building a road. Connect the gold gate and resume for construction to proceed.
 - Inspect any part of a property to see its dimensions. Erasing any part removes the whole property. Undo restores the previous state. To change a site after it develops, clear and rezone it. Removing its entrance road cuts service until the road is restored.
 
-### Older saves
+## Follow a meal
 
-Back up %LOCALAPPDATA%\FantasyObserver\Meadow-v1 before saving over a previous game. The new reader accepts FO-LAND1. Existing buildings and construction retain their single-square lots. Unstarted clinic and school paint is cleared. Other unused zones can grow with the new rules. F5 writes FO-LAND2, which the older build cannot read.
+1. Draw a road about 30 cells long. Paint 8–10 homes along one side, three cells deep. Across the road, put a 4×4 farm near one end, a 2×2 market near the other and a workshop near the farm. Add a clinic and school beside the road. Leave the middle road free of entrances.
+2. Resume at 4×. Press I and inspect a home or workplace. Choose **Follow resident** for a worker or shopper. A shopper brings the basket home before the family can eat. Pan or change tools to stop following.
+3. Inspect the farm. Choose **Follow delivery**. While the loaded cart is moving, pause and erase one road cell ahead of it. Inspect the farm again. Check the blocked load, save with F5 and reload with F9.
+4. Repaint the missing link and resume. Watch the cart reach the market and inspect the stored meals. The first delivery can sell out quickly. Try a separate residential street to see which services it lacks.
+
+### Current saves
+
+F5 writes FO-LAND3. F9 validates the map, sites, residents and food ledger before replacing the city. Start fresh for this build.
 
 ## Controls
 
@@ -41,10 +48,12 @@ Back up %LOCALAPPDATA%\FantasyObserver\Meadow-v1 before saving over a previous g
 | F3 | Switch to East Ford or back |
 | F2 | Toggle the scenery preview |
 
-Undo pauses the game and restores the entire map and clock to just before the edit, including intervening construction. Redo restores the later state. Up to 64 edits are retained in memory. A new edit clears redo. Loading clears both histories. F5 replaces the single Alder Vale slot in %LOCALAPPDATA%\FantasyObserver\Meadow-v1. F3 then F9 opens an older East Ford save separately.
+Undo pauses the game and restores the entire map and clock to just before the edit, including intervening construction. Redo restores the later state. Up to 64 edits are retained in memory. A new edit clears redo. Loading clears both histories. F5 replaces the single Alder Vale slot in %LOCALAPPDATA%\FantasyObserver\Meadow-v3. F3 then F9 opens an older East Ford save separately.
 
-## Current scope
+## Trial rules
 
-This free-build trial models service capacity on connected roads. It has no starting treasury, fixed founding roster or private spending limit. Farm and workshop demand uses service coverage. Detailed production, tracked cargo and budgets remain in East Ford. Trips illustrate residents visiting shops and workshops. Larger crowds use a representative sample. Buildings close to the camera can cut away when tilted to expose the street.
+Each resident arrives with one meal. Every 96 ticks each home eats up to one meal per person. One household member shops for up to two meals per person. A staffed farm produces one meal per tick up to 144. Every 24 ticks a staffed workshop can make a repair kit for a local harvester, adding three meals when there is space. A shipment reserves 12–36 meals until pickup. Cutting a road holds the cargo on the cart. Rebuild the same tile if it was under the cart. Demolishing an endpoint writes off loaded cargo. Undo restores the snapshot.
 
-Verify.cmd runs both scenarios. The Alder Vale evidence includes vale-check.json, wilds.png, blueprint.png, neighborhood.png scale_view.png, farmstead.png, yards.png and campus.png. The interaction timing series still measures East Ford.
+Each connected staffed clinic covers 30 residents and each school covers 24. Staffing uses one job per business or civic site with farms and shops taking priority. Coverage is local and does not model patient queues or school attendance. The economy uses assigned workers, with trips visible separately. The East Ford treasury and approvals stay in F3.
+
+Verify.cmd writes working-check.json, alder-interaction.json and six neighborhood images alongside the earlier trials in target/reviews. Timings include GPU completion and exclude desktop presentation.

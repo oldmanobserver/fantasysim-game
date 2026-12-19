@@ -1,0 +1,530 @@
+//! One member per household shops, carrying purchases home. Reservations stay
+//! in farm stock until pickup. Demolition writes off stock explicitly.
+use super::*;
+use std::collections::BTreeSet;
+
+#[derive(Default, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Economy {
+    pub residents: BTreeMap<u64, Resident>,
+    pub deliveries: BTreeMap<Id, Delivery>,
+    pub stock: BTreeMap<Id, u32>,
+    pub produced: u64,
+    pub received: u64,
+    pub receipts: u64,
+    pub consumed: u64,
+    pub starter: u64,
+    pub lost: u64,
+    pub tools: u64,
+    pub repairs: u64,
+    next_id: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Resident {
+    pub home: Id,
+    pub job: Option<Id>,
+    pub at: Id,
+    pub next: Id,
+    pub shopping: bool,
+    pub target: Option<Id>,
+    pub blocked: bool,
+    pub basket: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Delivery {
+    pub farm: Id,
+    pub market: Id,
+    pub at: Id,
+    pub next: Id,
+    pub cargo: u32,
+    pub blocked: bool,
+    pub picked: bool,
+}
+
+impl Economy {
+    pub fn conserved(&self) -> bool {
+        let stored = self.stock.values().map(|&n| n as u128).sum::<u128>();
+        let carried = self
+            .residents
+            .values()
+            .map(|r| r.basket as u128)
+            .sum::<u128>();
+        let freight = self
+            .deliveries
+            .values()
+            .filter(|d| d.picked)
+            .map(|d| d.cargo as u128)
+            .sum::<u128>();
+        self.starter as u128 + self.produced as u128
+            == stored + carried + freight + self.consumed as u128 + self.lost as u128
+    }
+}
+
+impl City {
+    pub fn hungry(&self, home: Id) -> bool {
+        self.world
+            .economy
+            .stock
+            .get(&home)
+            .is_some_and(|&n| n < self.family(home).0)
+    }
+    pub fn staffed(&self, id: Id) -> bool {
+        self.world
+            .economy
+            .residents
+            .values()
+            .any(|r| r.job == Some(id))
+    }
+    pub fn cancel_delivery(&mut self, farm: Id) -> bool {
+        let loads = &mut self.world.economy.deliveries;
+        if loads.get(&farm).is_some_and(|d| !d.picked) {
+            loads.remove(&farm);
+            true
+        } else {
+            false
+        }
+    }
+
+    // A removed road under a carrier strands it until that tile is restored.
+    fn hop(&self, from: Id, to: Id) -> Option<Id> {
+        let end = self.door(to)?;
+        if from >= SIZE || self.network[from as usize] != self.network[end as usize] {
+            return None;
+        }
+        if from == end {
+            return Some(end);
+        }
+        let mut queue = VecDeque::from([end]);
+        let mut seen = [false; SIZE as usize];
+        seen[end as usize] = true;
+        while let Some(i) = queue.pop_front() {
+            for n in adjacent(i) {
+                if n == from {
+                    return Some(i);
+                }
+                if self.network[n as usize] != SIZE && !seen[n as usize] {
+                    seen[n as usize] = true;
+                    queue.push_back(n)
+                }
+            }
+        }
+        None
+    }
+
+    pub fn sync_economy(&mut self) {
+        self.run_economy(false)
+    }
+    pub fn advance_economy(&mut self) {
+        self.run_economy(true)
+    }
+    fn run_economy(&mut self, advance: bool) {
+        let mut e = std::mem::take(&mut self.world.economy);
+        let mut sites = BTreeMap::new();
+        for &id in self.world.plots.keys() {
+            let l = self.world.lots[&id];
+            if l.built() {
+                sites.insert(id, l.kind);
+            }
+        }
+        e.stock.retain(|id, n| {
+            if sites.contains_key(id) {
+                true
+            } else {
+                e.lost += u64::from(*n);
+                false
+            }
+        });
+        let mut heads = BTreeMap::new();
+        e.residents.retain(|&id, r| {
+            if sites.get(&r.home) == Some(&Homes) {
+                heads.entry(r.home).or_insert(id);
+                true
+            } else {
+                e.lost += u64::from(r.basket);
+                false
+            }
+        });
+        let mut jobs = BTreeMap::<Id, Vec<Id>>::new();
+        for (&id, &kind) in &sites {
+            if kind == Homes {
+                let count = self.family(id).0;
+                if let std::collections::btree_map::Entry::Vacant(slot) = heads.entry(id) {
+                    let at = self.world.plots[&id].front;
+                    slot.insert(e.next_id + 1);
+                    e.stock.insert(id, count);
+                    e.starter += u64::from(count);
+                    for _ in 0..count {
+                        e.next_id += 1;
+                        e.residents.insert(
+                            e.next_id,
+                            Resident {
+                                home: id,
+                                at,
+                                next: at,
+                                job: None,
+                                target: None,
+                                shopping: false,
+                                blocked: false,
+                                basket: 0,
+                            },
+                        );
+                    }
+                }
+                if advance && self.world.ticks.is_multiple_of(96) {
+                    let n = e.stock.get_mut(&id).unwrap();
+                    let meals = (*n).min(count);
+                    *n -= meals;
+                    e.consumed += u64::from(meals);
+                }
+            } else if let Some(d) = self.district(id) {
+                jobs.entry(d).or_default().push(id);
+            }
+        }
+        for list in jobs.values_mut() {
+            list.sort_by_key(|id| std::cmp::Reverse((sites[id].service(), *id)));
+        }
+        // Retain workers in existing jobs whenever their positions still fit
+        // the local workforce, giving food production and trade first call.
+        let mut active = BTreeSet::new();
+        for r in e.residents.values() {
+            if let Some(job) = self.district(r.home).and_then(|d| jobs.get_mut(&d)?.pop()) {
+                active.insert(job);
+            }
+        }
+        let mut available = active.clone();
+        for r in e.residents.values_mut() {
+            r.job = r.job.filter(|&j| {
+                active.contains(&j)
+                    && self.district(j) == self.district(r.home)
+                    && available.remove(&j)
+            });
+        }
+        jobs.clear();
+        for job in available {
+            jobs.entry(self.district(job).unwrap())
+                .or_default()
+                .push(job);
+        }
+        for r in e.residents.values_mut().filter(|r| r.job.is_none()) {
+            r.job = self.district(r.home).and_then(|d| jobs.get_mut(&d)?.pop());
+        }
+        let mut markets = BTreeMap::<Id, Vec<Id>>::new();
+        let mut farms = BTreeMap::<Id, Vec<Id>>::new();
+        for &id in &active {
+            let district = self.district(id).unwrap();
+            match sites[&id] {
+                Commerce => markets.entry(district).or_default().push(id),
+                Farms => {
+                    farms.entry(district).or_default().push(id);
+                    let n = e.stock.entry(id).or_default();
+                    if advance && *n < 144 {
+                        *n += 1;
+                        e.produced += 1
+                    }
+                }
+                _ => {}
+            }
+        }
+        if advance && self.world.ticks.is_multiple_of(24) {
+            for &id in &active {
+                if sites[&id] != Industry {
+                    continue;
+                }
+                if let Some(local) = farms.get(&self.district(id).unwrap()) {
+                    // A workshop commissions one repair kit every 24 ticks. A repaired
+                    // harvester recovers three additional meals, subject to storage space.
+                    let farm = local[(e.repairs % local.len() as u64) as usize];
+                    let stock = e.stock.get_mut(&farm).unwrap();
+                    if *stock <= 141 {
+                        e.tools += 1;
+                        e.repairs += 1;
+                        *stock += 3;
+                        e.produced += 3;
+                    }
+                }
+            }
+        }
+        self.freight(&mut e, &sites, &active, &markets, advance);
+        for (&id, r) in &mut e.residents {
+            let home = r.home;
+            if advance {
+                r.at = r.next
+            }
+            if r.target.is_some_and(|t| {
+                t != home
+                    && Some(t) != r.job
+                    && !(r.shopping
+                        && active.contains(&t)
+                        && sites[&t] == Commerce
+                        && self.district(t) == self.district(home))
+            }) {
+                r.target = Some(home);
+            }
+            if advance {
+                if let Some(t) = r.target {
+                    if self.door(t) == Some(r.at) {
+                        if t == home {
+                            *e.stock.get_mut(&home).unwrap() += r.basket;
+                            r.basket = 0;
+                            r.target = None;
+                            r.shopping = false;
+                        } else {
+                            if r.shopping {
+                                let n = e.stock.entry(t).or_default();
+                                r.basket = (*n).min(self.family(home).0 * 2);
+                                *n -= r.basket;
+                            }
+                            r.target = Some(home);
+                        }
+                    }
+                }
+                if r.target.is_none() {
+                    if heads[&home] == id && e.stock[&home] <= self.family(home).0 {
+                        r.target = self.district(home).and_then(|d| {
+                            markets
+                                .get(&d)?
+                                .iter()
+                                .copied()
+                                .find(|m| e.stock.get(m).is_some_and(|n| *n > 0))
+                        });
+                        r.shopping = r.target.is_some();
+                    }
+                    r.target = r.target.or(r.job);
+                }
+            }
+            let next = r.target.and_then(|t| self.hop(r.at, t));
+            r.blocked = r.target.is_some() && next.is_none();
+            r.next = next.unwrap_or(r.at);
+        }
+        debug_assert!(e.conserved());
+        self.world.economy = e;
+    }
+
+    fn freight(
+        &self,
+        e: &mut Economy,
+        sites: &BTreeMap<Id, Use>,
+        active: &BTreeSet<Id>,
+        markets: &BTreeMap<Id, Vec<Id>>,
+        advance: bool,
+    ) {
+        e.deliveries.retain(|farm, d| {
+            if !sites.contains_key(farm) || !sites.contains_key(&d.market) {
+                if d.picked {
+                    e.lost += u64::from(d.cargo)
+                }
+                return false;
+            }
+            if advance && !d.blocked {
+                if !d.picked {
+                    *e.stock.get_mut(farm).unwrap() -= d.cargo;
+                    d.picked = true;
+                } else {
+                    d.at = d.next
+                }
+            }
+            let next = self.hop(d.at, d.market);
+            d.blocked = next.is_none()
+                || !active.contains(farm)
+                || !active.contains(&d.market)
+                || self.district(*farm) != self.district(d.market);
+            d.next = if d.blocked {
+                d.at
+            } else {
+                next.unwrap_or(d.at)
+            };
+            if !d.picked {
+                d.next = d.at
+            }
+            if advance && d.picked && !d.blocked && self.door(d.market) == Some(d.at) {
+                *e.stock.entry(d.market).or_default() += d.cargo;
+                e.received += u64::from(d.cargo);
+                e.receipts += 1;
+                return false;
+            }
+            true
+        });
+        if !advance {
+            return;
+        }
+        for &farm in active {
+            if sites[&farm] != Farms || e.deliveries.contains_key(&farm) || e.stock[&farm] < 12 {
+                continue;
+            }
+            let Some(list) = markets.get(&self.district(farm).unwrap()) else {
+                continue;
+            };
+            let level = |m: &Id| {
+                e.stock.get(m).copied().unwrap_or(0)
+                    + e.deliveries
+                        .values()
+                        .filter(|d| d.market == *m)
+                        .map(|d| d.cargo)
+                        .sum::<u32>()
+            };
+            let market = *list.iter().min_by_key(|m| level(m)).unwrap();
+            if level(&market) >= 72 {
+                continue;
+            }
+            let at = self.door(farm).unwrap();
+            e.deliveries.insert(
+                farm,
+                Delivery {
+                    farm,
+                    market,
+                    at,
+                    next: at,
+                    cargo: e.stock[&farm].min(36),
+                    picked: false,
+                    blocked: false,
+                },
+            );
+        }
+    }
+
+    pub fn validate_economy(&self) -> bool {
+        let e = &self.world.economy;
+        let built = |i: Id, k: Use| {
+            self.world.plots.contains_key(&i)
+                && self
+                    .world
+                    .lots
+                    .get(&i)
+                    .is_some_and(|l| l.built() && l.kind == k)
+        };
+        let mut counts = BTreeMap::<Id, u32>::new();
+        for (&id, r) in &e.residents {
+            if id == 0
+                || id > e.next_id
+                || r.at >= SIZE
+                || r.next >= SIZE
+                || !built(r.home, Homes)
+                || r.basket > 12
+                || r.target.is_some_and(|t| !self.world.plots.contains_key(&t))
+            {
+                return false;
+            }
+            *counts.entry(r.home).or_default() += 1;
+        }
+        if !e.conserved()
+            || e.next_id > u64::MAX / 2
+            || e.received > e.produced
+            || e.receipts > e.received
+            || e.tools != e.repairs
+            || [e.starter, e.produced, e.consumed, e.tools, e.lost]
+                .iter()
+                .any(|&n| n > u64::MAX / 4)
+            || e.stock.iter().any(|(&i, &n)| {
+                n > 1_000_000 || !(built(i, Farms) || built(i, Commerce) || built(i, Homes))
+            })
+            || self.world.plots.keys().any(|&h| {
+                built(h, Homes)
+                    && (counts.get(&h) != Some(&self.family(h).0) || !e.stock.contains_key(&h))
+            })
+            || e.deliveries.iter().any(|(&f, d)| {
+                d.farm != f
+                    || !built(f, Farms)
+                    || !built(d.market, Commerce)
+                    || d.at >= SIZE
+                    || d.next >= SIZE
+                    || !(1..=36).contains(&d.cargo)
+                    || (!d.picked && e.stock.get(&f).copied().unwrap_or(0) < d.cargo)
+            })
+        {
+            return false;
+        }
+        let mut check = self.clone();
+        check.sync_economy();
+        check.world.economy == *e
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn town() -> City {
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        for (k, x, z, x2, z2) in [
+            (Road, 1, 5, 45, 5),
+            (Homes, 1, 6, 12, 8),
+            (Farms, 1, 1, 4, 4),
+            (Commerce, 30, 3, 31, 4),
+            (Industry, 36, 3, 37, 4),
+            (Clinic, 40, 4, 40, 4),
+            (School, 43, 4, 43, 4),
+        ] {
+            assert!(c.edit(tile(x, z).unwrap(), tile(x2, z2).unwrap(), k) > 0);
+        }
+        c
+    }
+    #[test]
+    fn staffing_and_food_are_local() {
+        let mut c = town();
+        let isolated = tile(1, 16).unwrap();
+        c.edit(tile(1, 15).unwrap(), tile(6, 15).unwrap(), Road);
+        c.edit(isolated, tile(1, 18).unwrap(), Homes);
+        for _ in 0..150 {
+            c.step();
+        }
+        assert!(c.hungry(isolated));
+        let e = &c.world.economy;
+        assert!(e
+            .residents
+            .values()
+            .filter(|r| r.home == isolated)
+            .all(|r| r.job.is_none() && !r.shopping));
+        assert!(e.received > 0 && e.repairs > 0);
+        let clinic = tile(40, 4).unwrap();
+        assert!(c.staffed(clinic));
+        let entrance = c.door(clinic).unwrap();
+        c.edit(entrance, entrance, Erase);
+        assert!(!c.staffed(clinic));
+        assert!(c.undo(false));
+        assert!(c.staffed(clinic));
+        assert!(c.validate_economy());
+    }
+    #[test]
+    fn custodian_survives_split() {
+        let mut c = town();
+        for _ in 0..100 {
+            c.step();
+            if !c.world.economy.deliveries.is_empty() {
+                break;
+            }
+        }
+        let farm = *c.world.economy.deliveries.keys().next().unwrap();
+        assert!(c.cancel_delivery(farm));
+        assert!(!c.cancel_delivery(farm));
+        c.step();
+        c.step();
+        assert!(!c.cancel_delivery(farm));
+        let cut = tile(20, 5).unwrap();
+        c.edit(cut, cut, Erase);
+        let d = c.world.economy.deliveries[&farm].clone();
+        assert!(d.picked && d.blocked);
+        for _ in 0..80 {
+            c.step();
+        }
+        assert_eq!(d, c.world.economy.deliveries[&farm]);
+        let bytes = c.encode().unwrap();
+        c.restore(&bytes).unwrap();
+        c.edit(cut, cut, Road);
+        for _ in 0..60 {
+            c.step();
+            if c.world.economy.receipts > 0 {
+                break;
+            }
+        }
+        assert_eq!(c.world.economy.received, u64::from(d.cargo));
+        for _ in 0..220 {
+            c.step();
+        }
+        let e = &c.world.economy;
+        assert!(e.repairs > 0 && e.consumed > e.starter && e.conserved());
+        assert!(c.validate_economy());
+    }
+}

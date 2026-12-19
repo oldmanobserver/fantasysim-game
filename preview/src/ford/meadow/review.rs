@@ -1,0 +1,236 @@
+use super::*;
+use serde_json::{json, Value};
+use std::time::Instant;
+
+fn distribution(samples: Vec<u64>) -> Value {
+    let mut sorted = samples.clone();
+    sorted.sort_unstable();
+    let n = sorted.len();
+    json!({"samples":samples, "p50": sorted[(n-1)/2], "p95":sorted[(95*n).div_ceil(100)-1], "worst":sorted[n-1]})
+}
+
+impl Meadow {
+    fn plan(&self) -> City {
+        neighborhood(self.city.world.seed, self.city.capacity)
+    }
+
+    pub(super) fn review_capture(&mut self, name: &str) {
+        self.act(Button::Tool(Inspect));
+        self.paused = true;
+        self.clock = 0.;
+        self.camera = home();
+        self.camera.radius = 14.;
+        self.camera.pitch = 0.76;
+        self.camera.yaw = 0.25;
+        match name {
+            "working_plan" => {
+                self.city = self.plan();
+                self.camera.radius = 108.;
+                self.camera.target = point(tile(51, 49).unwrap());
+                self.camera.pitch = 1.3;
+                self.camera.yaw = 0.;
+            }
+            "worker" | "shopping" => {
+                self.city = self.plan();
+                let shopping = name == "shopping";
+                for _ in 0..300 {
+                    self.city.step();
+                    if let Some((&id, r)) =
+                        self.city.world.economy.residents.iter().find(|(_, r)| {
+                            r.shopping == shopping
+                                && if shopping {
+                                    r.basket > 0
+                                } else {
+                                    r.job.is_some() && self.city.world.ticks >= 23
+                                }
+                                && r.at != r.next
+                                && r.next < SIZE
+                                && r.at < SIZE
+                        })
+                    {
+                        self.selected = Some(r.home);
+                        self.follow = Some(Focus::Person(id));
+                        break;
+                    }
+                }
+                assert!(self.follow.is_some(), "Missing {name} trip");
+                if !shopping {
+                    self.camera.pitch = 0.32;
+                    self.camera.radius = 8.;
+                    self.camera.yaw = 1.47;
+                }
+            }
+            "freight" | "closure" | "supplied" => {
+                self.city = self.plan();
+                let cut = self.city.run_to_cut();
+                if name == "freight" {
+                    assert!(self.city.undo(false));
+                }
+                let d = self
+                    .city
+                    .world
+                    .economy
+                    .deliveries
+                    .values()
+                    .find(|d| d.picked)
+                    .expect("active freight");
+                self.selected = Some(d.farm);
+                self.follow = Some(Focus::Freight(d.farm));
+                if name != "freight" {
+                    let market = d.market;
+                    self.follow = None;
+                    self.camera.target = point(cut);
+                    self.camera.radius = 29.;
+                    self.camera.yaw = 0.;
+                    if name == "supplied" {
+                        let before = self.city.world.economy.receipts;
+                        self.city.edit(cut, cut, Road);
+                        for _ in 0..300 {
+                            self.city.step();
+                            if self.city.world.economy.receipts > before {
+                                break;
+                            }
+                        }
+                        assert!(self.city.world.economy.receipts > before);
+                        self.selected = Some(market);
+                        self.camera.target = point(market);
+                        self.camera.radius = 19.;
+                    }
+                }
+            }
+            _ => return,
+        }
+        self.zoom = self.camera.radius;
+        self.tick(0.);
+        self.refresh();
+    }
+
+    // Measure offscreen input through synchronized GPU completion, excluding OS presentation.
+    pub fn benchmark(
+        &mut self,
+        g: &mut Gpu,
+        color: &wgpu::Texture,
+        depth: &wgpu::Texture,
+    ) -> Result<Value, String> {
+        let empty = self.city.clone();
+        let mut town = self.plan();
+        for _ in 0..200 {
+            town.step();
+        }
+        let mut runs = vec![];
+        for populated in [false, true] {
+            for speed in [0, 1, 12] {
+                self.city = if populated {
+                    town.clone()
+                } else {
+                    empty.clone()
+                };
+                let mut reference = self.city.clone();
+                self.paused = speed == 0;
+                self.speed = speed.max(1);
+                self.clock = 0.;
+                self.refresh();
+                self.act(Button::Tool(Road));
+                self.camera.target = point(tile(43, 39).unwrap());
+                self.camera.yaw = std::f32::consts::FRAC_PI_4;
+                let mut frame = vec![];
+                let mut preview = vec![];
+                let mut commit = vec![];
+                let mut simulation = vec![];
+                let mut present = |m: &mut Self| {
+                    m.render(g, color.width(), color.height());
+                    g.draw(color, depth, &m.camera, 8., m.time());
+                    g.device.poll(wgpu::Maintain::Wait);
+                };
+                present(self);
+                for i in 0..24 {
+                    let start = Instant::now();
+                    self.tick(0.25);
+                    simulation.push(start.elapsed().as_micros() as u64);
+                    present(self);
+                    frame.push(start.elapsed().as_micros() as u64);
+
+                    let start = Instant::now();
+                    self.cursor = (640., 360.);
+                    let a = self.hit().ok_or("rotated picking missed road start")?;
+                    self.stroke = Some(a);
+                    self.cursor = (710. + (i % 3) as f32 * 10., 360.);
+                    self.hover = self.hit();
+                    let b = self.hover.ok_or("rotated picking missed road end")?;
+                    self.mark = true;
+                    present(self);
+                    preview.push(start.elapsed().as_micros() as u64);
+                    if a == b || view::brush(self).0.is_empty() {
+                        return Err("empty road preview".into());
+                    }
+                    let start = Instant::now();
+                    self.stroke = None;
+                    self.commit(a, b);
+                    present(self);
+                    commit.push(start.elapsed().as_micros() as u64);
+                    if !self.city.world.lots.get(&a).is_some_and(|l| l.kind == Road)
+                        || !self.city.undo(false)
+                    {
+                        return Err("rotated road commit failed".into());
+                    }
+                    self.hover = None;
+                    self.refresh();
+                    present(self);
+                }
+                for _ in 0..6 * speed {
+                    reference.step();
+                }
+                if self.city.world != reference.world {
+                    return Err("Alder Vale camera, preview or speed changed replay".into());
+                }
+                runs.push(json!({"populated":populated,"people":self.city.total.people,"speed":speed,"frame_us":distribution(frame),"simulation_us":distribution(simulation),"preview_us":distribution(preview),"commit_us":distribution(commit)}));
+            }
+        }
+        self.city = empty;
+        self.camera = home();
+        self.clock = 0.;
+        self.paused = true;
+        self.speed = 1;
+        self.hover = None;
+        self.cursor = (0., 0.);
+        self.refresh();
+        Ok(
+            json!({"scene":"Alder Vale","seed":self.city.world.seed,"viewport":[color.width(),color.height()],"dt_seconds":0.25,"runs":runs}),
+        )
+    }
+}
+
+#[test]
+fn crossing_matches_headless_at_every_speed() {
+    let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
+    let mut g = Meadow::new(&t);
+    let mut reference = g.plan();
+    let cut = reference.run_to_cut();
+    let closed = reference.encode().unwrap();
+    for _ in 0..96 {
+        reference.step();
+    }
+    reference.edit(cut, cut, Road);
+    for _ in 0..96 {
+        reference.step();
+    }
+    for speed in [1, 4, 12] {
+        g.city.restore(&closed).unwrap();
+        g.speed = speed;
+        for leg in 0..2 {
+            g.paused = true;
+            let paused = g.city.encode().unwrap();
+            g.tick(10.);
+            assert_eq!(paused, g.city.encode().unwrap());
+            g.paused = false;
+            for _ in 0..384 / speed {
+                g.camera.yaw += 0.02;
+                g.tick(0.25);
+            }
+            if leg == 0 {
+                g.city.edit(cut, cut, Road);
+            }
+        }
+        assert_eq!(g.city.world, reference.world);
+    }
+}

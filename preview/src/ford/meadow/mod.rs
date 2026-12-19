@@ -1,3 +1,9 @@
+mod review;
+#[derive(Clone, Copy, PartialEq)]
+enum Focus {
+    Person(u64),
+    Freight(Id),
+}
 mod panel;
 mod view;
 use super::{
@@ -17,6 +23,7 @@ enum Button {
     Load,
     Turn(i8),
     Reset,
+    Follow(Focus),
     Ignore,
 }
 pub struct Meadow {
@@ -40,7 +47,7 @@ pub struct Meadow {
     message: String,
     base: bool,
     vegetation: bool,
-    routes: [Vec<Id>; 2],
+    follow: Option<Focus>,
     hidden: Vec<Id>,
     world: bool,
     mark: bool,
@@ -60,7 +67,7 @@ fn directory() -> PathBuf {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("target"))
         .join("FantasyObserver")
-        .join("Meadow-v1")
+        .join("Meadow-v3")
 }
 fn point(id: Id) -> V {
     V::new(
@@ -73,7 +80,7 @@ impl Meadow {
     pub fn new(t: &Terrain) -> Self {
         Self {
             camera: home(),
-            city: City::new(t.seed, t.service_capacity),
+            city: City::from_terrain(t),
             paused: true,
             speed: 1,
             clock: 0.,
@@ -92,7 +99,7 @@ impl Meadow {
             message: String::new(),
             base: true,
             vegetation: true,
-            routes: Default::default(),
+            follow: None,
             hidden: vec![],
             world: true,
             mark: true,
@@ -163,7 +170,21 @@ impl Meadow {
         self.message.clear();
         self.hud = true;
         self.mark = true;
+        if matches!(
+            b,
+            Button::Tool(_) | Button::Reset | Button::Undo | Button::Redo | Button::Load
+        ) {
+            self.follow = None;
+        }
         match b {
+            Button::Follow(f) => {
+                self.actors = true;
+                self.follow = if self.follow == Some(f) {
+                    None
+                } else {
+                    Some(f)
+                };
+            }
             Button::Tool(k) => {
                 self.tool = k;
                 self.selected = None
@@ -195,7 +216,7 @@ impl Meadow {
                     self.message = if redo {
                         "Plan restored   /   Paused"
                     } else {
-                        "Previous plan restored   /   Paused"
+                        "World and time rewound   /   Paused"
                     }
                     .into()
                 } else {
@@ -209,7 +230,13 @@ impl Meadow {
                 }
             }
             Button::Load => {
-                self.message = match fs::read(directory().join("meadow.sav"))
+                self.message = match fs::File::open(directory().join("meadow.sav"))
+                    .and_then(|file| {
+                        use std::io::Read;
+                        let mut bytes = Vec::new();
+                        file.take(16 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
+                        Ok(bytes)
+                    })
                     .map_err(|_| "No saved meadow".to_string())
                     .and_then(|data| self.city.restore(&data))
                 {
@@ -229,6 +256,8 @@ impl Meadow {
         self.actors = true;
     }
     fn commit(&mut self, a: Id, b: Id) {
+        self.follow = None;
+        self.message.clear();
         if self.tool == Inspect {
             self.selected = Some(self.city.root(b))
         } else {
@@ -237,10 +266,15 @@ impl Meadow {
                 self.world = true;
                 self.vegetation = true;
                 self.actors = true;
-                self.message.clear()
+                self.message.clear();
+                if self.tool.special() && self.city.door(a).is_none() {
+                    self.selected = Some(a);
+                    self.message =
+                        "Site reserved. Add a road at the gold gate to start construction.".into();
+                }
             } else if self.tool.special() {
                 self.message =
-                    "Choose a clear roadside corner with room for the entire building.".into()
+                    "Choose unbuilt land with room for the site and gate. Keep roads clear.".into()
             } else {
                 self.message =
                     "No change. Erase existing buildings or roads before replacing them.".into()
@@ -343,7 +377,11 @@ impl Meadow {
                             self.stroke = None;
                             self.mark = true;
                             self.orbit = *button == MouseButton::Middle || self.shift;
-                            self.pan = !self.orbit
+                            self.pan = !self.orbit;
+                            if self.pan {
+                                self.follow = None;
+                                self.hud = true;
+                            }
                         } else {
                             self.pan = false;
                             self.orbit = false
@@ -385,6 +423,21 @@ impl Meadow {
             }
             self.actors = true;
         }
+        if let Some(f) = self.follow {
+            let e = &self.city.world.economy;
+            let pair = match f {
+                Focus::Person(id) => e.residents.get(&id).map(|r| (r.at, r.next)),
+                Focus::Freight(id) => e.deliveries.get(&id).map(|r| (r.at, r.next)),
+            };
+            if let Some((a, b)) = pair.filter(|&(a, b)| a < SIZE && b < SIZE) {
+                self.camera.target = point(a).lerp(point(b), self.clock);
+                self.hover = self.hit();
+                self.mark = true;
+            } else {
+                self.follow = None;
+                self.hud = true;
+            }
+        }
     }
     pub fn render(&mut self, g: &mut Gpu, w: u32, h: u32) {
         if self.size != (w, h) {
@@ -404,12 +457,6 @@ impl Meadow {
         let hidden = view::occluders(self);
         if self.world || self.hidden != hidden {
             self.hidden = hidden;
-            if self.world {
-                self.routes = [
-                    self.city.destinations(Commerce),
-                    self.city.destinations(Industry),
-                ];
-            }
             g.layer(0, &view::buildings(self));
             self.world = false;
             self.mark = true;
@@ -480,7 +527,7 @@ impl Meadow {
                 self.act(Button::Tool(Inspect));
                 self.selected = Some(at(46, 47));
             }
-            _ => {}
+            _ => self.review_capture(name),
         }
     }
 }
@@ -508,7 +555,15 @@ mod tests {
                 );
             let p = vp.project_point3(point(id));
             g.cursor = (640. + 640. * p.x, 360. - 360. * p.y);
-            assert_eq!(g.hit(), Some(id))
+            assert_eq!(g.hit(), Some(id));
+            let mut probe=Meadow::new(&serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap());
+            probe
+                .city
+                .edit(tile(42, 45).unwrap(), tile(42, 50).unwrap(), Road);
+            probe.tool = Clinic;
+            probe.commit(g.hit().unwrap(), id);
+            assert_eq!(probe.city.property(id).len(), 4);
+            assert_eq!(probe.city.door(id), tile(42, 47));
         }
     }
 }

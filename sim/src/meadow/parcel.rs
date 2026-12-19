@@ -3,10 +3,10 @@ impl Use {
     pub fn special(self) -> bool {
         matches!(self, Clinic | School)
     }
-    fn sizes(self) -> &'static [(u8, u8)] {
+    fn sizes(self, civic: &[(u8, u8); 2]) -> &[(u8, u8)] {
         match self {
-            Clinic => &[(2, 2)],
-            School => &[(3, 2)],
+            Clinic => &civic[..1],
+            School => &civic[1..],
             Farms => &[(4, 4), (4, 3), (3, 4), (3, 3), (3, 2), (2, 3)],
             Homes => &[(1, 3), (1, 2), (1, 1)],
             Commerce | Industry => &[(2, 3), (2, 2), (1, 2), (2, 1), (1, 1)],
@@ -14,7 +14,7 @@ impl Use {
         }
     }
 }
-/// The roadside corner owns all progress. Other cells retain their original zoning.
+/// The entrance corner owns all progress. A civic claim replaces paint inside its footprint.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Plot {
     pub front: Id,
@@ -47,12 +47,40 @@ impl City {
             .get(&r)
             .map_or_else(|| vec![r], |p| p.cells(r))
     }
+    pub fn preview_site(&self, id: Id, k: Use) -> Option<Plot> {
+        if id >= SIZE || !k.special() {
+            return None;
+        }
+        let &(width, depth) = k.sizes(&self.civic).first()?;
+        self.placement(id, k).or_else(|| {
+            adjacent(id)
+                .flat_map(|front| {
+                    [false, true].map(|reverse| Plot {
+                        front,
+                        width,
+                        depth,
+                        reverse,
+                    })
+                })
+                .filter(|p| !p.cells(id).is_empty())
+                .min_by_key(|p| self.network[p.front as usize] == SIZE)
+        })
+    }
     pub fn placement(&self, id: Id, k: Use) -> Option<Plot> {
         if id >= SIZE {
             return None;
         }
-        for &(width, depth) in k.sizes() {
-            for front in adjacent(id).filter(|&n| self.network[n as usize] != SIZE) {
+        let mut future = None;
+        for &(width, depth) in k.sizes(&self.civic) {
+            for front in adjacent(id) {
+                let connected = self.network[front as usize] != SIZE;
+                if !connected
+                    && (!k.special()
+                        || self.root(front) != front
+                        || self.world.lots.get(&front).is_some_and(|l| l.progress > 0))
+                {
+                    continue;
+                }
                 for reverse in [false, true] {
                     let p = Plot {
                         front,
@@ -65,20 +93,22 @@ impl City {
                         && cells.iter().all(|&i| match self.world.lots.get(&i) {
                             None => k.special(),
                             Some(l) => {
-                                !k.special()
-                                    && l.kind == k
+                                (k.special() || l.kind == k)
                                     && l.progress == 0
                                     && self.root(i) == i
                                     && !self.world.plots.contains_key(&i)
                             }
                         })
                     {
-                        return Some(p);
+                        if connected {
+                            return Some(p);
+                        }
+                        future.get_or_insert(p);
                     }
                 }
             }
         }
-        None
+        future
     }
     pub(super) fn claim(&mut self, id: Id, p: Plot) {
         for cell in p.cells(id) {
@@ -88,7 +118,7 @@ impl City {
     }
 }
 impl World {
-    pub(super) fn valid_plots(&self) -> bool {
+    pub(super) fn valid_plots(&self, civic: &[(u8, u8); 2]) -> bool {
         let mut used = std::collections::BTreeSet::new();
         for (&id, &p) in &self.plots {
             let Some(l) = self.lots.get(&id) else {
@@ -97,7 +127,7 @@ impl World {
             let cells = p.cells(id);
             if cells.is_empty()
                 || l.progress == 0
-                || !l.kind.sizes().contains(&(p.width, p.depth))
+                || !l.kind.sizes(civic).contains(&(p.width, p.depth))
                 || !cells.into_iter().all(|i| {
                     used.insert(i)
                         && self
@@ -109,9 +139,9 @@ impl World {
                 return false;
             }
         }
-        self.lots
-            .iter()
-            .all(|(&id, l)| !l.kind.special() || l.progress > 0 || used.contains(&id))
+        self.lots.iter().all(|(&id, l)| {
+            l.kind.road() || (l.progress == 0 && !l.kind.special()) || used.contains(&id)
+        })
     }
 }
 #[cfg(test)]
@@ -119,6 +149,53 @@ mod tests {
     use super::*;
     fn city() -> City {
         City::new(42, [36, 12, 16, 30, 24])
+    }
+    #[test]
+    fn civic_overpaint_is_atomic() {
+        for (kind, size) in [(Clinic, 4), (School, 6)] {
+            let mut c = city();
+            c.edit(0, 8, Road);
+            c.edit(96, 200, Homes);
+            c.edit(97, 97, Commerce);
+            c.edit(192, 192, Industry);
+            c.edit(193, 193, Farms);
+            let before = c.world.clone();
+            let plot = c.placement(96, kind).unwrap();
+            assert_eq!(plot.front, 0);
+            assert_eq!(c.edit(96, 200, kind), size);
+            assert_eq!(c.property(96), plot.cells(96));
+            assert_eq!(c.world.lots[&104].kind, Homes);
+            let after = c.world.clone();
+            assert_eq!(c.edit(193, 193, School), 0);
+            assert_eq!(c.edit(0, 0, Clinic), 0);
+            assert_eq!(c.world, after);
+            assert!(c.undo(false));
+            assert_eq!(c.world, before);
+            assert!(c.undo(true));
+            assert_eq!(c.world, after);
+            for _ in 0..8 {
+                c.step();
+            }
+            assert!(c.world.lots[&96].built());
+            assert_eq!(c.edit(193, 193, Clinic), 0);
+        }
+    }
+    #[test]
+    fn civic_plan_waits_for_its_gate() {
+        let mut c = city();
+        c.edit(200, 600, Homes);
+        let gate = c.placement(400, School).unwrap().front;
+        assert_eq!(c.edit(400, 400, School), 6);
+        for _ in 0..10 {
+            c.step();
+        }
+        assert_eq!(c.world.lots[&400].progress, 1);
+        c.restore(&c.encode().unwrap()).unwrap();
+        c.edit(gate, gate, Road);
+        for _ in 0..6 {
+            c.step();
+        }
+        assert!(c.world.lots[&400].built());
     }
     #[test]
     fn garden_is_part_of_home() {
@@ -152,7 +229,8 @@ mod tests {
         c.edit(278, 375, Farms);
         assert_eq!(c.edit(191, 181, School), 6);
         assert_eq!(c.edit(190, 190, Clinic), 0);
-        assert_eq!(c.edit(400, 400, School), 0);
+        assert_eq!(c.edit(400, 400, School), 6);
+        assert!(c.undo(false));
         for _ in 0..10 {
             c.step();
         }
@@ -168,15 +246,25 @@ mod tests {
         assert_eq!(c.property(375).len(), 6);
     }
     #[test]
-    fn land_one_loads() {
+    fn reject_without_mutation() {
         let mut c = city();
-        let body=br#"{"seed":42,"ticks":91,"lots":{"0":{"kind":"School","progress":0},"1":{"kind":"Homes","progress":6}}}"#;
-        let mut data = b"FO-LAND1".to_vec();
-        data.extend(crc32fast::hash(body).to_le_bytes());
-        data.extend(body);
-        c.restore(&data).unwrap();
-        assert_eq!(c.total.households, 1);
-        assert!(!c.world.lots.contains_key(&0));
-        c.restore(&c.encode().unwrap()).unwrap();
+        c.edit(0, 2, Road);
+        c.edit(96, 96, Homes);
+        c.step();
+        let bytes = c.encode().unwrap();
+        for i in [0, 7, 9, 12, bytes.len() - 1] {
+            let mut bad = bytes.clone();
+            bad[i] ^= 1;
+            assert!(c.restore(&bad).is_err());
+        }
+        let mut bad = c.clone();
+        bad.world.plots.clear();
+        assert!(c.restore(&bad.encode().unwrap()).is_err());
+        assert_eq!(c.encode().unwrap(), bytes);
+        assert_eq!(c.edit(SIZE, SIZE, School), 0);
+        assert!(c.undo(false));
+        assert_eq!(c.world.ticks, 0);
+        assert!(c.undo(true));
+        assert_eq!(c.encode().unwrap(), bytes);
     }
 }

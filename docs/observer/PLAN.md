@@ -26,7 +26,7 @@ Proposed next review, A17–A24. Deliver together. Keep Alder Vale as the playab
 
 ### Reproduction and exit
 
-1. From fresh paused land, lay a road and branch, zone three-deep homes, shops and workshops, one 4×4 farm and an undersized farm. Place a clinic and school on clear frontage. Undo and redo one. Confirm zero elapsed time. Capture the plan.
+1. From fresh paused land, lay a road and branch, zone three-deep homes, shops and workshops, one 4×4 farm and an undersized farm. Place a clinic and school over existing residential paint. Also test reserving a site before connecting its entrance. Undo and redo one. Confirm zero elapsed time. Capture the plan.
 2. Resume. Follow an identifiable worker, a food consignment and a purchasing household on the same network. Show stock, staffing and any deficit. A second isolated district must not receive this service. Capture a street and an inspected property.
 3. Cut the only freight route during transit. Save using the current build. Reload, reconnect and verify one receipt and recovery. Compare normalized outcomes across headless, paused, accelerated and camera-varied execution. Verify occupied property restoration and conservation separately. Capture the cause and recovery.
 4. Repeat on a populated map including the A08 100-resident workload. Record hardware, seed, quantities, frame and input latency distributions, slow samples, load and recovery times. Compare against a baseline on the same hardware. Keep East Ford metrics labeled separately.

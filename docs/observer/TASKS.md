@@ -2,13 +2,39 @@
 
 ## Current handoff | 19 December 2026
 
-- **Latest playable** is Alder Vale Properties. The attached source snapshot is fantasysim.0001.zip. The current change is documentation only. No runtime or schema changed.
-- **Active review** is the city-building loop. Proposed next implementation is A17–A24 together in [PLAN.md](PLAN.md). It has not started. Gate A remains open. No approval of B or release readiness is recorded.
-- **First action** is to check both working trees and establish a source-built Windows baseline, then reproduce the plan in PLAN.md. Start in sim/src/meadow.rs, sim/src/meadow/parcel.rs and preview/src/ford/meadow. Check content/src/lib.rs and sibling fixtures/observer/v1/terrain.json. Integrate runner/src/main.rs, preview/src/gpu.rs and scripts/Verify.ps1 for evidence.
-- **Owner decisions** are empty paused Free Build, automatic growth, real properties, individually placed specialty buildings, larger integrated reviews and lead-managed parallel agents. Start fresh. Defer old map and save compatibility until requested. The existing FO-LAND1 branch still exists in source. Remove it with A17. Keep current-format round trips.
-- **Evidence** from 20261219-052102-215.zip includes report.json, vale-check.json and 74 PNGs. Prebuilt Properties replay and capture passed on RTX 4090 Vulkan. Route targets met. The scripted check reports 9,216 tiles, 36 households, 121 residents, 76 dwarves, property and undo/redo checks true. Format, build, lint and tests were skipped in this report. The previous build log records 43 tests separately. The source archive excludes target binaries.
-- **Player view** in two screenshots shows a separate paused town of 82 people in 27 homes, 64 humans and 18 dwarves. Needs show food +2, shops +3, workshops +2, health +1 and education +2. Use it as a usability example. No exact save or reproduction is assumed. Check overlapping walkers, service explanations and whether the remaining farm land fits a whole site before diagnosing defects.
-- **Open evidence** includes actual Alder Vale interaction timing, representative hardware beyond this run, first-time player understanding and integrated delivery/accounting under interruption. Previous graphics and engine trials are evidence for specific scenes only. G12 remains conditional.
+- **Playable** is Working Neighborhood A17–A24 on Windows. Run Play.cmd in the game root. See [Alder Vale](../../Alder-Vale.md) for controls and the short freight trial. Start empty and paused. Keep East Ford separate under F3. F5/F9 now use Meadow-v3 and FO-LAND3 only.
+- **Status** is implemented and verified locally, awaiting player review. Gate A and B authorization remain open. First next action is to reconcile both working trees with the paths below and collect or reproduce feedback on housing, shopping, road cuts and recovery. Keep the whole review together. No earlier-map conversion work.
+- **Decisions** from the owner remain automatic private development, individual civic placement, multi-square properties, fresh builds and coordinated integrated reviews. Starter meals, job priority, repair bonuses and consumption timing in Alder-Vale.md are trial tuning. One job per staffed site and coverage by road network are prototype limits. Walkers use lane offsets, without physical crowd collision resolution.
+- **Latest evidence** is in target/reviews/20261219-055513-573.zip and the matching directory. Use report.json, working-check.json, alder-interaction.json and the six new captures. The benchmark measures code through synchronized GPU completion. Desktop input and display latency, other hardware, subjective street readability and first-time housing/food comprehension still require observation.
+
+## 19 December 2026 | Civic placement playtest
+
+Owner requested clinics and schools over existing marked layouts. AV07 now permits direct replacement across mixed unclaimed zones. Planning before roads is allowed, with construction waiting for a road at the highlighted gate. Protect claimed yards, projects, buildings and roads. Undo restores the exact prior zoning. Next observation is to try the paused residential block from the playtest. Gate A remains open.
+
+Updated game sim/src/meadow/{parcel,trial}.rs, preview/src/ford/meadow/{mod,panel,view}.rs, Alder-Vale.md, PLAN and TASKS plus items Requirements v0.1 AV07 and CONTENT. Same roots and revisions as below. Rebuilt release and repeated Verify.ps1. All 50 tests, strict lint, replay and 80 captures passed. Inspected working_plan.png after placing both services on residential paint. See target/reviews/20261219-055513-573.zip. The previous running binary was renamed under ignored target/release to avoid closing the player's game.
+
+## 19 December 2026 | Working Neighborhood implementation
+
+Both roots began clean on main. Game D:/data/github/fantasysim-game at fa231260cafd2f4e9c3d6b59700aede2a0f10e51. Items D:/data/github/fantasysim-items at 03bd9dc35cb4f60c1472882839d5b8d7644f41b8. Local edits remain uncommitted. No branch or publication. Rustup installed via WinGet with stable Rust and Cargo 1.100.1 and existing MSVC tools.
+
+Game changes cover Play.cmd, Alder-Vale.md, docs/observer/{PLAN,TASKS}.md, content/src/lib.rs, sim/src/meadow.rs and meadow/{parcel,economy,trial}.rs, runner/src/main.rs, preview/src/gpu.rs and ford/meadow/{mod,panel,view,grounds,review}.rs and scripts/Verify.ps1. Items changes cover fixtures/observer/v1/terrain.json and docs/observer/CONTENT.md. Existing live requirements still govern. The current loader validates the supported specialty bindings. Keep the matching fixture with the viewer. No changes to manifests, lockfile or protected source assets.
+
+Ran cargo build --release --locked -p observer-preview -p observer-runner and powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Verify.ps1. Source format, build, strict Clippy, 48 tests, runner and graphics passed with no skipped steps. 80 PNGs. Reviewed working_plan, worker, shopping, freight, closure and supplied. Adjusted framing, shopper pickup, idle crowds and local shortage explanations after the first run. HUD distinguishes staffing, pending work, capacity and additional demand. Retain human review of overlap at crossings, selection and close-up cutaway.
+
+Seed 46, 194 residents including 28 isolated. A 12-meal consignment stayed on the cart for 100 ticks, survived restore in 194 microseconds and arrived exactly once after 12 ticks (351 microseconds of recovery simulation including reconnection). At tick 346 the ledger conserved 194 starter meals plus 427 produced, with 300 received, 289 eaten and 39 harvester repairs. Replay CRC 1489774712. Tests compare paused and rotating 1×, 4× and 12× crossing runs with headless simulation, reload 125 consecutive states and check occupied-property undo and redo. Canceling an unpicked reservation releases it. Demolition of a loaded endpoint records a loss.
+
+AV10 ran 24 samples per condition at 1920×1080 on RTX 4090 Vulkan driver 610.88. The source-built Properties baseline is instrumented separately under target/properties-source/av10. Times below are p95 microseconds in frame / preview / commit / simulation order. See raw JSON for slow samples. Run-to-run variation prevents attributing all differences to this change.
+
+| Residents | Speed | Properties | Working Neighborhood |
+| --- | --- | --- | --- |
+| 0 | paused | 875 / 1222 / 9016 / 0 | 462 / 361 / 5129 / 0 |
+| 0 | 1× | 2099 / 1057 / 8097 / 0 | 1674 / 316 / 4895 / 1 |
+| 0 | 12× | 2481 / 869 / 8289 / 0 | 1449 / 258 / 5166 / 3 |
+| 194 | paused | 813 / 1194 / 12298 / 0 | 522 / 407 / 7787 / 0 |
+| 194 | 1× | 2250 / 605 / 12283 / 24 | 1606 / 289 / 8110 / 63 |
+| 194 | 12× | 2588 / 883 / 14499 / 50 | 1941 / 690 / 8321 / 164 |
+
+Worst populated frame, preview and commit across these samples were 2078, 711 and 9032 microseconds. The older Living Village route also met its targets. East Ford A01–08 retained separate pending action, optional expedition, junction, claims, custody, A06 sale/cancellation, tracking and 100-resident recovery checks (city.json, 30 imported, 90 meals, 1707 microseconds load). V01 independent replay, V04 split and sale and V06 single stair remain scoped fixtures. X01 captures, X02 replay, X03 storage, X04 permissions and X05 scale trials remain separate from full-city acceptance. No general multi-layer city, parallel world writer or large-city throughput claim. Keep G12 conditional.
 
 ## 19 December 2026 | Documentation handoff
 
