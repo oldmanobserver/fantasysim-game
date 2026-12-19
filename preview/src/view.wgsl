@@ -73,24 +73,27 @@ fn visibility(p:vec3f)->f32{
  let day=smoothstep(0.03,0.84,f.sun.y);
  let horizon=mix(vec3f(1.,0.52,0.28),vec3f(0.72,0.86,0.92),day);
  let zenith=mix(vec3f(0.22,0.19,0.39),vec3f(0.075,0.34,0.68),day);
- let sky=mix(horizon,zenith,smoothstep(-0.05,0.52,ray.y));
+ let night=smoothstep(17.,20.7,f.sun.w);
+ let up=smoothstep(-0.05,0.52,ray.y);
+ let stars=step(0.998,fract(sin(dot(floor(ray.xy*420.),vec2f(42.8,98.3)))*3173.32))*up;
+ let sky=mix(mix(horizon,zenith,up),mix(vec3f(0.096,0.077,0.229),vec3f(0.007,0.011,0.045),up)+vec3f(stars),night);
  let sun=max(dot(ray,f.sun.xyz),0.);
  let normal=normalize(cross(dpdy(p),dpdx(p)));
  if v.tint.x < -2.5 {return vec4f(mix(vec3f(0.009,0.032,0.036),vec3f(0.65,0.97,0.84),v.tint.y),1.);}
  if v.tint.x < -1.5 {
-   return vec4f(sky+vec3f(1.,0.78,0.39)*(pow(sun,52.)*0.48+smoothstep(0.999,0.9993,sun)),1.);
+   return vec4f(sky+vec3f(1.,0.78,0.39)*(1.-night)*(pow(sun,52.)*0.48+smoothstep(0.999,0.9993,sun)),1.);
  }
  let ambient=mix(vec3f(0.32,0.27,0.39),vec3f(0.45,0.53,0.62),day);
  let direct=mix(vec3f(1.45,0.55,0.18),vec3f(1.,0.89,0.67),day);
- let light=visibility(p);
- let shore=1.-smoothstep(0.27,0.54,p.y);
+ let light=select(visibility(p),1.,f.wind.w>0.5);
+ let shore=select(1.-smoothstep(0.27,0.54,p.y),0.,p.x< -36.);
  var albedo=v.tint;
  if v.tint.x>13.5 {
     let grit=sin(p.x*41.+sin(p.z*49.))*cos(p.z*37.+sin(p.x*29.));
     let across=abs(p.z-10.);
     let line=abs(p.x-0.9*sin(p.z*0.69-0.69));
     let path=max(line-0.48,1.-p.z);
-    let road=max(max(across-1.44,abs(p.x+19.)-20.),4.63-abs(p.x+8.));
+    let road=max(max(across-1.44,abs(p.x+56.)-57.),4.63-abs(p.x+8.));
     let wear=1.-smoothstep(-0.13,0.09,min(path,road)+0.055*grit);
     let rut=1.-smoothstep(0.04,0.15,abs(across-0.83+0.025*sin(p.x*1.5)));
     let earth=vec3f(0.71,0.44,0.21)*(1.+0.065*grit-0.17*rut+0.043*sin(4.*p.z+p.x));
@@ -129,6 +132,31 @@ fn visibility(p:vec3f)->f32{
     color=(color+vec3f(0.58)*(glint*0.59+edge*0.53))*(ambient+direct*light*0.6);
     color=mix(color,sky,0.28*pow(1.-abs(ray.y),4.));
  }
- let mist=select(smoothstep(22.,63.,distance(f.eye.xz,p.xz)), smoothstep(35.,100.,abs(p.z)),f.stream.w<0.);
+ if f.wind.z>0.5 && abs(v.tint.x-14.)<0.01 && p.x>=-39.5 && p.x<=-22. {
+    let d=abs(p.z-22.-1.2*sin((p.x+44.)*0.24));
+    if d<1.62{color=mix(color,vec3f(0.023,0.975,0.67),select(0.46,0.97,d>1.47 || (d<0.055 && fract(p.x*0.5)<0.55)));}
+ }
+ if p.y<1.6 && p.x< -36. {let pool=0.35+0.33*cos(3.141593*p.x);color=albedo*(vec3f(0.22,0.21,0.31)+vec3f(1.,0.48,0.074)*pool);}
+ let glass=distance(v.tint,vec3f(0.035,0.12,0.145))<0.002;
+ let amber=distance(v.tint,vec3f(1.,0.52,0.088))<0.002 || distance(v.tint,vec3f(1.,0.60,0.14))<0.002;
+ let magic=distance(v.tint,vec3f(0.011,0.99,0.982))<0.002;
+ let lampX=abs(fract((p.x+40.-sign(p.z-10.)*(-5.))/12.)-0.5)*12.;
+ let lampD=length(vec2f(lampX,abs(p.z-10.)-2.26));
+ let lamplight=max(0.,1.-lampD/4.8)*select(0.,1.,p.x< -40. && p.x> -112. && p.y<5.7);
+ let rim=1.-smoothstep(0.,0.45,abs(p.z-10.)-1.32);
+ let lane=select(0.,rim,p.x<1. && p.x> -113. && p.y<3.);
+ let moon=albedo*vec3f(0.108,0.161,0.34)*(0.6+0.44*abs(normal.y));
+ let pools=albedo*vec3f(1.18,0.46,0.088)*lamplight*lamplight;
+ let nocturne=select(moon+pools+lane*vec3f(0.076,0.055,0.057),color*vec3f(0.058,0.18,0.35),v.tint.x<0.);
+ color=mix(color,nocturne,night);
+ if night>0. && p.x< -39. && p.x> -113. {
+   let line=abs(fract((p.x+48.35)/24.)-0.5)*24.;
+   let d=length(vec2f(line,abs(p.z-10.)));
+   color+=albedo*vec3f(0.64,0.24,0.067)*night*(1.-smoothstep(0.,4.,d));
+ }
+ if glass {color+=vec3f(1.82,0.63,0.089)*night*(0.9+0.1*sin(floor(p.x)*42.));}
+ if amber {color+=vec3f(3.,1.28,0.18)*(night+0.18);}
+ if magic {color=vec3f(0.05,1.68,2.4);}
+ let mist=select(smoothstep(40.,103.,distance(f.eye.xz,p.xz)), smoothstep(35.,100.,abs(p.z)),f.stream.w<0.);
  return vec4f(mix(color,sky,mist),1.);
 }

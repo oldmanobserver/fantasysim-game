@@ -967,6 +967,7 @@ dependencies = [
  "bytemuck",
  "glam",
  "observer-content",
+ "observer-sim",
  "png",
  "pollster",
  "serde_json",

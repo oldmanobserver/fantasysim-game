@@ -95,7 +95,10 @@ fn valley(t: &Terrain, (cx, cz): Cell) -> Patch {
             let z = (cz * 32 - 16) as f32 + r.next() * 32.;
             let y = scene::ground(t, x, z);
             let margin = if group == 0 { 2.6 } else { 0.55 };
-            if (x >= -40. - margin && x <= 1. + margin && (z - 10.).abs() < 2.5 + margin)
+            if (x >= -114. - margin && x < -39. + margin && (z - 10.).abs() < 17. + margin)
+                || ((-40.0..=-20.0).contains(&x) && (z + 2.).abs() < 4. + margin)
+                || ((-44.0..=-20.0).contains(&x) && (z - 22.).abs() < 3. + margin)
+                || (x >= -40. - margin && x <= 1. + margin && (z - 10.).abs() < 2.5 + margin)
                 || (group == 0 && (-40.0..-2.0).contains(&x) && (z - 10.).abs() < 10.)
                 || y > 10.
                 || (x - scene::river(t.seed, z)).abs() < t.valley.river_width_m / 2. + margin
@@ -115,6 +118,24 @@ fn valley(t: &Terrain, (cx, cz): Cell) -> Patch {
                 _ => (flower(&mut r), 0.57 + r.next() * 0.48),
             };
             patch.add(kind, [x, y - 0.03, z], size, &mut r)
+        }
+    }
+    for i in 0..6 {
+        let x = -46. - 12. * i as f32;
+        for s in [-1., 1.] {
+            let mut r = Random(seed ^ 6718 ^ (i * 7));
+            for j in 0..3 {
+                let a = x - 4. + j as f32 * 4.;
+                let z = 10. + s * (19. + 1.7 * r.next());
+                if scene::cell(Vec3::new(a, 0., z)) == (cx, cz) {
+                    patch.add(
+                        if j == 1 { FIR } else { OAK },
+                        [a, scene::ground(t, a, z) - 0.05, z],
+                        1.04 + r.next() * 0.32,
+                        &mut r,
+                    )
+                }
+            }
         }
     }
     if cx == -1 && (0..=1).contains(&cz) {
@@ -359,6 +380,9 @@ fn instance_buffer(device: &Device, n: usize) -> Buffer {
     })
 }
 impl Foliage {
+    pub fn evict(&mut self) {
+        self.tiles.clear();
+    }
     pub fn new(device: &Device) -> Self {
         let groups = (0..TYPES * 2)
             .map(|i| {

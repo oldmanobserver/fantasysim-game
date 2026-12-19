@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+mod actors;
 mod cottage;
 mod foliage;
 mod gpu;
@@ -6,6 +7,8 @@ mod hud;
 mod paint;
 mod route;
 mod scene;
+mod survey;
+mod village;
 use scene::Camera;
 use std::{path::PathBuf, sync::Arc};
 use winit::{
@@ -53,12 +56,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     studio.active = false;
     studio.refresh(&mut gpu);
     let mut crossing = 0;
-    let mut cam = route::view(crossing);
+    let mut cam = gpu.pose(0);
+    let mut tour = None::<std::time::Instant>;
+    let mut stop = 0usize;
     let mut actual = cam;
     let mut hour = gpu.hour();
     let mut cycle = false;
     let mut stats = true;
     let start = std::time::Instant::now();
+    let mut animation_origin = 0.;
     let mut last_frame = start;
     let mut last_stats = start;
     let mut frames = 0;
@@ -109,6 +115,59 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             WindowEvent::KeyboardInput { event, .. } if event.state.is_pressed() => {
                 keys.insert(event.physical_key);
                 if let PhysicalKey::Code(key) = event.physical_key {
+                    if !event.repeat && key == KeyCode::KeyP {
+                        if tour.is_some() {
+                            tour = None
+                        } else {
+                            studio.active = false;
+                            studio.refresh(&mut gpu);
+                            gpu.plan = false;
+                            cycle = false;
+                            let now = std::time::Instant::now();
+                            animation_origin = now.duration_since(start).as_secs_f32() + 33.;
+                            tour = Some(now);
+                        }
+                        return;
+                    }
+                    if !event.repeat
+                        && !(studio.active && key == KeyCode::KeyN)
+                        && matches!(
+                            key,
+                            KeyCode::KeyI | KeyCode::KeyN | KeyCode::KeyO | KeyCode::KeyU
+                        )
+                    {
+                        tour = None;
+                        cycle = false;
+                        studio.active = false;
+                        studio.refresh(&mut gpu);
+                        stop = match key {
+                            KeyCode::KeyN => 6,
+                            KeyCode::KeyO => 7,
+                            KeyCode::KeyU => {
+                                if stop == 8 {
+                                    9
+                                } else {
+                                    8
+                                }
+                            }
+                            _ => (stop + 1) % 10,
+                        };
+                        gpu.plan = stop == 7 && (key != KeyCode::KeyO || !gpu.plan);
+                        if stop == 5 || stop == 6 {
+                            animation_origin = start.elapsed().as_secs_f32();
+                        }
+                        cam = gpu.pose(stop);
+                        actual = cam;
+                        hour = match stop {
+                            6 => 22.,
+                            5 => 18.,
+                            _ => 14.,
+                        };
+                        return;
+                    }
+                    if !event.repeat && key != KeyCode::F3 {
+                        tour = None;
+                    }
                     if key == KeyCode::Digit0 && !event.repeat {
                         crossing = if studio.active { 0 } else { (crossing + 1) % 4 };
                         studio.active = false;
@@ -140,7 +199,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                     PhysicalKey::Code(KeyCode::BracketRight) => {
                         cycle = false;
-                        hour = (hour + 0.5).min(18.)
+                        hour = (hour + 0.5).min(23.)
                     }
                     PhysicalKey::Code(KeyCode::Digit3) => cam = Camera::crossing(17.),
 
@@ -166,7 +225,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 last_frame = now;
                 if cycle {
                     hour += dt * 0.32;
-                    if hour > 18. {
+                    if hour > 23. {
                         hour = 6.
                     }
                 }
@@ -181,14 +240,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     (down(KeyCode::KeyD) - down(KeyCode::KeyA)) * dt * 0.54,
                     (down(KeyCode::KeyS) - down(KeyCode::KeyW)) * dt * 0.54,
                 );
-                actual.ease(cam, dt);
+                if let Some(instant) = tour {
+                    let e = instant.elapsed().as_secs_f32();
+                    (cam, hour) = gpu.tour(e);
+                    actual = cam;
+                    if e >= village::DURATION {
+                        tour = None
+                    }
+                } else {
+                    actual.ease(cam, dt);
+                }
                 let elapsed = (now - last_stats).as_secs_f32();
                 if elapsed >= 0.5 {
                     let fps = frames as f32 / elapsed;
                     let title = if studio.active {
                         studio.title()
                     } else if stats {
-                        format!("Fantasy Observer | G07 | 0 crossing   5 cottage | {fps:.0} FPS | {:.1} ms | {:.0}:{:02} | 25 cells",1000./fps.max(1.),hour.floor(),(hour.fract()*60.) as u32)
+                        format!("Fantasy Observer | Living Village | P tour  I views  N night  O road  U layers  5 cottage | {fps:.0} FPS | {:.1} ms | {:.0}:{:02} | 25 cells",1000./fps.max(1.),hour.floor(),(hour.fract()*60.) as u32)
                     } else {
                         "Fantasy Observer".into()
                     };
@@ -210,7 +278,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             &depth,
                             &actual,
                             hour,
-                            start.elapsed().as_secs_f32(),
+                            start.elapsed().as_secs_f32() - animation_origin,
                         );
                         frames += 1;
                         frame.present();

@@ -28,10 +28,15 @@ fn crown(x: f32) -> f32 {
 // Tie the cut and fill into the original banks beyond the shoulder.
 pub fn grade(t: &Terrain, x: f32, z: f32, original: f32) -> f32 {
     let offset = (z - 10.).abs();
+    let pad = ((-x - 16.) / 8.).clamp(0., 1.)
+        * ((x + 136.) / 19.).clamp(0., 1.)
+        * ((42. - offset) / 16.).clamp(0., 1.);
+    let plateau = 0.55 + (-x - 16.).clamp(0., 24.) * t.crossing.farm_grade;
+    let original = original + (plateau - original) * pad;
     let farm = (-x - 16.).clamp(0., 24.);
     let width = 3. + (farm * 1.5).min(5.);
     let weight = ((width + 4. - offset) / 4.).clamp(0., 1.)
-        * ((x + 46.) / 6.).clamp(0., 1.)
+        * ((x + 40.) / 2.).clamp(0., 1.)
         * ((4. - x) / 3.).clamp(0., 1.);
     if weight == 0. {
         return original;

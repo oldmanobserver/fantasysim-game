@@ -17,6 +17,10 @@ fn upload(device: &Device, data: &[[f32; 6]]) -> Batch {
 use wgpu::{util::DeviceExt, *};
 pub struct Gpu {
     pub plants: crate::foliage::Foliage,
+    pub plan: bool,
+    pub prepare_ms: f64,
+    actors_at: Option<f32>,
+    reduced: bool,
     wind_time: Option<f32>,
     studio: Option<Batch>,
     pub gallery: u32,
@@ -208,6 +212,10 @@ impl Gpu {
         });
         Ok(Self {
             plants: crate::foliage::Foliage::new(&device),
+            plan: false,
+            prepare_ms: 0.,
+            actors_at: None,
+            reduced: false,
             wind_time: None,
             hud: None,
             studio: None,
@@ -263,6 +271,12 @@ impl Gpu {
         self.studio = row.map(|r| upload(&self.device, &crate::cottage::build(r, mark).0));
         self.gallery = 0;
     }
+    pub fn pose(&self, i: usize) -> Camera {
+        crate::village::pose(&self.terrain, i)
+    }
+    pub fn tour(&self, time: f32) -> (Camera, f32) {
+        crate::village::tour(&self.terrain, time)
+    }
     pub fn hour(&self) -> f32 {
         self.terrain.valley.hour
     }
@@ -278,7 +292,21 @@ impl Gpu {
         }
         self.count = self.tiles.values().map(|b| b.1).sum();
     }
+    pub fn reset_site(&mut self, reduced: bool) {
+        self.set_row(None, None);
+        self.tiles.clear();
+        self.plants.evict();
+        self.plants.wind = true;
+        self.wind_time = None;
+        self.actors_at = None;
+        self.plan = false;
+        self.reduced = reduced;
+    }
+    pub fn resident_bytes(&self) -> u64 {
+        self.tiles.values().map(|b| b.0.size()).sum()
+    }
     pub fn draw(&mut self, target: &Texture, depth: &Texture, cam: &Camera, hour: f32, time: f32) {
+        let start = std::time::Instant::now();
         let studio = self.studio.is_some();
         let (eye, vp) = cam.project(
             &self.terrain,
@@ -293,7 +321,14 @@ impl Gpu {
         self.count += 3 * self
             .plants
             .update(&self.device, &self.queue, &self.terrain, eye, studio);
-        let a = (hour - 6.) * std::f32::consts::PI / 12.;
+        let moving = if !studio && self.gallery == 0 {
+            let mesh = crate::village::moving(&self.terrain, self.actors_at.unwrap_or(time), eye);
+            self.count += mesh.0.len() as u32;
+            (!mesh.0.is_empty()).then(|| upload(&self.device, &mesh.0))
+        } else {
+            None
+        };
+        let a = (hour.min(18.) - 6.) * std::f32::consts::PI / 12.;
         let sun = Vec3::new(a.cos(), 0.12 + a.sin(), 0.42).normalize();
         let center = if studio {
             cam.target
@@ -314,6 +349,8 @@ impl Gpu {
             0.
         };
         data[61] = self.wind_time.unwrap_or(time);
+        data[62] = if self.plan && !studio { 1. } else { 0. };
+        data[63] = if self.reduced { 1. } else { 0. };
         data[..16].copy_from_slice(&vp.to_cols_array());
         data[16..32].copy_from_slice(&light.to_cols_array());
         data[32..48].copy_from_slice(&vp.inverse().to_cols_array());
@@ -331,8 +368,9 @@ impl Gpu {
         ]);
         self.queue
             .write_buffer(&self.camera, 0, bytemuck::cast_slice(&data));
+        self.prepare_ms = start.elapsed().as_secs_f64() * 1000.;
         let mut enc = self.device.create_command_encoder(&Default::default());
-        {
+        if !self.reduced {
             let mut pass = enc.begin_render_pass(&RenderPassDescriptor {
                 depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
                     view: &self.shadow,
@@ -352,6 +390,7 @@ impl Gpu {
                 .values()
                 .filter(|_| !studio)
                 .chain(self.studio.iter())
+                .chain(moving.iter())
             {
                 pass.set_vertex_buffer(0, buf.slice(..));
                 pass.draw(0..*n, 0..1);
@@ -395,6 +434,7 @@ impl Gpu {
                 .values()
                 .filter(|_| !studio)
                 .chain(self.studio.iter())
+                .chain(moving.iter())
                 .filter(|_| self.gallery == 0)
                 .chain(std::iter::once(&self.sky))
                 .chain(self.hud.iter())
@@ -415,9 +455,8 @@ impl Gpu {
     ) -> Result<(), Box<dyn std::error::Error>> {
         use std::{fs, time::Instant};
         fs::create_dir_all(out)?;
-        let (w, h) = (1280, 720);
-        let color = self.texture(w, h, false);
-        let depth = self.texture(w, h, true);
+        let targets = [(1280, 720), (1920, 1080)]
+            .map(|(w, h)| (w, h, self.texture(w, h, false), self.texture(w, h, true)));
 
         let hour = self.hour();
         let mut row =
@@ -440,7 +479,30 @@ impl Gpu {
         let mut meadow = Vec::new();
         let mut near = 0;
         let mut distant = None::<Vec<u8>>;
-        for (name, pose, hour, time) in [
+        let mut evidence = std::collections::BTreeMap::<&str, Vec<u8>>::new();
+        let mut frames = Vec::new();
+        for (i, name) in crate::village::NAMES.into_iter().enumerate() {
+            frames.push((
+                name,
+                self.pose(i),
+                match i {
+                    5 => 18.,
+                    6 => 22.,
+                    _ => 14.,
+                },
+                0.,
+            ));
+        }
+        frames.extend([
+            ("stride", self.pose(5), 18., 0.37),
+            ("sails", self.pose(1), 14., 0.94),
+            ("evening", self.pose(4), 18.4, 0.),
+            ("lamps", self.pose(4), 22., 0.),
+            ("grass", self.pose(7), 14., 0.),
+            ("unload", Camera::crossing(230.), 14., 0.),
+            ("restored", self.pose(0), 14., 0.),
+        ]);
+        frames.extend([
             ("preview", Camera::default(), hour, 0.),
             ("overhead", Camera::overhead(), hour, 0.),
             ("street", Camera::street(), hour, 0.),
@@ -487,8 +549,23 @@ impl Gpu {
             ("distance", crate::cottage::camera(5, 4), 14., 0.),
             ("calm", crate::cottage::camera(5, 6), 14., 0.),
             ("calm_later", crate::cottage::camera(5, 6), 14., 1.3),
-        ] {
+        ]);
+        for (name, pose, hour, time) in frames {
+            let full = matches!(
+                name,
+                "lane" | "night" | "walkers" | "stride" | "mill" | "sails"
+            );
+            let (w, h, ref color, ref depth) = targets[usize::from(full)];
+            self.plan = name == "planning";
+            if name == "unload" {
+                self.tiles.clear();
+            }
             // Freeze plants for the independent water and lighting comparisons.
+            self.actors_at = Some(if matches!(name, "stride" | "sails") {
+                time
+            } else {
+                0.
+            });
             self.wind_time = Some(if matches!(name, "gust" | "calm_later") {
                 1.3
             } else {
@@ -550,7 +627,17 @@ impl Gpu {
                 4
             } {
                 let now = Instant::now();
-                self.draw(&color, &depth, &pose, hour, time);
+                self.draw(
+                    color,
+                    depth,
+                    &pose,
+                    hour,
+                    if matches!(name, "stride" | "sails") {
+                        0.
+                    } else {
+                        time
+                    },
+                );
                 self.device.poll(Maintain::Wait);
                 if i >= 3 {
                     times.push(now.elapsed().as_secs_f64() * 1000.)
@@ -724,6 +811,30 @@ impl Gpu {
             if name == "reloaded" && rerolled.as_ref() != Some(&pixels) {
                 return Err("image drift after reload".into());
             }
+            if matches!(name, "walkers" | "mill" | "marked" | "planning" | "village") {
+                evidence.insert(name, pixels.clone());
+            }
+            if name == "unload" && self.tiles.contains_key(&(-2, 0)) {
+                return Err("village still resident".into());
+            }
+            if let Some(reference) = match name {
+                "stride" => Some("walkers"),
+                "sails" => Some("mill"),
+                "evening" | "lamps" => Some("marked"),
+                "grass" => Some("planning"),
+                "restored" => Some("village"),
+                _ => None,
+            } {
+                let changed = evidence[reference]
+                    .iter()
+                    .zip(&pixels)
+                    .filter(|(a, b)| a.abs_diff(**b) > 3)
+                    .count();
+                if (name == "restored" && changed > 0) || (name != "restored" && changed < 100) {
+                    return Err(format!("failed {name}: {changed}").into());
+                }
+                metrics.insert(format!("{name}_channels"), serde_json::json!(changed));
+            }
             if let Some(base) = baseline.as_ref() {
                 let diff = base
                     .iter()
@@ -740,7 +851,7 @@ impl Gpu {
                     )
                     .into());
                 }
-            } else {
+            } else if name == "preview" {
                 baseline = Some(pixels)
             }
             let info = self.adapter.get_info();
@@ -762,6 +873,21 @@ impl Gpu {
             out.join("comparisons.json"),
             serde_json::to_vec_pretty(&metrics)?,
         )?;
+        let residents =
+            observer_content::cottage::Row::new(&self.terrain.cottage, &self.terrain.materials);
+        let plots: Vec<_> = residents
+            .plots
+            .iter()
+            .enumerate()
+            .map(|(i, h)| serde_json::json!({"plot_id":i,"house":h,"anchors_cm":h.anchors()}))
+            .collect();
+        fs::write(
+            out.join("identities.json"),
+            serde_json::to_vec_pretty(
+                &serde_json::json!({"plots":plots,"actor_ids":["field_hand","smith","sheep"],"wardrobe_seed":self.terrain.village.wardrobe_seed,"marked_plot":self.terrain.village.marker_plot}),
+            )?,
+        )?;
+        crate::survey::measure(self, out)?;
         Ok(())
     }
 }

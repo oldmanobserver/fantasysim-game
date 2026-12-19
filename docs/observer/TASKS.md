@@ -52,3 +52,15 @@ Cloud format, build, lint, 16 tests, replay and 32 Linux Vulkan captures passed.
 G06 Windows runtime passed 32 captures with zero reported obstructions. G07 adds a fixed graded farm road, fences, stone crossing, camera views and geometry checks. The game changes cover content/src/lib.rs, preview/src/{route,scene,foliage,main,cottage,gpu}.rs, preview/src/view.wgsl, Play.cmd, scripts/Verify.ps1, this log and G07.md. The two Windows binaries ship in target/g07-win64. Items changes cover fixtures/observer/v1/terrain.json and docs/observer/CONTENT.md. Older fixtures load using defaults. Keep the G07 fixture and binaries together.
 
 Cloud verification passed formatting, build, lint, 18 tests, replay and 36 Linux Vulkan captures. Sampled peak grade was 11%, lane width 2.854 m, deck join mismatch 0 m and central channel headroom 0.78 m. The approach was visually rechecked after correcting a grass line at the bank. Windows x64 cross-build and MSVC target checks passed. Native Windows verification remains pending.
+
+## Living Village | 18 December 2026
+
+G07 Windows runtime review passed 36 images with no clearance failures. G08, G09, G10 and X04 are integrated for Windows review. See Living-Village.md for controls, verification and the scope of the measurements.
+
+Changed game paths include Cargo.lock, preview/Cargo.toml, preview/src/{actors,village,survey,cottage,foliage,gpu,main,route,scene}.rs, preview/src/view.wgsl, sim/src/{lib,site}.rs, runner/src/main.rs, content/src/lib.rs, Play.cmd, scripts/Verify.ps1, this log and the review guide. Bundled x64 programs are in target/living-village-win64. Items changes cover fixtures/observer/v1/terrain.json and docs/observer/CONTENT.md. Install both parts over G07. The new reader accepts older fixtures.
+
+Cloud verification passed formatting, build, lint, 21 tests, replay, 10,818 X04 permission checks and 53 images. The 541-position default camera test detected no cottage collisions. Reload changed zero channels above tolerance. Windows GNU binaries built and MSVC target checks passed.
+
+The Linux CPU Vulkan review recorded 720p reduced cold/warm p95 of 73.5/64.1 ms and 1080p full cold/warm p95 of 167.2/186.8 ms. Peak working set was 277 MiB. These software results miss the trial targets and cannot establish Windows GPU performance. A concurrent verification run may affect timing.
+
+Visual review against concepts 02, 01, 08, 09 and 10 found readable mill sails, two body shapes and a lit lane. An early lamp obscured the sheep and the road overlay missed a terrain cell. Both were corrected and rechecked. The regular cottage spacing, repeated roof materials, angular livestock and visible vegetation switches still need art review. The trial uses procedural geometry and a fixed layout. Hold the native gate until Windows performance and visual review, then decide whether to revise before expansion.

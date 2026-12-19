@@ -363,11 +363,11 @@ impl Studio {
     }
     pub fn title(&self) -> String {
         if self.mode == 5 {
-            return "G07 | 0 crossing | Roof comparison | Current, next, alternate | H cycle   5 return".into();
+            return "Living Village | 0 crossing | Roof comparison | Current, next, alternate | H cycle   5 return".into();
         }
         let h = self.row.plots[self.slot];
         format!(
-            "G07 | 0 crossing | Plot {}/12 | {} x {} m | {} | L door {} | H roof   C compare   Tab next   5-9 views   {}",
+            "Living Village | 0 crossing | Plot {}/12 | {} x {} m | {} | L door {} | H roof   C compare   Tab next   5-9 views   {}",
             self.slot + 1,
             h.footprint_cm[0] as f32 / 100.,
             h.footprint_cm[1] as f32 / 100.,
@@ -487,4 +487,23 @@ fn compare_without_mutation() {
     assert_eq!(c.plots[4].anchors(), c.plots[6].anchors());
     assert_ne!(c.plots[4].rise(), c.plots[6].rise());
     assert!(build(&r, None).0.iter().flatten().all(|f| f.is_finite()));
+}
+
+pub fn placed(h: House, x: f32, y: f32, z: f32, sign: f32) -> Mesh {
+    let mut b = Builder {
+        mesh: Mesh::default(),
+        x: 0.,
+    };
+    b.house(h, false);
+    b.block(
+        [h.door_cm as f32 / 100., 0.546, 2.43],
+        [1.89, 0.013, 5.],
+        [0.69, 0.42, 0.19],
+    );
+    for p in &mut b.mesh.0 {
+        p[0] = x + sign * p[0];
+        p[1] += y - 0.55;
+        p[2] = z + sign * p[2];
+    }
+    b.mesh
 }

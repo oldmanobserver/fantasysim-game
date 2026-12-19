@@ -14,7 +14,7 @@ if ($env:OS -eq 'Windows_NT') {
     }
 }
 $portable = $Prebuilt -or !(Get-Command cargo -CommandType Application -ErrorAction SilentlyContinue)
-$bin = Join-Path $root 'target/g07-win64'
+$bin = Join-Path $root 'target/living-village-win64'
 $items = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ItemsRoot)
 $fixture = Join-Path $items 'fixtures/observer/v1/terrain.json'
 $out = Join-Path $root ("target/reviews/" + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
@@ -50,7 +50,7 @@ try {
     $report.items=Get-TreeState $items
     $report.prebuilt = $portable
     if ($portable) {
-        Write-Host 'Bundled G07 runtime checks only. Source compilation and unit tests skipped.'
+        Write-Host 'Bundled Living Village runtime checks only. Source compilation and unit tests skipped.'
         foreach ($step in 'format','build','lint','tests') {
             $report.checks+=@{name=$step;status='skipped'}
         }
@@ -79,9 +79,14 @@ try {
         }
         $report.graphics=Get-Content (Join-Path $out 'graphics.json') -Raw | ConvertFrom-Json
         if (!(Test-Path (Join-Path $out 'preview.png')) -or $report.graphics.seed -ne $report.seed -or $report.graphics.synchronized_frame_ms.Count -ne 10) {throw 'Missing capture evidence'}
-        foreach ($name in 'overhead','street','morning','sunset','flow','boundary_before','boundary_after','away','return','detail','paint_0','paint_90','paint_180','paint_270','paint_far','paint_shift','variants','cottages','plots','porch','mounted','dusk','locked','rerolled','reloaded','meadow','gust','garden','distance','calm','calm_later','bridge','approach','farm','alignment') {
+        foreach ($name in 'overhead','street','morning','sunset','flow','boundary_before','boundary_after','away','return','detail','paint_0','paint_90','paint_180','paint_270','paint_far','paint_shift','variants','cottages','plots','porch','mounted','dusk','locked','rerolled','reloaded','meadow','gust','garden','distance','calm','calm_later','bridge','approach','farm','alignment','village','mill','span','lane','marked','walkers','night','planning','tunnel','canopy','stride','sails','evening','lamps','grass','unload','restored') {
             if (!(Test-Path (Join-Path $out "$name.png"))) {throw "Missing $name capture"}
         }
+        $tour=Get-Content (Join-Path $out 'walkthrough.json') -Raw | ConvertFrom-Json
+        $ids=Get-Content (Join-Path $out 'identities.json') -Raw | ConvertFrom-Json
+        if ($tour.profiles.Count -ne 4 -or $ids.plots.Count -ne 12 -or $tour.x04_probes -ne 10818) {throw 'Incomplete Living Village evidence'}
+        foreach ($profile in $tour.profiles) {if ($profile.samples.Count -ne 20) {throw 'Incomplete tour'}}
+        $report.village=@{profiles=$tour.profiles | Select-Object viewport,pass,p95_ms,p99_ms,worst_ms,within_trial;peak_working_set_bytes=$tour.peak_working_set_bytes;x04_probes=$tour.x04_probes}
         $report.route=Get-Content (Join-Path $out 'route.json') -Raw | ConvertFrom-Json
         $report.vegetation=Get-Content (Join-Path $out 'vegetation.json') -Raw | ConvertFrom-Json
         $report.cottage=Get-Content (Join-Path $out 'cottage-check.json') -Raw | ConvertFrom-Json

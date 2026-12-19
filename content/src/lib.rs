@@ -19,6 +19,26 @@ pub struct Terrain {
     pub vegetation: Vegetation,
     #[serde(default)]
     pub crossing: Crossing,
+    #[serde(default)]
+    pub village: Village,
+}
+#[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Village {
+    pub version: u32,
+    pub wardrobe_seed: u32,
+    pub mill_rpm: f32,
+    pub marker_plot: usize,
+}
+impl Default for Village {
+    fn default() -> Self {
+        Self {
+            version: 1,
+            wardrobe_seed: 841,
+            mill_rpm: 7.,
+            marker_plot: 0,
+        }
+    }
 }
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -147,6 +167,12 @@ pub fn load(path: &Path) -> Result<Terrain, String> {
         }
         t.cottage.validate()?;
         t.vegetation.validate()?;
+        if t.village.version != 1
+            || !(2.0..=16.).contains(&t.village.mill_rpm)
+            || t.village.marker_plot >= 12
+        {
+            return Err("village requires version 1, mill_rpm 2..16 and marker_plot 0..11".into());
+        }
         if t.crossing.version != 1 || !(0.035..=0.095).contains(&t.crossing.farm_grade) {
             return Err("crossing requires version 1 and farm_grade 0.035..0.095".into());
         }

@@ -81,11 +81,20 @@ impl Camera {
             focus.y += ground(t, focus.x, focus.z).max(0.55) - 0.55;
         }
         let mut eye = focus + self.radius * Vec3::new(r * s, h, r * c);
-        eye.y = eye.y.max(if studio {
-            1.68
+        if !studio
+            && self.target.y < -1.9
+            && self.target.z.abs() < 0.1
+            && (self.target.x - crate::village::SHOP).abs() < 5.
+        {
+            focus.y = crate::village::level(t) + self.target.y;
+            eye = focus + self.radius * Vec3::new(r * s, h, r * c);
         } else {
-            crate::route::surface(t, eye.x, eye.z).max(0.24) + 1.15
-        });
+            eye.y = eye.y.max(if studio {
+                1.68
+            } else {
+                crate::route::surface(t, eye.x, eye.z).max(0.24) + 1.15
+            });
+        }
         (
             eye,
             Mat4::perspective_rh(0.78, aspect, 0.08, 175.) * Mat4::look_at_rh(eye, focus, Vec3::Y),
@@ -209,15 +218,16 @@ pub fn build(t: &Terrain, (cx, cz): Cell) -> Mesh {
             let d = point(i + 1, j + 1);
             let y = (a[1] + b[1] + c[1] + d[1]) * 0.25;
             let k = rand() * 0.055;
-            let col = if (-1..=0).contains(&cx) && (cz == 0 || cx == 0 && cz > 0) && y < 6.5 {
-                [14., k, 0.]
-            } else if y > 13. {
-                [0.86, 0.88, 0.84]
-            } else if y > 6.5 {
-                [0.29 + k, 0.32 + k, 0.33 + k]
-            } else {
-                [0.19 + k, 0.43 + k, 0.095 + k]
-            };
+            let col =
+                if (-4..=0).contains(&cx) && (cz == 0 || cz == 1 || cx == 0 && cz > 0) && y < 6.5 {
+                    [14., k, 0.]
+                } else if y > 13. {
+                    [0.86, 0.88, 0.84]
+                } else if y > 6.5 {
+                    [0.29 + k, 0.32 + k, 0.33 + k]
+                } else {
+                    [0.19 + k, 0.43 + k, 0.095 + k]
+                };
             m.tri(a, b, c, col);
             m.tri(c, b, d, col);
         }
@@ -242,6 +252,7 @@ pub fn build(t: &Terrain, (cx, cz): Cell) -> Mesh {
         }
     }
     crate::route::build(&mut m, t, (cx, cz));
+    crate::village::build(&mut m, t, (cx, cz));
     if (cx, cz) != (0, 0) {
         return m;
     }
