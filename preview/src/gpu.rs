@@ -16,6 +16,8 @@ fn upload(device: &Device, data: &[[f32; 6]]) -> Batch {
 
 use wgpu::{util::DeviceExt, *};
 pub struct Gpu {
+    pub plants: crate::foliage::Foliage,
+    wind_time: Option<f32>,
     studio: Option<Batch>,
     pub gallery: u32,
     hud: Option<Batch>,
@@ -64,7 +66,7 @@ impl Gpu {
         );
         let camera = device.create_buffer(&BufferDescriptor {
             label: None,
-            size: 240,
+            size: 256,
             usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -75,11 +77,18 @@ impl Gpu {
             vertex: VertexState {
                 module: &shader,
                 entry_point: "vs",
-                buffers: &[VertexBufferLayout {
-                    array_stride: 24,
-                    step_mode: VertexStepMode::Vertex,
-                    attributes: &vertex_attr_array![0=>Float32x3,1=>Float32x3],
-                }],
+                buffers: &[
+                    VertexBufferLayout {
+                        array_stride: 24,
+                        step_mode: VertexStepMode::Vertex,
+                        attributes: &vertex_attr_array![0=>Float32x3,1=>Float32x3],
+                    },
+                    VertexBufferLayout {
+                        array_stride: 48,
+                        step_mode: VertexStepMode::Instance,
+                        attributes: &vertex_attr_array![2=>Float32x4,3=>Float32x4,4=>Float32x4],
+                    },
+                ],
             },
             fragment: Some(FragmentState {
                 module: &shader,
@@ -103,11 +112,18 @@ impl Gpu {
             vertex: VertexState {
                 module: &shader,
                 entry_point: "shadow",
-                buffers: &[VertexBufferLayout {
-                    array_stride: 24,
-                    step_mode: VertexStepMode::Vertex,
-                    attributes: &vertex_attr_array![0=>Float32x3],
-                }],
+                buffers: &[
+                    VertexBufferLayout {
+                        array_stride: 24,
+                        step_mode: VertexStepMode::Vertex,
+                        attributes: &vertex_attr_array![0=>Float32x3],
+                    },
+                    VertexBufferLayout {
+                        array_stride: 48,
+                        step_mode: VertexStepMode::Instance,
+                        attributes: &vertex_attr_array![2=>Float32x4,3=>Float32x4,4=>Float32x4],
+                    },
+                ],
             },
             fragment: None,
             primitive: Default::default(),
@@ -191,6 +207,8 @@ impl Gpu {
             ],
         });
         Ok(Self {
+            plants: crate::foliage::Foliage::new(&device),
+            wind_time: None,
             hud: None,
             studio: None,
             gallery: 0,
@@ -239,6 +257,9 @@ impl Gpu {
         self.hud = fps.map(|v| upload(&self.device, &crate::hud::panel(width, height, v)));
     }
     pub fn set_row(&mut self, row: Option<&observer_content::cottage::Row>, mark: Option<usize>) {
+        if let Some(r) = row {
+            self.plants.workshop(r, self.terrain.vegetation.seed);
+        }
         self.studio = row.map(|r| upload(&self.device, &crate::cottage::build(r, mark).0));
         self.gallery = 0;
     }
@@ -269,6 +290,9 @@ impl Gpu {
         } else {
             self.stream(scene::cell(eye));
         }
+        self.count += 3 * self
+            .plants
+            .update(&self.device, &self.queue, &self.terrain, eye, studio);
         let a = (hour - 6.) * std::f32::consts::PI / 12.;
         let sun = Vec3::new(a.cos(), 0.12 + a.sin(), 0.42).normalize();
         let center = if studio {
@@ -283,7 +307,13 @@ impl Gpu {
         };
         let light = Mat4::orthographic_rh(-span, span, -span, span, 1., 200.)
             * Mat4::look_at_rh(center + sun * 95., center, Vec3::Y);
-        let mut data = [0f32; 60];
+        let mut data = [0f32; 64];
+        data[60] = if self.plants.wind {
+            self.terrain.vegetation.wind
+        } else {
+            0.
+        };
+        data[61] = self.wind_time.unwrap_or(time);
         data[..16].copy_from_slice(&vp.to_cols_array());
         data[16..32].copy_from_slice(&light.to_cols_array());
         data[32..48].copy_from_slice(&vp.inverse().to_cols_array());
@@ -316,6 +346,7 @@ impl Gpu {
             });
             pass.set_pipeline(&self.caster);
             pass.set_bind_group(0, &self.caster_group, &[]);
+            pass.set_vertex_buffer(1, self.plants.identity.slice(..));
             for (buf, n) in self
                 .tiles
                 .values()
@@ -324,6 +355,9 @@ impl Gpu {
             {
                 pass.set_vertex_buffer(0, buf.slice(..));
                 pass.draw(0..*n, 0..1);
+            }
+            if self.gallery == 0 {
+                self.plants.draw(&mut pass);
             }
         }
         {
@@ -355,6 +389,7 @@ impl Gpu {
             });
             pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &self.group, &[]);
+            pass.set_vertex_buffer(1, self.plants.identity.slice(..));
             for (buf, n) in self
                 .tiles
                 .values()
@@ -366,6 +401,9 @@ impl Gpu {
             {
                 pass.set_vertex_buffer(0, buf.slice(..));
                 pass.draw(0..*n, 0..1);
+            }
+            if self.gallery == 0 {
+                self.plants.draw(&mut pass);
             }
         }
         self.queue.submit(Some(enc.finish()));
@@ -387,9 +425,20 @@ impl Gpu {
         row.validate()?;
         let mut rerolled: Option<Vec<u8>> = None;
         let mut original: Option<Vec<u8>> = None;
+        fs::write(
+            out.join("route.json"),
+            serde_json::to_vec_pretty(&crate::route::audit(&self.terrain)?)?,
+        )?;
         let mut baseline = None::<Vec<u8>>;
         let mut metrics = serde_json::Map::new();
         let mut reference = Vec::<[f64; 3]>::new();
+        let mut vegetation = serde_json::Map::new();
+        vegetation.insert(
+            "clearance".into(),
+            crate::foliage::audit(&self.terrain, &row)?,
+        );
+        let mut meadow = Vec::new();
+        let mut near = 0;
         let mut distant = None::<Vec<u8>>;
         for (name, pose, hour, time) in [
             ("preview", Camera::default(), hour, 0.),
@@ -419,6 +468,10 @@ impl Gpu {
             ("paint_270", Camera::default(), 12., 0.),
             ("paint_far", Camera::default(), 12., 0.),
             ("paint_shift", Camera::default(), 12., 0.),
+            ("bridge", crate::route::view(0), 14., 0.),
+            ("approach", crate::route::view(1), 12., 0.),
+            ("farm", crate::route::view(2), 15., 0.),
+            ("alignment", crate::route::view(3), 13., 0.),
             ("variants", crate::cottage::camera(5, 5), 14., 0.),
             ("cottages", crate::cottage::camera(5, 4), 13., 0.),
             ("plots", crate::cottage::camera(5, 1), 12., 0.),
@@ -428,7 +481,20 @@ impl Gpu {
             ("locked", crate::cottage::camera(5, 0), 14., 0.),
             ("rerolled", crate::cottage::camera(5, 0), 14., 0.),
             ("reloaded", crate::cottage::camera(5, 0), 14., 0.),
+            ("garden", crate::cottage::camera(5, 7), 14., 0.),
+            ("meadow", crate::cottage::camera(5, 6), 14., 0.),
+            ("gust", crate::cottage::camera(5, 6), 14., 1.3),
+            ("distance", crate::cottage::camera(5, 4), 14., 0.),
+            ("calm", crate::cottage::camera(5, 6), 14., 0.),
+            ("calm_later", crate::cottage::camera(5, 6), 14., 1.3),
         ] {
+            // Freeze plants for the independent water and lighting comparisons.
+            self.wind_time = Some(if matches!(name, "gust" | "calm_later") {
+                1.3
+            } else {
+                0.
+            });
+            self.plants.wind = !name.starts_with("calm");
             if name == "variants" {
                 self.set_row(Some(&crate::cottage::comparison(&row, 5)), None);
             }
@@ -603,6 +669,49 @@ impl Gpu {
                     }
                 }
             }
+            if matches!(
+                name,
+                "meadow"
+                    | "distance"
+                    | "garden"
+                    | "gust"
+                    | "calm"
+                    | "calm_later"
+                    | "preview"
+                    | "street"
+                    | "overhead"
+                    | "porch"
+                    | "mounted"
+            ) {
+                vegetation.insert(name.into(), self.plants.report());
+            }
+            if name == "meadow" || name == "calm" {
+                meadow = pixels.clone();
+                near = self.plants.counts[..8].iter().sum::<u32>();
+            }
+            if name == "distance" {
+                let n = self.plants.counts[..8].iter().sum::<u32>();
+                if (self.terrain.vegetation.detail_m <= 26. && n >= near)
+                    || self.plants.counts[8..].iter().sum::<u32>() == 0
+                {
+                    return Err("vegetation LOD did not change".into());
+                }
+            }
+            if name == "gust" || name == "calm_later" {
+                let changed = meadow
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .zip(pixels.as_chunks::<4>().0)
+                    .filter(|(a, b)| a != b)
+                    .count();
+                vegetation.insert(format!("{name}_changed_pixels"), serde_json::json!(changed));
+                if (name == "gust" && self.terrain.vegetation.wind > 0.05 && changed < 100)
+                    || (name == "calm_later" && changed > 0)
+                {
+                    return Err(format!("wind check failed at {name}").into());
+                }
+            }
             if name == "locked" {
                 original = Some(pixels.clone());
             }
@@ -645,6 +754,10 @@ impl Gpu {
                 serde_json::to_vec_pretty(&report)?,
             )?;
         }
+        fs::write(
+            out.join("vegetation.json"),
+            serde_json::to_vec_pretty(&vegetation)?,
+        )?;
         fs::write(
             out.join("comparisons.json"),
             serde_json::to_vec_pretty(&metrics)?,

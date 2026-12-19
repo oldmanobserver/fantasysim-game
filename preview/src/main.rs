@@ -1,8 +1,10 @@
 #![forbid(unsafe_code)]
 mod cottage;
+mod foliage;
 mod gpu;
 mod hud;
 mod paint;
+mod route;
 mod scene;
 use scene::Camera;
 use std::{path::PathBuf, sync::Arc};
@@ -48,8 +50,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .ok_or("unsupported surface")?;
     surface.configure(&gpu.device, &cfg);
     let mut depth = gpu.texture(cfg.width, cfg.height, true);
+    studio.active = false;
     studio.refresh(&mut gpu);
-    let mut cam = studio.pose();
+    let mut crossing = 0;
+    let mut cam = route::view(crossing);
     let mut actual = cam;
     let mut hour = gpu.hour();
     let mut cycle = false;
@@ -105,12 +109,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             WindowEvent::KeyboardInput { event, .. } if event.state.is_pressed() => {
                 keys.insert(event.physical_key);
                 if let PhysicalKey::Code(key) = event.physical_key {
+                    if key == KeyCode::Digit0 && !event.repeat {
+                        crossing = if studio.active { 0 } else { (crossing + 1) % 4 };
+                        studio.active = false;
+                        studio.refresh(&mut gpu);
+                        cam = route::view(crossing);
+                        return;
+                    }
                     if !event.repeat && studio.input(key, &mut cam, &mut gpu) {
                         window.request_redraw();
                         return;
                     }
                 }
                 match event.physical_key {
+                    PhysicalKey::Code(KeyCode::KeyJ) if !event.repeat => {
+                        gpu.plants.wind = !gpu.plants.wind
+                    }
                     PhysicalKey::Code(KeyCode::KeyM) if !event.repeat => {
                         gpu.gallery = (gpu.gallery + 1) % 6
                     }
@@ -174,12 +188,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let title = if studio.active {
                         studio.title()
                     } else if stats {
-                        format!("Fantasy Observer | G05 | {fps:.0} FPS | {:.1} ms | {:.0}:{:02} | 25 cells",1000./fps.max(1.),hour.floor(),(hour.fract()*60.) as u32)
+                        format!("Fantasy Observer | G07 | 0 crossing   5 cottage | {fps:.0} FPS | {:.1} ms | {:.0}:{:02} | 25 cells",1000./fps.max(1.),hour.floor(),(hour.fract()*60.) as u32)
                     } else {
                         "Fantasy Observer".into()
                     };
                     gpu.stats(s.width, s.height, stats.then_some(fps));
-                    window.set_title(&title);
+                    window.set_title(&format!(
+                        "{} | {} plants | Wind {}",
+                        title,
+                        gpu.plants.counts.iter().sum::<u32>(),
+                        if gpu.plants.wind { "on" } else { "off" }
+                    ));
                     frames = 0;
                     last_stats = now;
                 }

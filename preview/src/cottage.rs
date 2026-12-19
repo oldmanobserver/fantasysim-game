@@ -19,6 +19,8 @@ pub fn camera(slot: usize, mode: u32) -> Camera {
         2 => (0.055, -0.073, 11.5, [x, 2.52, 0.]),
         3 => (-0.52, 0.025, 12., [x, 2.7, 0.]),
         4 => (0., 0.56, 33., [x, 1.8, -3.]),
+        6 => (0.30, 0.15, 11., [x, 1.32, 3.8]),
+        7 => (2.77, 0.35, 10., [x, 1.1, -11.]),
         5 => (0., 0.32, 28., [0., 2., -2.]),
         _ => (0.36, 0.29, 16., [x, 2.5, -2.]),
     };
@@ -274,31 +276,6 @@ impl Builder {
         }
     }
 }
-fn tree(m: &mut Mesh, x: f32, z: f32, h: f32) {
-    m.ring([x, 0.53, z], 0.31, 0.16, h * 0.64, 7, TRIM);
-    for (a, b, c, r) in [
-        (0., 0., 0., 1.),
-        (1.1, -0.43, 0.15, 0.74),
-        (-1.04, -0.65, -0.16, 0.78),
-        (0.24, -0.6, 0.9, 0.72),
-    ] {
-        let color = [
-            0.12 + r * 0.075,
-            0.21 + r * 0.16 + 0.047 * (x + z).sin(),
-            0.041,
-        ];
-        let y = h * 0.59 + b;
-        m.ring([x + a, y, z + c], 0.34 * r, 1.93 * r, 1.5 * r, 8, color);
-        m.ring(
-            [x + a, y + 1.5 * r, z + c],
-            1.93 * r,
-            0.95 * r,
-            1.64 * r,
-            8,
-            color,
-        );
-    }
-}
 pub fn build(row: &Row, mark: Option<usize>) -> Mesh {
     let mut b = Builder {
         mesh: Mesh::default(),
@@ -308,12 +285,6 @@ pub fn build(row: &Row, mark: Option<usize>) -> Mesh {
     b.block([6., 0.54, 5.55], [180., 0.016, 3.1], [0.67, 0.44, 0.25]);
     for i in 0..48 {
         let x = i as f32 * 4. - 88.;
-        tree(
-            &mut b.mesh,
-            x,
-            -21. + 2. * x.sin(),
-            8. + 3. * (x * 1.3).cos(),
-        );
         b.mesh.ring(
             [x, -2., -45.],
             15.,
@@ -332,17 +303,10 @@ pub fn build(row: &Row, mark: Option<usize>) -> Mesh {
     for (i, h) in row.plots.iter().enumerate() {
         b.x = center(i);
         b.house(*h, mark == Some(i));
-        tree(&mut b.mesh, b.x + 4.5, -12., 7.4);
+
         for j in 0..4 {
             let z = -11. - j as f32 * 0.78;
             b.block([-1.3, 0.55, z], [5.6, 0.11, 0.63], [0.235, 0.104, 0.04]);
-            for k in 0..12 {
-                b.block(
-                    [k as f32 * 0.46 - 3.8, 0.64, z],
-                    [0.32, 0.21, 0.41],
-                    [0.23, 0.54, 0.056],
-                )
-            }
         }
         for j in 0..10 {
             b.block([5.95, 0.54, 3.5 - 1.9 * j as f32], [0.12, 1., 0.12], TRIM);
@@ -350,44 +314,12 @@ pub fn build(row: &Row, mark: Option<usize>) -> Mesh {
         for y in [0.85, 1.24] {
             b.block([5.95, y, -5.], [0.1, 0.11, 17.], WOOD)
         }
-        for j in 0..54 {
-            let x = ((j * 23) % 53) as f32 * 0.21 - 5.5;
-            let z = 1.4 + ((j * 13 + i * 5) % 31) as f32 * 0.076;
-            if (x - h.door_cm as f32 / 100.).abs() > 1.05 && x > -4.5 {
-                b.mesh.ring(
-                    [b.x + x, 0.54, z],
-                    0.075,
-                    0.,
-                    0.14 + 0.05 * x.sin(),
-                    4,
-                    [0.21, 0.39, 0.043],
-                );
-            }
-        }
-        for j in 0..12 {
-            let x = j as f32 * 0.92 - 5.;
-            if (x - h.door_cm as f32 / 100.).abs() < 1.6 || x < -4.4 {
-                continue;
-            }
-            b.mesh.ring(
-                [b.x + x, 0.54, 2.9],
-                0.48,
-                0.29,
-                0.52 + (x * 4.).sin() * 0.12,
-                6,
-                [0.095, 0.31, 0.069],
+        for j in 0..7 {
+            b.block(
+                [0., 0.54, 8.6 + j as f32 * 0.79],
+                [10.5, 0.035, 0.69],
+                [0.35, 0.197, 0.07],
             );
-            for k in 0..3 {
-                b.block(
-                    [x + k as f32 * 0.147 - 0.15, 0.97, 3.04],
-                    [0.103, 0.14, 0.12],
-                    if j % 2 == 0 {
-                        [0.91, 0.19, 0.064]
-                    } else {
-                        [0.95, 0.71, 0.16]
-                    },
-                )
-            }
         }
     }
     b.mesh
@@ -409,7 +341,7 @@ impl Studio {
             mode: 0,
             active: true,
             outline: false,
-            notice: "F5 save   F9 load   V valley".into(),
+            notice: "G garden   J wind   V valley".into(),
         }
     }
     pub fn pose(&self) -> Camera {
@@ -431,11 +363,11 @@ impl Studio {
     }
     pub fn title(&self) -> String {
         if self.mode == 5 {
-            return "G05 | Roof comparison | Current, next, alternate | H cycle   5 return".into();
+            return "G07 | 0 crossing | Roof comparison | Current, next, alternate | H cycle   5 return".into();
         }
         let h = self.row.plots[self.slot];
         format!(
-            "G05 | Plot {}/12 | {} x {} m | {} | L door {} | H roof   C compare   Tab next   5-9 views   {}",
+            "G07 | 0 crossing | Plot {}/12 | {} x {} m | {} | L door {} | H roof   C compare   Tab next   5-9 views   {}",
             self.slot + 1,
             h.footprint_cm[0] as f32 / 100.,
             h.footprint_cm[1] as f32 / 100.,
@@ -458,6 +390,11 @@ impl Studio {
             .join("G05");
         let mut pose = false;
         match key {
+            KeyG => {
+                self.active = true;
+                self.mode = if self.mode == 6 { 7 } else { 6 };
+                pose = true;
+            }
             KeyV => {
                 self.active = !self.active;
                 pose = true;

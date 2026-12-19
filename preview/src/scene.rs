@@ -84,7 +84,7 @@ impl Camera {
         eye.y = eye.y.max(if studio {
             1.68
         } else {
-            ground(t, eye.x, eye.z).max(0.24) + 1.15
+            crate::route::surface(t, eye.x, eye.z).max(0.24) + 1.15
         });
         (
             eye,
@@ -96,7 +96,7 @@ type Point = [f32; 3];
 #[derive(Default)]
 pub struct Mesh(pub Vec<[f32; 6]>);
 impl Mesh {
-    fn tri(&mut self, a: Point, b: Point, c: Point, color: Point) {
+    pub(crate) fn tri(&mut self, a: Point, b: Point, c: Point, color: Point) {
         for [x, y, z] in [a, b, c] {
             self.0.push([x, y, z, color[0], color[1], color[2]])
         }
@@ -154,7 +154,8 @@ pub fn cell(p: Vec3) -> Cell {
 }
 pub fn river(seed: u32, z: f32) -> f32 {
     let a = seed as f32 * 0.13;
-    -8. + 2.1 * (z * 0.23 + a).sin() + 1.7 * (z * 0.09 + a).sin()
+    -8. + (2.1 * (z * 0.23 + a).sin() + 1.7 * (z * 0.09 + a).sin())
+        * (((z - 10.).abs() - 3.) / 7.).clamp(0., 1.)
 }
 fn elevation(t: &Terrain, x: f32, z: f32) -> f32 {
     let d = (x - river(t.seed, z)).abs() - t.valley.river_width_m * 0.5;
@@ -175,9 +176,9 @@ fn sample(t: &Terrain, i: i32, j: i32) -> Point {
     let step = 32. / (t.side_samples - 1) as f32;
     let x = i as f32 * step - 16.;
     let z = j as f32 * step - 16.;
-    [x, elevation(t, x, z), z]
+    [x, crate::route::grade(t, x, z, elevation(t, x, z)), z]
 }
-fn ground(t: &Terrain, x: f32, z: f32) -> f32 {
+pub(crate) fn ground(t: &Terrain, x: f32, z: f32) -> f32 {
     let scale = (t.side_samples - 1) as f32 / 32.;
     let (u, v) = ((x + 16.) * scale, (z + 16.) * scale);
     let (i, j) = (u.floor() as i32, v.floor() as i32);
@@ -208,7 +209,9 @@ pub fn build(t: &Terrain, (cx, cz): Cell) -> Mesh {
             let d = point(i + 1, j + 1);
             let y = (a[1] + b[1] + c[1] + d[1]) * 0.25;
             let k = rand() * 0.055;
-            let col = if y > 13. {
+            let col = if (-1..=0).contains(&cx) && (cz == 0 || cx == 0 && cz > 0) && y < 6.5 {
+                [14., k, 0.]
+            } else if y > 13. {
                 [0.86, 0.88, 0.84]
             } else if y > 6.5 {
                 [0.29 + k, 0.32 + k, 0.33 + k]
@@ -219,7 +222,7 @@ pub fn build(t: &Terrain, (cx, cz): Cell) -> Mesh {
             m.tri(c, b, d, col);
         }
     }
-    let x0 = (cx * 32 - 16) as f32;
+
     let z0 = (cz * 32 - 16) as f32;
     if cx == 0 {
         for j in 0..32 {
@@ -238,48 +241,7 @@ pub fn build(t: &Terrain, (cx, cz): Cell) -> Mesh {
             m.tri(c, b, d, water);
         }
     }
-    for _ in 0..t.valley.tree_attempts {
-        let x = x0 + rand() * 32.;
-        let z = z0 + rand() * 32.;
-        let y = ground(t, x, z);
-        if y > 10.
-            || (x - river(t.seed, z)).abs() < t.valley.river_width_m * 0.5 + 1.1
-            || (x.abs() < 4. && z > -5.)
-            || (x > 0. && z > 4. && z < 19. && x < 11.)
-        {
-            continue;
-        }
-        let r = 0.42 + rand() * 0.74;
-        m.ring([x, y - 0.55, z], 0.13, 0.09, 1.65, 5, [0.28, 0.13, 0.06]);
-        let shade = rand();
-        for k in 0..3 {
-            let f = k as f32;
-            m.ring(
-                [x, y + 0.37 + f * r * 0.82, z],
-                r * (1. - 0.16 * f),
-                0.,
-                r * 1.95,
-                7,
-                [
-                    0.024 + shade * 0.08,
-                    0.12 + 0.12 * shade + f * 0.04,
-                    0.085 + 0.045 * f,
-                ],
-            );
-        }
-    }
-    if cx == 0 && cz >= 0 {
-        for i in (if cz == 0 { 34 } else { 0 })..64 {
-            let p = |i: i32, w: f32| {
-                let z = z0 + i as f32 * 0.5;
-                let x = w + 0.9 * (z * 0.69 - 0.69).sin();
-                [x, ground(t, x, z) + 0.052, z]
-            };
-            let sand = [0.88, 0.61, 0.26];
-            m.tri(p(i, -0.48), p(i, 0.48), p(i + 1, -0.48), sand);
-            m.tri(p(i + 1, 0.48), p(i, 0.48), p(i + 1, -0.48), sand);
-        }
-    }
+    crate::route::build(&mut m, t, (cx, cz));
     if (cx, cz) != (0, 0) {
         return m;
     }

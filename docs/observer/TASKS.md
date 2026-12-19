@@ -40,3 +40,15 @@ G04 adds a versioned palette to the items fixture and content loader, a procedur
 G04 Windows prebuilt verification passed on RTX 4090 Vulkan. The default capture averaged 0.336 ms. Distant sampling changed by 2.256 RGB levels on average. The return check showed no changed channels above tolerance.
 
 G05 implements the internal 12-plot workshop, roof comparison and revision round trip. Changes cover the content kit and validation, viewer, shader, Windows launchers and binaries, and the items fixture and notes. See G05.md for the review route. Source tests include 256 seeds, clearance rejection, revision history and comparison isolation. Cloud verification uses Linux Vulkan. Native Windows interaction still needs confirmation.
+
+## G06 | 18 December 2026
+
+G05 Windows verification passed on RTX 4090 Vulkan with 26 captures. G06 adds instanced plants, two detail levels, wind and clearance checks. See G06.md. The game changes are in content/src/lib.rs, preview/src/{foliage,cottage,gpu,main,scene}.rs, preview/src/view.wgsl, Play.cmd, scripts/Verify.ps1, this log and the review guide. Bundled x64 executables use target/g06-win64. Items changes are fixtures/observer/v1/terrain.json and docs/observer/CONTENT.md. Install both sides together. The new reader defaults missing vegetation settings for G05 fixtures.
+
+Cloud format, build, lint, 16 tests, replay and 32 Linux Vulkan captures passed. The tests include 32 vegetation seeds. Windows GNU x64 builds and MSVC target checks passed. Windows launch and visual review remain pending.
+
+## G07 | 18 December 2026
+
+G06 Windows runtime passed 32 captures with zero reported obstructions. G07 adds a fixed graded farm road, fences, stone crossing, camera views and geometry checks. The game changes cover content/src/lib.rs, preview/src/{route,scene,foliage,main,cottage,gpu}.rs, preview/src/view.wgsl, Play.cmd, scripts/Verify.ps1, this log and G07.md. The two Windows binaries ship in target/g07-win64. Items changes cover fixtures/observer/v1/terrain.json and docs/observer/CONTENT.md. Older fixtures load using defaults. Keep the G07 fixture and binaries together.
+
+Cloud verification passed formatting, build, lint, 18 tests, replay and 36 Linux Vulkan captures. Sampled peak grade was 11%, lane width 2.854 m, deck join mismatch 0 m and central channel headroom 0.78 m. The approach was visually rechecked after correcting a grass line at the bank. Windows x64 cross-build and MSVC target checks passed. Native Windows verification remains pending.

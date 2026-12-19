@@ -15,6 +15,59 @@ pub struct Terrain {
     pub materials: Materials,
     #[serde(default)]
     pub cottage: cottage::Kit,
+    #[serde(default)]
+    pub vegetation: Vegetation,
+    #[serde(default)]
+    pub crossing: Crossing,
+}
+#[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Crossing {
+    pub version: u32,
+    pub farm_grade: f32,
+}
+impl Default for Crossing {
+    fn default() -> Self {
+        Self {
+            version: 1,
+            farm_grade: 0.075,
+        }
+    }
+}
+#[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Vegetation {
+    pub version: u32,
+    pub seed: u32,
+    pub grass_attempts: u32,
+    pub flower_attempts: u32,
+    pub wind: f32,
+    pub detail_m: f32,
+}
+impl Default for Vegetation {
+    fn default() -> Self {
+        Self {
+            version: 1,
+            seed: 606,
+            grass_attempts: 240,
+            flower_attempts: 54,
+            wind: 0.82,
+            detail_m: 24.,
+        }
+    }
+}
+impl Vegetation {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.version != 1
+            || self.grass_attempts > 800
+            || self.flower_attempts > 240
+            || !(0.0..=1.0).contains(&self.wind)
+            || !(12.0..=40.0).contains(&self.detail_m)
+        {
+            return Err("vegetation requires version 1, grass_attempts <=800, flower_attempts <=240, wind 0..1 and detail_m 12..40".into());
+        }
+        Ok(())
+    }
 }
 #[derive(Clone, PartialEq, serde::Serialize, Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -93,6 +146,10 @@ pub fn load(path: &Path) -> Result<Terrain, String> {
             return Err("materials.version must be 1".into());
         }
         t.cottage.validate()?;
+        t.vegetation.validate()?;
+        if t.crossing.version != 1 || !(0.035..=0.095).contains(&t.crossing.farm_grade) {
+            return Err("crossing requires version 1 and farm_grade 0.035..0.095".into());
+        }
         Ok(t)
     };
     read().map_err(|e| format!("{}: {e}", path.display()))
