@@ -4,6 +4,8 @@ use std::{io::Read, path::Path};
 #[derive(serde::Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Terrain {
+    #[serde(default = "service_capacity")]
+    pub service_capacity: [u32; 5],
     schema_version: u32,
     id: String,
     pub seed: u32,
@@ -193,6 +195,9 @@ impl Default for Valley {
         }
     }
 }
+fn service_capacity() -> [u32; 5] {
+    [18, 12, 16, 30, 24]
+}
 pub fn load(path: &Path) -> Result<Terrain, String> {
     let read = || -> Result<Terrain, Box<dyn std::error::Error>> {
         let mut data = Vec::new();
@@ -233,6 +238,9 @@ pub fn load(path: &Path) -> Result<Terrain, String> {
         }
         t.cottage.validate()?;
         t.vegetation.validate()?;
+        if t.service_capacity.iter().any(|v| !(1..=256).contains(v)) {
+            return Err("service capacities must be between 1 and 256".into());
+        }
         let f = &t.founding;
         if !(1..=60).contains(&f.phase_ticks)
             || f.works.iter().any(|n| !(12..=500).contains(n))

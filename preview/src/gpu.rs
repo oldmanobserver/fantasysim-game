@@ -47,6 +47,7 @@ fn stream_vertices(
     *n = vertices.len() as u32;
 }
 pub struct Gpu {
+    pub vale: bool,
     layers: [Option<Batch>; 5],
     pub plants: crate::foliage::Foliage,
     pub plan: bool,
@@ -254,6 +255,7 @@ impl Gpu {
             actors_at: None,
             reduced: false,
             wind_time: None,
+            vale: false,
             layers: Default::default(),
             hud: None,
             studio: None,
@@ -323,6 +325,7 @@ impl Gpu {
         if let Some(r) = row {
             self.plants.workshop(r, self.terrain.vegetation.seed);
         }
+        self.vale = false;
         self.layers = Default::default();
         self.studio = row.map(|r| upload(&self.device, &crate::cottage::build(r, mark).0));
         self.gallery = 0;
@@ -376,6 +379,7 @@ impl Gpu {
         self.gallery = 0;
         self.density = n;
         let mesh = crate::density::layout(&self.terrain, n);
+        self.vale = false;
         self.layers = Default::default();
         self.studio = Some(upload(&self.device, &mesh.0));
     }
@@ -458,7 +462,9 @@ impl Gpu {
             self.terrain.seed as f32 * 0.13,
             self.terrain.valley.river_width_m * 0.5,
             self.terrain.valley.flow_mps,
-            if studio && self.gallery == 0 {
+            if self.vale {
+                -2.
+            } else if studio && self.gallery == 0 {
                 -1.
             } else {
                 self.gallery as f32
@@ -675,10 +681,12 @@ impl Gpu {
             "household_view",
             "growth",
         ];
-        for name in first_names {
+        let mut vale = crate::ford::meadow::Meadow::new(&self.terrain);
+        let meadow_names = ["wilds", "blueprint", "neighborhood", "scale_view"];
+        for name in first_names.into_iter().chain(meadow_names) {
             frames.push((name, self.pose(0), 8., 0.));
         }
-        frames.rotate_right(first_names.len());
+        frames.rotate_right(first_names.len() + meadow_names.len());
         for (name, mut pose, hour, time) in frames {
             let full = matches!(
                 name,
@@ -693,6 +701,15 @@ impl Gpu {
             if name == "village" {
                 self.set_row(None, None);
                 self.hud = None;
+            }
+            if meadow_names.contains(&name) {
+                if name == "wilds" {
+                    self.set_row(None, None);
+                    self.hud = None;
+                }
+                vale.capture(name);
+                vale.render(self, w, h);
+                pose = vale.camera;
             }
             if first_names.contains(&name) {
                 first.capture(name);

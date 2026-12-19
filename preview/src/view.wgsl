@@ -159,6 +159,6 @@ fn visibility(p:vec3f)->f32{
  if glass {color+=vec3f(1.82,0.63,0.089)*night*(0.9+0.1*sin(floor(p.x)*42.));}
  if amber {color+=vec3f(3.,1.28,0.18)*(night+0.18);}
  if magic {color=vec3f(0.05,1.68,2.4);}
- let mist=select(smoothstep(40.,103.,distance(f.eye.xz,p.xz)), smoothstep(35.,100.,abs(p.z)),f.stream.w<0.);
+ let mist=select(select(smoothstep(40.,103.,distance(f.eye.xz,p.xz)), smoothstep(35.,100.,abs(p.z)),f.stream.w<0.),smoothstep(122.,173.,distance(f.eye.xyz,p)),f.stream.w < -1.5);
  return vec4f(mix(color,sky,mist),1.);
 }

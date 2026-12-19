@@ -1,13 +1,13 @@
 use super::*;
 use std::sync::OnceLock;
 type Color = [f32; 3];
-const BG: Color = [0.009, 0.035, 0.031];
-const PANEL: Color = [0.019, 0.068, 0.058];
-const GREEN: Color = [0.038, 0.238, 0.158];
-const GOLD: Color = [0.97, 0.615, 0.193];
-const WHITE: Color = [0.98, 0.925, 0.74];
-const SOFT: Color = [0.53, 0.739, 0.606];
-const RED: Color = [1., 0.301, 0.119];
+pub(super) const BG: Color = [0.009, 0.035, 0.031];
+pub(super) const PANEL: Color = [0.019, 0.068, 0.058];
+pub(super) const GREEN: Color = [0.038, 0.238, 0.158];
+pub(super) const GOLD: Color = [0.97, 0.615, 0.193];
+pub(super) const WHITE: Color = [0.98, 0.925, 0.74];
+pub(super) const SOFT: Color = [0.53, 0.739, 0.606];
+pub(super) const RED: Color = [1., 0.301, 0.119];
 struct Glyph {
     advance: f32,
     runs: &'static [u8],
@@ -33,16 +33,26 @@ fn width(f: usize, text: &str) -> f32 {
     text.bytes().map(|c| glyph(f, c).advance).sum()
 }
 type Box2 = [f32; 4];
-struct Canvas {
-    mesh: Vec<[f32; 6]>,
-    buttons: Vec<(Box2, Action)>,
+pub(super) struct Canvas<A = Action> {
+    pub(super) mesh: Vec<[f32; 6]>,
+    pub(super) buttons: Vec<(Box2, A)>,
     sx: f32,
     sy: f32,
     z: f32,
     bg: Color,
 }
-impl Canvas {
-    fn rect(&mut self, [x, y, w, h]: Box2, c: Color) {
+impl<A> Canvas<A> {
+    pub(super) fn new(sx: f32, sy: f32) -> Self {
+        Self {
+            buttons: vec![],
+            mesh: vec![],
+            sx,
+            sy,
+            z: 0.08,
+            bg: BG,
+        }
+    }
+    pub(super) fn rect(&mut self, [x, y, w, h]: Box2, c: Color) {
         self.z -= 0.0000003;
         for (a, b) in [
             (x, y),
@@ -62,11 +72,11 @@ impl Canvas {
             ])
         }
     }
-    fn panel(&mut self, b: Box2, c: Color) {
+    pub(super) fn panel(&mut self, b: Box2, c: Color) {
         self.rect(b, c);
         self.bg = c;
     }
-    fn text(&mut self, x: f32, y: f32, f: usize, text: &str, c: Color) {
+    pub(super) fn text(&mut self, x: f32, y: f32, f: usize, text: &str, c: Color) {
         let mut x = x.round();
         for ch in text.bytes() {
             let g = glyph(f, ch);
@@ -80,10 +90,10 @@ impl Canvas {
             x += g.advance;
         }
     }
-    fn center(&mut self, x: f32, y: f32, f: usize, s: &str, c: Color) {
+    pub(super) fn center(&mut self, x: f32, y: f32, f: usize, s: &str, c: Color) {
         self.text(x - width(f, s) * 0.5, y, f, s, c)
     }
-    fn button(&mut self, b: Box2, title: &str, action: Action, selected: bool) {
+    pub(super) fn button(&mut self, b: Box2, title: &str, action: A, selected: bool) {
         self.buttons.push((b, action));
         let [x, y, w, h] = b;
         let bg = self.bg;
@@ -100,7 +110,7 @@ impl Canvas {
 }
 pub fn draw(g: &mut Game) -> Vec<[f32; 6]> {
     use Action::*;
-    let mut c = Canvas {
+    let mut c = Canvas::<Action> {
         mesh: vec![],
         buttons: vec![],
         sx: 2. * g.scale() / g.width as f32,
@@ -706,7 +716,7 @@ pub fn landmarks(g: &Game) -> Mesh {
         return Mesh::default();
     }
     let t = g.preview.as_ref().unwrap_or(&g.town);
-    let mut c = Canvas {
+    let mut c = Canvas::<Action> {
         mesh: vec![],
         buttons: vec![],
         sx: 2. * g.scale() / g.width as f32,

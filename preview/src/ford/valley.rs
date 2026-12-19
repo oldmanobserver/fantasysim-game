@@ -10,17 +10,17 @@ const CANVAS: C = [0.97, 0.73, 0.399];
 const MINT: C = [0.044, 0.79, 0.51];
 const RED: C = [0.81, 0.111, 0.048];
 const STONE: C = [0.42, 0.384, 0.302];
-fn quad(m: &mut Mesh, p: [V; 4], c: C) {
+pub(super) fn quad(m: &mut Mesh, p: [V; 4], c: C) {
     let [a, b, d, e] = p.map(|v| v.to_array());
     m.tri(a, b, d, c);
     m.tri(a, d, e, c)
 }
-fn rect(m: &mut Mesh, p: V, w: f32, d: f32, c: C) {
+pub(super) fn rect(m: &mut Mesh, p: V, w: f32, d: f32, c: C) {
     let a = V::X * w * 0.5;
     let b = V::Z * d * 0.5;
     quad(m, [p - a - b, p - a + b, p + a + b, p + a - b], c)
 }
-fn block(m: &mut Mesh, p: V, w: f32, h: f32, d: f32, c: C) {
+pub(super) fn block(m: &mut Mesh, p: V, w: f32, h: f32, d: f32, c: C) {
     let a = V::X * w * 0.5;
     let b = V::Z * d * 0.5;
     let u = V::Y * h;
@@ -32,7 +32,7 @@ fn block(m: &mut Mesh, p: V, w: f32, h: f32, d: f32, c: C) {
     }
     rect(m, p + u, w, d, c)
 }
-fn roof(m: &mut Mesh, p: V, w: f32, d: f32, h: f32, c: C) {
+pub(super) fn roof(m: &mut Mesh, p: V, w: f32, d: f32, h: f32, c: C) {
     let b = V::Z * d * 0.5;
     let up = V::Y * h;
     for s in [-1., 1.] {

@@ -23,6 +23,10 @@ fn validate(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let dir = out.join("storage-trial");
     std::fs::create_dir(&dir)?;
+    std::fs::write(
+        out.join("vale-check.json"),
+        serde_json::to_vec_pretty(&observer_sim::meadow::verify(t.seed, t.service_capacity)?)?,
+    )?;
     let founding = observer_sim::founding::verify(t.seed, &t.founding, &dir)?;
     std::fs::write(
         out.join("development.json"),

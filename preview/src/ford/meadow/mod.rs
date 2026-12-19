@@ -1,0 +1,496 @@
+mod panel;
+mod view;
+use super::{
+    Camera, Gpu, KeyCode, Mesh, MouseButton, MouseScrollDelta, PhysicalKey, Terrain, WindowEvent, V,
+};
+use observer_sim::meadow::*;
+use std::{fs, path::PathBuf};
+use Use::*;
+#[derive(Clone, Copy, PartialEq)]
+enum Button {
+    Tool(Use),
+    Undo,
+    Redo,
+    Play,
+    Speed,
+    Save,
+    Load,
+    Turn(i8),
+    Reset,
+    Ignore,
+}
+pub struct Meadow {
+    pub camera: Camera,
+    city: City,
+    paused: bool,
+    speed: u32,
+    clock: f32,
+    tool: Use,
+    selected: Option<Id>,
+    stroke: Option<Id>,
+    hover: Option<Id>,
+    pan: bool,
+    orbit: bool,
+    control: bool,
+    shift: bool,
+    zoom: f32,
+    cursor: (f32, f32),
+    size: (u32, u32),
+    buttons: Vec<([f32; 4], Button)>,
+    message: String,
+    base: bool,
+    vegetation: bool,
+    routes: [Vec<Id>; 2],
+    hidden: Vec<Id>,
+    world: bool,
+    mark: bool,
+    hud: bool,
+    actors: bool,
+}
+fn home() -> Camera {
+    Camera {
+        target: V::new(0., 0.55, 0.),
+        yaw: 0.,
+        pitch: 1.01,
+        radius: 39.,
+    }
+}
+fn directory() -> PathBuf {
+    std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("target"))
+        .join("FantasyObserver")
+        .join("Meadow-v1")
+}
+fn point(id: Id) -> V {
+    V::new(
+        (id % SIDE) as f32 * 2. - 95.,
+        0.55,
+        (id / SIDE) as f32 * 2. - 95.,
+    )
+}
+impl Meadow {
+    pub fn new(t: &Terrain) -> Self {
+        Self {
+            camera: home(),
+            city: City::new(t.seed, t.service_capacity),
+            paused: true,
+            speed: 1,
+            clock: 0.,
+            tool: Road,
+            selected: None,
+            stroke: None,
+            hover: None,
+            pan: false,
+            orbit: false,
+            shift: false,
+            control: false,
+            zoom: home().radius,
+            cursor: (0., 0.),
+            size: (1280, 720),
+            buttons: vec![],
+            message: String::new(),
+            base: true,
+            vegetation: true,
+            routes: Default::default(),
+            hidden: vec![],
+            world: true,
+            mark: true,
+            hud: true,
+            actors: true,
+        }
+    }
+    pub fn refresh(&mut self) {
+        self.base = true;
+        self.world = true;
+        self.vegetation = true;
+        self.mark = true;
+        self.hud = true;
+        self.actors = true;
+        self.pan = false;
+        self.orbit = false;
+        self.stroke = None;
+    }
+    pub fn time(&self) -> f32 {
+        self.city.world.ticks as f32 + self.clock
+    }
+    fn scale(&self) -> f32 {
+        (self.size.0 as f32 / 1280.).min(self.size.1 as f32 / 720.)
+    }
+    fn hit(&self) -> Option<Id> {
+        let (x, y) = self.cursor;
+        if self.button().is_some() {
+            return None;
+        }
+        let c = self.camera;
+        let (s, r) = c.yaw.sin_cos();
+        let (h, v) = c.pitch.sin_cos();
+        let mut eye = c.target + c.radius * V::new(v * s, h, v * r);
+        eye.y = eye.y.max(1.68);
+        let h = (eye - c.target).normalize().y;
+        let v = (1. - h * h).sqrt();
+        let unit = 2. * 0.39f32.tan() * self.scale() / self.size.1 as f32;
+        let ray = V::new(-s * v, -h, -r * v)
+            + V::new(r, 0., -s) * (x - 640.) * unit
+            + V::new(-s * h, v, -r * h) * (360. - y) * unit;
+        if ray.y >= -0.001 {
+            return None;
+        }
+        let p = eye + ray * ((0.55 - eye.y) / ray.y);
+        tile(
+            ((p.x + 96.) / 2.).floor() as i32,
+            ((p.z + 96.) / 2.).floor() as i32,
+        )
+    }
+    fn button(&self) -> Option<Button> {
+        let (x, y) = self.cursor;
+        self.buttons
+            .iter()
+            .rev()
+            .find(|([a, b, w, h], _)| x >= *a && x < a + w && y >= *b && y < b + h)
+            .map(|e| e.1)
+    }
+    fn save(&self) -> Result<(), String> {
+        let bytes = self.city.encode()?;
+        let dir = directory();
+        fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let tmp = dir.join("new.part");
+        fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
+        fs::rename(tmp, dir.join("meadow.sav")).map_err(|e| e.to_string())
+    }
+    fn act(&mut self, b: Button) {
+        self.stroke = None;
+        self.message.clear();
+        self.hud = true;
+        self.mark = true;
+        match b {
+            Button::Tool(k) => {
+                self.tool = k;
+                self.selected = None
+            }
+            Button::Play => self.paused = !self.paused,
+            Button::Speed => {
+                self.speed = match self.speed {
+                    1 => 4,
+                    4 => 12,
+                    _ => 1,
+                };
+                self.paused = false;
+            }
+            Button::Reset => {
+                self.camera = home();
+                self.zoom = self.camera.radius;
+                self.selected = None;
+            }
+            Button::Turn(d) => self.camera.yaw += d as f32 * std::f32::consts::FRAC_PI_4,
+            Button::Undo | Button::Redo => {
+                let redo = b == Button::Redo;
+                if self.city.undo(redo) {
+                    self.clock = 0.;
+                    self.paused = true;
+                    self.world = true;
+                    self.vegetation = true;
+                    self.actors = true;
+                    self.selected = None;
+                    self.message = if redo {
+                        "Plan restored   /   Paused"
+                    } else {
+                        "Previous plan restored   /   Paused"
+                    }
+                    .into()
+                } else {
+                    self.message = "No more edits in this direction".into()
+                }
+            }
+            Button::Save => {
+                self.message = match self.save() {
+                    Ok(()) => "Meadow saved   /   F9 to restore".into(),
+                    Err(e) => format!("Save failed   {e}"),
+                }
+            }
+            Button::Load => {
+                self.message = match fs::read(directory().join("meadow.sav"))
+                    .map_err(|_| "No saved meadow".to_string())
+                    .and_then(|data| self.city.restore(&data))
+                {
+                    Ok(()) => {
+                        self.paused = true;
+                        self.clock = 0.;
+                        self.refresh();
+                        self.selected = None;
+                        "Meadow loaded   /   Paused".into()
+                    }
+                    Err(e) => e,
+                }
+            }
+            Button::Ignore => {}
+        }
+        self.hover = self.hit();
+        self.actors = true;
+    }
+    fn commit(&mut self, a: Id, b: Id) {
+        if self.tool == Inspect {
+            self.selected = Some(b)
+        } else {
+            let n = self.city.edit(a, b, self.tool);
+            if n > 0 {
+                self.world = true;
+                self.vegetation = true;
+                self.actors = true;
+                self.message.clear()
+            } else {
+                self.message =
+                    "No change. Erase existing buildings or roads before replacing them.".into()
+            }
+        }
+        self.mark = true;
+        self.hud = true;
+    }
+    pub fn event(&mut self, event: &WindowEvent) {
+        use Button::*;
+        use KeyCode::*;
+        match event {
+            WindowEvent::Focused(false) => {
+                self.paused = true;
+                self.stroke = None;
+                self.orbit = false;
+                self.pan = false;
+                self.hud = true;
+                self.mark = true;
+                self.control = false;
+                self.shift = false
+            }
+            WindowEvent::ModifiersChanged(m) => {
+                self.control = m.state().control_key();
+                self.shift = m.state().shift_key()
+            }
+            WindowEvent::KeyboardInput { event, .. }
+                if event.state.is_pressed() && !event.repeat =>
+            {
+                if let PhysicalKey::Code(k) = event.physical_key {
+                    let b = match k {
+                        KeyZ if self.control && self.shift => Redo,
+                        KeyZ if self.control => Button::Undo,
+                        KeyY if self.control => Redo,
+                        Digit1 => Tool(Road),
+                        Digit2 => Tool(Stone),
+                        Digit3 => Tool(Homes),
+                        Digit4 => Tool(Commerce),
+                        Digit5 => Tool(Industry),
+                        Digit6 => Tool(Farms),
+                        Digit7 => Tool(Clinic),
+                        Digit8 => Tool(School),
+                        KeyX => Tool(Erase),
+                        KeyI => Tool(Inspect),
+                        KeyQ => Turn(-1),
+                        KeyE => Turn(1),
+                        KeyR => Reset,
+                        Space => Play,
+                        KeyT => Speed,
+                        F5 => Save,
+                        F9 => Load,
+                        Escape => Tool(Inspect),
+                        _ => return,
+                    };
+                    self.act(b)
+                }
+            }
+            WindowEvent::CursorMoved { position, .. } => {
+                let (x, y) = self.cursor;
+                let sc = self.scale();
+                self.cursor = (
+                    640. + (position.x as f32 - self.size.0 as f32 / 2.) / sc,
+                    360. + (position.y as f32 - self.size.1 as f32 / 2.) / sc,
+                );
+                let (dx, dy) = (x - self.cursor.0, y - self.cursor.1);
+                if self.pan {
+                    let (s, c) = self.camera.yaw.sin_cos();
+                    let z = dy / self.camera.pitch.sin();
+                    let f = self.camera.radius * 0.00114;
+                    self.camera.target.x =
+                        (self.camera.target.x + (dx * c + z * s) * f).clamp(-96., 96.);
+                    self.camera.target.z =
+                        (self.camera.target.z + (-dx * s + z * c) * f).clamp(-96., 96.);
+                }
+                if self.orbit {
+                    self.camera.yaw += dx * 0.007;
+                    self.camera.pitch = (self.camera.pitch - dy * 0.005).clamp(0.31, 1.52)
+                }
+                if self.pan || self.orbit {
+                    self.actors = true;
+                }
+                let h = self.hit();
+                if h != self.hover {
+                    self.mark = true;
+                    self.hover = h;
+                }
+            }
+            WindowEvent::MouseWheel { delta, .. } => {
+                let n = match delta {
+                    MouseScrollDelta::LineDelta(_, n) => *n,
+                    MouseScrollDelta::PixelDelta(p) => p.y as f32 / 100.,
+                };
+                self.zoom = (self.zoom * (-n * 0.14).exp()).clamp(4., 108.);
+            }
+            WindowEvent::MouseInput { button, state, .. } => {
+                let down = state.is_pressed();
+                match button {
+                    MouseButton::Right | MouseButton::Middle => {
+                        if down {
+                            self.stroke = None;
+                            self.mark = true;
+                            self.orbit = *button == MouseButton::Middle || self.shift;
+                            self.pan = !self.orbit
+                        } else {
+                            self.pan = false;
+                            self.orbit = false
+                        }
+                    }
+                    MouseButton::Left if down => {
+                        if let Some(b) = self.button() {
+                            self.act(b)
+                        } else {
+                            self.stroke = self.hit();
+                            self.mark = true
+                        }
+                    }
+                    MouseButton::Left => {
+                        if let (Some(a), Some(b)) = (self.stroke.take(), self.hit()) {
+                            self.commit(a, b)
+                        }
+                        self.mark = true
+                    }
+                    _ => {}
+                }
+            }
+            _ => {}
+        }
+    }
+    pub fn tick(&mut self, dt: f32) {
+        if (self.camera.radius - self.zoom).abs() > 0.005 {
+            self.actors = true;
+            self.camera.radius += (self.zoom - self.camera.radius) * (1. - (-18. * dt).exp());
+            self.hover = self.hit();
+            self.mark = true
+        }
+        if !self.paused {
+            self.clock += dt * self.speed as f32;
+            while self.clock >= 1. {
+                self.clock -= 1.;
+                self.world |= self.city.step();
+                self.hud = true
+            }
+            self.actors = true;
+        }
+    }
+    pub fn render(&mut self, g: &mut Gpu, w: u32, h: u32) {
+        if self.size != (w, h) {
+            self.size = (w, h);
+            self.hud = true
+        }
+        g.vale = true;
+        if self.base {
+            g.board(&view::land());
+            g.layer(4, &Mesh::default());
+            self.base = false
+        }
+        if self.vegetation {
+            g.layer(1, &view::groves(self));
+            self.vegetation = false;
+        }
+        let hidden = view::occluders(self);
+        if self.world || self.hidden != hidden {
+            self.hidden = hidden;
+            if self.world {
+                self.routes = [
+                    self.city.destinations(Commerce),
+                    self.city.destinations(Industry),
+                ];
+            }
+            g.layer(0, &view::buildings(self));
+            self.world = false;
+            self.mark = true;
+        }
+        if self.mark {
+            g.layer(2, &view::brush(self));
+            self.mark = false
+        }
+        if self.actors {
+            g.layer(3, &view::people(self));
+            self.actors = false
+        }
+        if self.hud {
+            g.overlay(&panel::draw(self));
+            self.hud = false
+        }
+    }
+    pub fn capture(&mut self, name: &str) {
+        let at = |x, z| tile(x, z).unwrap();
+        match name {
+            "wilds" => {}
+            "blueprint" => {
+                for (k, x, z, u, v) in [
+                    (Road, 39, 48, 56, 48),
+                    (Stone, 48, 43, 48, 53),
+                    (Homes, 41, 47, 46, 47),
+                    (Homes, 42, 49, 45, 49),
+                    (Commerce, 49, 47, 50, 47),
+                    (Industry, 51, 47, 53, 47),
+                    (Farms, 49, 49, 51, 49),
+                    (Clinic, 47, 46, 47, 46),
+                    (School, 49, 46, 49, 46),
+                ] {
+                    self.tool = k;
+                    self.commit(at(x, z), at(u, v));
+                }
+                self.act(Button::Tool(Homes));
+            }
+            "neighborhood" => {
+                self.act(Button::Play);
+                self.tick(21.);
+                self.camera.pitch = 0.81;
+                self.camera.yaw = 0.34;
+                self.camera.radius = 26.;
+                self.zoom = 26.;
+            }
+            "scale_view" => {
+                self.camera.pitch = 0.33;
+                self.camera.radius = 6.;
+                self.zoom = 6.;
+                self.camera.yaw = 0.;
+                self.camera.target = point(at(46, 47)) + V::new(0.42, 0.49, 1.12);
+                self.act(Button::Tool(Inspect));
+                self.selected = Some(at(46, 47));
+            }
+            _ => {}
+        }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn pick_after_rotation() {
+        let mut g=Meadow::new(&serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap());
+        g.capture("blueprint");
+        g.tick(42.);
+        assert_eq!(g.city.world.ticks, 0);
+        assert_eq!(g.city.total.people, 0);
+        let id = tile(43, 47).unwrap();
+        for _ in 0..8 {
+            g.act(Button::Turn(1));
+            let c = g.camera;
+            let (s, r) = c.yaw.sin_cos();
+            let (h, v) = c.pitch.sin_cos();
+            let vp = glam::Mat4::perspective_rh(0.78, 1280. / 720., 0.08, 175.)
+                * glam::Mat4::look_at_rh(
+                    c.target + c.radius * V::new(v * s, h, v * r),
+                    c.target,
+                    V::Y,
+                );
+            let p = vp.project_point3(point(id));
+            g.cursor = (640. + 640. * p.x, 360. - 360. * p.y);
+            assert_eq!(g.hit(), Some(id))
+        }
+    }
+}

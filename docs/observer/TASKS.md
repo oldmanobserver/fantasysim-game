@@ -110,3 +110,11 @@ Game changes include City-Growth.md, this log, Play.cmd, scripts/Verify.ps1, con
 Scope remains East Ford. No immigration, private balance sheets, multi-cell property subdivision or additional production chains. Daily travel animation is illustrative. The 100-person trial remains headless. Verify the feel of painting, zooming and growth on Windows before deciding whether to advance to B01.
 
 Formatting, lint, 36 tests, Windows GNU release builds and MSVC target checks passed. The release viewer passed 67 captures on Linux Vulkan with a software adapter. The 48 scripted samples verified visible planning state before the first simulation tick. The cloud route exceeded the hardware frame budgets. Measure native Windows interaction separately. Runtime checks use Linux release equivalents in a disposable overlay. development.json stores the simulation check separately from the growth.png camera metadata.
+
+## City Growth playtest revision | Alder Vale | 18 December 2026
+
+Remain in the current phase. Make an empty paused 96 by 96 map the default. Add rotation and tilt with projection checks, colored immediate plans, snapshot undo and redo, scaled people, variable households, independent road-network demand, industry, clinics and schools. Keep East Ford behind F3 with separate saves. See Alder-Vale.md for controls and trial boundaries.
+
+Game changes include Play.cmd, scripts/Verify.ps1, Alder-Vale.md, this log, content/src/lib.rs, sim/src/{lib,meadow}.rs, runner/src/main.rs, preview/src/{main,gpu}.rs, view.wgsl, ford/{mod,ui,valley}.rs and ford/meadow/{mod,panel,view}.rs. Two optimized Windows programs are in target/alder-vale-win64. Companion items changes include fixtures/observer/v1/terrain.json and docs/observer/CONTENT.md. The new reader defaults omitted service capacities. Older strict readers require their matching fixture.
+
+Formatting, strict lint, 40 tests, Windows GNU release compilation and MSVC target checks passed. A clean overlay with Linux release equivalents passed the bundled verification route and 71 captures. The trial grew 36 homes to 121 people, including 76 dwarves. Native Windows interaction remains unverified. The software renderer exceeded legacy route timing targets. Keep actual Windows play and usability review open.

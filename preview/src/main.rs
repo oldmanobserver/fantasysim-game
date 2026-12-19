@@ -37,6 +37,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .capture(dir.as_ref(), seed);
     }
     let mut game = ford::Game::new(&terrain);
+    let mut meadow = ford::meadow::Meadow::new(&terrain);
+    let mut legacy = false;
+    const TITLE: &str = "Fantasy Observer   |   Alder Vale   |   F3 East Ford   |   F2 Preview";
     let mut studio = cottage::Studio::new(observer_content::cottage::Row::new(
         &terrain.cottage,
         &terrain.materials,
@@ -44,7 +47,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let events = EventLoop::new()?;
     let window = Arc::new(
         WindowBuilder::new()
-            .with_title("Fantasy Observer   |   East Ford   |   F2 Village preview")
+            .with_title(TITLE)
             .with_inner_size(winit::dpi::PhysicalSize::new(1280, 720))
             .build(&events)?,
     );
@@ -79,6 +82,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             return;
         };
         if let WindowEvent::KeyboardInput { event: ref key, .. } = event {
+            if key.physical_key == PhysicalKey::Code(KeyCode::F3)
+                && game.active
+                && key.state.is_pressed()
+                && !key.repeat
+            {
+                legacy = !legacy;
+                gpu.set_row(None, None);
+                gpu.stats(cfg.width, cfg.height, None);
+                if legacy {
+                    game.refresh();
+                    window.set_title("Fantasy Observer   |   East Ford   |   F3 Alder Vale")
+                } else {
+                    meadow.refresh();
+                    window.set_title(TITLE)
+                }
+                last_frame = std::time::Instant::now();
+                window.request_redraw();
+                return;
+            }
             if key.physical_key == PhysicalKey::Code(KeyCode::F2)
                 && key.state.is_pressed()
                 && !key.repeat
@@ -94,7 +116,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 gpu.plan = false;
                 gpu.stats(cfg.width, cfg.height, None);
                 if game.active {
-                    window.set_title("Fantasy Observer   |   East Ford   |   F2 Village preview");
+                    window.set_title(if legacy {
+                        "Fantasy Observer   |   East Ford   |   F3 Alder Vale"
+                    } else {
+                        TITLE
+                    });
+                    meadow.refresh();
                     game.refresh()
                 } else {
                     cam = gpu.pose(0);
@@ -106,7 +133,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         if game.active {
-            game.event(&event);
+            if legacy {
+                game.event(&event)
+            } else {
+                meadow.event(&event)
+            }
             match event {
                 WindowEvent::RedrawRequested => {
                     let s = window.inner_size();
@@ -114,20 +145,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         return;
                     }
                     let now = std::time::Instant::now();
-                    game.tick((now - last_frame).as_secs_f32().min(0.5));
+                    let dt = (now - last_frame).as_secs_f32().min(0.5);
                     last_frame = now;
-                    game.render(&mut gpu, s.width, s.height);
-
+                    let (camera, hour, time) = if legacy {
+                        game.tick(dt);
+                        game.render(&mut gpu, s.width, s.height);
+                        (game.camera, game.hour(), game.time())
+                    } else {
+                        meadow.tick(dt);
+                        meadow.render(&mut gpu, s.width, s.height);
+                        (meadow.camera, 10., meadow.time())
+                    };
                     window.request_redraw();
                     match surface.get_current_texture() {
                         Ok(frame) => {
-                            gpu.draw(
-                                &frame.texture,
-                                &depth,
-                                &game.camera,
-                                game.hour(),
-                                game.time(),
-                            );
+                            gpu.draw(&frame.texture, &depth, &camera, hour, time);
                             frame.present();
                         }
                         Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
