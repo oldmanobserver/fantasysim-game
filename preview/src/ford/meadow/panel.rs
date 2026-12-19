@@ -62,6 +62,18 @@ fn layer_controls(c: &mut Canvas<Button>, g: &Meadow) {
         SOFT,
     );
 
+    if g.history.page != 0 {
+        history::controls(c, g);
+        return;
+    }
+    if g.lantern.tab.is_none() && g.breach.tab.is_none() {
+        c.button(
+            [248., 203., 180., 33.],
+            "H   Generations",
+            History(history::Action::Toggle),
+            false,
+        );
+    }
     if g.lantern.tab.is_none() {
         breach::controls(c, g);
         if g.breach.tab.is_some() {
@@ -271,11 +283,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
         (360., "HUMANS", (d.people - d.dwarves - d.elves).to_string()),
         (447., "DWARVES", d.dwarves.to_string()),
         (540., "ELVES", d.elves.to_string()),
-        (
-            620.,
-            "DAY",
-            (1 + (city.world.ticks + 240) / 720).to_string(),
-        ),
+        (620., "DAY", city.day().to_string()),
     ] {
         c.text(x, 12., 0, title, GOLD);
         c.text(x, 34., 2, &v, WHITE)
@@ -297,7 +305,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     c.button([1067., 13., 90., 40.], "Save F5", Save, false);
     c.button([1164., 13., 95., 40.], "Load F9", Load, false);
     layer_controls(&mut c, g);
-    if g.lantern.tab.is_none() && g.breach.tab.is_none() {
+    if g.history.page == 0 && g.lantern.tab.is_none() && g.breach.tab.is_none() {
         let x = 936.;
         let e = &city.world.economy;
         let selected = g
@@ -673,6 +681,8 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     );
     let hint = if !g.message.is_empty() {
         g.message.as_str()
+    } else if g.history.page != 0 {
+        "Select a home for its lineage. Jumps hold street activity still."
     } else if let Some(k) = g.estate {
         match k {
             CastleKind::Keep => "Click to place a Keep. Local guards patrol connected roads.",

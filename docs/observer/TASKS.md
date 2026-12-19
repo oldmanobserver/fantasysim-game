@@ -3,9 +3,13 @@
 ## Current handoff | 19 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts Alder Vale paused and empty. On Surface choose Keep (9), Refuge (0) or Citadel (K) just below Clinic and School. Click once on open or undeveloped zoned land. Add an adjoining road and resume. Inspect staff and effects with I. C opens expeditions and defense. L opens Lantern Street. F10 shows upper rooms. F5 and F9 use FO-LAND7 and Meadow-v7. See [The Breach](../../The-Breach.md).
-- **Evidence** target/reviews/20261219-132737-109.zip and matching directory. Use breach-check.json, breach_castle.png, breach_plan.png, breach_loft.png and breach_defense.png. The older castle editor screenshots and slot are historical.
-- **Next** Check both working trees and any owner feedback before editing. Watch a player site a castle, follow its patrol, interrupt access and see workers return. Gate D, earlier observations and slower hardware remain open. The next roadmap milestone is E, Generations. Prioritize independent family decisions, inheritance and traceable consequences while the player watches another district.
+- **Playable** Play.cmd opens empty Alder Vale. H opens [Generations](../../Generations.md), C defense, L street, F4 levels. Fresh FO-LAND8 saves in Meadow-v8.
+- **Evidence** target/reviews/20261219-140446-518.zip. See generations-check.json and history_family, history_realms and history_museum images.
+- **Next** Continue F01 through F06. Human acceptance and testing on additional hardware remain open.
+
+## 19 December 2026 | Generations E01 through E06
+
+Resumed game main 4446994 and items main 8f70d6b. The owner now requests tested milestone commits on main without pushing. Added lineage, realms, evidence, generations and independent mine excavation in sim/src/meadow, H panels in preview/src/ford/meadow, GPU captures, runner, verification and guides. Updated sibling CONTENT. Ran cargo fmt, locked release build and scripts/Verify.ps1 including strict Clippy, 105 tests, replay and graphics. All passed and route targets met. Checked the household view. The mine archive stopped at the day 9 wedding and excluded later facts on fork. See the evidence above. Projections use historical records and a frozen local scene. Human gameplay review remains open.
 
 ## 19 December 2026 | Specialty castles and simulation priority
 

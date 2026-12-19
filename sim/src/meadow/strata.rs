@@ -185,9 +185,10 @@ impl City {
                 if ids.iter().any(|&id| self.castle_reserved(id)) {
                     return Err("Castle floor reserved".into());
                 }
-                if !ids
-                    .iter()
-                    .any(|&i| s.terrain.contains(&i) || adjacent(i).any(|n| s.terrain.contains(&n)))
+                if tool != Dig
+                    && !ids.iter().any(|&i| {
+                        s.terrain.contains(&i) || adjacent(i).any(|n| s.terrain.contains(&n))
+                    })
                 {
                     return Err("Start with stairs, then extend from an existing floor".into());
                 }

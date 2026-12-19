@@ -9,6 +9,7 @@ enum Focus {
     Party,
 }
 mod breach;
+mod history;
 mod keep_view;
 mod lantern;
 mod panel;
@@ -22,6 +23,7 @@ use std::{fs, path::PathBuf};
 use Use::*;
 #[derive(Clone, Copy, PartialEq)]
 enum Button {
+    History(history::Action),
     Lantern(lantern::Command),
     Breach(breach::Command),
     Tool(Use),
@@ -48,6 +50,7 @@ pub struct Meadow {
     in_district: bool,
     city: City,
     lantern: lantern::Menu,
+    history: history::Menu,
     breach: breach::Menu,
     layer: u16,
     build: Option<Build>,
@@ -91,7 +94,7 @@ fn directory() -> PathBuf {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("target"))
         .join("FantasyObserver")
-        .join("Meadow-v7")
+        .join("Meadow-v8")
 }
 fn point(id: Id) -> V {
     V::new(
@@ -108,6 +111,7 @@ impl Meadow {
             in_district: false,
             city: City::from_terrain(t),
             lantern: Default::default(),
+            history: Default::default(),
             breach: Default::default(),
             layer: 0,
             build: None,
@@ -254,7 +258,21 @@ impl Meadow {
             self.lantern = Default::default();
             self.world = true;
         }
+        if matches!(
+            b,
+            Button::Tool(_)
+                | Button::BuildTool(_)
+                | Button::Estate(_)
+                | Button::Lantern(_)
+                | Button::Breach(_)
+                | Button::Load
+                | Button::Undo
+                | Button::Redo
+        ) {
+            self.history = Default::default();
+        }
         match b {
+            Button::History(a) => self.history_action(a),
             Button::Breach(cmd) => {
                 self.lantern = Default::default();
                 self.breach_command(cmd)
@@ -388,6 +406,11 @@ impl Meadow {
         self.follow = None;
         self.message.clear();
         self.naming = None;
+        if self.history.page != 0 {
+            self.selected = Some(b);
+            self.hud = true;
+            return;
+        }
         if self.breach.tab.is_some() {
             self.breach_commit(a, b);
             return;
@@ -523,6 +546,7 @@ impl Meadow {
                         KeyK => Estate(CastleKind::Citadel),
                         KeyX => Tool(Erase),
                         KeyI => Tool(Inspect),
+                        KeyH => History(history::Action::Toggle),
                         KeyC => Breach(breach::Command::Toggle),
                         KeyL => Lantern(lantern::Command::Toggle),
                         KeyQ => Turn(-1),
@@ -628,6 +652,7 @@ impl Meadow {
             self.tick_district(dt);
             return;
         }
+        self.history_tick();
         if !self.paused {
             self.clock += dt * self.speed as f32;
             while self.clock >= 1. {
@@ -714,6 +739,19 @@ impl Meadow {
         self.lantern = Default::default();
         self.breach = Default::default();
         self.estate = None;
+        self.history = Default::default();
+        if name.starts_with("history_") {
+            self.capture("free_surface");
+            self.history.page = match name {
+                "history_family" => 1,
+                "history_realms" => 2,
+                _ => 3,
+            };
+            self.selected = None;
+            self.city.project(365 * 40, None);
+            self.refresh();
+            return;
+        }
         if name.starts_with("breach_") {
             self.capture_breach(name);
             return;

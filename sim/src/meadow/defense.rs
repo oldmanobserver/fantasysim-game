@@ -335,7 +335,7 @@ impl City {
         8 + self.shelter_in(Some(district))
     }
     pub(super) fn defense_step(&mut self) {
-        use Decision::*;
+        use self::Decision::*;
         let mut d = std::mem::take(&mut self.world.defense);
         let Some(rally) = d.rally else {
             self.world.defense = d;

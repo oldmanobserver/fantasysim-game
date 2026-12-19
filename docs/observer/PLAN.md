@@ -4,7 +4,7 @@ Read the current block in [TASKS.md](TASKS.md) for the active review and [START-
 
 ## Simulation priority
 
-AV14–16 apply to all future milestones. Give the player a consequential choice such as a location, policy, service or risk. Residents and institutions handle routine decisions, resource use and recovery. Prefer observing a resident, explaining a shortage or tracing a consequence over adding more placement tools. Keep optional fine control separate from the default path. Check that progress continues away from the camera and survives save and load. For Generations, focus on household choices, succession and the history those actions produce.
+AV14–16 apply to all future milestones. Give the player a consequential choice such as a location, policy, service or risk. Residents and institutions handle routine decisions, resource use and recovery. Prefer observing a resident, explaining a shortage or tracing a consequence over adding more placement tools. Keep optional fine control separate from the default path. Check that progress continues away from the camera and survives save and load. Generations runs daily historical events independently of movement ticks. See [Generations](../../Generations.md) for projection limits. Keep measured small-settlement results separate from large-city estimates.
 
 ## Decision order
 

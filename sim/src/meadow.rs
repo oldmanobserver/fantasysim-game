@@ -38,6 +38,11 @@ pub enum Use {
 }
 use Use::*;
 pub mod economy;
+pub mod evidence;
+mod generations;
+pub mod lineage;
+pub mod realms;
+pub use generations::*;
 mod street;
 pub use street::*;
 mod customs;
@@ -127,6 +132,10 @@ pub struct District {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct World {
+    pub lineage: lineage::Lineage,
+    pub evidence: evidence::Evidence,
+    pub realms: realms::Realms,
+    pub archive: Archive,
     pub castle: Castle,
     pub expedition: Expedition,
     pub defense: Defense,
@@ -159,6 +168,10 @@ impl City {
     pub fn new(seed: u32, capacity: [u32; 5]) -> Self {
         Self {
             world: World {
+                lineage: Default::default(),
+                evidence: Default::default(),
+                realms: Default::default(),
+                archive: Default::default(),
                 castle: Castle::default(),
                 expedition: Expedition::default(),
                 defense: Defense::default(),
@@ -581,19 +594,23 @@ impl City {
         self.expedition_step();
         self.defense_step();
         self.census();
+        self.record_day();
         developed || castle_changed
     }
     pub fn encode(&self) -> Result<Vec<u8>, String> {
         let bytes = serde_json::to_vec(&self.world).map_err(|e| e.to_string())?;
-        let mut out = b"FO-LAND7".to_vec();
+        if bytes.len() > 63_999_988 {
+            return Err("Archive exceeds the 64 MB world limit".into());
+        }
+        let mut out = b"FO-LAND8".to_vec();
         out.extend(crc32fast::hash(&bytes).to_le_bytes());
         out.extend(bytes);
         Ok(out)
     }
     pub fn restore(&mut self, data: &[u8]) -> Result<(), String> {
         if data.len() < 12
-            || data.len() > 16_000_000
-            || &data[..8] != b"FO-LAND7"
+            || data.len() > 64_000_000
+            || &data[..8] != b"FO-LAND8"
             || data[8..12] != crc32fast::hash(&data[12..]).to_le_bytes()
         {
             return Err("Invalid meadow save".into());
@@ -615,7 +632,8 @@ impl City {
         candidate.civic = self.civic;
         candidate.world = w;
         candidate.connect();
-        if !candidate.valid_castle()
+        if !candidate.valid_archive()
+            || !candidate.valid_castle()
             || !candidate.valid_expedition()
             || !candidate.valid_defense()
             || !candidate.valid_street()
