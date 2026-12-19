@@ -32,6 +32,8 @@ pub enum Use {
     Inspect,
 }
 use Use::*;
+mod parcel;
+pub use parcel::*;
 pub const SERVICES: [Use; 5] = [Farms, Commerce, Industry, Clinic, School];
 impl Use {
     pub fn label(self) -> &'static str {
@@ -93,11 +95,14 @@ pub struct District {
 pub struct World {
     pub seed: u32,
     pub ticks: u64,
+    #[serde(default)]
+    pub plots: BTreeMap<Id, Plot>,
     pub lots: BTreeMap<Id, Lot>,
 }
 #[derive(Clone)]
 pub struct City {
     pub world: World,
+    owners: Vec<Id>,
     pub network: Vec<Id>,
     pub districts: BTreeMap<Id, District>,
     pub total: District,
@@ -111,8 +116,10 @@ impl City {
             world: World {
                 seed,
                 ticks: 0,
+                plots: BTreeMap::new(),
                 lots: BTreeMap::new(),
             },
+            owners: (0..SIZE).collect(),
             network: vec![SIZE; SIZE as usize],
             districts: BTreeMap::new(),
             total: District::default(),
@@ -127,6 +134,10 @@ impl City {
         (1 + n % 6, (n >> 8) % 5 < 2)
     }
     pub fn door(&self, id: Id) -> Option<Id> {
+        let id = self.root(id);
+        if let Some(p) = self.world.plots.get(&id) {
+            return (self.network[p.front as usize] != SIZE).then_some(p.front);
+        }
         adjacent(id).find(|&n| self.network[n as usize] != SIZE)
     }
     pub fn district(&self, id: Id) -> Option<Id> {
@@ -136,21 +147,43 @@ impl City {
         if k == Inspect {
             return 0;
         }
-        let ids: Vec<_> = area(a, b, k)
-            .into_iter()
-            .filter(|id| match self.world.lots.get(id) {
-                None => k != Erase,
-                Some(l) => {
-                    k == Erase
-                        || l.kind != k
-                            && (if l.kind.road() {
-                                k.road()
-                            } else {
-                                l.progress == 0
-                            })
-                }
-            })
-            .collect();
+        let special = if k.special() {
+            let Some(p) = self.placement(a, k) else {
+                return 0;
+            };
+            Some(p)
+        } else {
+            None
+        };
+        let ids: Vec<_> = if let Some(p) = special {
+            p.cells(a)
+        } else if k == Erase {
+            area(a, b, k)
+                .into_iter()
+                .filter(|i| self.world.lots.contains_key(i))
+                .map(|i| self.root(i))
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
+                .flat_map(|i| self.property(i))
+                .collect()
+        } else {
+            area(a, b, k)
+                .into_iter()
+                .filter(|&i| self.root(i) == i)
+                .filter(|id| match self.world.lots.get(id) {
+                    None => k != Erase,
+                    Some(l) => {
+                        k == Erase
+                            || l.kind != k
+                                && (if l.kind.road() {
+                                    k.road()
+                                } else {
+                                    l.progress == 0
+                                })
+                    }
+                })
+                .collect()
+        };
         if ids.is_empty() {
             return 0;
         }
@@ -162,15 +195,23 @@ impl City {
         for &id in &ids {
             if k == Erase {
                 self.world.lots.remove(&id);
+                self.world.plots.remove(&id);
             } else {
                 self.world.lots.insert(
                     id,
                     Lot {
                         kind: k,
-                        progress: if k.road() { 6 } else { 0 },
+                        progress: if k.road() {
+                            6
+                        } else {
+                            u8::from(k.special() && id == a)
+                        },
                     },
                 );
             }
+        }
+        if let Some(p) = special {
+            self.claim(a, p)
         }
         self.rebuild();
         ids.len()
@@ -194,6 +235,14 @@ impl City {
         (self.undo.len(), self.redo.len())
     }
     fn rebuild(&mut self) {
+        for (i, v) in self.owners.iter_mut().enumerate() {
+            *v = i as Id
+        }
+        for (&id, p) in &self.world.plots {
+            for i in p.cells(id) {
+                self.owners[i as usize] = id
+            }
+        }
         self.network.fill(SIZE);
         self.districts.clear();
         for (&start, l) in &self.world.lots {
@@ -288,8 +337,9 @@ impl City {
         self.world.ticks += 1;
         let mut changes = vec![];
         let mut starts = 0;
-        for (&id, l) in &self.world.lots {
-            if l.built() {
+        for id in self.world.lots.keys().copied().collect::<Vec<_>>() {
+            let l = self.world.lots[&id];
+            if l.built() || self.root(id) != id {
                 continue;
             }
             let Some(key) = self.district(id) else {
@@ -299,18 +349,29 @@ impl City {
                 if starts >= 4 {
                     continue;
                 }
-                let d = self.districts.get_mut(&key).unwrap();
+                let d = &self.districts[&key];
                 if let Some(i) = l.kind.service() {
-                    if !matches!(l.kind, Clinic | School) && d.needs[i] == 0 {
+                    if d.needs[i] == 0 {
                         continue;
                     }
-                    d.needs[i] = d.needs[i].saturating_sub(1);
                 } else if d.people >= 18
                     && d.needs[..2].iter().any(|n| *n > 0)
                     && !self.world.ticks.is_multiple_of(5)
                 {
                     continue;
                 }
+                let Some(p) = self.placement(id, l.kind) else {
+                    continue;
+                };
+                let key = self.network[p.front as usize];
+                if let Some(i) = l.kind.service() {
+                    let n = &mut self.districts.get_mut(&key).unwrap().needs[i];
+                    if *n == 0 {
+                        continue;
+                    }
+                    *n -= 1;
+                }
+                self.claim(id, p);
                 starts += 1;
             }
             changes.push(id)
@@ -326,7 +387,7 @@ impl City {
     }
     pub fn encode(&self) -> Result<Vec<u8>, String> {
         let bytes = serde_json::to_vec(&self.world).map_err(|e| e.to_string())?;
-        let mut out = b"FO-LAND1".to_vec();
+        let mut out = b"FO-LAND2".to_vec();
         out.extend(crc32fast::hash(&bytes).to_le_bytes());
         out.extend(bytes);
         Ok(out)
@@ -334,13 +395,17 @@ impl City {
     pub fn restore(&mut self, data: &[u8]) -> Result<(), String> {
         if data.len() < 12
             || data.len() > 2_000_000
-            || &data[..8] != b"FO-LAND1"
+            || !matches!(&data[..8], b"FO-LAND1" | b"FO-LAND2")
             || data[8..12] != crc32fast::hash(&data[12..]).to_le_bytes()
         {
             return Err("Invalid meadow save".into());
         }
-        let w: World = serde_json::from_slice(&data[12..]).map_err(|_| "Unreadable map")?;
-        if w.seed != self.world.seed
+        let mut w: World = serde_json::from_slice(&data[12..]).map_err(|_| "Unreadable map")?;
+        if &data[..8] == b"FO-LAND1" && w.plots.is_empty() {
+            w.lots.retain(|_, l| !l.kind.special() || l.progress > 0);
+        }
+        if !w.valid_plots()
+            || w.seed != self.world.seed
             || w.ticks > u64::MAX / 2
             || w.lots.iter().any(|(&id, l)| {
                 id >= SIZE
@@ -384,17 +449,31 @@ pub fn verify(seed: u32, capacity: [u32; 5]) -> Result<serde_json::Value, String
     c.restore(&saved)?;
     c.edit(at(5, 27), at(14, 27), Commerce);
     c.edit(at(18, 27), at(23, 27), Industry);
-    c.edit(at(24, 27), at(29, 27), Farms);
+    c.edit(at(24, 27), at(29, 30), Farms);
     c.edit(at(30, 27), at(30, 27), Clinic);
-    c.edit(at(31, 27), at(31, 27), School);
+    c.edit(at(33, 27), at(36, 27), School);
     for _ in 0..18 {
         c.step();
     }
     if c.total.open.contains(&0) {
         return Err("Services failed to open".into());
     }
+    let saved = c.encode()?;
+    if c.property(at(25, 28)).len() != 16
+        || c.total.open[3..] != [1, 1]
+        || c.edit(at(35, 28), at(35, 28), Erase) != 6
+        || c.total.open[4] != 0
+        || !c.undo(false)
+        || saved != c.encode()?
+    {
+        return Err("Property ownership".into());
+    }
+    c.restore(&saved)?;
+    if c.root(at(35, 28)) != at(33, 27) {
+        return Err("Parcel reload".into());
+    }
     Ok(
-        serde_json::json!({"tiles":SIZE,"people":pop,"households":c.total.households,"dwarves":c.total.dwarves,"open":c.total.open,"undo_redo":true}),
+        serde_json::json!({"properties":true,"tiles":SIZE,"people":pop,"households":c.total.households,"dwarves":c.total.dwarves,"open":c.total.open,"undo_redo":true}),
     )
 }
 #[cfg(test)]

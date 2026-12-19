@@ -50,7 +50,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
         if let Some(title) = match i {
             0 => Some("ROADS"),
             2 => Some("ZONES"),
-            6 => Some("PUBLIC BUILDINGS"),
+            6 => Some("SPECIAL BUILDINGS"),
             8 => Some("TOOLS"),
             _ => None,
         } {
@@ -59,7 +59,15 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
         }
         c.button(
             [26., y, 161., 33.],
-            &format!("{}   {}", labels[i], k.label()),
+            &format!(
+                "{}   {}",
+                labels[i],
+                match k {
+                    Clinic => "Clinic 2x2",
+                    School => "School 3x2",
+                    _ => k.label(),
+                }
+            ),
             Tool(k),
             g.tool == k,
         );
@@ -99,7 +107,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
             );
         }
     }
-    if let Some(id) = g.selected {
+    if let Some(id) = g.selected.map(|i| city.root(i)) {
         let y = if d.people > 0 { 319. } else { 85. };
         c.panel([x, y, 244., 221.], BG);
         c.buttons.push(([x, y, 244., 221.], Ignore));
@@ -111,9 +119,15 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
             GOLD,
         );
         if let Some(l) = city.world.lots.get(&id) {
-            c.text(x + 16., y + 37., 3, l.kind.label(), WHITE);
+            let title = city.world.plots.get(&id).map_or_else(
+                || l.kind.label().to_owned(),
+                |p| format!("{}  {}x{}", l.kind.label(), p.width, p.depth),
+            );
+            c.text(x + 16., y + 37., 3, &title, WHITE);
             let line = if l.kind.road() {
                 "Road network".into()
+            } else if l.kind == Farms && l.progress == 0 && city.placement(id, Farms).is_none() {
+                "Needs 3x2 by road".into()
             } else if city.door(id).is_none() {
                 "Needs a road".into()
             } else if !l.built() {
@@ -191,12 +205,11 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                 "Drag a road anywhere. Paint homes beside it, then press Space to grow."
             }
             Homes => "Drag beside a road. Families arrive automatically when time runs.",
-            Commerce | Industry | Farms => {
+            Farms => "Paint at least 3x2 or 2x3 by a road. Allow 4x4 for a large farm.",
+            Commerce | Industry => {
                 "Drag a zone beside a road. Local demand determines when it develops."
             }
-            Clinic | School => {
-                "Place beside a road. This public service will build when time runs."
-            }
+            Clinic | School => "Click one clear roadside corner. Red means blocked.",
             Erase => "Drag to clear land. Occupied homes and residents will be removed.",
             Inspect => "Click a building, zone or road to inspect it.",
         }

@@ -212,7 +212,9 @@ fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
         }
     }
 }
-fn build(m: &mut Mesh, p: V, l: Lot, id: Id) {
+#[path = "grounds.rs"]
+mod grounds;
+fn build(m: &mut Mesh, p: V, l: Lot, id: Id, w: f32, d: f32) {
     let k = l.kind;
     if k.road() {
         rect(m, p, 2., 2., color(k));
@@ -242,7 +244,17 @@ fn build(m: &mut Mesh, p: V, l: Lot, id: Id) {
         return;
     }
     if !l.built() {
-        rect(m, p, 1.92, 1.92, color(k));
+        rect(
+            m,
+            p + V::Z * (1. - d),
+            2. * w - 0.08,
+            2. * d - 0.08,
+            if k.special() {
+                [0.61, 0.49, 0.31]
+            } else {
+                color(k)
+            },
+        );
         if l.progress > 0 {
             block(m, p, 1.56, 0.1, 1.28, ROCK);
             for x in [-0.72, 0.72] {
@@ -263,48 +275,28 @@ fn build(m: &mut Mesh, p: V, l: Lot, id: Id) {
         }
         return;
     }
-    rect(m, p, 1.98, 1.98, [0.44, 0.38, 0.185]);
-    match k {
-        Farms => {
-            rect(m, p + V::Y * 0.008, 1.9, 1.9, WOOD);
-            for i in 0..7 {
-                let q = p + V::X * (i as f32 - 3.) * 0.25;
-                block(m, q, 0.145, 0.17, 1.83, [0.41, 0.54, 0.062]);
-                for j in 0..8 {
-                    block(
-                        m,
-                        q + V::new(0., 0.16, j as f32 * 0.22 - 0.77),
-                        0.105,
-                        0.12 + noise(id as u32 + i + j) * 0.13,
-                        0.135,
-                        [0.99, 0.64, 0.11],
-                    )
-                }
-            }
+    grounds::draw(m, p, k, id, w, d)
+}
+fn stall(m: &mut Mesh, p: V) {
+    for s in [-1., 1.] {
+        for z in [-0.43, 0.43] {
+            block(m, p + V::new(s * 0.69, 0., z), 0.065, 0.74, 0.065, WOOD)
         }
-        Commerce => {
-            for s in [-1., 1.] {
-                for z in [-0.43, 0.43] {
-                    block(m, p + V::new(s * 0.69, 0., z), 0.065, 0.74, 0.065, WOOD)
-                }
-            }
-            block(m, p + V::Z * 0.42, 1.48, 0.32, 0.41, WOOD);
-            for i in 0..9 {
-                let q = p + V::X * (i as f32 - 4.) * 0.185;
-                let c = if i % 2 == 0 { BRICK } else { PLASTER };
-                block(m, q + V::Y * 0.75, 0.185, 0.1, 1.22, c);
-                block(m, q + V::new(0., 0.65, 0.6), 0.185, 0.12, 0.07, c);
-                block(
-                    m,
-                    q + V::new(0., 0.33, 0.39),
-                    0.14,
-                    0.14,
-                    0.18,
-                    if i < 5 { BRICK } else { color(Homes) },
-                )
-            }
-        }
-        _ => cottage(m, p, k, id),
+    }
+    block(m, p + V::Z * 0.42, 1.48, 0.32, 0.41, WOOD);
+    for i in 0..9 {
+        let q = p + V::X * (i as f32 - 4.) * 0.185;
+        let c = if i % 2 == 0 { BRICK } else { PLASTER };
+        block(m, q + V::Y * 0.75, 0.185, 0.1, 1.22, c);
+        block(m, q + V::new(0., 0.65, 0.6), 0.185, 0.12, 0.07, c);
+        block(
+            m,
+            q + V::new(0., 0.33, 0.39),
+            0.14,
+            0.14,
+            0.18,
+            if i < 5 { BRICK } else { color(Homes) },
+        )
     }
 }
 pub fn occluders(g: &Meadow) -> Vec<Id> {
@@ -334,15 +326,27 @@ pub fn occluders(g: &Meadow) -> Vec<Id> {
 pub fn buildings(g: &Meadow) -> Mesh {
     let mut m = Mesh::default();
     for (&id, &l) in &g.city.world.lots {
-        let p = point(id);
+        if g.city.root(id) != id {
+            continue;
+        }
+        let plot = g.city.world.plots.get(&id);
+        let (w, d) = plot.map_or((1., 1.), |r| (r.width as f32, r.depth as f32));
+        let mut p = point(id);
+        let front = plot
+            .map(|r| r.front)
+            .or_else(|| g.city.door(id))
+            .map(|i| (point(i) - point(id)) * 0.5);
+        if let Some(r) = plot {
+            let cells = r.cells(id);
+            p = (point(cells[0]) + point(*cells.last().unwrap())) * 0.5 + front.unwrap() * (d - 1.);
+        }
         let start = m.0.len();
         if g.hidden.binary_search(&id).is_ok() {
             rect(&mut m, p, 1.88, 1.88, [0.42, 0.38, 0.25]);
             continue;
         }
-        build(&mut m, p, l, id);
-        if let Some(d) = g.city.door(id).filter(|_| !l.kind.road()) {
-            let front = (point(d) - p) * 0.5;
+        build(&mut m, p, l, id, w, d);
+        if let Some(front) = front.filter(|_| !l.kind.road()) {
             for v in &mut m.0[start..] {
                 let x = v[0] - p.x;
                 let z = v[2] - p.z;
@@ -356,29 +360,41 @@ pub fn buildings(g: &Meadow) -> Mesh {
 pub fn brush(g: &Meadow) -> Mesh {
     let mut m = Mesh::default();
     if let Some(id) = g.selected {
-        outline(&mut m, id, color(Inspect))
+        for i in g.city.property(id) {
+            outline(&mut m, i, color(Inspect))
+        }
     }
     if let Some(b) = g.hover {
         let a = g.stroke.unwrap_or(b);
-        for id in area(a, b, g.tool) {
-            let c = color(g.tool);
-            let occupied = g.city.world.lots.get(&id).is_some_and(|l| {
-                if l.kind.road() {
-                    !g.tool.road()
-                } else {
-                    l.progress > 0
+        if g.tool.special() {
+            if let Some(plot) = g.city.placement(a, g.tool) {
+                for i in plot.cells(a) {
+                    rect(&mut m, point(i) + V::Y * 0.058, 1.95, 1.95, color(g.tool));
+                    outline(&mut m, i, PLASTER)
                 }
-            });
-            if occupied || matches!(g.tool, Erase | Inspect) {
-                outline(
-                    &mut m,
-                    id,
-                    if occupied && g.tool != Inspect {
-                        BRICK
+            } else {
+                outline(&mut m, a, color(Erase))
+            }
+            return m;
+        }
+        for id in area(a, b, g.tool) {
+            if matches!(g.tool, Inspect | Erase) {
+                for i in g.city.property(id) {
+                    outline(&mut m, i, color(g.tool))
+                }
+                continue;
+            }
+            let c = color(g.tool);
+            let occupied = g.city.root(id) != id
+                || g.city.world.lots.get(&id).is_some_and(|l| {
+                    if l.kind.road() {
+                        !g.tool.road()
                     } else {
-                        c
-                    },
-                )
+                        l.progress > 0
+                    }
+                });
+            if occupied {
+                outline(&mut m, id, BRICK)
             } else {
                 rect(&mut m, point(id) + V::Y * 0.046, 1.94, 1.94, c);
                 outline(&mut m, id, [0.93, 0.94, 0.73])

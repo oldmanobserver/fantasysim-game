@@ -118,3 +118,11 @@ Remain in the current phase. Make an empty paused 96 by 96 map the default. Add 
 Game changes include Play.cmd, scripts/Verify.ps1, Alder-Vale.md, this log, content/src/lib.rs, sim/src/{lib,meadow}.rs, runner/src/main.rs, preview/src/{main,gpu}.rs, view.wgsl, ford/{mod,ui,valley}.rs and ford/meadow/{mod,panel,view}.rs. Two optimized Windows programs are in target/alder-vale-win64. Companion items changes include fixtures/observer/v1/terrain.json and docs/observer/CONTENT.md. The new reader defaults omitted service capacities. Older strict readers require their matching fixture.
 
 Formatting, strict lint, 40 tests, Windows GNU release compilation and MSVC target checks passed. A clean overlay with Linux release equivalents passed the bundled verification route and 71 captures. The trial grew 36 homes to 121 people, including 76 dwarves. Native Windows interaction remains unverified. The software renderer exceeded legacy route timing targets. Keep actual Windows play and usability review open.
+
+## Alder Vale properties
+
+Stay in free build. Multi-cell plots have a fixed entrance, one project and one service or family. Private builders prefer deeper sites. Schools and clinics require individual placement. See Alder-Vale.md for site sizes and save migration. FO-LAND2 reads FO-LAND1, retaining occupied single lots and dropping unstarted civic paint. Older readers cannot load new saves.
+
+Changed Play.cmd, scripts/Verify.ps1, Alder-Vale.md, this log, content/src/lib.rs, sim/src/meadow.rs and meadow/parcel.rs, preview/src/gpu.rs and ford/meadow/{mod,panel,view,grounds}.rs, target/properties-win64/{observer-preview,observer-runner}.exe and companion items fixtures/observer/v1/terrain.json and docs/observer/CONTENT.md.
+
+Formatting, strict Clippy, 43 tests, Windows GNU release cross-build and MSVC target checks passed. The clean overlay with Linux equivalents passed PowerShell replay and 74 captures. Parcel checks include erase, undo, reload, counts and access. Windows play remains unverified. Software rendering missed the legacy route timing targets.

@@ -230,7 +230,7 @@ impl Meadow {
     }
     fn commit(&mut self, a: Id, b: Id) {
         if self.tool == Inspect {
-            self.selected = Some(b)
+            self.selected = Some(self.city.root(b))
         } else {
             let n = self.city.edit(a, b, self.tool);
             if n > 0 {
@@ -238,6 +238,9 @@ impl Meadow {
                 self.vegetation = true;
                 self.actors = true;
                 self.message.clear()
+            } else if self.tool.special() {
+                self.message =
+                    "Choose a clear roadside corner with room for the entire building.".into()
             } else {
                 self.message =
                     "No change. Erase existing buildings or roads before replacing them.".into()
@@ -431,14 +434,14 @@ impl Meadow {
             "blueprint" => {
                 for (k, x, z, u, v) in [
                     (Road, 39, 48, 56, 48),
-                    (Stone, 48, 43, 48, 53),
-                    (Homes, 41, 47, 46, 47),
-                    (Homes, 42, 49, 45, 49),
-                    (Commerce, 49, 47, 50, 47),
-                    (Industry, 51, 47, 53, 47),
-                    (Farms, 49, 49, 51, 49),
-                    (Clinic, 47, 46, 47, 46),
-                    (School, 49, 46, 49, 46),
+                    (Stone, 48, 41, 48, 53),
+                    (Homes, 40, 45, 46, 47),
+                    (Homes, 41, 49, 46, 51),
+                    (Commerce, 49, 45, 52, 47),
+                    (Industry, 53, 45, 56, 47),
+                    (Farms, 49, 49, 56, 52),
+                    (Clinic, 47, 42, 47, 42),
+                    (School, 49, 42, 49, 42),
                 ] {
                     self.tool = k;
                     self.commit(at(x, z), at(u, v));
@@ -452,6 +455,21 @@ impl Meadow {
                 self.camera.yaw = 0.34;
                 self.camera.radius = 26.;
                 self.zoom = 26.;
+            }
+            "farmstead" | "yards" | "campus" => {
+                self.act(Button::Tool(Inspect));
+                let (x, z, yaw, r) = match name {
+                    "farmstead" => (50, 50, 2.74, 15.),
+                    "yards" => (43, 46, 0.51, 13.),
+                    _ => (48, 43, 0.36, 16.),
+                };
+                self.camera.target = point(at(x, z));
+                self.camera.yaw = yaw;
+                self.camera.radius = r;
+                self.camera.pitch = 0.84;
+                self.zoom = r;
+                self.hud = true;
+                self.actors = true;
             }
             "scale_view" => {
                 self.camera.pitch = 0.33;

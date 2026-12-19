@@ -196,7 +196,7 @@ impl Default for Valley {
     }
 }
 fn service_capacity() -> [u32; 5] {
-    [18, 12, 16, 30, 24]
+    [36, 12, 16, 30, 24]
 }
 pub fn load(path: &Path) -> Result<Terrain, String> {
     let read = || -> Result<Terrain, Box<dyn std::error::Error>> {

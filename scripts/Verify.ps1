@@ -14,7 +14,7 @@ if ($env:OS -eq 'Windows_NT') {
     }
 }
 $portable = $Prebuilt -or !(Get-Command cargo -CommandType Application -ErrorAction SilentlyContinue)
-$bin = Join-Path $root 'target/alder-vale-win64'
+$bin = Join-Path $root 'target/properties-win64'
 $items = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ItemsRoot)
 $fixture = Join-Path $items 'fixtures/observer/v1/terrain.json'
 $out = Join-Path $root ("target/reviews/" + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
@@ -50,7 +50,7 @@ try {
     $report.items=Get-TreeState $items
     $report.prebuilt = $portable
     if ($portable) {
-        Write-Host 'Bundled Alder Vale release runtime checks only. Source compilation and unit tests skipped.'
+        Write-Host 'Bundled Properties release runtime checks only. Source compilation and unit tests skipped.'
         foreach ($step in 'format','build','lint','tests') {
             $report.checks+=@{name=$step;status='skipped'}
         }
@@ -68,7 +68,7 @@ try {
         Invoke-Check replay @('run','--release','--locked','-p','observer-runner','--',$fixture,$out)
     }
     $report.meadow=Get-Content (Join-Path $out 'vale-check.json') -Raw | ConvertFrom-Json
-    if ($report.meadow.tiles -ne 9216 -or $report.meadow.people -le 24 -or !$report.meadow.undo_redo) {throw 'Meadow growth failed'}
+    if ($report.meadow.tiles -ne 9216 -or $report.meadow.people -le 24 -or !$report.meadow.undo_redo -or !$report.meadow.properties) {throw 'Meadow growth failed'}
     $report.growth=Get-Content (Join-Path $out 'development.json') -Raw | ConvertFrom-Json
     if ($report.growth.homes -ne 8 -or $report.growth.market_meals -ne 24 -or !$report.growth.replayed -or $report.growth.paved -ne 3) {throw 'Automatic development failed'}
     $report.city=Get-Content (Join-Path $out 'city.json') -Raw | ConvertFrom-Json
@@ -95,7 +95,7 @@ try {
         }
         $report.graphics=Get-Content (Join-Path $out 'graphics.json') -Raw | ConvertFrom-Json
         if (!(Test-Path (Join-Path $out 'preview.png')) -or $report.graphics.seed -ne $report.seed -or $report.graphics.synchronized_frame_ms.Count -ne 10) {throw 'Missing capture evidence'}
-        foreach ($name in 'overhead','street','morning','sunset','flow','boundary_before','boundary_after','away','return','detail','paint_0','paint_90','paint_180','paint_270','paint_far','paint_shift','variants','cottages','plots','porch','mounted','dusk','locked','rerolled','reloaded','meadow','gust','garden','distance','calm','calm_later','bridge','approach','farm','alignment','village','mill','span','lane','marked','walkers','night','planning','tunnel','canopy','stride','sails','evening','lamps','grass','unload','restored','districts','expedition','families','arrival','camp','junction','connected','closed','zoning','works','disruption','market_day','household_view','growth','wilds','blueprint','neighborhood','scale_view') {
+        foreach ($name in 'overhead','street','morning','sunset','flow','boundary_before','boundary_after','away','return','detail','paint_0','paint_90','paint_180','paint_270','paint_far','paint_shift','variants','cottages','plots','porch','mounted','dusk','locked','rerolled','reloaded','meadow','gust','garden','distance','calm','calm_later','bridge','approach','farm','alignment','village','mill','span','lane','marked','walkers','night','planning','tunnel','canopy','stride','sails','evening','lamps','grass','unload','restored','districts','expedition','families','arrival','camp','junction','connected','closed','zoning','works','disruption','market_day','household_view','growth','wilds','blueprint','neighborhood','scale_view','farmstead','yards','campus') {
             if (!(Test-Path (Join-Path $out "$name.png"))) {throw "Missing $name capture"}
         }
         $report.density=Get-Content (Join-Path $out 'density.json') -Raw | ConvertFrom-Json

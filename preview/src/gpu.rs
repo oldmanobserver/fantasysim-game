@@ -682,7 +682,15 @@ impl Gpu {
             "growth",
         ];
         let mut vale = crate::ford::meadow::Meadow::new(&self.terrain);
-        let meadow_names = ["wilds", "blueprint", "neighborhood", "scale_view"];
+        let meadow_names = [
+            "wilds",
+            "blueprint",
+            "neighborhood",
+            "scale_view",
+            "farmstead",
+            "yards",
+            "campus",
+        ];
         for name in first_names.into_iter().chain(meadow_names) {
             frames.push((name, self.pose(0), 8., 0.));
         }
