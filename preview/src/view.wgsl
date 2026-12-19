@@ -42,6 +42,7 @@ fn position(local:vec3f,plant:Plant)->vec3f{
    v.world=w.xyz/w.w;
  }
  if tint.x < -2.5 { v.pos=vec4f(p,1.); }
+ if tint.x <= -4. { v.tint=tint; }
  return v;
 }
 fn visibility(p:vec3f)->f32{
@@ -79,6 +80,7 @@ fn visibility(p:vec3f)->f32{
  let sky=mix(mix(horizon,zenith,up),mix(vec3f(0.096,0.077,0.229),vec3f(0.007,0.011,0.045),up)+vec3f(stars),night);
  let sun=max(dot(ray,f.sun.xyz),0.);
  let normal=normalize(cross(dpdy(p),dpdx(p)));
+ if v.tint.x <= -3.9 {return vec4f(-4.-v.tint.x,v.tint.yz,1.);}
  if v.tint.x < -2.5 {return vec4f(mix(vec3f(0.009,0.032,0.036),vec3f(0.65,0.97,0.84),v.tint.y),1.);}
  if v.tint.x < -1.5 {
    return vec4f(sky+vec3f(1.,0.78,0.39)*(1.-night)*(pow(sun,52.)*0.48+smoothstep(0.999,0.9993,sun)),1.);

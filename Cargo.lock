@@ -988,6 +988,12 @@ dependencies = [
 [[package]]
 name = "observer-sim"
 version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "observer-content",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "once_cell"

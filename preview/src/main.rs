@@ -3,6 +3,7 @@ mod actors;
 mod cottage;
 mod density;
 mod foliage;
+mod ford;
 mod gpu;
 mod hud;
 mod paint;
@@ -35,6 +36,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return pollster::block_on(gpu::Gpu::new(&instance, None, terrain))?
             .capture(dir.as_ref(), seed);
     }
+    let mut game = ford::Game::new(&terrain);
     let mut studio = cottage::Studio::new(observer_content::cottage::Row::new(
         &terrain.cottage,
         &terrain.materials,
@@ -76,6 +78,69 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let Event::WindowEvent { event, .. } = event else {
             return;
         };
+        if let WindowEvent::KeyboardInput { event: ref key, .. } = event {
+            if key.physical_key == PhysicalKey::Code(KeyCode::F2)
+                && key.state.is_pressed()
+                && !key.repeat
+            {
+                game.active = !game.active;
+                keys.clear();
+                orbit = false;
+                pan = false;
+                tour = None;
+                density = 0;
+                studio.active = false;
+                studio.refresh(&mut gpu);
+                gpu.plan = false;
+                gpu.stats(cfg.width, cfg.height, None);
+                if game.active {
+                    game.refresh()
+                } else {
+                    cam = gpu.pose(0);
+                    actual = cam
+                }
+                last_frame = std::time::Instant::now();
+                window.request_redraw();
+                return;
+            }
+        }
+        if game.active {
+            game.event(&event);
+            match event {
+                WindowEvent::RedrawRequested => {
+                    let s = window.inner_size();
+                    if s.width == 0 || s.height == 0 {
+                        return;
+                    }
+                    let now = std::time::Instant::now();
+                    game.tick((now - last_frame).as_secs_f32().min(0.5));
+                    last_frame = now;
+                    game.render(&mut gpu, s.width, s.height);
+                    window.set_title("Fantasy Observer   |   East Ford   |   F2 Village preview");
+                    window.request_redraw();
+                    match surface.get_current_texture() {
+                        Ok(frame) => {
+                            gpu.draw(
+                                &frame.texture,
+                                &depth,
+                                &game.camera,
+                                game.hour(),
+                                game.town.tick as f32,
+                            );
+                            frame.present();
+                        }
+                        Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
+                            surface.configure(&gpu.device, &cfg)
+                        }
+                        Err(wgpu::SurfaceError::OutOfMemory) => el.exit(),
+                        _ => {}
+                    }
+                    return;
+                }
+                WindowEvent::Resized(_) | WindowEvent::CloseRequested => {}
+                _ => return,
+            }
+        }
         match event {
             WindowEvent::KeyboardInput { event, .. } if !event.state.is_pressed() => {
                 keys.remove(&event.physical_key);

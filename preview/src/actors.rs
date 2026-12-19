@@ -70,7 +70,7 @@ fn knee(a: V, b: V, len: f32, sign: f32) -> V {
             * sign
             * (len * len - d.length_squared() * 0.25).max(0.).sqrt()
 }
-fn walker(m: &mut Mesh, phase: f32, short: bool, seed: u32) {
+pub(crate) fn walker(m: &mut Mesh, phase: f32, short: bool, seed: u32) {
     let coat = if short {
         [[0.67, 0.072, 0.019], [0.45, 0.12, 0.025]]
     } else {

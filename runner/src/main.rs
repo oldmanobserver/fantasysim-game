@@ -23,6 +23,11 @@ fn validate(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let dir = out.join("storage-trial");
     std::fs::create_dir(&dir)?;
+    let founding = observer_sim::founding::verify(t.seed, &t.founding, &dir)?;
+    std::fs::write(
+        out.join("founding.json"),
+        serde_json::to_vec_pretty(&founding)?,
+    )?;
     let storage = storage::probe(&dir, t.seed, t.validation.history_mib)?;
     std::fs::write(
         out.join("storage.json"),

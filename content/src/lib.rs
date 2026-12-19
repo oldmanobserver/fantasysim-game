@@ -23,6 +23,40 @@ pub struct Terrain {
     pub village: Village,
     #[serde(default)]
     pub validation: Validation,
+    #[serde(default)]
+    pub founding: Founding,
+}
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Founding {
+    pub version: u32,
+    pub food: u32,
+    pub crowns: u32,
+    pub hold: u32,
+    pub shelters: u32,
+    pub families: [String; 8],
+}
+impl Default for Founding {
+    fn default() -> Self {
+        Self {
+            version: 1,
+            food: 720,
+            crowns: 1000,
+            hold: 600,
+            shelters: 12,
+            families: [
+                "Alder",
+                "Reed",
+                "Barley",
+                "Vale",
+                "Moss",
+                "Stonehand",
+                "Ironhill",
+                "Deepwell",
+            ]
+            .map(str::to_owned),
+        }
+    }
 }
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -187,6 +221,23 @@ pub fn load(path: &Path) -> Result<Terrain, String> {
         }
         t.cottage.validate()?;
         t.vegetation.validate()?;
+        let f = &t.founding;
+        if f.version != 1
+            || !(24..=24000).contains(&f.food)
+            || f.hold > f.crowns
+            || f.crowns > 99999
+            || !(8..=20).contains(&f.shelters)
+            || f.families.iter().any(|v| {
+                v.is_empty() || v.len() > 12 || !v.bytes().all(|b| b.is_ascii_alphabetic())
+            })
+            || f.families
+                .iter()
+                .collect::<std::collections::BTreeSet<_>>()
+                .len()
+                != 8
+        {
+            return Err("invalid founding party, food, treasury or shelter count".into());
+        }
         let b = &t.validation;
         if b.version != 1
             || b.households[0] == 0

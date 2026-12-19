@@ -271,6 +271,14 @@ impl Gpu {
         })
     }
 
+    pub fn board(&mut self, m: &scene::Mesh) {
+        self.density = 1;
+        self.gallery = 0;
+        self.studio = Some(upload(&self.device, &m.0));
+    }
+    pub fn overlay(&mut self, vertices: &[[f32; 6]]) {
+        self.hud = Some(upload(&self.device, vertices));
+    }
     pub fn stats(&mut self, width: u32, height: u32, fps: Option<f32>) {
         self.hud = fps.map(|v| upload(&self.device, &crate::hud::panel(width, height, v)));
     }
@@ -603,7 +611,21 @@ impl Gpu {
             ("calm", crate::cottage::camera(5, 6), 14., 0.),
             ("calm_later", crate::cottage::camera(5, 6), 14., 1.3),
         ]);
-        for (name, pose, hour, time) in frames {
+        let mut first = crate::ford::Game::new(&self.terrain);
+        let first_names = [
+            "expedition",
+            "families",
+            "arrival",
+            "camp",
+            "junction",
+            "connected",
+            "closed",
+        ];
+        for name in first_names {
+            frames.push((name, self.pose(0), 8., 0.));
+        }
+        frames.rotate_right(first_names.len());
+        for (name, mut pose, hour, time) in frames {
             let full = matches!(
                 name,
                 "lane" | "night" | "walkers" | "stride" | "mill" | "sails"
@@ -613,6 +635,20 @@ impl Gpu {
                 self.district_scene(4)
             } else if name == "preview" {
                 self.set_row(None, None)
+            }
+            if name == "village" {
+                self.set_row(None, None);
+                self.hud = None;
+            }
+            if first_names.contains(&name) {
+                first.capture(name);
+                first.render(self, w, h);
+                pose = first.camera;
+                if name == "connected" && !first.town.connected()
+                    || name == "closed" && first.town.connected()
+                {
+                    return Err("map access regression".into());
+                }
             }
             self.plan = name == "planning";
             if name == "unload" {
@@ -946,6 +982,7 @@ impl Gpu {
                 &serde_json::json!({"plots":plots,"actor_ids":["field_hand","smith","sheep"],"wardrobe_seed":self.terrain.village.wardrobe_seed,"marked_plot":self.terrain.village.marker_plot}),
             )?,
         )?;
+        self.hud = None;
         crate::survey::measure(self, out)?;
         crate::density::measure(self, out)?;
         Ok(())

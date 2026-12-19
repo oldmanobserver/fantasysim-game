@@ -80,3 +80,13 @@ Cloud build, formatting, Clippy, 24 tests, replay, storage recovery and 54 Linux
 Decision pending Windows timing and visual review. Compare the two return modes on the same adapter before attributing any complete-frame improvement to caching. If 1080p still misses, investigate remaining per-cell generation and graphics costs before advancing to A01.
 
 Clean Living Village overlay retest passed the headless and full bundled routes with Linux equivalents. In the second software-rendered run median return preparation went from 6.91 to 2.02 ms. Median synchronized frames went from 73.61 to 79.51 ms.
+
+## First Playable | 18 December 2026
+
+Engine Validation on Windows passed all four sampled route targets with 1080p cold and warm p95 times of 8.57 and 4.82 ms. Cold worst frame was 37.91 ms. Proceed to the playable trial on that hardware, with visual review and wider hardware checks still open.
+
+A01 adds a fixed clock, stable roster IDs, ordered actions and checkpoint replay. A02 starts an East Ford charter with an optional arrival and a family list. A03 implements two surfaces, junctions, closure, wall and gate access, and a scout route. See First-Playable.md for the review sequence and prototype limits.
+
+Game files include Cargo.lock, Play.cmd, scripts/Verify.ps1, content/src/lib.rs, sim/Cargo.toml, sim/src/{lib,founding}.rs, runner/src/main.rs, preview/src/{actors,gpu,main}.rs, preview/src/view.wgsl, preview/src/ford/{mod,ui,valley}.rs, the glyph data, rebuild script, font license, review guide and this log. Two Windows x64 programs are under target/first-playable-win64. Items changes are fixtures/observer/v1/terrain.json and docs/observer/CONTENT.md. Install both halves together. The reader defaults the new charter for earlier fixtures.
+
+Verification passed formatting, compilation, lint, 28 tests, 61 Linux Vulkan captures and clean overlay runtime checks using Linux equivalents. Pending orders replayed once. The closed link stopped travel and reopening allowed one scout completion. Arrival and skip outcomes matched. The Windows GNU builds and MSVC target checks passed. This release has not been run interactively on Windows. Cloud software rendering remains outside the hardware frame budgets.

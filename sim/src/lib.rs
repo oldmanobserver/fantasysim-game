@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+pub mod founding;
 pub mod households;
 pub mod site;
 use std::collections::BTreeSet;
