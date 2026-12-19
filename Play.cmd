@@ -6,11 +6,11 @@ if exist "%USERPROFILE%\.cargo\bin\cargo.exe" set "PATH=%PATH%;%USERPROFILE%\.ca
 if /I "%~1"=="-Prebuilt" goto bundled
 where.exe cargo.exe >nul 2>&1
 if errorlevel 1 goto bundled
-cargo.exe run --locked -p observer-preview
+cargo.exe run --release --locked -p observer-preview
 goto finish
 :bundled
-echo Using bundled City Construction Windows build. Local source edits are not compiled.
-"target\city-construction-win64\observer-preview.exe" "..\fantasysim-items\fixtures\observer\v1\terrain.json"
+echo Using bundled City Growth release Windows build. Local source edits are not compiled.
+"target\city-growth-win64\observer-preview.exe" "..\fantasysim-items\fixtures\observer\v1\terrain.json"
 :finish
 set "result=%errorlevel%"
 popd

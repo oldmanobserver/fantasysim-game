@@ -38,6 +38,7 @@ enum Action {
     Back,
     Reset,
     Plan(Kind),
+    Erase,
     Inspect,
     Issue(Order),
     Track(u8),
@@ -51,6 +52,16 @@ pub struct Game {
     pub town: Town,
     scene: Mesh,
     people: Mesh,
+    stroke: Option<u8>,
+    zoom: Option<f32>,
+    labels_dirty: bool,
+    base_dirty: bool,
+    hidden: u128,
+    world_dirty: bool,
+    actor_dirty: bool,
+    routes: [Option<(V, V)>; 24],
+    old_cart: Option<u8>,
+    preview: Option<Town>,
     page: Page,
     return_to: Page,
     tool: Action,
@@ -71,7 +82,6 @@ pub struct Game {
     dirty: bool,
     redraw: bool,
     buttons: Vec<([f32; 4], Action)>,
-    last_scout: Option<u8>,
 }
 fn home() -> Camera {
     Camera {
@@ -96,6 +106,16 @@ impl Game {
             town: Town::new(t.seed, &t.founding),
             scene: valley::landscape(),
             people: Mesh::default(),
+            stroke: None,
+            zoom: None,
+            labels_dirty: true,
+            base_dirty: true,
+            hidden: 0,
+            world_dirty: true,
+            actor_dirty: true,
+            routes: [None; 24],
+            old_cart: None,
+            preview: None,
             page: Page::Review,
             return_to: Page::Review,
             tool: Action::Dirt,
@@ -116,7 +136,6 @@ impl Game {
             dirty: true,
             redraw: true,
             buttons: vec![],
-            last_scout: None,
         };
         game.camera.target = V::new(-20., 0.77, 0.);
         game.camera.yaw = -0.53;
@@ -173,22 +192,34 @@ impl Game {
     fn submit(&mut self, o: Order) {
         self.notice = match self.town.queue(o) {
             Ok(()) => {
+                self.preview = Some(self.town.projected());
+                self.dirty = true;
+                self.world_dirty = true;
                 if self.paused {
                     "Order queued. Press Space to resume.".into()
                 } else {
-                    format!("{} queued for next tick", o.label())
+                    format!("{}   /   Plan accepted", o.label())
                 }
             }
             Err(e) => e,
         };
         self.redraw = true;
     }
+    fn paint(&mut self, a: u8, b: u8) {
+        let k = match self.tool {
+            Action::Plan(k) => Some(k),
+            Action::Erase => None,
+            _ => return,
+        };
+        self.lot = None;
+        self.submit(Order::Paint(a, b, k));
+    }
     fn build(&mut self, id: u8) {
-        if let Action::Plan(k) = self.tool {
-            self.lot = Some(id);
-            self.submit(Order::Zone(id, k))
+        if matches!(self.tool, Action::Plan(_) | Action::Erase) {
+            self.paint(id, id)
         } else if self.tool == Action::Inspect {
             self.family = None;
+            self.people.0.clear();
             self.lot = Some(id);
             self.notice.clear()
         } else if self.tool == Action::Close {
@@ -212,9 +243,14 @@ impl Game {
     }
     fn arrive(&mut self) {
         self.page = Page::Map;
+        self.world_dirty = true;
+        self.actor_dirty = true;
+        self.routes = [None; 24];
+        self.old_cart = None;
+        valley::trips(self);
         self.hover = None;
         self.progress = 1.;
-        self.last_scout = self.town.scout;
+
         self.camera = home();
         self.dirty = true;
         self.redraw = true;
@@ -225,6 +261,11 @@ impl Game {
         use Action::*;
         self.redraw = true;
         self.dirty = true;
+        self.stroke = None;
+        self.zoom = None;
+        if self.family.is_some() || matches!(a, Track(_)) {
+            self.people.0.clear();
+        }
         match a {
             Start => {
                 self.page = Page::Arrival;
@@ -264,7 +305,11 @@ impl Game {
             }
             View(street) => {
                 if let Some(i) = self.family {
-                    let p = valley::resident_point(&self.town, (i * 3 + self.member) as usize);
+                    let n = (i * 3 + self.member) as usize;
+                    let p = self.routes[n].map_or_else(
+                        || valley::resident_point(&self.town, n),
+                        |(a, b)| a.lerp(b, self.clock),
+                    );
                     self.camera = Camera {
                         target: p + V::Y * 0.7,
                         radius: if street { 6.8 } else { 15. },
@@ -277,7 +322,7 @@ impl Game {
                     self.notice.clear();
                 }
             }
-            Dirt | Stone | Close | Plan(_) | Inspect => {
+            Dirt | Stone | Close | Plan(_) | Erase | Inspect => {
                 self.family = None;
                 self.lot = None;
                 if self.camera.pitch < 0.3 {
@@ -321,6 +366,16 @@ impl Game {
                 Ok(t) if t.city.families.len() != 8 => self.notice = "Synthetic trial save".into(),
                 Ok(t) => {
                     self.town = t;
+                    self.preview = (!self.town.pending.is_empty()).then(|| self.town.projected());
+                    if self
+                        .town
+                        .city
+                        .sites
+                        .iter()
+                        .any(|(id, s)| s.phase < 2 && !self.town.city.due.contains_key(id))
+                    {
+                        self.submit(Order::Automate)
+                    }
                     self.act(Reset);
                     self.arrive();
                     self.paused = true;
@@ -338,6 +393,7 @@ impl Game {
         match event {
             WindowEvent::Focused(false) => {
                 self.drag = false;
+                self.stroke = None;
                 if self.page == Page::Map {
                     self.paused = true;
                     self.redraw = true
@@ -352,17 +408,17 @@ impl Game {
                 if self.page == Page::Map {
                     if self.drag {
                         self.camera.target.x = (self.camera.target.x
-                            + (old.0 - self.cursor.0) * 0.038)
+                            + (old.0 - self.cursor.0) * self.camera.radius * 0.00112)
                             .clamp(-16., 16.);
                         self.camera.target.z = (self.camera.target.z
-                            + (old.1 - self.cursor.1) * 0.044)
+                            + (old.1 - self.cursor.1) * self.camera.radius * 0.00132)
                             .clamp(-10., 10.);
-                        self.redraw = true;
+                        self.labels_dirty = true;
                     }
                     let h = self.hit();
                     if h != self.hover {
                         self.dirty = true;
-                        self.redraw = true;
+                        self.redraw |= self.anchor.is_some();
                         self.hover = h
                     }
                 }
@@ -372,22 +428,37 @@ impl Game {
                     MouseScrollDelta::LineDelta(_, y) => *y,
                     MouseScrollDelta::PixelDelta(p) => p.y as f32 / 100.,
                 };
-                self.camera.radius = (self.camera.radius - n * 2.).clamp(19., 52.);
+                self.zoom = Some((self.zoom.unwrap_or(self.camera.radius) - n * 2.).clamp(5., 52.));
                 self.hover = self.hit();
                 self.dirty = true;
-                self.redraw = true;
+                self.labels_dirty = true;
             }
             WindowEvent::MouseInput {
                 button: MouseButton::Right,
                 state,
                 ..
             } => {
+                self.stroke = None;
                 self.drag = state.is_pressed();
                 if self.drag {
                     self.anchor = None;
                     self.notice.clear();
                     self.dirty = true;
                     self.redraw = true;
+                }
+            }
+            WindowEvent::MouseInput {
+                button: MouseButton::Left,
+                state,
+                ..
+            } if !state.is_pressed() => {
+                if let Some(a) = self.stroke.take() {
+                    self.dirty = true;
+                    if let Some(b) = self.hit() {
+                        if !self.over_button() {
+                            self.paint(a, b)
+                        }
+                    }
                 }
             }
             WindowEvent::MouseInput {
@@ -405,7 +476,13 @@ impl Game {
                     self.act(*action)
                 } else if self.page == Page::Map {
                     if let Some(id) = self.hit() {
-                        self.build(id)
+                        if matches!(self.tool, Plan(_) | Erase) {
+                            self.stroke = Some(id);
+                            self.hover = Some(id);
+                            self.dirty = true;
+                        } else {
+                            self.build(id)
+                        }
                     } else {
                         self.notice = "Choose a marked tile inside the meadow".into();
                         self.redraw = true
@@ -428,6 +505,7 @@ impl Game {
                         (Page::Map, Digit5) => Plan(Kind::Farm),
                         (Page::Map, Digit6) => Plan(Kind::Market),
                         (Page::Map, Digit7) => Plan(Kind::Pave),
+                        (Page::Map, KeyE) => Erase,
                         (Page::Map, KeyI) => Inspect,
                         (Page::Map, Digit3) => Close,
                         (Page::Map, KeyG) => Gate,
@@ -445,7 +523,23 @@ impl Game {
             _ => {}
         }
     }
+    fn over_button(&self) -> bool {
+        let (x, y) = self.cursor;
+        self.buttons
+            .iter()
+            .any(|([a, b, w, h], _)| x >= *a && x < a + w && y >= *b && y < b + h)
+    }
     pub fn tick(&mut self, dt: f32) {
+        if let Some(goal) = self.zoom {
+            self.camera.radius += (goal - self.camera.radius) * (1. - (-18. * dt).exp());
+            if (goal - self.camera.radius).abs() < 0.02 {
+                self.camera.radius = goal;
+                self.zoom = None
+            }
+            self.hover = self.hit();
+            self.dirty = true;
+            self.labels_dirty = true;
+        }
         if self.page == Page::Arrival {
             self.progress += dt / 6.;
             self.camera.target.x = -15. * (1. - self.progress.powi(3));
@@ -463,29 +557,42 @@ impl Game {
                     self.notice.clear()
                 }
                 let changed = !self.town.pending.is_empty();
-                let cart = self.town.city.shipment.is_some();
-                self.town.step();
-                if let Some(i) = self.family {
-                    self.camera.target =
-                        valley::resident_point(&self.town, (i * 3 + self.member) as usize)
-                            + V::Y * 0.7;
-                }
-                if changed || self.town.city.shipment.is_some() || cart {
-                    self.dirty = true;
-                    self.people.0.clear();
-                }
 
-                self.redraw = true;
-                if self.town.scout != self.last_scout {
-                    self.last_scout = self.town.scout;
-                    self.people.0.clear();
-                    self.dirty = true
+                self.old_cart = self.town.city.shipment.as_ref().map(|d| d.tile);
+                let prior = self.routes.map(|v| v.is_some());
+                let before = self.town.city.sites.len();
+                let building = !self.town.city.due.is_empty();
+                self.town.step();
+                self.preview = None;
+                valley::trips(self);
+                if changed || building || before != self.town.city.sites.len() {
+                    self.dirty = true;
+                    self.world_dirty = true;
                 }
+                if changed
+                    || building
+                    || before != self.town.city.sites.len()
+                    || prior != self.routes.map(|v| v.is_some())
+                {
+                    self.people.0.clear();
+                }
+                self.redraw = true;
+                self.actor_dirty = true;
+            }
+            if let Some(i) = self.family {
+                let n = (i * 3 + self.member) as usize;
+                self.camera.target = self.routes[n].map_or_else(
+                    || valley::resident_point(&self.town, n),
+                    |(a, b)| a.lerp(b, self.clock),
+                ) + V::Y * 0.7;
             }
         }
     }
+    pub fn time(&self) -> f32 {
+        self.town.tick as f32 + self.clock
+    }
     pub fn hour(&self) -> f32 {
-        let h = (8. + (self.town.tick % DAY) as f32 / 5.) % 24.;
+        let h = (8. + ((self.town.tick % DAY) as f32 + self.clock) / 5.) % 24.;
         if h < 5. {
             22.
         } else {
@@ -498,20 +605,57 @@ impl Game {
             self.height = h;
             self.redraw = true;
         }
-        if self.dirty {
-            let mut m = Mesh(self.scene.0.clone());
+        if self.base_dirty {
+            g.board(&self.scene);
+            self.base_dirty = false;
+        }
+        let plan = self.preview.as_ref().unwrap_or(&self.town);
+        let hidden = valley::cutaway(plan, self.camera);
+        if hidden != self.hidden {
+            self.world_dirty = true;
+            self.hidden = hidden;
+        }
+        if self.world_dirty {
+            let mut m = Mesh::default();
             if self.progress >= 1. {
-                valley::roads(&mut m, &self.town, &self.path(), self.hover);
+                valley::roads(&mut m, plan, hidden)
             }
-            if self.progress > 0. {
-                if self.people.0.is_empty() || self.progress < 1. {
-                    self.people.0.clear();
-                    valley::people(&mut self.people, &self.town, self.progress)
-                }
-                m.0.extend_from_slice(&self.people.0);
+            g.layer(0, &m);
+            self.world_dirty = false;
+        }
+        if self.dirty {
+            let mut m = Mesh::default();
+            if self.progress >= 1. {
+                valley::highlight(&mut m, self, plan)
             }
-            g.board(&m);
-            self.dirty = false
+            g.layer(1, &m);
+            self.dirty = false;
+        }
+        if self.progress > 0. && (self.people.0.is_empty() || self.progress < 1.) {
+            self.people.0.clear();
+            valley::people(
+                &mut self.people,
+                &self.town,
+                self.progress,
+                &self.routes.map(|v| v.is_some()),
+                self.family,
+            );
+            g.layer(2, &self.people);
+        }
+        if self.actor_dirty
+            || self.page == Page::Map
+                && !self.paused
+                && (self.routes.iter().flatten().any(|(a, b)| a != b)
+                    || self.town.city.shipment.is_some())
+        {
+            let mut m = Mesh::default();
+            valley::moving(&mut m, self);
+            g.layer(3, &m);
+            self.actor_dirty = false;
+        }
+        if self.redraw || self.labels_dirty {
+            g.layer(4, &ui::landmarks(self));
+            self.labels_dirty = false;
         }
         if self.redraw {
             g.overlay(&ui::draw(self));
@@ -519,6 +663,10 @@ impl Game {
         }
     }
     pub fn refresh(&mut self) {
+        self.base_dirty = true;
+        self.world_dirty = true;
+        self.actor_dirty = true;
+        self.people.0.clear();
         self.dirty = true;
         self.redraw = true
     }
@@ -552,29 +700,38 @@ impl Game {
                 self.build(JUNCTION);
                 self.tick(1.)
             }
-            "works" => {
+            "zoning" => {
                 self.build(JUNCTION);
                 self.tick(1.);
-                for (id, k) in [(42, Kind::Home), (44, Kind::Farm), (47, Kind::Market)] {
+                for (a, b, k) in [
+                    (40, 43, Kind::Home),
+                    (44, 44, Kind::Farm),
+                    (47, 48, Kind::Market),
+                    (67, 70, Kind::Home),
+                ] {
                     self.act(Action::Plan(k));
-                    self.build(id);
-                    self.tick(1.);
-                    self.act(Action::Issue(Order::Approve(id)));
-                    self.tick(1.);
-                    if k != Kind::Market {
-                        self.act(Action::Issue(Order::Approve(id)));
-                        self.tick(1.);
-                    }
+                    self.paint(a, b)
                 }
-                self.camera.radius = 22.;
+                self.camera.radius = 26.;
+            }
+            "works" => {
+                self.tick(4.);
+                self.act(Action::Inspect);
+                self.build(47);
                 self.camera.target = valley::point(45);
             }
             "disruption" => {
-                self.submit(Order::Approve(47));
-                self.tick(3.);
+                self.tick(5.);
                 self.submit(Order::Close(62));
                 self.tick(1.);
                 self.camera = home();
+            }
+            "growth" => {
+                self.act(Action::Reset);
+                self.tick(9.);
+                self.camera.target = V::new(-2., 0.7, 0.);
+                self.camera.pitch = 0.7;
+                self.camera.radius = 21.;
             }
             "market_day" => {
                 self.submit(Order::Close(62));
@@ -592,7 +749,83 @@ impl Game {
             }
             _ => {}
         }
-        self.refresh()
+        self.redraw = true;
+        self.dirty = true;
+    }
+}
+impl Game {
+    pub fn benchmark(
+        &mut self,
+        g: &mut Gpu,
+        color: &wgpu::Texture,
+        depth: &wgpu::Texture,
+    ) -> Result<serde_json::Value, String> {
+        use std::time::Instant;
+        self.act(Action::Skip);
+        self.build(CAMP);
+        self.build(STORE);
+        self.tick(1.);
+        self.act(Action::Plan(Kind::Home));
+        self.render(g, color.width(), color.height());
+        g.draw(color, depth, &self.camera, self.hour(), self.time());
+        g.device.poll(wgpu::Maintain::Wait);
+        let mut results = serde_json::Map::new();
+        for mode in ["brush", "paint", "zoom", "growth"] {
+            let mut cpu = vec![];
+            let mut frames = vec![];
+            for i in 0..12u8 {
+                let start = Instant::now();
+                match mode {
+                    "brush" => {
+                        self.stroke = Some(40);
+                        self.cursor = self.project(40 + i % 9);
+                        self.hover = self.hit();
+                        self.dirty = true;
+                        if self.hover != Some(40 + i % 9) {
+                            return Err("Brush projection failed".into());
+                        }
+                    }
+                    "paint" => {
+                        self.stroke = None;
+                        self.act(Action::Plan(if i == 8 {
+                            Kind::Farm
+                        } else if i >= 9 {
+                            Kind::Market
+                        } else {
+                            Kind::Home
+                        }));
+                        let id = if i < 8 { 40 + i } else { 67 + i - 8 };
+                        self.paint(id, id);
+                        if !self
+                            .preview
+                            .as_ref()
+                            .is_some_and(|p| p.city.zones.contains_key(&id))
+                        {
+                            return Err("Missing immediate paint feedback".into());
+                        }
+                    }
+                    "zoom" => {
+                        self.zoom = Some(21.);
+                        self.tick(1. / 60.);
+                    }
+                    _ => {
+                        self.tick(1.);
+                        self.tick(1. / 60.);
+                    }
+                }
+                self.render(g, color.width(), color.height());
+                cpu.push(start.elapsed().as_secs_f64() * 1000.);
+                g.draw(color, depth, &self.camera, self.hour(), self.time());
+                g.device.poll(wgpu::Maintain::Wait);
+                frames.push(start.elapsed().as_secs_f64() * 1000.);
+            }
+            cpu.sort_by(f64::total_cmp);
+            frames.sort_by(f64::total_cmp);
+            results.insert(mode.into(),serde_json::json!({"samples":cpu.len(),"input_to_upload_median_ms":cpu[6],"input_to_upload_max_ms":cpu[11],"synchronized_median_ms":frames[6],"synchronized_max_ms":frames[11]}));
+        }
+        Ok(
+            serde_json::json!({"viewport":[color.width(),color.height()],"preview_before_tick":true,"samples":48,"stages":results}),
+        )
     }
 }
 #[cfg(test)]
@@ -627,6 +860,51 @@ mod tests {
         assert!(!g.town.connected())
     }
 
+    #[test]
+    fn paused_preview_and_saved_work() {
+        let mut g = start();
+        g.arrive();
+        g.act(Action::Pause);
+        g.build(CAMP);
+        g.build(STORE);
+        g.act(Action::Plan(Kind::Home));
+        g.paint(43, 40);
+        g.tick(10.);
+        let p = g.preview.as_ref().unwrap();
+        assert_eq!(p.city.zones.len(), 4);
+        assert!(p.open(STORE));
+        assert!(g.town.roads.is_empty());
+        let mut loaded =
+            Town::restore(&g.town.encode().unwrap(), g.town.seed, &g.town.charter).unwrap();
+        loaded.advance(20);
+        g.act(Action::Pause);
+        g.tick(20.);
+        assert_eq!(loaded, g.town);
+        assert_eq!(loaded.city.sites.len(), 4);
+        assert!(loaded.city.due.is_empty());
+    }
+    #[test]
+    fn street_visibility() {
+        let mut g = start();
+        for name in [
+            "camp",
+            "junction",
+            "connected",
+            "closed",
+            "zoning",
+            "works",
+            "disruption",
+            "market_day",
+            "household_view",
+        ] {
+            g.capture(name)
+        }
+        let mask = valley::cutaway(&g.town, g.camera);
+        assert_ne!(mask & (1 << 68), 0);
+        assert_eq!(mask & (1 << 42), 0);
+        g.act(Action::Reset);
+        assert_eq!(valley::cutaway(&g.town, g.camera), 0);
+    }
     #[test]
     fn camera_and_frame_schedule_independence() {
         fn replay(rate: u32, offset: f32) -> Town {

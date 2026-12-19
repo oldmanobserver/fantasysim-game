@@ -15,7 +15,39 @@ fn upload(device: &Device, data: &[[f32; 6]]) -> Batch {
 }
 
 use wgpu::{util::DeviceExt, *};
+fn stream_vertices(
+    device: &Device,
+    queue: &Queue,
+    slot: &mut Option<Batch>,
+    vertices: &[[f32; 6]],
+) {
+    let bytes = bytemuck::cast_slice(vertices);
+    if bytes.is_empty() {
+        if let Some((_, n)) = slot {
+            *n = 0
+        }
+        return;
+    }
+    if slot
+        .as_ref()
+        .is_none_or(|(b, _)| b.size() < bytes.len() as u64)
+    {
+        *slot = Some((
+            device.create_buffer(&BufferDescriptor {
+                label: Some("East Ford dynamic"),
+                size: bytes.len().next_power_of_two() as u64,
+                usage: BufferUsages::VERTEX | BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            }),
+            0,
+        ));
+    }
+    let (b, n) = slot.as_mut().unwrap();
+    queue.write_buffer(b, 0, bytes);
+    *n = vertices.len() as u32;
+}
 pub struct Gpu {
+    layers: [Option<Batch>; 5],
     pub plants: crate::foliage::Foliage,
     pub plan: bool,
     pub prepare_ms: f64,
@@ -222,6 +254,7 @@ impl Gpu {
             actors_at: None,
             reduced: false,
             wind_time: None,
+            layers: Default::default(),
             hud: None,
             studio: None,
             gallery: 0,
@@ -276,8 +309,11 @@ impl Gpu {
         self.gallery = 0;
         self.studio = Some(upload(&self.device, &m.0));
     }
+    pub fn layer(&mut self, index: usize, m: &scene::Mesh) {
+        stream_vertices(&self.device, &self.queue, &mut self.layers[index], &m.0)
+    }
     pub fn overlay(&mut self, vertices: &[[f32; 6]]) {
-        self.hud = Some(upload(&self.device, vertices));
+        stream_vertices(&self.device, &self.queue, &mut self.hud, vertices);
     }
     pub fn stats(&mut self, width: u32, height: u32, fps: Option<f32>) {
         self.hud = fps.map(|v| upload(&self.device, &crate::hud::panel(width, height, v)));
@@ -287,6 +323,7 @@ impl Gpu {
         if let Some(r) = row {
             self.plants.workshop(r, self.terrain.vegetation.seed);
         }
+        self.layers = Default::default();
         self.studio = row.map(|r| upload(&self.device, &crate::cottage::build(r, mark).0));
         self.gallery = 0;
     }
@@ -339,6 +376,7 @@ impl Gpu {
         self.gallery = 0;
         self.density = n;
         let mesh = crate::density::layout(&self.terrain, n);
+        self.layers = Default::default();
         self.studio = Some(upload(&self.device, &mesh.0));
     }
     pub fn district_config(&self) -> (u32, [usize; 4]) {
@@ -371,7 +409,7 @@ impl Gpu {
             studio,
         );
         if let Some((_, count)) = &self.studio {
-            self.count = *count;
+            self.count = *count + self.layers.iter().flatten().map(|(_, n)| n).sum::<u32>();
         } else {
             self.stream(scene::cell(eye));
         }
@@ -450,6 +488,7 @@ impl Gpu {
                 .values()
                 .filter(|_| !studio)
                 .chain(self.studio.iter())
+                .chain(self.layers[..4].iter().flatten())
                 .chain(moving.iter())
             {
                 pass.set_vertex_buffer(0, buf.slice(..));
@@ -494,6 +533,7 @@ impl Gpu {
                 .values()
                 .filter(|_| !studio)
                 .chain(self.studio.iter())
+                .chain(self.layers.iter().flatten())
                 .chain(moving.iter())
                 .filter(|_| self.gallery == 0)
                 .chain(std::iter::once(&self.sky))
@@ -611,6 +651,14 @@ impl Gpu {
             ("calm", crate::cottage::camera(5, 6), 14., 0.),
             ("calm_later", crate::cottage::camera(5, 6), 14., 1.3),
         ]);
+        let mut trial = crate::ford::Game::new(&self.terrain);
+        let interaction = trial.benchmark(self, &targets[1].2, &targets[1].3)?;
+        fs::write(
+            out.join("interaction.json"),
+            serde_json::to_vec_pretty(&interaction)?,
+        )?;
+        self.set_row(None, None);
+        self.hud = None;
         let mut first = crate::ford::Game::new(&self.terrain);
         let first_names = [
             "expedition",
@@ -620,10 +668,12 @@ impl Gpu {
             "junction",
             "connected",
             "closed",
+            "zoning",
             "works",
             "disruption",
             "market_day",
             "household_view",
+            "growth",
         ];
         for name in first_names {
             frames.push((name, self.pose(0), 8., 0.));
@@ -658,6 +708,7 @@ impl Gpu {
                             .as_ref()
                             .is_some_and(|d| d.blocked && d.loaded)
                     || name == "market_day" && first.town.city.loads != 1
+                    || name == "growth" && first.town.city.families.iter().any(|h| h.home.is_none())
                 {
                     return Err("map access regression".into());
                 }

@@ -337,8 +337,8 @@ pub fn point(id: u8) -> V {
     let (x, z) = pos(id);
     V::new(x as f32, 0.55, z as f32)
 }
-pub fn roads(m: &mut Mesh, t: &Town, guide: &[u8], hover: Option<u8>) {
-    works(m, t);
+pub fn roads(m: &mut Mesh, t: &Town, hidden: u128) {
+    works(m, t, hidden);
     if !t.gate {
         block(m, V::new(0., 0.5, -9.34), 2.11, 1.55, 0.55, WOOD)
     }
@@ -401,22 +401,74 @@ pub fn roads(m: &mut Mesh, t: &Town, guide: &[u8], hover: Option<u8>) {
         } else {
             rect(m, p, 0.117, 0.117, [0.86, 0.896, 0.51]);
         }
-        if matches!(id, CAMP | STORE | WELL) || guide.contains(&id) || hover == Some(id) {
-            let c = if guide.contains(&id) || hover == Some(id) {
-                MINT
-            } else {
-                [0.98, 0.77, 0.19]
-            };
+    }
+}
+fn tint(k: Kind) -> C {
+    match k {
+        Kind::Home => [0.055, 0.68, 0.29],
+        Kind::Market => [0.07, 0.47, 0.98],
+        Kind::Farm => [0.98, 0.61, 0.06],
+        Kind::Pave => STONE,
+    }
+}
+pub fn highlight(m: &mut Mesh, g: &Game, t: &Town) {
+    let guide = g.path();
+    for id in 0..CELLS {
+        if !allowed(id) {
+            continue;
+        }
+        let p = point(id) + V::Y * 0.09;
+        let mut color = None;
+        if let Some(&k) = t.city.zones.get(&id) {
+            if !t.city.sites.contains_key(&id) {
+                rect(m, p, 1.84, 1.84, tint(k));
+            }
+            if matches!(g.tool, Action::Plan(_) | Action::Erase | Action::Inspect) {
+                color = Some(tint(k))
+            }
+        }
+        if matches!(id, CAMP | STORE | WELL) {
+            color = Some([0.98, 0.77, 0.19]);
+        }
+        let selected = g
+            .stroke
+            .zip(g.hover)
+            .is_some_and(|(a, b)| brush(a, b).any(|i| i == id));
+        if selected || g.hover == Some(id) || guide.contains(&id) {
+            color = Some(MINT);
+            if let Action::Plan(k) = g.tool {
+                let valid = !t.city.sites.contains_key(&id)
+                    && !matches!(id, CAMP | STORE | WELL)
+                    && if k == Kind::Pave {
+                        t.roads
+                            .get(&id)
+                            .is_some_and(|r| r.material == Surface::Dirt)
+                    } else {
+                        !t.roads.contains_key(&id)
+                    };
+                if valid {
+                    rect(m, p + V::Y * 0.02, 1.78, 1.78, tint(k));
+                } else {
+                    color = Some(RED)
+                }
+            } else if g.tool == Action::Erase {
+                color = Some(RED)
+            }
+        }
+        if let Some(c) = color {
             for s in [-1., 1.] {
-                rect(m, p + V::new(0.91 * s, 0.111, 0.), 0.079, 1.9, c);
-                rect(m, p + V::new(0., 0.111, 0.91 * s), 1.9, 0.079, c);
+                rect(m, p + V::new(0.91 * s, 0.05, 0.), 0.079, 1.9, c);
+                rect(m, p + V::new(0., 0.05, 0.91 * s), 1.9, 0.079, c);
             }
         }
     }
 }
-pub fn people(m: &mut Mesh, t: &Town, progress: f32) {
-    for i in 0..24 {
-        if i == 0 && t.scout.is_some() {
+pub fn people(m: &mut Mesh, t: &Town, progress: f32, moving: &[bool; 24], focus: Option<u8>) {
+    for (i, &walking) in moving.iter().enumerate() {
+        if t.city.families[i / 3].home.is_some() && focus != Some(i as u8 / 3) && i % 3 != 0 {
+            continue;
+        }
+        if walking || i == 0 && t.scout.is_some() {
             continue;
         }
         let a = std::f32::consts::TAU * (i % 9) as f32 / 9.;
@@ -460,17 +512,6 @@ pub fn people(m: &mut Mesh, t: &Town, progress: f32) {
             v[2] = p.z + s * x + c * z;
         }
     }
-    if let Some(id) = t.scout {
-        let p = point(id);
-        let first = m.0.len();
-        walker(m, 0.25, false, t.seed);
-        for v in &mut m.0[first..] {
-            v[0] += p.x;
-            v[1] += p.y;
-            v[2] += p.z
-        }
-        flag(m, p, MINT)
-    }
 }
 pub fn resident_point(t: &Town, i: usize) -> V {
     if i == 0 {
@@ -479,7 +520,11 @@ pub fn resident_point(t: &Town, i: usize) -> V {
         }
     }
     if let Some(id) = t.city.families[i / 3].home {
-        point(id) + V::new((i % 3) as f32 * 0.61 - 0.61, 0.03, 0.98)
+        let front = (point(t.city.sites[&id].door) - point(id)) * 0.5;
+        point(id)
+            + front * 1.04
+            + V::Y * 0.03
+            + V::new(front.z, 0., -front.x) * ((i % 3) as f32 * 0.61 - 0.61)
     } else {
         camp_point(i)
     }
@@ -493,9 +538,29 @@ fn camp_point(i: usize) -> V {
             + V::new(a.cos(), 0., a.sin()) * 1.52
     }
 }
-fn works(m: &mut Mesh, t: &Town) {
+pub fn cutaway(t: &Town, camera: Camera) -> u128 {
+    if camera.pitch >= 0.3 {
+        return 0;
+    }
+    t.city.sites.keys().fold(0, |mask, &id| {
+        let offset = point(id) - camera.target;
+        if offset.z > 0.
+            && offset.z < camera.radius + 1.
+            && (offset.x.abs() < 1.38 + 0.16 * offset.z)
+        {
+            mask | (1u128 << id)
+        } else {
+            mask
+        }
+    })
+}
+fn works(m: &mut Mesh, t: &Town, hidden: u128) {
     for (&id, s) in &t.city.sites {
         let p = point(id) + V::Y * 0.045;
+        if hidden & (1u128 << id) != 0 {
+            rect(m, p, 1.55, 1.21, STONE);
+            continue;
+        }
         if s.phase < 2 {
             rect(m, p, 1.85, 1.85, if s.phase == 0 { MINT } else { STONE });
             for x in [-0.78, 0.78] {
@@ -515,13 +580,40 @@ fn works(m: &mut Mesh, t: &Town) {
             }
             continue;
         }
+        let first = m.0.len();
         match s.kind {
             Kind::Home => {
                 block(m, p, 1.55, 2.14, 1.21, CANVAS);
-                roof(m, p + V::Y * 2.14, 1.91, 1.52, 0.94, RED);
+                roof(
+                    m,
+                    p + V::Y * 2.14,
+                    1.91,
+                    1.52,
+                    0.94,
+                    [RED, [0.17, 0.32, 0.38], [0.44, 0.20, 0.06]][id as usize % 3],
+                );
                 block(m, p + V::new(-0.51, 2.19, -0.24), 0.28, 0.81, 0.29, STONE);
                 for x in [-0.72, 0.72] {
                     block(m, p + V::new(x, 0., 0.61), 0.11, 2.15, 0.1, WOOD)
+                }
+                for x in [-0.72, 0., 0.72] {
+                    block(m, p + V::new(x, 0., -0.61), 0.088, 2.14, 0.095, WOOD);
+                }
+                for y in [0.56, 1.42, 2.06] {
+                    block(m, p + V::new(0., y, -0.63), 1.54, 0.08, 0.08, WOOD);
+                }
+                for x in [-0.35, 0.35] {
+                    block(m, p + V::new(x, 0.75, -0.63), 0.45, 0.56, 0.08, INK);
+                    for dx in [-0.09, 0.09] {
+                        block(
+                            m,
+                            p + V::new(x + dx, 0.82, -0.68),
+                            0.13,
+                            0.41,
+                            0.05,
+                            [1., 0.57, 0.14],
+                        )
+                    }
                 }
                 block(m, p + V::new(0.29, 0., 0.61), 0.54, 1.22, 0.09, WOOD);
                 block(m, p + V::new(-0.33, 0.63, 0.61), 0.43, 0.56, 0.08, INK);
@@ -577,9 +669,47 @@ fn works(m: &mut Mesh, t: &Town) {
             }
             Kind::Pave => {}
         }
+        let front = (point(s.door) - point(id)) * 0.5;
+        for v in &mut m.0[first..] {
+            let x = v[0] - p.x;
+            let z = v[2] - p.z;
+            v[0] = p.x + x * front.z + z * front.x;
+            v[2] = p.z + z * front.z - x * front.x;
+        }
+    }
+}
+pub fn moving(m: &mut Mesh, g: &Game) {
+    let t = &g.town;
+    let time = t.tick as f32 + g.clock;
+    for (i, r) in g.routes.iter().enumerate() {
+        if let Some((a, b)) = r {
+            let pos = a.lerp(*b, g.clock);
+            let delta = *b - *a;
+            let (s, c) = delta.z.atan2(delta.x).sin_cos();
+            let first = m.0.len();
+            walker(
+                m,
+                if delta.length_squared() > 0.001 {
+                    time * 1.6 + i as f32 * 0.13
+                } else {
+                    0.25
+                },
+                i >= 15,
+                t.seed.rotate_right(i as u32),
+            );
+            for v in &mut m.0[first..] {
+                let (x, z) = (v[0], v[2]);
+                v[0] = pos.x + c * x - s * z;
+                v[1] += pos.y;
+                v[2] = pos.z + s * x + c * z;
+            }
+            if i == 0 && t.scout.is_some() {
+                flag(m, pos, MINT)
+            }
+        }
     }
     if let Some(d) = &t.city.shipment {
-        let p = point(d.tile) + V::Y * 0.29;
+        let p = point(g.old_cart.unwrap_or(d.tile)).lerp(point(d.tile), g.clock) + V::Y * 0.29;
         block(m, p, 1.13, 0.45, 0.78, WOOD);
         for s in [-1., 1.] {
             block(m, p + V::Z * 0.45 * s, 0.46, 0.46, 0.1, INK)
@@ -590,5 +720,61 @@ fn works(m: &mut Mesh, t: &Town) {
         if d.blocked {
             flag(m, p, RED)
         }
+    }
+}
+
+// Route sampling is visual only. Keep each segment continuous between fixed ticks.
+pub fn trips(g: &mut Game) {
+    let t = &g.town;
+    for (i, route) in g.routes.iter_mut().enumerate() {
+        let home = resident_point(t, i);
+        let old = route.map(|(_, b)| b);
+        if i == 0 && t.scout.is_some() {
+            *route = Some((old.unwrap_or(home), home));
+            continue;
+        }
+        let f = i / 3;
+        let job = t.city.sites.values().find(|s| s.worker == Some(i as u8));
+        let shop = if i % 3 == 2 {
+            t.city.site(Kind::Market)
+        } else {
+            None
+        };
+        let Some(site) = job.or(shop) else {
+            *route = None;
+            continue;
+        };
+        let origin = t.city.entrance(f as u8);
+        let Some(path) = t.path(origin, site.door) else {
+            *route = None;
+            continue;
+        };
+        let mut points = vec![home];
+        let lane = V::Z * (0.2 + (i % 3) as f32 * 0.2);
+        for tile in path {
+            let next = point(tile) + lane;
+            let last = *points.last().unwrap();
+            let steps = (last.distance(next) / 2.).ceil().max(1.) as usize;
+            for j in 1..=steps {
+                points.push(last.lerp(next, j as f32 / steps as f32))
+            }
+        }
+        let len = points.len() - 1;
+        let start = if job.is_some() { 0 } else { 8 + f * 6 };
+        let end = if job.is_some() { 55 } else { start + len + 3 };
+        let hour = t.tick as usize % 120;
+        let n = hour
+            .saturating_sub(start)
+            .min(len)
+            .min((end + len).saturating_sub(hour));
+        let dest = points[n];
+        let prior = old.unwrap_or(home);
+        *route = if n == 0 && prior == home {
+            None
+        } else if prior.distance(dest) > 2.5 {
+            Some((prior, prior + (dest - prior).normalize() * 2.))
+        } else {
+            Some((prior, dest))
+        };
     }
 }

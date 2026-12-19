@@ -44,6 +44,9 @@ pub struct Delivery {
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct City {
+    pub zones: BTreeMap<u8, Kind>,
+    pub due: BTreeMap<u8, u64>,
+    pub private_paid: u32,
     pub families: Vec<Household>,
     pub sites: BTreeMap<u8, Site>,
     pub spent: u32,
@@ -76,7 +79,11 @@ impl City {
         }
     }
     pub fn held(&self) -> u32 {
-        self.sites.values().map(|s| s.held).sum()
+        self.sites
+            .iter()
+            .filter(|(id, _)| !self.zones.contains_key(id))
+            .map(|(_, s)| s.held)
+            .sum()
     }
     pub fn site(&self, k: Kind) -> Option<&Site> {
         self.sites.values().find(|s| s.kind == k && s.phase == 2)
@@ -163,6 +170,17 @@ impl Town {
     pub(super) fn city_order(&mut self, o: Order) -> Result<(), String> {
         use Order::*;
         match o {
+            Paint(a, b, k) => self.paint(a, b, k)?,
+            Automate => {
+                for (&id, s) in &self.city.sites {
+                    if s.phase < 2 {
+                        self.city
+                            .due
+                            .entry(id)
+                            .or_insert(self.tick + self.charter.phase_ticks);
+                    }
+                }
+            }
             Trial100
                 if self.history.is_empty()
                     && self.pending.is_empty()
@@ -212,7 +230,7 @@ impl Town {
                         .1
                 };
                 let held = self.charter.works[k as usize];
-                if held > self.available() {
+                if !self.city.zones.contains_key(&id) && held > self.available() {
                     return Err("Insufficient free crowns".into());
                 }
                 if self.city.timber_used
@@ -255,13 +273,22 @@ impl Town {
                 let site = self.city.sites.get_mut(&id).unwrap();
                 if s.phase == 0 {
                     let cost = s.held / 2;
-                    self.city.spent += cost;
+                    if self.city.zones.contains_key(&id) {
+                        self.city.private_paid += cost
+                    } else {
+                        self.city.spent += cost
+                    }
                     site.held -= cost;
                     site.phase = 1;
                     site.stone = true;
                     self.city.timber_used += 1;
                 } else {
-                    self.city.spent += s.held;
+                    self.city.due.remove(&id);
+                    if self.city.zones.contains_key(&id) {
+                        self.city.private_paid += s.held
+                    } else {
+                        self.city.spent += s.held
+                    }
                     site.held = 0;
                     site.phase = 2;
                     if site.stone {
@@ -279,7 +306,7 @@ impl Town {
             }
             Sell(id) => {
                 let site = self.city.sites.get_mut(&id).ok_or("No site")?;
-                if !site.stone {
+                if !site.stone || self.city.zones.contains_key(&id) {
                     return Err("No stone to sell".into());
                 }
                 site.stone = false;
@@ -292,6 +319,8 @@ impl Town {
                 }
                 self.city.stone += u32::from(s.stone);
                 self.city.sites.remove(&id);
+                self.city.due.remove(&id);
+                self.city.zones.remove(&id);
             }
             _ => return Err("Invalid city command".into()),
         }

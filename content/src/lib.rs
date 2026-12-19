@@ -29,6 +29,8 @@ pub struct Terrain {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Founding {
+    #[serde(default = "phase_ticks")]
+    pub phase_ticks: u64,
     #[serde(default = "works_prices")]
     pub works: [u32; 4],
     pub version: u32,
@@ -38,6 +40,9 @@ pub struct Founding {
     pub shelters: u32,
     pub families: [String; 8],
 }
+fn phase_ticks() -> u64 {
+    3
+}
 fn works_prices() -> [u32; 4] {
     [32, 64, 56, 16]
 }
@@ -46,6 +51,7 @@ impl Default for Founding {
         Self {
             version: 1,
             works: works_prices(),
+            phase_ticks: phase_ticks(),
             food: 720,
             crowns: 1000,
             hold: 600,
@@ -228,7 +234,8 @@ pub fn load(path: &Path) -> Result<Terrain, String> {
         t.cottage.validate()?;
         t.vegetation.validate()?;
         let f = &t.founding;
-        if f.works.iter().any(|n| !(12..=500).contains(n))
+        if !(1..=60).contains(&f.phase_ticks)
+            || f.works.iter().any(|n| !(12..=500).contains(n))
             || f.version != 1
             || !(24..=24000).contains(&f.food)
             || f.hold > f.crowns

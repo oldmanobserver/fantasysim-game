@@ -44,7 +44,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let events = EventLoop::new()?;
     let window = Arc::new(
         WindowBuilder::new()
-            .with_title(format!("Fantasy Observer | Valley {}", terrain.seed))
+            .with_title("Fantasy Observer   |   East Ford   |   F2 Village preview")
             .with_inner_size(winit::dpi::PhysicalSize::new(1280, 720))
             .build(&events)?,
     );
@@ -94,6 +94,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 gpu.plan = false;
                 gpu.stats(cfg.width, cfg.height, None);
                 if game.active {
+                    window.set_title("Fantasy Observer   |   East Ford   |   F2 Village preview");
                     game.refresh()
                 } else {
                     cam = gpu.pose(0);
@@ -116,7 +117,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     game.tick((now - last_frame).as_secs_f32().min(0.5));
                     last_frame = now;
                     game.render(&mut gpu, s.width, s.height);
-                    window.set_title("Fantasy Observer   |   East Ford   |   F2 Village preview");
+
                     window.request_redraw();
                     match surface.get_current_texture() {
                         Ok(frame) => {
@@ -125,7 +126,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 &depth,
                                 &game.camera,
                                 game.hour(),
-                                game.town.tick as f32,
+                                game.time(),
                             );
                             frame.present();
                         }

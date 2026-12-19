@@ -108,7 +108,11 @@ pub fn draw(g: &mut Game) -> Vec<[f32; 6]> {
         z: 0.08,
         bg: BG,
     };
-    let t = &g.town;
+    let t = if g.page == Page::Map {
+        g.preview.as_ref().unwrap_or(&g.town)
+    } else {
+        &g.town
+    };
     let f = &t.charter;
     let title = |c: &mut Canvas| {
         c.panel([0., 0., 1280., 66.], BG);
@@ -147,14 +151,14 @@ pub fn draw(g: &mut Game) -> Vec<[f32; 6]> {
                 c.text(211., y, 2, &b, WHITE)
             }
             c.text(68., 432., 0, "YOUR FIRST TASK", GOLD);
+            c.text(68., 457., 1, "Draw a road from camp to the store.", WHITE);
             c.text(
                 68.,
-                457.,
+                480.,
                 1,
-                "Join the camp to the storehouse and well.",
+                "Drag zones beside it. Families build homes.",
                 WHITE,
             );
-            c.text(68., 480., 1, "The well is behind a closed gate.", WHITE);
             c.button(
                 [68., 526., 368., 48.],
                 "Found settlement    [Enter]",
@@ -283,7 +287,7 @@ pub fn draw(g: &mut Game) -> Vec<[f32; 6]> {
                     ),
                 ),
                 ("FOUNDERS", "24   /   8 families".into()),
-                ("FOOD", format!("{} days", t.food / 24)),
+                ("CAMP FOOD", format!("{} days", t.food / 24)),
                 ("AVAILABLE", format!("{} crowns", t.available())),
             ]
             .into_iter()
@@ -313,39 +317,6 @@ pub fn draw(g: &mut Game) -> Vec<[f32; 6]> {
             );
             c.button([1077., 13., 88., 39.], "Save F5", Save, false);
             c.button([1172., 13., 90., 39.], "Load F9", Load, false);
-            for (id, title, dx, dy) in [
-                (CAMP, "CAMP", -83., -14.),
-                (STORE, "STORE", 85., -14.),
-                (
-                    WELL,
-                    if t.gate {
-                        "WELL  /  OPEN"
-                    } else {
-                        "WELL  /  SHUT"
-                    },
-                    0.,
-                    -65.,
-                ),
-            ] {
-                let (x, y) = g.project(id);
-                let w = width(0, title) + 26.;
-                if x + dx - w / 2. < 0. || x + dx + w / 2. > 1280. || y + dy < 70. || y + dy > 584.
-                {
-                    continue;
-                }
-                c.panel([x + dx - w / 2., y + dy, w, 26.], BG);
-                c.center(
-                    x + dx,
-                    y + dy + 5.,
-                    0,
-                    title,
-                    if t.open(id) && (id != WELL || t.gate) {
-                        SOFT
-                    } else {
-                        GOLD
-                    },
-                );
-            }
             city_panel(&mut c, g);
             c.panel([0., 609., 1280., 111.], BG);
             let mut x = 17.;
@@ -384,13 +355,20 @@ pub fn draw(g: &mut Game) -> Vec<[f32; 6]> {
             } else if g.family.is_some() {
                 "Click a name to follow that resident. R returns to the map.".into()
             } else if g.tool == Plan(Kind::Pave) {
-                "Choose connected dirt, then approve both phases.".into()
+                format!(
+                    "Drag along dirt to pave. Each tile costs {} crowns.",
+                    t.charter.works[3]
+                )
             } else if matches!(g.tool, Plan(_)) {
-                "Click a vacant dot beside a road. Approve each phase on the right.".into()
+                "Drag beside a road. Private builders start when demand allows.".into()
+            } else if g.tool == Erase {
+                "Drag to erase unused zones. Existing projects stay in place.".into()
             } else if g.tool == Inspect {
                 "Click a building or work site. F opens the family register.".into()
             } else if g.tool == Close {
                 "Click a road tile to close or reopen it.".into()
+            } else if t.open(CAMP) && t.city.zones.is_empty() {
+                "Drag Homes, Farms and Commerce beside the road to grow East Ford.".into()
             } else if t.scout.is_some() {
                 if t.path(t.scout.unwrap(), if t.inspected { STORE } else { WELL })
                     .is_none()
@@ -452,27 +430,72 @@ pub fn draw(g: &mut Game) -> Vec<[f32; 6]> {
 }
 fn city_panel(c: &mut Canvas, g: &Game) {
     use Action::*;
-    let t = &g.town;
+    let t = g.preview.as_ref().unwrap_or(&g.town);
     let city = &t.city;
-    c.panel([16., 78., 708., 48.], BG);
-    for (i, k) in [Kind::Home, Kind::Farm, Kind::Market, Kind::Pave]
-        .into_iter()
-        .enumerate()
+    c.panel([16., 78., 792., 51.], BG);
+    c.buttons.push(([16., 78., 792., 51.], Ignore));
+    for (i, (k, w, x, color)) in [
+        (Kind::Home, 139., 23., [0.055, 0.68, 0.29]),
+        (Kind::Farm, 127., 169., GOLD),
+        (Kind::Market, 169., 303., [0.07, 0.47, 0.98]),
+        (Kind::Pave, 126., 479., SOFT),
+    ]
+    .into_iter()
+    .enumerate()
     {
-        let label = if k == Kind::Pave { "Pave" } else { k.name() };
+        let count = if k == Kind::Pave {
+            t.charter.works[3]
+        } else {
+            t.demand(k) as u32
+        };
         c.button(
-            [23. + i as f32 * 145., 85., 138., 34.],
-            &format!("{}  {}  {}", 4 + i, label, t.charter.works[i]),
+            [x, 85., w, 34.],
+            &format!("{}   {}   {}", i + 4, k.zone(), count),
             Plan(k),
             g.tool == Plan(k),
-        )
+        );
+        c.rect([x, 120., w, 3.], color);
     }
+    c.button([612., 85., 86., 34.], "E  Erase", Erase, g.tool == Erase);
     c.button(
-        [603., 85., 114., 34.],
-        "I   Inspect",
+        [705., 85., 96., 34.],
+        "I  Inspect",
         Inspect,
         g.tool == Inspect && g.family.is_none(),
     );
+    if matches!(g.tool, Plan(Kind::Home | Kind::Farm | Kind::Market) | Erase) && g.family.is_none()
+    {
+        c.panel([974., 78., 290., 172.], BG);
+        c.buttons.push(([974., 78., 290., 172.], Ignore));
+        c.text(992., 93., 0, "LAND DEMAND   /   EAST FORD", GOLD);
+        for (j, k) in [Kind::Home, Kind::Farm, Kind::Market]
+            .into_iter()
+            .enumerate()
+        {
+            let y = 121. + j as f32 * 29.;
+            c.text(992., y, 2, k.zone(), WHITE);
+            let n = t.demand(k);
+            c.text(
+                1130.,
+                y,
+                1,
+                &if n == 0 {
+                    "Met".into()
+                } else {
+                    format!("{n} needed")
+                },
+                if n == 0 { SOFT } else { GOLD },
+            );
+        }
+        let homes = city.families.iter().filter(|h| h.home.is_some()).count();
+        c.text(
+            992.,
+            218.,
+            0,
+            &format!("{} / 8 housed     {} building", homes, city.due.len()),
+            SOFT,
+        );
+    }
     let blocked = city.shipment.as_ref().is_some_and(|d| d.blocked);
     let alert = if blocked {
         "Cart stranded  /  restore access"
@@ -563,6 +586,8 @@ fn city_panel(c: &mut Canvas, g: &Game) {
                 FIRST[w as usize],
                 if t.staffed(s) { "On duty" } else { "Blocked" }
             )
+        } else if city.zones.contains_key(&id) {
+            "Private development".into()
         } else {
             "Public works".into()
         };
@@ -579,23 +604,29 @@ fn city_panel(c: &mut Canvas, g: &Game) {
                 ),
                 WHITE,
             );
-            c.button(
-                [x, 214., 252., 42.],
-                if s.phase == 0 {
-                    "Approve foundation"
-                } else {
-                    "Approve completion"
-                },
-                Issue(Order::Approve(id)),
-                true,
-            );
+            let note = if t.path(CAMP, s.door).is_none() {
+                "Waiting for road access".into()
+            } else if let Some(next) = city.due.get(&id) {
+                format!(
+                    "{}   /   {} ticks",
+                    if city.zones.contains_key(&id) {
+                        "Private"
+                    } else {
+                        "Public"
+                    },
+                    next.saturating_sub(t.tick)
+                )
+            } else {
+                "Resumes on next tick".into()
+            };
+            c.text(x, 222., 2, &note, GOLD);
             c.button(
                 [x, 267., 106., 39.],
                 "Cancel",
                 Issue(Order::Cancel(id)),
                 false,
             );
-            if s.stone {
+            if s.stone && !city.zones.contains_key(&id) {
                 c.button(
                     [1106., 267., 138., 39.],
                     "Sell stone +4",
@@ -655,5 +686,65 @@ fn city_panel(c: &mut Canvas, g: &Game) {
                 );
             }
         }
+    } else if let Some((id, &k)) = g.lot.and_then(|id| city.zones.get(&id).map(|k| (id, k))) {
+        c.panel([974., 78., 290., 135.], BG);
+        c.buttons.push(([974., 78., 290., 135.], Ignore));
+        c.text(x, 93., 0, &format!("PARCEL {id}   /   ZONED"), GOLD);
+        c.text(x, 117., 3, k.zone(), WHITE);
+        c.text(
+            x,
+            164.,
+            1,
+            t.reason(id, k).unwrap_or("Waiting for an applicant"),
+            SOFT,
+        );
     }
+}
+
+pub fn landmarks(g: &Game) -> Mesh {
+    if g.page != Page::Map || g.family.is_some() {
+        return Mesh::default();
+    }
+    let t = g.preview.as_ref().unwrap_or(&g.town);
+    let mut c = Canvas {
+        mesh: vec![],
+        buttons: vec![],
+        sx: 2. * g.scale() / g.width as f32,
+        sy: 2. * g.scale() / g.height as f32,
+        z: 0.095,
+        bg: BG,
+    };
+    for (id, title, dx, dy) in [
+        (CAMP, "CAMP", -83., -14.),
+        (STORE, "STORE", 85., -14.),
+        (
+            WELL,
+            if t.gate {
+                "WELL  /  OPEN"
+            } else {
+                "WELL  /  SHUT"
+            },
+            0.,
+            -65.,
+        ),
+    ] {
+        let (x, y) = g.project(id);
+        let w = width(0, title) + 26.;
+        if x + dx - w / 2. < 0. || x + dx + w / 2. > 1280. || y + dy < 70. || y + dy > 584. {
+            continue;
+        }
+        c.panel([x + dx - w / 2., y + dy, w, 26.], BG);
+        c.center(
+            x + dx,
+            y + dy + 5.,
+            0,
+            title,
+            if t.open(id) && (id != WELL || t.gate) {
+                SOFT
+            } else {
+                GOLD
+            },
+        );
+    }
+    Mesh(c.mesh)
 }

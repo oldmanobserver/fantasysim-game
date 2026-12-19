@@ -24,6 +24,10 @@ fn validate(
     let dir = out.join("storage-trial");
     std::fs::create_dir(&dir)?;
     let founding = observer_sim::founding::verify(t.seed, &t.founding, &dir)?;
+    std::fs::write(
+        out.join("development.json"),
+        serde_json::to_vec_pretty(&observer_sim::founding::growth_verify(t.seed, &t.founding)?)?,
+    )?;
     let city = observer_sim::founding::city_verify(t.seed, &t.founding, &dir.join("city"))?;
     std::fs::write(out.join("city.json"), serde_json::to_vec_pretty(&city)?)?;
     std::fs::write(
