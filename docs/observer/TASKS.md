@@ -34,3 +34,9 @@ G02 implements moving sun, shadow mapping, ambient lighting, sky and distance fo
 G02/G03 Windows prebuilt verification passed on RTX 4090 Vulkan. Preview, street and overhead averaged 0.328, 0.406 and 0.300 ms respectively in the synchronized capture test. The original scene reloaded with zero changed channels above the comparison tolerance.
 
 G04 adds a versioned palette to the items fixture and content loader, a procedural texture baker, building UVs and a repeatable inspection route. Updated launchers and Win64 binaries use target/g04-win64. See G04.md for controls and acceptance criteria. Native Windows visual approval for G04 is pending.
+
+## G05 | 18 December 2026
+
+G04 Windows prebuilt verification passed on RTX 4090 Vulkan. The default capture averaged 0.336 ms. Distant sampling changed by 2.256 RGB levels on average. The return check showed no changed channels above tolerance.
+
+G05 implements the internal 12-plot workshop, roof comparison and revision round trip. Changes cover the content kit and validation, viewer, shader, Windows launchers and binaries, and the items fixture and notes. See G05.md for the review route. Source tests include 256 seeds, clearance rejection, revision history and comparison isolation. Cloud verification uses Linux Vulkan. Native Windows interaction still needs confirmation.

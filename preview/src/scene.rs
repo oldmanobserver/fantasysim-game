@@ -47,7 +47,7 @@ impl Camera {
         self.pitch = (self.pitch + y).clamp(-0.14, 1.51)
     }
     pub fn zoom(&mut self, d: f32) {
-        self.radius = (self.radius * d.exp()).clamp(4., 60.)
+        self.radius = (self.radius * d.exp()).clamp(4., 135.)
     }
     pub fn pan(&mut self, x: f32, y: f32) {
         let (s, c) = self.yaw.sin_cos();
@@ -69,13 +69,23 @@ impl Camera {
             pitch: 0.0,
         }
     }
+    #[cfg(test)]
     pub fn view(&self, t: &Terrain, aspect: f32) -> (Vec3, Mat4) {
+        self.project(t, aspect, false)
+    }
+    pub fn project(&self, t: &Terrain, aspect: f32, studio: bool) -> (Vec3, Mat4) {
         let (s, c) = self.yaw.sin_cos();
         let (h, r) = self.pitch.sin_cos();
         let mut focus = self.target;
-        focus.y += ground(t, focus.x, focus.z).max(0.55) - 0.55;
+        if !studio {
+            focus.y += ground(t, focus.x, focus.z).max(0.55) - 0.55;
+        }
         let mut eye = focus + self.radius * Vec3::new(r * s, h, r * c);
-        eye.y = eye.y.max(ground(t, eye.x, eye.z).max(0.24) + 1.15);
+        eye.y = eye.y.max(if studio {
+            1.68
+        } else {
+            ground(t, eye.x, eye.z).max(0.24) + 1.15
+        });
         (
             eye,
             Mat4::perspective_rh(0.78, aspect, 0.08, 175.) * Mat4::look_at_rh(eye, focus, Vec3::Y),
@@ -91,7 +101,7 @@ impl Mesh {
             self.0.push([x, y, z, color[0], color[1], color[2]])
         }
     }
-    fn ring(&mut self, p: Point, r: f32, top: f32, h: f32, n: usize, color: Point) {
+    pub(crate) fn ring(&mut self, p: Point, r: f32, top: f32, h: f32, n: usize, color: Point) {
         let [x, y, z] = p;
         let pt = |i: usize, r: f32, h: f32| {
             let (s, c) = (std::f32::consts::TAU * i as f32 / n as f32).sin_cos();

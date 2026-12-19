@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+pub mod cottage;
 use std::{io::Read, path::Path};
 #[derive(serde::Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
@@ -12,8 +13,10 @@ pub struct Terrain {
     pub valley: Valley,
     #[serde(default)]
     pub materials: Materials,
+    #[serde(default)]
+    pub cottage: cottage::Kit,
 }
-#[derive(Debug, serde::Deserialize)]
+#[derive(Clone, PartialEq, serde::Serialize, Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Materials {
     pub version: u32,
@@ -89,6 +92,7 @@ pub fn load(path: &Path) -> Result<Terrain, String> {
         if t.materials.version != 1 {
             return Err("materials.version must be 1".into());
         }
+        t.cottage.validate()?;
         Ok(t)
     };
     read().map_err(|e| format!("{}: {e}", path.display()))

@@ -16,6 +16,7 @@ fn upload(device: &Device, data: &[[f32; 6]]) -> Batch {
 
 use wgpu::{util::DeviceExt, *};
 pub struct Gpu {
+    studio: Option<Batch>,
     pub gallery: u32,
     hud: Option<Batch>,
     pub device: Device,
@@ -191,6 +192,7 @@ impl Gpu {
         });
         Ok(Self {
             hud: None,
+            studio: None,
             gallery: 0,
             device,
             queue,
@@ -236,6 +238,10 @@ impl Gpu {
     pub fn stats(&mut self, width: u32, height: u32, fps: Option<f32>) {
         self.hud = fps.map(|v| upload(&self.device, &crate::hud::panel(width, height, v)));
     }
+    pub fn set_row(&mut self, row: Option<&observer_content::cottage::Row>, mark: Option<usize>) {
+        self.studio = row.map(|r| upload(&self.device, &crate::cottage::build(r, mark).0));
+        self.gallery = 0;
+    }
     pub fn hour(&self) -> f32 {
         self.terrain.valley.hour
     }
@@ -252,15 +258,30 @@ impl Gpu {
         self.count = self.tiles.values().map(|b| b.1).sum();
     }
     pub fn draw(&mut self, target: &Texture, depth: &Texture, cam: &Camera, hour: f32, time: f32) {
-        let (eye, vp) = cam.view(
+        let studio = self.studio.is_some();
+        let (eye, vp) = cam.project(
             &self.terrain,
             target.width() as f32 / target.height() as f32,
+            studio,
         );
-        self.stream(scene::cell(eye));
+        if let Some((_, count)) = &self.studio {
+            self.count = *count;
+        } else {
+            self.stream(scene::cell(eye));
+        }
         let a = (hour - 6.) * std::f32::consts::PI / 12.;
         let sun = Vec3::new(a.cos(), 0.12 + a.sin(), 0.42).normalize();
-        let center = eye + (cam.target - eye) * 0.66;
-        let light = Mat4::orthographic_rh(-46., 46., -46., 46., 1., 200.)
+        let center = if studio {
+            cam.target
+        } else {
+            eye + (cam.target - eye) * 0.66
+        };
+        let span = if studio {
+            (cam.radius * 0.85).clamp(18., 84.)
+        } else {
+            46.
+        };
+        let light = Mat4::orthographic_rh(-span, span, -span, span, 1., 200.)
             * Mat4::look_at_rh(center + sun * 95., center, Vec3::Y);
         let mut data = [0f32; 60];
         data[..16].copy_from_slice(&vp.to_cols_array());
@@ -272,7 +293,11 @@ impl Gpu {
             self.terrain.seed as f32 * 0.13,
             self.terrain.valley.river_width_m * 0.5,
             self.terrain.valley.flow_mps,
-            self.gallery as f32,
+            if studio && self.gallery == 0 {
+                -1.
+            } else {
+                self.gallery as f32
+            },
         ]);
         self.queue
             .write_buffer(&self.camera, 0, bytemuck::cast_slice(&data));
@@ -291,7 +316,12 @@ impl Gpu {
             });
             pass.set_pipeline(&self.caster);
             pass.set_bind_group(0, &self.caster_group, &[]);
-            for (buf, n) in self.tiles.values() {
+            for (buf, n) in self
+                .tiles
+                .values()
+                .filter(|_| !studio)
+                .chain(self.studio.iter())
+            {
                 pass.set_vertex_buffer(0, buf.slice(..));
                 pass.draw(0..*n, 0..1);
             }
@@ -328,6 +358,8 @@ impl Gpu {
             for (buf, n) in self
                 .tiles
                 .values()
+                .filter(|_| !studio)
+                .chain(self.studio.iter())
                 .filter(|_| self.gallery == 0)
                 .chain(std::iter::once(&self.sky))
                 .chain(self.hud.iter())
@@ -350,6 +382,11 @@ impl Gpu {
         let depth = self.texture(w, h, true);
 
         let hour = self.hour();
+        let mut row =
+            observer_content::cottage::Row::new(&self.terrain.cottage, &self.terrain.materials);
+        row.validate()?;
+        let mut rerolled: Option<Vec<u8>> = None;
+        let mut original: Option<Vec<u8>> = None;
         let mut baseline = None::<Vec<u8>>;
         let mut metrics = serde_json::Map::new();
         let mut reference = Vec::<[f64; 3]>::new();
@@ -382,7 +419,52 @@ impl Gpu {
             ("paint_270", Camera::default(), 12., 0.),
             ("paint_far", Camera::default(), 12., 0.),
             ("paint_shift", Camera::default(), 12., 0.),
+            ("variants", crate::cottage::camera(5, 5), 14., 0.),
+            ("cottages", crate::cottage::camera(5, 4), 13., 0.),
+            ("plots", crate::cottage::camera(5, 1), 12., 0.),
+            ("porch", crate::cottage::camera(5, 2), 14., 0.),
+            ("mounted", crate::cottage::camera(5, 3), 12., 0.),
+            ("dusk", crate::cottage::camera(5, 0), 17.8, 0.),
+            ("locked", crate::cottage::camera(5, 0), 14., 0.),
+            ("rerolled", crate::cottage::camera(5, 0), 14., 0.),
+            ("reloaded", crate::cottage::camera(5, 0), 14., 0.),
         ] {
+            if name == "variants" {
+                self.set_row(Some(&crate::cottage::comparison(&row, 5)), None);
+            }
+            if name == "cottages" {
+                self.set_row(Some(&row), None);
+            }
+            if name == "rerolled" {
+                let prior = row.clone();
+                row.plots[5].locked = true;
+                row.plots[5].reroll();
+                if prior.plots[5].anchors() != row.plots[5].anchors()
+                    || prior.plots[5].footprint_cm != row.plots[5].footprint_cm
+                    || prior
+                        .plots
+                        .iter()
+                        .enumerate()
+                        .any(|(i, h)| i != 5 && row.plots[i] != *h)
+                {
+                    return Err("structural anchor or neighbor moved".into());
+                }
+                row.save(out, 5)?;
+                fs::write(
+                    out.join("cottage-check.json"),
+                    serde_json::to_vec_pretty(
+                        &serde_json::json!({"before":prior.plots[5],"after":row.plots[5],"anchors_cm":row.plots[5].anchors(),"changed_anchors":0,"rejected_seeds":row.rejected,"fallback_count":row.fallback_count,"plots":12}),
+                    )?,
+                )?;
+                self.set_row(Some(&row), None);
+            }
+            if name == "reloaded" {
+                let restored = row.reload(out)?;
+                if restored.row != row || restored.slot != 5 {
+                    return Err("preset drift".into());
+                }
+                self.set_row(Some(&restored.row), None);
+            }
             self.gallery = match name {
                 "paint_0" => 1,
                 "paint_90" => 2,
@@ -392,7 +474,9 @@ impl Gpu {
                 "paint_shift" => 6,
                 _ => 0,
             };
-            let eye = pose.view(&self.terrain, w as f32 / h as f32).0;
+            let eye = pose
+                .project(&self.terrain, w as f32 / h as f32, self.studio.is_some())
+                .0;
             let mut times = vec![];
             for i in 0..if matches!(name, "preview" | "overhead" | "street") {
                 13
@@ -407,7 +491,7 @@ impl Gpu {
                 }
             }
             let origin_present = self.tiles.contains_key(&(0, 0));
-            if self.tiles.len() != 25
+            if self.studio.is_none() && self.tiles.len() != 25
                 || (name == "away" && origin_present)
                 || (name == "return" && !origin_present)
                 || (name == "boundary_before" && scene::cell(eye) != (0, 0))
@@ -519,6 +603,18 @@ impl Gpu {
                     }
                 }
             }
+            if name == "locked" {
+                original = Some(pixels.clone());
+            }
+            if name == "rerolled" {
+                if original.as_ref() == Some(&pixels) {
+                    return Err("roof did not change".into());
+                }
+                rerolled = Some(pixels.clone());
+            }
+            if name == "reloaded" && rerolled.as_ref() != Some(&pixels) {
+                return Err("image drift after reload".into());
+            }
             if let Some(base) = baseline.as_ref() {
                 let diff = base
                     .iter()
@@ -539,7 +635,7 @@ impl Gpu {
                 baseline = Some(pixels)
             }
             let info = self.adapter.get_info();
-            let report = serde_json::json!({"paint_seed":self.terrain.materials.seed,"gallery":self.gallery,"origin_present":origin_present,"hour":hour,"water_seconds":time,"eye":eye.to_array(),"cell":scene::cell(eye),"resident":self.tiles.len(),"seed":seed,"adapter":info.name,"backend":format!("{:?}",info.backend),"type":format!("{:?}",info.device_type),"driver":info.driver_info,"limits":format!("{:?}",self.adapter.limits()),"viewport":[w,h],"warmup":3,"synchronized_frame_ms":times,"triangles":self.count/3});
+            let report = serde_json::json!({"studio":self.studio.is_some(),"paint_seed":self.terrain.materials.seed,"gallery":self.gallery,"origin_present":origin_present,"hour":hour,"water_seconds":time,"eye":eye.to_array(),"cell":scene::cell(eye),"resident":self.tiles.len(),"seed":seed,"adapter":info.name,"backend":format!("{:?}",info.backend),"type":format!("{:?}",info.device_type),"driver":info.driver_info,"limits":format!("{:?}",self.adapter.limits()),"viewport":[w,h],"warmup":3,"synchronized_frame_ms":times,"triangles":self.count/3});
             fs::write(
                 out.join(if name == "preview" {
                     "graphics.json".to_string()

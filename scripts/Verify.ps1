@@ -14,7 +14,7 @@ if ($env:OS -eq 'Windows_NT') {
     }
 }
 $portable = $Prebuilt -or !(Get-Command cargo -CommandType Application -ErrorAction SilentlyContinue)
-$bin = Join-Path $root 'target/g04-win64'
+$bin = Join-Path $root 'target/g05-win64'
 $items = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ItemsRoot)
 $fixture = Join-Path $items 'fixtures/observer/v1/terrain.json'
 $out = Join-Path $root ("target/reviews/" + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
@@ -50,7 +50,7 @@ try {
     $report.items=Get-TreeState $items
     $report.prebuilt = $portable
     if ($portable) {
-        Write-Host 'Bundled G04 runtime checks only. Source compilation and unit tests skipped.'
+        Write-Host 'Bundled G05 runtime checks only. Source compilation and unit tests skipped.'
         foreach ($step in 'format','build','lint','tests') {
             $report.checks+=@{name=$step;status='skipped'}
         }
@@ -79,9 +79,10 @@ try {
         }
         $report.graphics=Get-Content (Join-Path $out 'graphics.json') -Raw | ConvertFrom-Json
         if (!(Test-Path (Join-Path $out 'preview.png')) -or $report.graphics.seed -ne $report.seed -or $report.graphics.synchronized_frame_ms.Count -ne 10) {throw 'Missing capture evidence'}
-        foreach ($name in 'overhead','street','morning','sunset','flow','boundary_before','boundary_after','away','return','detail','paint_0','paint_90','paint_180','paint_270','paint_far','paint_shift') {
+        foreach ($name in 'overhead','street','morning','sunset','flow','boundary_before','boundary_after','away','return','detail','paint_0','paint_90','paint_180','paint_270','paint_far','paint_shift','variants','cottages','plots','porch','mounted','dusk','locked','rerolled','reloaded') {
             if (!(Test-Path (Join-Path $out "$name.png"))) {throw "Missing $name capture"}
         }
+        $report.cottage=Get-Content (Join-Path $out 'cottage-check.json') -Raw | ConvertFrom-Json
         $report.comparisons=Get-Content (Join-Path $out 'comparisons.json') -Raw | ConvertFrom-Json
         $report.status='passed'
     }

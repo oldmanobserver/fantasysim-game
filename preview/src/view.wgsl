@@ -67,20 +67,22 @@ fn visibility(p:vec3f)->f32{
  let shore=1.-smoothstep(0.27,0.54,p.y);
  var albedo=v.tint;
  if v.tint.x>1.5{
-    let layer=i32(round(v.tint.x))-2;
+    let layer=(i32(round(v.tint.x))-2)%3;
     var coord=uv;
     var ddx=dx;
     var ddy=dy;
-    if layer==2{
+    if layer==2 && v.tint.x<4.5{
        let radius=max(uv.y,0.0001);
        coord.x=uv.x/radius;
        ddx.x=(dx.x-coord.x*dx.y)/radius;
        ddy.x=(dy.x-coord.x*dy.y)/radius;
     }
     albedo=textureSampleGrad(paint,paint_sampler,coord,layer,ddx,ddy).rgb;
+    if v.tint.x>11.5{albedo*=vec3f(0.66,0.55,0.65);}
+    else if v.tint.x>9.5{albedo*=vec3f(0.88,1.21,1.13);}
     let weather=0.95+0.045*sin(2.4*p.x+1.7*p.z+sin(p.y*3.))+0.035*cos(3.*p.y-1.5*p.z);
     albedo*=weather;
-    if layer==0{
+    if layer==0 && v.tint.x<4.5{
        let eave=select(1.92,4.32,abs(p.x)<1.38);
        let contact=1.-0.31*smoothstep(eave-0.22,eave,p.y);
        albedo*=contact*mix(vec3f(0.56,0.62,0.52),vec3f(1.),smoothstep(0.55,1.23,p.y));
@@ -98,6 +100,6 @@ fn visibility(p:vec3f)->f32{
     color=(color+vec3f(0.58)*(glint*0.59+edge*0.53))*(ambient+direct*light*0.6);
     color=mix(color,sky,0.28*pow(1.-abs(ray.y),4.));
  }
- let mist=smoothstep(22.,63.,distance(f.eye.xz,p.xz));
+ let mist=select(smoothstep(22.,63.,distance(f.eye.xz,p.xz)), smoothstep(35.,100.,abs(p.z)),f.stream.w<0.);
  return vec4f(mix(color,sky,mist),1.);
 }

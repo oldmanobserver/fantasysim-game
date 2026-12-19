@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+mod cottage;
 mod gpu;
 mod hud;
 mod paint;
@@ -28,6 +29,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return pollster::block_on(gpu::Gpu::new(&instance, None, terrain))?
             .capture(dir.as_ref(), seed);
     }
+    let mut studio = cottage::Studio::new(observer_content::cottage::Row::new(
+        &terrain.cottage,
+        &terrain.materials,
+    ));
     let events = EventLoop::new()?;
     let window = Arc::new(
         WindowBuilder::new()
@@ -43,7 +48,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .ok_or("unsupported surface")?;
     surface.configure(&gpu.device, &cfg);
     let mut depth = gpu.texture(cfg.width, cfg.height, true);
-    let mut cam = Camera::default();
+    studio.refresh(&mut gpu);
+    let mut cam = studio.pose();
     let mut actual = cam;
     let mut hour = gpu.hour();
     let mut cycle = false;
@@ -98,6 +104,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }),
             WindowEvent::KeyboardInput { event, .. } if event.state.is_pressed() => {
                 keys.insert(event.physical_key);
+                if let PhysicalKey::Code(key) = event.physical_key {
+                    if !event.repeat && studio.input(key, &mut cam, &mut gpu) {
+                        window.request_redraw();
+                        return;
+                    }
+                }
                 match event.physical_key {
                     PhysicalKey::Code(KeyCode::KeyM) if !event.repeat => {
                         gpu.gallery = (gpu.gallery + 1) % 6
@@ -120,7 +132,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
                     PhysicalKey::Code(KeyCode::KeyR) => {
                         gpu.gallery = 0;
-                        cam = Camera::default();
+                        cam = studio.pose();
                         cycle = false;
                         hour = gpu.hour()
                     }
@@ -159,8 +171,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let elapsed = (now - last_stats).as_secs_f32();
                 if elapsed >= 0.5 {
                     let fps = frames as f32 / elapsed;
-                    let title = if stats {
-                        format!("Fantasy Observer | G04 | {fps:.0} FPS | {:.1} ms | {:.0}:{:02} | 25 cells",1000./fps.max(1.),hour.floor(),(hour.fract()*60.) as u32)
+                    let title = if studio.active {
+                        studio.title()
+                    } else if stats {
+                        format!("Fantasy Observer | G05 | {fps:.0} FPS | {:.1} ms | {:.0}:{:02} | 25 cells",1000./fps.max(1.),hour.floor(),(hour.fract()*60.) as u32)
                     } else {
                         "Fantasy Observer".into()
                     };
