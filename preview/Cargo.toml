@@ -1,0 +1,14 @@
+[package]
+name = "observer-preview"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+observer-content = { path = "../content" }
+wgpu = "0.19.4"
+winit = {version="0.29",default-features=false,features=["x11","rwh_06"]}
+pollster = "0.3"
+glam = "0.27"
+bytemuck = "1"
+png = "0.17"
+serde_json = "1"

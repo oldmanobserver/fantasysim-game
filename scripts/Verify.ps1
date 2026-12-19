@@ -1,0 +1,95 @@
+[CmdletBinding()]
+param([string]$ItemsRoot, [switch]$HeadlessOnly, [switch]$Prebuilt)
+$ErrorActionPreference='Stop'
+$scriptFolder = Split-Path -Parent $MyInvocation.MyCommand.Path
+$root = Split-Path -Parent $scriptFolder
+if ([string]::IsNullOrWhiteSpace($ItemsRoot)) {
+    $ItemsRoot = Join-Path (Split-Path -Parent $root) 'fantasysim-items'
+}
+if ($env:OS -eq 'Windows_NT') {
+    foreach ($homeDir in @($env:CARGO_HOME, "$env:USERPROFILE/.cargo")) {
+        if ($homeDir -and (Test-Path -LiteralPath "$homeDir/bin/cargo.exe")) {
+            $env:Path = "$env:Path;$homeDir/bin"
+        }
+    }
+}
+$portable = $Prebuilt -or !(Get-Command cargo -CommandType Application -ErrorAction SilentlyContinue)
+$bin = Join-Path $root 'target/phase0-win64'
+$items = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ItemsRoot)
+$fixture = Join-Path $items 'fixtures/observer/v1/terrain.json'
+$out = Join-Path $root ("target/reviews/" + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+New-Item -Path $out -ItemType Directory -Force | Out-Null
+$report = [ordered]@{status='failed'; headless=[bool]$HeadlessOnly; checks=@(); graphics=$null; seed=$null}
+function Get-TreeState([string]$folder) {
+    if (!(Test-Path (Join-Path $folder '.git'))) {return @{state='overlay without Git metadata'}}
+    if (!(Get-Command git -ErrorAction SilentlyContinue)) {return @{state='Git unavailable'}}
+    $changes = & git -C $folder status --porcelain
+    if ($LASTEXITCODE) {throw "git status failed in $folder"}
+    $revision = & git -C $folder rev-parse --verify -q HEAD
+    if ($LASTEXITCODE) {$revision='unborn'}
+    return @{revision=$revision;dirty=[bool]$changes}
+}
+function Invoke-Check([string]$name,[string[]]$arguments, [string]$program='cargo') {
+    $check = [ordered]@{name=$name;command=($program+' '+($arguments -join ' '));status='failed'}
+    $report.checks += $check
+    Write-Host "Checking $name"
+    $log = Join-Path $out "$name.log"
+    # Cargo writes progress on stderr, including on success in Windows PowerShell.
+    $ErrorActionPreference='Continue'
+    $global:LASTEXITCODE = -1
+    & $program @arguments *> $log
+    $code=$LASTEXITCODE
+    $ErrorActionPreference='Stop'
+    $check.exitCode=$code
+    if ($code -ne 0) {Get-Content $log -Tail 25; throw "$name failed ($code)"}
+    $check.status='passed'
+}
+Push-Location $root
+try {
+    $report.game=Get-TreeState $root
+    $report.items=Get-TreeState $items
+    $report.prebuilt = $portable
+    if ($portable) {
+        Write-Host 'Bundled Phase 0 runtime checks only. Source compilation and unit tests skipped.'
+        foreach ($step in 'format','build','lint','tests') {
+            $report.checks+=@{name=$step;status='skipped'}
+        }
+        Invoke-Check replay @($fixture) (Join-Path $bin 'observer-runner.exe')
+    } else {
+        $report.compiler= & rustc -V
+        if ($LASTEXITCODE) {throw 'rustc unavailable'}
+        Get-Command cargo -ErrorAction Stop | Out-Null
+        $scope=@('--workspace')
+        if ($HeadlessOnly) {$scope=@('-p','observer-runner','-p','observer-sim','-p','observer-content')}
+        Invoke-Check format @('fmt','--all','--','--check')
+        Invoke-Check build (@('build','--locked')+$scope)
+        Invoke-Check lint (@('clippy','--locked','--all-targets')+$scope+@('--','-D','warnings'))
+        Invoke-Check tests (@('test','--locked')+$scope)
+        Invoke-Check replay @('run','--locked','-p','observer-runner','--',$fixture)
+    }
+    $report.seed=(Get-Content -LiteralPath $fixture -Raw | ConvertFrom-Json).seed
+    if ($HeadlessOnly) {
+        $report.checks+=@{name='capture';status='skipped'}
+        $report.status='headless passed'
+    } else {
+        if ($portable) {
+            Invoke-Check capture @($fixture,'--capture',$out) (Join-Path $bin 'observer-preview.exe')
+        } else {
+            Invoke-Check capture @('run','--locked','-p','observer-preview','--',$fixture,'--capture',$out)
+        }
+        $report.graphics=Get-Content (Join-Path $out 'graphics.json') -Raw | ConvertFrom-Json
+        if (!(Test-Path (Join-Path $out 'preview.png')) -or $report.graphics.seed -ne $report.seed -or $report.graphics.synchronized_frame_ms.Count -ne 10) {throw 'Missing capture evidence'}
+        $report.status='passed'
+    }
+    if ($portable) { $report.status='prebuilt runtime only - '+$report.status }
+} catch {
+    $report.error=$_.Exception.Message
+    Write-Host $report.error
+} finally {
+    Pop-Location
+    $report | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $out 'report.json') -Encoding UTF8
+    Compress-Archive -Path "$out/*" -DestinationPath "$out.zip"
+    Write-Host "$($report.status) - $out.zip"
+}
+if ($report.status -eq 'failed') {exit 1}
+exit 0
