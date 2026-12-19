@@ -28,6 +28,11 @@ pub struct Gpu {
     pub device: Device,
     queue: Queue,
     tiles: BTreeMap<Cell, Batch>,
+    recent: std::collections::VecDeque<(Cell, Batch)>,
+    pub reuse: bool,
+    pub hits: usize,
+    pub generated: usize,
+    density: usize,
     sky: Batch,
     terrain: Terrain,
     shadow: TextureView,
@@ -225,6 +230,11 @@ impl Gpu {
             terrain,
             sky,
             tiles: BTreeMap::new(),
+            recent: Default::default(),
+            reuse: true,
+            hits: 0,
+            generated: 0,
+            density: 0,
             shadow,
             caster,
             caster_group,
@@ -265,6 +275,7 @@ impl Gpu {
         self.hud = fps.map(|v| upload(&self.device, &crate::hud::panel(width, height, v)));
     }
     pub fn set_row(&mut self, row: Option<&observer_content::cottage::Row>, mark: Option<usize>) {
+        self.density = 0;
         if let Some(r) = row {
             self.plants.workshop(r, self.terrain.vegetation.seed);
         }
@@ -281,20 +292,54 @@ impl Gpu {
         self.terrain.valley.hour
     }
     fn stream(&mut self, (x, z): Cell) {
-        self.tiles
-            .retain(|&(i, j), _| (i - x).abs() <= 2 && (j - z).abs() <= 2);
+        self.hits = 0;
+        self.generated = 0;
+        // Recover incoming cells before expiring outgoing ones. The active ring
+        // stays exactly 5x5 and only immutable meshes enter the return cache.
         for i in x - 2..=x + 2 {
             for j in z - 2..=z + 2 {
-                self.tiles.entry((i, j)).or_insert_with(|| {
-                    upload(&self.device, &scene::build(&self.terrain, (i, j)).0)
-                });
+                let cell = (i, j);
+                if self.tiles.contains_key(&cell) {
+                    continue;
+                }
+                let batch = if let Some(k) = self.recent.iter().position(|(id, _)| *id == cell) {
+                    self.hits += 1;
+                    self.recent.remove(k).unwrap().1
+                } else {
+                    self.generated += 1;
+                    upload(&self.device, &scene::build(&self.terrain, cell).0)
+                };
+                self.tiles.insert(cell, batch);
+            }
+        }
+        let mut bytes: u64 = self.recent.iter().map(|(_, b)| b.0.size()).sum();
+        for (cell, batch) in self
+            .tiles
+            .extract_if(.., |&(i, j), _| (i - x).abs() > 2 || (j - z).abs() > 2)
+        {
+            if self.reuse {
+                bytes += batch.0.size();
+                self.recent.push_back((cell, batch));
+                while self.recent.len() > 25 || bytes > 16 * 1024 * 1024 {
+                    bytes -= self.recent.pop_front().unwrap().1 .0.size();
+                }
             }
         }
         self.count = self.tiles.values().map(|b| b.1).sum();
     }
+    pub fn district_scene(&mut self, n: usize) {
+        self.gallery = 0;
+        self.density = n;
+        let mesh = crate::density::layout(&self.terrain, n);
+        self.studio = Some(upload(&self.device, &mesh.0));
+    }
+    pub fn district_config(&self) -> (u32, [usize; 4]) {
+        (self.terrain.seed, self.terrain.validation.households)
+    }
     pub fn reset_site(&mut self, reduced: bool) {
         self.set_row(None, None);
         self.tiles.clear();
+        self.recent.clear();
         self.plants.evict();
         self.plants.wind = true;
         self.wind_time = None;
@@ -303,7 +348,11 @@ impl Gpu {
         self.reduced = reduced;
     }
     pub fn resident_bytes(&self) -> u64 {
-        self.tiles.values().map(|b| b.0.size()).sum()
+        self.tiles
+            .values()
+            .chain(self.recent.iter().map(|(_, b)| b))
+            .map(|b| b.0.size())
+            .sum()
     }
     pub fn draw(&mut self, target: &Texture, depth: &Texture, cam: &Camera, hour: f32, time: f32) {
         let start = std::time::Instant::now();
@@ -318,9 +367,12 @@ impl Gpu {
         } else {
             self.stream(scene::cell(eye));
         }
-        self.count += 3 * self
-            .plants
-            .update(&self.device, &self.queue, &self.terrain, eye, studio);
+        if self.density == 0 {
+            self.count +=
+                3 * self
+                    .plants
+                    .update(&self.device, &self.queue, &self.terrain, eye, studio);
+        }
         let moving = if !studio && self.gallery == 0 {
             let mesh = crate::village::moving(&self.terrain, self.actors_at.unwrap_or(time), eye);
             self.count += mesh.0.len() as u32;
@@ -395,7 +447,7 @@ impl Gpu {
                 pass.set_vertex_buffer(0, buf.slice(..));
                 pass.draw(0..*n, 0..1);
             }
-            if self.gallery == 0 {
+            if self.gallery == 0 && self.density == 0 {
                 self.plants.draw(&mut pass);
             }
         }
@@ -442,7 +494,7 @@ impl Gpu {
                 pass.set_vertex_buffer(0, buf.slice(..));
                 pass.draw(0..*n, 0..1);
             }
-            if self.gallery == 0 {
+            if self.gallery == 0 && self.density == 0 {
                 self.plants.draw(&mut pass);
             }
         }
@@ -503,6 +555,7 @@ impl Gpu {
             ("restored", self.pose(0), 14., 0.),
         ]);
         frames.extend([
+            ("districts", crate::density::view(), 14., 0.),
             ("preview", Camera::default(), hour, 0.),
             ("overhead", Camera::overhead(), hour, 0.),
             ("street", Camera::street(), hour, 0.),
@@ -556,9 +609,15 @@ impl Gpu {
                 "lane" | "night" | "walkers" | "stride" | "mill" | "sails"
             );
             let (w, h, ref color, ref depth) = targets[usize::from(full)];
+            if name == "districts" {
+                self.district_scene(4)
+            } else if name == "preview" {
+                self.set_row(None, None)
+            }
             self.plan = name == "planning";
             if name == "unload" {
                 self.tiles.clear();
+                self.recent.clear();
             }
             // Freeze plants for the independent water and lighting comparisons.
             self.actors_at = Some(if matches!(name, "stride" | "sails") {
@@ -888,6 +947,7 @@ impl Gpu {
             )?,
         )?;
         crate::survey::measure(self, out)?;
+        crate::density::measure(self, out)?;
         Ok(())
     }
 }

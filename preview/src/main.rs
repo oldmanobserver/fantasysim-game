@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 mod actors;
 mod cottage;
+mod density;
 mod foliage;
 mod gpu;
 mod hud;
@@ -58,6 +59,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut crossing = 0;
     let mut cam = gpu.pose(0);
     let mut tour = None::<std::time::Instant>;
+    let mut density = 0;
     let mut stop = 0usize;
     let mut actual = cam;
     let mut hour = gpu.hour();
@@ -115,6 +117,36 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             WindowEvent::KeyboardInput { event, .. } if event.state.is_pressed() => {
                 keys.insert(event.physical_key);
                 if let PhysicalKey::Code(key) = event.physical_key {
+                    if !event.repeat && key == KeyCode::F7 {
+                        tour = None;
+                        cycle = false;
+                        hour = 14.;
+                        studio.active = false;
+                        density = match density {
+                            0 => 1,
+                            1 => 2,
+                            2 => 4,
+                            _ => 0,
+                        };
+                        if density > 0 {
+                            gpu.district_scene(density);
+                            cam = density::view();
+                        } else {
+                            studio.refresh(&mut gpu);
+                            cam = gpu.pose(0);
+                        }
+                        actual = cam;
+                        return;
+                    }
+                    if density != 0
+                        && !event.repeat
+                        && !matches!(key, KeyCode::F3 | KeyCode::KeyJ | KeyCode::Escape)
+                    {
+                        density = 0;
+                        studio.refresh(&mut gpu);
+                        cam = gpu.pose(0);
+                        actual = cam;
+                    }
                     if !event.repeat && key == KeyCode::KeyP {
                         if tour.is_some() {
                             tour = None
@@ -253,10 +285,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let elapsed = (now - last_stats).as_secs_f32();
                 if elapsed >= 0.5 {
                     let fps = frames as f32 / elapsed;
-                    let title = if studio.active {
+                    let title = if density > 0 {
+                        format!("Engine Validation | {} districts | {} cottages | F7 next | {fps:.0} FPS",density,12*density)
+                    } else if studio.active {
                         studio.title()
                     } else if stats {
-                        format!("Fantasy Observer | Living Village | P tour  I views  N night  O road  U layers  5 cottage | {fps:.0} FPS | {:.1} ms | {:.0}:{:02} | 25 cells",1000./fps.max(1.),hour.floor(),(hour.fract()*60.) as u32)
+                        format!("Fantasy Observer | F7 districts | P tour  I views  N night  O road  U layers  5 cottage | {fps:.0} FPS | {:.1} ms | {:.0}:{:02} | 25 cells",1000./fps.max(1.),hour.floor(),(hour.fract()*60.) as u32)
                     } else {
                         "Fantasy Observer".into()
                     };

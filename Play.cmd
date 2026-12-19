@@ -9,8 +9,8 @@ if errorlevel 1 goto bundled
 cargo.exe run --locked -p observer-preview
 goto finish
 :bundled
-echo Using bundled Living Village Windows build. Local source edits are not compiled.
-"target\living-village-win64\observer-preview.exe" "..\fantasysim-items\fixtures\observer\v1\terrain.json"
+echo Using bundled Engine Validation Windows build. Local source edits are not compiled.
+"target\engine-validation-win64\observer-preview.exe" "..\fantasysim-items\fixtures\observer\v1\terrain.json"
 :finish
 set "result=%errorlevel%"
 popd

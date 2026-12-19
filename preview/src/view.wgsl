@@ -136,7 +136,7 @@ fn visibility(p:vec3f)->f32{
     let d=abs(p.z-22.-1.2*sin((p.x+44.)*0.24));
     if d<1.62{color=mix(color,vec3f(0.023,0.975,0.67),select(0.46,0.97,d>1.47 || (d<0.055 && fract(p.x*0.5)<0.55)));}
  }
- if p.y<1.6 && p.x< -36. {let pool=0.35+0.33*cos(3.141593*p.x);color=albedo*(vec3f(0.22,0.21,0.31)+vec3f(1.,0.48,0.074)*pool);}
+ if f.stream.w>=0. && p.y<1.6 && p.x< -36. && abs(p.z)<1.6 {let pool=0.35+0.33*cos(3.141593*p.x);color=albedo*(vec3f(0.22,0.21,0.31)+vec3f(1.,0.48,0.074)*pool);}
  let glass=distance(v.tint,vec3f(0.035,0.12,0.145))<0.002;
  let amber=distance(v.tint,vec3f(1.,0.52,0.088))<0.002 || distance(v.tint,vec3f(1.,0.60,0.14))<0.002;
  let magic=distance(v.tint,vec3f(0.011,0.99,0.982))<0.002;

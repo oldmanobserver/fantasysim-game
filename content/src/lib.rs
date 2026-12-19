@@ -21,6 +21,26 @@ pub struct Terrain {
     pub crossing: Crossing,
     #[serde(default)]
     pub village: Village,
+    #[serde(default)]
+    pub validation: Validation,
+}
+#[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Validation {
+    pub version: u32,
+    pub households: [usize; 4],
+    pub history_mib: u32,
+    pub fast_day_ms: u32,
+}
+impl Default for Validation {
+    fn default() -> Self {
+        Self {
+            version: 1,
+            households: [250, 2500, 12500, 50000],
+            history_mib: 256,
+            fast_day_ms: 1,
+        }
+    }
 }
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -167,6 +187,16 @@ pub fn load(path: &Path) -> Result<Terrain, String> {
         }
         t.cottage.validate()?;
         t.vegetation.validate()?;
+        let b = &t.validation;
+        if b.version != 1
+            || b.households[0] == 0
+            || b.households[3] > 100000
+            || !b.households.windows(2).all(|w| w[0] < w[1])
+            || !(16..=1024).contains(&b.history_mib)
+            || !(1..=1000).contains(&b.fast_day_ms)
+        {
+            return Err("validation needs version 1, four increasing household counts 1..100000, history_mib 16..1024 and fast_day_ms 1..1000".into());
+        }
         if t.village.version != 1
             || !(2.0..=16.).contains(&t.village.mill_rpm)
             || t.village.marker_plot >= 12

@@ -5,3 +5,13 @@ default-members = ["preview"]
 
 [profile.dev]
 debug = 0
+
+# Keep dependency builds incremental while optimizing the measured paths.
+[profile.dev.package.observer-preview]
+opt-level = 2
+[profile.dev.package.observer-sim]
+opt-level = 2
+[profile.dev.package.observer-content]
+opt-level = 2
+[profile.dev.package.observer-runner]
+opt-level = 2

@@ -14,7 +14,7 @@ if ($env:OS -eq 'Windows_NT') {
     }
 }
 $portable = $Prebuilt -or !(Get-Command cargo -CommandType Application -ErrorAction SilentlyContinue)
-$bin = Join-Path $root 'target/living-village-win64'
+$bin = Join-Path $root 'target/engine-validation-win64'
 $items = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ItemsRoot)
 $fixture = Join-Path $items 'fixtures/observer/v1/terrain.json'
 $out = Join-Path $root ("target/reviews/" + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
@@ -50,11 +50,11 @@ try {
     $report.items=Get-TreeState $items
     $report.prebuilt = $portable
     if ($portable) {
-        Write-Host 'Bundled Living Village runtime checks only. Source compilation and unit tests skipped.'
+        Write-Host 'Bundled Engine Validation runtime checks only. Source compilation and unit tests skipped.'
         foreach ($step in 'format','build','lint','tests') {
             $report.checks+=@{name=$step;status='skipped'}
         }
-        Invoke-Check replay @($fixture) (Join-Path $bin 'observer-runner.exe')
+        Invoke-Check replay @($fixture,$out) (Join-Path $bin 'observer-runner.exe')
     } else {
         $report.compiler= & rustc -V
         if ($LASTEXITCODE) {throw 'rustc unavailable'}
@@ -65,8 +65,11 @@ try {
         Invoke-Check build (@('build','--locked')+$scope)
         Invoke-Check lint (@('clippy','--locked','--all-targets')+$scope+@('--','-D','warnings'))
         Invoke-Check tests (@('test','--locked')+$scope)
-        Invoke-Check replay @('run','--locked','-p','observer-runner','--',$fixture)
+        Invoke-Check replay @('run','--locked','-p','observer-runner','--',$fixture,$out)
     }
+    $report.storage=Get-Content (Join-Path $out 'storage.json') -Raw | ConvertFrom-Json
+    $report.simulation=Get-Content (Join-Path $out 'simulation.json') -Raw | ConvertFrom-Json
+    if (!$report.storage.branch_restored -or !$report.storage.parent_preserved -or !$report.storage.over_budget_refused -or $report.simulation.rows.Count -lt 4) {throw 'Missing persistence or scale evidence'}
     $report.seed=(Get-Content -LiteralPath $fixture -Raw | ConvertFrom-Json).seed
     if ($HeadlessOnly) {
         $report.checks+=@{name='capture';status='skipped'}
@@ -79,9 +82,11 @@ try {
         }
         $report.graphics=Get-Content (Join-Path $out 'graphics.json') -Raw | ConvertFrom-Json
         if (!(Test-Path (Join-Path $out 'preview.png')) -or $report.graphics.seed -ne $report.seed -or $report.graphics.synchronized_frame_ms.Count -ne 10) {throw 'Missing capture evidence'}
-        foreach ($name in 'overhead','street','morning','sunset','flow','boundary_before','boundary_after','away','return','detail','paint_0','paint_90','paint_180','paint_270','paint_far','paint_shift','variants','cottages','plots','porch','mounted','dusk','locked','rerolled','reloaded','meadow','gust','garden','distance','calm','calm_later','bridge','approach','farm','alignment','village','mill','span','lane','marked','walkers','night','planning','tunnel','canopy','stride','sails','evening','lamps','grass','unload','restored') {
+        foreach ($name in 'overhead','street','morning','sunset','flow','boundary_before','boundary_after','away','return','detail','paint_0','paint_90','paint_180','paint_270','paint_far','paint_shift','variants','cottages','plots','porch','mounted','dusk','locked','rerolled','reloaded','meadow','gust','garden','distance','calm','calm_later','bridge','approach','farm','alignment','village','mill','span','lane','marked','walkers','night','planning','tunnel','canopy','stride','sails','evening','lamps','grass','unload','restored','districts') {
             if (!(Test-Path (Join-Path $out "$name.png"))) {throw "Missing $name capture"}
         }
+        $report.density=Get-Content (Join-Path $out 'density.json') -Raw | ConvertFrom-Json
+        if ($report.density.matrix.Count -ne 5 -or $report.density.return_test.Count -ne 2 -or $report.density.return_test[1].hits -lt 1) {throw 'Incomplete density trial'}
         $tour=Get-Content (Join-Path $out 'walkthrough.json') -Raw | ConvertFrom-Json
         $ids=Get-Content (Join-Path $out 'identities.json') -Raw | ConvertFrom-Json
         if ($tour.profiles.Count -ne 4 -or $ids.plots.Count -ne 12 -or $tour.x04_probes -ne 10818) {throw 'Incomplete Living Village evidence'}
@@ -91,7 +96,10 @@ try {
         $report.vegetation=Get-Content (Join-Path $out 'vegetation.json') -Raw | ConvertFrom-Json
         $report.cottage=Get-Content (Join-Path $out 'cottage-check.json') -Raw | ConvertFrom-Json
         $report.comparisons=Get-Content (Join-Path $out 'comparisons.json') -Raw | ConvertFrom-Json
-        $report.status='passed'
+        $report.performanceReview=if (@($tour.profiles | Where-Object {!$_.within_trial}).Count -gt 0) {'review required'} else {'route targets met'}
+        Write-Host "Route performance - $($report.performanceReview)"
+        Write-Host "Return cache median preparation savings (ms) - $($report.density.median_prepare_saved_ms)"
+        $report.status='passed' 
     }
     if ($portable) { $report.status='prebuilt runtime only - '+$report.status }
 } catch {

@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+pub mod households;
 pub mod site;
 use std::collections::BTreeSet;
 #[derive(Debug, PartialEq, Eq, Clone, Copy, PartialOrd, Ord)]

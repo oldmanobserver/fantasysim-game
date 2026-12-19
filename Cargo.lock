@@ -979,8 +979,10 @@ dependencies = [
 name = "observer-runner"
 version = "0.1.0"
 dependencies = [
+ "crc32fast",
  "observer-content",
  "observer-sim",
+ "serde_json",
 ]
 
 [[package]]

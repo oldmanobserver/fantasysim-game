@@ -1,4 +1,6 @@
 #![forbid(unsafe_code)]
+mod scale;
+mod storage;
 fn main() -> Result<(), String> {
     let f = std::env::args_os()
         .nth(1)
@@ -9,5 +11,28 @@ fn main() -> Result<(), String> {
         observer_sim::site::verify()?
     );
     println!("seed={} {:?}", t.seed, observer_sim::replay()?);
+    if let Some(out) = std::env::args_os().nth(2) {
+        validate(std::path::Path::new(&out), &t).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+fn validate(
+    out: &std::path::Path,
+    t: &observer_content::Terrain,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let dir = out.join("storage-trial");
+    std::fs::create_dir(&dir)?;
+    let storage = storage::probe(&dir, t.seed, t.validation.history_mib)?;
+    std::fs::write(
+        out.join("storage.json"),
+        serde_json::to_vec_pretty(&storage)?,
+    )?;
+    std::fs::remove_dir_all(dir)?;
+    let scale = scale::probe(t)?;
+    std::fs::write(
+        out.join("simulation.json"),
+        serde_json::to_vec_pretty(&scale)?,
+    )?;
     Ok(())
 }
