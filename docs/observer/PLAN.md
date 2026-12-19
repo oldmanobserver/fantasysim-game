@@ -32,6 +32,10 @@ Proposed next review, A17–A24. Deliver together. Keep Alder Vale as the playab
 4. Repeat on a populated map including the A08 100-resident workload. Record hardware, seed, quantities, frame and input latency distributions, slow samples, load and recovery times. Compare against a baseline on the same hardware. Keep East Ford metrics labeled separately.
 5. Check original A01–A08 residuals, X dependencies and TDD V01, V04 and V06 including the small sale and stair fixtures. Record automation, visual review and newcomer housing/food observation separately. Leave unobserved gates open. Do not skip into B to work around a broken city loop.
 
+## B | Three Neighborhoods
+
+The [F4 district trial](../../Three-Neighborhoods.md) exercises B01–06 in the existing viewer with separate current-build state. Keep the empty Free Build start. Verify V02 wrapped caravan admission and eviction and V03 independent access. Compare 24 and 1,000 residents across save, closure and recovery. Inspect authority and lease at the same address on all four levels. Require player feedback on readability and traversal before advancing. Gate A newcomer observation remains separate.
+
 ## Engineering boundaries
 
 Use the game Cargo workspace. Simulation owns authoritative state, stable IDs, seeded decisions, fixed ticks, explicit units and deterministic replay. Keep graphics and camera out of simulation. The preview owns window, input and rendering. The headless runner verifies the same rules. The content loader validates sibling definitions without rewriting them. Never identify residents by disposable mesh or count a plot once per cell.

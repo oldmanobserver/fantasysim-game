@@ -34,6 +34,10 @@ fn validate(
             t.service_capacity,
         )?)?,
     )?;
+    std::fs::write(
+        out.join("heights-check.json"),
+        serde_json::to_vec_pretty(&observer_sim::heights::verify()?)?,
+    )?;
     let founding = observer_sim::founding::verify(t.seed, &t.founding, &dir)?;
     std::fs::write(
         out.join("development.json"),

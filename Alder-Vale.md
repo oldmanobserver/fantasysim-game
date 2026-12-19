@@ -45,6 +45,7 @@ F5 writes FO-LAND3. F9 validates the map, sites, residents and food ledger befor
 | R / Esc | Reset camera or switch to inspection |
 | Space / T | Pause or resume, cycle 1x, 4x and 12x |
 | F5 / F9 | Save the current meadow or load it paused |
+| F4 | Open [Three Neighborhoods](Three-Neighborhoods.md) or return to Free Build |
 | F3 | Switch to East Ford or back |
 | F2 | Toggle the scenery preview |
 

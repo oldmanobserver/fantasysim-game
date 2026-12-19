@@ -410,6 +410,12 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     c.button([896., 651., 107., 44.], "Q   Left", Turn(-1), false);
     c.button([1010., 651., 110., 44.], "E   Right", Turn(1), false);
     c.button([1127., 651., 133., 44.], "R   Reset", Reset, false);
+    c.button(
+        [16., 594., 181., 32.],
+        "F4   Three districts",
+        District(district::Command::Switch),
+        false,
+    );
     g.buttons = c.buttons;
     c.mesh
 }

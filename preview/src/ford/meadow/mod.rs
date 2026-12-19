@@ -1,3 +1,5 @@
+mod district;
+mod heights_view;
 mod review;
 #[derive(Clone, Copy, PartialEq)]
 enum Focus {
@@ -24,10 +26,13 @@ enum Button {
     Turn(i8),
     Reset,
     Follow(Focus),
+    District(district::Command),
     Ignore,
 }
 pub struct Meadow {
     pub camera: Camera,
+    district: Option<Box<district::Lab>>,
+    in_district: bool,
     city: City,
     paused: bool,
     speed: u32,
@@ -80,6 +85,8 @@ impl Meadow {
     pub fn new(t: &Terrain) -> Self {
         Self {
             camera: home(),
+            district: None,
+            in_district: false,
             city: City::from_terrain(t),
             paused: true,
             speed: 1,
@@ -119,6 +126,9 @@ impl Meadow {
         self.stroke = None;
     }
     pub fn time(&self) -> f32 {
+        if self.in_district {
+            return self.district.as_ref().unwrap().town.ticks as f32 + self.clock;
+        }
         self.city.world.ticks as f32 + self.clock
     }
     fn scale(&self) -> f32 {
@@ -145,7 +155,11 @@ impl Meadow {
         }
         let p = eye + ray * ((0.55 - eye.y) / ray.y);
         tile(
-            ((p.x + 96.) / 2.).floor() as i32,
+            if self.in_district {
+                (((p.x + 96.) / 2.).floor() as i32).rem_euclid(96)
+            } else {
+                ((p.x + 96.) / 2.).floor() as i32
+            },
             ((p.z + 96.) / 2.).floor() as i32,
         )
     }
@@ -167,6 +181,19 @@ impl Meadow {
     }
     fn act(&mut self, b: Button) {
         self.stroke = None;
+        if let Button::District(cmd) = b {
+            self.district_action(cmd);
+            return;
+        }
+        if self.in_district
+            && !matches!(
+                b,
+                Button::Play | Button::Speed | Button::Turn(_) | Button::Ignore
+            )
+        {
+            self.district_key(b);
+            return;
+        }
         self.message.clear();
         self.hud = true;
         self.mark = true;
@@ -177,6 +204,7 @@ impl Meadow {
             self.follow = None;
         }
         match b {
+            Button::District(_) => unreachable!(),
             Button::Follow(f) => {
                 self.actors = true;
                 self.follow = if self.follow == Some(f) {
@@ -256,6 +284,10 @@ impl Meadow {
         self.actors = true;
     }
     fn commit(&mut self, a: Id, b: Id) {
+        if self.in_district {
+            self.district_action(district::Command::Select(b));
+            return;
+        }
         self.follow = None;
         self.message.clear();
         if self.tool == Inspect {
@@ -305,7 +337,11 @@ impl Meadow {
                 if event.state.is_pressed() && !event.repeat =>
             {
                 if let PhysicalKey::Code(k) = event.physical_key {
+                    if self.in_district && self.tree_key(k, event.text.as_deref()) {
+                        return;
+                    }
                     let b = match k {
+                        F4 => District(district::Command::Switch),
                         KeyZ if self.control && self.shift => Redo,
                         KeyZ if self.control => Button::Undo,
                         KeyY if self.control => Redo,
@@ -367,7 +403,8 @@ impl Meadow {
                     MouseScrollDelta::LineDelta(_, n) => *n,
                     MouseScrollDelta::PixelDelta(p) => p.y as f32 / 100.,
                 };
-                self.zoom = (self.zoom * (-n * 0.14).exp()).clamp(4., 108.);
+                self.zoom = (self.zoom * (-n * 0.14).exp())
+                    .clamp(4., if self.in_district { 36. } else { 108. });
             }
             WindowEvent::MouseInput { button, state, .. } => {
                 let down = state.is_pressed();
@@ -379,6 +416,9 @@ impl Meadow {
                             self.orbit = *button == MouseButton::Middle || self.shift;
                             self.pan = !self.orbit;
                             if self.pan {
+                                if self.in_district {
+                                    self.district.as_mut().unwrap().follow = 0;
+                                }
                                 self.follow = None;
                                 self.hud = true;
                             }
@@ -414,6 +454,10 @@ impl Meadow {
             self.hover = self.hit();
             self.mark = true
         }
+        if self.in_district {
+            self.tick_district(dt);
+            return;
+        }
         if !self.paused {
             self.clock += dt * self.speed as f32;
             while self.clock >= 1. {
@@ -445,6 +489,10 @@ impl Meadow {
             self.hud = true
         }
         g.vale = true;
+        if self.in_district {
+            self.render_district(g);
+            return;
+        }
         if self.base {
             g.board(&view::land());
             g.layer(4, &Mesh::default());
@@ -475,6 +523,10 @@ impl Meadow {
         }
     }
     pub fn capture(&mut self, name: &str) {
+        if name.starts_with("tier_") {
+            self.district_capture(name);
+            return;
+        }
         let at = |x, z| tile(x, z).unwrap();
         match name {
             "wilds" => {}

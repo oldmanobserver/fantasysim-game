@@ -122,7 +122,7 @@ fn visibility(p:vec3f)->f32{
        albedo*=contact*mix(vec3f(0.56,0.62,0.52),vec3f(1.),smoothstep(0.55,1.23,p.y));
     }
  }
- var color=mix(albedo,vec3f(0.78,0.57,0.32),shore)*(ambient+direct*light*max(0.,dot(normal,f.sun.xyz)));
+ var color=mix(albedo,vec3f(0.78,0.57,0.32),select(shore,0.,f.stream.w < -1.5))*(ambient+direct*light*max(0.,dot(normal,f.sun.xyz)));
  if v.tint.x<0. {
     let center=-8.+(2.1*sin(p.z*0.23+f.stream.x)+1.7*sin(p.z*0.09+f.stream.x))*clamp((abs(p.z-10.)-3.)/7.,0.,1.);
     let u=p.x-center;

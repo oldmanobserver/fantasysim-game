@@ -703,6 +703,12 @@ impl Gpu {
             "freight",
             "closure",
             "supplied",
+            "tier_surface",
+            "tier_mine",
+            "tier_upstairs",
+            "tier_canopy",
+            "tier_seam",
+            "tier_crowd",
         ];
         for name in first_names.into_iter().chain(meadow_names) {
             frames.push((name, self.pose(0), 8., 0.));
