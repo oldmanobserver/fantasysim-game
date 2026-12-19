@@ -2,7 +2,7 @@
 
 Open Play.cmd. Alder Vale starts paused with 9,216 editable cells, zero residents and no buildings. No founding action or starting connection is required. The road can begin anywhere.
 
-Press L for [Lantern Street](Lantern-Street.md). Build the market, trade route and utility network directly in this town.
+Choose Keep (9), Refuge (0) or Citadel (K) below School on the surface. Click once and let the city build and staff the castle. Press C for [expeditions and defense](The-Breach.md). Threats start off. Press L for [Lantern Street](Lantern-Street.md). Build the market, trade route and utility network directly in this town.
 
 ## Plan your first neighborhood
 
@@ -31,7 +31,7 @@ Try a straight road 16 squares long. Paint green homes three squares deep on one
 
 ### Current saves
 
-F5 writes FO-LAND5. F9 validates the map, sites, residents and food ledger before replacing the city. Start fresh for this build.
+F5 writes FO-LAND7. F9 validates the map, sites, residents and food ledger before replacing the city. Start fresh for this build.
 
 ## Controls
 
@@ -52,7 +52,7 @@ F5 writes FO-LAND5. F9 validates the map, sites, residents and food ledger befor
 | F3 | Switch to East Ford or back |
 | F2 | Toggle the scenery preview |
 
-Undo pauses the game and restores the entire map and clock to just before the edit, including intervening construction. Redo restores the later state. Up to 64 edits are retained in memory. A new edit clears redo. Loading clears both histories. F5 replaces the single Alder Vale slot in %LOCALAPPDATA%\FantasyObserver\Meadow-v5. F3 then F9 opens an older East Ford save separately.
+Undo pauses the game and restores the entire map and clock to just before the edit, including intervening construction. Redo restores the later state. Up to 64 edits are retained in memory. A new edit clears redo. Loading clears both histories. F5 replaces the single Alder Vale slot in %LOCALAPPDATA%\FantasyObserver\Meadow-v7. F3 then F9 opens an older East Ford save separately.
 
 ## Trial rules
 

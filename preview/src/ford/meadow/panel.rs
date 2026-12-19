@@ -62,6 +62,12 @@ fn layer_controls(c: &mut Canvas<Button>, g: &Meadow) {
         SOFT,
     );
 
+    if g.lantern.tab.is_none() {
+        breach::controls(c, g);
+        if g.breach.tab.is_some() {
+            return;
+        }
+    }
     lantern::controls(c, g);
     if g.lantern.tab.is_some() {
         return;
@@ -131,12 +137,33 @@ fn layer_controls(c: &mut Canvas<Button>, g: &Meadow) {
         Policy,
         false,
     );
-    y += 39.;
+    y += if g.layer == 0 { 34. } else { 39. };
+    let surface = g.layer == 0;
+    let pitch = if surface { 28. } else { 33. };
+    let height = pitch - 3.;
     let tools = [
         Road, Stone, Homes, Commerce, Industry, Farms, Clinic, School, Erase, Inspect,
     ];
     let labels = ["1", "2", "3", "4", "5", "6", "7", "8", "X", "I"];
     for (i, k) in tools.into_iter().enumerate() {
+        if surface && i == 8 {
+            c.text(26., y, 0, "CASTLES", GOLD);
+            y += 19.;
+            for (index, &(kind, label)) in CASTLES.iter().enumerate() {
+                let key = ["9", "0", "K"][index];
+                c.button(
+                    [26., y, 186., height],
+                    &format!("{key}  {label}"),
+                    Estate(kind),
+                    g.estate == Some(kind),
+                );
+                c.rect(
+                    [26., y, 5., height],
+                    [[0.31, 0.57, 0.94], [0.29, 0.83, 0.62], [0.96, 0.46, 0.14]][index],
+                );
+                y += pitch;
+            }
+        }
         if let Some(title) = match i {
             0 => Some("ROADS"),
             2 => Some("ZONES"),
@@ -145,7 +172,7 @@ fn layer_controls(c: &mut Canvas<Button>, g: &Meadow) {
             _ => None,
         } {
             c.text(26., y, 0, title, GOLD);
-            y += 21.;
+            y += if surface { 19. } else { 21. };
         }
         let name = match k {
             Clinic | School => {
@@ -159,14 +186,14 @@ fn layer_controls(c: &mut Canvas<Button>, g: &Meadow) {
         let pair = !(2..8).contains(&i);
         let x = if pair && i % 2 == 1 { 121. } else { 26. };
         c.button(
-            [x, y, if pair { 91. } else { 186. }, 29.],
+            [x, y, if pair { 91. } else { 186. }, height],
             &format!("{}  {name}", labels[i]),
             Tool(k),
-            g.build.is_none() && g.tool == k,
+            g.estate.is_none() && g.build.is_none() && g.tool == k,
         );
-        c.rect([x, y, 5., 29.], view::color(k));
+        c.rect([x, y, 5., height], view::color(k));
         if !pair || i % 2 == 1 {
-            y += 33.;
+            y += pitch;
         }
     }
 }
@@ -270,12 +297,16 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     c.button([1067., 13., 90., 40.], "Save F5", Save, false);
     c.button([1164., 13., 95., 40.], "Load F9", Load, false);
     layer_controls(&mut c, g);
-    if g.lantern.tab.is_none() {
+    if g.lantern.tab.is_none() && g.breach.tab.is_none() {
         let x = 936.;
         let e = &city.world.economy;
-        let selected = g.selected.map(|id| city.root(id));
+        let selected = g
+            .selected
+            .map(|id| city.estate_at(id).unwrap_or_else(|| city.root(id)));
         let network = selected.and_then(|id| {
-            if city.network[id as usize] != SIZE {
+            if let Some(road) = city.estate_road(id) {
+                Some(city.network[road as usize])
+            } else if city.network[id as usize] != SIZE {
                 Some(city.network[id as usize])
             } else {
                 city.district(id)
@@ -417,7 +448,31 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                 ),
                 GOLD,
             );
-            if let Some(l) = city.world.lots.get(&id) {
+            if let Some(root) = city.estate_at(id) {
+                for (i, line) in city.estate_info(root).iter().take(10).enumerate() {
+                    c.text(
+                        x,
+                        y + 40. + i as f32 * 24.,
+                        usize::from(i == 0),
+                        line,
+                        if i == 0 { GOLD } else { WHITE },
+                    );
+                }
+                if city.world.castle.estates[&root].patrol.is_some() {
+                    let focus = Focus::Patrol(root);
+                    let active = g.follow == Some(focus);
+                    c.button(
+                        [x, y + 236., 200., 36.],
+                        if active {
+                            "Stop following"
+                        } else {
+                            "Follow patrol"
+                        },
+                        Follow(focus),
+                        active,
+                    );
+                }
+            } else if let Some(l) = city.world.lots.get(&id) {
                 let title = city.world.plots.get(&id).map_or_else(
                     || l.kind.label().to_owned(),
                     |p| {
@@ -513,7 +568,10 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                             .filter(|(_, r)| r.home == id || r.job == Some(id))
                             .max_by_key(|(_, r)| (r.shopping, r.job.is_some()))
                     }) {
-                        let job = r.job.map_or("No job".into(), |j| format!("Job {j}"));
+                        let job = city.castle_job(pid).map_or_else(
+                            || r.job.map_or("No job".into(), |j| format!("Job {j}")),
+                            |k| format!("{k:?} staff"),
+                        );
                         c.text(
                             x,
                             y + 113.,
@@ -615,6 +673,21 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     );
     let hint = if !g.message.is_empty() {
         g.message.as_str()
+    } else if let Some(k) = g.estate {
+        match k {
+            CastleKind::Keep => "Click to place a Keep. Local guards patrol connected roads.",
+            CastleKind::Refuge => "Click to place a Refuge. Staff open extra beds for evacuees.",
+            CastleKind::Citadel => {
+                "Click to place a Citadel. Staff stock supplies for nearby defenses."
+            }
+        }
+    } else if g.breach.tab.is_some() {
+        g.breach.hint()
+    } else if g.tool == Inspect
+        && g.build.is_none()
+        && g.selected.and_then(|i| city.estate_at(i)).is_some()
+    {
+        "Castle staff and services run automatically. X removes the whole site."
     } else if g.lantern.tab.is_some() {
         "Choose a tool, then click the map. L or Esc returns to building."
     } else if let Some(build) = g.build {
@@ -701,6 +774,13 @@ fn all_layer_tools_have_clickable_centers() {
                 .filter(|(_, b)| matches!(b, Tool(_)))
                 .count(),
             10
+        );
+        assert_eq!(
+            g.buttons
+                .iter()
+                .filter(|(_, b)| matches!(b, Estate(_)))
+                .count(),
+            if layer == 0 { 3 } else { 0 }
         );
         for ([x, y, w, h], button) in g.buttons.clone() {
             if button != Ignore {

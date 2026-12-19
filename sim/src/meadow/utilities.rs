@@ -155,8 +155,11 @@ impl Flow {
     }
 }
 impl City {
+    pub fn utility_node(&self, id: Id) -> bool {
+        self.world.utilities.nodes.contains_key(&id)
+    }
     pub fn utility_action(&mut self, id: Id, a: UtilityAction) -> Result<(), String> {
-        if id >= SIZE || self.network[id as usize] == SIZE {
+        if id >= SIZE || self.castle_reserved(id) || self.network[id as usize] == SIZE {
             return Err("Select a road for utilities.".into());
         }
         if a == BlockWater

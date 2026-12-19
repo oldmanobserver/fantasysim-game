@@ -299,7 +299,10 @@ pub fn groves(g: &Meadow) -> Mesh {
         return m;
     }
     for id in 0..PLANE {
-        if g.city.world.strata.trees.contains(&id) || g.city.world.lots.contains_key(&id) {
+        if g.city.castle_reserved(id)
+            || g.city.world.strata.trees.contains(&id)
+            || g.city.world.lots.contains_key(&id)
+        {
             continue;
         }
         let i = id as u32 + g.city.world.seed;
@@ -611,13 +614,21 @@ pub fn buildings(g: &Meadow) -> Mesh {
             }
         }
     }
+    keep_view::draw(g, &mut m);
     street_view::draw(g, &mut m);
     m
 }
 pub fn brush(g: &Meadow) -> Mesh {
     let mut m = Mesh::default();
+    keep_view::preview(g, &mut m);
+    if g.estate.is_some() {
+        return m;
+    }
     street_view::preview(g, &mut m);
-    if let Some(id) = g.selected.filter(|&i| floor(i) == g.layer) {
+    if let Some(id) = g
+        .selected
+        .filter(|&i| floor(i) == g.layer && g.city.estate_at(i).is_none())
+    {
         if let Some(plot) = g.city.world.plots.get(&g.city.root(id)) {
             rect(
                 &mut m,
@@ -630,6 +641,14 @@ pub fn brush(g: &Meadow) -> Mesh {
         for i in g.city.property(id) {
             outline(&mut m, i, color(Inspect))
         }
+    }
+    if g.hover.is_some_and(|i| g.city.estate_at(i).is_some())
+        && matches!(g.tool, Inspect | Erase)
+        && g.build.is_none()
+        && g.breach.tab.is_none()
+        && g.lantern.tab.is_none()
+    {
+        return m;
     }
     if g.lantern.tab == Some(lantern::Tab::Street) && !g.lantern.look {
         return m;
@@ -723,6 +742,7 @@ fn outline(m: &mut Mesh, id: Id, c: Color) {
 }
 pub fn people(g: &Meadow) -> Mesh {
     let mut m = Mesh::default();
+    keep_view::actors(g, &mut m);
     lantern::actors(g, &mut m);
     let e = &g.city.world.economy;
     let mut occupied = std::collections::BTreeSet::new();
@@ -756,6 +776,9 @@ pub fn people(g: &Meadow) -> Mesh {
         }
     }
     for (&id, r) in &e.residents {
+        if g.city.is_guard(id) {
+            continue;
+        }
         if r.at >= SIZE || r.next >= SIZE || floor(r.at) != g.layer {
             continue;
         }
@@ -763,7 +786,7 @@ pub fn people(g: &Meadow) -> Mesh {
         let delta = point(r.next) - a;
         let dwarf = g.city.family(r.home).1 || g.city.mixed(r.home) && id.is_multiple_of(2);
         let mut pos = a + delta * g.clock + V::Y * 0.016;
-        if r.target.is_none() && g.follow != Some(Focus::Person(id)) {
+        if r.target.is_none() && !g.city.evacuating(id) && g.follow != Some(Focus::Person(id)) {
             continue;
         }
         for j in 0..32 {

@@ -2,10 +2,32 @@
 
 ## Current handoff | 19 December 2026
 
-- **Playable** [Lantern Street](../../Lantern-Street.md) is integrated directly in Alder Vale Free Build. Play.cmd opens the paused empty city. Press L to turn surface roads into markets, set trade sites or manage utilities. The four levels, undo and the FO-LAND5 slot in Meadow-v5 are shared. Start fresh. F4 still cycles levels and F3 still opens East Ford.
-- **Decision** The owner requested C01–C08 in Free Build. AV13 records the decision. The layered build remains playable. Prepared towns exist only for automated checks.
-- **Evidence** target/reviews/20261219-071109-660.zip and the matching folder contain report.json, lantern-check.json and lantern_day, lantern_night, lantern_trade and lantern_utilities PNGs.
-- **Next** Reproduce player feedback against the above captures. Watch a reviewer identify the bridge and tariff recipients, trace both lots and handle the market closure two ways. Keep Gate C and slower hardware measurements open. Earlier A newcomer observation and B readability still need human evidence. The next roadmap milestone is D.
+- **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
+- **Playable** Play.cmd starts Alder Vale paused and empty. On Surface choose Keep (9), Refuge (0) or Citadel (K) just below Clinic and School. Click once on open or undeveloped zoned land. Add an adjoining road and resume. Inspect staff and effects with I. C opens expeditions and defense. L opens Lantern Street. F10 shows upper rooms. F5 and F9 use FO-LAND7 and Meadow-v7. See [The Breach](../../The-Breach.md).
+- **Evidence** target/reviews/20261219-132737-109.zip and matching directory. Use breach-check.json, breach_castle.png, breach_plan.png, breach_loft.png and breach_defense.png. The older castle editor screenshots and slot are historical.
+- **Next** Check both working trees and any owner feedback before editing. Watch a player site a castle, follow its patrol, interrupt access and see workers return. Gate D, earlier observations and slower hardware remain open. The next roadmap milestone is E, Generations. Prioritize independent family decisions, inheritance and traceable consequences while the player watches another district.
+
+## 19 December 2026 | Specialty castles and simulation priority
+
+Continued the uncommitted Breach work directly on main. Game D:/data/github/fantasysim-game at b36787348df954fe632c79e7634f2b9481619237 was one commit ahead. Items D:/data/github/fantasysim-items at 0fb9836382e20cee594606bafd44572668ab9c96. Preserved existing changes. Unrelated prompts edits in items were left alone. No branching, commits or pushes.
+
+Game changes in this pass cover sim/src/meadow.rs and meadow/{estates,castle,customs,defense,breach_trial}.rs, preview/src/ford/meadow/{mod,view,keep_view,breach,panel}.rs, scripts/Verify.ps1, README, START-HERE, Alder-Vale, Lantern-Street, Three-Neighborhoods, The-Breach and docs/observer/{PLAN,TASKS}. Items changes cover docs/observer/CONTENT.md and the live Requirements, GDD, Development Roadmap, Simulation Design, Data Architecture, TDD, User Interface Design and Procedural Asset Generation under 2026/Requirements. The feasibility snapshot and archives remain historical.
+
+Ran cargo fmt --all, cargo build --release --locked -p observer-preview -p observer-runner and powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Verify.ps1. Full run 20261219-132737-109 passed build, formatting, strict Clippy, 98 tests, replay, 99 screenshots and ZIP integrity. Route targets met. No skipped stages. Reviewed the new palette, cutaway, three castle profiles, staffing and response. One-click sites replace unclaimed zoning, wait for roads and start automatically. Erase and undo include the whole property. Tests cover six distinct workers, offscreen patrol parity, staffing after a road cut and recovery, automatic response selection, shelter and stock consumption.
+
+Trial choices include 3×3, 5×5 and 7×7 surface sites. Gates are entrances to complete properties. Internal pieces remain in the engine for geometry, materials and isolated regression checks. Only the specialty catalog is player-facing. Workers come from the connected district after existing jobs. A staffed castle can select drill locations automatically when the player starts a response without waypoints. Threats stay off by default. AV15–16 guide future features and do not claim all existing tools already run automatically.
+
+## 19 December 2026 | D01–D06 The Breach
+
+Both main working trees began clean. Game D:/data/github/fantasysim-game at b36787348df954fe632c79e7634f2b9481619237 was already one commit ahead. Items D:/data/github/fantasysim-items at 0fb9836382e20cee594606bafd44572668ab9c96. No branches, commits or pushes created.
+
+Game changes cover README, START-HERE, Alder-Vale, Three-Neighborhoods, Lantern-Street, The-Breach, docs/observer/PLAN and TASKS, Play.cmd, scripts/Verify.ps1, sim/src/meadow.rs and meadow/{castle,expedition,defense,breach_trial,strata,street,utilities,customs,economy}.rs, preview/src/gpu.rs and ford/meadow/{mod,panel,view,breach,keep_view}.rs and runner/src/main.rs. Items changes cover docs/observer/CONTENT.md and 2026/Requirements/Fantasy_City_Builder_Requirements_v0.1.md.
+
+Ran cargo fmt --all, cargo build --release --locked -p observer-preview -p observer-runner and powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Verify.ps1. Full run 20261219-073553-620 passed format, build, strict Clippy, 92 tests, replay, 99 captures and ZIP integrity. No verification stages skipped. Route result was route targets met. Reviewed the castle exterior, blueprint, upper floor cutaway, party and evacuation.
+
+The gate test links four mined stone to a new wall, stops a supply cart at a closed gate, reloads and reopens. V08 compares an on-camera party to restored offscreen play at 4x while building on the surface. Peaceful and armed variants use the same site. V09 covers revival on the last eligible tick, the alternative 40-crown estate, and reload during probate. The response uses a local roster, two arrivals per tile each tick, a dedicated cart and commander priorities.
+
+Trial scope includes four-tick parallel construction with local fallback material, two castle floors, one survey and guild, one habitat, optional threats off by default and a local strategic pressure model. Rooms provide access and shelter. Supply stock is a dedicated quartermaster account. Keep the existing clock and city authoritative. Do not treat automated checks as player acceptance.
 
 ## 19 December 2026 | C01–C08 Lantern Street
 

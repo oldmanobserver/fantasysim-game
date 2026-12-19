@@ -2,6 +2,10 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Simulation priority
+
+AV14–16 apply to all future milestones. Give the player a consequential choice such as a location, policy, service or risk. Residents and institutions handle routine decisions, resource use and recovery. Prefer observing a resident, explaining a shortage or tracing a consequence over adding more placement tools. Keep optional fine control separate from the default path. Check that progress continues away from the camera and survives save and load. For Generations, focus on household choices, succession and the history those actions produce.
+
 ## Decision order
 
 1. Apply the owner's latest explicit decisions and record changes in the affected requirements and tracker.
@@ -39,6 +43,10 @@ The [layered town](../../Three-Neighborhoods.md) belongs in one Free Build world
 ## C | Lantern Street in Free Build
 
 The owner requested C01–C08 directly in Alder Vale. AV13 records the decision. Use [the street guide](../../Lantern-Street.md) and the latest tracker entry. Keep schedules, customs and utilities in the same city simulation. Review V05 and V07 with the mixed population trial and four captures. For Gate C, observe a player tracing both beneficiaries and both lots, then clearing a route two ways. Keep slower hardware profiling and earlier human observations open.
+
+## D | The Breach in Free Build
+
+AV14 integrates [The Breach](../../The-Breach.md) into the existing city. The player places a complete castle and chooses the survey site. Local workers patrol, prepare shelter or pack supplies automatically. The internal parts serve simulation, rendering and tests. Keep peaceful progress available. Verify the same response with the party watched and off camera, including ongoing construction, gate access, interrupted routes, recovery, revival and estate exclusivity. For Gate D watch a player follow the discovery from digging to exploration, keep building while the party travels and return to the same encounter. Keep previous human reviews open.
 
 ## Engineering boundaries
 

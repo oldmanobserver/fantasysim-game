@@ -185,6 +185,7 @@ impl City {
     fn verge_free(&self, id: Id) -> bool {
         let t = &self.world.strata;
         self.ready(id)
+            && !self.castle_reserved(id)
             && !self.world.lots.contains_key(&id)
             && !(1..4).any(|i| {
                 t.stairs.contains(&(id + i * PLANE)) || t.lifts.contains(&(id + i * PLANE))
@@ -218,6 +219,9 @@ impl City {
                 return Err(format!("Road missing at {}, {}", id % SIDE, id / SIDE));
             }
             if action == Designate {
+                if self.castle_reserved(id) {
+                    return Err("Keep the gate clear".into());
+                }
                 let vertical = if a == b {
                     sides(id, false).any(|n| road(&n))
                 } else {

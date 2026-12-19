@@ -44,6 +44,16 @@ mod customs;
 pub use customs::*;
 mod utilities;
 pub use utilities::*;
+mod estates;
+pub use estates::*;
+mod castle;
+pub use castle::*;
+mod expedition;
+pub use expedition::*;
+mod defense;
+pub use defense::*;
+mod breach_trial;
+pub use breach_trial::*;
 mod lantern_trial;
 pub use lantern_trial::*;
 mod free_trial;
@@ -117,6 +127,9 @@ pub struct District {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct World {
+    pub castle: Castle,
+    pub expedition: Expedition,
+    pub defense: Defense,
     pub street: Street,
     pub trade: Trade,
     pub utilities: Utilities,
@@ -146,6 +159,9 @@ impl City {
     pub fn new(seed: u32, capacity: [u32; 5]) -> Self {
         Self {
             world: World {
+                castle: Castle::default(),
+                expedition: Expedition::default(),
+                defense: Defense::default(),
                 street: Street::default(),
                 trade: Trade::default(),
                 utilities: Utilities::default(),
@@ -284,10 +300,19 @@ impl City {
                 })
                 .collect()
         };
-        if ids.is_empty() {
+        // A drag removes entire castles and ordinary parcels in one undo step.
+        let mut estates = std::collections::BTreeSet::new();
+        if k == Erase && !self.world.castle.estates.is_empty() {
+            estates.extend(area(a, b, k).into_iter().filter_map(|i| self.estate_at(i)));
+        }
+        if ids.is_empty() && estates.is_empty() {
             return 0;
         }
         self.checkpoint();
+        for &root in &estates {
+            self.remove_estate(root);
+        }
+
         for &id in &ids {
             if k == Erase {
                 self.world.lots.remove(&id);
@@ -311,7 +336,7 @@ impl City {
             self.claim(a, p)
         }
         self.rebuild();
-        ids.len()
+        ids.len() + estates.len()
     }
     fn checkpoint(&mut self) {
         if self.undo.len() >= 64 {
@@ -342,6 +367,7 @@ impl City {
         self.connect();
         self.utility_cleanup();
         self.sync_economy();
+        self.estate_staff();
         self.census();
     }
     fn connect(&mut self) {
@@ -374,7 +400,11 @@ impl City {
             self.districts.clear();
         }
         for (&start, l) in &self.world.lots {
-            if !l.kind.road() || freight && !self.cart_open(start) || net[start as usize] != SIZE {
+            if !l.kind.road()
+                || self.castle_blocked(start)
+                || freight && !self.cart_open(start)
+                || net[start as usize] != SIZE
+            {
                 continue;
             }
             if !freight {
@@ -385,6 +415,7 @@ impl City {
             while let Some(p) = q.pop_front() {
                 for n in adjacent(p).chain(self.links(p, freight)) {
                     if net[n as usize] == SIZE
+                        && !self.castle_blocked(n)
                         && (!freight || self.cart_open(n))
                         && self.world.lots.get(&n).is_some_and(|l| l.kind.road())
                     {
@@ -490,7 +521,8 @@ impl City {
     }
     pub fn step(&mut self) -> bool {
         self.world.ticks += 1;
-        if self.street_step() {
+        let castle_changed = self.castle_step();
+        if self.street_step() || castle_changed {
             self.connect();
             self.census();
         }
@@ -544,13 +576,16 @@ impl City {
         }
         self.advance_economy();
         self.utility_step();
+        self.estate_step();
         self.trade_step();
+        self.expedition_step();
+        self.defense_step();
         self.census();
-        developed
+        developed || castle_changed
     }
     pub fn encode(&self) -> Result<Vec<u8>, String> {
         let bytes = serde_json::to_vec(&self.world).map_err(|e| e.to_string())?;
-        let mut out = b"FO-LAND5".to_vec();
+        let mut out = b"FO-LAND7".to_vec();
         out.extend(crc32fast::hash(&bytes).to_le_bytes());
         out.extend(bytes);
         Ok(out)
@@ -558,7 +593,7 @@ impl City {
     pub fn restore(&mut self, data: &[u8]) -> Result<(), String> {
         if data.len() < 12
             || data.len() > 16_000_000
-            || &data[..8] != b"FO-LAND5"
+            || &data[..8] != b"FO-LAND7"
             || data[8..12] != crc32fast::hash(&data[12..]).to_le_bytes()
         {
             return Err("Invalid meadow save".into());
@@ -580,7 +615,10 @@ impl City {
         candidate.civic = self.civic;
         candidate.world = w;
         candidate.connect();
-        if !candidate.valid_street()
+        if !candidate.valid_castle()
+            || !candidate.valid_expedition()
+            || !candidate.valid_defense()
+            || !candidate.valid_street()
             || !candidate.valid_trade()
             || !candidate.valid_utilities()
             || !candidate.valid_origins()

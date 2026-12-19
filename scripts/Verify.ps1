@@ -50,7 +50,7 @@ try {
     $report.items=Get-TreeState $items
     $report.prebuilt = $portable
     if ($portable) {
-        Write-Host 'Local Lantern Street release runtime checks only. Source compilation and unit tests skipped.'
+        Write-Host 'Local The Breach release runtime checks only. Source compilation and unit tests skipped.'
         foreach ($step in 'format','build','lint','tests') {
             $report.checks+=@{name=$step;status='skipped'}
         }
@@ -67,6 +67,9 @@ try {
         Invoke-Check tests (@('test','--locked')+$scope)
         Invoke-Check replay @('run','--release','--locked','-p','observer-runner','--',$fixture,$out)
     }
+    $report.breach=Get-Content (Join-Path $out 'breach-check.json') -Raw | ConvertFrom-Json
+    if ($report.breach.estates.types -ne 3 -or !$report.breach.estates.replay) {throw "Specialty castles failed"}
+    if (!$report.breach.replay -or !$report.breach.peaceful) { throw 'Breach command replay failed' }
     $report.lantern=Get-Content (Join-Path $out 'lantern-check.json') -Raw | ConvertFrom-Json
     if ($report.lantern.trials[-1].residents -ne 10000 -or @($report.lantern.trials | Where-Object { !$_.replay }).Count) {throw 'Lantern Street replay or population mismatch'}
     $report.layers=Get-Content (Join-Path $out 'layers-check.json') -Raw | ConvertFrom-Json
@@ -108,7 +111,7 @@ try {
         }
         $report.graphics=Get-Content (Join-Path $out 'graphics.json') -Raw | ConvertFrom-Json
         if (!(Test-Path (Join-Path $out 'preview.png')) -or $report.graphics.seed -ne $report.seed -or $report.graphics.synchronized_frame_ms.Count -ne 10) {throw 'Missing capture evidence'}
-        foreach ($name in 'overhead','street','morning','sunset','flow','boundary_before','boundary_after','away','return','detail','paint_0','paint_90','paint_180','paint_270','paint_far','paint_shift','variants','cottages','plots','porch','mounted','dusk','locked','rerolled','reloaded','meadow','gust','garden','distance','calm','calm_later','bridge','approach','farm','alignment','village','mill','span','lane','marked','walkers','night','planning','tunnel','canopy','stride','sails','evening','lamps','grass','unload','restored','districts','expedition','families','arrival','camp','junction','connected','closed','zoning','works','disruption','market_day','household_view','growth','wilds','blueprint','neighborhood','scale_view','farmstead','yards','campus','working_plan','worker','shopping','freight','closure','supplied','free_surface','free_mine','free_canopy','free_loft','lantern_day','lantern_night','lantern_trade','lantern_utilities','tier_surface','tier_mine','tier_upstairs','tier_canopy','tier_seam','tier_crowd') {
+        foreach ($name in 'overhead','street','morning','sunset','flow','boundary_before','boundary_after','away','return','detail','paint_0','paint_90','paint_180','paint_270','paint_far','paint_shift','variants','cottages','plots','porch','mounted','dusk','locked','rerolled','reloaded','meadow','gust','garden','distance','calm','calm_later','bridge','approach','farm','alignment','village','mill','span','lane','marked','walkers','night','planning','tunnel','canopy','stride','sails','evening','lamps','grass','unload','restored','districts','expedition','families','arrival','camp','junction','connected','closed','zoning','works','disruption','market_day','household_view','growth','wilds','blueprint','neighborhood','scale_view','farmstead','yards','campus','working_plan','worker','shopping','freight','closure','supplied','free_surface','free_mine','free_canopy','free_loft','lantern_day','lantern_night','lantern_trade','lantern_utilities','breach_castle','breach_loft','breach_party','breach_defense','breach_plan','tier_surface','tier_mine','tier_upstairs','tier_canopy','tier_seam','tier_crowd') {
             if (!(Test-Path (Join-Path $out "$name.png"))) {throw "Missing $name capture"}
         }
         $report.density=Get-Content (Join-Path $out 'density.json') -Raw | ConvertFrom-Json

@@ -49,6 +49,10 @@ fn validate(
         out.join("lantern-check.json"),
         serde_json::to_vec_pretty(&observer_sim::meadow::lantern_check()?)?,
     )?;
+    std::fs::write(
+        out.join("breach-check.json"),
+        serde_json::to_vec_pretty(&observer_sim::meadow::breach_check()?)?,
+    )?;
     let founding = observer_sim::founding::verify(t.seed, &t.founding, &dir)?;
     std::fs::write(
         out.join("development.json"),

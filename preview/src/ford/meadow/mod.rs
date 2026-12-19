@@ -5,7 +5,11 @@ mod review;
 enum Focus {
     Person(u64),
     Freight(Id),
+    Patrol(Id),
+    Party,
 }
+mod breach;
+mod keep_view;
 mod lantern;
 mod panel;
 mod street_view;
@@ -19,7 +23,9 @@ use Use::*;
 #[derive(Clone, Copy, PartialEq)]
 enum Button {
     Lantern(lantern::Command),
+    Breach(breach::Command),
     Tool(Use),
+    Estate(CastleKind),
     Level(u16),
     NameTree(Id),
     BuildTool(Build),
@@ -42,6 +48,7 @@ pub struct Meadow {
     in_district: bool,
     city: City,
     lantern: lantern::Menu,
+    breach: breach::Menu,
     layer: u16,
     build: Option<Build>,
     naming: Option<(Id, String)>,
@@ -49,6 +56,7 @@ pub struct Meadow {
     speed: u32,
     clock: f32,
     tool: Use,
+    estate: Option<CastleKind>,
     selected: Option<Id>,
     stroke: Option<Id>,
     hover: Option<Id>,
@@ -83,7 +91,7 @@ fn directory() -> PathBuf {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("target"))
         .join("FantasyObserver")
-        .join("Meadow-v5")
+        .join("Meadow-v7")
 }
 fn point(id: Id) -> V {
     V::new(
@@ -100,6 +108,7 @@ impl Meadow {
             in_district: false,
             city: City::from_terrain(t),
             lantern: Default::default(),
+            breach: Default::default(),
             layer: 0,
             build: None,
             naming: None,
@@ -107,6 +116,7 @@ impl Meadow {
             speed: 1,
             clock: 0.,
             tool: Road,
+            estate: None,
             selected: None,
             stroke: None,
             hover: None,
@@ -226,12 +236,33 @@ impl Meadow {
         ) {
             self.follow = None;
         }
-        if matches!(b, Button::Tool(_) | Button::BuildTool(_)) {
+        if matches!(
+            b,
+            Button::Tool(_)
+                | Button::BuildTool(_)
+                | Button::Level(_)
+                | Button::Breach(_)
+                | Button::Lantern(_)
+        ) {
+            self.estate = None;
+        }
+        if matches!(
+            b,
+            Button::Tool(_) | Button::BuildTool(_) | Button::Estate(_)
+        ) {
+            self.breach = Default::default();
             self.lantern = Default::default();
             self.world = true;
         }
         match b {
-            Button::Lantern(cmd) => self.lantern_command(cmd),
+            Button::Breach(cmd) => {
+                self.lantern = Default::default();
+                self.breach_command(cmd)
+            }
+            Button::Lantern(cmd) => {
+                self.breach = Default::default();
+                self.lantern_command(cmd)
+            }
             Button::District(_) => unreachable!(),
             Button::Follow(f) => {
                 self.actors = true;
@@ -266,6 +297,17 @@ impl Meadow {
                     "{} policy applies to future homes on this level.",
                     self.city.policy(self.layer)
                 );
+            }
+            Button::Estate(kind) => {
+                if self.layer != 0 {
+                    self.layer = 0;
+                    self.refresh();
+                }
+                self.estate = Some(kind);
+                self.build = None;
+                self.tool = Inspect;
+                self.selected = None;
+                self.follow = None;
             }
             Button::Tool(k) => {
                 self.build = None;
@@ -346,11 +388,23 @@ impl Meadow {
         self.follow = None;
         self.message.clear();
         self.naming = None;
+        if self.breach.tab.is_some() {
+            self.breach_commit(a, b);
+            return;
+        }
         if self.lantern.tab.is_some() {
             self.lantern_commit(a, b);
             return;
         }
-        if let Some(tool) = self.build {
+        if let Some(kind) = self.estate {
+            match self.city.place_estate(a, kind) {
+                Ok(()) => {
+                    self.refresh();
+                    self.selected = Some(a);
+                }
+                Err(err) => self.message = err,
+            }
+        } else if let Some(tool) = self.build {
             match self.city.build_layer(a, b, tool) {
                 Ok(_) => {
                     self.refresh();
@@ -362,6 +416,9 @@ impl Meadow {
             self.selected = Some(self.city.root(b))
         } else {
             let n = self.city.edit(a, b, self.tool);
+            if n > 0 && self.tool == Erase {
+                self.selected = None;
+            }
             if n > 0 {
                 self.world = true;
                 self.vegetation = true;
@@ -461,8 +518,12 @@ impl Meadow {
                         Digit6 => Tool(Farms),
                         Digit7 => Tool(Clinic),
                         Digit8 => Tool(School),
+                        Digit9 => Estate(CastleKind::Keep),
+                        Digit0 => Estate(CastleKind::Refuge),
+                        KeyK => Estate(CastleKind::Citadel),
                         KeyX => Tool(Erase),
                         KeyI => Tool(Inspect),
+                        KeyC => Breach(breach::Command::Toggle),
                         KeyL => Lantern(lantern::Command::Toggle),
                         KeyQ => Turn(-1),
                         KeyE => Turn(1),
@@ -572,8 +633,11 @@ impl Meadow {
             while self.clock >= 1. {
                 self.clock -= 1.;
                 let changed = self.city.step();
-                self.world |= changed || self.city.lantern().is_some();
-                self.mark |= self.lantern.tab.is_some();
+                self.world |=
+                    changed || self.city.lantern().is_some() || self.city.party_at().is_some();
+                self.mark |= self.estate.is_some()
+                    || self.lantern.tab.is_some()
+                    || self.breach.tab.is_some();
                 self.vegetation |= changed && self.layer >= 2;
                 self.hud = true
             }
@@ -582,6 +646,14 @@ impl Meadow {
         if let Some(f) = self.follow {
             let e = &self.city.world.economy;
             let pair = match f {
+                Focus::Patrol(root) => self
+                    .city
+                    .world
+                    .castle
+                    .estates
+                    .get(&root)
+                    .and_then(|e| e.patrol.zip(e.next)),
+                Focus::Party => self.city.party_at().map(|i| (i, i)),
                 Focus::Person(id) => e.residents.get(&id).map(|r| (r.at, r.next)),
                 Focus::Freight(id) => e.deliveries.get(&id).map(|r| (r.at, r.next)),
             };
@@ -640,6 +712,12 @@ impl Meadow {
     }
     pub fn capture(&mut self, name: &str) {
         self.lantern = Default::default();
+        self.breach = Default::default();
+        self.estate = None;
+        if name.starts_with("breach_") {
+            self.capture_breach(name);
+            return;
+        }
         if name.starts_with("lantern_") {
             self.capture_lantern(name);
             return;

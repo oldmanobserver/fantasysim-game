@@ -17,7 +17,7 @@ pub struct Economy {
     pub lost: u64,
     pub tools: u64,
     pub repairs: u64,
-    next_id: u64,
+    pub(super) next_id: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -201,13 +201,20 @@ impl City {
         // Retain workers in existing jobs whenever their positions still fit
         // the local workforce, giving food production and trade first call.
         let mut active = BTreeSet::new();
-        for r in e.residents.values() {
+        for (&id, r) in &e.residents {
+            if self.on_duty(id) {
+                continue;
+            }
             if let Some(job) = self.district(r.home).and_then(|d| jobs.get_mut(&d)?.pop()) {
                 active.insert(job);
             }
         }
         let mut available = active.clone();
-        for r in e.residents.values_mut() {
+        for (&id, r) in &mut e.residents {
+            if self.on_duty(id) {
+                r.job = None;
+                continue;
+            }
             r.job = r.job.filter(|&j| {
                 active.contains(&j)
                     && self.district(j) == self.district(r.home)
@@ -220,7 +227,10 @@ impl City {
                 .or_default()
                 .push(job);
         }
-        for r in e.residents.values_mut().filter(|r| r.job.is_none()) {
+        for (&id, r) in &mut e.residents {
+            if r.job.is_some() || self.on_duty(id) {
+                continue;
+            }
             r.job = self.district(r.home).and_then(|d| jobs.get_mut(&d)?.pop());
         }
         let mut markets = BTreeMap::<Id, Vec<Id>>::new();
@@ -270,6 +280,14 @@ impl City {
             let home = r.home;
             if advance {
                 r.at = r.next
+            }
+            if self.on_duty(id) {
+                r.target = None;
+                r.shopping = false;
+                if advance {
+                    r.next = r.at;
+                }
+                continue;
             }
             if r.target.is_some_and(|t| {
                 t != home

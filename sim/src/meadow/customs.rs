@@ -209,7 +209,7 @@ impl City {
                 if t.current().is_some() {
                     return Err("Finish the current journey first".into());
                 }
-                if self.network[id as usize] == SIZE {
+                if self.castle_reserved(id) || self.network[id as usize] == SIZE {
                     return Err("Select a road tile".into());
                 }
                 if a == Gate {
@@ -325,10 +325,14 @@ impl City {
                 Loaded if gate_open => e.phase = Queue,
                 Queue if gate_open => {
                     let district = self.network[e.gate as usize];
+                    let castle_staff = self.estate_workers();
                     // Inspector is a local resident available for gate duty.
                     if let Some((&worker, _)) =
-                        self.world.economy.residents.iter().find(|(_, r)| {
-                            r.job.is_none() && self.district(r.home) == Some(district)
+                        self.world.economy.residents.iter().find(|(i, r)| {
+                            !self.on_duty(**i)
+                                && !castle_staff.contains(*i)
+                                && r.job.is_none()
+                                && self.district(r.home) == Some(district)
                         })
                     {
                         e.inspector = Some(worker);

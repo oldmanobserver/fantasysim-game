@@ -100,7 +100,10 @@ impl City {
         if matches!(k, Erase | Inspect) {
             return true;
         }
-        if !self.ready(id) || self.street_reserved(id) {
+        if !self.ready(id)
+            || self.street_reserved(id)
+            || self.castle_reserved(id) && !(k.road() && self.has_road(id))
+        {
             return false;
         }
         let s = &self.world.strata;
@@ -121,6 +124,7 @@ impl City {
     }
     pub fn can_erase(&self, id: Id) -> bool {
         id < SIZE
+            && !self.castle_reserved(id)
             && !self.street_protected(id)
             && !self.trade_protected(self.root(id))
             && (floor(id) != 0
@@ -164,6 +168,11 @@ impl City {
         }
         let s = &self.world.strata;
         let under = a % PLANE;
+        if matches!(tool, Stairs | Lift | Tree)
+            && (self.castle_reserved(under) || self.castle_reserved(a))
+        {
+            return Err("Reserved for the castle".into());
+        }
         if matches!(tool, Stairs | Lift | Tree) && self.street_reserved(under) {
             return Err("Reserved for street frontage".into());
         }
@@ -173,6 +182,9 @@ impl City {
                     return Err("Choose the matching level".into());
                 }
                 let ids = area(a, b, Inspect);
+                if ids.iter().any(|&id| self.castle_reserved(id)) {
+                    return Err("Castle floor reserved".into());
+                }
                 if !ids
                     .iter()
                     .any(|&i| s.terrain.contains(&i) || adjacent(i).any(|n| s.terrain.contains(&n)))
@@ -286,7 +298,8 @@ impl City {
             Dig | Deck | Loft => {
                 for &id in &ids {
                     let base = id % PLANE;
-                    let plant = !self.world.lots.contains_key(&base)
+                    let plant = !self.world.castle.parts.contains_key(&base)
+                        && !self.world.lots.contains_key(&base)
                         && !(1..4).any(|i| s.landing(i * PLANE + base));
                     s.insert(id, plant);
                 }
@@ -351,7 +364,8 @@ impl City {
             && s.masonry.is_subset(&s.supports)
             && s.masonry.is_subset(&s.mined)
             && s.mined.iter().all(|&id| floor(id) == 1)
-            && u64::from(s.stone) + 2 * s.masonry.len() as u64 == 4 * s.mined.len() as u64
+            && u64::from(s.stone) + self.castle_stone() + 2 * s.masonry.len() as u64
+                == 4 * s.mined.len() as u64
             && s.trees.iter().all(|&id| {
                 id < PLANE
                     && !self.world.lots.contains_key(&id)
