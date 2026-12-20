@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P34 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P35 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Gameplay priority
 
@@ -174,3 +174,7 @@ P > Households shows the latest live midnight review. Actual meals, road access,
 ## P34 Competing farms and shops
 
 F > Competition lets you inspect household invoices, business offers, orders and revenue. Staffed firms in the same road district compete on price and queues. Scarcity and rival counts affect the next offers. Toggle fixed rates to charge two crowns per local supplier. An absent supplier costs four outside. Cash settlement affects profits and taxes independently of physical food collection. A projected finance batch uses one price review.
+
+## P35 Council hearings and civic decisions
+
+P > Hearings or an alert opens cases about bread, medical access, industry, schooling and welcoming neighbors. From day two the council gives three days to choose, then resolves the issue without spending public funds. The next case can open 14 days after a ruling. Decisions affect happiness and prosperity for ten days. Some fund study or transfer money to poorer homes. Family grants cannot create food. Historical projections use the latest street conditions.

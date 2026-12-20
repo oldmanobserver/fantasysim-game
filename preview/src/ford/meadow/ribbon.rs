@@ -126,6 +126,9 @@ pub(super) fn top(c: &mut Canvas<Button>, g: &Meadow) {
 pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
     let city = &g.city;
     if g.tray < 5 && g.selected.is_none() && g.follow.is_none() {
+        if let Some(s) = city.event_prompt() {
+            c.button([278., 58., 320., 32.], &s, Tray(15), true);
+        }
         let missed = city.world.economy.relief.missed;
         if missed > 0 {
             c.button(
@@ -183,6 +186,19 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ],
         );
     }
+    if g.tray == 15 {
+        ledger(c, "Council hearings", &city.event_lines());
+        actions(
+            c,
+            "Decisions",
+            &[
+                ("Choose A", Goal(ambitions::Action::EventA)),
+                ("Choose B", Goal(ambitions::Action::EventB)),
+                ("Let council decide", Goal(ambitions::Action::EventWait)),
+                ("Council", Tray(9)),
+            ],
+        );
+    }
     if g.tray == 12 {
         ledger(
             c,
@@ -221,6 +237,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             c,
             "Civic policies",
             &[
+                ("Hearings", Tray(15)),
                 ("Households", Tray(13)),
                 ("Change charter", Council(Charter)),
                 ("Migration", Council(Border)),
@@ -761,6 +778,12 @@ impl Meadow {
                 self.city.step();
             }
             self.selected = self.city.world.finance.households.keys().next().copied();
+        }
+        if name == "vale_hearings" {
+            self.tray = 15;
+            while self.city.day() < 2 {
+                self.city.step();
+            }
         }
         if name == "vale_journals" {
             self.tray = 12;

@@ -1,6 +1,8 @@
 //! Open-ended civic goals. History advances these daily from the same staffing
 //! snapshot used by the economy. No construction or combat is mandatory.
 use super::*;
+#[path = "events.rs"]
+mod events;
 
 const FIELDS: [&str; 3] = ["Agriculture", "Metallurgy", "Medicine"];
 const STUDY: u32 = 90;
@@ -48,6 +50,9 @@ const RECORDS: [&str; 7] = [
 ];
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Action {
+    EventA,
+    EventB,
+    EventWait,
     Accept,
     Decline,
     Fund,
@@ -67,6 +72,7 @@ struct Petition {
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Ambitions {
+    hearings: events::Hearings,
     petitions: [Petition; 6],
     cursor: usize,
     records: [u64; 7],
@@ -137,13 +143,14 @@ impl Ambitions {
 impl City {
     pub fn ambitions_day(&mut self) {
         let day = self.day();
+        if self.world.ambitions.last >= day {
+            return;
+        }
+        self.hearing_day(day);
         let d = &self.total;
         let places = std::array::from_fn::<_, 5, _>(|i| self.effective_capacity(i));
         let w = &mut self.world;
         let a = &mut w.ambitions;
-        if a.last >= day {
-            return;
-        }
         a.last = day;
         if d.people == 0 {
             a.happiness = 0;
@@ -178,6 +185,9 @@ impl City {
             / 8)
         .saturating_sub(f.tax.saturating_sub(15))
         .min(100);
+        let (joy, wealth) = a.hearings.effects(day);
+        a.happiness = a.happiness.saturating_add_signed(joy).min(100);
+        a.prosperity = a.prosperity.saturating_add_signed(wealth).min(100);
         let conditions = [
             farm > 0 && market > 0,
             school > 0,
@@ -248,6 +258,9 @@ impl City {
     }
     pub fn ambition(&mut self, action: self::Action) -> Result<&'static str, String> {
         use self::Action::*;
+        if matches!(action, EventA | EventB | EventWait) {
+            return self.rule_on_event(action);
+        }
         let day = self.day();
         let a = &self.world.ambitions;
         let current = a.selected();
@@ -280,6 +293,7 @@ impl City {
         }
         let a = &mut self.world.ambitions;
         Ok(match action {
+            EventA | EventB | EventWait => unreachable!(),
             Accept => {
                 a.petitions[goal].accepted = day;
                 "Accepted. Hold the goal for three days."
@@ -436,7 +450,8 @@ impl City {
     pub fn valid_ambitions(&self) -> bool {
         let day = self.day();
         let a = &self.world.ambitions;
-        a.cursor < 6
+        a.hearings.valid(day)
+            && a.cursor < 6
             && a.priority < 4
             && a.last == self.world.archive.through
             && a.sources.iter().all(|&v| v <= 7)

@@ -1010,6 +1010,7 @@ impl Gpu {
             "vale_diplomacy",
             "vale_households",
             "vale_competition",
+            "vale_hearings",
             "vale_journals",
             "vale_wonders",
             "vale_lane",
