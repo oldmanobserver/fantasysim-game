@@ -1050,6 +1050,43 @@ impl Meadow {
             self.tray = 16 + page as u8;
         }
         if let Some(page) = [
+            "vale_seasons",
+            "vale_crises",
+            "vale_politics",
+            "vale_objectives",
+        ]
+        .iter()
+        .position(|n| *n == name)
+        {
+            self.tray = 33 + page as u8;
+            self.city = City::new(self.city.world.seed, self.city.capacity);
+            let a = pos(44, 46);
+            self.city.author(creator::Action::Village, a, a).unwrap();
+            while self.city.day() < 10 {
+                self.city.step();
+            }
+            self.city.trade_action(a, TradeAction::Gate).unwrap();
+            match page {
+                0 => {
+                    self.city.season_action().unwrap();
+                }
+                1 | 3 => {
+                    self.city.crisis_action(crises::Action::Trigger).unwrap();
+                }
+                _ => {
+                    for _ in 0..4 {
+                        self.city.finance_action(finance::Action::TaxUp).unwrap();
+                    }
+                }
+            }
+            while self.city.day() < [282, 13, 18, 50][page] {
+                self.city.step();
+            }
+            assert!(!self.city.world.finance.unlimited);
+            self.camera.target = point(pos(51, 46));
+            self.camera.radius = 20.;
+        }
+        if let Some(page) = [
             "vale_peoples",
             "vale_magic",
             "vale_festival_rites",

@@ -679,7 +679,14 @@ impl City {
         }
         let mut changes = vec![];
         let mut starts = 0;
-        for id in self.world.lots.keys().copied().collect::<Vec<_>>() {
+        // Built properties dominate a mature city. Avoid a second tree walk for them.
+        for id in self
+            .world
+            .lots
+            .iter()
+            .filter_map(|(&i, l)| (!l.built()).then_some(i))
+            .collect::<Vec<_>>()
+        {
             let l = self.world.lots[&id];
             if l.built() || self.root(id) != id {
                 continue;

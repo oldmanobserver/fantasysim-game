@@ -62,7 +62,7 @@ Press F to see the treasury, adjust taxes and funding or inspect a firm. A road 
 
 With residents settled, run past midnight. Open Goals with O. Accept a petition and keep its condition true for three days. Research lets you direct study and invest in a wonder. Districts ranks local coverage. City records keeps the last twelve snapshots across saves, ranked by fame. Further study opens six specialized fields. Staff the required institutions before commissioning wonders.
 
-After the first week, open Council with P and click a home. Check friendships and pay, enable training or mutual aid and watch the next weekly update. Leave time running in the live town for migration and workplace action. Historical projection holds street activity fixed.
+After the first week, open Council with P and click a home. Check friendships and pay, enable training or mutual aid and watch the next weekly update. Leave time running in the live town for migration and workplace action. Ledger projection holds street activity fixed.
 
 Bank & property in Treasury lets you switch lenders, settle a loan or trade ownership of a firm. A household needs enough savings to buy from the city. Restructuring limits public borrowing. Check the 30-day forecast before expanding services.
 
@@ -132,7 +132,7 @@ In P > Journals follow a resident or change the city between six and eight hour 
 
 ## P33 Household needs and migration
 
-P > Households shows the latest live midnight review. Actual meals, road access, savings, a staffed local clinic and school, and evenings out affect happiness and weekly confidence. Willing households can welcome a newcomer. Host grants pay 40 crowns on successful arrival. After three strained reviews an unemployed guest can leave at weekly review. Check Migration and Mutual aid to adjust existing policies. Historical projection holds household needs still.
+P > Households shows the latest live midnight review. Actual meals, road access, savings, a staffed local clinic and school, and evenings out affect happiness and weekly confidence. Willing households can welcome a newcomer. Host grants pay 40 crowns on successful arrival. After three strained reviews an unemployed guest can leave at weekly review. Check Migration and Mutual aid to adjust existing policies. Ledger projection holds household needs still.
 
 ## P34 Competing farms and shops
 
@@ -140,7 +140,7 @@ F > Economy > Competition lets you inspect household invoices, business offers, 
 
 ## P35 Council hearings and civic decisions
 
-P > Hearings or an alert opens cases about bread, medical access, industry, schooling and welcoming neighbors. From day two the council gives three days to choose, then resolves the issue without spending public funds. The next case can open 14 days after a ruling. Decisions affect happiness and prosperity for ten days. Some fund study or transfer money to poorer homes. Family grants cannot create food. Historical projections use the latest street conditions.
+P > Hearings or an alert opens cases about bread, medical access, industry, schooling and welcoming neighbors. From day two the council gives three days to choose, then resolves the issue without spending public funds. The next case can open 14 days after a ruling. Decisions affect happiness and prosperity for ten days. Some fund study or transfer money to poorer homes. Family grants cannot create food. Ledger projections use the latest street conditions.
 
 ## P36 Civilization and lasting traditions
 
@@ -153,7 +153,7 @@ Open **O > Civilization**. Every day the city meets all the current requirements
 | Regional capital | 180 | Finish an advanced study and earn a pledge |
 | Civilization | 730 | Finish three advanced studies in total and complete a wonder |
 
-**Next tradition** cycles the reward for the upcoming promotion. Stewardship adds six places per farm and clinic. Guilds adds six per market and workshop. Learning adds twelve per school. Rewards stack and each promotion earns 20 prestige. Open H to project history or export a chronicle. A projection reuses the last live household review while street time stands still.
+**Next tradition** cycles the reward for the upcoming promotion. Stewardship adds six places per farm and clinic. Guilds adds six per market and workshop. Learning adds twelve per school. Rewards stack and each promotion earns 20 prestige. Open H to project history or export a chronicle. A Ledger projection reuses the last live household review while street time stands still.
 
 ### A first week in Alder Vale
 
@@ -174,7 +174,7 @@ In **O > Civilization**, Chartered city and later stages now require no more tha
 1. Start the F1 village. Let it reach Borough, then select Free Borough in **O > Pledges**. Keep tax at 10% and avoid borrowing and arrears for 90 days.
 2. Extend the central street. The test grows to 58 occupied homes with more farms, commerce and industry, a clinic, school, temple, library, guild and academy. Keep the street simulation running through day 31 to check food and staffing.
 3. Check that the pledge has completed before raising tax. The trial moves to 20% on day 100, keeps services at 100% and funds Irrigation. Compare treasury trends and household risk before adopting this rate in another town.
-4. After Irrigation and Sanitation, commission the Hanging Gardens at a staffed temple. The test commissions on day 481. Use H for long projections. It preserves the street snapshot while the economy and civilization advance. Return to live play to check current deliveries.
+4. After Irrigation and Sanitation, commission the Hanging Gardens at a staffed temple. The test commissions on day 481. Use H > Mode > Ledger for long projections. It preserves the street snapshot while the economy and civilization advance. Return to live play to check current deliveries.
 
 Run `cargo run --release --locked -p observer-sim --example campaign` to reproduce the comparison. Review campaign-check.json in a verification folder. The dates reflect this particular town and its choices.
 
@@ -188,11 +188,11 @@ Lifts move farm carts between levels. Each separate walking district needs a sta
 
 ## P43 Aging and population in Free Build
 
-Roadmap section 14 adds P43–66. Open P > Households > Population. Live midnights age residents. Children consume food and join the workforce at 18. Initial adults have staggered ages. The starting lifespan is 80 years with active duty delaying removal. A new adult takes over a home without an adult. Historical jumps still freeze the street. Funded tests covered a natural birth on the 32nd midnight, replay, food conservation and an accelerated old-age death.
+Roadmap section 14 adds P43–66. Open P > Households > Population. Live midnights age residents. Children consume food and join the workforce at 18. Initial adults have staggered ages. The starting lifespan is 80 years with active duty delaying removal. A new adult takes over a home without an adult. Ledger jumps still freeze the street. Funded tests covered a natural birth on the 32nd midnight, replay, food conservation and an accelerated old-age death.
 
 ## P44 Live families and inheritance
 
-P > Households > Families shows the current head, spouse, children and inherited balance for the selected home. Adults in the same home can marry after seven live midnights. Births require a willing household, a couple with at least one partner under 46 and space. Adult children inherit first, then a spouse or another adult. Cash stays in the shared household account. A living deed follows succession when the street head still owns it. Historical jumps retain their independent title history. The funded test followed a birth and accelerated adulthood and old age to verify the heir, savings and save restore.
+P > Households > Families shows the current head, spouse, children and inherited balance for the selected home. Adults in the same home can marry after seven live midnights. Births require a willing household, a couple with at least one partner under 46 and space. Adult children inherit first, then a spouse or another adult. Cash stays in the shared household account. A living deed follows succession when the street head still owns it. Ledger jumps retain their independent title history. The funded test followed a birth and accelerated adulthood and old age to verify the heir, savings and save restore.
 
 ## P45 Housing demand and rehousing
 
@@ -200,7 +200,7 @@ P > Households > Housing reports appeal, overcrowding, unmet beds and waiting fa
 
 ## P46 Education and skilled careers
 
-P > Households > Careers tracks five occupations. Staffed schools and educational institutions distribute lessons within reach. Skilled work takes 70 employed days or 35 days plus 14 lessons. Mastery needs 70 days and 35 lessons. A skilled or master worker earns one or two extra crowns when selling exports and adds twice that to sales. Public pay reflects skill and funding. Historical jumps freeze lessons and practice. A funded village comparison measured 11 vs 12 crowns per day at day 39, then 13 for a master farmer at day 74 and identical replay.
+P > Households > Careers tracks five occupations. Staffed schools and educational institutions distribute lessons within reach. Skilled work takes 70 employed days or 35 days plus 14 lessons. Mastery needs 70 days and 35 lessons. A skilled or master worker earns one or two extra crowns when selling exports and adds twice that to sales. Public pay reflects skill and funding. Ledger jumps freeze lessons and practice. A funded village comparison measured 11 vs 12 crowns per day at day 39, then 13 for a master farmer at day 74 and identical replay.
 
 ## P47 Household wealth and social mobility
 
@@ -232,7 +232,7 @@ F > Economy > Departments cycles roads, care, schools and safety through 100%, 5
 
 ## P54 Economic cycles
 
-F > Economy > Economic cycles shows the live demand score, household hardship, idle firms, trade access and debt pressure. Prosperity at +35 raises cottage pay by one crown per home. Recession at -8 cuts it by one. At -12 with at least 4,000 debt, arrears or receivership, private credit freezes and cottage pay falls by two. A 200-crown bridge payment goes to up to ten firms with the least cash. It supports demand and unfreezes private credit for ten live days. Wait 30 live days between payments. Restore exports and reduce debt for lasting recovery. The historical projection uses the current rate and does not advance the live cycle.
+F > Economy > Economic cycles shows the live demand score, household hardship, idle firms, trade access and debt pressure. Prosperity at +35 raises cottage pay by one crown per home. Recession at -8 cuts it by one. At -12 with at least 4,000 debt, arrears or receivership, private credit freezes and cottage pay falls by two. A 200-crown bridge payment goes to up to ten firms with the least cash. It supports demand and unfreezes private credit for ten live days. Wait 30 live days between payments. Restore exports and reduce debt for lasting recovery. The Ledger projection uses the current rate and does not advance the live cycle.
 
 ## P55 Peoples and shared traditions
 
@@ -244,7 +244,7 @@ P > Peoples > Magic cycles personal casting, powered healers and powered scholar
 
 ## P57 Hearth faith and annual vigil
 
-P > Peoples > Festivals sponsors a temple vigil for 60 crowns every 365 live days. Attending households gain two joy. Adults teach children the lantern custom, raising their seven-day festival bonus from six to eight. The funded test compared annual and paused observance and replayed a second vigil. Another restored road access to a temple.
+P > Peoples > Festivals sponsors a temple vigil for 60 crowns every 360 live days. Attending households gain two joy. Adults teach children the lantern custom, raising their seven-day festival bonus from six to eight. The funded test compared annual and paused observance and replayed a second vigil. Another restored road access to a temple.
 
 ## P58 Neighboring governments
 
@@ -277,3 +277,9 @@ O > Living goals unlocks six parallel challenges as the town grows, diversifies,
 ## P65 Living history and rewind
 
 H defaults to Living. Advance a day, month, year, decade or to a wedding. Each jump runs every street tick, including births, meals, succession, work and regional responses. Stop between ticks, compare cash and population or rewind the most recent jump before leaving H. Pin today for a durable save. Switch Mode to Ledger for fast long projections with street activity held. Living can take much longer in large cities. A funded year matched ordinary play exactly, including save restoration and rewind.
+
+## P66 Large towns
+
+Give each new neighborhood a nearby market and farm before opening hundreds of homes at once. Carts prioritize district shortages, then stock including deliveries in transit. Equally supplied stalls favor shorter estimated trips. A new town can miss its second meal while deliveries are still moving. Check L > Food before expanding again.
+
+For a repeatable stress test run `cargo run --release --locked -p observer-sim --example scale66 -- 60 25`. The arguments are live days and Ledger years. Each town starts with normal funds. The report includes opening misses, timings, process memory where available, save sizes and a replay check. Ledger can accumulate large surpluses by extending current tax and staffing conditions. Use Living to follow changes in households and local supply.

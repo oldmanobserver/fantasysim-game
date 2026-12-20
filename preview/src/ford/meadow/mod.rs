@@ -1193,7 +1193,7 @@ impl Meadow {
                 _ => 3,
             };
             self.selected = None;
-            self.city.project(365 * 40, None);
+            self.city.project(360 * 40, None);
             self.refresh();
             return;
         }

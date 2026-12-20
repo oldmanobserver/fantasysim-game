@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P65 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P66 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Gameplay priority
 
@@ -308,3 +308,11 @@ O > Living goals unlocks six parallel challenges as the town grows, diversifies,
 ## P65 Living history and rewind
 
 H defaults to Living. Advance a day, month, year, decade or to a wedding. Each jump runs every street tick, including births, meals, succession, work and regional responses. Stop between ticks, compare cash and population or rewind the most recent jump before leaving H. Pin today for a durable save. Switch Mode to Ledger for fast long projections with street activity held. Living can take much longer in large cities. A funded year matched ordinary play exactly, including save restoration and rewind.
+
+## P66 Scale and balance
+
+The simulation now skips redundant registry cleanup on live ticks, checks unfinished plots in one pass and uses packed route visitation flags. Freight favors a shorter estimated trip when district urgency and stall inventory including inbound loads are tied. Two funded six-district towns at 10% and 15% tax saw seven-day median costs after opening fall from 523 to 423 and 528 to 401 ms per live day. Opening missed portions changed from 4 to 8 and 34 to 9, all at tick 192. Waiting at home and weighting distance ahead of reserves both performed worse overall.
+
+Run cargo run --release --locked -p observer-sim --example scale66 -- 60 25. Each city ran 60 live days, 25 Ledger years and a live day after restore. Seeds 46 and 91 peaked at 1,193 and 1,197 residents with 19,184 and 17,984 crown floors and no further misses during those 60 days. Both matched after replay. Archived saves were under 1.12 MB, restores under 8 ms and peak process working set under 16 MB for the headless example. Ledger extrapolated 6.42 and 9.41 million crowns with street conditions held. Treat those surpluses as projections. Longer live trials and human review remain open.
+
+The full 360-day village run held at least 19,946 crowns with 12 reloads and no missed meals. Four growth campaigns replayed with no missed growth meals and a projected floor of 11,301 crowns. Unlimited funds stayed off. See target/scale-gaps.txt, scale-after.txt, scale-long.txt, paid66.txt and life66.txt in target. Capture coverage adds Seasons, Crises, Politics and Living goals. Inspected these four captures and history_family. Route targets passed. Seasonal weather affects agriculture while terrain art remains unchanged.

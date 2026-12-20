@@ -152,15 +152,21 @@ impl City {
             return Some(end);
         }
         let mut queue = VecDeque::from([end]);
-        let mut seen = [false; SIZE as usize];
-        seen[end as usize] = true;
+        let mut seen = [0u64; (SIZE as usize).div_ceil(64)];
+        let mut visit = |id: Id| {
+            let word = &mut seen[usize::from(id) / 64];
+            let bit = 1u64 << (id % 64);
+            let fresh = (*word & bit) == 0;
+            *word |= bit;
+            fresh
+        };
+        visit(end);
         while let Some(i) = queue.pop_front() {
             for n in adjacent(i).chain(self.links(i, freight)) {
                 if n == from {
                     return Some(i);
                 }
-                if net[n as usize] != SIZE && !seen[n as usize] {
-                    seen[n as usize] = true;
+                if net[n as usize] != SIZE && visit(n) {
                     queue.push_back(n)
                 }
             }
@@ -184,33 +190,35 @@ impl City {
             }
         }
         if !advance {
+            // Only edits remove sites. New lots and demographic changes are handled
+            // below or by their explicit rebuild, not by rescanning every registry each tick.
             self.world.society.displaced(&e, &sites);
-        }
-        if !advance {
             self.world.textiles.cleanup(&sites);
+            self.world.rites.retain_sites(&sites);
+            self.world.enterprises.retain_sites(&sites);
+            self.world.society.retain_sites(&sites);
+            e.stock.retain(|id, n| {
+                if sites.contains_key(id) {
+                    true
+                } else {
+                    e.lost += u64::from(*n);
+                    false
+                }
+            });
+            e.residents.retain(|_, r| {
+                if sites.get(&r.home) == Some(&Homes) {
+                    true
+                } else {
+                    e.lost += u64::from(r.basket);
+                    false
+                }
+            });
+            self.world.society.retain_population(&e, &sites);
         }
-        self.world.rites.retain_sites(&sites);
-        self.world.enterprises.retain_sites(&sites);
-        self.world.society.retain_sites(&sites);
-        e.stock.retain(|id, n| {
-            if sites.contains_key(id) {
-                true
-            } else {
-                e.lost += u64::from(*n);
-                false
-            }
-        });
         let mut heads = BTreeMap::new();
-        e.residents.retain(|&id, r| {
-            if sites.get(&r.home) == Some(&Homes) {
-                heads.entry(r.home).or_insert(id);
-                true
-            } else {
-                e.lost += u64::from(r.basket);
-                false
-            }
-        });
-        self.world.society.retain_population(&e, &sites);
+        for (&id, r) in &e.residents {
+            heads.entry(r.home).or_insert(id);
+        }
         let meal = advance && self.world.ticks.is_multiple_of(MEAL_INTERVAL);
         if meal {
             e.relief.missed = 0;
@@ -672,7 +680,14 @@ impl City {
                     .get(&self.district(**m).unwrap())
                     .copied()
                     .unwrap_or_default();
-                (std::cmp::Reverse(gap), level(m))
+                // Break ties between equally supplied stalls by estimated trip
+                // length. District need and balanced reserves still come first.
+                let a = self.world.plots[&farm].front;
+                let b = self.world.plots[m].front;
+                let distance = (a % SIDE).abs_diff(b % SIDE)
+                    + (a % PLANE / SIDE).abs_diff(b % PLANE / SIDE)
+                    + 4 * floor(a).abs_diff(floor(b));
+                (std::cmp::Reverse(gap), level(m), distance)
             }) else {
                 continue;
             };

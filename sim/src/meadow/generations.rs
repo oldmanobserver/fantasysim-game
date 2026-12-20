@@ -177,7 +177,7 @@ pub fn generations_check(seed: u32, capacity: [u32; 5]) -> Result<serde_json::Va
     for years in [10, 100, 1000] {
         let mut trial = c.clone();
         let start = std::time::Instant::now();
-        trial.project(365 * years, None);
+        trial.project(360 * years, None);
         let micros = start.elapsed().as_micros();
         let bytes = trial.encode()?;
         trial.restore(&bytes)?;

@@ -6,7 +6,7 @@ fn main() -> Result<(), String> {
     c.author(creator::Action::Village, a, a)?;
     let mut missed = 0_u64;
     let mut low = c.world.finance.cash;
-    for _ in 0..365 * 720 {
+    for _ in 0..360 * 720 {
         c.step();
         let w = &c.world;
         assert!(!w.finance.unlimited);

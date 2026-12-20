@@ -4,7 +4,7 @@ Read the current block in [TASKS.md](TASKS.md) for the active review and [START-
 
 ## Living civilization
 
-Follow the [P43–P66 roadmap](../../../fantasysim-items/2026/Requirements/Fantasy_City_Builder_Development_Roadmap_v0.1.md) section 14. Use P43–48 for population, family, housing, work, wealth and public safety, P49–54 for economic management, P55–60 for fantasy societies and P61–66 for continuity and scale. Production.md records delivered scope.
+Review completed milestones in the [P43–P66 roadmap](../../../fantasysim-items/2026/Requirements/Fantasy_City_Builder_Development_Roadmap_v0.1.md) section 14. Use P43–48 for population, family, housing, work, wealth and public safety, P49–54 for economic management, P55–60 for fantasy societies and P61–66 for continuity and scale. Production.md records delivered scope.
 
 ## Simulation priority
 
@@ -16,7 +16,7 @@ The owner rejected the earlier milestone labels as a measure of full design comp
 
 ## Current production follow-up
 
-Read P6 through P65 in [Production](../../Production.md) and the latest tracker. Preserve the timed native orbit, institutional reach, credit recovery, local scores, journal replay and overlapping treaties when expanding the game. The owner has moved the priority to gameplay. Test management decisions and autonomous recovery in fresh cities. Art parity is still open and can wait. Keep measurements for individual fixtures distinct from general population limits.
+Read P6 through P66 in [Production](../../Production.md) and the latest tracker. Preserve the timed native orbit, institutional reach, credit recovery, local scores, journal replay and overlapping treaties when expanding the game. The owner has moved the priority to gameplay. Test management decisions and autonomous recovery in fresh cities. Art parity is still open and can wait. Keep measurements for individual fixtures distinct from general population limits.
 
 ## Decision order
 
