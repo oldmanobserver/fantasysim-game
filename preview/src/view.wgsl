@@ -52,7 +52,8 @@ fn visibility(p:vec3f)->f32{
  return mix(lit,1.,smoothstep(0.87,1.,max(abs(lp.x),abs(lp.y))));
 }
 @fragment fn fs(v:Vertex)->@location(0) vec4f{
- let pixel=shade(v);
+ var pixel:vec4f;
+ if f.stream.w< -1.5{pixel=vale(v);}else{pixel=shade(v);}
  if f.stream.w < -2.5 {
    return vec4f(vec3f(dot(pixel.rgb,vec3f(0.2126,0.7152,0.0722))),1.);
  }
@@ -168,4 +169,135 @@ fn shade(v:Vertex)->vec4f{
  if magic {color=vec3f(0.05,1.68,2.4);}
  let mist=select(select(smoothstep(40.,103.,distance(f.eye.xz,p.xz)), smoothstep(35.,100.,abs(p.z)),f.stream.w<0.),smoothstep(122.,173.,distance(f.eye.xyz,p)),f.stream.w < -1.5);
  return vec4f(mix(color,sky,mist),1.);
+}
+
+// World-space brushwork stays fixed to terrain through camera rotation.
+fn grain(c:vec2f)->f32{
+ var q=fract(vec3f(c.xyx)*vec3f(0.1031,0.1030,0.0973));
+ q+=dot(q,q.yzx+33.33);
+ return fract((q.x+q.y)*q.z);
+}
+fn wash(p:vec2f)->f32{
+ let b=floor(p);
+ let u=fract(p);
+ let w=u*u*(3.-2.*u);
+ return mix(mix(grain(b),grain(b+vec2f(1.,0.)),w.x),mix(grain(b+vec2f(0.,1.)),grain(b+1.),w.x),w.y);
+}
+fn shingled(uv:vec2f,width:f32)->f32{
+ let row=floor(uv.y);
+ let q=vec2f(uv.x+0.5*fract(row*0.5)*2.,uv.y);
+ let inset=0.5-abs(fract(q)-0.5);
+ let edge=min(inset.x,inset.y);
+ let detail=mix(0.61,1.04+0.16*grain(floor(q)),smoothstep(0.,0.096+width,edge));
+ return mix(detail,1.,smoothstep(0.14,0.56,width));
+}
+fn vale(v:Vertex)->vec4f{
+ let p=v.world;
+ let dp=dpdx(p);
+ let dq=dpdy(p);
+ let footprint=max(length(dp),length(dq));
+ if v.tint.x<= -3.9{return vec4f(-4.-v.tint.x,v.tint.yz,1.);}
+ let ray=normalize(p-f.eye.xyz);
+ let dusk=smoothstep(16.,19.,f.sun.w);
+ let night=smoothstep(17.3,19.85,f.sun.w);
+ let up=smoothstep(-0.1,0.4,ray.y);
+ let horizon=mix(mix(vec3f(0.82,0.87,0.98),vec3f(1.,0.5,0.26),dusk),vec3f(0.09,0.082,0.236),night);
+ let zenith=mix(vec3f(0.08,0.35,0.77),vec3f(0.006,0.009,0.055),smoothstep(16.5,20.5,f.sun.w));
+ let sky=mix(horizon,zenith,up);
+ if v.tint.x< -1.5 {
+   let cloud=ray.xz/(0.24+max(0.,ray.y));
+   let w=wash(cloud*2.)+wash(cloud*5.)*0.46+wash(cloud*18.)*0.12;
+   let sun=pow(max(0.,dot(ray,f.sun.xyz)),72.);
+   let stars=step(0.9984,grain(floor(cloud*130.)))*night*up;
+   return vec4f(mix(sky,horizon+0.12,smoothstep(0.76,1.18,w)*0.91)+sun*(1.-night)+stars,1.);
+ }
+ let n=normalize(cross(dq,dp));
+ let uv=p.xz;
+ var base=v.tint;
+ if v.tint.x>17.5 {
+   let style=i32(round(v.tint.z));
+   var roof=vec3f(0.65,0.136,0.046);
+   switch(style){
+     case 1:{roof=vec3f(0.074,0.19,0.32);}
+     case 2:{roof=vec3f(0.043,0.32,0.25);}
+     case 3:{roof=vec3f(0.265,0.092,0.232);}
+     case 4:{roof=vec3f(0.64,0.32,0.078);}
+     default:{}
+   }
+   let along=select(p.x,p.z,abs(n.x)>abs(n.z));
+   let tile=shingled(vec2f(along*5.5,p.y*6.),footprint*5.);
+   base=roof*v.tint.y*tile*(0.84+0.26*fract(p.y*6.)*(1.-smoothstep(0.02,0.09,footprint)));
+ }else if v.tint.x>16.5{
+   let gravel=wash(uv*1.5)*0.25+0.84;
+   let scuff=mix(0.77+0.44*grain(floor(uv*21.)),1.,smoothstep(0.025,0.09,footprint));
+   base=vec3f(0.61,0.368,0.164)*v.tint.y*gravel*scuff;
+   if v.tint.z>0.5{
+     base=vec3f(0.47,0.40,0.333)*v.tint.y*gravel*shingled(uv*vec2f(3.,4.),footprint*3.5);
+   }
+ }else if v.tint.x>15.5{
+   let broad=wash(uv*0.078);
+   let turf=wash(uv*vec2f(0.55,0.86));
+   let fleck=wash(uv*vec2f(4.,9.));
+   let band=clamp(broad*0.68+turf*0.34+v.tint.z*0.29-0.09,0.,1.);
+   base=mix(vec3f(0.058,0.222,0.048),vec3f(0.485,0.604,0.093),band*band)*v.tint.y;
+   base*=0.84+0.30*fleck+0.07*turf;
+ }else if v.tint.x>1.5{
+   base=textureSampleGrad(paint,paint_sampler,v.tint.yz,(i32(round(v.tint.x))-2)%3,dp.xz,dq.xz).rgb;
+ }else if v.tint.x>=0. {
+   let h=select(p.x,p.z,abs(n.x)>abs(n.z));
+   let local=vec2f(h,p.y);
+   var brush=(uv+p.y*vec2f(0.29,0.79))*5.;
+   if abs(n.y)<0.65 {
+      // Grain runs up timber, shorter strokes across limewashed walls.
+      let oak=v.tint.r>v.tint.g*1.65 && v.tint.r<0.45;
+      brush=local*select(vec2f(8.,14.),vec2f(56.,3.5),oak);
+      let foundation=mix(vec3f(0.59,0.58,0.57),vec3f(1.),smoothstep(0.54,1.02,p.y));
+      base*=foundation;
+      if distance(v.tint,vec3f(0.37,0.35,0.29))<0.003 {
+          base*=shingled(local*vec2f(3.5,6.8),footprint*5.);
+      }
+   }
+   base*=0.82+0.31*wash(brush)+0.04*wash(brush*0.26);
+ }
+ let shade=visibility(p);
+ let fill=mix(vec3f(0.335,0.39,0.467),vec3f(0.42,0.48,0.61),max(n.y,0.));
+ let direct=mix(vec3f(1.11,0.92,0.68),vec3f(1.73,0.58,0.17),dusk);
+ let diffuse=shade*max(dot(n,f.sun.xyz),0.);
+ let bounce=(1.-abs(n.y))*vec3f(0.126,0.074,0.032);
+ var color=base*mix(fill+bounce+direct*diffuse,vec3f(0.098,0.149,0.385)*(0.78+abs(n.y)*0.32),night);
+ if v.tint.x<0.{
+    let line=uv*vec2f(1.5,3.4)-vec2f(0.09,0.49)*f.eye.w;
+    let wave=wash(line+wash(line*0.4))+0.57*wash(line*2.3);
+    let edge=smoothstep(1.14,1.52,wave);
+    let stream=mix(vec3f(0.006,0.115,0.21),vec3f(0.046,0.43,0.405),wave*0.58);
+    color=mix(stream,sky,0.51*pow(1.-abs(ray.y),3.))+edge*vec3f(0.76,0.73,0.54);
+    color*=mix(0.42+shade*0.47,0.17,night);
+ }
+ let glass=distance(v.tint,vec3f(0.035,0.12,0.145))<0.002;
+ let amber=distance(v.tint,vec3f(1.,0.52,0.088))<0.002 || distance(v.tint,vec3f(1.,0.60,0.14))<0.002;
+ if glass{
+   let window=vec2f(select(p.x,p.z,abs(n.x)>abs(n.z)),p.y);
+   let lattice=min(abs(fract(window.x*7.)-0.5),abs(fract(window.y*6.)-0.5));
+   color+=vec3f(0.09,0.125,0.196)*max(0.,1.-night)*wash(window*12.);
+   color+=vec3f(1.76,0.588,0.082)*smoothstep(16.7,19.1,f.sun.w)*(0.86+0.23*grain(floor(uv)));
+   color*=mix(0.43,1.,smoothstep(0.01,0.077,lattice));
+ }
+ if amber{color+=vec3f(2.4,1.2,0.14)*(night+0.18);}
+ if distance(v.tint,vec3f(0.011,0.99,0.982))<0.002{color=vec3f(0.05,1.68,2.4);}
+ let depth=distance(p,f.eye.xyz);
+ let haze=0.24*smoothstep(24.,126.,depth)*(1.-smoothstep(0.24,0.9,-ray.y));
+ let mist=smoothstep(142.,174.,depth);
+ let aerial=mix(color,mix(vec3f(0.4,0.53,0.78),zenith,night),haze);
+ return vec4f(mix(aerial,horizon,mist),1.);
+}
+
+@group(0) @binding(0) var scene_image:texture_2d<f32>;
+@group(0) @binding(1) var linear_filter:sampler;
+struct Screen{ @builtin(position) pos:vec4f, @location(0) uv:vec2f }
+@vertex fn fullscreen(@builtin(vertex_index) i:u32)->Screen{
+ let uv=vec2f(f32((i<<1u)&2u),f32(i&2u));
+ return Screen(vec4f(uv*vec2f(2.,-2.)+vec2f(-1.,1.),0.,1.),uv);
+}
+@fragment fn resolve(s:Screen)->@location(0) vec4f{
+ return textureSample(scene_image,linear_filter,s.uv);
 }

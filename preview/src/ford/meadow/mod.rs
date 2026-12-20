@@ -14,6 +14,7 @@ mod history;
 mod keep_view;
 mod lantern;
 mod panel;
+mod ribbon;
 mod street_view;
 mod studio;
 mod view;
@@ -25,6 +26,7 @@ use std::{fs, path::PathBuf};
 use Use::*;
 #[derive(Clone, Copy, PartialEq)]
 enum Button {
+    Tray(u8),
     Access(access::Action),
     Studio(studio::Command),
     History(history::Action),
@@ -49,6 +51,7 @@ enum Button {
     Ignore,
 }
 pub struct Meadow {
+    tray: u8,
     pub camera: Camera,
     district: Option<Box<district::Lab>>,
     in_district: bool,
@@ -91,7 +94,7 @@ fn home() -> Camera {
     Camera {
         target: V::new(0., 0.55, 0.),
         yaw: 0.,
-        pitch: 1.01,
+        pitch: 0.76,
         radius: 39.,
     }
 }
@@ -115,6 +118,7 @@ impl Meadow {
             camera: home(),
             district: None,
             in_district: false,
+            tray: 1,
             city: City::from_terrain(t),
             lantern: Default::default(),
             access: Default::default(),
@@ -306,6 +310,13 @@ impl Meadow {
             self.studio.tool = None;
         }
         match b {
+            Button::Tray(i) => {
+                self.tray = if self.tray == i { 0 } else { i };
+                self.selected = None;
+                self.tool = Inspect;
+                self.build = None;
+                self.estate = None;
+            }
             Button::Access(_) => unreachable!(),
             Button::Studio(cmd) => self.studio_action(cmd),
             Button::History(a) => self.history_action(a),
@@ -327,6 +338,7 @@ impl Meadow {
                 };
             }
             Button::Level(level) => {
+                self.tray = 4;
                 self.layer = level;
                 self.build = None;
                 self.tool = Inspect;
@@ -353,6 +365,7 @@ impl Meadow {
                 );
             }
             Button::Estate(kind) => {
+                self.tray = 3;
                 if self.layer != 0 {
                     self.layer = 0;
                     self.refresh();
@@ -364,6 +377,12 @@ impl Meadow {
                 self.follow = None;
             }
             Button::Tool(k) => {
+                self.tray = match k {
+                    Road | Stone => 1,
+                    Homes | Commerce | Industry | Farms => 2,
+                    Clinic | School => 3,
+                    Inspect | Erase => 0,
+                };
                 self.build = None;
                 self.tool = k;
                 self.selected = None
@@ -635,6 +654,7 @@ impl Meadow {
                 if h != self.hover {
                     self.mark = true;
                     self.hover = h;
+                    self.hud |= self.stroke.is_some();
                 }
             }
             WindowEvent::MouseWheel { delta, .. } => {
@@ -651,6 +671,7 @@ impl Meadow {
                     MouseButton::Right | MouseButton::Middle => {
                         if down {
                             self.stroke = None;
+                            self.hud = true;
                             self.mark = true;
                             self.orbit = *button == MouseButton::Middle || self.shift;
                             self.pan = !self.orbit;
@@ -675,6 +696,7 @@ impl Meadow {
                         }
                     }
                     MouseButton::Left => {
+                        self.hud = true;
                         if let (Some(a), Some(b)) = (self.stroke.take(), self.hit()) {
                             self.commit(a, b)
                         }
@@ -789,6 +811,11 @@ impl Meadow {
         self.history = Default::default();
         self.studio = Default::default();
         self.access = Default::default();
+        self.tray = 0;
+        if name.starts_with("vale_") {
+            self.capture_vale(name);
+            return;
+        }
         if name.starts_with("creator_") {
             self.capture_studio(name);
             return;

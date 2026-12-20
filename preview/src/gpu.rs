@@ -46,7 +46,24 @@ fn stream_vertices(
     queue.write_buffer(b, 0, bytes);
     *n = vertices.len() as u32;
 }
+// Keep text and interaction geometry native even when shading a large viewport.
+struct SceneTarget {
+    color: Texture,
+    depth: Texture,
+    group: BindGroup,
+}
+fn scene_size(w: u32, h: u32) -> (u32, u32) {
+    let scale = (2560. * 1440. / (w as f64 * h as f64)).sqrt().min(1.);
+    (
+        (w as f64 * scale).round().max(1.) as u32,
+        (h as f64 * scale).round().max(1.) as u32,
+    )
+}
 pub struct Gpu {
+    lighting: Option<Mat4>,
+    scaled: Option<SceneTarget>,
+    resolve: RenderPipeline,
+    format: TextureFormat,
     pub vale: bool,
     pub grayscale: bool,
     layers: [Option<Batch>; 5],
@@ -88,6 +105,7 @@ impl Gpu {
         let adapter = instance
             .request_adapter(&RequestAdapterOptions {
                 compatible_surface: surface,
+                power_preference: PowerPreference::HighPerformance,
                 ..Default::default()
             })
             .await
@@ -148,6 +166,30 @@ impl Gpu {
             }),
             multisample: Default::default(),
             multiview: None,
+        });
+        let resolve = device.create_render_pipeline(&RenderPipelineDescriptor {
+            label: Some("Native viewport composite"),
+            layout: None,
+            vertex: VertexState {
+                module: &shader,
+                entry_point: "fullscreen",
+                buffers: &[],
+            },
+            fragment: Some(FragmentState {
+                module: &shader,
+                entry_point: "resolve",
+                targets: &[Some(format.into())],
+            }),
+            primitive: Default::default(),
+            multisample: Default::default(),
+            multiview: None,
+            depth_stencil: Some(DepthStencilState {
+                format: TextureFormat::Depth32Float,
+                depth_write_enabled: false,
+                depth_compare: CompareFunction::Always,
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
         });
         let caster = device.create_render_pipeline(&RenderPipelineDescriptor {
             label: None,
@@ -250,6 +292,10 @@ impl Gpu {
             ],
         });
         Ok(Self {
+            resolve,
+            format,
+            scaled: None,
+            lighting: None,
             plants: crate::foliage::Foliage::new(&device),
             plan: false,
             prepare_ms: 0.,
@@ -311,9 +357,13 @@ impl Gpu {
     pub fn board(&mut self, m: &scene::Mesh) {
         self.density = 1;
         self.gallery = 0;
+        self.lighting = None;
         self.studio = Some(upload(&self.device, &m.0));
     }
     pub fn layer(&mut self, index: usize, m: &scene::Mesh) {
+        if index <= 1 {
+            self.lighting = None;
+        }
         stream_vertices(&self.device, &self.queue, &mut self.layers[index], &m.0)
     }
     pub fn overlay(&mut self, vertices: &[[f32; 6]]) {
@@ -406,6 +456,54 @@ impl Gpu {
             .map(|b| b.0.size())
             .sum()
     }
+    fn resize_scene(&mut self, w: u32, h: u32) {
+        if self
+            .scaled
+            .as_ref()
+            .is_some_and(|t| t.color.width() == w && t.color.height() == h)
+        {
+            return;
+        }
+        let color = self.device.create_texture(&TextureDescriptor {
+            label: Some("Alder Vale scene"),
+            size: Extent3d {
+                width: w,
+                height: h,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: TextureDimension::D2,
+            format: self.format,
+            usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        let group = self.device.create_bind_group(&BindGroupDescriptor {
+            label: Some("Alder Vale composite"),
+            layout: &self.resolve.get_bind_group_layout(0),
+            entries: &[
+                BindGroupEntry {
+                    binding: 0,
+                    resource: BindingResource::TextureView(&color.create_view(&Default::default())),
+                },
+                BindGroupEntry {
+                    binding: 1,
+                    resource: BindingResource::Sampler(&self.device.create_sampler(
+                        &SamplerDescriptor {
+                            mag_filter: FilterMode::Linear,
+                            min_filter: FilterMode::Linear,
+                            ..Default::default()
+                        },
+                    )),
+                },
+            ],
+        });
+        self.scaled = Some(SceneTarget {
+            color,
+            group,
+            depth: self.texture(w, h, true),
+        });
+    }
     pub fn draw(&mut self, target: &Texture, depth: &Texture, cam: &Camera, hour: f32, time: f32) {
         let start = std::time::Instant::now();
         let studio = self.studio.is_some();
@@ -431,6 +529,11 @@ impl Gpu {
             (!mesh.0.is_empty()).then(|| upload(&self.device, &mesh.0))
         } else {
             None
+        };
+        let hour = if self.vale && hour < 6. {
+            24. - hour
+        } else {
+            hour
         };
         let a = (hour.min(18.) - 6.) * std::f32::consts::PI / 12.;
         let sun = Vec3::new(a.cos(), 0.12 + a.sin(), 0.42).normalize();
@@ -480,7 +583,14 @@ impl Gpu {
             .write_buffer(&self.camera, 0, bytemuck::cast_slice(&data));
         self.prepare_ms = start.elapsed().as_secs_f64() * 1000.;
         let mut enc = self.device.create_command_encoder(&Default::default());
-        if !self.reduced {
+        let (w, h) = scene_size(target.width(), target.height());
+        if self.vale && (w, h) != (target.width(), target.height()) {
+            self.resize_scene(w, h);
+        } else {
+            self.scaled = None;
+        }
+        if !self.reduced && (!self.vale || self.lighting != Some(light)) {
+            self.lighting = self.vale.then_some(light);
             let mut pass = enc.begin_render_pass(&RenderPassDescriptor {
                 depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
                     view: &self.shadow,
@@ -500,7 +610,11 @@ impl Gpu {
                 .values()
                 .filter(|_| !studio)
                 .chain(self.studio.iter())
-                .chain(self.layers[..4].iter().flatten())
+                .chain(
+                    self.layers[..if self.vale { 2 } else { 4 }]
+                        .iter()
+                        .flatten(),
+                )
                 .chain(moving.iter())
             {
                 pass.set_vertex_buffer(0, buf.slice(..));
@@ -511,6 +625,10 @@ impl Gpu {
             }
         }
         {
+            let (target, depth) = self
+                .scaled
+                .as_ref()
+                .map_or((target, depth), |t| (&t.color, &t.depth));
             let color_view = target.create_view(&Default::default());
             let depth_view = depth.create_view(&Default::default());
             let mut pass = enc.begin_render_pass(&RenderPassDescriptor {
@@ -549,13 +667,46 @@ impl Gpu {
                 .chain(moving.iter())
                 .filter(|_| self.gallery == 0)
                 .chain(std::iter::once(&self.sky))
-                .chain(self.hud.iter())
+                .chain(self.hud.iter().filter(|_| self.scaled.is_none()))
             {
                 pass.set_vertex_buffer(0, buf.slice(..));
                 pass.draw(0..*n, 0..1);
             }
             if self.gallery == 0 && self.density == 0 {
                 self.plants.draw(&mut pass);
+            }
+        }
+        if let Some(layer) = &self.scaled {
+            let color = target.create_view(&Default::default());
+            let z = depth.create_view(&Default::default());
+            let mut pass = enc.begin_render_pass(&RenderPassDescriptor {
+                color_attachments: &[Some(RenderPassColorAttachment {
+                    view: &color,
+                    resolve_target: None,
+                    ops: Operations {
+                        load: LoadOp::Clear(Color::BLACK),
+                        store: StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
+                    view: &z,
+                    depth_ops: Some(Operations {
+                        load: LoadOp::Clear(1.),
+                        store: StoreOp::Discard,
+                    }),
+                    stencil_ops: None,
+                }),
+                ..Default::default()
+            });
+            pass.set_pipeline(&self.resolve);
+            pass.set_bind_group(0, &layer.group, &[]);
+            pass.draw(0..3, 0..1);
+            if let Some((hud, n)) = &self.hud {
+                pass.set_pipeline(&self.pipeline);
+                pass.set_bind_group(0, &self.group, &[]);
+                pass.set_vertex_buffer(1, self.plants.identity.slice(..));
+                pass.set_vertex_buffer(0, hud.slice(..));
+                pass.draw(0..*n, 0..1);
             }
         }
         self.queue.submit(Some(enc.finish()));
@@ -567,7 +718,7 @@ impl Gpu {
     ) -> Result<(), Box<dyn std::error::Error>> {
         use std::{fs, time::Instant};
         fs::create_dir_all(out)?;
-        let targets = [(1280, 720), (1920, 1080)]
+        let targets = [(1280, 720), (1920, 1080), (3840, 2160)]
             .map(|(w, h)| (w, h, self.texture(w, h, false), self.texture(w, h, true)));
 
         let hour = self.hour();
@@ -722,6 +873,10 @@ impl Gpu {
             "breach_party",
             "breach_defense",
             "breach_plan",
+            "vale_overlook",
+            "vale_lane",
+            "vale_plan",
+            "vale_dusk",
             "creator_rules",
             "creator_access",
             "creator_share",
@@ -739,7 +894,12 @@ impl Gpu {
             frames.push((
                 name,
                 self.pose(0),
-                if name == "lantern_night" { 20. } else { 8. },
+                match name {
+                    "lantern_night" => 20.,
+                    "vale_dusk" => 19.2,
+                    "vale_lane" | "vale_overlook" | "vale_plan" => 10.,
+                    _ => 8.,
+                },
                 0.,
             ));
         }
@@ -747,9 +907,22 @@ impl Gpu {
         for (name, mut pose, hour, time) in frames {
             let full = matches!(
                 name,
-                "lane" | "night" | "walkers" | "stride" | "mill" | "sails"
+                "vale_lane"
+                    | "vale_dusk"
+                    | "vale_overlook"
+                    | "vale_plan"
+                    | "lane"
+                    | "night"
+                    | "walkers"
+                    | "stride"
+                    | "mill"
+                    | "sails"
             );
-            let (w, h, ref color, ref depth) = targets[usize::from(full)];
+            let (w, h, ref color, ref depth) = targets[if name == "vale_overlook" {
+                2
+            } else {
+                usize::from(full)
+            }];
             if name == "districts" {
                 self.district_scene(4)
             } else if name == "preview" {
@@ -855,7 +1028,10 @@ impl Gpu {
                 .project(&self.terrain, w as f32 / h as f32, self.studio.is_some())
                 .0;
             let mut times = vec![];
-            for i in 0..if matches!(name, "preview" | "overhead" | "street") {
+            for i in 0..if matches!(
+                name,
+                "preview" | "overhead" | "street" | "vale_overlook" | "vale_lane"
+            ) {
                 13
             } else {
                 4
@@ -1128,4 +1304,11 @@ impl Gpu {
         crate::density::measure(self, out)?;
         Ok(())
     }
+}
+
+#[test]
+fn native_hud_scene_budget() {
+    assert_eq!(scene_size(3840, 2160), (2560, 1440));
+    assert_eq!(scene_size(1920, 1080), (1920, 1080));
+    assert_eq!(scene_size(1440, 2560), (1440, 2560));
 }

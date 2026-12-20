@@ -6,6 +6,10 @@ Read the current block in [TASKS.md](TASKS.md) for the active review and [START-
 
 AV14–16 apply to all future milestones. Give the player a consequential choice such as a location, policy, service or risk. Residents and institutions handle routine decisions, resource use and recovery. Prefer observing a resident, explaining a shortage or tracing a consequence over adding more placement tools. Keep optional fine control separate from the default path. Check that progress continues away from the camera and survives save and load. Generations runs daily historical events independently of movement ticks. See [Generations](../../Generations.md) for projection limits. Keep measured small-settlement results separate from large-city estimates.
 
+## Production review after A through F
+
+The owner rejected the earlier milestone labels as a measure of full design completion. Use [Production](../../Production.md) and the sibling 2026 Requirements, including Art Direction pages 3, 4, 7, 10, 12 and 13. Work in Alder Vale. Review graphics and interface, treasury and economy, public institutions, goals and progression, then autonomous civic life. Test each stage before its main commit. Preserve manual art and gameplay review.
+
 ## Decision order
 
 1. Apply the owner's latest explicit decisions and record changes in the affected requirements and tracker.

@@ -274,17 +274,6 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
     } else if m.help {
         c.mesh.clear();
         guide(c, m)
-    } else if g.studio.page == 0
-        && g.history.page == 0
-        && g.breach.tab.is_none()
-        && g.lantern.tab.is_none()
-    {
-        c.button(
-            [620., 203., 286., 33.],
-            "F1   Guide and access",
-            Access(Guide),
-            false,
-        );
     }
     let mut xy = g.cursor;
     if let Some((r, _)) = c.buttons.iter().find(|(_, b)| Some(*b) == m.focus).copied() {

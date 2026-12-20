@@ -1,0 +1,387 @@
+//! Compact planning controls. Keep the map clear between the header and tool belt.
+use super::super::ui::{Canvas, BG, GOLD, PANEL, SOFT, WHITE};
+use super::*;
+use Button::*;
+pub(super) fn standard(g: &Meadow) -> bool {
+    g.studio.page == 0 && g.history.page == 0 && g.breach.tab.is_none() && g.lantern.tab.is_none()
+}
+fn frame(c: &mut Canvas<Button>, [x, y, w, h]: [f32; 4]) {
+    c.buttons.push(([x, y, w, h], Ignore));
+    c.rect([x - 2., y - 2., w + 4., h + 4.], [0.055, 0.037, 0.022]);
+    c.rect([x - 1., y - 1., w + 2., h + 2.], [0.49, 0.29, 0.085]);
+    c.panel([x, y, w, h], BG);
+    for a in [x + 3., x + w - 6.] {
+        for b in [y + 3., y + h - 6.] {
+            c.rect([a, b, 3., 3.], GOLD)
+        }
+    }
+}
+fn icon(c: &mut Canvas<Button>, x: f32, y: f32, i: usize) {
+    let art = [
+        [
+            "    ss   ",
+            "   gwwg  ",
+            "   swgs  ",
+            "  swwsg  ",
+            "  gsswwg ",
+            " gwwwgss ",
+            " gsssgwwg",
+            "gwwwwsssg",
+            "sssssssss",
+        ],
+        [
+            "    l    ",
+            "   llg   ",
+            "  llggb  ",
+            " llggbbb ",
+            "llggbbbbb",
+            " lggrrrg ",
+            "  grrrg  ",
+            "   rrg   ",
+            "    g    ",
+        ],
+        [
+            "w w   w w",
+            "www   www",
+            "gwg r gwg",
+            " g rrr g ",
+            " wrrgrrw ",
+            " wwwwwww ",
+            " gwgggwg ",
+            " wgs sgw ",
+            " gg   gg ",
+        ],
+        [
+            "    l    ",
+            "   lll   ",
+            "  llllg  ",
+            "   lgg   ",
+            " blllllg ",
+            " bbllggg ",
+            "bbb g bbb",
+            "    g    ",
+            "  ggggg  ",
+        ],
+        [
+            "  ggggg  ",
+            " gwbbbw g",
+            " gwbbbw g",
+            " gbbbbg  ",
+            "  ggggg  ",
+            " ggs gg  ",
+            " g   gg  ",
+            "gg    gg ",
+            "g      gg",
+        ],
+        [
+            "    w   g",
+            "    w  gg",
+            " r  w gg ",
+            " rr wgg  ",
+            "  rrgg   ",
+            "   gggr  ",
+            "  ggs rr ",
+            " ggs   r ",
+            "ggs      ",
+        ],
+        [
+            "    g    ",
+            "   ggg   ",
+            "  ggwgg  ",
+            " ggwgwgg ",
+            "ggggggggg",
+            " w w w w ",
+            " w w w w ",
+            " gwgwgwg ",
+            "ggggggggg",
+        ],
+        [
+            " ggggggg ",
+            " gwrrrwg ",
+            " gwwwwwg ",
+            " gwbbwwg ",
+            " gwwwwwg ",
+            " gwllwwg ",
+            " gwwwwwg ",
+            " ggggggg ",
+            "  r r    ",
+        ],
+        [
+            "    g    ",
+            "   gwg   ",
+            "   gwg   ",
+            "  ggwgg  ",
+            " gwwwwwg ",
+            " ggrrrgg ",
+            "ggggrgggg",
+            "   rrr   ",
+            "    r    ",
+        ],
+    ];
+    for (row, line) in art[i].iter().enumerate() {
+        for (col, ch) in line.bytes().enumerate() {
+            let tint = match ch {
+                b'w' => WHITE,
+                b's' => [0.23, 0.28, 0.31],
+                b'b' => [0.09, 0.42, 0.72],
+                b'g' => GOLD,
+                b'l' => [0.28, 0.69, 0.23],
+                b'r' => [0.84, 0.16, 0.054],
+                _ => continue,
+            };
+            c.rect([x + col as f32 * 3., y + row as f32 * 3., 3., 3.], tint)
+        }
+    }
+}
+pub(super) fn top(c: &mut Canvas<Button>, g: &Meadow) {
+    frame(c, [3., 3., 1274., 41.]);
+    let w = &g.city;
+    let d = &w.total;
+    c.text(17., 7., 3, "Alder Vale", WHITE);
+    c.text(
+        188.,
+        15.,
+        0,
+        &format!(
+            "Day {}   {:02}:{:02}",
+            w.day(),
+            w.minute() / 60,
+            w.minute() % 60
+        ),
+        GOLD,
+    );
+    c.text(
+        355.,
+        15.,
+        0,
+        &format!("{} people    {} homes", d.people, d.households),
+        WHITE,
+    );
+    c.text(
+        575.,
+        15.,
+        0,
+        &format!("{} stone", w.world.strata.stone),
+        SOFT,
+    );
+    for (i, (text, b)) in [
+        (if g.paused { "Resume" } else { "Pause" }, Play),
+        (&format!("{}x", g.speed), Speed),
+        ("Undo", Undo),
+        ("Redo", Redo),
+        ("Save", Save),
+        ("Load", Load),
+        ("F1 Guide", Access(access::Action::Guide)),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        c.button(
+            [682. + 83. * i as f32, 9., 80., 29.],
+            text,
+            b,
+            b == Play && g.paused,
+        )
+    }
+}
+pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
+    let city = &g.city;
+    let mut choices = vec![];
+    let title = match g.tray {
+        1 => {
+            choices.extend([
+                ("1   Dirt road", Tool(Road)),
+                ("2   Cobblestone", Tool(Stone)),
+            ]);
+            "Roads"
+        }
+        2 => {
+            choices.extend([
+                ("3   Homes", Tool(Homes)),
+                ("4   Commerce", Tool(Commerce)),
+                ("5   Industry", Tool(Industry)),
+                ("6   Farms", Tool(Farms)),
+            ]);
+            "Zoning"
+        }
+        3 => {
+            choices.extend([("7   Clinic", Tool(Clinic)), ("8   School", Tool(School))]);
+            if g.layer == 0 {
+                choices.extend([
+                    ("9   Keep", Estate(CastleKind::Keep)),
+                    ("0   Refuge", Estate(CastleKind::Refuge)),
+                    ("K   Citadel", Estate(CastleKind::Citadel)),
+                ])
+            }
+            "Civic sites"
+        }
+        4 => {
+            let works: &[(&str, Build)] = match g.layer {
+                1 => &[
+                    ("Stairs", Build::Stairs),
+                    ("Lift", Build::Lift),
+                    ("Dig", Build::Dig),
+                    ("Support", Build::Support),
+                ],
+                2 => &[
+                    ("Stairs", Build::Stairs),
+                    ("Lift", Build::Lift),
+                    ("Deck", Build::Deck),
+                ],
+                3 => &[
+                    ("Stairs", Build::Stairs),
+                    ("Lift", Build::Lift),
+                    ("Loft", Build::Loft),
+                ],
+                _ => &[("Plant tree", Build::Tree), ("Protect", Build::Protect)],
+            };
+            for &(name, b) in works {
+                choices.push((name, BuildTool(b)))
+            }
+            choices.push(("Remove", BuildTool(Build::Remove)));
+            choices.push((city.policy(g.layer), Policy));
+            "Land & policy"
+        }
+        5 => {
+            choices.extend([
+                ("L   Lantern Street", Lantern(lantern::Command::Toggle)),
+                ("C   Defense", Breach(breach::Command::Toggle)),
+                ("H   Generations", History(history::Action::Toggle)),
+                ("J   Creator", Studio(studio::Command::Toggle)),
+            ]);
+            "City life"
+        }
+        _ => "",
+    };
+    if !choices.is_empty() {
+        frame(c, [15., 63., 188., 54. + choices.len() as f32 * 38.]);
+        c.text(28., 76., 2, title, GOLD);
+        for (i, (s, b)) in choices.into_iter().enumerate() {
+            let y = 105. + 38. * i as f32;
+            let on = match b {
+                Tool(t) => g.tool == t && g.build.is_none() && g.estate.is_none(),
+                Estate(k) => g.estate == Some(k),
+                BuildTool(k) => g.build == Some(k),
+                _ => false,
+            };
+            c.button([24., y, 170., 33.], s, b, on);
+            if let Tool(t) = b {
+                c.rect([25., y + 3., 4., 27.], view::color(t))
+            }
+        }
+    }
+    frame(c, [12., 646., 218., 61.]);
+    for (i, label) in ["Surface", "Mine", "Canopy", "Loft"]
+        .into_iter()
+        .enumerate()
+    {
+        c.button(
+            [
+                19. + (i % 2) as f32 * 103.,
+                651. + (i / 2) as f32 * 26.,
+                100.,
+                24.,
+            ],
+            label,
+            Level(i as u16),
+            g.layer == i as u16,
+        );
+    }
+    let tools = [
+        ("Road", Tray(1), 0),
+        ("Zone", Tray(2), 1),
+        ("Civic", Tray(3), 2),
+        ("Land", Tray(4), 3),
+        ("Inspect", Tool(Inspect), 4),
+        ("Erase", Tool(Erase), 5),
+        ("City", Tray(5), 6),
+    ];
+    let width = tools.len() as f32 * 86.;
+    let start = 640. - width / 2.;
+    frame(c, [start - 7., 644., width + 14., 65.]);
+    for (i, (s, b, pic)) in tools.into_iter().enumerate() {
+        let x = start + i as f32 * 86.;
+        let on = matches!(b,Tray(i) if g.tray==i) || matches!(b,Tool(t) if g.tray==0 && g.tool==t);
+        let bounds = [x, 648., 84., 56.];
+        c.buttons.push((bounds, b));
+        c.panel(bounds, if on { [0.145, 0.105, 0.055] } else { PANEL });
+        if on {
+            c.rect([x, 648., 84., 2.], GOLD)
+        }
+        icon(c, x + 28., 653., pic);
+        c.center(x + 42., 683., 0, s, if on { GOLD } else { WHITE });
+    }
+    frame(c, [1050., 646., 216., 61.]);
+    c.button([1056., 652., 63., 48.], "Q  <", Turn(-1), false);
+    c.button([1122., 652., 70., 48.], "Reset", Reset, false);
+    c.button([1195., 652., 65., 48.], ">  E", Turn(1), false);
+}
+impl Meadow {
+    pub(super) fn capture_vale(&mut self, name: &str) {
+        self.layer = 0;
+        self.city = City::new(self.city.world.seed, self.city.capacity);
+        let pos = |x, z| tile(x, z).unwrap();
+        for (x, z, u, v, k) in [
+            (22, 48, 61, 48, Stone),
+            (46, 37, 46, 52, Stone),
+            (55, 38, 55, 52, Road),
+            (46, 42, 55, 42, Stone),
+            (31, 41, 31, 53, Road),
+            (23, 45, 30, 47, Farms),
+            (23, 49, 30, 51, Homes),
+            (32, 44, 33, 47, Homes),
+            (32, 49, 33, 51, Homes),
+            (43, 45, 45, 47, Homes),
+            (47, 46, 54, 47, Commerce),
+            (47, 43, 54, 45, Homes),
+            (43, 49, 54, 50, Homes),
+            (56, 45, 61, 47, Industry),
+            (56, 49, 62, 51, Farms),
+            (47, 40, 49, 41, School),
+            (51, 40, 52, 41, Clinic),
+        ] {
+            self.city.edit(pos(x, z), pos(u, v), k);
+        }
+        self.city
+            .place_estate(pos(44, 40), CastleKind::Keep)
+            .unwrap();
+        self.city
+            .place_estate(pos(28, 42), CastleKind::Refuge)
+            .unwrap();
+        self.paused = true;
+        self.clock = 0.;
+        self.follow = None;
+        self.selected = None;
+        self.message.clear();
+        self.build = None;
+        self.tool = Inspect;
+        self.camera = home();
+        self.camera.pitch = 0.44;
+        self.camera.yaw = -0.41;
+        self.camera.radius = 37.;
+        self.camera.target = point(tile(41, 48).unwrap());
+        let ticks = if name == "vale_dusk" { 350 } else { 120 };
+        for _ in 0..ticks {
+            self.city.step();
+        }
+        if name == "vale_lane" {
+            self.camera.radius = 7.;
+            self.camera.pitch = 0.33;
+            self.camera.yaw = 1.49;
+            self.camera.target = point(tile(53, 48).unwrap())
+        }
+        if name == "vale_plan" {
+            self.tray = 1;
+            self.tool = Road;
+            self.camera.pitch = 0.8;
+            self.camera.target = point(tile(44, 52).unwrap());
+        }
+        self.zoom = self.camera.radius;
+        self.refresh();
+        self.hover = None;
+        if name == "vale_plan" {
+            self.stroke = tile(42, 53);
+            self.hover = tile(48, 53)
+        }
+    }
+}

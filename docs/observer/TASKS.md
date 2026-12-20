@@ -4,8 +4,14 @@
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
 - **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use fresh FO-LAND9 saves in Meadow-v9.
-- **Evidence** target/reviews/20261219-141302-993.zip and matching directory. Drop Ferry-Day89.foworld on Free Build, choose Open copy and advance one day. Open Chronicle.html separately for historical playback. See creator_rules.png, creator_access.png, creator_share.png, history_family.png, history_realms.png and history_museum.png.
-- **Next** Preserve current changes, check the owner's feedback and repeat the guest trial with another player. Watch them import, locate an objective, recover a broken supply interval, export a book and return to their original world. Keep earlier human gates open. No public release decision until independent play, long wall-clock use and slower hardware checks. The owner requested one tested main commit for each milestone in each affected repository. No pushes.
+- **Evidence** target/reviews/20261220-092046-150.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Next** Follow the five production stages below. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P1 Graphics and interface
+
+Started on main at game a7802b9 and items f88f938. Use the bottom tool belt in Free Build. City opens L streets, C defense, H history and J creator. Select Inspect and click a site for details. The new preview render path adds varied architecture, roads, lighting, river crossings and seasonal foliage colors. The 4K path composites a native interface over a scene capped at 1440p equivalent. See vale_overlook, vale_lane, vale_dusk and vale_plan. The river yields to construction, hills surround the flat placement grid and the art remains stylized. Static captures do not measure interactive FPS or establish full PDF parity.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 119 tests, replay and 109 PNG captures passed. Verified target/reviews/20261220-092046-150.zip and its report. Human acceptance remains open.
 
 ## 19 December 2026 | Creator and release readiness F01 through F06
 

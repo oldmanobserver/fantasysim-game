@@ -1,12 +1,12 @@
 use super::*;
 use std::sync::OnceLock;
 type Color = [f32; 3];
-pub(super) const BG: Color = [0.009, 0.035, 0.031];
-pub(super) const PANEL: Color = [0.019, 0.068, 0.058];
-pub(super) const GREEN: Color = [0.038, 0.238, 0.158];
-pub(super) const GOLD: Color = [0.97, 0.615, 0.193];
+pub(super) const BG: Color = [0.013, 0.021, 0.032];
+pub(super) const PANEL: Color = [0.024, 0.037, 0.049];
+pub(super) const GREEN: Color = [0.047, 0.071, 0.094];
+pub(super) const GOLD: Color = [0.90, 0.596, 0.197];
 pub(super) const WHITE: Color = [0.98, 0.925, 0.74];
-pub(super) const SOFT: Color = [0.53, 0.739, 0.606];
+pub(super) const SOFT: Color = [0.72, 0.712, 0.621];
 pub(super) const RED: Color = [1., 0.301, 0.119];
 struct Glyph {
     advance: f32,
@@ -29,7 +29,7 @@ fn glyph(font: usize, c: u8) -> &'static Glyph {
     });
     &v[font * 95 + (c.clamp(32, 126) - 32) as usize]
 }
-fn width(f: usize, text: &str) -> f32 {
+pub(super) fn width(f: usize, text: &str) -> f32 {
     text.bytes().map(|c| glyph(f, c).advance).sum()
 }
 type Box2 = [f32; 4];
@@ -97,11 +97,23 @@ impl<A> Canvas<A> {
         self.buttons.push((b, action));
         let [x, y, w, h] = b;
         let bg = self.bg;
-        self.panel(b, if selected { GOLD } else { GREEN });
+        self.rect(b, if selected { GOLD } else { [0.17, 0.135, 0.09] });
+        self.panel(
+            [x + 1., y + 1., w - 2., h - 2.],
+            if selected { GOLD } else { GREEN },
+        );
+        self.rect(
+            [x + 1., y + 1., w - 2., 1.],
+            if selected { WHITE } else { [0.12, 0.14, 0.16] },
+        );
         self.center(
             x + w * 0.5,
-            y + h * 0.5 - 10.,
-            2,
+            y + h * 0.5 - if h < 31. { 8. } else { 10. },
+            if h < 31. || width(2, title) > w - 6. {
+                0
+            } else {
+                2
+            },
             title,
             if selected { BG } else { WHITE },
         );

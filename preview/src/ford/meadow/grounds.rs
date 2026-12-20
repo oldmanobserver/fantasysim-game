@@ -1,3 +1,4 @@
+use super::architecture::{cottage, stall};
 use super::*;
 const LEAF: Color = [0.095, 0.31, 0.055];
 const STRAW: Color = [0.94, 0.57, 0.094];
@@ -18,20 +19,39 @@ fn fruit(m: &mut Mesh, p: V) {
 }
 fn garden(m: &mut Mesh, p: V, w: f32, d: f32, gold: bool) {
     rect(m, p + V::Y * 0.014, w, d, [0.31, 0.15, 0.049]);
-    let n = (w * 3.6).ceil() as usize;
+    let n = (w * 3.18).ceil() as usize;
     let step = w / n as f32;
     for i in 0..n {
         let a = p + V::X * ((i as f32 + 0.5) * step - w * 0.5);
-        block(m, a, step * 0.69, 0.12, d * 0.96, LEAF);
-        let c = if gold { STRAW } else { [0.4, 0.62, 0.078] };
-        block(
-            m,
-            a + V::Y * 0.12,
-            step * 0.55,
-            if gold { 0.16 } else { 0.065 },
-            d * 0.94,
-            c,
-        );
+        let value = noise(i as u32 + 27);
+        let h = if gold {
+            0.201 + 0.125 * value
+        } else {
+            0.104 + 0.097 * value
+        };
+        let c = if gold { STRAW } else { [0.34, 0.59, 0.078] };
+        let c = c.map(|v| v * (0.76 + value * 0.32));
+        let run = V::Z * d * 0.47;
+        for sign in [-1., 1.] {
+            let base = a + V::X * (step * sign * 0.459);
+            let head = a + V::new(step * sign * 0.317, h, 0.);
+            quad(
+                m,
+                [base - run, base + run, head + run, head - run],
+                if gold { [0.57, 0.31, 0.045] } else { LEAF },
+            );
+        }
+        rect(m, a + V::Y * h, step * 0.64, d * 0.95, c);
+        for j in 0..(d * 2.25).ceil() as u32 {
+            let q = a + V::new(0., h, d * (noise(i as u32 * 67 + j) - 0.5) * 0.87);
+            let x = V::X * step * 0.266;
+            m.tri(
+                (q - x).to_array(),
+                (q + x).to_array(),
+                (q + V::new(0., 0.082, 0.056)).to_array(),
+                c.map(|v| v * 1.16),
+            )
+        }
     }
 }
 fn house(m: &mut Mesh, p: V, k: Use, id: Id, scale: f32) {
@@ -42,9 +62,53 @@ fn house(m: &mut Mesh, p: V, k: Use, id: Id, scale: f32) {
         v[2] = p.z + (v[2] - p.z) * scale;
     }
 }
+fn windmill(m: &mut Mesh, p: V, id: Id) {
+    m.ring(p.to_array(), 0.65, 0.42, 2.06, 10, PLASTER);
+    for h in [0.28, 1.21, 2.] {
+        let r = 0.67 - h * 0.11;
+        m.ring((p + V::Y * h).to_array(), r, r, 0.072, 10, WOOD);
+    }
+    m.ring(
+        (p + V::Y * 2.06).to_array(),
+        0.63,
+        0.07,
+        0.68,
+        10,
+        [18., 0.92, 0.],
+    );
+    block(m, p + V::Z * 0.61, 0.316, 0.62, 0.079, WOOD);
+    let axle = p + V::new(0., 1.84, 0.70);
+    block(m, axle - V::Z * 0.17, 0.196, 0.171, 0.49, WOOD);
+    for i in 0..4 {
+        let (s, c) =
+            (i as f32 * std::f32::consts::FRAC_PI_2 + noise(id.into()) * 0.68 + 0.19).sin_cos();
+        let u = V::new(s, c, 0.);
+        let v = V::new(-c, s, 0.);
+        let mut board = |a: f32, b: f32, low: f32, high: f32, tint| {
+            let q = axle + V::Z * if tint == WOOD { 0.018 } else { 0. };
+            quad(
+                m,
+                [
+                    q + u * a + v * low,
+                    q + u * b + v * low,
+                    q + u * b + v * high,
+                    q + u * a + v * high,
+                ],
+                tint,
+            );
+        };
+        board(0., 1.42, -0.03, 0.031, WOOD);
+        board(0.46, 1.39, 0., 0.27, [1., 0.81, 0.48]);
+        board(0.46, 1.39, 0.26, 0.28, WOOD);
+        for j in 0..5 {
+            let t = 0.46 + j as f32 * 0.23;
+            board(t, t + 0.023, 0., 0.28, WOOD)
+        }
+    }
+}
 fn barn(m: &mut Mesh, p: V) {
     block(m, p, 1.51, 1.03, 1.38, BRICK);
-    roof(m, p + V::Y * 1.03, 1.78, 1.66, 0.59, SLATE);
+    roof(m, p + V::Y * 1.03, 1.78, 1.66, 0.59, [18., 0.8, 1.]);
     for s in [-1., 1.] {
         let q = p + V::Z * s * 0.7;
         block(m, q, 0.88, 0.84, 0.05, WOOD);
@@ -73,9 +137,9 @@ pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32) {
     } else if floor(id) == 2 {
         [0.44, 0.235, 0.086]
     } else if matches!(k, Industry | Commerce) {
-        [0.54, 0.39, 0.19]
+        [0.426, 0.302, 0.179]
     } else {
-        [0.245 + noise(id as u32) * 0.065, 0.48, 0.097]
+        [0.126 + noise(id as u32) * 0.085, 0.323, 0.072]
     };
     rect(m, center, w * 2. - 0.03, d * 2. - 0.03, grass);
     let gate = if w >= 2. { -w + 1. } else { 0. };
@@ -125,7 +189,12 @@ pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32) {
     block(m, p + V::Z * (rear + 0.07), w * 2. - 0.12, 0.16, 0.07, rail);
     if k == Farms && w > 1. {
         house(m, p + V::new(gate, 0., -0.22), Homes, id, 0.77);
-        barn(m, p + V::new(w - 1.1, 0., -0.31));
+        let shed = p + V::new(w - 1.1, 0., -0.31);
+        if w >= 3. && hash(id.into()).is_multiple_of(2) {
+            windmill(m, shed, id)
+        } else {
+            barn(m, shed)
+        }
         let silo = p + V::new(w - 1.73, 0., -1.59);
         m.ring(silo.to_array(), 0.346, 0.346, 1.4, 12, ROCK);
         m.ring(
@@ -190,7 +259,7 @@ pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32) {
     let q = p + V::Z * z;
     match k {
         Commerce => {
-            stall(m, q);
+            stall(m, q, id);
             if d > 1. && !id.is_multiple_of(4) {
                 block(m, q - V::Z * 1.09, 1.42, 1.08, 0.83, PLASTER);
                 roof(m, q + V::new(0., 1.08, -1.09), 1.66, 1.05, 0.48, SLATE);

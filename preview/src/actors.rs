@@ -71,12 +71,21 @@ fn knee(a: V, b: V, len: f32, sign: f32) -> V {
             * (len * len - d.length_squared() * 0.25).max(0.).sqrt()
 }
 pub(crate) fn walker(m: &mut Mesh, phase: f32, short: bool, seed: u32) {
-    let coat = if short {
-        [[0.67, 0.072, 0.019], [0.45, 0.12, 0.025]]
-    } else {
-        [[0.022, 0.26, 0.39], [0.06, 0.39, 0.22]]
-    }[(seed % 2) as usize];
-    let hair = if short { [0.46, 0.134, 0.023] } else { BOOT };
+    let dye = seed.wrapping_mul(0x9e3779b9).rotate_left(13);
+    let coat = [
+        [0.67, 0.072, 0.019],
+        [0.035, 0.31, 0.39],
+        [0.43, 0.16, 0.32],
+        [0.1, 0.29, 0.09],
+        [0.16, 0.18, 0.42],
+        [0.79, 0.36, 0.04],
+    ][(dye % 6) as usize];
+    let hair = [
+        BOOT,
+        [0.46, 0.134, 0.023],
+        [0.66, 0.47, 0.17],
+        [0.16, 0.061, 0.025],
+    ][((dye >> 9) % 4) as usize];
     let (hip, width, len) = if short {
         (0.61, 0.255, 0.315)
     } else {
@@ -141,7 +150,7 @@ pub(crate) fn walker(m: &mut Mesh, phase: f32, short: bool, seed: u32) {
             0.209,
             GOLD,
         );
-    } else {
+    } else if dye & 128 != 0 {
         rod(
             m,
             head + V::Y * 0.12,

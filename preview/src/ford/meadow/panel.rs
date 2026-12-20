@@ -1,9 +1,13 @@
-use super::super::ui::{Canvas, BG, GOLD, PANEL, RED, SOFT, WHITE};
+use super::super::ui::{Canvas, BG, GOLD, RED, SOFT, WHITE};
 use super::*;
 use Button::*;
 const LEVELS: [&str; 4] = ["Surface", "Mine", "Canopy", "Loft"];
 
 fn layer_controls(c: &mut Canvas<Button>, g: &Meadow) {
+    if ribbon::standard(g) {
+        ribbon::dock(c, g);
+        return;
+    }
     let city = &g.city;
     let tab = [248., 82., 658., 76.];
     c.panel(tab, BG);
@@ -70,156 +74,12 @@ fn layer_controls(c: &mut Canvas<Button>, g: &Meadow) {
         history::controls(c, g);
         return;
     }
-    if g.lantern.tab.is_none() && g.breach.tab.is_none() {
-        c.button(
-            [434., 203., 180., 33.],
-            "J   Creator",
-            Studio(studio::Command::Toggle),
-            g.studio.draft.is_some(),
-        );
-        c.button(
-            [248., 203., 180., 33.],
-            "H   Generations",
-            History(history::Action::Toggle),
-            false,
-        );
-    }
-    if g.lantern.tab.is_none() {
-        breach::controls(c, g);
-        if g.breach.tab.is_some() {
-            return;
-        }
-    }
-    lantern::controls(c, g);
-    if g.lantern.tab.is_some() {
-        return;
-    }
-    let area = [16., 82., 206., 539.];
-    c.panel(area, BG);
-    c.buttons.push((area, Ignore));
-    let actions: &[(Build, &str)] = match g.layer {
-        1 => &[
-            (Build::Stairs, "Stairs"),
-            (Build::Lift, "Lift"),
-            (Build::Dig, "Dig"),
-            (Build::Support, "Support"),
-            (Build::Remove, "Remove"),
-        ],
-        2 => &[
-            (Build::Stairs, "Stairs"),
-            (Build::Lift, "Lift"),
-            (Build::Deck, "Deck"),
-            (Build::Remove, "Remove"),
-        ],
-        3 => &[
-            (Build::Stairs, "Stairs"),
-            (Build::Lift, "Lift"),
-            (Build::Loft, "Loft"),
-            (Build::Remove, "Remove"),
-        ],
-        _ => &[
-            (Build::Tree, "Plant"),
-            (Build::Protect, "Protect"),
-            (Build::Remove, "Remove"),
-        ],
-    };
-    c.text(
-        26.,
-        91.,
-        0,
-        match g.layer {
-            0 => "TREES",
-            1 => "MINE WORKS",
-            2 => "CANOPY WORKS",
-            _ => "UPPER FLOOR",
-        },
-        GOLD,
-    );
-    let mut y = 113.;
-    for (index, &(build, label)) in actions.iter().enumerate() {
-        let wide = index + 1 == actions.len() && index % 2 == 0;
-        c.button(
-            [
-                26. + (index % 2) as f32 * 95.,
-                y,
-                if wide { 186. } else { 91. },
-                30.,
-            ],
-            label,
-            BuildTool(build),
-            g.build == Some(build),
-        );
-        if wide || index % 2 == 1 {
-            y += 34.;
-        }
-    }
-    c.button(
-        [26., y, 186., 30.],
-        &format!("Policy   /   {}", city.policy(g.layer)),
-        Policy,
-        false,
-    );
-    y += if g.layer == 0 { 34. } else { 39. };
-    let surface = g.layer == 0;
-    let pitch = if surface { 28. } else { 33. };
-    let height = pitch - 3.;
-    let tools = [
-        Road, Stone, Homes, Commerce, Industry, Farms, Clinic, School, Erase, Inspect,
-    ];
-    let labels = ["1", "2", "3", "4", "5", "6", "7", "8", "X", "I"];
-    for (i, k) in tools.into_iter().enumerate() {
-        if surface && i == 8 {
-            c.text(26., y, 0, "CASTLES", GOLD);
-            y += 19.;
-            for (index, &(kind, label)) in CASTLES.iter().enumerate() {
-                let key = ["9", "0", "K"][index];
-                c.button(
-                    [26., y, 186., height],
-                    &format!("{key}  {label}"),
-                    Estate(kind),
-                    g.estate == Some(kind),
-                );
-                c.rect(
-                    [26., y, 5., height],
-                    [[0.31, 0.57, 0.94], [0.29, 0.83, 0.62], [0.96, 0.46, 0.14]][index],
-                );
-                y += pitch;
-            }
-        }
-        if let Some(title) = match i {
-            0 => Some("ROADS"),
-            2 => Some("ZONES"),
-            6 => Some("SPECIAL BUILDINGS"),
-            8 => Some("TOOLS"),
-            _ => None,
-        } {
-            c.text(26., y, 0, title, GOLD);
-            y += if surface { 19. } else { 21. };
-        }
-        let name = match k {
-            Clinic | School => {
-                let (w, d) = city.civic[usize::from(k == School)];
-                format!("{} {w}x{d}", k.label())
-            }
-            Road => "Dirt".into(),
-            Stone => "Stone".into(),
-            _ => k.label().to_owned(),
-        };
-        let pair = !(2..8).contains(&i);
-        let x = if pair && i % 2 == 1 { 121. } else { 26. };
-        c.button(
-            [x, y, if pair { 91. } else { 186. }, height],
-            &format!("{}  {name}", labels[i]),
-            Tool(k),
-            g.estate.is_none() && g.build.is_none() && g.tool == k,
-        );
-        c.rect([x, y, 5., height], view::color(k));
-        if !pair || i % 2 == 1 {
-            y += pitch;
-        }
+    if g.breach.tab.is_some() {
+        breach::controls(c, g)
+    } else {
+        lantern::controls(c, g)
     }
 }
-
 fn ground_status(g: &Meadow, id: Id) -> &'static str {
     let s = &g.city.world.strata;
     if s.protected.contains(&id) {
@@ -282,44 +142,9 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     );
     let city = &g.city;
     let d = &city.total;
-    c.panel([0., 0., 1280., 68.], BG);
-    c.buttons.push(([0., 0., 1280., 68.], Ignore));
-    c.rect([0., 66., 1280., 2.], GOLD);
-    c.text(21., 7., 3, "Alder Vale", WHITE);
-    c.text(22., 41., 0, "FREE BUILD    /    96 x 96", GOLD);
-    for (x, title, v) in [
-        (200., "PEOPLE", d.people.to_string()),
-        (280., "HOMES", d.households.to_string()),
-        (360., "HUMANS", (d.people - d.dwarves - d.elves).to_string()),
-        (447., "DWARVES", d.dwarves.to_string()),
-        (540., "ELVES", d.elves.to_string()),
-        (620., "DAY", city.day().to_string()),
-    ] {
-        c.text(x, 12., 0, title, GOLD);
-        c.text(x, 34., 2, &v, WHITE)
-    }
-    c.button(
-        [694., 13., 107., 40.],
-        if g.paused { "Resume" } else { "Pause" },
-        Play,
-        g.paused,
-    );
-    c.button(
-        [808., 13., 57., 40.],
-        &format!("{}x", g.speed),
-        Speed,
-        false,
-    );
-    c.button([878., 13., 88., 40.], "Undo", Undo, false);
-    c.button([973., 13., 79., 40.], "Redo", Redo, false);
-    c.button([1067., 13., 90., 40.], "Save F5", Save, false);
-    c.button([1164., 13., 95., 40.], "Load F9", Load, false);
+    ribbon::top(&mut c, g);
     layer_controls(&mut c, g);
-    if g.studio.page == 0
-        && g.history.page == 0
-        && g.lantern.tab.is_none()
-        && g.breach.tab.is_none()
-    {
+    if ribbon::standard(g) && (g.selected.is_some() || g.tray == 5 || g.follow.is_some()) {
         let x = 936.;
         let e = &city.world.economy;
         let selected = g
@@ -683,16 +508,6 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
             }
         }
     }
-    c.panel([0., 632., 1280., 88.], BG);
-    c.buttons.push(([0., 632., 1280., 88.], Ignore));
-    c.rect([0., 632., 1280., 2.], PANEL);
-    c.text(
-        21.,
-        648.,
-        2,
-        if g.paused { "PAUSED" } else { "RUNNING" },
-        if g.paused { GOLD } else { SOFT },
-    );
     let hint = if !g.message.is_empty() {
         g.message.as_str()
     } else if g.studio.page == 2 {
@@ -763,21 +578,29 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
             Inspect => "Inspect a home to follow a resident or a farm to track freight.",
         }
     };
-    c.text(
-        116.,
-        648.,
-        1,
-        &hint.chars().take(80).collect::<String>(),
-        if g.build == Some(Build::Remove) || g.build.is_none() && g.tool == Erase {
-            RED
-        } else {
-            WHITE
-        },
+    let strip = if ribbon::standard(g) { 615. } else { 653. };
+    let plan;
+    let hint = if let Some((a, b)) = g.stroke.zip(g.hover).filter(|_| g.tool.road()) {
+        plan = format!(
+            "{}   /   {} cells    Release to build    Right click to cancel",
+            g.tool.label(),
+            area(a, b, g.tool).len()
+        );
+        &plan
+    } else {
+        hint
+    };
+    let label = hint.chars().take(86).collect::<String>();
+    let w = (super::super::ui::width(0, &label) + 32.).min(920.);
+    let rect = [640. - w * 0.5, strip, w, 24.];
+    c.panel(rect, BG);
+    c.center(
+        640.,
+        strip + 4.,
+        0,
+        &label,
+        if g.tool == Erase { RED } else { SOFT },
     );
-    c.text(21.,685.,0,"Right drag   Pan       Middle drag   Orbit & tilt       Wheel   Zoom       Space   Time       Ctrl+Z / Y   Undo / redo",SOFT);
-    c.button([896., 651., 107., 44.], "Q   Left", Turn(-1), false);
-    c.button([1010., 651., 110., 44.], "E   Right", Turn(1), false);
-    c.button([1127., 651., 133., 44.], "R   Reset", Reset, false);
     access::controls(&mut c, g);
     g.buttons = c.buttons;
     c.mesh
@@ -789,36 +612,30 @@ fn all_layer_tools_have_clickable_centers() {
     let mut g = Meadow::new(&t);
     for layer in 0..4 {
         g.layer = layer;
-        draw(&mut g);
-        assert_eq!(
-            g.buttons
-                .iter()
-                .filter(|(_, b)| matches!(b, Level(_)))
-                .count(),
-            4
-        );
-        assert_eq!(
-            g.buttons
-                .iter()
-                .filter(|(_, b)| matches!(b, Tool(_)))
-                .count(),
-            10
-        );
-        assert_eq!(
-            g.buttons
-                .iter()
-                .filter(|(_, b)| matches!(b, Estate(_)))
-                .count(),
-            if layer == 0 { 3 } else { 0 }
-        );
-        for ([x, y, w, h], button) in g.buttons.clone() {
-            if button != Ignore {
-                g.cursor = (x + w / 2., y + h / 2.);
-                assert!(
-                    g.button() == Some(button),
-                    "Layer {layer}, target at {x}, {y}"
-                );
+        let mut actions = Vec::new();
+        for tray in 0..=5 {
+            g.tray = tray;
+            draw(&mut g);
+            for &(_, b) in &g.buttons {
+                if !actions.contains(&b) {
+                    actions.push(b)
+                }
+            }
+            for ([x, y, w, h], button) in g.buttons.clone() {
+                if button != Ignore {
+                    g.cursor = (x + w / 2., y + h / 2.);
+                    assert!(
+                        g.button() == Some(button),
+                        "Layer {layer}, target at {x}, {y}"
+                    );
+                }
             }
         }
+        assert_eq!(actions.iter().filter(|a| matches!(a, Tool(_))).count(), 10);
+        assert_eq!(actions.iter().filter(|a| matches!(a, Level(_))).count(), 4);
+        assert_eq!(
+            actions.iter().filter(|a| matches!(a, Estate(_))).count(),
+            if layer == 0 { 3 } else { 0 }
+        );
     }
 }

@@ -85,7 +85,7 @@ impl Meadow {
         if self.city.lantern().is_some() || self.lantern.tab.is_some() {
             self.lantern.phase.unwrap_or_else(|| self.city.minute()) as f32 / 60.
         } else {
-            10.
+            self.city.minute() as f32 / 60.
         }
     }
     pub(super) fn lantern_command(&mut self, cmd: Command) {
