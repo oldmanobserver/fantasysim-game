@@ -155,6 +155,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             "Diplomacy",
             &[
                 ("Neighbors", Tray(30)),
+                ("Alliances", Tray(31)),
                 ("Next realm", Foreign(D::Next)),
                 ("Next clause", Foreign(D::Clause)),
                 ("Offer terms", Foreign(D::Propose)),
@@ -345,12 +346,29 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ],
         );
     }
+    if g.tray == 31 {
+        use alliances::Action as A;
+        ledger(c, "Local alliances", &city.alliance_lines());
+        actions(
+            c,
+            "Charters",
+            &[
+                ("Next partner", Alliance(A::Switch)),
+                ("Ally   90 cr", Alliance(A::Sign)),
+                ("Mediate   45 cr", Alliance(A::Mediate)),
+                ("End alliance", Alliance(A::End)),
+                ("Neighbors", Tray(30)),
+                ("Diplomacy", Tray(11)),
+            ],
+        );
+    }
     if g.tray == 30 {
         ledger(c, "Nearby realms", &city.neighbor_lines());
         actions(
             c,
             "Neighbors",
             &[
+                ("Alliances", Tray(31)),
                 ("Diplomacy", Tray(11)),
                 ("Peoples", Tray(27)),
                 ("Council", Tray(9)),

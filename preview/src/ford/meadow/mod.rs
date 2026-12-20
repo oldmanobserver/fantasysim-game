@@ -41,6 +41,7 @@ enum Button {
     Money(finance::Action),
     Textile(bool),
     BridgeAid,
+    Alliance(alliances::Action),
     Festival,
     Casting,
     Department(budgets::Action),
@@ -500,6 +501,13 @@ impl Meadow {
                     .map(str::to_owned)
                     .unwrap_or_else(|e| e)
             }
+            Button::Alliance(a) => {
+                self.message = self
+                    .city
+                    .alliance_action(a)
+                    .map(str::to_owned)
+                    .unwrap_or_else(|e| e)
+            }
             Button::BridgeAid => {
                 self.message = self
                     .city
@@ -551,7 +559,7 @@ impl Meadow {
                     self.load_scores(&directory());
                 }
                 self.tray = if self.tray == i { 0 } else { i };
-                if !matches!(i, 6 | 9 | 10 | 12 | 13 | 14 | 16..=30) {
+                if !matches!(i, 6 | 9 | 10 | 12 | 13 | 14 | 16..=31) {
                     self.selected = None;
                 }
                 self.tool = Inspect;

@@ -658,6 +658,7 @@ impl City {
                 self.cultures_day();
                 self.rites_day();
                 self.neighbors_day();
+                self.alliances_day();
             }
             self.review_needs(day);
             self.population_day();

@@ -37,6 +37,7 @@ pub enum Use {
     Inspect,
 }
 use Use::*;
+pub mod alliances;
 pub mod ambitions;
 pub mod banking;
 pub mod book;
@@ -157,6 +158,7 @@ pub struct District {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct World {
+    pub alliances: alliances::Alliances,
     pub neighbors: neighbors::Neighbors,
     pub rites: rites::Rites,
     pub mana: mana::Mana,
@@ -213,6 +215,7 @@ impl City {
     pub fn new(seed: u32, capacity: [u32; 5]) -> Self {
         Self {
             world: World {
+                alliances: Default::default(),
                 neighbors: Default::default(),
                 rites: Default::default(),
                 mana: Default::default(),
@@ -774,6 +777,7 @@ impl City {
             || !candidate.valid_mana()
             || !candidate.valid_rites()
             || !candidate.valid_neighbors()
+            || !candidate.valid_alliances()
             || !candidate.valid_society()
             || !candidate.valid_ambitions()
             || !candidate.valid_services()

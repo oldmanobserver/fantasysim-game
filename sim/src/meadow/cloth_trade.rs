@@ -55,6 +55,7 @@ impl City {
         let gate = self.world.trade.gate?;
         let net = self.freight_net[gate as usize];
         (net != SIZE
+            && !self.world.alliances.excluded(1)
             && !self.world.trade.closed
             && !self.world.society.embargo()
             && self.cart_open(gate))

@@ -85,7 +85,7 @@ impl City {
         {
             let s = &mut n.states[i];
             let connected = if i == 0 { aid } else { road };
-            s.isolated = closed || (i == 1 && w.trade.closed);
+            s.isolated = w.alliances.excluded(i) || closed || (i == 1 && w.trade.closed);
             if s.isolated {
                 s.goodwill = s.goodwill.saturating_sub(6);
                 s.reserves = s.reserves.saturating_sub(s.towns + 2);

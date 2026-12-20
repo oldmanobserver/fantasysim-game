@@ -239,3 +239,7 @@ P > Peoples > Festivals sponsors a temple vigil for 60 crowns every 365 live day
 ## P58 Neighboring governments
 
 P > Peoples > Neighbors tracks Haven and Copperdeep as regional populations, towns and reserves. Councils meet weekly and leadership changes after 84 live days. Builders invest sooner and stewards extend aid sooner. Exports, river agreements and the freight gate affect prosperity. Closing the pass halted Copperdeep growth while Haven continued. Restoring access and replaying recovered growth. Neighboring towns are simulated in the report, without additional editable maps.
+
+## P59 Alliances and rival claims
+
+P > Diplomacy > Alliances offers an 84-day exclusive charter for 90 crowns with Haven or Copperdeep at 55 goodwill and an open route. Returns depend on towns, reserves and access. An excluded rival loses goodwill and suspends regional exchange. Mediate for 45 crowns to reopen access. The funded test checked exclusion, settlement, mediation, expiration and identical replay. Distant powers retain their existing treaties.
