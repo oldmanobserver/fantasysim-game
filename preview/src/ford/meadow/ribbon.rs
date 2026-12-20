@@ -425,6 +425,21 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ],
         );
     }
+    if g.tray == 35 {
+        ledger(c, "Factions & votes", &city.politics_lines());
+        actions(
+            c,
+            "Politics",
+            &[
+                ("Concessions 60", Concessions),
+                ("Vote", Council(society::Action::Vote)),
+                ("Change charter", Council(society::Action::Charter)),
+                ("Treasury", Tray(6)),
+                ("Peoples", Tray(27)),
+                ("Council", Tray(9)),
+            ],
+        );
+    }
     if g.tray == 27 {
         ledger(c, "Peoples", &city.culture_lines(g.selected));
         actions(
@@ -436,6 +451,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                 ("Neighbors", Tray(30)),
                 ("Seasons", Tray(33)),
                 ("Crises", Tray(34)),
+                ("Politics", Tray(35)),
                 ("Public services", Tray(7)),
                 ("Council", Tray(9)),
             ],

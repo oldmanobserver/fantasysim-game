@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P62 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P63 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Gameplay priority
 
@@ -296,3 +296,7 @@ F > Economy > Seasons or P > Peoples > Seasons forecasts weather in five-day per
 ## P62 District emergencies
 
 P > Peoples > Crises tracks river fever, flash floods and mana storms separately. Set severity, frequency and automatic dispatch for each hazard. A crew costs 60 crowns. Clinics and hospitals, shelters and academies reduce local harm. Untreated households spend savings on the emergency. The funded trial compared containment, untreated losses and recovery across a reload.
+
+## P63 Council factions and rebellion
+
+P > Peoples > Politics shows the household and guild ballot, current chair and tax resistance. Sustained heavy levies can unseat the chair and halt household tax receipts. Concessions divide 60 crowns among up to six poor households for fourteen days of calm. Lower taxes to address the cause. Tested elections, strike, aid, reform and replay with a normal treasury.

@@ -127,18 +127,14 @@ impl Society {
         }
         self.news.push_back((d, e, id));
     }
-    fn resolve(&mut self, d: u64) {
-        self.representative = self
-            .circles
-            .iter()
-            .max_by_key(|(_, h)| {
-                if self.elected {
-                    i64::from(h.confidence + h.skill)
-                } else {
-                    h.wealth
-                }
-            })
-            .map(|(&id, _)| id);
+    pub(super) fn resolve(&mut self, d: u64, politics: &mut politics::Politics) {
+        self.representative = politics.ballot(
+            d,
+            self.elected,
+            self.circles
+                .iter()
+                .map(|(&id, c)| (id, c.wealth, c.confidence, c.skill)),
+        );
         if let Some(id) = self.representative {
             self.post(d, Event::Election, id)
         }
@@ -173,7 +169,7 @@ impl City {
         let msg = match a {
             Charter => {
                 s.elected = !s.elected;
-                s.resolve(day);
+                s.resolve(day, &mut self.world.politics);
                 if s.elected {
                     "Council gives priority to poor households."
                 } else {
@@ -229,7 +225,7 @@ impl City {
                 }
             }
             Vote => {
-                s.resolve(day);
+                s.resolve(day, &mut self.world.politics);
                 "Government convened."
             }
         };
@@ -521,7 +517,7 @@ impl City {
             || s.representative
                 .is_none_or(|id| !s.circles.contains_key(&id))
         {
-            s.resolve(d)
+            s.resolve(d, &mut w.politics)
         }
         if s.relief {
             // Under a merchant charter, the chair saves one struggling
@@ -662,6 +658,7 @@ impl City {
                 self.frontier_day();
                 self.seasons_day();
                 self.crises_day();
+                self.politics_day();
             }
             self.review_needs(day);
             self.population_day();

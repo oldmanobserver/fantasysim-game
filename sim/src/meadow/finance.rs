@@ -540,7 +540,11 @@ impl City {
             // Carry sub-crown assessments forward. Tiny firms and homes
             // should pay the same effective rate as large ones over time.
             let base = home.wages + work + home.value * days / 50;
-            let levy = home.assess(base, f.tax);
+            let levy = if w.politics.rebellion() {
+                0
+            } else {
+                home.assess(base, f.tax)
+            };
             home.levy = home.cash.min(levy);
             home.cash -= home.levy;
             taxes += home.levy;
