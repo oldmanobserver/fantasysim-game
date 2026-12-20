@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P37 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P38 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Gameplay priority
 
@@ -186,3 +186,7 @@ Open O > Civilization. Maintain a working settlement to become a Borough, Charte
 ## P37 Daily accounts and a working village
 
 F1 > Start village now connects seven homes, a farm, a market and a workshop on the same street. Residents prefer nearby stocked markets. The seed 46 starter reached Borough on day 8 and missed no portions over the first fortnight. The previous layout had no suppliers and all seven homes were in hardship by day 120. Projections now post every day and carry fractional taxes forward. F shows the thirty-day operating trend, including the effect of tax above 15% on cottage income. Repaying a private account blocks another draw until tomorrow. The regular-funds trials replace the unlimited overrides. Run cargo run --locked --release -p observer-sim --example balance for the tax comparison with live streets through day 15. The larger layout at 75% funding stayed solvent at 15% and 20% tax, but 25% put 43 homes in hardship by day 365. These are layout-specific results.
+
+## P38 Paid wonders and a regular treasury campaign
+
+Start with F1 > Start village and follow the route in Alder-Vale.md. O > Wonders offers Regular, Rush and Paused. After the 800-crown commission each staffed crew costs 10 per day and an optional second shift costs 30 more. Crews leave 1000 in reserve. From Chartered city onward at most a quarter of households may be at financial risk. Both normal and rush playthroughs used seed 46, 20,000 starting crowns, full service funding, a Free Borough pledge and 20% tax after day 100. In campaign-check.json the 58-home town cleared Civilization on day 4131 at regular pace or day 2671 with rush, spending respectively 29,200 and 58,400 on crews. Projected reserves stayed at or above 11,303 without borrowing or arrears. Rapid expansion missed 24 portions and a two-day housing delay missed 19. Both recovered by day 31. The 30% tax stress branch put 53 homes at risk. The campaign runs live to day 31, projects history, checks deterministic restore and resumes one live day. This measures a specific strategy, not general balance across seeds. See vale_campaign.png and the small mine timing in the review. In generations-check.json the 1000-year mine run took 528155 microseconds versus 80437 in the P36 review. This is a single small-settlement comparison. Large projected cities may take longer.

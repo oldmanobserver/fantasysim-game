@@ -40,6 +40,7 @@ use Use::*;
 pub mod ambitions;
 pub mod banking;
 pub mod book;
+pub mod campaign;
 pub mod creator;
 pub mod diplomacy;
 pub mod economy;

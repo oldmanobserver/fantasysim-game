@@ -64,6 +64,7 @@ pub enum Action {
     Fund,
     NextWonder,
     Commission,
+    Pace,
     NextGoal,
     Pledge,
 }
@@ -120,12 +121,28 @@ pub struct Legacy {
     studies: [Record; 6],
     grants: [bool; 6],
     monuments: [Record; 3],
+    pace: [Pace; 3],
+    paid: [u64; 3],
     pledges: [Record; 5],
     delivered: u64,
     through: u64,
 }
 
+const BASE_COST: i64 = 10;
+const RUSH_COST: i64 = 30;
+const FLOOR: i64 = 1000;
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+enum Pace {
+    #[default]
+    Regular,
+    Rush,
+    Paused,
+}
+
 impl Legacy {
+    pub fn wonder_spent(&self) -> u64 {
+        self.paid.iter().sum()
+    }
     pub fn honors(&self) -> impl Iterator<Item = (u64, &'static str)> + '_ {
         self.studies
             .iter()
@@ -205,6 +222,39 @@ impl City {
         }
         self.staffed_count(SERVICE[i]).min(3) as u32
     }
+    // Pay regular crews before buying any second shifts. Rotate first
+    // access to the budget when several sites share the last few crowns.
+    pub(super) fn wonder_budget(&self, day: u64) -> [(u32, i64); 3] {
+        let l = &self.world.legacy;
+        let mut funds = (self.world.finance.available() - FLOOR).max(0);
+        let mut result = [(0, 0); 3];
+        let crews: [u32; 3] = std::array::from_fn(|i| {
+            if self.total.people > 0
+                && l.monuments[i].open()
+                && l.monuments[i].start < day
+                && l.pace[i] != Pace::Paused
+            {
+                self.builders(i)
+            } else {
+                0
+            }
+        });
+        for price in [BASE_COST, RUSH_COST] {
+            for offset in 0..3 {
+                let i = (day as usize + offset) % 3;
+                if price == RUSH_COST && l.pace[i] != Pace::Rush {
+                    continue;
+                }
+                let remaining = YEARS[i] * 365 - l.monuments[i].score - result[i].0;
+                let work = crews[i].min(remaining).min((funds / price).min(3) as u32);
+                let bill = price * i64::from(work);
+                result[i].0 += work;
+                result[i].1 += bill;
+                funds -= bill;
+            }
+        }
+        result
+    }
     fn pledge_status(&self) -> [bool; 5] {
         let w = &self.world;
         [
@@ -225,10 +275,15 @@ impl City {
         }
         self.age_day();
         let rates = self.daily_study();
-        let mut crews = [0; 3];
-        for (i, r) in self.world.legacy.monuments.iter().enumerate() {
-            if r.open() {
-                crews[i] = self.builders(i)
+        let crews = self.wonder_budget(d);
+        let f = &mut self.world.finance;
+        if !f.unlimited {
+            for (paid, (_, bill)) in self.world.legacy.paid.iter_mut().zip(crews) {
+                *paid += bill as u64;
+                f.cash -= bill;
+                f.outside += bill;
+                f.spending += bill;
+                f.net -= bill;
             }
         }
         let status = if self.world.legacy.pledges.iter().any(|r| r.open()) {
@@ -257,7 +312,7 @@ impl City {
         for (r, n) in l.studies.iter_mut().zip(rates) {
             r.advance(d, n, STUDY)
         }
-        for ((r, n), years) in l.monuments.iter_mut().zip(crews).zip(YEARS) {
+        for ((r, (n, _)), years) in l.monuments.iter_mut().zip(crews).zip(YEARS) {
             if r.open() && r.start < d {
                 r.advance(d, n, years * 365)
             }
@@ -275,8 +330,14 @@ impl City {
                 )
             }
             Fund => 120,
+            Pace if !l.monuments[j].open() => {
+                return Err("Commission this wonder before changing shifts.".into())
+            }
             Commission if l.monuments[j].start > 0 || self.builders(j) == 0 => {
                 return Err("Check discoveries, staff, existing orders and arrears.".into())
+            }
+            Commission if self.world.finance.available() < FLOOR + 800 => {
+                return Err("Keep 1000 crowns after the 800 commission.".into())
             }
             Commission => 800,
             Pledge if l.pledges[k].start > 0 || self.total.people == 0 => {
@@ -287,7 +348,7 @@ impl City {
         if cost > 0 && cost > self.world.finance.available() {
             return Err("Insufficient funds".into());
         }
-        if matches!(action, Fund | Commission | Pledge) {
+        if matches!(action, Fund | Commission | Pledge | Pace) {
             self.checkpoint()
         }
         if cost > 0 {
@@ -304,13 +365,22 @@ impl City {
                 l.grants[i] = true;
                 "Funded. Active study gains two points per day."
             }
+            Pace => {
+                use self::Pace as Shift;
+                l.pace[j] = match l.pace[j] {
+                    Shift::Regular => Shift::Rush,
+                    Shift::Rush => Shift::Paused,
+                    Shift::Paused => Shift::Regular,
+                };
+                "Wonder schedule updated for tomorrow."
+            }
             NextWonder => {
                 l.wonder = (j + 1) % 3;
                 "Review another wonder."
             }
             Commission => {
                 l.monuments[j].start = d;
-                "Commissioned. Staff contribute while payments are current."
+                "Commissioned. Each staffed crew costs 10 crowns per working day."
             }
             NextGoal => {
                 l.goal = (k + 1) % 5;
@@ -360,6 +430,7 @@ impl City {
             1 => {
                 let i = l.wonder;
                 let r = l.monuments[i];
+                let (work, bill) = self.wonder_budget(self.day() + 1)[i];
                 let [a, b] = PREREQ[i];
                 let mut out = vec![
                     WONDERS[i].into(),
@@ -371,11 +442,14 @@ impl City {
                     if r.end > 0 {
                         format!("Completed day {}", r.end)
                     } else if r.open() {
-                        format!("{} active crews", self.builders(i))
+                        format!("{:?}  +{work} work / {bill} cr", l.pace[i])
                     } else {
                         "Awaiting commission".into()
                     },
-                    "Arrears suspend work".into(),
+                    "Regular 10 cr per crew per day".into(),
+                    "Rush adds 1 shift for 30 more".into(),
+                    "Keeps 1000 cr. Arrears halt work.".into(),
+                    format!("Crew spending   {} cr", l.paid[i]),
                     "Every wonder earns 50 fame".into(),
                 ];
                 if r.end > 0 {
@@ -442,7 +516,10 @@ impl City {
             })
             && l.monuments.iter().enumerate().all(|(i, r)| {
                 r.valid(d, YEARS[i] * 365)
-                    && u64::from(r.score) <= 3 * (d - r.start)
+                    && u64::from(r.score) <= 6 * (d - r.start)
+                    && l.paid[i] <= u64::from(r.score) * RUSH_COST as u64
+                    && l.paid[i].is_multiple_of(BASE_COST as u64)
+                    && (r.start != 0 || l.pace[i] == Pace::Regular)
                     && (r.start == 0
                         || PREREQ[i]
                             .iter()

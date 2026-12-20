@@ -87,6 +87,10 @@ fn validate(
         serde_json::to_vec_pretty(&observer_sim::meadow::banking::banking_check()?)?,
     )?;
     std::fs::write(
+        out.join("campaign-check.json"),
+        serde_json::to_vec_pretty(&observer_sim::meadow::campaign::ordinary_campaign()?.1)?,
+    )?;
+    std::fs::write(
         out.join("legacy-check.json"),
         serde_json::to_vec_pretty(&observer_sim::meadow::legacy::legacy_check()?)?,
     )?;

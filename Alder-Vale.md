@@ -119,7 +119,7 @@ Open **O > Civilization**. Every day the city meets all the current requirements
 | Reach | Days | Additional requirements |
 | --- | ---: | --- |
 | Borough | 7 | Eight residents and a staffed farm and market |
-| Chartered city | 30 | Staff a clinic and school and clear arrears, or use unlimited funds with both services staffed |
+| Chartered city | 30 | Staff a clinic and school, clear arrears and keep at most a quarter of households at financial risk |
 | Regional capital | 180 | Finish an advanced study and earn a pledge |
 | Civilization | 730 | Finish three advanced studies in total and complete a wonder |
 
@@ -132,3 +132,18 @@ Start a fresh game and choose the village option in F1 or lay out your own neigh
 ## P37 Daily accounts and a working village
 
 F1 > Start village now connects seven homes, a farm, a market and a workshop on the same street. Residents prefer nearby stocked markets. The seed 46 starter reached Borough on day 8 and missed no portions over the first fortnight. The previous layout had no suppliers and all seven homes were in hardship by day 120. Projections now post every day and carry fractional taxes forward. F shows the thirty-day operating trend, including the effect of tax above 15% on cottage income. Repaying a private account blocks another draw until tomorrow. The regular-funds trials replace the unlimited overrides. Run cargo run --locked --release -p observer-sim --example balance for the tax comparison with live streets through day 15. The larger layout at 75% funding stayed solvent at 15% and 20% tax, but 25% put 43 homes in hardship by day 365. These are layout-specific results.
+
+## P38 Paying for civilization
+
+In **O > Wonders** the 800-crown commission starts a project. Keep another 1,000 available. Each staffed crew costs 10 crowns per workday. **Change shifts** cycles Regular, Rush and Paused. Rush buys a second workday for 30 extra crowns per crew. The city funds ordinary shifts first, then overtime. Arrears stop construction. Crew payments preserve 1,000 crowns for other needs, though normal bills can still spend that reserve. The panel estimates work and cost at the current staffing and balance. Daily operating expenses include paid shifts. Commission fees are one-time purchases.
+
+In **O > Civilization**, Chartered city and later stages now require no more than one quarter of homes at risk. A home is at risk when it cannot pay its entire basket or tax bill. Check **F > Competition** for missing suppliers. A positive treasury trend alone does not guarantee promotion.
+
+### One tested route with normal funds
+
+1. Start the F1 village. Let it reach Borough, then select Free Borough in **O > Pledges**. Keep tax at 10% and avoid borrowing and arrears for 90 days.
+2. Extend the central street. The test grows to 58 occupied homes with more farms, commerce and industry, a clinic, school, temple, library, guild and academy. Keep the street simulation running through day 31 to check food and staffing.
+3. Check that the pledge has completed before raising tax. The trial moves to 20% on day 100, keeps services at 100% and funds Irrigation. Compare treasury trends and household risk before adopting this rate in another town.
+4. After Irrigation and Sanitation, commission the Hanging Gardens at a staffed temple. The test commissions on day 481. Use H for long projections. It preserves the street snapshot while the economy and civilization advance. Return to live play to check current deliveries.
+
+Run `cargo run --release --locked -p observer-sim --example campaign` to reproduce the comparison. Review campaign-check.json in a verification folder. The dates reflect this particular town and its choices.

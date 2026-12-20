@@ -317,6 +317,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             5 => commands.extend([
                 ("Next wonder", Legacy(A::NextWonder)),
                 ("Commission 800", Legacy(A::Commission)),
+                ("Change shifts", Legacy(A::Pace)),
             ]),
             6 => commands.extend([
                 ("Next pledge", Legacy(A::NextGoal)),
@@ -788,6 +789,16 @@ impl Meadow {
             while self.city.day() < 2 {
                 self.city.step();
             }
+        }
+        if name == "vale_campaign" {
+            self.city = campaign::ordinary_campaign().unwrap().0;
+            for _ in 0..330 {
+                self.city.step();
+            }
+            self.tray = 8;
+            self.goals = 5;
+            self.camera.target = point(pos(55, 46));
+            self.camera.radius = 27.;
         }
         if name == "vale_ages" {
             self.tray = 8;

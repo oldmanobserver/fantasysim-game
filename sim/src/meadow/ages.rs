@@ -74,8 +74,9 @@ impl City {
             (
                 self.total.staffed[3] > 0
                     && self.total.staffed[4] > 0
-                    && (w.finance.unlimited || w.finance.arrears == 0),
-                "Clinic, school, bills paid",
+                    && (w.finance.unlimited || w.finance.arrears == 0)
+                    && w.finance.hardship as usize * 4 <= w.finance.households.len(),
+                "Clinic, school, bills, risk",
             ),
             (
                 w.legacy.studies.iter().any(|s| s.end > 0)
@@ -127,11 +128,20 @@ impl City {
             for (met, label) in self.age_checks().into_iter().take(n + 1) {
                 lines.push(format!("{}   {label}", if met { "Met" } else { "Need" }));
             }
+            if n > 0 {
+                lines.push(format!(
+                    "At risk {} / {} allowed",
+                    self.world.finance.hardship,
+                    self.world.finance.households.len() / 4
+                ));
+            }
             lines.push("Setbacks cost one day at a time.".into());
             lines.push(format!("Next tradition   {}", PATHS[a.track]));
             lines.push(REWARDS[a.track].into());
         }
-        lines.push("Permanent gains per staffed site".into());
+        if n != 3 {
+            lines.push("Permanent gains per staffed site".into());
+        }
         for (i, s) in HEADER.iter().enumerate() {
             lines.push(format!("{s}   +{}", a.capacity(i)));
         }
@@ -142,6 +152,19 @@ impl City {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn household_hardship_blocks_charters() {
+        let mut c = neighborhood(46, [36, 12, 16, 30, 24]);
+        for _ in 0..100 {
+            c.step();
+        }
+        c.project(8, None);
+        assert!(c.age_checks()[1].0);
+        c.world.finance.hardship = c.total.households / 4 + 1;
+        assert!(!c.age_checks()[1].0);
+        c.world.finance.hardship -= 1;
+        assert!(c.age_checks()[1].0);
+    }
     #[test]
     fn a_road_cut_delays_promotion_and_a_charter_endures() {
         let mut c = neighborhood(46, [36, 12, 16, 30, 24]);
