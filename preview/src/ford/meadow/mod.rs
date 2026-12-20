@@ -39,6 +39,8 @@ enum Button {
     Record,
     Facility(services::Kind),
     Money(finance::Action),
+    Textile(bool),
+    SetGate,
     Tray(u8),
     Access(access::Action),
     Studio(studio::Command),
@@ -473,6 +475,14 @@ impl Meadow {
                     }
                 };
             }
+            Button::Textile(b) => self.message = self.city.textile_policy(b).into(),
+            Button::SetGate => {
+                self.message = self
+                    .selected
+                    .ok_or_else(|| "Select a road first".to_string())
+                    .and_then(|id| self.city.trade_action(id, TradeAction::Gate))
+                    .map_or_else(|e| e, |_| "Copperdeep gate set".into())
+            }
             Button::Council(a) => {
                 self.message = self
                     .city
@@ -509,7 +519,7 @@ impl Meadow {
                     self.load_scores(&directory());
                 }
                 self.tray = if self.tray == i { 0 } else { i };
-                if !matches!(i, 6 | 9 | 10 | 12 | 13 | 14 | 16..=22) {
+                if !matches!(i, 6 | 9 | 10 | 12 | 13 | 14 | 16..=23) {
                     self.selected = None;
                 }
                 self.tool = Inspect;

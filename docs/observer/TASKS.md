@@ -3,9 +3,15 @@
 ## Current handoff | 20 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P49. Open P > Households for Population, Families, Housing, Careers, Wealth and Justice. Try P > Journals and Hearings, then F > Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
-- **Evidence** target/p49-test.log. See Production.md for controls and scope.
-- **Next** P50 regional imports, exports and quotes. Test and commit each milestone on main in both repositories. No pushes.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P50. Open P > Households for Population, Families, Housing, Careers, Wealth and Justice. Try P > Journals and Hearings, then F > Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
+- **Evidence** target/p50-test.log. See Production.md for controls and scope.
+- **Next** P51 Enterprises. Test and commit each milestone on main in both repositories. No pushes.
+
+## 20 December 2026 | P50 Regional markets
+
+F > Economy > Regional trade shares the Copperdeep road gate and border. Enable imports for mills missing flax or export surplus coats after local orders. Private accounts settle at changing quotes. Tested purchases, sales, border closure, price recovery and deterministic reopening on regular funds.
+
+Strict Clippy and 225 locked workspace tests passed. See target/p50-test.log. Full replay and capture follow at P54.
 
 ## 20 December 2026 | P49 Textile production across districts
 

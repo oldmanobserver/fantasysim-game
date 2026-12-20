@@ -193,12 +193,30 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ],
         );
     }
+    if g.tray == 23 {
+        ledger(c, "Copperdeep quotes", &city.exchange_lines());
+        actions(
+            c,
+            "Trade orders",
+            &[
+                ("Set gate", SetGate),
+                ("Import flax", Textile(true)),
+                ("Export coats", Textile(false)),
+                ("Production", Tray(22)),
+                ("Treasury", Tray(6)),
+            ],
+        );
+    }
     if g.tray == 22 {
         ledger(c, "Production", &city.textile_lines(g.selected));
         actions(
             c,
             "Economy",
-            &[("Competition", Tray(14)), ("Treasury", Tray(6))],
+            &[
+                ("Regional trade", Tray(23)),
+                ("Competition", Tray(14)),
+                ("Treasury", Tray(6)),
+            ],
         );
     }
     if g.tray == 14 {

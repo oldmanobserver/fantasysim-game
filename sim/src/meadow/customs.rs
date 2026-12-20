@@ -135,7 +135,7 @@ pub struct Trade {
     pub wagon: Option<Id>,
     pub porter: Option<Id>,
     pub shop: Option<Id>,
-    closed: bool,
+    pub(super) closed: bool,
     suspended: bool,
     entries: Vec<Entry>,
     forge: Option<Forge>,

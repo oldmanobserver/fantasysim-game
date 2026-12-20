@@ -1,11 +1,14 @@
 //! Daily textile batches. One unit at each stage represents one family order.
 //! Transfers settle on connected freight networks, independently of food carts.
 use super::*;
+#[path = "cloth_trade.rs"]
+mod exchange;
 use std::collections::BTreeSet;
 const LIMIT: u32 = 12;
 #[derive(Default, Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Textiles {
+    exchange: exchange::Exchange,
     stock: BTreeMap<Id, u32>,
     made: [u64; 3],
     worn: BTreeMap<Id, u64>,
@@ -69,15 +72,19 @@ impl City {
                 continue;
             }
             if stage != 0 {
-                let Some(queue) = queues.get_mut(&(net, stage - 1)) else {
-                    continue;
-                };
-                let Some(src) = queue.pop_front() else {
+                let Some(src) = queues
+                    .get_mut(&(net, stage - 1))
+                    .and_then(VecDeque::pop_front)
+                else {
+                    if stage == 1 && self.buy_flax(&mut t.exchange, id, net) {
+                        *t.stock.entry(id).or_default() += 1;
+                        t.made[1] += 1;
+                    }
                     continue;
                 };
                 *t.stock.get_mut(&src).unwrap() -= 1;
                 if t.level(src) > 0 {
-                    queue.push_back(src);
+                    queues.get_mut(&(net, stage - 1)).unwrap().push_back(src);
                 }
                 t.last[stage - 1] = Some((src, id));
             }
@@ -118,16 +125,19 @@ impl City {
             t.worn.insert(h, tick);
             t.last[2] = Some((id, h));
         }
+        self.sell_coats(&mut t);
         self.world.textiles = t;
     }
     pub(super) fn valid_textiles(&self) -> bool {
         let t = &self.world.textiles;
         let stock: u128 = t.stock.values().map(|n| u128::from(*n)).sum();
-        u128::from(t.made[0]) == stock + u128::from(t.served) + u128::from(t.lost)
+        t.exchange.valid(self.world.ticks)
+            && u128::from(t.made[0]) + u128::from(t.exchange.bought)
+                == stock + u128::from(t.served) + u128::from(t.lost) + u128::from(t.exchange.sold)
             && t.made[0] <= self.world.ticks.saturating_mul(u64::from(SIZE))
-            && t.made[0] >= t.made[1]
+            && t.made[0].saturating_add(t.exchange.bought) >= t.made[1]
             && t.made[1] >= t.made[2]
-            && t.made[2] >= t.served
+            && t.made[2] >= t.served.saturating_add(t.exchange.sold)
             && t.stock.iter().all(|(i, n)| {
                 *n <= LIMIT
                     && self
