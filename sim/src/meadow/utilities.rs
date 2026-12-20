@@ -68,6 +68,7 @@ struct Flow {
     care: Loads,
     descent: Loads,
     lifts: Loads,
+    rites: Loads,
     lamps: Loads,
     clinic_water: Loads,
     other_water: Loads,
@@ -110,7 +111,7 @@ impl Loads {
 }
 impl Flow {
     fn demand(&self) -> u32 {
-        self.care.need + self.descent.need + self.lifts.need + self.lamps.need
+        self.care.need + self.descent.need + self.lifts.need + self.rites.need + self.lamps.need
     }
     fn water(&self) -> u32 {
         self.clinic_water.served + self.other_water.served
@@ -145,6 +146,7 @@ impl Flow {
             &mut self.descent,
             &mut self.care,
             &mut self.lifts,
+            &mut self.rites,
             &mut self.lamps,
         ] {
             load.grant(&mut power);
@@ -291,6 +293,17 @@ impl City {
                 f.lifts.add(id, 10);
             }
         }
+        if self.world.ticks % 720 == 480 {
+            for (&site, s) in &self.world.services.sites {
+                let need = self.world.mana.request(s);
+                if need == 0 {
+                    continue;
+                }
+                if let Some(f) = s.road.and_then(|r| next.get_mut(&self.network[r as usize])) {
+                    f.rites.add(site, need);
+                }
+            }
+        }
         for id in self.street_lamps() {
             let key = self.network[id as usize];
             if !oil.contains(&key) {
@@ -322,6 +335,9 @@ impl City {
         let u = &mut self.world.utilities;
         let mut refresh = false;
         for f in u.next.values() {
+            for (&site, &units) in &f.rites.grants {
+                self.world.mana.receive(site, units);
+            }
             u.descent_funded += f.descent.served;
             u.withdrawn += u64::from(f.water());
             u.treated += u64::from(f.water() - f.waste());

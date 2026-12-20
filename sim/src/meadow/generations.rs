@@ -39,6 +39,7 @@ impl City {
         w.evidence.day(day, &w.lineage, &w.realms);
         self.post_finance(ledger);
         self.services_day();
+        self.mana_day();
         self.diplomacy_day();
         self.ambitions_day();
         self.legacy_day();

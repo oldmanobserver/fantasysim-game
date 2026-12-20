@@ -320,12 +320,28 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         }
         actions(c, "Residents", &commands);
     }
+    if g.tray == 28 {
+        ledger(c, "Mana economy", &city.mana_lines());
+        actions(
+            c,
+            "Magic",
+            &[
+                ("Cycle casting", Casting),
+                ("Peoples", Tray(27)),
+                ("Council", Tray(9)),
+            ],
+        );
+    }
     if g.tray == 27 {
         ledger(c, "Peoples", &city.culture_lines(g.selected));
         actions(
             c,
             "Community",
-            &[("Public services", Tray(7)), ("Council", Tray(9))],
+            &[
+                ("Magic", Tray(28)),
+                ("Public services", Tray(7)),
+                ("Council", Tray(9)),
+            ],
         );
     }
     if g.tray == 9 {

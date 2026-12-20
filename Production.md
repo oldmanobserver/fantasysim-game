@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P55 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P56 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Gameplay priority
 
@@ -266,3 +266,7 @@ Compared funded crisis and recovery paths with save replay. Reviewed the five ne
 ## P55 Peoples and shared traditions
 
 P > Peoples reports human guild fairs, dwarven forge craft and elven grove tending. Local staffed seats add up to six household joy. Libraries add up to four through shared stories in mixed districts. Select a home for attendance. The paid test cut and restored library access and replayed the recovery.
+
+## P56 Magical professions and mana
+
+P > Peoples > Magic cycles personal casting, powered healers and powered scholars. Hospitals and groves boost health, academies research. Casters recover one personal mana per live midnight and spend two, or use six from L > Utilities after critical loads. Seven rites double skill. A funded two-academy trial saturated a main, widened it and removed the source with matching save replay.

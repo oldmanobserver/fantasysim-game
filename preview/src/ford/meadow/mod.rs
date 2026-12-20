@@ -41,6 +41,7 @@ enum Button {
     Money(finance::Action),
     Textile(bool),
     BridgeAid,
+    Casting,
     Department(budgets::Action),
     SetGate,
     Tray(u8),
@@ -484,6 +485,13 @@ impl Meadow {
                     .map(str::to_owned)
                     .unwrap_or_else(|e| e)
             }
+            Button::Casting => {
+                self.message = self
+                    .city
+                    .mana_action()
+                    .map(str::to_owned)
+                    .unwrap_or_else(|e| e)
+            }
             Button::BridgeAid => {
                 self.message = self
                     .city
@@ -535,7 +543,7 @@ impl Meadow {
                     self.load_scores(&directory());
                 }
                 self.tray = if self.tray == i { 0 } else { i };
-                if !matches!(i, 6 | 9 | 10 | 12 | 13 | 14 | 16..=27) {
+                if !matches!(i, 6 | 9 | 10 | 12 | 13 | 14 | 16..=28) {
                     self.selected = None;
                 }
                 self.tool = Inspect;

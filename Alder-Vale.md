@@ -227,3 +227,7 @@ F > Economy > Economic cycles shows the live demand score, household hardship, i
 ## P55 Peoples and shared traditions
 
 P > Peoples reports human guild fairs, dwarven forge craft and elven grove tending. Local staffed seats add up to six household joy. Libraries add up to four through shared stories in mixed districts. Select a home for attendance. The paid test cut and restored library access and replayed the recovery.
+
+## P56 Magical professions and mana
+
+P > Peoples > Magic cycles personal casting, powered healers and powered scholars. Hospitals and groves boost health, academies research. Casters recover one personal mana per live midnight and spend two, or use six from L > Utilities after critical loads. Seven rites double skill. A funded two-academy trial saturated a main, widened it and removed the source with matching save replay.
