@@ -4,6 +4,16 @@ Open Play.cmd. Alder Vale starts paused with 9,216 editable cells, zero resident
 
 Choose Keep (9), Refuge (0) or Citadel (K) from Civic on the surface. Click once and let the city build and staff the castle. Press C for [expeditions and defense](The-Breach.md). Threats start off. Press L for [Lantern Street](Lantern-Street.md). Build the market, trade route and utility network directly in this town.
 
+## Culture, magic and neighbors
+
+Use **P > Peoples** after the first live midnight. Select a home to compare local participation with the city totals. All new reports use the shared city and save. These systems update on the live street clock. H still projects history separately.
+
+- Open **Civic > More services** to place a guild hall, forge, grove or library. A library gives mixed neighborhoods a common place to exchange stories. Check the attendance numbers again after the next midnight.
+- Connect a hospital, grove or arcane academy and open **Peoples > Magic**. Personal casting works without a mana main. Cycle casting to direct power to one profession. Use L > Utilities to widen a constrained route. Staff still need personal reserves when the main falls short.
+- Staff a temple before enabling **Peoples > Festivals**. Compare temple attendance with the number of families who have passed on the lantern rite. Leave 60 crowns available on vigil night.
+- **Peoples > Neighbors** tracks the weekly decisions of Haven and Copperdeep. Set a road gate in F > Economy > Regional trade. Open **P > Diplomacy > Alliances** to offer one an exclusive deal. Mediation can restore trade with the other.
+- **Diplomacy > Frontier** offers a peaceful purchase or a separate war decision. March costs 140 crowns. Check the strength and supply situation first. A security campaign can hold the frontier without annexing land. A ceasefire stops the campaign immediately. Fund repairs until all damage is cleared to resume tolls of up to four crowns per live day.
+
 ## Manage the economy
 
 1. Start a village from F1 with regular funds. Inspect a workshop and press **F > Economy** to follow flax, cloth and coats. Select Enterprises to see its earnings, expansion and solvency.
@@ -243,3 +253,7 @@ P > Peoples > Neighbors tracks Haven and Copperdeep as regional populations, tow
 ## P59 Alliances and rival claims
 
 P > Diplomacy > Alliances offers an 84-day exclusive charter for 90 crowns with Haven or Copperdeep at 55 goodwill and an open route. Returns depend on towns, reserves and access. An excluded rival loses goodwill and suspends regional exchange. Mediate for 45 crowns to reopen access. The funded test checked exclusion, settlement, mediation, expiration and identical replay. Distant powers retain their existing treaties.
+
+## P60 Optional conflict and reconstruction
+
+P > Diplomacy > Frontier controls a seven-day campaign against Copperdeep. War starts off and requires both enabling war and ordering a march. Staffed castles, citadel supplies and a Haven alliance support commanders. A ceasefire preserves the current frontier. A victory can secure a crossing if Claim land was selected. Defeat risks losing one. Peaceful purchase needs 65 goodwill, open trade and 420 crowns. Control affects tolls on the regional road. Sieges and four or more points of damage block customs and textile trade. Repairs cost 20 crowns per point per live day. This is strategic control of the ford and pass. Homes and property on the 96x96 map stay intact.

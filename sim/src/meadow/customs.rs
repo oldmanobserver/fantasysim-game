@@ -318,7 +318,8 @@ impl City {
             }
         }
         if let Some(e) = t.entries.last_mut().filter(|e| !e.settled()) {
-            let gate_open = !self.world.alliances.excluded(1)
+            let gate_open = !self.world.frontier.blocked()
+                && !self.world.alliances.excluded(1)
                 && !t.closed
                 && self.network[e.gate as usize] != SIZE
                 && self.cart_open(e.gate);
@@ -345,7 +346,11 @@ impl City {
                         e.phase = Assessed;
                     }
                 }
-                Assessed if !self.world.alliances.excluded(1) && !t.closed => {
+                Assessed
+                    if !self.world.frontier.blocked()
+                        && !self.world.alliances.excluded(1)
+                        && !t.closed =>
+                {
                     e.settle(now, cash);
                 }
                 Paid if gate_open && self.route_step(e.gate, e.depot, true).is_some() => {
@@ -468,7 +473,9 @@ impl City {
             ),
             format!(
                 "Border {} / Oak rebate {}",
-                if self.world.alliances.excluded(1) {
+                if self.world.frontier.blocked() {
+                    "siege"
+                } else if self.world.alliances.excluded(1) {
                     "dispute"
                 } else if t.closed {
                     "closed"

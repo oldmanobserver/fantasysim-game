@@ -27,14 +27,15 @@ impl Alliances {
 }
 pub(super) const NAMES: [&str; 2] = ["Haven", "Copperdeep"];
 impl City {
-    fn corridor(&self, i: usize) -> bool {
+    pub(super) fn corridor(&self, i: usize) -> bool {
         let w = &self.world;
         w.finance.exports
             && !w.society.embargo()
             && if i == 0 {
                 w.realms.founded.is_some()
             } else {
-                !w.trade.closed
+                !w.frontier.blocked()
+                    && !w.trade.closed
                     && w.trade
                         .gate
                         .is_some_and(|g| self.freight_net[g as usize] != SIZE && self.cart_open(g))

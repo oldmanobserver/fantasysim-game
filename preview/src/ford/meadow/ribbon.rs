@@ -156,6 +156,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             &[
                 ("Neighbors", Tray(30)),
                 ("Alliances", Tray(31)),
+                ("Frontier", Tray(32)),
                 ("Next realm", Foreign(D::Next)),
                 ("Next clause", Foreign(D::Clause)),
                 ("Offer terms", Foreign(D::Propose)),
@@ -346,6 +347,24 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ],
         );
     }
+    if g.tray == 32 {
+        use frontier::Action as A;
+        ledger(c, "Copperdeep border", &city.frontier_lines());
+        actions(
+            c,
+            "Frontier",
+            &[
+                ("Buy land   420", March(A::Buy)),
+                ("War on/off", March(A::Enable)),
+                ("Set objective", March(A::Objective)),
+                ("March   140", March(A::March)),
+                ("Ceasefire", March(A::Truce)),
+                ("Repair   20/day", March(A::Repair)),
+                ("Alliances", Tray(31)),
+                ("Neighbors", Tray(30)),
+            ],
+        );
+    }
     if g.tray == 31 {
         use alliances::Action as A;
         ledger(c, "Local alliances", &city.alliance_lines());
@@ -353,6 +372,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             c,
             "Charters",
             &[
+                ("Frontier", Tray(32)),
                 ("Next partner", Alliance(A::Switch)),
                 ("Ally   90 cr", Alliance(A::Sign)),
                 ("Mediate   45 cr", Alliance(A::Mediate)),
@@ -964,6 +984,72 @@ impl Meadow {
             self.selected = Some(home);
             self.tray = 16 + page as u8;
         }
+        if let Some(page) = [
+            "vale_peoples",
+            "vale_magic",
+            "vale_festival_rites",
+            "vale_neighbors",
+            "vale_allies",
+            "vale_frontier",
+        ]
+        .iter()
+        .position(|n| *n == name)
+        {
+            self.tray = 27 + page as u8;
+            self.city = City::new(self.city.world.seed, self.city.capacity);
+            let a = pos(44, 46);
+            self.city.author(creator::Action::Village, a, a).unwrap();
+            if page < 3 {
+                use services::Kind::*;
+                for (x, k) in [
+                    (0, Temple),
+                    (2, Guild),
+                    (5, Forge),
+                    (8, Library),
+                    (10, Academy),
+                ] {
+                    self.city.place_service(a + x - k.size() * SIDE, k).unwrap();
+                }
+            } else if page == 5 {
+                self.city
+                    .place_estate(a + 6 - 4 * SIDE, CastleKind::Citadel)
+                    .unwrap();
+            }
+            while self.city.day() < 4 {
+                self.city.step();
+            }
+            self.city.trade_action(a, TradeAction::Gate).unwrap();
+            if page == 1 {
+                self.city.utility_action(a, UtilityAction::Source).unwrap();
+                self.city.mana_action().unwrap();
+                self.city.mana_action().unwrap();
+            }
+            if page == 2 {
+                self.city.rites_action().unwrap();
+            }
+            if page == 4 {
+                self.city.alliance_action(alliances::Action::Sign).unwrap();
+            }
+            while self.city.day() < if page == 2 { 6 } else { 32 } {
+                self.city.step();
+            }
+            if page == 5 {
+                for act in [
+                    frontier::Action::Enable,
+                    frontier::Action::Objective,
+                    frontier::Action::March,
+                ] {
+                    self.city.frontier_action(act).unwrap();
+                }
+                for _ in 0..3 * 720 {
+                    self.city.step();
+                }
+            }
+            assert!(!self.city.world.finance.unlimited);
+            self.selected = self.city.world.finance.households.keys().next().copied();
+            self.camera.target = point(pos(50, 45));
+            self.camera.radius = 22.;
+        }
         if let Some(index) = [
             "vale_production",
             "vale_regional",
@@ -1297,6 +1383,32 @@ fn household_reports_keep_the_selected_home_visible() {
         assert_eq!(g.selected, Some(home));
         assert!(!view::occluders(&g).contains(&home));
     }
+}
+#[test]
+fn community_and_frontier_controls() {
+    let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
+    let mut g = Meadow::new(&t);
+    for (i, name) in [
+        "vale_peoples",
+        "vale_magic",
+        "vale_festival_rites",
+        "vale_neighbors",
+        "vale_allies",
+        "vale_frontier",
+    ]
+    .iter()
+    .enumerate()
+    {
+        g.capture(name);
+        assert_eq!(g.tray, 27 + i as u8);
+        panel::draw(&mut g);
+        assert!(g.city.world.finance.cash > 0);
+    }
+    g.act(March(frontier::Action::Truce));
+    assert!(g.city.frontier_lines()[0].contains("Treaty"));
+    g.act(Tray(9));
+    panel::draw(&mut g);
+    assert!(g.buttons.iter().any(|(_, b)| matches!(b, Tray(27))));
 }
 #[test]
 fn paid_economy_navigation() {
