@@ -609,7 +609,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
             }
             Clinic | School => "Place over unbuilt zones. Connect a road at the gold gate.",
             Erase => "Drag to clear land. Occupied homes and residents will be removed.",
-            Inspect => "N Ride    Z Market    M Mill    I Inspect    V Hide controls",
+            Inspect => "U Street    N Ride    Z Market    M Mill    I Inspect    V Hide",
         }
     };
     let strip = if ribbon::standard(g) { 615. } else { 653. };
@@ -622,7 +622,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
         let (s, r) = cam.yaw.sin_cos();
         let (h, v) = cam.pitch.sin_cos();
         let mut eye = cam.target + cam.radius * V::new(s * v, h, r * v);
-        eye.y = eye.y.max(1.68);
+        eye.y = eye.y.max(cam.eye_floor());
         let view = (cam.target - eye).normalize();
         let right = V::new(r, 0., -s);
         let offset = point(b) + V::Y * g.relief.rise(point(b)) - eye;

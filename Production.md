@@ -97,3 +97,7 @@ Compare vale_capital, vale_plan and vale_overlook with P17 and pages 3, 4 and 12
 ## P19 Gabled streets and orchard courts
 
 Compare vale_gables, vale_mill and vale_market against pages 3, 4 and 7. Street homes use offset wings, dormers, swept eaves, entrance arches and flower boxes. Orchard trees carry layered sprays. The home test now covers 96 variants within the existing vertex limit.
+
+## P20 Residents at street level
+
+Press U near a street to frame an actual resident in their current position. The city clock keeps running if already playing. Zoom in for faces and clothing. The first still frame caught a raised boot on a stationary resident. Idle poses now keep both feet grounded and animate separate gestures. Compare vale_faces and vale_ride with pages 7 and 11.

@@ -791,18 +791,85 @@ mod figures;
 mod harbor;
 mod mount;
 pub fn people(g: &Meadow) -> Mesh {
+    crowd(g, None)
+}
+
+// Reuse the actual street positions, including collision offsets and facing.
+// Only the visit command needs a list. Normal animation allocates none.
+pub(super) fn resident_view(g: &Meadow) -> Option<Camera> {
+    let mut poses = Vec::new();
+    crowd(g, Some(&mut poses));
+    let target = g
+        .hover
+        .filter(|i| floor(*i) == g.layer)
+        .map(point)
+        .unwrap_or(g.camera.target);
+    poses.sort_by(|a, b| {
+        a.0.distance_squared(target)
+            .total_cmp(&b.0.distance_squared(target))
+    });
+    poses
+        .iter()
+        .take(32)
+        .filter_map(|&(p, forward)| {
+            let right = V::new(forward.z, 0., -forward.x);
+            let focus = p + V::Y * 0.288;
+            let mut best = None;
+            for offset in [0.19_f32, -0.19, 0.71, -0.71, 1.18, -1.18] {
+                let (s, c) = offset.sin_cos();
+                let look = forward * c + right * s;
+                let eye = focus + look * 1.16;
+                let Some(local) = tile(
+                    ((eye.x + 96.) * 0.5).floor() as i32,
+                    ((eye.z + 96.) * 0.5).floor() as i32,
+                ) else {
+                    continue;
+                };
+                let id = local + PLANE * g.layer;
+                if !g.city.world.lots.get(&id).is_some_and(|l| l.kind.road()) {
+                    continue;
+                }
+                let blocked = poses.iter().any(|&(q, _)| {
+                    let d = q - p;
+                    let z = d.dot(look);
+                    z > 0.115 && z < 1.31 && (d - z * look).length_squared() < 0.059
+                });
+                if !blocked {
+                    best = Some((
+                        p.distance_squared(target) + offset.abs() * 0.3,
+                        Camera {
+                            target: focus,
+                            yaw: look.x.atan2(look.z),
+                            pitch: 0.155,
+                            radius: 1.16,
+                        },
+                    ));
+                    break;
+                }
+            }
+            best
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|v| v.1)
+}
+fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>) -> Mesh {
     let mut m = Mesh::default();
-    if let Some(ride) = g.ride {
-        let (eye, forward) = ride.position();
-        mount::draw(&mut m, eye, forward, ride.stride);
+    if poses.is_none() {
+        if let Some(ride) = g.ride {
+            let (eye, forward) = ride.position();
+            mount::draw(&mut m, eye, forward, ride.stride);
+        }
+        ferry(g, &mut m);
+        grounds::sails(g, &mut m);
+        keep_view::actors(g, &mut m);
+        lantern::actors(g, &mut m);
     }
-    ferry(g, &mut m);
-    grounds::sails(g, &mut m);
-    keep_view::actors(g, &mut m);
-    lantern::actors(g, &mut m);
     let e = &g.city.world.economy;
     let mut occupied = std::collections::BTreeSet::new();
     for (&farm, r) in &e.deliveries {
+        if poses.is_some() {
+            break;
+        }
         if r.at >= SIZE || r.next >= SIZE || floor(r.at) != g.layer {
             continue;
         }
@@ -929,6 +996,10 @@ pub fn people(g: &Meadow) -> Mesh {
             0.
         };
         let (s, c) = (facing.z.atan2(facing.x) + sway).sin_cos();
+        if let Some(list) = &mut poses {
+            list.push((pos, V::new(c, 0., s)));
+            continue;
+        }
         if g.follow == Some(Focus::Person(id)) {
             m.ring(
                 (pos + V::Y * 0.77).to_array(),
@@ -943,7 +1014,7 @@ pub fn people(g: &Meadow) -> Mesh {
         let start = m.0.len();
         let scale = height_scale(dwarf) * (0.94 + 0.12 * noise(seed.rotate_left(3)));
         let phase = if r.at == r.next {
-            0.25
+            g.time() * 0.21 + noise(seed)
         } else {
             g.time() * 1.24 + noise(seed)
         };
@@ -954,6 +1025,7 @@ pub fn people(g: &Meadow) -> Mesh {
             elf,
             g.city.world.seed.wrapping_add(seed),
             range,
+            r.at != r.next,
         );
         if range < 17. {
             figures::carry(&mut m, phase, dwarf, r.basket, minute, seed);
@@ -1006,6 +1078,15 @@ mod tests {
             assert!(!m.0.is_empty());
             assert!(m.0.iter().all(|v| v[1] < point(0).y));
         }
+    }
+    #[test]
+    fn street_camera_needs_real_people() {
+        let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
+        let mut g = Meadow::new(&t);
+        assert!(resident_view(&g).is_none());
+        g.capture("vale_faces");
+        assert!(g.camera.radius < 2.);
+        assert!(!people(&g).0.is_empty());
     }
     #[test]
     fn distinct_neighborhoods_render_on_their_own_level() {

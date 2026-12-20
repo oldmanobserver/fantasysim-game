@@ -595,8 +595,8 @@ impl Meadow {
             "vale_evening" | "vale_lanterns" | "vale_festival" | "vale_moonbridge" => 348,
             "vale_dusk" => 336,
             "vale_lane" | "vale_overlook" | "vale_market" | "vale_banks" | "vale_plan"
-            | "vale_gables" | "vale_ride" | "vale_court" | "vale_capital" | "vale_spires"
-            | "vale_mill" => 60,
+            | "vale_gables" | "vale_faces" | "vale_ride" | "vale_court" | "vale_capital"
+            | "vale_spires" | "vale_mill" => 60,
             _ => 120,
         };
         for _ in 0..ticks {
@@ -784,6 +784,13 @@ impl Meadow {
             self.camera.radius = 4.65;
             self.camera.yaw = -2.11;
             self.camera.pitch = 0.135;
+            self.zoom = self.camera.radius;
+        }
+        if name == "vale_faces" {
+            self.access.immersive = true;
+            self.hover = tile(50, 48);
+            self.camera = view::resident_view(self).expect("populated street");
+            self.hover = None;
             self.zoom = self.camera.radius;
         }
         if name == "vale_ride" {

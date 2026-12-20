@@ -20,205 +20,588 @@ pub(super) fn distance(g: &Meadow, p: V) -> f32 {
     (g.camera.target + g.camera.radius * V::new(r * s, h, r * c)).distance(p)
 }
 
-pub(super) fn walker(m: &mut Mesh, phase: f32, dwarf: bool, elf: bool, seed: u32, distance: f32) {
+const LINEN: Color = [0.96, 0.77, 0.51];
+const RUSSET: Color = [0.28, 0.089, 0.027];
+const INK: Color = [0.025, 0.009, 0.012];
+
+// A rounded lobe with shared cuts around its equator. Useful for curls,
+// cheeks, sleeves and other small forms where a sphere costs too much.
+fn lobe(m: &mut Mesh, p: V, size: V, color: Color) {
+    let rim = |i: usize| {
+        let (s, c) = (TAU * i as f32 / 6.).sin_cos();
+        let d = size * V::new(c, 0., s);
+        (
+            p + d * 0.84 - V::Y * size.y * 0.49,
+            p + d * 0.95 + V::Y * size.y * 0.32,
+        )
+    };
+    for i in 0..6 {
+        let (a, b) = rim(i);
+        let (c, d) = rim(i + 1);
+        quad(m, [a, b, d, c], color);
+        m.tri(
+            a.to_array(),
+            c.to_array(),
+            (p - V::Y * size.y).to_array(),
+            color,
+        );
+        m.tri(
+            d.to_array(),
+            b.to_array(),
+            (p + V::Y * size.y).to_array(),
+            color,
+        );
+    }
+}
+
+// Skip the cap where another piece already covers the opening.
+fn band(m: &mut Mesh, p: V, base: f32, top: f32, height: f32, n: usize, color: Color) {
+    let seam = |i: usize| {
+        let (s, c) = (TAU * i as f32 / n as f32).sin_cos();
+        let out = V::new(s, 0., c);
+        (p + out * base, p + out * top + V::Y * height)
+    };
+    for i in 0..n {
+        let (a, b) = seam(i);
+        let (c, d) = seam(i + 1);
+        quad(m, [a, c, d, b], color);
+    }
+}
+
+struct Costume {
+    dye: u32,
+    cloth: Color,
+    skin: Color,
+    hair: Color,
+    dwarf: bool,
+    elf: bool,
+    gown: bool,
+    close: bool,
+}
+
+impl Costume {
+    fn face(&self, m: &mut Mesh, h: V, phase: f32) {
+        let start = m.0.len();
+        let Self {
+            dye,
+            cloth,
+            skin,
+            hair,
+            dwarf,
+            elf,
+            gown,
+            close,
+        } = *self;
+        let cap = !gown && !elf && dye & 128 != 0;
+        let shade = hair.map(|x| x * 0.59);
+        let light = hair.map(|x| x * 1.24 + 0.012);
+        // Tapering jaw, broad temples and an offset cap of hair.
+        band(m, h - V::Y * 0.169, 0.092, 0.153, 0.116, 10, skin);
+        m.ring((h - V::Y * 0.053).to_array(), 0.153, 0.164, 0.18, 10, skin);
+        lobe(
+            m,
+            h + V::new(-0.067, 0.049, 0.),
+            V::new(0.176, 0.222, 0.194),
+            shade,
+        );
+        lobe(
+            m,
+            h + V::new(0.018, 0.132, 0.),
+            V::new(0.18, 0.125, 0.193),
+            hair,
+        );
+        if gown {
+            let bun = h + V::new(-0.211, 0.122, 0.);
+            lobe(m, bun, V::new(0.118, 0.123, 0.135), hair);
+            m.ring(
+                (bun - V::Y * 0.079).to_array(),
+                0.091,
+                0.113,
+                0.038,
+                8,
+                cloth,
+            );
+        }
+        if cap {
+            let wool = if dwarf { [0.085, 0.14, 0.19] } else { cloth };
+            let brim = h + V::Y * 0.101;
+            m.ring(brim.to_array(), 0.223, 0.218, 0.043, 10, LEATHER);
+            m.ring(
+                (brim + V::Y * 0.033).to_array(),
+                0.219,
+                0.22,
+                0.016,
+                10,
+                BRASS,
+            );
+            lobe(
+                m,
+                brim + V::new(-0.043, 0.085, 0.034),
+                V::new(0.261, 0.135, 0.245),
+                wool,
+            );
+        }
+        if dwarf {
+            lobe(
+                m,
+                h + V::new(0.091, -0.133, 0.),
+                V::new(0.152, 0.184, 0.19),
+                hair,
+            );
+        }
+        if !close {
+            return;
+        }
+        let rose = [skin[0] * 1.08, skin[1] * 0.77, skin[2] * 0.82];
+        for s in [-1., 1.] {
+            let of = |x, y, z| h + V::new(x, y, s * z);
+            let ear = of(-0.014, -0.012, 0.153);
+            if elf {
+                rod(m, ear, of(-0.156, 0.124, 0.302), 0.063, 0.003, skin);
+                rod(
+                    m,
+                    of(-0.004, 0.004, 0.17),
+                    of(-0.111, 0.095, 0.259),
+                    0.03,
+                    0.004,
+                    rose,
+                );
+            } else {
+                lobe(m, ear, V::new(0.049, 0.067, 0.039), rose);
+            }
+            if gown || elf {
+                lobe(
+                    m,
+                    of(-0.01, -0.069, 0.176),
+                    V::new(0.02, 0.031, 0.02),
+                    BRASS,
+                );
+            }
+            lobe(
+                m,
+                of(0.124, -0.031, 0.078),
+                V::new(0.036, 0.038, 0.052),
+                rose,
+            );
+            lobe(
+                m,
+                of(0.143, 0.015, 0.063),
+                V::new(0.016, 0.023, 0.034),
+                [0.98, 0.89, 0.71],
+            );
+            lobe(m, of(0.156, 0.014, 0.06), V::new(0.011, 0.022, 0.017), INK);
+            rod(
+                m,
+                of(0.157, 0.052, 0.032),
+                of(0.122, 0.068, 0.098),
+                0.012,
+                0.008,
+                shade,
+            );
+            rod(
+                m,
+                of(0.141, -0.091, 0.),
+                of(0.137, -0.076, 0.049),
+                0.01,
+                0.005,
+                [0.19, 0.032, 0.018],
+            );
+            lobe(
+                m,
+                of(0.057, 0.091, 0.151),
+                V::new(0.077, 0.112, 0.052),
+                hair,
+            );
+            for i in 0..3 {
+                let a = i as f32;
+                let q = of(-0.175 + 0.049 * a, 0.022 - 0.027 * a, 0.098 + 0.033 * a);
+                lobe(
+                    m,
+                    q,
+                    V::new(0.077, if elf { 0.177 } else { 0.092 }, 0.063),
+                    [hair, light, shade][i],
+                );
+            }
+            if dwarf {
+                rod(
+                    m,
+                    of(0.217, -0.057, 0.),
+                    of(0.181, -0.099, 0.152),
+                    0.052,
+                    0.032,
+                    light,
+                );
+                for i in 0..3 {
+                    let t = i as f32;
+                    let lock = of(0.215 + 0.024 * t, -0.143 - 0.083 * t, 0.09 - 0.011 * t);
+                    lobe(
+                        m,
+                        lock,
+                        V::new(0.067, 0.089, 0.071),
+                        if i == 1 { hair } else { light },
+                    );
+                    if i < 2 {
+                        m.ring(
+                            (lock - V::Y * 0.06).to_array(),
+                            0.066,
+                            0.071,
+                            0.038,
+                            7,
+                            BRASS,
+                        );
+                    }
+                }
+            }
+        }
+        lobe(
+            m,
+            h + V::new(0.16, -0.024, 0.),
+            if dwarf {
+                V::new(0.069, 0.054, 0.072)
+            } else {
+                V::new(0.038, 0.041, 0.027)
+            },
+            rose,
+        );
+        if !cap {
+            for i in 0..5 {
+                let t = i as f32;
+                lobe(
+                    m,
+                    h + V::new(
+                        0.163 - (t - 2.).powi(2) * 0.021,
+                        0.113 + 0.014 * t,
+                        0.061 * t - 0.124,
+                    ),
+                    V::new(0.063, 0.068, 0.064),
+                    if i % 2 == 0 { light } else { hair },
+                );
+            }
+        }
+        // Keep the gaze stable when stopped. Give neighbors distinct directions.
+        let yaw = ((dye >> 12) % 9) as f32 * 0.084 - 0.336 + 0.06 * (phase * TAU).sin();
+        let (s, c) = yaw.sin_cos();
+        for v in &mut m.0[start..] {
+            let (x, z) = (v[0], v[2]);
+            v[0] = c * x - s * z;
+            v[2] = s * x + c * z;
+        }
+    }
+
+    fn dress(&self, m: &mut Mesh, shoulder: f32, width: f32, phase: f32) {
+        let Self {
+            cloth,
+            dwarf,
+            elf,
+            gown,
+            close,
+            ..
+        } = *self;
+        let waist = V::Y * (shoulder - 0.42);
+        let collar = V::Y * shoulder;
+        let vest = if dwarf || gown { RUSSET } else { cloth };
+        let cloak = elf || (!gown && !dwarf && self.dye & 64 != 0);
+        let linen = if cloak {
+            cloth.map(|v| v * 0.71)
+        } else {
+            LINEN
+        };
+        let w = width * 1.05;
+        band(m, waist, w * 0.9, w * 1.09, 0.337, 9, vest);
+        m.ring(
+            (collar - V::Y * 0.086).to_array(),
+            w * 1.1,
+            0.107,
+            0.154,
+            9,
+            linen,
+        );
+        let hem = shoulder - if gown { 1.201 } else { 0.71 };
+        let radius = if gown { 0.404 } else { width * 1.35 };
+        let folds = if close { 20 } else { 8 };
+        let rim = |i: usize, r: f32, y: f32| {
+            let (s, c) = (TAU * i as f32 / folds as f32).sin_cos();
+            V::new(c * r * 0.89, y, s * r)
+        };
+        let pleat = |i: usize| {
+            let r = if close && i % 2 == 1 {
+                radius * 0.887
+            } else {
+                radius
+            };
+            rim(
+                i,
+                r,
+                hem + 0.043 * (phase * TAU).cos() * (TAU * i as f32 / folds as f32).cos(),
+            )
+        };
+        for i in 0..folds {
+            let (a, b) = (pleat(i), pleat(i + 1));
+            let (c, d) = (rim(i, w, waist.y), rim(i + 1, w, waist.y));
+            let apron = gown && (i < folds / 5 || i >= folds - folds / 5);
+            let shade = if apron {
+                LINEN
+            } else if dwarf {
+                LEATHER
+            } else {
+                cloth
+            };
+            quad(
+                m,
+                [a.lerp(c, 0.072), c, d, b.lerp(d, 0.072)],
+                if i % 2 == 1 {
+                    shade.map(|v| v * 0.82)
+                } else {
+                    shade
+                },
+            );
+            quad(
+                m,
+                [a, a.lerp(c, 0.072), b.lerp(d, 0.072), b],
+                if apron { RUSSET } else { BRASS },
+            );
+        }
+        m.ring(
+            (waist - V::Y * 0.031).to_array(),
+            w * 1.07,
+            w,
+            0.075,
+            10,
+            LEATHER,
+        );
+        if !close {
+            return;
+        }
+        block(
+            m,
+            waist + V::X * w * 1.04 - V::Y * 0.038,
+            0.039,
+            0.091,
+            0.12,
+            BRASS,
+        );
+        block(
+            m,
+            waist + V::X * w * 1.12 - V::Y * 0.023,
+            0.019,
+            0.055,
+            0.083,
+            LEATHER,
+        );
+        for i in 0..3 {
+            lobe(
+                m,
+                waist + V::new(w * (0.961 + 0.043 * i as f32), 0.119 + 0.077 * i as f32, 0.),
+                V::splat(0.018),
+                BRASS,
+            );
+        }
+        let bag = waist + V::new(w * 0.59, -0.084, w * 0.91);
+        lobe(m, bag, V::new(0.098, 0.122, 0.122), RUSSET);
+        lobe(m, bag + V::Y * 0.05, V::new(0.105, 0.064, 0.132), LEATHER);
+        lobe(m, bag + V::new(0.089, 0.034, 0.042), V::splat(0.022), BRASS);
+        if cloak {
+            let back = V::new(-0.391 - 0.04 * (phase * TAU).cos(), 0.256, 0.);
+            for side in [-1., 1.] {
+                let a = collar + V::new(-0.069, 0.013, 0.269 * side);
+                let b = back + V::new(0.069, 0.066, 0.339 * side);
+                let c = collar + V::new(-0.218, 0.034, 0.);
+                let d = back + V::new(-0.063, -0.017, 0.17 * side);
+                quad(m, [a, b, d, c], cloth);
+                quad(m, [c, d, back, c - V::Y * 0.083], cloth.map(|v| v * 0.65));
+                rod(m, b, d, 0.014, 0.014, BRASS);
+                rod(m, d, back, 0.014, 0.014, BRASS);
+            }
+            lobe(m, collar - V::Y * 0.03, V::new(0.205, 0.101, 0.323), cloth);
+            lobe(m, collar + V::new(0.183, -0.04, 0.), V::splat(0.053), BRASS);
+        }
+    }
+}
+
+pub(super) fn walker(
+    m: &mut Mesh,
+    phase: f32,
+    dwarf: bool,
+    elf: bool,
+    seed: u32,
+    distance: f32,
+    walking: bool,
+) {
     let dye = seed.wrapping_mul(0x9e3779b9).rotate_left(13);
     let cloth = if elf {
-        [0.027, 0.39, 0.25]
+        [0.089, 0.239, 0.062]
     } else {
         DYES[(dye % 6) as usize]
     };
-    let shoulder = if dwarf { 1.13 } else { 1.434 } + 0.025 * (phase * TAU * 2.).cos();
-    let head = V::Y * (shoulder + 0.235);
-    if distance > 17. {
-        let w = if dwarf { 0.33 } else { 0.247 };
-        if distance < 48. {
-            let stride = (phase * TAU).cos() * 0.19;
-            for side in [-1., 1.] {
-                block(
-                    m,
-                    V::new(side * stride, 0., side * 0.105),
-                    0.18,
-                    shoulder - 0.5,
-                    0.15,
-                    LEATHER,
-                )
-            }
-        }
-        let base = if distance < 48. { shoulder - 0.67 } else { 0. };
-        m.ring([0., base, 0.], w, w * 0.94, shoulder - base, 5, cloth);
-        m.ring([0., shoulder, 0.], 0.126, 0.165, 0.33, 5, PLASTER);
-        m.ring(
-            [0., shoulder + 0.29, 0.],
-            if dwarf || dye & 128 != 0 { 0.29 } else { 0.19 },
-            0.112,
-            if elf { 0.41 } else { 0.16 },
-            5,
-            if dwarf || dye & 128 != 0 { BRASS } else { WOOD },
-        );
-        return;
-    }
-    let first = m.0.len();
-    crate::actors::walker(m, phase, dwarf, seed);
-    // Draw a consistent merchant palette at both levels of detail.
     let skin = [
         [0.79, 0.40, 0.205],
         [0.54, 0.245, 0.125],
         [0.33, 0.113, 0.063],
         [0.89, 0.51, 0.29],
     ][((dye >> 6) % 4) as usize];
-    for v in &mut m.0[first..] {
-        if v[3..] == [0.74, 0.36, 0.18] {
-            v[3..].copy_from_slice(&skin);
-        }
-    }
-    let width = if dwarf { 0.255 } else { 0.192 };
-    let waist = V::Y * (shoulder - 0.42);
-    let scarf = if elf {
-        [0.46, 0.69, 0.19]
-    } else if dwarf {
-        [0.82, 0.216, 0.031]
+    let hair = if dwarf {
+        [[0.565, 0.119, 0.015], RUSSET][(dye & 1) as usize]
+    } else if elf {
+        [0.76, 0.443, 0.122]
     } else {
-        DYES[((dye % 6 + 3) % 6) as usize]
+        [LEATHER, [0.034, 0.014, 0.01], RUSSET, [0.49, 0.273, 0.071]][((dye >> 9) % 4) as usize]
     };
-    let hem_y = shoulder
-        - if !dwarf && dye & 256 != 0 {
-            0.965
-        } else {
-            0.68
-        };
-    let hem_width = width * if !dwarf && dye & 256 != 0 { 1.7 } else { 1.36 };
-    m.ring(
-        [0., hem_y, 0.],
-        hem_width,
-        width * 1.11,
-        waist.y - hem_y,
-        10,
+    let gown = !elf && !dwarf && dye & 256 != 0;
+    let close = distance < 9.;
+    let shoulder = if dwarf { 1.13 } else { 1.434 } + 0.025 * (phase * TAU * 2.).cos();
+    let width = if dwarf { 0.255 } else { 0.192 };
+    if distance > 26. {
+        m.ring([0., 0., 0.], width * 1.31, width, shoulder, 5, cloth);
+        band(m, V::Y * shoulder, 0.126, 0.165, 0.33, 5, skin);
+        m.ring([0., shoulder + 0.29, 0.], 0.204, 0., 0.184, 5, hair);
+        return;
+    }
+    let costume = Costume {
+        dye,
         cloth,
-    );
-    m.ring(
-        [0., hem_y, 0.],
-        hem_width + 0.005,
-        hem_width,
-        0.029,
-        10,
-        BRASS,
-    );
-    m.ring(
-        [0., shoulder - 0.05, 0.],
-        width * 1.25,
-        width * 0.9,
-        0.105,
-        10,
-        scarf,
-    );
-    let pouch = waist + V::new(0.113, -0.134, -width * 1.09);
-    let collar = V::new(width * 0.86, shoulder - 0.022, width * 0.64);
-    let center = waist + V::new(width * 1.17, 0.157, 0.);
-    rod(m, collar, center, 0.034, 0.037, LEATHER);
-    rod(m, center, pouch + V::Y * 0.087, 0.036, 0.038, LEATHER);
-    m.ring(pouch.to_array(), 0.086, 0.108, 0.152, 8, WOOD);
-    m.ring(
-        (pouch + V::Y * 0.14).to_array(),
-        0.113,
-        0.081,
-        0.043,
-        8,
-        LEATHER,
-    );
-    for side in [-1., 1.] {
-        let brow = head + V::new(0.144, 0.078, side * 0.057);
+        hair,
+        skin,
+        gown,
+        dwarf,
+        elf,
+        close,
+    };
+    costume.dress(m, shoulder, width, phase);
+    costume.face(m, V::Y * (shoulder + 0.217), phase);
+
+    for side in [-1.0_f32, 1.] {
+        let f = (phase + side.max(0.) * 0.5).rem_euclid(1.);
+        let z = width * 0.53 * side;
+        // Cubic return step and a planted stance, with each knee bending forward.
+        let u = if walking { (2. * f - 1.).max(0.) } else { 0. };
+        let x = if !walking {
+            side * 0.046
+        } else if f < 0.5 {
+            0.25 - f
+        } else {
+            0.5 * u * u * (3. - 2. * u) - 0.25
+        };
+        let ankle = V::new(
+            x * if dwarf { 0.92 } else { 1.16 },
+            0.09 + 0.133 * (TAU * 0.5 * u).sin(),
+            z,
+        );
+        let hip = V::new(0., shoulder - 0.52, z);
+        let d = ankle - hip;
+        let len: f32 = if dwarf { 0.308 } else { 0.442 };
+        let knee = (hip + ankle) * 0.5
+            + V::new(-d.y, d.x, 0.).normalize_or_zero()
+                * (len * len - 0.25 * d.length_squared()).max(0.).sqrt();
         rod(
             m,
-            brow,
-            brow + V::new(-0.035, 0.007, side * 0.059),
-            0.015,
-            0.01,
+            hip,
+            knee,
+            0.123,
+            0.088,
+            if dwarf { INK } else { [0.156, 0.089, 0.071] },
+        );
+        rod(m, knee, ankle, 0.094, 0.067, LEATHER);
+        lobe(
+            m,
+            ankle + V::new(0.051, -0.009, 0.),
+            V::new(0.161, 0.081, 0.108),
             LEATHER,
         );
-        if !elf {
-            let ear = head + V::new(-0.004, -0.018, side * 0.148);
+        if close {
             rod(
                 m,
-                ear,
-                ear + V::new(-0.025, 0.067, side * 0.033),
-                0.04,
-                0.019,
+                knee.lerp(ankle, 0.07),
+                knee.lerp(ankle, 0.244),
+                0.116,
+                0.101,
+                RUSSET,
+            );
+            lobe(
+                m,
+                ankle + V::new(0.051, -0.06, 0.),
+                V::new(0.171, 0.029, 0.109),
+                INK,
+            );
+        }
+        let arm = V::new(0., shoulder - 0.065, side * width * 1.1);
+        let gesture = if !walking && side > 0. && dye & 4 != 0 {
+            0.46 + 0.38 * (TAU * phase).sin()
+        } else {
+            0.
+        };
+        let swing = if walking {
+            -(TAU * f).cos() * 0.41
+        } else {
+            0.12 * gesture
+        };
+        let elbow = arm + V::new(swing.sin(), -swing.cos(), side * 0.1) * 0.275;
+        let bend = swing + 0.38 + gesture;
+        let hand = elbow + V::new(bend.sin(), -bend.cos(), 0.) * 0.27;
+        rod(m, arm, elbow, 0.109, 0.102, LINEN);
+        rod(m, elbow, hand, 0.081, 0.049, skin);
+        lobe(m, hand, V::new(0.072, 0.093, 0.062), skin);
+        lobe(m, arm.lerp(elbow, 0.22), V::new(0.131, 0.176, 0.136), LINEN);
+        if close {
+            rod(
+                m,
+                arm.lerp(elbow, 0.74),
+                elbow,
+                0.124,
+                0.117,
+                [0.74, 0.51, 0.272],
+            );
+            rod(
+                m,
+                elbow.lerp(hand, 0.613),
+                elbow.lerp(hand, 0.874),
+                0.073,
+                0.064,
+                LEATHER,
+            );
+            lobe(
+                m,
+                hand + V::new(0.048, 0.026, -side * 0.034),
+                V::new(0.031, 0.053, 0.025),
                 skin,
             );
         }
     }
-    if !dwarf {
-        rod(
-            m,
-            head + V::new(0.138, -0.077, -0.048),
-            head + V::new(0.138, -0.077, 0.048),
-            0.009,
-            0.009,
-            [0.34, 0.071, 0.031],
-        );
+}
+
+#[test]
+fn stationary_boot_contact() {
+    for step in 0..12 {
+        let mut m = Mesh::default();
+        walker(&mut m, step as f32 / 12., false, false, 17, 2., false);
+        for s in [-1., 1.] {
+            assert!(m.0.iter().any(|v| v[1] < 0.011 && s * v[2] > 0.08));
+        }
     }
-    let mantle = if dwarf { 0.31 } else { 0.235 };
-    let hem = V::new(
-        -mantle - 0.089 - (phase * TAU).cos() * 0.066,
-        shoulder - 0.72,
-        0.,
-    );
-    for side in [-1., 1.] {
-        let a = V::new(-0.115, shoulder, side * mantle);
-        let b = hem + V::Z * side * (mantle + 0.074);
-        let fold = V::new(-mantle, shoulder + 0.034, 0.);
-        quad(
-            m,
-            [a, b, hem, fold],
-            cloth.map(|v| v * if side < 0. { 0.62 } else { 0.83 }),
-        );
-        rod(m, b, hem, 0.014, 0.014, BRASS);
-        if elf {
-            rod(
-                m,
-                head + V::Z * side * 0.14,
-                head + V::new(-0.093, 0.135, side * 0.27),
-                0.057,
-                0.005,
-                [0.77, 0.4, 0.19],
+}
+#[test]
+fn clothing_and_stride_stay_grounded() {
+    for (dwarf, elf) in [(false, false), (true, false), (false, true)] {
+        for step in 0..12 {
+            let mut counts = Vec::new();
+            for distance in [4., 16., 50.] {
+                let mut m = Mesh::default();
+                walker(&mut m, step as f32 / 12., dwarf, elf, step, distance, true);
+                assert!(m
+                    .0
+                    .iter()
+                    .all(|v| v.iter().all(|x| x.is_finite()) && v[1] >= -0.001 && v[1] < 2.1));
+                assert!(m.0.iter().any(|v| v[1] < 0.01));
+                counts.push(m.0.len());
+            }
+            assert!(
+                counts[0] < 8500 && counts[1] < 2500 && counts[2] <= 90,
+                "{counts:?}"
+            );
+            assert!(
+                counts[0] > counts[1] * 2 && counts[1] > counts[2] * 8,
+                "{counts:?}"
             );
         }
-    }
-    if dwarf {
-        for side in [-1., 1.] {
-            let tie = head + V::new(0.17, -0.234, side * 0.051);
-            rod(m, tie, tie + V::Y * 0.048, 0.054, 0.055, BRASS)
-        }
-    } else if elf || dye & 128 != 0 {
-        let tip = head + V::new(-0.21, 0.53, 0.12);
-        rod(
-            m,
-            head + V::new(-0.053, 0.161, 0.125),
-            tip,
-            0.02,
-            0.011,
-            BRASS,
-        );
-        rod(
-            m,
-            tip - V::Y * 0.20,
-            tip,
-            0.064,
-            0.004,
-            if elf { cloth } else { BRICK },
-        );
-    } else {
-        let bag = V::new(-0.324, shoulder - 0.37, 0.);
-        block(m, bag, 0.17, 0.31, 0.35, WOOD);
-        block(m, bag + V::new(-0.03, 0.18, 0.), 0.18, 0.115, 0.37, LEATHER);
-        block(
-            m,
-            bag + V::new(-0.124, 0.135, 0.),
-            0.021,
-            0.067,
-            0.055,
-            BRASS,
-        );
     }
 }
 
@@ -389,8 +772,8 @@ pub(super) fn cart(m: &mut Mesh, p: V, dir: V, travel: f32, full: bool, near: bo
 fn detail_budget_and_wheel_travel() {
     let mut close = Mesh::default();
     let mut far = Mesh::default();
-    walker(&mut close, 0.3, false, true, 46, 4.);
-    walker(&mut far, 0.3, false, true, 46, 50.);
+    walker(&mut close, 0.3, false, true, 46, 4., true);
+    walker(&mut far, 0.3, false, true, 46, 50., true);
     assert!(far.0.len() * 8 < close.0.len());
     for i in 0..16 {
         let mut mesh = Mesh::default();

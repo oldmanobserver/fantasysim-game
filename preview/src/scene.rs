@@ -73,6 +73,9 @@ impl Camera {
     pub fn view(&self, t: &Terrain, aspect: f32) -> (Vec3, Mat4) {
         self.project(t, aspect, false)
     }
+    pub fn eye_floor(&self) -> f32 {
+        0.98 + 0.70 * ((self.radius - 1.16) / 2.84).clamp(0., 1.)
+    }
     pub fn project(&self, t: &Terrain, aspect: f32, studio: bool) -> (Vec3, Mat4) {
         let (s, c) = self.yaw.sin_cos();
         let (h, r) = self.pitch.sin_cos();
@@ -90,7 +93,7 @@ impl Camera {
             eye = focus + self.radius * Vec3::new(r * s, h, r * c);
         } else {
             eye.y = eye.y.max(if studio {
-                1.68
+                self.eye_floor()
             } else {
                 crate::route::surface(t, eye.x, eye.z).max(0.24) + 1.15
             });

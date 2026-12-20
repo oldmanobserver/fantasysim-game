@@ -209,7 +209,7 @@ impl Meadow {
             c.target.y += self
                 .relief
                 .rise(c.target)
-                .max((self.relief.rise(eye) + 1.5 - eye.y).max(0.));
+                .max((self.relief.rise(eye) + c.eye_floor() - eye.y).max(0.));
         }
         c
     }
@@ -222,7 +222,7 @@ impl Meadow {
         let (s, r) = c.yaw.sin_cos();
         let (h, v) = c.pitch.sin_cos();
         let mut eye = c.target + c.radius * V::new(v * s, h, v * r);
-        eye.y = eye.y.max(1.68);
+        eye.y = eye.y.max(c.eye_floor());
         let h = (eye - c.target).normalize().y;
         let v = (1. - h * h).sqrt();
         let unit = 2. * 0.39f32.tan() * self.scale() / self.size.1 as f32;
@@ -809,6 +809,29 @@ impl Meadow {
                         F10 => Level(3),
                         KeyZ if self.control && self.shift => Redo,
                         KeyZ if self.control => Button::Undo,
+                        KeyU if !self.control
+                            && !self.in_district
+                            && ribbon::standard(self)
+                            && self.stroke.is_none() =>
+                        {
+                            if let Some(cam) = view::resident_view(self) {
+                                self.act(Tool(Inspect));
+                                self.camera = cam;
+                                self.zoom = cam.radius;
+                                self.follow = None;
+                                self.selected = None;
+                                self.hover = None;
+                                self.message =
+                                    "Street view    Wheel to zoom    V hides controls    R resets"
+                                        .into();
+                                self.refresh();
+                            } else {
+                                self.message =
+                                    "No residents in view. Try a busy street in daylight.".into();
+                                self.hud = true;
+                            }
+                            return;
+                        }
                         KeyM | KeyZ
                             if !self.control && !self.in_district && ribbon::standard(self) =>
                         {
@@ -919,8 +942,10 @@ impl Meadow {
                     MouseScrollDelta::LineDelta(_, n) => *n,
                     MouseScrollDelta::PixelDelta(p) => p.y as f32 / 100.,
                 };
-                self.zoom = (self.zoom * (-n * 0.14).exp())
-                    .clamp(4., if self.in_district { 36. } else { 108. });
+                self.zoom = (self.zoom * (-n * 0.14).exp()).clamp(
+                    if self.in_district { 4. } else { 1.05 },
+                    if self.in_district { 36. } else { 108. },
+                );
             }
             WindowEvent::MouseInput { button, state, .. } => {
                 let down = state.is_pressed();
