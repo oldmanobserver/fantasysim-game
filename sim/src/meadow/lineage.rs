@@ -389,6 +389,9 @@ mod tests {
                 target: None,
                 blocked: true,
                 basket: 0,
+                leisure: false,
+                leisure_day: 0,
+                leisure_visits: 0,
             },
         );
         economy

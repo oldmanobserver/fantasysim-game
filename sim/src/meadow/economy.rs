@@ -7,6 +7,8 @@ use std::collections::BTreeSet;
 #[serde(deny_unknown_fields)]
 pub struct Economy {
     pub relief: Relief,
+    pub short_shifts: bool,
+    pub shift_harvest: u64,
     pub residents: BTreeMap<u64, Resident>,
     pub deliveries: BTreeMap<Id, Delivery>,
     pub stock: BTreeMap<Id, u32>,
@@ -32,6 +34,9 @@ pub struct Resident {
     pub target: Option<Id>,
     pub blocked: bool,
     pub basket: u32,
+    pub leisure: bool,
+    pub leisure_day: u64,
+    pub leisure_visits: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,6 +51,42 @@ pub struct Delivery {
     pub picked: bool,
 }
 
+pub fn shift(id: u64, short: bool) -> std::ops::Range<u16> {
+    let start = 360 + (id % 3) as u16 * 120;
+    start..start + if short { 360 } else { 480 }
+}
+impl City {
+    pub fn activity(&self, id: u64) -> &'static str {
+        let r = &self.world.economy.residents[&id];
+        if self.on_duty(id) {
+            "On duty"
+        } else if r.blocked {
+            "Blocked"
+        } else if r.basket > 0 {
+            "Taking food home"
+        } else if r.shopping {
+            "Shopping"
+        } else if r.target == Some(r.home) {
+            "Going home"
+        } else if r.leisure {
+            if r.at == r.next {
+                "Socializing"
+            } else {
+                "To the square"
+            }
+        } else if r.target.is_some() {
+            if r.at == r.next {
+                "Working"
+            } else {
+                "To work"
+            }
+        } else if !(360..1320).contains(&self.minute()) {
+            "Sleeping"
+        } else {
+            "At home"
+        }
+    }
+}
 impl Economy {
     pub fn conserved(&self) -> bool {
         let stored = self.stock.values().map(|&n| n as u128).sum::<u128>();
@@ -187,6 +228,9 @@ impl City {
                                 shopping: false,
                                 blocked: false,
                                 basket: 0,
+                                leisure: false,
+                                leisure_day: 0,
+                                leisure_visits: 0,
                             },
                         );
                     }
@@ -301,6 +345,7 @@ impl City {
             if self.on_duty(id) {
                 r.target = None;
                 r.shopping = false;
+                r.leisure = false;
                 if advance {
                     r.next = r.at;
                 }
@@ -308,15 +353,30 @@ impl City {
             }
             if r.target.is_some_and(|t| {
                 t != home
-                    && Some(t) != r.job
-                    && !(r.shopping
+                    && (r.leisure || Some(t) != r.job)
+                    && !((r.shopping || r.leisure)
                         && active.contains(&t)
                         && sites[&t] == Commerce
                         && self.district(t) == self.district(home))
             }) {
                 r.target = Some(home);
+                r.leisure = false;
             }
             if advance {
+                let minute = self.minute();
+                let working = r.job.is_some() && shift(id, e.short_shifts).contains(&minute);
+                if !r.shopping
+                    && r.target.is_some()
+                    && r.target != Some(home)
+                    && (if r.leisure {
+                        !(960..1260).contains(&minute)
+                    } else {
+                        !working
+                    })
+                {
+                    r.target = Some(home);
+                    r.leisure = false;
+                }
                 if let Some(t) = r.target {
                     if self.door(t) == Some(r.at) {
                         if t == home {
@@ -324,8 +384,22 @@ impl City {
                             r.basket = 0;
                             r.target = None;
                             r.shopping = false;
+                        } else if r.leisure {
+                            if r.leisure_day != self.day() {
+                                r.leisure_day = self.day();
+                                r.leisure_visits = r.leisure_visits.saturating_add(1);
+                            }
+                        } else if !r.shopping {
+                            if sites[&t] == Farms && self.world.ticks.is_multiple_of(4) {
+                                let stock = e.stock.entry(t).or_default();
+                                if *stock < 144 {
+                                    *stock += 1;
+                                    e.produced += 1;
+                                    e.shift_harvest += 1;
+                                }
+                            }
                         } else {
-                            if r.shopping {
+                            {
                                 // During a relief round, share stock before anyone
                                 // takes a second helping.
                                 let count = self.family(home).0;
@@ -342,20 +416,36 @@ impl City {
                         }
                     }
                 }
-                if r.target.is_none() {
+                if !r.shopping && r.target != Some(home) {
                     if heads[&home] == id
                         && e.stock[&home] < self.family(home).0 + u32::from(e.relief.ordered == 0)
                     {
-                        r.target = self.district(home).and_then(|d| {
+                        let shop = self.district(home).and_then(|d| {
                             markets
                                 .get(&d)?
                                 .iter()
                                 .copied()
                                 .find(|m| e.stock.get(m).is_some_and(|n| *n > 0))
                         });
-                        r.shopping = r.target.is_some();
+                        if shop.is_some() {
+                            r.shopping = true;
+                            r.leisure = false;
+                            r.target = shop;
+                        }
                     }
-                    r.target = r.target.or(r.job);
+                    if r.target.is_none() {
+                        if working {
+                            r.target = r.job;
+                        } else if (if e.short_shifts { 960 } else { 1080 }..1200).contains(&minute)
+                            && r.leisure_day != self.day()
+                            && e.stock[&home] >= self.family(home).0
+                        {
+                            if let Some(shops) = self.district(home).and_then(|d| markets.get(&d)) {
+                                r.target = Some(shops[id as usize % shops.len()]);
+                                r.leisure = true;
+                            }
+                        }
+                    }
                 }
             }
             let next = r.target.and_then(|t| self.hop(r.at, t, false));
@@ -468,6 +558,9 @@ impl City {
                 || r.at >= SIZE
                 || r.next >= SIZE
                 || !built(r.home, Homes)
+                || r.leisure_day > self.day()
+                || u64::from(r.leisure_visits) > r.leisure_day
+                || (r.leisure && (r.shopping || r.target.is_none() || r.target == Some(r.home)))
                 || r.basket > 12
                 || r.target.is_some_and(|t| !self.world.plots.contains_key(&t))
             {
@@ -475,7 +568,8 @@ impl City {
             }
             *counts.entry(r.home).or_default() += 1;
         }
-        if !e.relief.valid(self.world.ticks)
+        if e.shift_harvest > e.produced
+            || !e.relief.valid(self.world.ticks)
             || !e.conserved()
             || e.next_id > u64::MAX / 2
             || e.received > e.produced
@@ -526,6 +620,59 @@ mod tests {
             assert!(c.edit(tile(x, z).unwrap(), tile(x2, z2).unwrap(), k) > 0);
         }
         c
+    }
+    #[test]
+    fn shifts_have_dwell_time_leisure_and_a_return_home() {
+        let mut c = town();
+        for _ in 0..90 {
+            c.step();
+        }
+        let worker = c
+            .world
+            .economy
+            .residents
+            .keys()
+            .copied()
+            .find(|&id| c.activity(id) == "Working")
+            .unwrap();
+        let at = c.world.economy.residents[&worker].at;
+        c.step();
+        assert_eq!(c.world.economy.residents[&worker].at, at);
+        assert!(c.world.economy.shift_harvest > 0);
+        let mut early = c.clone();
+        early.world.economy.short_shifts = true;
+        while c.minute() < 1078 {
+            c.step();
+            early.step();
+        }
+        let visits = |city: &City| {
+            city.world
+                .economy
+                .residents
+                .values()
+                .map(|r| r.leisure_visits)
+                .sum::<u32>()
+        };
+        assert_eq!(visits(&c), 0);
+        assert!(visits(&early) > 0);
+        while c.minute() < 1198 {
+            c.step();
+        }
+        assert!(visits(&c) > 0);
+        let mut loaded = town();
+        loaded.restore(&c.encode().unwrap()).unwrap();
+        while c.minute() < 1398 {
+            c.step();
+            loaded.step();
+        }
+        assert_eq!(loaded.world, c.world);
+        assert!(c
+            .world
+            .economy
+            .residents
+            .values()
+            .all(|r| !r.leisure && (r.shopping || r.target.is_none())));
+        assert!(c.world.economy.conserved());
     }
     #[test]
     fn staffing_and_food_are_local() {

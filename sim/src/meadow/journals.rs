@@ -238,6 +238,19 @@ impl City {
         let r = &self.world.economy.residents[&id];
         let mut lines = vec![
             format!("{}   Home {}", name(id), r.home),
+            format!("Now   {}", self.activity(id)),
+            if let Some(job) = r.job {
+                let hours = economy::shift(id, self.world.economy.short_shifts);
+                format!(
+                    "Post {job}   {:02}:00 - {:02}:00",
+                    hours.start / 60,
+                    hours.end / 60
+                )
+            } else {
+                "No regular shift".into()
+            },
+            format!("Evenings out   {}", r.leisure_visits),
+            format!("Extra farm meals   {}", self.world.economy.shift_harvest),
             format!("Meals shared in Vale {}", self.world.journals.shared),
         ];
         let Some(p) = self.world.journals.pages.get(&id) else {

@@ -95,3 +95,7 @@ Each resident arrives with one meal. Every 96 ticks each home eats up to one mea
 Each connected staffed clinic covers 30 residents and each school covers 24. Staffing uses one job per business or civic site with farms and shops taking priority. Coverage is local and does not model patient queues or school attendance. The economy uses assigned workers, with trips visible separately. The East Ford treasury and approvals stay in F3.
 
 Verify.cmd writes working-check.json, alder-interaction.json and six neighborhood images alongside the earlier trials in target/reviews. Timings include GPU completion and exclude desktop presentation.
+
+## P32 Work shifts and evenings out
+
+In P > Journals follow a resident or change the city between six and eight hour shifts. Starts rotate between 06:00, 08:00 and 10:00. Farm attendance earns extra meals every four ticks while storage permits. Baseline production and services still run on assigned staffing. Shopping takes priority. Fed residents can visit a connected market from 16:00 on short shifts or 18:00 on regular shifts and head home at 21:00. Inspect shows their current activity. Projection holds street time.

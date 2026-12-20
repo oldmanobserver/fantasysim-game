@@ -446,15 +446,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                             &format!("Resident {pid}   /   {job}"),
                             WHITE,
                         );
-                        let action = if r.blocked {
-                            "Blocked"
-                        } else if r.shopping {
-                            "Shopping"
-                        } else if r.at == r.next {
-                            "At rest"
-                        } else {
-                            "Walking"
-                        };
+                        let action = city.activity(pid);
                         c.text(
                             x,
                             y + 135.,

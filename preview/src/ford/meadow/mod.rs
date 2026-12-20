@@ -30,6 +30,7 @@ use Use::*;
 enum Button {
     Foreign(diplomacy::Action),
     NextResident,
+    Hours,
     Legacy(legacy::Action),
     Bank(banking::Action),
     Council(society::Action),
@@ -492,6 +493,12 @@ impl Meadow {
                     .diplomacy_action(a)
                     .map(str::to_owned)
                     .unwrap_or_else(|e| e);
+            }
+            Button::Hours => {
+                let e = &mut self.city.world.economy;
+                e.short_shifts = !e.short_shifts;
+                self.message =
+                    "Shorter shifts open leisure earlier but reduce farm bonuses.".into();
             }
             Button::NextResident => {
                 self.follow = None;

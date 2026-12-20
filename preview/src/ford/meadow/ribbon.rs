@@ -162,7 +162,18 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             "Resident journal",
             &city.journal_lines(g.selected, g.resident_index),
         );
-        let mut commands = vec![("Next resident", NextResident), ("Council", Tray(9))];
+        let mut commands = vec![
+            ("Next resident", NextResident),
+            (
+                if city.world.economy.short_shifts {
+                    "Set 8 hour shifts"
+                } else {
+                    "Set 6 hour shifts"
+                },
+                Hours,
+            ),
+            ("Council", Tray(9)),
+        ];
         if let Some(id) = city.journal_id(g.selected, g.resident_index) {
             let focus = Focus::Person(id);
             commands.push((

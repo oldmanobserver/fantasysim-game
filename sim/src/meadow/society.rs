@@ -338,6 +338,9 @@ impl City {
                 target: Some(home),
                 blocked: false,
                 basket: 0,
+                leisure: false,
+                leisure_day: 0,
+                leisure_visits: 0,
             },
         );
         w.society.arrivals.insert(home, rid);
@@ -557,7 +560,7 @@ impl City {
         let dist = |a: Id, b: Id| (a % SIDE).abs_diff(b % SIDE) + (a / SIDE).abs_diff(b / SIDE);
         for (&rid, r) in &w.economy.residents {
             let Some(j) = r.job else { continue };
-            if r.shopping || r.basket > 0 || !s.open(j) {
+            if r.leisure || r.shopping || r.basket > 0 || !s.open(j) {
                 continue;
             }
             let Some(p) = w.plots.get(&j) else { continue };
@@ -577,7 +580,7 @@ impl City {
             for (rid, job) in [(a, y), (b, x)] {
                 let r = w.economy.residents.get_mut(&rid).unwrap();
                 r.job = Some(job);
-                r.target = Some(job)
+                r.target = Some(r.home)
             }
             s.post(d, Event::Transfer, home);
             s.role_changes += 2;

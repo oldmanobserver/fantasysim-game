@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P31 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P32 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Gameplay priority
 
@@ -162,3 +162,7 @@ The PDF page 13 variation check uses the P29 cottage after 31 projected years. T
 ## P31 Food supply and market relief
 
 In Alder Vale open L > Food or click a missed meals alert. Visit short homes and inspect supply, routes and baskets. Leave local supply in charge or authorize up to 24 or 96 meals after each serving. Orders use the treasury and staffed markets. During a relief round shoppers take only what their families need for the next meal. The paired village test saw missed meals with local supply alone and none with relief. It checked deterministic restore, food conservation and midnight posting. A separate test covers a severed road, a five-crown budget and paused synchronization. See lantern_food.png and Alder-Vale.md. Prices and caps are initial tuning. Imports enter market stock directly without foreign wagons. Historical projection holds street meals still. Start fresh with this build.
+
+## P32 Work shifts and evenings out
+
+In P > Journals follow a resident or change the city between six and eight hour shifts. Starts rotate between 06:00, 08:00 and 10:00. Farm attendance earns extra meals every four ticks while storage permits. Baseline production and services still run on assigned staffing. Shopping takes priority. Fed residents can visit a connected market from 16:00 on short shifts or 18:00 on regular shifts and head home at 21:00. Inspect shows their current activity. Projection holds street time.
