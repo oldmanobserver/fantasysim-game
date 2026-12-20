@@ -4,7 +4,11 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P30 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P31 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+
+## Gameplay priority
+
+The owner considers the current visuals sufficient to proceed with gameplay. Prioritize player decisions, autonomous responses and clear feedback in Alder Vale. The following art notes remain a record of the comparison.
 
 ## Visual acceptance
 
@@ -45,7 +49,7 @@ Open Council with P and click a home after the first week. Change charter, vote,
 
 ## Acceptance checks against the original design
 
-Use the sibling [Art Direction PDF](../fantasysim-items/2026/Requirements/Fantasy_City_Builder_Art_Direction_v0.1.pdf) and [GDD](../fantasysim-items/2026/Requirements/Fantasy_City_Builder_GDD_v0.2.md). Compare the following evidence in the latest review directory before expanding the feature list.
+Use the sibling [Art Direction PDF](../fantasysim-items/2026/Requirements/Fantasy_City_Builder_Art_Direction_v0.1.pdf) and [GDD](../fantasysim-items/2026/Requirements/Fantasy_City_Builder_GDD_v0.2.md). Compare the following evidence in the latest review directory when reviewing these areas.
 
 | Area | Reproduce in Free Build | Scope of the check |
 | --- | --- | --- |
@@ -154,3 +158,7 @@ Pages 4 and 13 ask for a repeatable village journey. Compare vale_hill, vale_wal
 ## P30 Retiling after inheritance
 
 The PDF page 13 variation check uses the P29 cottage after 31 projected years. The first patch hid behind the dormer. The revised courses appear on the outer slope. Surface cottage parcels with an ID divisible by three show fresh tiles after a deed passes to an heir. H > Households reports the acquisition day. This is cosmetic and adds no cost or new management task. The 24 added vertices leave the original cottage intact. Replayed the camera control logic with a test harness. Run scripts/Compare-Art.ps1 -Review 20261220-122106-439 -Baseline 20261220-112653-431 for twenty comparisons with all ten original plates and the village sequence. Verified all 77 embedded images byte for byte. See the village review sheet above for remaining work.
+
+## P31 Food supply and market relief
+
+In Alder Vale open L > Food or click a missed meals alert. Visit short homes and inspect supply, routes and baskets. Leave local supply in charge or authorize up to 24 or 96 meals after each serving. Orders use the treasury and staffed markets. During a relief round shoppers take only what their families need for the next meal. The paired village test saw missed meals with local supply alone and none with relief. It checked deterministic restore, food conservation and midnight posting. A separate test covers a severed road, a five-crown budget and paused synchronization. See lantern_food.png and Alder-Vale.md. Prices and caps are initial tuning. Imports enter market stock directly without foreign wagons. Historical projection holds street meals still. Start fresh with this build.

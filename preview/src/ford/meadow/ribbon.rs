@@ -126,6 +126,15 @@ pub(super) fn top(c: &mut Canvas<Button>, g: &Meadow) {
 pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
     let city = &g.city;
     if g.tray < 5 && g.selected.is_none() && g.follow.is_none() {
+        let missed = city.world.economy.relief.missed;
+        if missed > 0 {
+            c.button(
+                [612., 58., 320., 32.],
+                &format!("{missed} missed meals   /   Food"),
+                Lantern(lantern::Command::Page(lantern::Tab::Food)),
+                true,
+            );
+        }
         if let Some(s) = city.world.ambitions.prompt() {
             c.button([945., 58., 320., 32.], &s, GoalsPage(0), false);
         }
@@ -410,7 +419,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         }
         5 => {
             choices.extend([
-                ("L   Lantern Street", Lantern(lantern::Command::Toggle)),
+                ("L   Streets & food", Lantern(lantern::Command::Toggle)),
                 ("C   Defense", Breach(breach::Command::Toggle)),
                 ("H   Generations", History(history::Action::Toggle)),
                 ("J   Creator", Studio(studio::Command::Toggle)),

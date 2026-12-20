@@ -46,6 +46,8 @@ pub mod economy;
 pub mod evidence;
 pub mod exchange;
 pub mod finance;
+mod food;
+pub use food::*;
 mod generations;
 pub mod journals;
 pub mod legacy;

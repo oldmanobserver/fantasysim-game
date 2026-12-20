@@ -4,6 +4,14 @@ Open Play.cmd. Alder Vale starts paused with 9,216 editable cells, zero resident
 
 Choose Keep (9), Refuge (0) or Citadel (K) from Civic on the surface. Click once and let the city build and staff the castle. Press C for [expeditions and defense](The-Breach.md). Threats start off. Press L for [Lantern Street](Lantern-Street.md). Build the market, trade route and utility network directly in this town.
 
+## Feed the neighborhood
+
+Open **L > Food** or click the missed meals alert. **Homes short now** counts homes that lack enough food for their next meal. **Last meal** counts individual portions that went unserved. Choose **Next short home** to visit each affected property. A full basket on the road can still reach an empty pantry in time.
+
+Try a road with homes and commerce, leaving farms until later. Resume and watch the first supply run. **Local only** leaves provisioning to the town. Choose **Cover up to 24** or **Cover up to 96** to let the city buy the shortfall after every meal, every 3 hours and 12 minutes of street time. Each imported portion costs two crowns. The limit applies across all districts together. Check the treasury before leaving a standing order active. Unlimited funds waive the charge.
+
+The order covers the next meal. It cannot undo a missed one. Only staffed markets can receive imports. Residents collect their share and carry it home. Restore broken routes, add local farms and switch back to local supply when the town can feed itself. Compare the next missed meal count and treasury balance.
+
 ## Visit your town
 
 Point to a busy street and press U to frame a nearby resident. This places the camera beside them and leaves the clock alone. Pause with Space to study a face or keep the town running to see people pass. Wheel zoom now reaches eye level. Press Y to visit the nearest developed surface farm with a pasture. Farms at least three tiles wide and three deep share their rear field between crops and grazing cattle and sheep. The animals animate with simulation time. They add no new economy rules or chores. Ctrl+Y still redoes an edit.

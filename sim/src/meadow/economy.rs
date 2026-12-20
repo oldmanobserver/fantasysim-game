@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 #[derive(Default, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Economy {
+    pub relief: Relief,
     pub residents: BTreeMap<u64, Resident>,
     pub deliveries: BTreeMap<Id, Delivery>,
     pub stock: BTreeMap<Id, u32>,
@@ -59,7 +60,7 @@ impl Economy {
             .filter(|d| d.picked)
             .map(|d| d.cargo as u128)
             .sum::<u128>();
-        self.starter as u128 + self.produced as u128
+        self.starter as u128 + self.produced as u128 + self.relief.imported as u128
             == stored + carried + freight + self.consumed as u128 + self.lost as u128
     }
 }
@@ -160,6 +161,10 @@ impl City {
                 false
             }
         });
+        let meal = advance && self.world.ticks.is_multiple_of(MEAL_INTERVAL);
+        if meal {
+            e.relief.missed = 0;
+        }
         let mut jobs = BTreeMap::<Id, Vec<Id>>::new();
         for (&id, &kind) in &sites {
             if kind == Homes {
@@ -186,10 +191,11 @@ impl City {
                         );
                     }
                 }
-                if advance && self.world.ticks.is_multiple_of(96) {
+                if meal {
                     let n = e.stock.get_mut(&id).unwrap();
                     let meals = (*n).min(count);
                     *n -= meals;
+                    e.relief.missed += count - meals;
                     e.consumed += u64::from(meals);
                 }
             } else if self.world.society.open(id) {
@@ -284,6 +290,9 @@ impl City {
             }
         }
         self.freight(&mut e, &sites, &active, &depots, advance);
+        if meal {
+            self.order_food(&mut e, &heads, &markets);
+        }
         for (&id, r) in &mut e.residents {
             let home = r.home;
             if advance {
@@ -317,8 +326,16 @@ impl City {
                             r.shopping = false;
                         } else {
                             if r.shopping {
+                                // During a relief round, share stock before anyone
+                                // takes a second helping.
+                                let count = self.family(home).0;
+                                let allowance = if e.relief.ordered > 0 {
+                                    count.saturating_sub(e.stock[&home])
+                                } else {
+                                    count * 2
+                                };
                                 let n = e.stock.entry(t).or_default();
-                                r.basket = (*n).min(self.family(home).0 * 2);
+                                r.basket = (*n).min(allowance);
                                 *n -= r.basket;
                             }
                             r.target = Some(home);
@@ -326,7 +343,9 @@ impl City {
                     }
                 }
                 if r.target.is_none() {
-                    if heads[&home] == id && e.stock[&home] <= self.family(home).0 {
+                    if heads[&home] == id
+                        && e.stock[&home] < self.family(home).0 + u32::from(e.relief.ordered == 0)
+                    {
                         r.target = self.district(home).and_then(|d| {
                             markets
                                 .get(&d)?
@@ -456,7 +475,8 @@ impl City {
             }
             *counts.entry(r.home).or_default() += 1;
         }
-        if !e.conserved()
+        if !e.relief.valid(self.world.ticks)
+            || !e.conserved()
             || e.next_id > u64::MAX / 2
             || e.received > e.produced
             || e.receipts > e.received

@@ -989,6 +989,7 @@ impl Gpu {
             "free_canopy",
             "free_loft",
             "lantern_day",
+            "lantern_food",
             "lantern_night",
             "lantern_trade",
             "lantern_cargo",

@@ -3,9 +3,15 @@
 ## Current handoff | 20 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P30. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
-- **Evidence** target/reviews/20261220-122106-439.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
-- **Next** Compare the latest live captures and art review with the GDD and the original Art Direction PDF. See Production.md for remaining gaps and live checks. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P31. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
+- **Evidence** target/reviews/20261220-125448-178.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Next** Continue gameplay in Free Build. The owner considers the current graphics sufficient. Next investigate resident routines and working hours, preserving food access, travel and deliveries. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P31 Food supply and market relief
+
+Started on main at game 7cbb33e and items 284acc4. In Alder Vale open L > Food or click a missed meals alert. Visit short homes and inspect supply, routes and baskets. Leave local supply in charge or authorize up to 24 or 96 meals after each serving. Orders use the treasury and staffed markets. During a relief round shoppers take only what their families need for the next meal. The paired village test saw missed meals with local supply alone and none with relief. It checked deterministic restore, food conservation and midnight posting. A separate test covers a severed road, a five-crown budget and paused synchronization. See lantern_food.png and Alder-Vale.md. Prices and caps are initial tuning. Imports enter market stock directly without foreign wagons. Historical projection holds street meals still. Start fresh with this build.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 196 tests, replay and 161 PNG captures passed. Verified target/reviews/20261220-125448-178.zip and its report. Human acceptance remains open.
 
 ## 20 December 2026 | P30 Retiling after inheritance
 

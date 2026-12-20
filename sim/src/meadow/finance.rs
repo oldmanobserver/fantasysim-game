@@ -434,7 +434,9 @@ impl City {
         f.interest = (f.debt - f.bonds) / 500 * if bank { 1 } else { 2 } + f.bonds / 500;
         let bills = ((keep + (roads + 7) / 8) * budget / 100 + institutions + f.interest) * days;
         f.wages = wages / days;
-        f.spending = (bills + payroll) / days;
+        // Market imports were paid at dispatch. Include them once in the daily statement.
+        let imports = std::mem::take(&mut w.economy.relief.unposted);
+        f.spending = (bills + payroll + imports) / days;
         f.revenue = (taxes + duty) / days;
         f.net = f.revenue - f.spending;
         f.cash += taxes + duty;

@@ -1,0 +1,217 @@
+//! Standing orders cover the next meal through local markets. A household
+//! still has to collect its purchase and get back to its own door.
+use super::*;
+use economy::Economy;
+pub const MEAL_INTERVAL: u64 = 96;
+const PRICE: i64 = 2;
+
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FoodPolicy {
+    #[default]
+    Local,
+    SafetyNet,
+    Emergency,
+}
+impl FoodPolicy {
+    pub fn cap(self) -> u32 {
+        match self {
+            Self::Local => 0,
+            Self::SafetyNet => 24,
+            Self::Emergency => 96,
+        }
+    }
+}
+
+#[derive(Default, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Relief {
+    pub policy: FoodPolicy,
+    pub missed: u32,
+    pub ordered: u32,
+    pub imported: u64,
+    pub paid: i64,
+    pub(super) unposted: i64,
+}
+impl Relief {
+    pub(super) fn valid(&self, ticks: u64) -> bool {
+        self.missed <= u32::from(SIZE) * 6
+            && self.ordered <= 96
+            && u64::from(self.ordered) <= self.imported
+            && self.imported <= (ticks / MEAL_INTERVAL).saturating_mul(96)
+            && self.imported < i64::MAX as u64 / 4
+            && (0..=self.imported as i64 * PRICE).contains(&self.paid)
+            && (0..=self.paid.min(1_000_000)).contains(&self.unposted)
+    }
+}
+impl City {
+    pub(super) fn order_food(
+        &mut self,
+        e: &mut Economy,
+        heads: &BTreeMap<Id, u64>,
+        markets: &BTreeMap<Id, Vec<Id>>,
+    ) {
+        let r = &mut e.relief;
+        r.ordered = 0;
+        let f = &mut self.world.finance;
+        let limit = i64::from(r.policy.cap()).min(f.available() / PRICE).max(0) as u32;
+        if limit == 0 {
+            return;
+        }
+        let mut demand = BTreeMap::<Id, u32>::new();
+        for (&home, head) in heads {
+            if let Some(net) = self.district(home) {
+                let held = e.stock[&home] + e.residents[head].basket;
+                *demand.entry(net).or_default() += self.family(home).0.saturating_sub(held);
+            }
+        }
+        let mut queues = VecDeque::new();
+        for (net, shops) in markets {
+            let mut gap = demand.get(net).copied().unwrap_or_default();
+            for shop in shops {
+                gap = gap.saturating_sub(e.stock.get(shop).copied().unwrap_or_default());
+            }
+            if gap > 0 {
+                queues.push_back((shops[0], gap));
+            }
+        }
+        // Rotate first call on a small budget between districts.
+        if !queues.is_empty() {
+            queues.rotate_left(((self.world.ticks / MEAL_INTERVAL) % queues.len() as u64) as usize);
+        }
+        while r.ordered < limit {
+            let Some((shop, n)) = queues.pop_front() else {
+                break;
+            };
+            *e.stock.entry(shop).or_default() += 1;
+            r.ordered += 1;
+            if n > 1 {
+                queues.push_back((shop, n - 1));
+            }
+        }
+        r.imported += u64::from(r.ordered);
+        if !self.world.finance.unlimited {
+            let cost = i64::from(r.ordered) * PRICE;
+            self.world.finance.cash -= cost;
+            self.world.finance.outside += cost;
+            r.paid += cost;
+            r.unposted += cost;
+        }
+    }
+
+    pub fn short_homes(&self) -> Vec<Id> {
+        self.world
+            .plots
+            .keys()
+            .copied()
+            .filter(|&h| self.world.lots[&h].kind == Homes && self.hungry(h))
+            .collect()
+    }
+
+    pub fn food_status(&self, h: Id) -> String {
+        let e = &self.world.economy;
+        let Some(head) = e.residents.values().find(|r| r.home == h) else {
+            return "Select an occupied home".into();
+        };
+        if !self.hungry(h) {
+            return "Ready for the next meal".into();
+        }
+        if head.blocked {
+            return "Shopper stuck - restore route".into();
+        }
+        if head.basket > 0 {
+            return format!("Bringing home {} meals", head.basket);
+        }
+        let Some(net) = self.district(h) else {
+            return "Reconnect the home by road".into();
+        };
+        let mut market = false;
+        for job in e.residents.values().filter_map(|r| r.job) {
+            if self.district(job) == Some(net) && self.world.lots[&job].kind == Commerce {
+                market = true;
+                if e.stock.get(&job).copied().unwrap_or_default() > 0 {
+                    return if head.shopping {
+                        "Going to market"
+                    } else {
+                        "Stock ready for collection"
+                    }
+                    .into();
+                }
+            }
+        }
+        if market {
+            "Market empty - check farms"
+        } else {
+            "Need a staffed local market"
+        }
+        .into()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn village() -> City {
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        for (k, x, z, a, b) in [
+            (Road, 1, 5, 24, 5),
+            (Homes, 1, 6, 12, 8),
+            (Commerce, 14, 3, 15, 4),
+        ] {
+            c.edit(tile(x, z).unwrap(), tile(a, b).unwrap(), k);
+        }
+        for _ in 0..95 {
+            c.step();
+        }
+        c
+    }
+    #[test]
+    fn orders_reach_people_through_shoppers() {
+        let mut c = village();
+        let mut local = c.clone();
+        let cash = c.world.finance.cash;
+        c.world.economy.relief.policy = FoodPolicy::Emergency;
+        c.step();
+        let r = &c.world.economy.relief;
+        assert!(r.ordered > 0);
+        assert_eq!(r.paid, cash - c.world.finance.cash);
+        assert_eq!(r.missed, 0);
+        assert!(!c.short_homes().is_empty());
+        let mut restored = village();
+        restored.restore(&c.encode().unwrap()).unwrap();
+        for _ in 0..96 {
+            c.step();
+            restored.step();
+            local.step();
+        }
+        local.step();
+        assert_eq!(c.encode(), restored.encode());
+        assert!(local.world.economy.relief.missed > 0);
+        assert_eq!(c.world.economy.relief.missed, 0);
+        assert!(c.world.economy.conserved() && c.valid_finance());
+        for _ in 0..288 {
+            c.step();
+        }
+        assert_eq!(c.world.economy.relief.unposted, 0);
+        assert!(c.valid_finance());
+    }
+    #[test]
+    fn funds_routes_and_pause_limit_orders() {
+        let mut c = village();
+        c.world.economy.relief.policy = FoodPolicy::SafetyNet;
+        let mut cut = c.clone();
+        let road = tile(13, 5).unwrap();
+        cut.edit(road, road, Erase);
+        cut.step();
+        assert_eq!(cut.world.economy.relief.ordered, 0);
+        assert!(c.finance_charge(c.world.finance.cash - 5));
+        c.step();
+        assert_eq!(c.world.economy.relief.ordered, 2);
+        assert_eq!(c.world.finance.cash, 1);
+        c.sync_economy();
+        assert_eq!(c.world.economy.relief.imported, 2);
+        for _ in 0..96 {
+            c.step();
+        }
+        assert_eq!(c.world.economy.relief.ordered, 0);
+    }
+}
