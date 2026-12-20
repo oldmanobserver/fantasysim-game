@@ -1,5 +1,5 @@
 //! Fortifications sit on the same two-unit grid as the ordinary road mesh.
-use super::super::valley::{block, rect, roof};
+use super::super::valley::{block, quad, rect, roof};
 use super::*;
 use crate::actors::rod;
 use CastleAction::*;
@@ -14,23 +14,40 @@ const WOOD: C = [0.22, 0.099, 0.039];
 const DARK: C = [0.037, 0.026, 0.036];
 const GOLD: C = [1., 0.61, 0.083];
 const JADE: C = [0.036, 0.61, 0.39];
-const GLOW: C = [1., 0.52, 0.088];
+const GLOW: C = [19., 1., 0.];
+const GLASS: C = [0.035, 0.12, 0.145];
+const SAPPHIRE: C = [18., 1.16, 1.];
+const PATINA: C = [18., 1.08, 2.];
 const SKY: C = [0.055, 0.78, 1.];
 
+fn lantern(m: &mut Mesh, p: V, r: f32, top: f32, h: f32) {
+    let start = m.0.len();
+    m.ring(p.to_array(), r, top, h, 8, GOLD);
+    for v in &mut m.0[start..] {
+        v[3..].copy_from_slice(&GLOW);
+    }
+}
 fn flag(m: &mut Mesh, p: V, tint: C) {
     block(m, p, 0.052, 1.06, 0.052, WOOD);
     let q = p + V::Y * 0.97;
     m.ring(q.to_array(), 0.078, 0.038, 0.15, 6, GOLD);
-    for (i, h) in [0.39, 0.34, 0.26, 0.16, 0.09].into_iter().enumerate() {
-        let t = i as f32;
-        block(
-            m,
-            q + V::new(0.07 + t * 0.136, -0.23 - h * 0.5, 0.062 * (t * 1.6).sin()),
-            0.141,
-            h,
-            0.064,
-            if i == 1 { GOLD } else { tint },
-        );
+    let edge = |i: usize, t: f32| {
+        let x = i as f32 / 8.;
+        let y = 0.035 * (x * 6.).sin() - 0.05 * x - t * (0.365 - 0.278 * x);
+        q + V::new(0.79 * x, y - 0.049, 0.092 * (x * 7.).sin())
+    };
+    for i in 0..8 {
+        for (u, v, c) in [
+            (0., 0.11, GOLD),
+            (0.11, 0.89, if i == 1 { GOLD } else { tint }),
+            (0.89, 1., GOLD),
+        ] {
+            quad(
+                m,
+                [edge(i, u), edge(i + 1, u), edge(i + 1, v), edge(i, v)],
+                c,
+            )
+        }
     }
 }
 
@@ -48,9 +65,149 @@ const VIOLET: C = [0.20, 0.062, 0.34];
 fn roofing(kind: Option<CastleKind>) -> C {
     match kind {
         Some(CastleKind::Keep) => TILE,
-        Some(CastleKind::Refuge) => COPPER,
-        Some(CastleKind::Citadel) => [0.06, 0.083, 0.21],
+        Some(CastleKind::Refuge) => PATINA,
+        Some(CastleKind::Citadel) => SAPPHIRE,
         None => BLUE,
+    }
+}
+
+// Use constant roof pigments on every facet. The generic ring helper
+// assigns cylindrical texture coordinates instead.
+fn spire(m: &mut Mesh, p: V, r: f32, h: f32, c: C) {
+    let phases = [
+        (0., 1.),
+        (0.13, 0.772),
+        (0.42, 0.535),
+        (0.52, 0.51),
+        (0.55, 0.586),
+        (0.74, 0.287),
+        (0.94, 0.078),
+        (1., 0.024),
+    ];
+    let side = |i: usize| {
+        let (s, t) = (std::f32::consts::TAU * i as f32 / 12.).sin_cos();
+        V::new(s, 0., t)
+    };
+    for i in 0..12 {
+        let at =
+            |index: usize, j: usize| p + side(index) * phases[j].1 * r + V::Y * (h * phases[j].0);
+        for j in 0..phases.len() - 1 {
+            let tone = match j {
+                3 | 6 => GOLD,
+                _ => c,
+            };
+            quad(
+                m,
+                [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)],
+                tone,
+            );
+        }
+    }
+    m.ring(p.to_array(), r, r * 0.979, 0.036, 12, GOLD);
+    m.ring((p + V::Y * h).to_array(), 0.075, 0.092, 0.109, 8, GOLD);
+    m.ring(
+        (p + V::Y * (h + 0.109)).to_array(),
+        0.092,
+        0.,
+        0.204,
+        8,
+        GOLD,
+    );
+}
+
+// Recessed pointed arches with a raised keystone and a narrow central mullion.
+fn lancet(m: &mut Mesh, q: V, w: f32, h: f32) {
+    for (inset, z, c) in [(1., 0., TRIM), (0.81, 0.009, DARK), (0.63, 0.017, GLASS)] {
+        let origin = q + V::new(0., h * 0.48 * (1. - inset), z);
+        let x = V::X * (w * inset * 0.5);
+        let y = V::Y * h * inset;
+        let a = origin + x + y * 0.78;
+        let b = origin - x + y * 0.78;
+        quad(m, [origin - x, origin + x, a, b], c);
+        m.tri(a.to_array(), (origin + y).to_array(), b.to_array(), c);
+    }
+    block(
+        m,
+        q + V::new(0., h * 0.1, 0.023),
+        w * 0.072,
+        h * 0.68,
+        0.018,
+        BASE,
+    );
+    block(m, q + V::Z * 0.014, w * 1.17, h * 0.081, 0.073, TRIM);
+}
+fn banner(m: &mut Mesh, q: V, c: C) {
+    for (scale, z, tint) in [(1., 0., GOLD), (0.89, 0.007, c)] {
+        let a = q + V::Z * z;
+        let x = V::X * 0.212 * scale;
+        let b = a - V::Y * (0.794 * scale);
+        quad(m, [a - x, a + x, b + x, b - x], tint);
+        m.tri(
+            (b - x).to_array(),
+            (b + x).to_array(),
+            (b - V::Y * 0.238).to_array(),
+            tint,
+        );
+    }
+    let a = q + V::new(0., -0.382, 0.021);
+    for sign in [-1., 1.] {
+        m.tri(
+            (a - V::Y * 0.226).to_array(),
+            (a + V::X * (sign * 0.137)).to_array(),
+            (a + V::Y * 0.226).to_array(),
+            GOLD,
+        );
+    }
+    block(m, q, 0.542, 0.052, 0.056, WOOD);
+}
+// A tall rear hall gives the larger castles their own skyline. Keep the
+// stair and the open gallery above it unobstructed on the cutaway level.
+fn crown_hall(m: &mut Mesh, p: V, kind: CastleKind) {
+    let refuge = kind == CastleKind::Refuge;
+    let h = if refuge { 1.78 } else { 2.72 };
+    let top = p + V::Y * h;
+    let clay = roofing(Some(kind));
+    block(m, p, 1.56, h, 1.56, WALL);
+    block(m, top - V::Y * 0.19, 1.746, 0.13, 1.746, TRIM);
+    block(m, top - V::Y * 0.06, 1.82, 0.062, 1.82, GOLD);
+    for i in 0..4 {
+        let start = m.0.len();
+        for x in [-0.344, 0., 0.344] {
+            lancet(m, top + V::new(x, -1.16, 0.791), 0.283, 0.922);
+        }
+        if !refuge {
+            banner(m, top + V::new(0., -1.308, 0.79), VIOLET);
+        }
+        let turret = top + V::new(0.709, -0.73, 0.709);
+        m.ring(turret.to_array(), 0.069, 0.225, 0.398, 8, BASE);
+        m.ring(
+            (turret + V::Y * 0.398).to_array(),
+            0.226,
+            0.223,
+            0.517,
+            8,
+            TRIM,
+        );
+        spire(m, turret + V::Y * 0.915, 0.273, 0.88, clay);
+        for _ in 0..i {
+            spin(m, p, start)
+        }
+    }
+    if refuge {
+        for (y, r, t, dy) in [
+            (0., 0.912, 0.937, 0.223),
+            (0.223, 0.937, 0.807, 0.329),
+            (0.552, 0.807, 0.523, 0.274),
+            (0.826, 0.523, 0.239, 0.137),
+        ] {
+            m.ring((top + V::Y * y).to_array(), r, t, dy, 16, COPPER);
+        }
+        lantern(m, top + V::Y * 0.96, 0.262, 0.161, 0.35);
+        spire(m, top + V::Y * 1.31, 0.33, 0.64, clay);
+        flag(m, top + V::Y * 2., JADE)
+    } else {
+        spire(m, top, 0.99, 2.71, clay);
+        flag(m, top + V::Y * 2.72, VIOLET);
     }
 }
 
@@ -70,30 +227,21 @@ fn lookout(m: &mut Mesh, p: V, central: bool) {
     for turn in 0..4 {
         let start = m.0.len();
         for x in [-0.39, 0.39] {
-            block(m, p + V::new(x, h - 1.14, 0.845), 0.16, 0.57, 0.025, DARK);
-            block(m, p + V::new(x, h - 1.11, 0.86), 0.075, 0.45, 0.022, GLOW);
+            lancet(m, p + V::new(x, h - 1.28, 0.847), 0.25, 0.766);
         }
         block(m, p + V::new(0., h + 0.06, 0.84), 1.94, 0.13, 0.25, WALL);
         for x in [-0.82, -0.28, 0.28] {
             block(m, p + V::new(x, h + 0.19, 0.84), 0.29, 0.36, 0.28, TRIM)
         }
-        block(
-            m,
-            p + V::new(0., h - 1.52, 0.882),
-            0.45,
-            1.15,
-            0.05,
-            VERMILION,
-        );
-        block(m, p + V::new(0., h - 1.18, 0.912), 0.115, 0.53, 0.035, GOLD);
+        banner(m, p + V::new(0., h - 0.515, 0.857), VERMILION);
         for _ in 0..turn {
             spin(m, p, start)
         }
     }
     if central {
         block(m, p + V::Y * (h + 0.07), 1., 0.69, 1., BASE);
-        roof(m, p + V::Y * (h + 0.76), 1.45, 1.45, 0.68, TILE);
-        flag(m, p + V::Y * (h + 1.42), VERMILION);
+        spire(m, p + V::Y * (h + 0.76), 0.788, 1.78, SAPPHIRE);
+        flag(m, p + V::Y * (h + 2.54), VERMILION);
     } else {
         flag(m, p + V::Y * (h + 0.08), VERMILION);
     }
@@ -112,7 +260,17 @@ fn tower(m: &mut Mesh, p: V, kind: Option<CastleKind>, central: bool) {
         (2.65, 1., 1., 0.29, TRIM),
         (2.94, 0.84, 0.84, 0.53, WALL),
         (3.44, 1.07, 0.97, 0.13, DARK),
-        (3.57, 1., 0.48, 0.56, roof_color),
+        (
+            3.57,
+            1.,
+            0.48,
+            0.56,
+            if kind == Some(CastleKind::Refuge) {
+                COPPER
+            } else {
+                BLUE
+            },
+        ),
     ] {
         m.ring((p + V::Y * y).to_array(), r, t, h, 12, color);
     }
@@ -120,8 +278,19 @@ fn tower(m: &mut Mesh, p: V, kind: Option<CastleKind>, central: bool) {
         let start = m.0.len();
         block(m, p + V::new(0., 1.67, 0.83), 0.11, 0.48, 0.035, DARK);
         for x in [-0.28, 0.28] {
-            block(m, p + V::new(x, 3., 0.774), 0.13, 0.33, 0.08, GLOW);
+            lancet(m, p + V::new(x, 2.954, 0.816), 0.214, 0.464);
             block(m, p + V::new(x, 2.35, 0.82), 0.17, 0.31, 0.18, WALL);
+        }
+        if let Some(k) = kind {
+            banner(
+                m,
+                p + V::new(0., 2.365, 0.876),
+                if k == CastleKind::Citadel {
+                    VIOLET
+                } else {
+                    JADE
+                },
+            );
         }
         // Rotate each successive facade into place.
         for _ in 0..turn {
@@ -137,21 +306,14 @@ fn tower(m: &mut Mesh, p: V, kind: Option<CastleKind>, central: bool) {
                 }
             }
             m.ring((p + V::Y * 4.26).to_array(), 0.24, 0.082, 0.52, 10, GOLD);
-            m.ring((p + V::Y * 4.78).to_array(), 0.64, 0.04, 0.61, 8, COPPER);
-            (5.39, JADE)
+            spire(m, p + V::Y * 4.78, 0.704, 0.93, PATINA);
+            (5.71, JADE)
         }
         Some(CastleKind::Citadel) => {
             m.ring((p + V::Y * 4.13).to_array(), 0.5, 0.45, 0.41, 10, TRIM);
             m.ring((p + V::Y * 4.54).to_array(), 0.69, 0.62, 0.09, 12, GOLD);
-            m.ring(
-                (p + V::Y * 4.63).to_array(),
-                0.65,
-                0.04,
-                1.32,
-                12,
-                roof_color,
-            );
-            (5.95, VIOLET)
+            spire(m, p + V::Y * 4.63, 0.797, 1.98, roof_color);
+            (6.61, VIOLET)
         }
         _ => {
             m.ring((p + V::Y * 4.13).to_array(), 0.55, 0.064, 0.84, 12, BLUE);
@@ -298,7 +460,7 @@ fn room(m: &mut Mesh, p: V, kind: CastleAction, stacked: bool, estate: Option<Ca
             } else {
                 for x in [-0.48, 0., 0.48] {
                     block(m, p + V::new(x, 0.67, z), 0.285, 0.74, 0.05, DARK);
-                    block(m, p + V::new(x, 0.74, z), 0.165, 0.57, 0.074, GLOW);
+                    block(m, p + V::new(x, 0.74, z), 0.165, 0.57, 0.074, GLASS);
                 }
             }
         }
@@ -508,7 +670,7 @@ fn interior(g: &Meadow, m: &mut Mesh, id: Id, kind: CastleAction) {
         block(m, q + V::Y * 0.33, 0.55, 0.08, 1.36, WOOD);
         block(m, q + V::Y * 0.41, 0.14, 0.016, 1.34, TRIM);
         m.ring((q + V::Y * 0.43).to_array(), 0.09, 0.04, 0.19, 8, GOLD);
-        m.ring((q + V::Y * 0.62).to_array(), 0.046, 0., 0.096, 6, GLOW);
+        lantern(m, q + V::Y * 0.62, 0.046, 0., 0.096);
     }
 }
 pub fn draw(g: &Meadow, m: &mut Mesh) {
@@ -540,6 +702,15 @@ pub fn draw(g: &Meadow, m: &mut Mesh) {
             if let Some(second) = parts.get(&upper) {
                 room(m, p, piece.kind, true, None);
                 part(g, m, upper, p + V::Y * 1.85, second, false);
+                if second.built && second.kind == Hall {
+                    if let Some(root) = g.city.estate_at(id) {
+                        let estate = &g.city.world.castle.estates[&root];
+                        let toward_gate = (point(estate.gate) - point(root)).normalize();
+                        if p.distance_squared(point(root) - toward_gate * 2.) < 0.01 {
+                            crown_hall(m, p + V::Y * 3.69, estate.kind);
+                        }
+                    }
+                }
                 continue;
             }
         }
@@ -853,6 +1024,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn rear_halls_distinguish_refuge_and_citadel() {
+        let mut heights = vec![];
+        for k in [CastleKind::Refuge, CastleKind::Citadel] {
+            let mut m = Mesh::default();
+            crown_hall(&mut m, V::ZERO, k);
+            assert!(m.0.len() < 8200);
+            assert!(m.0.iter().all(|v| v[0].abs() < 1. && v[2].abs() < 1.));
+            heights.push(m.0.iter().map(|v| v[1]).fold(0., f32::max));
+        }
+        assert!(heights[1] > heights[0] + 1.);
+    }
+    #[test]
     fn estate_footprints_and_roof_colors() {
         let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
         let center = tile(48, 48).unwrap();
@@ -876,6 +1059,8 @@ mod tests {
             draw(&g, &mut built);
             assert!(built.0.iter().flatten().all(|n| n.is_finite()));
             assert!(built.0.iter().any(|v| v[3..] == roofing(Some(kind))));
+            assert!(built.0.iter().any(|v| v[3..] == GLASS));
+            assert!(built.0.iter().any(|v| v[3..] == GOLD));
         }
     }
 

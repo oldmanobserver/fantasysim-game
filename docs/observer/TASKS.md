@@ -3,9 +3,15 @@
 ## Current handoff | 20 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P10. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
-- **Evidence** target/reviews/20261220-104600-433.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P14. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
+- **Evidence** target/reviews/20261220-105024-311.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
 - **Next** Compare the latest live captures and art review with the GDD and the original Art Direction PDF. See Production.md for remaining gaps and live checks. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P14 Blue spires and the farming village
+
+Started on main at game fcb31e2 and items 2c88372. Compare vale_capital, vale_moonbridge, vale_spires and vale_mill with pages 3 and 4. New town views use real estate placements and the immersive camera. Amber lamps replaced bright cyan markers on bridges after the first review. M visits a mill. The terrain remains flatter than the painted capital.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 163 tests, replay and 129 PNG captures passed. Verified target/reviews/20261220-105024-311.zip and its report. Human acceptance remains open.
 
 ## 20 December 2026 | P13 Illustrated tools and road planning
 

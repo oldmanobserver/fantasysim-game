@@ -315,6 +315,9 @@ fn courts(g: &Meadow) -> std::collections::BTreeSet<Id> {
         .map(|lots| lots[1])
         .collect()
 }
+pub(super) fn mill_view(g: &Meadow) -> Option<Camera> {
+    grounds::mill_view(g)
+}
 pub(super) fn market_view(g: &Meadow) -> Option<Camera> {
     let id = courts(g).into_iter().min_by(|&a, &b| {
         let distance = |i| point(i).distance_squared(g.camera.target);
@@ -743,6 +746,7 @@ mod figures;
 pub fn people(g: &Meadow) -> Mesh {
     let mut m = Mesh::default();
     ferry(g, &mut m);
+    grounds::sails(g, &mut m);
     keep_view::actors(g, &mut m);
     lantern::actors(g, &mut m);
     let e = &g.city.world.economy;

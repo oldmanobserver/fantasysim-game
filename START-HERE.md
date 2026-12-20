@@ -2,7 +2,7 @@
 
 Open a local coding session with both existing folders accessible. A chat with only an attachment can work on that copy. Confirm the actual workspace before editing. The two repositories stay independent.
 
-Read [Production](Production.md) and the current tracker first. P1 through P10 have individual local main commits. Start with the latest review in docs/observer/TASKS.md. Keep the art comparison and live play review open until the owner has assessed them. Use fresh worlds.
+Read [Production](Production.md) and the current tracker first. P1 through P14 have individual local main commits. Start with the latest review in docs/observer/TASKS.md. Keep the art comparison and live play review open until the owner has assessed them. Use fresh worlds.
 
 ## First desktop session
 

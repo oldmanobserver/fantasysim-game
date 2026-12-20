@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P10 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P14 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## P1 Graphics and interface
 
@@ -69,3 +69,7 @@ Develop a second commercial property with at least 2x2 cells on the same road ne
 ## P13 Illustrated tools and road planning
 
 Compare vale_plan against PDF page 12. The road tray previews both buildable surfaces. Drag to see dashed frontage, route edges, endpoints and the actual tile count and crown quote beside the cursor. The base bar retains the total and cancellation hints. Road construction still follows the tile grid.
+
+## P14 Blue spires and the farming village
+
+Compare vale_capital, vale_moonbridge, vale_spires and vale_mill with pages 3 and 4. New town views use real estate placements and the immersive camera. Amber lamps replaced bright cyan markers on bridges after the first review. M visits a mill. The terrain remains flatter than the painted capital.

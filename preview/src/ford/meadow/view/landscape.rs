@@ -88,10 +88,10 @@ fn river(m: &mut Mesh) {
             if (-96..96).contains(&i) {
                 let lip = |v: V| V::new(v.x + side * 1.2, 0.5, v.z);
                 let far = |v: V| V::new(96. * side, 0.5, v.z);
-                quad(m, [bank(p), bank(q), lip(q), lip(p)], [0.27, 0.273, 0.091]);
+                quad(m, [bank(p), bank(q), lip(q), lip(p)], [16., 1.14, 0.29]);
                 quad(m, [lip(p), lip(q), far(q), far(p)], [16., 1., 0.22]);
             }
-            quad(m, [p, q, bank(q), bank(p)], [0.55, 0.395, 0.172]);
+            quad(m, [p, q, bank(q), bank(p)], [0.282, 0.235, 0.119]);
             let foam = |v: V| v - k * (0.039 + 0.025 * (v.z * 4.2).cos()) + V::Y * 0.004;
             quad(m, [p, q, foam(q), foam(p)], [0.57, 0.78, 0.61]);
         }
@@ -157,60 +157,96 @@ pub fn land(g: &Meadow) -> Mesh {
     bridge(&mut m);
     m
 }
-fn crown(m: &mut Mesh, p: V, r: f32, c: Color) {
-    let top = p + V::Y * r;
-    let low = p - V::Y * r * 0.72;
-    let edge = |i: usize| {
-        let (s, t) = (i as f32 * std::f32::consts::TAU / 7.).sin_cos();
-        p + V::new(s, 0.13 * (s * 3. + t).sin(), t) * r
+// Two offset rings give each boulder and branch a rounded shoulder.
+// Projected silhouettes vary independently of their pigment.
+fn cluster(m: &mut Mesh, p: V, scale: V, seed: u32, c: Color) {
+    let leaf = c[0] == 15.;
+    let shade = |factor: f32| {
+        if leaf {
+            [15., c[1] * factor, c[2]]
+        } else {
+            c.map(|v| v * factor)
+        }
     };
-    for i in 0..7 {
-        let (a, b) = (edge(i), edge(i + 1));
-        m.tri(
-            low.to_array(),
-            b.to_array(),
-            a.to_array(),
-            c.map(|v| v * 0.64),
-        );
-        m.tri(a.to_array(), b.to_array(), top.to_array(), c);
+    let spin = noise(seed) * std::f32::consts::TAU;
+    let top = (p + V::new(0.13, 1., 0.08) * scale).to_array();
+    let base = (p - V::Y * scale * 0.91).to_array();
+    let mut ring = [([0.; 3], [0.; 3]); 6];
+    for (k, (bottom, shoulder)) in ring.iter_mut().enumerate() {
+        let angle = spin + k as f32 * std::f32::consts::FRAC_PI_3;
+        let (a, b) = angle.sin_cos();
+        let (x, z) = (angle + 0.44).sin_cos();
+        let n = noise(seed.wrapping_add(k as u32));
+        let f = 0.87 + n * 0.25;
+        *bottom = (p + V::new(a * f, -0.31 + 0.27 * n, b * f) * scale).to_array();
+        let w = if leaf {
+            0.71 + 0.21 * n
+        } else {
+            0.82 - 0.18 * n
+        };
+        *shoulder = (p + V::new(x * w, 0.50 + 0.23 * n, z * w) * scale).to_array();
+    }
+    for k in 0..6 {
+        let (lo, hi) = ring[k];
+        let (l, h) = ring[(k + 1) % 6];
+        m.tri(lo, base, l, shade(0.56));
+        m.tri(lo, l, hi, shade(0.81));
+        m.tri(hi, l, h, shade(0.94));
+        m.tri(hi, h, top, shade(1.13));
     }
 }
-// Each fan has a scalloped base, lifted flecks on the sunny edge, and
-// a darker underside. Tag 15 is sampled in world space in the Vale shader.
+fn crown(m: &mut Mesh, p: V, r: f32, c: Color) {
+    let seed = hash(p.x.to_bits() ^ p.z.to_bits().rotate_left(11));
+    let n = noise(seed);
+    let scale = V::new(1.1, 0.53 + 0.26 * n, 0.75 + n * 0.29) * r;
+    cluster(m, p, scale, seed, c.map(|v| v * (0.89 + n * 0.21)));
+}
 fn pine(m: &mut Mesh, p: V, h: f32, tiers: u32) {
+    let seed = hash(p.x.to_bits() ^ p.z.to_bits().rotate_left(7)) % 50000;
+    let breadth = 0.146 + 0.111 * noise(seed);
+    let tilt = V::new(noise(seed + 5) - 0.5, 0., noise(seed + 7) - 0.5) * h * 0.138;
+    let tiers = tiers + seed % 2;
     for j in 0..tiers {
         let t = j as f32 / tiers as f32;
-        let ctr = p + V::Y * (0.18 + t * 0.65) * h;
-        let top = ctr + V::Y * h * (0.82 - t * 0.65).min(0.23 + 0.59 / tiers as f32);
-        let edge = |k: u32| {
-            let (s, c) = (k as f32 * std::f32::consts::TAU / 10. + t * 2.).sin_cos();
-            let ext = if k.is_multiple_of(2) { 1. } else { 0.74 };
-            ctr + V::new(s * ext, (1. - ext) * 0.95, c * ext) * (h * 0.237 * (1. - 0.68 * t))
-        };
-        for k in 0..10 {
+        let ctr = p + V::Y * (0.16 + t * 0.63) * h + tilt * t;
+        let top = (ctr
+            + V::Y * h * (0.84 - t * 0.63).min(0.265 + 0.60 / tiers as f32)
+            + tilt / tiers as f32)
+            .to_array();
+        let mut edge = [[0.; 3]; 12];
+        for (k, q) in edge.iter_mut().enumerate() {
+            let angle = k as f32 * std::f32::consts::FRAC_PI_6
+                + t * std::f32::consts::PI
+                + noise(seed + 9) * 2.;
+            let (a, b) = angle.sin_cos();
+            let n = noise(seed + 37 * j + k as u32);
+            let f = if k.is_multiple_of(2) {
+                0.83 + n * 0.32
+            } else {
+                0.63 + n * 0.16
+            };
+            *q = (ctr
+                + V::new(a * f, 0.26 * n + 0.54 * (1. - f), b * f)
+                    * (h * breadth * (1. - 0.72 * t)))
+                .to_array();
+        }
+        for k in 0..12 {
             m.tri(
-                edge(k).to_array(),
-                edge(k + 1).to_array(),
-                top.to_array(),
-                [15., 0.75 + t * 0.58, 0.],
+                edge[k],
+                edge[(k + 1) % 12],
+                top,
+                [15., 0.65 + 0.43 * t + 0.39 * noise(seed + k as u32), 0.],
             );
         }
     }
 }
 fn bough(m: &mut Mesh, p: V, r: f32, light: f32, hue: f32, seed: u32) {
-    let edge = |i: u32| {
-        let (s, c) = ((i % 8) as f32 * std::f32::consts::FRAC_PI_4 + noise(seed) * 2.).sin_cos();
-        let a = noise(seed + i % 8);
-        p + V::new(s, 0.48 * (a - 0.5), c) * (r * (0.87 + a * 0.28))
-    };
-    let top = p + V::new(0.11, 0.72, -0.11) * r;
-    let base = p - V::Y * 0.64 * r;
-    for j in 0..8 {
-        let (a, b) = (edge(j).to_array(), edge(j + 1).to_array());
-        let gain = light * (0.84 + noise(j + seed) * 0.23);
-        m.tri(a, b, top.to_array(), [15., gain, hue]);
-        m.tri(b, a, base.to_array(), [15., gain * 0.66, hue]);
-    }
+    let scale = V::new(
+        1.,
+        0.79 + noise(seed + 42) * 0.23,
+        0.87 + 0.18 * noise(seed + 83),
+    ) * r;
+    cluster(m, p, scale, seed, [15., light, hue]);
 }
 fn tree(m: &mut Mesh, p: V, i: u32) {
     let h = 2.2 + noise(i + 3) * 2.23;
@@ -224,23 +260,28 @@ fn tree(m: &mut Mesh, p: V, i: u32) {
         4.
     } else if leaf > 0.923 {
         3.
-    } else if leaf > 0.6 {
+    } else if leaf > 0.756 {
         1.
     } else {
         2.
     };
     let core = p + V::Y * (h * 0.64);
     let count = if p.x.abs().max(p.z.abs()) < 55. {
-        10u32
+        8u32
     } else {
-        6u32
+        4u32
     };
     for k in 0..count {
         let t = k as f32 / count as f32;
         let (s, c) = (k as f32 * 2.4 + leaf * 20.).sin_cos();
-        let r = h * (0.206 - 0.09 * t);
-        let tip = core + V::new(s * r, h * (t * 0.35 - 0.105), c * r);
-        if k < 3 && count > 6 {
+        let r = h * (0.216 - 0.124 * t);
+        let tip = core
+            + V::new(
+                s * r,
+                h * (t * 0.246 - 0.075 + 0.105 * noise(i + 42 * k)),
+                c * r,
+            );
+        if k < 3 && count > 4 {
             crate::actors::rod(m, p + V::Y * h * 0.28, tip, 0.073, 0.037, WOOD)
         }
         let j = i + 37 * k;
@@ -253,11 +294,11 @@ fn tree(m: &mut Mesh, p: V, i: u32) {
             j,
         );
         // Smaller overlapping leaf masses break up the outside profile.
-        if count > 6 && k.is_multiple_of(2) {
+        if count > 4 && k.is_multiple_of(2) {
             bough(
                 m,
                 tip + V::new(s, 0.28, c) * h * 0.138,
-                h * 0.111,
+                h * 0.126,
                 1.06 + t * 0.23,
                 hue,
                 j + 14,
@@ -363,15 +404,15 @@ fn parapet(m: &mut Mesh, p: V, light: bool) {
             0.156,
             0.21,
             6,
-            [0.011, 0.99, 0.982],
+            [1., 0.60, 0.14],
         );
         m.ring(
             (q + V::Y * 0.48).to_array(),
-            0.156,
+            0.196,
             0.,
-            0.29,
+            0.26,
             6,
-            [0.011, 0.99, 0.982],
+            [0.057, 0.112, 0.25],
         );
         let n = V::Z * ((p.z / 2.).round() * 2. - p.z).signum();
         let panel = p + n * 0.176 + V::Y * 0.515;
@@ -526,6 +567,44 @@ pub fn groves(g: &Meadow) -> Mesh {
             } else {
                 0.47 * ((1.2 - dist) / (1.2 - mid)).max(0.)
             });
+        if (1.18..5.2).contains(&dist) {
+            // A ribbon of seed heads, star flowers and trailing grasses
+            // follows the high-water mark on otherwise unclaimed parcels.
+            for k in 0..8 {
+                let seed = i + 47 * k;
+                let pos = p + V::new(noise(seed + 24) - 0.5, 0., noise(seed + 84) - 0.5) * 1.47;
+                let palette = [
+                    [0.654, 0.339, 0.765],
+                    [1., 0.73, 0.253],
+                    [1., 0.824, 0.658],
+                    [0.848, 0.148, 0.282],
+                ];
+                let pigment = palette[(i as usize / 3) % 4];
+                for n in 0..6 {
+                    let phase = seed + n * 19;
+                    let (a, b) = (noise(phase) * std::f32::consts::TAU).sin_cos();
+                    let offset = V::new(a, 0., b);
+                    let q = pos + offset * noise(phase + 31) * 0.31;
+                    let tip = q + offset * 0.09 + V::Y * (0.14 + 0.19 * noise(phase + 15));
+                    let width = offset.cross(V::Y) * 0.038;
+                    m.tri(
+                        (q - width).to_array(),
+                        (q + width).to_array(),
+                        tip.to_array(),
+                        [0.18, 0.39, 0.051],
+                    );
+                    if n < 3 && seed.is_multiple_of(3) {
+                        let petal = V::X * 0.062;
+                        let axis = V::new(0., 0.039, 0.038);
+                        quad(
+                            &mut m,
+                            [tip - petal, tip + axis, tip + petal, tip - axis],
+                            pigment,
+                        );
+                    }
+                }
+            }
+        }
         if (1.42..4.1).contains(&dist) && noise(i + 187) > 0.60 {
             let q = p + V::Y * 0.14;
             for j in 0..4 {
@@ -534,7 +613,7 @@ pub fn groves(g: &Meadow) -> Mesh {
                     0.16 * noise(i + j),
                     noise(i + 9 * j) - 0.5,
                 );
-                bough(&mut m, v, 0.34 + 0.37 * noise(65 * i + j), 1.15, 1., i + j);
+                bough(&mut m, v, 0.31 + 0.36 * noise(65 * i + j), 0.89, 2., i + j);
             }
             meadow(&mut m, q, i, false);
             continue;
@@ -544,7 +623,7 @@ pub fn groves(g: &Meadow) -> Mesh {
             let bank = (p.x - c).signum();
             q.x = c + bank * (r + 0.11);
             q.y = 0.525 - drop_at(p.z);
-            for j in 0..10 {
+            for j in 0..8 {
                 let z = p.z + (noise(i + 9 * j) - 0.5) * 2.;
                 let (cx, rw) = reach(z);
                 let height = noise(i + 27 * j);
@@ -553,7 +632,7 @@ pub fn groves(g: &Meadow) -> Mesh {
                     0.5 - (1. - height) * drop_at(z),
                     z,
                 );
-                let radius = 0.37 + noise(i + 14 * j) * 0.46;
+                let radius = 0.35 + noise(i + 14 * j) * 0.39;
                 if j % 3 == 0 {
                     crown(&mut m, v, radius, [0.4, 0.333, 0.244]);
                 } else {
@@ -561,8 +640,8 @@ pub fn groves(g: &Meadow) -> Mesh {
                         &mut m,
                         v,
                         radius * 0.9,
-                        0.96 + height * 0.32,
-                        if j % 4 == 0 { 2. } else { 1. },
+                        0.77 + height * 0.24,
+                        if j % 4 == 0 { 1. } else { 2. },
                         i + j,
                     );
                     if j % 2 == 0 {
@@ -570,13 +649,13 @@ pub fn groves(g: &Meadow) -> Mesh {
                     }
                 }
             }
-            for j in 0..4 {
+            for j in 0..3 {
                 let a = noise(i + j * 3);
                 let tip = q + V::Z * (a - 0.5) * 1.28 + V::X * (a - 0.81) * 0.63;
                 crown(
                     &mut m,
                     tip,
-                    0.16 + noise(i + j) * 0.39,
+                    0.23 + noise(i + j) * 0.41,
                     [0.35, 0.283, 0.192],
                 );
             }

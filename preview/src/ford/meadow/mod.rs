@@ -784,20 +784,31 @@ impl Meadow {
                         F10 => Level(3),
                         KeyZ if self.control && self.shift => Redo,
                         KeyZ if self.control => Button::Undo,
-                        KeyZ if !self.in_district && ribbon::standard(self) => {
+                        KeyM | KeyZ
+                            if !self.control && !self.in_district && ribbon::standard(self) =>
+                        {
                             self.hud = true;
-                            if let Some(cam) = view::market_view(self) {
+                            let mill = k == KeyM;
+                            let focus = if mill {
+                                view::mill_view(self)
+                            } else {
+                                view::market_view(self)
+                            };
+                            if let Some(cam) = focus {
                                 self.act(Tool(Inspect));
                                 self.camera = cam;
                                 self.zoom = cam.radius;
                                 self.selected = None;
                                 self.hover = None;
                                 self.refresh();
-                                self.message =
+                                self.message = if mill {
+                                    "Windmill    V hides controls    R resets the camera"
+                                } else {
                                     "Market square    V hides controls    R resets the camera"
-                                        .into();
+                                }
+                                .into();
                             } else {
-                                self.message="Market square needs two connected commercial sites of at least 2x2.".into();
+                                self.message=if mill {"Grow broad farm plots to find a windmill on this level."}else{"Market square needs two connected commercial sites of at least 2x2."}.into();
                             }
                             return;
                         }

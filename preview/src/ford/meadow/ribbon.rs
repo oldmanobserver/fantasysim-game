@@ -561,6 +561,24 @@ impl Meadow {
         self.city
             .place_estate(pos(28, 42), CastleKind::Refuge)
             .unwrap();
+        if matches!(name, "vale_capital" | "vale_spires" | "vale_moonbridge") {
+            for (x, z, u, v, k) in [
+                (46, 37, 55, 37, Stone),
+                (55, 37, 55, 48, Stone),
+                (51, 37, 51, 39, Stone),
+                (47, 38, 50, 39, Homes),
+                (52, 38, 54, 39, Homes),
+                (42, 48, 42, 38, Stone),
+                (42, 38, 46, 38, Stone),
+                (43, 42, 45, 44, Homes),
+                (56, 38, 58, 44, Homes),
+            ] {
+                self.city.edit(pos(x, z), pos(u, v), k);
+            }
+            self.city
+                .place_estate(pos(51, 33), CastleKind::Citadel)
+                .unwrap();
+        }
         self.paused = true;
         self.clock = 0.;
         self.follow = None;
@@ -574,10 +592,10 @@ impl Meadow {
         self.camera.radius = 37.;
         self.camera.target = point(tile(41, 48).unwrap());
         let ticks = match name {
-            "vale_evening" | "vale_lanterns" | "vale_festival" => 348,
+            "vale_evening" | "vale_lanterns" | "vale_festival" | "vale_moonbridge" => 348,
             "vale_dusk" => 336,
             "vale_lane" | "vale_overlook" | "vale_market" | "vale_banks" | "vale_plan"
-            | "vale_court" => 60,
+            | "vale_court" | "vale_capital" | "vale_spires" | "vale_mill" => 60,
             _ => 120,
         };
         for _ in 0..ticks {
@@ -714,6 +732,21 @@ impl Meadow {
         if matches!(name, "vale_court" | "vale_festival") {
             self.camera = view::market_view(self).expect("Developed market court");
         }
+        if name == "vale_mill" {
+            self.camera = view::mill_view(self).expect("Developed windmill");
+        }
+        if name == "vale_spires" {
+            self.camera.target = point(pos(51, 33)) + V::Y * 2.95;
+            self.camera.radius = 19.;
+            self.camera.yaw = -0.36;
+            self.camera.pitch = 0.226;
+        }
+        if matches!(name, "vale_capital" | "vale_moonbridge") {
+            self.camera.target = V::new(-9., 1.6, -3.5);
+            self.camera.radius = 27.;
+            self.camera.yaw = -0.8;
+            self.camera.pitch = 0.278;
+        }
         if name == "vale_banks" {
             self.camera.target = V::new(-18., 1.25, 0.);
             self.camera.radius = 17.;
@@ -728,6 +761,15 @@ impl Meadow {
             self.camera.yaw = 0.39;
             self.camera.target = point(tile(46, 52).unwrap());
         }
+        self.access.immersive = matches!(
+            name,
+            "vale_capital"
+                | "vale_spires"
+                | "vale_mill"
+                | "vale_moonbridge"
+                | "vale_festival"
+                | "vale_court"
+        );
         self.zoom = self.camera.radius;
         self.refresh();
         self.hover = None;
@@ -743,6 +785,9 @@ fn court_view_uses_built_properties() {
     let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
     let mut g = Meadow::new(&t);
     assert!(view::market_view(&g).is_none());
+    assert!(view::mill_view(&g).is_none());
+    g.capture("vale_capital");
+    assert!(view::mill_view(&g).is_some());
     g.capture("vale_court");
     g.hidden = view::occluders(&g);
     assert!(view::buildings(&g).0.iter().any(|v| v[3] == 21.));

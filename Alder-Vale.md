@@ -4,6 +4,10 @@ Open Play.cmd. Alder Vale starts paused with 9,216 editable cells, zero resident
 
 Choose Keep (9), Refuge (0) or Citadel (K) from Civic on the surface. Click once and let the city build and staff the castle. Press C for [expeditions and defense](The-Breach.md). Threats start off. Press L for [Lantern Street](Lantern-Street.md). Build the market, trade route and utility network directly in this town.
 
+## Visit your town
+
+Press Z to visit a market square after two commercial plots at least 2 by 2 develop on the same road network. M frames the nearest windmill on the current level. Some developed farms three tiles wide or wider have mills. Resume time to see the sails move. Press V for the immersive view, V or Esc to return and R to reset the camera. Middle drag lowers the camera to street height.
+
 ## Manage the city
 
 Press F to see the treasury, adjust taxes and funding or inspect a firm. A road or facility spends crowns. Choose unlimited funds for sandbox play. Civic > More services opens the full institution list. Place a site on unused land or over zoning. Connect a road and let people build and staff it.

@@ -131,50 +131,9 @@ fn house(m: &mut Mesh, p: V, k: Use, id: Id, scale: f32) {
         v[2] = p.z + (v[2] - p.z) * scale;
     }
 }
-fn windmill(m: &mut Mesh, p: V, id: Id) {
-    m.ring(p.to_array(), 0.65, 0.42, 2.06, 10, PLASTER);
-    for h in [0.28, 1.21, 2.] {
-        let r = 0.67 - h * 0.11;
-        m.ring((p + V::Y * h).to_array(), r, r, 0.072, 10, WOOD);
-    }
-    m.ring(
-        (p + V::Y * 2.06).to_array(),
-        0.63,
-        0.07,
-        0.68,
-        10,
-        [18., 0.92, 0.],
-    );
-    block(m, p + V::Z * 0.61, 0.316, 0.62, 0.079, WOOD);
-    let axle = p + V::new(0., 1.84, 0.70);
-    block(m, axle - V::Z * 0.17, 0.196, 0.171, 0.49, WOOD);
-    for i in 0..4 {
-        let (s, c) =
-            (i as f32 * std::f32::consts::FRAC_PI_2 + noise(id.into()) * 0.68 + 0.19).sin_cos();
-        let u = V::new(s, c, 0.);
-        let v = V::new(-c, s, 0.);
-        let mut board = |a: f32, b: f32, low: f32, high: f32, tint| {
-            let q = axle + V::Z * if tint == WOOD { 0.018 } else { 0. };
-            quad(
-                m,
-                [
-                    q + u * a + v * low,
-                    q + u * b + v * low,
-                    q + u * b + v * high,
-                    q + u * a + v * high,
-                ],
-                tint,
-            );
-        };
-        board(0., 1.42, -0.03, 0.031, WOOD);
-        board(0.46, 1.39, 0., 0.27, [1., 0.81, 0.48]);
-        board(0.46, 1.39, 0.26, 0.28, WOOD);
-        for j in 0..5 {
-            let t = 0.46 + j as f32 * 0.23;
-            board(t, t + 0.023, 0., 0.28, WOOD)
-        }
-    }
-}
+#[path = "windmill.rs"]
+mod windmill;
+pub(super) use windmill::{mill_view, sails};
 fn barn(m: &mut Mesh, p: V) {
     block(m, p, 1.51, 1.03, 1.38, BRICK);
     roof(m, p + V::Y * 1.03, 1.78, 1.66, 0.59, [18., 0.8, 1.]);
@@ -306,12 +265,20 @@ pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32) {
     if k == Farms && w > 1. {
         house(m, p + V::new(gate, 0., -0.22), Homes, id, 0.77);
         let shed = p + V::new(w - 1.1, 0., -0.31);
-        if w >= 3. && hash(id.into()).is_multiple_of(2) {
-            windmill(m, shed, id)
+        if windmill::hosts(id, w) {
+            windmill::tower(m, p + windmill::seat(w))
         } else {
             barn(m, shed)
         }
-        let silo = p + V::new(w - 1.73, 0., -1.59);
+        let silo = p + V::new(
+            if windmill::hosts(id, w) {
+                w - 1.31
+            } else {
+                w - 1.73
+            },
+            0.,
+            -1.59,
+        );
         m.ring(silo.to_array(), 0.346, 0.346, 1.4, 12, ROCK);
         m.ring(
             (silo + V::Y * 1.4).to_array(),
@@ -335,10 +302,12 @@ pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32) {
             block(m, p + V::new(w - x, 0., -1.66), 0.36, 0.39, 0.45, STRAW);
         }
         if w >= 3. {
-            fruit(m, p + V::new(gate + 1.24, 0., 0.13));
+            if !windmill::hosts(id, w) || w >= 4. {
+                fruit(m, p + V::new(gate + 1.24, 0., 0.13));
+            }
             garden(m, p + V::new(0., 0., -1.48), w * 2. - 4.32, 1.1, false)
         }
-        if w >= 4. {
+        if w >= 4. && !windmill::hosts(id, w) {
             let well = p + V::new(0.56, 0., -0.21);
             m.ring(well.to_array(), 0.33, 0.33, 0.34, 10, ROCK);
             m.ring(

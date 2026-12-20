@@ -990,6 +990,10 @@ impl Gpu {
             "vale_court",
             "vale_festival",
             "vale_banks",
+            "vale_capital",
+            "vale_spires",
+            "vale_mill",
+            "vale_moonbridge",
             "vale_market",
             "vale_lanterns",
             "vale_plan",
@@ -1014,10 +1018,10 @@ impl Gpu {
                 self.pose(0),
                 match name {
                     "lantern_night" => 20.,
-                    "vale_evening" | "vale_lanterns" | "vale_festival" => 19.6,
+                    "vale_evening" | "vale_lanterns" | "vale_festival" | "vale_moonbridge" => 19.6,
                     "vale_dusk" => 19.2,
                     "vale_lane" | "vale_overlook" | "vale_market" | "vale_banks" | "vale_plan"
-                    | "vale_court" => 10.,
+                    | "vale_court" | "vale_capital" | "vale_spires" | "vale_mill" => 10.,
                     _ => 8.,
                 },
                 0.,
@@ -1032,6 +1036,10 @@ impl Gpu {
                     | "vale_market"
                     | "vale_lanterns"
                     | "vale_banks"
+                    | "vale_capital"
+                    | "vale_spires"
+                    | "vale_mill"
+                    | "vale_moonbridge"
                     | "vale_court"
                     | "vale_festival"
                     | "vale_overlook"

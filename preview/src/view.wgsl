@@ -299,8 +299,12 @@ fn vale(v:Vertex)->vec4f{
       brush=local*select(vec2f(8.,14.),vec2f(56.,3.5),oak);
       let foundation=mix(vec3f(0.59,0.58,0.57),vec3f(1.),smoothstep(0.54,1.02,p.y));
       base*=foundation;
-      if distance(v.tint,vec3f(0.37,0.35,0.29))<0.003 {
-          base*=shingled(local*vec2f(3.5,6.8),footprint*5.);
+      if distance(v.tint,vec3f(0.37,0.35,0.29))<0.003 ||
+          distance(v.tint,vec3f(0.57,0.51,0.40))<0.003 ||
+          distance(v.tint,vec3f(0.32,0.30,0.29))<0.003 {
+          let ashlar=local*vec2f(2.72,5.24);
+          let mortar=shingled(ashlar+0.032*wash(ashlar*3.),footprint*4.);
+          base*=mortar*mix(vec3f(0.84,0.79,0.83),vec3f(1.08,1.06,1.03),wash(local*1.4));
       }
    }
    base*=0.82+0.31*wash(brush)+0.04*wash(brush*0.26);
@@ -322,14 +326,19 @@ fn vale(v:Vertex)->vec4f{
     color+=vec3f(0.96,0.35,0.049)*fade*dusk/(1.+4.*dist*dist);
  }
  if v.tint.x<0.{
-    let line=uv*vec2f(1.5,3.4)-vec2f(0.09,0.49)*f.eye.w;
-    let wave=wash(line+wash(line*0.4))+0.57*wash(line*2.3);
-    let edge=smoothstep(1.14,1.52,wave);
-    let stream=mix(vec3f(0.004,0.07,0.141),vec3f(0.018,0.33,0.285),wave*0.58);
-    color=mix(stream,sky,0.51*pow(1.-abs(ray.y),3.))+edge*vec3f(0.35,0.31,0.185);
-    let glint=pow(max(0.,1.-abs(wave-0.82)),32.);
-    color*=mix(0.34+shade*0.5,0.23,night);
-    color+=mix(vec3f(0.24,0.26,0.24),vec3f(0.52,0.18,0.035),night)*glint*wash(uv*0.56);
+    // Short broken strokes running across the current, with a broad reflected sky.
+    let t=f.eye.w;
+    let bend=wash(uv*0.54+vec2f(0.,-0.17)*t);
+    let line=uv*vec2f(1.28,6.8)+vec2f(0.16,-0.54)*t+vec2f(0.13,1.36)*bend;
+    let swell=wash(line);
+    let ripple=wash(line*vec2f(2.41,2.13)+vec2f(0.,1.)*t+0.58*swell);
+    let wave=0.57*swell+0.43*ripple;
+    let stream=mix(vec3f(0.003,0.069,0.101),vec3f(0.012,0.396,0.292),0.41*wave+0.59*bend);
+    let fresnel=pow(1.-abs(ray.y),3.);
+    color=mix(stream,sky,fresnel*(0.13+0.44*wave));
+    color*=mix(0.34+shade*0.64,0.23,night);
+    let glint=smoothstep(0.69,0.92,wave)*(1.-smoothstep(0.092,0.27,footprint));
+    color+=mix(vec3f(0.96,0.94,0.786),vec3f(0.75,0.24,0.04),night)*glint*(0.16+0.84*bend);
  }
  let glass=distance(v.tint,vec3f(0.035,0.12,0.145))<0.002;
  let amber=distance(v.tint,vec3f(1.,0.52,0.088))<0.002 || distance(v.tint,vec3f(1.,0.60,0.14))<0.002;
