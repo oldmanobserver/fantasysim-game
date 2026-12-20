@@ -4,8 +4,14 @@
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
 - **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P14. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
-- **Evidence** target/reviews/20261220-105024-311.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Evidence** target/reviews/20261220-105453-532.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
 - **Next** Compare the latest live captures and art review with the GDD and the original Art Direction PDF. See Production.md for remaining gaps and live checks. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P15 Copperdeep and the elven canopy
+
+Started on main at game f4b2313 and items 7043217. Compare free_copperdeep and free_boughs with pages 5 and 6. Use F7 and F8 in the same Free Build city. Mine lifts gain a copper wheel. Decks have branching supports and gold vine rails. Homes change architecture with their level. The reference has more vertical streets and varied platforms. Fixed an overhanging lift trim and reduced hidden flower vertices before verification.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 167 tests, replay and 131 PNG captures passed. Verified target/reviews/20261220-105453-532.zip and its report. Human acceptance remains open.
 
 ## 20 December 2026 | P14 Blue spires and the farming village
 

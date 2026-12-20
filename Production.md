@@ -73,3 +73,7 @@ Compare vale_plan against PDF page 12. The road tray previews both buildable sur
 ## P14 Blue spires and the farming village
 
 Compare vale_capital, vale_moonbridge, vale_spires and vale_mill with pages 3 and 4. New town views use real estate placements and the immersive camera. Amber lamps replaced bright cyan markers on bridges after the first review. M visits a mill. The terrain remains flatter than the painted capital.
+
+## P15 Copperdeep and the elven canopy
+
+Compare free_copperdeep and free_boughs with pages 5 and 6. Use F7 and F8 in the same Free Build city. Mine lifts gain a copper wheel. Decks have branching supports and gold vine rails. Homes change architecture with their level. The reference has more vertical streets and varied platforms. Fixed an overhanging lift trim and reduced hidden flower vertices before verification.

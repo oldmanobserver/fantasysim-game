@@ -199,13 +199,16 @@ fn vale(v:Vertex)->vec4f{
  let footprint=max(length(dp),length(dq));
  if v.tint.x<= -3.9{return vec4f(-4.-v.tint.x,v.tint.yz,1.);}
  let ray=normalize(p-f.eye.xyz);
- let dusk=smoothstep(16.,19.,f.sun.w);
- let night=smoothstep(17.3,19.85,f.sun.w);
+ let mine=f.stream.z==1.;
+ let bough=f.stream.z==2.;
+ let dusk=select(smoothstep(16.,19.,f.sun.w),0.88,mine);
+ let night=select(smoothstep(17.3,19.85,f.sun.w),0.63,mine);
  let up=smoothstep(-0.085,0.255,ray.y);
  let horizon=mix(mix(vec3f(0.73,0.817,1.),vec3f(0.79,0.34,0.25),dusk),vec3f(0.102,0.113,0.405),night);
  let zenith=mix(vec3f(0.04,0.285,0.91),vec3f(0.01,0.019,0.158),smoothstep(16.5,20.5,f.sun.w));
  let sky=mix(horizon,zenith,up);
  if v.tint.x< -1.5 {
+   if mine{return vec4f(0.037,0.023,0.073,1.);}
    let cloud=ray.xz/(0.24+max(0.,ray.y));
    let w=wash(cloud*2.)+wash(cloud*5.)*0.46+wash(cloud*18.)*0.12;
    let sun=pow(max(0.,dot(ray,f.sun.xyz)),72.);
@@ -308,6 +311,13 @@ fn vale(v:Vertex)->vec4f{
       }
    }
    base*=0.82+0.31*wash(brush)+0.04*wash(brush*0.26);
+   if mine && distance(v.tint,vec3f(0.344,0.245,0.165))<0.002 {
+     base=vec3f(0.42,0.32,0.32)*shingled(uv*vec2f(1.6,2.4),footprint*2.)*(0.74+0.42*wash(uv*6.));
+   }
+   if bough && distance(v.tint,vec3f(0.247,0.097,0.042))<0.002{
+     let groove=wash(local*vec2f(8.,0.77)+wash(local*1.1)*1.7);
+     base*=0.49+0.93*groove;
+   }
  }
  // Broken sunlight from broad bands of cloud shadow.
  let sunwash=wash(uv*0.053+vec2f(0.013,0.009)*f.eye.w);
@@ -346,7 +356,7 @@ fn vale(v:Vertex)->vec4f{
    let window=vec2f(select(p.x,p.z,abs(n.x)>abs(n.z)),p.y);
    let lattice=min(abs(fract(window.x*7.)-0.5),abs(fract(window.y*6.)-0.5));
    color+=vec3f(0.09,0.125,0.196)*max(0.,1.-night)*wash(window*12.);
-   color+=vec3f(1.76,0.588,0.082)*smoothstep(16.7,19.1,f.sun.w)*(0.86+0.23*grain(floor(uv)));
+   color+=vec3f(1.76,0.588,0.082)*select(smoothstep(16.7,19.1,f.sun.w),0.76,mine)*(0.86+0.23*grain(floor(uv)));
    color*=mix(0.43,1.,smoothstep(0.01,0.077,lattice));
  }
  if amber{color+=vec3f(2.4,1.2,0.14)*(night+0.18);}
@@ -360,6 +370,15 @@ fn vale(v:Vertex)->vec4f{
  }
  if distance(v.tint,vec3f(0.011,0.99,0.982))<0.002{color=vec3f(0.05,1.68,2.4);}
  let depth=distance(p,f.eye.xyz);
+ if mine{
+   let dust=1.-exp(-0.021*max(depth-8.,0.));
+   return vec4f(mix(color*vec3f(1.26,1.15,1.17),vec3f(0.056,0.048,0.125),dust),1.);
+ }
+ if bough{
+    let shafts=0.57+0.43*wash((p.xz+p.y*vec2f(0.48,0.16))*0.27);
+    let fog=0.76*smoothstep(9.,67.,depth)+0.52*smoothstep(1.,11.,-p.y);
+    color=mix(color*(0.93+0.26*shafts),mix(vec3f(0.41,0.69,0.82),zenith,night),min(0.95,fog*shafts));
+ }
  let haze=0.50*smoothstep(24.,126.,depth)*(1.-smoothstep(0.24,0.9,-ray.y));
  let mist=smoothstep(148.,176.,depth);
  let ridge=mix(horizon,vec3f(0.259,0.339,0.663),0.68*(1.-night));

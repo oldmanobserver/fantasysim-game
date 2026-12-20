@@ -996,6 +996,7 @@ impl Meadow {
             self.hud = true
         }
         g.vale = true;
+        g.vale_level = if self.in_district { 0 } else { self.layer };
         g.grayscale = self.access.gray;
         if self.in_district {
             self.render_district(g);
@@ -1078,12 +1079,37 @@ impl Meadow {
             self.camera.yaw = 0.26;
             self.camera.pitch = 0.91;
             self.act(Button::Level(match name {
-                "free_mine" => 1,
-                "free_canopy" => 2,
+                "free_mine" | "free_copperdeep" => 1,
+                "free_canopy" | "free_boughs" => 2,
                 "free_loft" => 3,
                 _ => 0,
             }));
             self.selected = Some(self.layer * PLANE + tile(48, 48).unwrap());
+            if matches!(name, "free_copperdeep" | "free_boughs") {
+                let mine = self.layer == 1;
+                let at = |x, z| self.layer * PLANE + tile(x, z).unwrap();
+                if mine {
+                    self.city.edit(at(46, 45), at(49, 47), Homes);
+                } else {
+                    self.city.edit(at(41, 45), at(45, 47), Homes);
+                    self.city.edit(at(49, 45), at(54, 47), Homes);
+                }
+                for _ in 0..48 {
+                    self.city.step();
+                }
+                self.access.immersive = true;
+                self.selected = None;
+                self.camera.target = if mine {
+                    V::new(2.1, 1.84, 0.)
+                } else {
+                    V::new(7., 1.48, 0.6)
+                };
+                self.camera.yaw = if mine { -0.43 } else { 1.31 };
+                self.camera.pitch = if mine { 0.16 } else { 0.174 };
+                self.camera.radius = if mine { 9.6 } else { 10.2 };
+                self.zoom = self.camera.radius;
+                self.refresh();
+            }
             self.hover = None;
             return;
         }

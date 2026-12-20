@@ -118,6 +118,7 @@ pub struct Gpu {
     resolve: RenderPipeline,
     format: TextureFormat,
     pub vale: bool,
+    pub vale_level: u16,
     native_scene: bool,
     lamplight: Texture,
     pub grayscale: bool,
@@ -378,6 +379,7 @@ impl Gpu {
             reduced: false,
             wind_time: None,
             vale: false,
+            vale_level: 0,
             lamplight,
             native_scene: std::env::var_os("OBSERVER_NATIVE").is_some(),
             grayscale: false,
@@ -660,7 +662,11 @@ impl Gpu {
         data[56..60].copy_from_slice(&[
             self.terrain.seed as f32 * 0.13,
             self.terrain.valley.river_width_m * 0.5,
-            self.terrain.valley.flow_mps,
+            if self.vale {
+                self.vale_level as f32
+            } else {
+                self.terrain.valley.flow_mps
+            },
             if self.vale {
                 if self.grayscale {
                     -3.
@@ -964,6 +970,8 @@ impl Gpu {
             "supplied",
             "free_surface",
             "free_mine",
+            "free_copperdeep",
+            "free_boughs",
             "free_canopy",
             "free_loft",
             "lantern_day",
@@ -1036,6 +1044,8 @@ impl Gpu {
                     | "vale_market"
                     | "vale_lanterns"
                     | "vale_banks"
+                    | "free_copperdeep"
+                    | "free_boughs"
                     | "vale_capital"
                     | "vale_spires"
                     | "vale_mill"
