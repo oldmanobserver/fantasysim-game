@@ -545,6 +545,9 @@ impl City {
             r.next = next.unwrap_or(r.at);
         }
         debug_assert!(e.conserved());
+        if !advance {
+            self.world.careers.retain(&e);
+        }
         self.world.economy = e;
     }
 

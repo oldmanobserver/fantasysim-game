@@ -3,9 +3,15 @@
 ## Current handoff | 20 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P45. Try P > Journals, Households and Hearings, then F > Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
-- **Evidence** target/p45-test.log. See Production.md for controls and scope.
-- **Next** P46 careers, education and earnings. Test and commit each milestone on main in both repositories. No pushes.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P46. Try P > Journals, Households and Hearings, then F > Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
+- **Evidence** target/p46-test.log. See Production.md for controls and scope.
+- **Next** P47 wealth distribution, mobility and mutual aid. Test and commit each milestone on main in both repositories. No pushes.
+
+## 20 December 2026 | P46 Education and skilled careers
+
+P > Households > Careers tracks five occupations. Staffed schools and educational institutions distribute lessons within reach. Skilled work takes 70 employed days or 35 days plus 14 lessons. Mastery needs 70 days and 35 lessons. A skilled or master worker earns one or two extra crowns when selling exports and adds twice that to sales. Public pay reflects skill and funding. Historical jumps freeze lessons and practice. A funded village comparison measured 11 vs 12 crowns per day at day 39, then 13 for a master farmer at day 74 and identical replay.
+
+Strict Clippy and 220 locked workspace tests passed. See target/p46-test.log. Full replay and capture follow at P48.
 
 ## 20 December 2026 | P45 Housing demand and rehousing
 

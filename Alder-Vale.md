@@ -171,3 +171,7 @@ P > Households > Families shows the current head, spouse, children and inherited
 ## P45 Housing demand and rehousing
 
 P > Households > Housing reports appeal, overcrowding, unmet beds and waiting families. Missing beds reduce joy and host preference. Families displaced by demolition wait off map and take priority when homes finish. Staffed services and space rank simultaneous openings. Builders skip the normal shortage delay while families wait. Rehousing preserves ages and household ties with new street IDs. Accounts, job history and journals remain tied to the former address or IDs. The funded test saved after demolition and confirmed identical moves to the served neighborhood on reload.
+
+## P46 Education and skilled careers
+
+P > Households > Careers tracks five occupations. Staffed schools and educational institutions distribute lessons within reach. Skilled work takes 70 employed days or 35 days plus 14 lessons. Mastery needs 70 days and 35 lessons. A skilled or master worker earns one or two extra crowns when selling exports and adds twice that to sales. Public pay reflects skill and funding. Historical jumps freeze lessons and practice. A funded village comparison measured 11 vs 12 crowns per day at day 39, then 13 for a master farmer at day 74 and identical replay.

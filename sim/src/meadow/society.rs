@@ -650,6 +650,7 @@ impl City {
         if live {
             self.review_needs(day);
             self.population_day();
+            self.careers_day();
         }
         if live && day % 7 == 2 {
             self.applications(day)

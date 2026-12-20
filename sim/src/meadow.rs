@@ -41,6 +41,7 @@ pub mod ambitions;
 pub mod banking;
 pub mod book;
 pub mod campaign;
+pub mod careers;
 pub mod creator;
 pub mod diplomacy;
 pub mod economy;
@@ -146,6 +147,7 @@ pub struct District {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct World {
+    pub careers: careers::Careers,
     pub finance: finance::Finance,
     pub services: services::Services,
     pub ambitions: ambitions::Ambitions,
@@ -191,6 +193,7 @@ impl City {
     pub fn new(seed: u32, capacity: [u32; 5]) -> Self {
         Self {
             world: World {
+                careers: Default::default(),
                 finance: Default::default(),
                 services: Default::default(),
                 ambitions: Default::default(),
@@ -723,6 +726,7 @@ impl City {
             || !candidate.valid_journals()
             || !candidate.valid_legacy()
             || !candidate.valid_banking()
+            || !candidate.valid_careers()
             || !candidate.valid_society()
             || !candidate.valid_ambitions()
             || !candidate.valid_services()

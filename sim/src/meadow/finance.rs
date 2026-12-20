@@ -9,7 +9,7 @@ mod competition;
 pub(super) struct Projection {
     budget: Option<i64>,
     upkeep: i64,
-    jobs: Vec<(Id, Id)>,
+    jobs: Vec<(Id, Id, i64)>,
     shops: Vec<Id>,
     districts: Vec<Id>,
     auction: competition::Auction,
@@ -429,9 +429,10 @@ impl City {
             f.firms = firms;
             for (&rid, r) in &w.economy.residents {
                 if let Some(j) = r.job {
-                    plan.jobs.push((j, r.home))
+                    plan.jobs
+                        .push((j, r.home, w.careers.premium(rid, w.lots[&j].kind)))
                 } else if guards.contains(&rid) {
-                    plan.jobs.push((SIZE, r.home))
+                    plan.jobs.push((SIZE, r.home, 0))
                 }
             }
             plan.upkeep = keep + (roads + 7) / 8;
@@ -463,25 +464,27 @@ impl City {
             }
         }
         let mut wages = 0;
-        for &(j, h) in &plan.jobs {
+        for &(j, h, skill) in &plan.jobs {
             let Some(home) = f.households.get_mut(&h) else {
                 continue;
             };
             let paid = if let Some(firm) = f.firms.get_mut(&j) {
                 let sale = if f.exports && !w.society.embargo() {
-                    13 * days
+                    (13 + 2 * skill) * days
                 } else {
                     0
                 };
                 firm.cash += sale;
                 firm.sales += sale;
                 f.outside -= sale;
-                let wage = firm.cash.min(11 * days);
+                let wage = firm
+                    .cash
+                    .min((11 + if sale > 0 { skill } else { 0 }) * days);
                 firm.cash -= wage;
                 firm.wages += wage;
                 wage
             } else {
-                let wage = 12 * budget / 100 * days;
+                let wage = (12 + skill) * budget / 100 * days;
                 payroll += wage;
                 wage
             };
