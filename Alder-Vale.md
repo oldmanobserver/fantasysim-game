@@ -4,13 +4,20 @@ Open Play.cmd. Alder Vale starts paused with 9,216 editable cells, zero resident
 
 Choose Keep (9), Refuge (0) or Citadel (K) from Civic on the surface. Click once and let the city build and staff the castle. Press C for [expeditions and defense](The-Breach.md). Threats start off. Press L for [Lantern Street](Lantern-Street.md). Build the market, trade route and utility network directly in this town.
 
+## Manage the economy
+
+1. Start a village from F1 with regular funds. Inspect a workshop and press **F > Economy** to follow flax, cloth and coats. Select Enterprises to see its earnings, expansion and solvency.
+2. Select a road on the same freight network. Choose Regional trade, Set gate and Export coats to sell spare stock to Copperdeep. Import flax helps if local farms fall short. Both orders start off.
+3. Try cutting Roads in Departments. Watch the backlog and cart speed. Return city funding to 100% and set Roads to 150% for repairs. For local shortages and crowding, try the soup kitchen and night shelter under Civic > More services.
+4. Pause exports under Competition and watch Economic cycles for six live midnights. Compare a city carrying two bonds to a debt-free town. Reopen trade, repay debt and watch demand recover. A bridge payment can buy time during a recession.
+
 ## Follow a household
 
 Open **P > Households** and click a home. Switch among Population, Families, Housing, Careers, Wealth and Justice to keep inspecting that address. Reports use live midnights. H advances the historical archive separately. Use a fresh town for this build.
 
 1. Let an F1 village run for at least eight live midnights. Check Families for married households. A couple with space and adequate living conditions gets an annual first birth opportunity after the first month. Later births are at least two years apart.
 2. Compare Housing at a crowded home and one near services. Demolition sends residents into a waiting group outside the street workforce. Zone roadside homes to bring them back. New addresses get new resident IDs.
-3. Staff a school and compare a worker with a colleague outside its reach. Careers reports experience and lessons. Compare pay in F > Competition and use Wealth to follow the household cash balance. Try switching Mutual aid off and back on.
+3. Staff a school and compare a worker with a colleague outside its reach. Careers reports experience and lessons. Compare pay in F > Economy > Competition and use Wealth to follow the household cash balance. Try switching Mutual aid off and back on.
 4. Check Justice after a theft. A funded, staffed watch house on a connected road reduces exposure and gathers evidence. A town hall shortens the hearing. Keep the route open until restitution. A new tenant does not inherit a claim.
 
 ## Feed the neighborhood
@@ -119,7 +126,7 @@ P > Households shows the latest live midnight review. Actual meals, road access,
 
 ## P34 Competing farms and shops
 
-F > Competition lets you inspect household invoices, business offers, orders and revenue. Staffed firms in the same road district compete on price and queues. Scarcity and rival counts affect the next offers. Toggle fixed rates to charge two crowns per local supplier. An absent supplier costs four outside. Cash settlement affects profits and taxes independently of physical food collection. A projected finance batch uses one price review.
+F > Economy > Competition lets you inspect household invoices, business offers, orders and revenue. Staffed firms in the same road district compete on price and queues. Scarcity and rival counts affect the next offers. Toggle fixed rates to charge two crowns per local supplier. An absent supplier costs four outside. Cash settlement affects profits and taxes independently of physical food collection. A projected finance batch uses one price review.
 
 ## P35 Council hearings and civic decisions
 
@@ -140,7 +147,7 @@ Open **O > Civilization**. Every day the city meets all the current requirements
 
 ### A first week in Alder Vale
 
-Start a fresh game and choose the village option in F1 or lay out your own neighborhood. Follow a worker in P > Journals and try shorter shifts. At midnight compare households in P > Households. Check the selected home in F > Competition to see which farm and shop won its business. In P > Hearings consider a ruling before the deadline. Open O > Civilization before the first promotion to choose which services should grow. The last household review contributes a quarter of base city happiness before hearing effects.
+Start a fresh game and choose the village option in F1 or lay out your own neighborhood. Follow a worker in P > Journals and try shorter shifts. At midnight compare households in P > Households. Check the selected home in F > Economy > Competition to see which farm and shop won its business. In P > Hearings consider a ruling before the deadline. Open O > Civilization before the first promotion to choose which services should grow. The last household review contributes a quarter of base city happiness before hearing effects.
 
 ## P37 Daily accounts and a working village
 
@@ -150,7 +157,7 @@ F1 > Start village now connects seven homes, a farm, a market and a workshop on 
 
 In **O > Wonders** the 800-crown commission starts a project. Keep another 1,000 available. Each staffed crew costs 10 crowns per workday. **Change shifts** cycles Regular, Rush and Paused. Rush buys a second workday for 30 extra crowns per crew. The city funds ordinary shifts first, then overtime. Arrears stop construction. Crew payments preserve 1,000 crowns for other needs, though normal bills can still spend that reserve. The panel estimates work and cost at the current staffing and balance. Daily operating expenses include paid shifts. Commission fees are one-time purchases.
 
-In **O > Civilization**, Chartered city and later stages now require no more than one quarter of homes at risk. A home is at risk when it cannot pay its entire basket or tax bill. Check **F > Competition** for missing suppliers. A positive treasury trend alone does not guarantee promotion.
+In **O > Civilization**, Chartered city and later stages now require no more than one quarter of homes at risk. A home is at risk when it cannot pay its entire basket or tax bill. Check **F > Economy > Competition** for missing suppliers. A positive treasury trend alone does not guarantee promotion.
 
 ### One tested route with normal funds
 
@@ -212,3 +219,7 @@ Civic > More services offers two new 2x2 sites. Soup kitchens ration uncommitted
 ## P53 Department budgets and repairs
 
 F > Economy > Departments cycles roads, care, schools and safety through 100%, 50% and 150% of the city rate. Cuts reduce costs and coverage. Road maintenance arrears slow farm carts to 75% or 50%. Restore full city funding and set roads to 150% to clear arrears. The paid trial saved 12 crowns in six days, delayed a shipment, then matched baseline costs and delivery time after repairs.
+
+## P54 Economic cycles
+
+F > Economy > Economic cycles shows the live demand score, household hardship, idle firms, trade access and debt pressure. Prosperity at +35 raises cottage pay by one crown per home. Recession at -8 cuts it by one. At -12 with at least 4,000 debt, arrears or receivership, private credit freezes and cottage pay falls by two. A 200-crown bridge payment goes to up to ten firms with the least cash. It supports demand and unfreezes private credit for ten live days. Wait 30 live days between payments. Restore exports and reduce debt for lasting recovery. The historical projection uses the current rate and does not advance the live cycle.

@@ -503,7 +503,7 @@ impl City {
         }
         let mut taxes = 0;
         f.hardship = 0;
-        let work = f.cottage_income() * days;
+        let work = (f.cottage_income() + w.cycles.cottage_delta()) * days;
         for ((&id, home), &(suppliers, prices)) in f.households.iter_mut().zip(&plan.baskets) {
             // Cottage work earns the household a basic income from outside the settlement.
             f.outside -= work;
@@ -642,7 +642,10 @@ impl City {
             lines.push("Inspect a home or firm after day 1.".into())
         }
         lines.push(format!("{}d trend / 30 days  {trend:+}", f.through.min(30)));
-        lines.push(format!("Cottage work  {} cr per home", f.cottage_income()));
+        lines.push(format!(
+            "Cottage work  {} cr per home",
+            f.cottage_income() + self.world.cycles.cottage_delta()
+        ));
         lines.push("Above 15% slows cottage trade.".into());
         lines
     }

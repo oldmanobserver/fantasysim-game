@@ -163,6 +163,9 @@ impl City {
         };
         let is_firm = firm.is_some();
         match action {
+            Credit if self.world.cycles.frozen() && !b.public => {
+                return Err("Private lending frozen. See Economic cycles.".into())
+            }
             Transfer if !is_firm => {
                 return Err("Inspect an operating business after midnight.".into())
             }

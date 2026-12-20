@@ -193,6 +193,18 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ],
         );
     }
+    if g.tray == 26 {
+        ledger(c, "Economic cycles", &city.cycle_lines());
+        actions(
+            c,
+            "Recovery",
+            &[
+                ("Bridge fund 200", BridgeAid),
+                ("Economy", Tray(22)),
+                ("Treasury", Tray(6)),
+            ],
+        );
+    }
     if g.tray == 25 {
         use budgets::Action as D;
         ledger(c, "Public budgets", &city.budget_lines());
@@ -244,6 +256,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                 ("Regional trade", Tray(23)),
                 ("Enterprises", Tray(24)),
                 ("Departments", Tray(25)),
+                ("Economic cycles", Tray(26)),
                 ("Competition", Tray(14)),
                 ("Treasury", Tray(6)),
             ],
@@ -881,6 +894,48 @@ impl Meadow {
             self.selected = Some(home);
             self.tray = 16 + page as u8;
         }
+        if let Some(index) = [
+            "vale_production",
+            "vale_regional",
+            "vale_enterprises",
+            "vale_budgets",
+            "vale_cycles",
+        ]
+        .iter()
+        .position(|n| *n == name)
+        {
+            self.tray = 22 + index as u8;
+            self.city = City::new(self.city.world.seed, self.city.capacity);
+            let a = pos(44, 46);
+            self.city.author(creator::Action::Village, a, a).unwrap();
+            while self.city.day() < 4 {
+                self.city.step();
+            }
+            self.city.trade_action(a, TradeAction::Gate).unwrap();
+            self.city.textile_policy(false);
+            while self.city.day() < 40 {
+                self.city.step();
+            }
+            if index == 3 {
+                self.city.budget_action(budgets::Action::Roads).unwrap();
+            }
+            if index == 4 {
+                for action in [
+                    finance::Action::Trade,
+                    finance::Action::Bond,
+                    finance::Action::Bond,
+                ] {
+                    self.city.finance_action(action).unwrap();
+                }
+            }
+            while self.city.day() < 46 {
+                self.city.step();
+            }
+            assert!(!self.city.world.finance.unlimited);
+            self.selected = Some(pos(57, 47));
+            self.camera.target = point(pos(53, 46));
+            self.camera.radius = 19.;
+        }
         if name == "vale_households" {
             self.tray = 13;
             while self.city.day() < 3 {
@@ -1171,6 +1226,26 @@ fn household_reports_keep_the_selected_home_visible() {
         g.act(Tray(i));
         assert_eq!(g.selected, Some(home));
         assert!(!view::occluders(&g).contains(&home));
+    }
+}
+#[test]
+fn paid_economy_navigation() {
+    let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
+    let mut g = Meadow::new(&t);
+    g.capture("vale_cycles");
+    assert_eq!(g.tray, 26);
+    assert!(g.city.cycle_lines()[0].contains("Credit crisis"));
+    let firm = g.selected.unwrap();
+    let before = g.city.world.finance.cash;
+    g.act(BridgeAid);
+    assert_eq!(g.city.world.finance.cash, before - 200);
+    for i in 23..=26 {
+        g.act(Tray(22));
+        panel::draw(&mut g);
+        assert!(g.buttons.iter().any(|(_, b)| matches!(b,Tray(n) if *n==i)));
+        g.act(Tray(i));
+        assert_eq!(g.selected, Some(firm));
+        assert!(!view::occluders(&g).contains(&g.city.root(firm)));
     }
 }
 #[test]

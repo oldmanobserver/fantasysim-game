@@ -44,6 +44,7 @@ pub mod budgets;
 pub mod campaign;
 pub mod careers;
 pub mod creator;
+pub mod cycles;
 pub mod diplomacy;
 pub mod economy;
 pub mod enterprises;
@@ -152,6 +153,7 @@ pub struct District {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct World {
+    pub cycles: cycles::Cycles,
     pub budgets: budgets::Budgets,
     pub enterprises: enterprises::Enterprises,
     pub textiles: textiles::Textiles,
@@ -203,6 +205,7 @@ impl City {
     pub fn new(seed: u32, capacity: [u32; 5]) -> Self {
         Self {
             world: World {
+                cycles: Default::default(),
                 budgets: Default::default(),
                 enterprises: Default::default(),
                 textiles: Default::default(),
@@ -754,6 +757,7 @@ impl City {
             || !candidate.valid_textiles()
             || !candidate.valid_enterprises()
             || !candidate.valid_budgets()
+            || !candidate.valid_cycles()
             || !candidate.valid_society()
             || !candidate.valid_ambitions()
             || !candidate.valid_services()

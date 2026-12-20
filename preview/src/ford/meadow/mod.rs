@@ -40,6 +40,7 @@ enum Button {
     Facility(services::Kind),
     Money(finance::Action),
     Textile(bool),
+    BridgeAid,
     Department(budgets::Action),
     SetGate,
     Tray(u8),
@@ -483,6 +484,13 @@ impl Meadow {
                     .map(str::to_owned)
                     .unwrap_or_else(|e| e)
             }
+            Button::BridgeAid => {
+                self.message = self
+                    .city
+                    .cycle_action()
+                    .map(str::to_owned)
+                    .unwrap_or_else(|e| e)
+            }
             Button::Textile(b) => self.message = self.city.textile_policy(b).into(),
             Button::SetGate => {
                 self.message = self
@@ -527,7 +535,7 @@ impl Meadow {
                     self.load_scores(&directory());
                 }
                 self.tray = if self.tray == i { 0 } else { i };
-                if !matches!(i, 6 | 9 | 10 | 12 | 13 | 14 | 16..=25) {
+                if !matches!(i, 6 | 9 | 10 | 12 | 13 | 14 | 16..=26) {
                     self.selected = None;
                 }
                 self.tool = Inspect;
