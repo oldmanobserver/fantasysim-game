@@ -547,7 +547,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     } else if g.studio.page != 0 {
         "Choose a template and click open land. Drag to copy roads or set banks."
     } else if g.history.page != 0 {
-        "Select a home for its lineage. Jumps hold street activity still."
+        "Living runs all systems. Ledger holds streets. Rewind before leaving H."
     } else if let Some(k) = g.estate {
         match k {
             CastleKind::Keep => "Click to place a Keep. Local guards patrol connected roads.",

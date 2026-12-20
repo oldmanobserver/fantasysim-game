@@ -273,3 +273,7 @@ P > Peoples > Politics shows the household and guild ballot, current chair and t
 ## P64 Living goals and achievements
 
 O > Living goals unlocks six parallel challenges as the town grows, diversifies, enters winter or faces crises, regional competition and tax unrest. Streaks reset after setbacks. Each achievement keeps its date and adds ten fame. Enabling unlimited funds disqualifies the treasury challenge only. Tested funded emergency recovery, replay and a full import-free winter through the first morning of spring.
+
+## P65 Living history and rewind
+
+H defaults to Living. Advance a day, month, year, decade or to a wedding. Each jump runs every street tick, including births, meals, succession, work and regional responses. Stop between ticks, compare cash and population or rewind the most recent jump before leaving H. Pin today for a durable save. Switch Mode to Ledger for fast long projections with street activity held. Living can take much longer in large cities. A funded year matched ordinary play exactly, including save restoration and rewind.

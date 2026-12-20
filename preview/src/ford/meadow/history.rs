@@ -1,4 +1,4 @@
-//! Free Build history. Project in short batches so the UI stays responsive.
+//! Free Build history. Living advances execute every street tick in cancellable slices.
 use super::super::ui::{Canvas, BG, GOLD, SOFT, WHITE};
 use super::*;
 use lineage::Lineage;
@@ -10,6 +10,9 @@ use Button::History;
 pub(super) struct Menu {
     pub(super) page: u8,
     remaining: u64,
+    ledger_only: bool,
+    restore_point: Option<Vec<u8>>,
+    start: Option<(u64, u32, i64)>,
     wedding: Option<u64>,
     offset: usize,
     earlier: u64,
@@ -23,6 +26,8 @@ pub(super) enum Action {
     Ancestors,
     Review(u64),
     Jump(u64),
+    Mode,
+    Rewind,
     Wedding,
     Cancel,
     Issue(Decision),
@@ -99,6 +104,7 @@ impl Meadow {
         self.history.wedding = None;
         match a {
             Toggle => {
+                self.paused = true;
                 self.history = Menu {
                     page: u8::from(self.history.page == 0),
                     ..Default::default()
@@ -137,6 +143,34 @@ impl Meadow {
             Review(n) => {
                 self.history.earlier = n;
             }
+            Mode => {
+                self.history.ledger_only = !self.history.ledger_only;
+                self.message = if self.history.ledger_only {
+                    "Fast ledger projection. Streets and residents held."
+                } else {
+                    "Living time. All households, supplies and events advance."
+                }
+                .into();
+            }
+            Rewind => {
+                self.paused = true;
+                if let Some(data) = &self.history.restore_point {
+                    match self.city.restore(data) {
+                        Ok(()) => {
+                            self.history.start = None;
+                            self.history.restore_point = None;
+                            self.history.earlier = 0;
+                            self.selected = None;
+                            self.clock = 0.;
+                            self.refresh();
+                            self.message = "Returned to the start of the jump.".into();
+                        }
+                        Err(e) => self.message = e,
+                    }
+                } else {
+                    self.message = "No jump in this history session.".into();
+                }
+            }
             Jump(n) => {
                 self.paused = true;
                 if !fits(&self.city, n) {
@@ -165,7 +199,7 @@ impl Meadow {
                     self.message = "First register a household by advancing a day.".into()
                 }
             }
-            Cancel => self.message = "Stopped at the last complete day.".into(),
+            Cancel => self.message = "Stopped at the current time.".into(),
             Issue(d) => {
                 self.history.earlier = 0;
                 self.message = if self.city.decide(d) {
@@ -212,6 +246,23 @@ impl Meadow {
                 };
             }
         }
+        if self.history.remaining > 0 {
+            match self.city.encode() {
+                Ok(data) => {
+                    self.history.restore_point = Some(data);
+                    self.history.start = Some((
+                        self.city.day(),
+                        self.city.total.people,
+                        self.city.world.finance.cash,
+                    ));
+                    self.clock = 0.;
+                }
+                Err(e) => {
+                    self.history.remaining = 0;
+                    self.message = e;
+                }
+            }
+        }
     }
     pub(super) fn history_tick(&mut self) {
         if self.history.page == 0 || self.history.remaining == 0 {
@@ -221,6 +272,40 @@ impl Meadow {
         self.paused = true;
         self.hud = true;
         let before = self.city.day();
+        if !h.ledger_only {
+            let started = std::time::Instant::now();
+            let mut hit = false;
+            loop {
+                let d = self.city.day();
+                self.city.step();
+                if self.city.day() != d {
+                    h.remaining -= 1;
+                    hit = h
+                        .wedding
+                        .is_some_and(|id| self.city.world.lineage.wed_on(id, self.city.day()));
+                    if hit || h.remaining == 0 {
+                        break;
+                    }
+                }
+                if started.elapsed().as_millis() >= 12 {
+                    break;
+                }
+            }
+            if hit || h.remaining == 0 {
+                let d = self.city.day();
+                self.message = if hit {
+                    format!("Wedding on day {d}")
+                } else if h.wedding.is_some() {
+                    "No wedding within a year.".into()
+                } else {
+                    format!("Living advance complete on day {d}.")
+                };
+                h.remaining = 0;
+                h.wedding = None;
+            }
+            self.refresh();
+            return;
+        }
         // Bound daily settlements per frame so large jumps remain cancellable.
         let homes = u64::from(self.city.total.households.max(1));
         let batch = (90_000 / homes).clamp(1, 730);
@@ -264,64 +349,100 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
         c.panel(area, BG);
         c.buttons.push((area, Button::Ignore))
     }
-    c.text(29., 98., 0, "PROJECT HISTORY", GOLD);
-    c.text(29., 121., 0, "Street time held", SOFT);
-    for (i, (label, a)) in [
+    c.button(
+        [27., 91., 184., 33.],
+        if h.ledger_only {
+            "Mode   Ledger"
+        } else {
+            "Mode   Living"
+        },
+        History(Mode),
+        false,
+    );
+    c.text(
+        29.,
+        130.,
+        0,
+        if h.ledger_only {
+            "Street time held"
+        } else {
+            "All systems live"
+        },
+        GOLD,
+    );
+    let controls = [
         ("One day", Jump(1)),
+        (
+            if h.ledger_only {
+                "Century"
+            } else {
+                "One month"
+            },
+            Jump(if h.ledger_only { 36000 } else { 30 }),
+        ),
+        (
+            if h.ledger_only {
+                "Millennium"
+            } else {
+                "One year"
+            },
+            Jump(if h.ledger_only { 360000 } else { 360 }),
+        ),
         ("Ten years", Jump(3600)),
-        ("Century", Jump(36000)),
-        ("Millennium", Jump(360000)),
         ("To wedding", Wedding),
         ("Stop", Cancel),
-    ]
-    .iter()
-    .enumerate()
-    {
-        c.button(
-            [27., 146. + i as f32 * 39., 184., 34.],
-            label,
-            History(*a),
-            *a == Cancel && h.remaining > 0,
-        )
-    }
-    c.text(
-        29.,
-        384.,
-        0,
-        &if h.remaining > 0 {
-            format!("{} days left", h.remaining)
-        } else {
-            format!("{} days projected", w.archive.projected)
-        },
-        WHITE,
-    );
-    c.text(29., 420., 0, "CHECKPOINTS", GOLD);
-    c.text(
-        29.,
-        443.,
-        0,
-        &w.archive.parent.map_or_else(
-            || "Original timeline".into(),
-            |(_, d)| format!("Forked at day {d}"),
-        ),
-        SOFT,
-    );
-    for (i, (title, a)) in [
+        ("Rewind jump", Rewind),
         ("Pin today", Pin),
         ("Fork pinned", Fork),
         ("Return to source", Return),
-    ]
-    .iter()
-    .enumerate()
-    {
+    ];
+    for (i, (title, a)) in controls.into_iter().enumerate() {
         c.button(
-            [27., 469. + i as f32 * 40., 184., 35.],
+            [27., 154. + i as f32 * 37., 184., 33.],
             title,
-            History(*a),
-            false,
+            History(a),
+            a == Cancel && h.remaining > 0,
         );
     }
-    c.text(29., 594., 0, "One slot per action", SOFT);
+    if let Some((start, pop, cash)) = h.start {
+        c.text(
+            29.,
+            530.,
+            0,
+            &format!("D{start}   {} left", h.remaining),
+            GOLD,
+        );
+        c.text(
+            29.,
+            555.,
+            0,
+            &format!(
+                "People {:+}",
+                i64::from(g.city.total.people) - i64::from(pop)
+            ),
+            WHITE,
+        );
+        c.text(
+            29.,
+            580.,
+            0,
+            &format!("Cash {:+}", w.finance.cash - cash),
+            WHITE,
+        );
+    } else {
+        c.text(29., 530., 0, &format!("Day {day}"), GOLD);
+        c.text(
+            29.,
+            555.,
+            0,
+            &w.archive.parent.map_or_else(
+                || "Original timeline".into(),
+                |(_, d)| format!("Forked at day {d}"),
+            ),
+            SOFT,
+        );
+        c.text(29., 580., 0, "Pin before exit", SOFT);
+    }
     let at = if h.earlier == 0 {
         day
     } else {
@@ -463,6 +584,34 @@ fn fits(city: &City, days: u64) -> bool {
 }
 
 #[test]
+fn living_history_keeps_households_and_the_full_street_clock() {
+    let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
+    let mut g = Meadow::new(&t);
+    let a = tile(44, 46).unwrap();
+    g.city.author(creator::Action::Village, a, a).unwrap();
+    while g.city.day() < 4 {
+        g.city.step();
+    }
+    let original = g.city.world.clone();
+    let mut reference = g.city.clone();
+    g.act(History(Toggle));
+    g.act(History(Jump(360)));
+    while g.history.remaining > 0 {
+        g.history_tick();
+    }
+    while reference.day() < 364 {
+        reference.step();
+    }
+    assert_eq!(g.city.day(), 364);
+    assert!(g.city.world == reference.world && !g.city.world.finance.unlimited);
+    assert!(g.city.world.economy.conserved() && g.city.valid_finance());
+    let data = g.city.encode().unwrap();
+    reference.restore(&data).unwrap();
+    assert!(reference.world == g.city.world);
+    g.act(History(Rewind));
+    assert!(g.city.world == original);
+}
+#[test]
 fn history_stops_and_cancels() {
     let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
     let mut g = Meadow::new(&t);
@@ -477,11 +626,20 @@ fn history_stops_and_cancels() {
         g.city.step();
     }
     g.act(History(Jump(1)));
-    g.history_tick();
+    while g.history.remaining > 0 {
+        g.history_tick();
+    }
     g.act(History(Wedding));
-    g.history_tick();
+    while g.history.remaining > 0 {
+        g.history_tick();
+    }
     assert_eq!(g.city.day(), 9);
     assert_eq!(g.history.remaining, 0);
+    assert_eq!(g.city.world.ticks, 480 + 7 * 720);
+    g.act(History(Rewind));
+    assert_eq!(g.city.day(), 2);
+    let saved = g.city.world.ticks;
+    g.act(History(Mode));
     g.act(History(Jump(36000)));
     g.history_tick();
     assert!(g.history.remaining > 0);
@@ -490,5 +648,5 @@ fn history_stops_and_cancels() {
     g.history_tick();
     assert_eq!(day, g.city.day());
     assert!(g.paused);
-    assert_eq!(g.city.world.ticks, 30);
+    assert_eq!(g.city.world.ticks, saved);
 }
