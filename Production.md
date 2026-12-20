@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P40 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P41 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Gameplay priority
 
@@ -200,3 +200,7 @@ Shoppers account for baskets already headed to a stall, prefer enough stock for 
 A Generations jump reuses the street layout, job list and supplier assignments while quotes stay fixed. The first projected day handles any remaining live changes. Stock, quotes, wages, interest, taxes, institutions and civilization still settle daily. No state is shared across jumps. The UI now shortens the 730-day batch above 123 households to keep Stop responsive. Archive and save limits are unchanged.
 
 Repeat with cargo run --release --locked -p observer-sim --example projection. Median of three local release runs per case, timing only City::project with regular funds. One home over 1,000 years took 641.4 ms before and 114.2 ms after. The 54-home neighborhood over 100 years went from 570.5 to 77.3 ms. With 288 homes over ten years it went from 480.3 to 61.5 ms. Saved CRCs matched in all three cases. Six successive 370-day jumps with policy changes matched one-day saves byte for byte. The four paid growth reports also matched P39. These are historical projection timings. Live simulation and rendering run separately.
+
+## P41 Feed neighborhoods across freight lifts
+
+Lifts move farm carts between levels. Each separate walking district needs a staffed market. Dispatch now ranks next-meal shortages ahead of reserves and accounts for pantries, shoppers and inbound loads. Households share first servings before collecting reserves. In nine seed 46 layouts the first twelve meals went from 102 missed portions in total to zero. All 36 combinations of farm level, largest neighborhood and seed (46, 7, 23, 91) passed with no imports, borrowing, arrears or unlimited funds. Run cargo test --locked -p observer-sim --test supply -- --nocapture.

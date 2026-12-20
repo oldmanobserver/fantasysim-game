@@ -151,3 +151,7 @@ Run `cargo run --release --locked -p observer-sim --example campaign` to reprodu
 ## P39 Get groceries home before the meal
 
 Shoppers account for baskets already headed to a stall, prefer enough stock for the family, include the return distance and can stop on their way home or retry at another stall. Arrivals at serving time count once. Stock still changes hands only on pickup and delivery. Seed 46 missed 24 portions in rapid expansion and 19 with staged housing before this change. The regular treasury village grew from seven to 58 homes with zero missed portions during days 8–30 in both openings on seeds 46, 7, 23 and 91. Repeat with cargo run --release -p observer-sim --example growth. Genuine shortfalls and disconnected roads still need supply or relief.
+
+## P41 Feed neighborhoods across freight lifts
+
+Lifts move farm carts between levels. Each separate walking district needs a staffed market. Dispatch now ranks next-meal shortages ahead of reserves and accounts for pantries, shoppers and inbound loads. Households share first servings before collecting reserves. In nine seed 46 layouts the first twelve meals went from 102 missed portions in total to zero. All 36 combinations of farm level, largest neighborhood and seed (46, 7, 23, 91) passed with no imports, borrowing, arrears or unlimited funds. Run cargo test --locked -p observer-sim --test supply -- --nocapture.

@@ -341,19 +341,39 @@ impl City {
                 depots.entry(key).or_default().push(id);
             }
         }
-        self.freight(&mut e, &sites, &active, &depots, advance);
+        // Lifts can serve several separate walking districts. Count each
+        // pantry and returning basket once, where it can actually be eaten.
+        let mut needs = BTreeMap::<Id, [u32; 2]>::new();
+        if advance {
+            for (&home, head) in &heads {
+                if let Some(net) = self.district(home) {
+                    let held = e.stock[&home] + e.residents[head].basket;
+                    let count = self.family(home).0;
+                    let row = needs.entry(net).or_default();
+                    row[0] += count.saturating_sub(held);
+                    row[1] += (2 * count).saturating_sub(held);
+                }
+            }
+        }
+        self.freight(&mut e, &sites, &active, &depots, advance, &needs);
         if meal {
             self.order_food(&mut e, &heads, &markets);
         }
+        // Leave a first serving for other families before buying reserves.
         // Count demand already walking to each market. This is a shopping
         // estimate, never a transfer: meals leave the ledger only on pickup.
         let mut expected = BTreeMap::<Id, u32>::new();
         let allowance = |home: Id, stock: &BTreeMap<Id, u32>| {
             let count = self.family(home).0;
-            if e.relief.ordered > 0 {
+            if e.relief.ordered > 0
+                || self
+                    .district(home)
+                    .and_then(|d| needs.get(&d))
+                    .is_some_and(|row| row[0] > 0)
+            {
                 count.saturating_sub(stock[&home])
             } else {
-                count * 2
+                (count * 2).saturating_sub(stock[&home])
             }
         };
         if advance {
@@ -446,7 +466,7 @@ impl City {
                         && e.stock[&home] < self.family(home).0 + u32::from(e.relief.ordered == 0)
                     {
                         let want = allowance(home, &e.stock);
-                        let shop = self.district(home).and_then(|d| {
+                        let shop = self.district(home).filter(|_| want > 0).and_then(|d| {
                             markets
                                 .get(&d)?
                                 .iter()
@@ -506,6 +526,7 @@ impl City {
         active: &BTreeSet<Id>,
         markets: &BTreeMap<Id, Vec<Id>>,
         advance: bool,
+        needs: &BTreeMap<Id, [u32; 2]>,
     ) {
         e.deliveries.retain(|farm, d| {
             if !sites.contains_key(farm) || !sites.contains_key(&d.market) {
@@ -546,6 +567,28 @@ impl City {
         if !advance {
             return;
         }
+        if !active
+            .iter()
+            .any(|id| sites[id] == Farms && !e.deliveries.contains_key(id) && e.stock[id] >= 12)
+        {
+            return;
+        }
+        // Rank the next meal first, then the reserve. A blocked cart is
+        // still in custody but cannot cover a shortage until reconnected.
+        let mut inbound = BTreeMap::<Id, u32>::new();
+        for d in e.deliveries.values().filter(|d| !d.blocked) {
+            *inbound.entry(d.market).or_default() += d.cargo;
+        }
+        let mut gaps = needs.clone();
+        for &shop in markets.values().flatten() {
+            if let Some(row) = gaps.get_mut(&self.district(shop).unwrap()) {
+                let available = e.stock.get(&shop).copied().unwrap_or(0)
+                    + inbound.get(&shop).copied().unwrap_or_default();
+                for n in row {
+                    *n = n.saturating_sub(available);
+                }
+            }
+        }
         for &farm in active {
             if sites[&farm] != Farms || e.deliveries.contains_key(&farm) || e.stock[&farm] < 12 {
                 continue;
@@ -557,18 +600,26 @@ impl City {
                 continue;
             };
             let level = |m: &Id| {
-                e.stock.get(m).copied().unwrap_or(0)
-                    + e.deliveries
-                        .values()
-                        .filter(|d| d.market == *m)
-                        .map(|d| d.cargo)
-                        .sum::<u32>()
+                e.stock.get(m).copied().unwrap_or_default()
+                    + inbound.get(m).copied().unwrap_or_default()
             };
-            let market = *list.iter().min_by_key(|m| level(m)).unwrap();
-            if level(&market) >= 72 {
+            let Some(&market) = list.iter().filter(|m| level(m) < 72).min_by_key(|m| {
+                let gap = gaps
+                    .get(&self.district(**m).unwrap())
+                    .copied()
+                    .unwrap_or_default();
+                (std::cmp::Reverse(gap), level(m))
+            }) else {
                 continue;
-            }
+            };
             let at = self.door(farm).unwrap();
+            let cargo = e.stock[&farm].min(36);
+            *inbound.entry(market).or_default() += cargo;
+            if let Some(row) = gaps.get_mut(&self.district(market).unwrap()) {
+                for n in row {
+                    *n = n.saturating_sub(cargo);
+                }
+            }
             e.deliveries.insert(
                 farm,
                 Delivery {
@@ -576,7 +627,7 @@ impl City {
                     market,
                     at,
                     next: at,
-                    cargo: e.stock[&farm].min(36),
+                    cargo,
                     picked: false,
                     blocked: false,
                 },
