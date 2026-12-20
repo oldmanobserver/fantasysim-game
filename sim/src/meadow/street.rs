@@ -185,6 +185,7 @@ impl City {
     fn verge_free(&self, id: Id) -> bool {
         let t = &self.world.strata;
         self.ready(id)
+            && self.service_at(id).is_none()
             && !self.castle_reserved(id)
             && !self.world.lots.contains_key(&id)
             && !(1..4).any(|i| {

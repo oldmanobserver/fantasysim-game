@@ -35,6 +35,7 @@ impl City {
         w.realms.day(day, w.seed.into(), w.economy.residents.len());
         w.evidence.day(day, &w.lineage, &w.realms);
         self.finance_day();
+        self.services_day();
         self.creator_day();
     }
     pub fn project(&mut self, days: u64, wedding: Option<u64>) -> bool {

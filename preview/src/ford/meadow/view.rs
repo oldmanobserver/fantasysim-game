@@ -258,6 +258,7 @@ pub use landscape::{groves, land};
 mod architecture;
 #[path = "grounds.rs"]
 mod grounds;
+mod institutions;
 use architecture::build;
 pub fn occluders(g: &Meadow) -> Vec<Id> {
     let cam = g.camera;
@@ -334,12 +335,22 @@ pub fn buildings(g: &Meadow) -> Mesh {
             }
         }
     }
+    institutions::draw(g, &mut m);
     keep_view::draw(g, &mut m);
     street_view::draw(g, &mut m);
     m
 }
 pub fn brush(g: &Meadow) -> Mesh {
     let mut m = Mesh::default();
+    if let Some(k) = g.facility {
+        if let Some(id) = g.hover {
+            let ok = g.city.service_preview(id, k).is_ok();
+            for cell in k.cells(id).unwrap_or_else(|| vec![id]) {
+                outline(&mut m, cell, if ok { [0.25, 0.95, 0.55] } else { BRICK });
+            }
+        }
+        return m;
+    }
     keep_view::preview(g, &mut m);
     if g.estate.is_some() {
         return m;
@@ -358,7 +369,12 @@ pub fn brush(g: &Meadow) -> Mesh {
                 color(Inspect),
             );
         }
-        for i in g.city.property(id) {
+        let cells = g
+            .city
+            .service_at(id)
+            .and_then(|root| g.city.world.services.sites[&root].kind.cells(root))
+            .unwrap_or_else(|| g.city.property(id));
+        for i in cells {
             outline(&mut m, i, color(Inspect))
         }
     }

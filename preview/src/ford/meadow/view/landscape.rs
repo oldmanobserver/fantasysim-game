@@ -219,7 +219,10 @@ pub fn groves(g: &Meadow) -> Mesh {
         return m;
     }
     for id in 0..PLANE {
-        if g.city.castle_reserved(id) || g.city.world.strata.trees.contains(&id) {
+        if g.city.service_at(id).is_some()
+            || g.city.castle_reserved(id)
+            || g.city.world.strata.trees.contains(&id)
+        {
             continue;
         }
         let i = id as u32 + g.city.world.seed % 100_000;

@@ -301,7 +301,17 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                 ),
                 GOLD,
             );
-            if let Some(root) = city.estate_at(id) {
+            if city.service_at(id).is_some() {
+                for (i, s) in city.service_lines(id).iter().take(10).enumerate() {
+                    c.text(
+                        x,
+                        y + 40. + i as f32 * 24.,
+                        0,
+                        s,
+                        if i == 0 { GOLD } else { WHITE },
+                    )
+                }
+            } else if let Some(root) = city.estate_at(id) {
                 for (i, line) in city.estate_info(root).iter().take(10).enumerate() {
                     c.text(
                         x,
@@ -520,6 +530,8 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     }
     let hint = if !g.message.is_empty() {
         g.message.as_str()
+    } else if ribbon::standard(g) && g.tray == 7 {
+        "Choose one site. Local staff run it automatically once the access road is open."
     } else if ribbon::standard(g) && g.tray == 6 {
         "Accounts settle at midnight. Click a home or business for its ledger."
     } else if g.studio.page == 2 {
@@ -632,7 +644,7 @@ fn all_layer_tools_have_clickable_centers() {
     for layer in 0..4 {
         g.layer = layer;
         let mut actions = Vec::new();
-        for tray in 0..=6 {
+        for tray in 0..=7 {
             g.tray = tray;
             draw(&mut g);
             for &(_, b) in &g.buttons {

@@ -875,6 +875,7 @@ impl Gpu {
             "breach_plan",
             "vale_overlook",
             "vale_finance",
+            "vale_services",
             "vale_lane",
             "vale_plan",
             "vale_dusk",

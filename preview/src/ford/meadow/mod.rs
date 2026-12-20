@@ -26,6 +26,7 @@ use std::{fs, path::PathBuf};
 use Use::*;
 #[derive(Clone, Copy, PartialEq)]
 enum Button {
+    Facility(services::Kind),
     Money(finance::Action),
     Tray(u8),
     Access(access::Action),
@@ -53,6 +54,7 @@ enum Button {
 }
 pub struct Meadow {
     tray: u8,
+    facility: Option<services::Kind>,
     pub camera: Camera,
     district: Option<Box<district::Lab>>,
     in_district: bool,
@@ -120,6 +122,7 @@ impl Meadow {
             district: None,
             in_district: false,
             tray: 1,
+            facility: None,
             city: City::from_terrain(t),
             lantern: Default::default(),
             access: Default::default(),
@@ -226,6 +229,17 @@ impl Meadow {
     fn act(&mut self, b: Button) {
         self.stroke = None;
         self.naming = None;
+        if !matches!(
+            b,
+            Button::Ignore
+                | Button::Play
+                | Button::Speed
+                | Button::Turn(_)
+                | Button::Save
+                | Button::Access(_)
+        ) {
+            self.facility = None
+        }
         if let Button::Access(a) = b {
             self.access_action(a);
             return;
@@ -318,6 +332,21 @@ impl Meadow {
             self.follow = None;
         }
         match b {
+            Button::Facility(k) => {
+                self.estate = None;
+                self.build = None;
+                self.tool = Inspect;
+                self.selected = None;
+                self.facility = Some(k);
+                self.message = format!(
+                    "{}   {}x{}   {} crowns    {}",
+                    k.label(),
+                    k.size(),
+                    k.size(),
+                    k.cost(),
+                    k.benefit()
+                );
+            }
             Button::Money(a) => {
                 self.message = self
                     .city
@@ -464,6 +493,20 @@ impl Meadow {
     }
     fn commit(&mut self, a: Id, b: Id) {
         if self.access.help || self.access.immersive {
+            return;
+        }
+        if let Some(kind) = self.facility {
+            self.hud = true;
+            match self.city.place_service(a, kind) {
+                Ok(()) => {
+                    self.facility = None;
+                    self.tray = 0;
+                    self.selected = Some(a);
+                    self.refresh();
+                    self.message = "Site reserved. Connect a road to begin work.".into();
+                }
+                Err(e) => self.message = e,
+            }
             return;
         }
         if self.studio.page != 0 {
@@ -833,6 +876,7 @@ impl Meadow {
         self.studio = Default::default();
         self.access = Default::default();
         self.tray = 0;
+        self.facility = None;
         if name.starts_with("vale_") {
             self.capture_vale(name);
             return;

@@ -1,0 +1,606 @@
+//! Civic services. Staff are assigned after private jobs, expedition duty and
+//! castle posts. One district's unused service capacity cannot cross a break.
+use super::*;
+use std::collections::BTreeSet;
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Kind {
+    TownHall,
+    Bank,
+    Granary,
+    Hospital,
+    University,
+    Guild,
+    Temple,
+    Library,
+    Academy,
+    Forge,
+    Grove,
+    Watch,
+    Fire,
+}
+use Kind::*;
+pub const ALL: [Kind; 13] = [
+    TownHall, Bank, Granary, Hospital, University, Guild, Temple, Library, Academy, Forge, Grove,
+    Watch, Fire,
+];
+impl Kind {
+    pub fn label(self) -> &'static str {
+        match self {
+            TownHall => "Town Hall",
+            Bank => "Bank",
+            Granary => "Granary",
+            Hospital => "Hospital",
+            University => "University",
+            Guild => "Guild hall",
+            Temple => "Temple",
+            Library => "Library",
+            Academy => "Arcane academy",
+            Forge => "Dwarven forge",
+            Grove => "Elven grove",
+            Watch => "Watch house",
+            Fire => "Fire station",
+        }
+    }
+    pub fn benefit(self) -> &'static str {
+        match self {
+            TownHall => "Civic trust and mandate",
+            Bank => "Credit and commerce",
+            Granary => "Moves surplus to hungry homes",
+            Hospital => "Care for local residents",
+            University => "Research and education",
+            Guild => "Skilled work and prosperity",
+            Temple => "Culture and relief",
+            Library => "Learning and culture",
+            Academy => "Arcane research and warding",
+            Forge => "Dwarf crafts and industry",
+            Grove => "Elven healing and culture",
+            Watch => "Street safety",
+            Fire => "Fire prevention and safety",
+        }
+    }
+    pub fn size(self) -> Id {
+        match self {
+            TownHall | Hospital | University | Academy | Forge | Grove => 3,
+            _ => 2,
+        }
+    }
+    pub fn required(self) -> u8 {
+        match self {
+            University | Hospital | Academy => 4,
+            TownHall | Forge | Grove | Guild => 3,
+            _ => 2,
+        }
+    }
+    pub fn cost(self) -> u32 {
+        match self {
+            TownHall => 600,
+            Bank => 750,
+            Granary => 220,
+            Hospital => 960,
+            University => 1100,
+            Guild => 470,
+            Temple => 400,
+            Library => 390,
+            Academy => 1200,
+            Forge => 660,
+            Grove => 580,
+            Watch => 270,
+            Fire => 350,
+        }
+    }
+    pub fn upkeep(self) -> u32 {
+        u32::from(self.required()) + self.size() as u32 - 1
+    }
+    pub fn capacity(self) -> u32 {
+        match self {
+            University | Library | Temple | Fire | Watch => 75,
+            Hospital | Forge | Grove => 60,
+            Granary => 24,
+            _ => 90,
+        }
+    }
+    pub fn cells(self, id: Id) -> Option<Vec<Id>> {
+        let d = self.size() - 1;
+        (id < SIZE && id % SIDE + d < SIDE && id % PLANE / SIDE + d < SIDE)
+            .then(|| area(id, id + d * (SIDE + 1), Inspect))
+    }
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Site {
+    pub kind: Kind,
+    pub progress: u8,
+    pub staff: u8,
+    pub served: u32,
+    pub demand: u32,
+    pub total: u64,
+    pub road: Option<Id>,
+    pub(super) workers: Vec<u64>,
+}
+#[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Services {
+    pub sites: BTreeMap<Id, Site>,
+    pub research: u64,
+    pub health: u32,
+    pub safety: u32,
+    pub prosperity: u32,
+    pub culture: u32,
+    pub relief: u64,
+}
+fn street(city: &City, id: Id, kind: Kind) -> Option<Id> {
+    kind.cells(id)?
+        .into_iter()
+        .flat_map(adjacent)
+        .find(|&i| city.network[i as usize] != SIZE)
+}
+impl City {
+    pub fn service_at(&self, i: Id) -> Option<Id> {
+        let sites = &self.world.services.sites;
+        if i >= SIZE || sites.is_empty() {
+            return None;
+        }
+        sites
+            .range(i.saturating_sub(2 * (SIDE + 1))..=i)
+            .find_map(|(&root, s)| {
+                let d = s.kind.size();
+                (floor(i) == floor(root)
+                    && i % SIDE >= root % SIDE
+                    && i % SIDE < root % SIDE + d
+                    && i / SIDE < root / SIDE + d)
+                    .then_some(root)
+            })
+    }
+    pub fn service_preview(&self, id: Id, kind: Kind) -> Result<Vec<Id>, String> {
+        let cells = kind
+            .cells(id)
+            .ok_or("Fit the entire property on this level.")?;
+        if cells.iter().any(|&i| {
+            !self.can_zone(i, Homes)
+                || (i < PLANE && self.world.strata.terrain.contains(&(i + 3 * PLANE)))
+                || self.service_at(i).is_some()
+                || self.root(i) != i
+                || self.world.plots.contains_key(&i)
+                || self
+                    .world
+                    .lots
+                    .get(&i)
+                    .is_some_and(|l| l.kind.road() || l.kind.special() || l.progress > 0)
+        }) {
+            return Err("Choose open ground or unclaimed zones, clear of roads.".into());
+        }
+        if self.world.finance.available() < i64::from(kind.cost()) {
+            return Err("Not enough available crowns.".into());
+        }
+        Ok(cells)
+    }
+    pub fn place_service(&mut self, id: Id, kind: Kind) -> Result<(), String> {
+        let cells = self.service_preview(id, kind)?;
+        let road = street(self, id, kind);
+        self.checkpoint();
+        if !self.finance_charge(i64::from(kind.cost())) {
+            return Err("Payment declined".into());
+        }
+        for i in cells {
+            self.world.lots.remove(&i);
+        }
+        self.world.services.sites.insert(
+            id,
+            Site {
+                kind,
+                progress: 0,
+                staff: 0,
+                served: 0,
+                demand: 0,
+                total: 0,
+                road,
+                workers: vec![],
+            },
+        );
+        self.rebuild();
+        Ok(())
+    }
+    pub fn service_road(&self, root: Id) -> Option<Id> {
+        let s = self.world.services.sites.get(&root)?;
+        s.road.map_or_else(
+            || street(self, root, s.kind),
+            |i| (self.network[i as usize] != SIZE).then_some(i),
+        )
+    }
+    pub fn service_step(&mut self) -> bool {
+        if self.world.services.sites.is_empty() {
+            return false;
+        }
+        let mut changed = false;
+        let mut sites = std::mem::take(&mut self.world.services.sites);
+        for (&root, s) in &mut sites {
+            if s.road.is_none() {
+                s.road = street(self, root, s.kind);
+            }
+            if s.progress < 6 && s.road.is_some_and(|i| self.network[i as usize] != SIZE) {
+                changed = true;
+                s.progress += 1
+            }
+        }
+        self.world.services.sites = sites;
+        changed
+    }
+    pub fn institution_job(&self, id: u64) -> Option<Kind> {
+        self.world
+            .services
+            .sites
+            .values()
+            .find(|s| s.workers.contains(&id))
+            .map(|s| s.kind)
+    }
+    pub fn staffed_count(&self, k: Kind) -> usize {
+        self.world
+            .services
+            .sites
+            .values()
+            .filter(|s| s.kind == k && s.staff > 0)
+            .count()
+    }
+    pub fn institution_costs(&self) -> (i64, bool) {
+        let bills = self
+            .world
+            .services
+            .sites
+            .values()
+            .filter(|s| s.progress == 6)
+            .map(|s| i64::from(s.kind.upkeep()))
+            .sum::<i64>();
+        (
+            (bills * i64::from(self.finance_budget()) + 99) / 100,
+            self.staffed_count(Bank) > 0,
+        )
+    }
+    pub fn service_staff(&mut self) {
+        if self.world.services.sites.is_empty() {
+            return;
+        }
+        let mut pool = BTreeMap::<Id, Vec<u64>>::new();
+        let guards = self.estate_workers();
+        for (&id, p) in &self.world.economy.residents {
+            if p.job.is_none() && !self.on_duty(id) && !guards.contains(&id) {
+                if let Some(net) = self.district(p.home) {
+                    pool.entry(net).or_default().push(id)
+                }
+            }
+        }
+        let funding = self.finance_budget();
+        let mut remaining = BTreeMap::new();
+        for s in self.world.services.sites.values_mut() {
+            s.workers.clear();
+            s.staff = 0;
+            s.served = 0;
+            s.demand = 0;
+            let Some(net) = s
+                .road
+                .map(|id| self.network[id as usize])
+                .filter(|&d| d != SIZE)
+            else {
+                continue;
+            };
+            let Some(d) = self.districts.get(&net) else {
+                continue;
+            };
+            let demand = remaining
+                .entry((net, s.kind))
+                .or_insert_with(|| match s.kind {
+                    Forge => d.dwarves,
+                    Grove => d.elves,
+                    _ => d.people,
+                });
+            s.demand = *demand;
+            if s.progress != 6 || s.demand == 0 {
+                continue;
+            }
+            let workers = pool.entry(net).or_default();
+            let required = s.kind.required();
+            s.staff = workers.len().min(usize::from(required)) as u8;
+            s.workers
+                .extend(workers.drain(workers.len() - usize::from(s.staff)..));
+            s.served = s.demand.min(
+                s.kind.capacity() * u32::from(s.staff) * funding / (100 * u32::from(required)),
+            );
+            *demand -= s.served;
+        }
+    }
+    pub fn service_lines(&self, id: Id) -> Vec<String> {
+        let Some(root) = self.service_at(id) else {
+            return vec![];
+        };
+        let s = &self.world.services.sites[&root];
+        let mut lines = vec![
+            s.kind.label().into(),
+            s.kind.benefit().into(),
+            format!(
+                "Build {}/6   Staff {}/{}",
+                s.progress,
+                s.staff,
+                s.kind.required()
+            ),
+            format!("Serve {} of {}   Total {}", s.served, s.demand, s.total),
+            format!("Base upkeep {} crowns/day", s.kind.upkeep()),
+        ];
+        lines.push(if let Some(i) = self.service_road(root) {
+            format!("Road {} / {}", i % SIDE, i % PLANE / SIDE)
+        } else if let Some(i) = s.road {
+            format!("Restore road {} / {}", i % SIDE, i % PLANE / SIDE)
+        } else {
+            "Add a road beside the site".into()
+        });
+        if s.progress == 6 && self.service_road(root).is_some() {
+            if s.demand == 0 {
+                lines.push("No unmet local demand".into())
+            } else if s.staff == 0 {
+                lines.push("Needs local workers".into())
+            }
+        }
+        lines
+    }
+
+    // Transfer meals from local market reserves only. Every ration keeps its
+    // original production record, including on demolition and recovery.
+    fn granary_day(&mut self, mut reserves: BTreeMap<Id, u32>) {
+        if reserves.is_empty() {
+            return;
+        }
+        let mut stores = BTreeMap::<Id, Vec<Id>>::new();
+        let mut needy = vec![];
+        for &id in self.world.economy.stock.keys() {
+            let Some(net) = self.district(id) else {
+                continue;
+            };
+            if !reserves.contains_key(&net) {
+                continue;
+            }
+            match self.world.lots[&id].kind {
+                Homes if self.hungry(id) => needy.push((id, net, self.family(id).0)),
+                Commerce if self.world.economy.stock[&id] > 0 => {
+                    stores.entry(net).or_default().push(id)
+                }
+                _ => {}
+            }
+        }
+        let stock = &mut self.world.economy.stock;
+        for (id, net, need) in needy {
+            let Some(from) = stores.get_mut(&net) else {
+                continue;
+            };
+            let left = reserves.get_mut(&net).unwrap();
+            while *left > 0 && stock[&id] < need {
+                let Some(&shop) = from.last() else { break };
+                let take = (*left).min(need - stock[&id]).min(stock[&shop]);
+                *left -= take;
+                *stock.get_mut(&shop).unwrap() -= take;
+                *stock.get_mut(&id).unwrap() += take;
+                if stock[&shop] == 0 {
+                    from.pop();
+                }
+                self.world.services.relief =
+                    self.world.services.relief.saturating_add(u64::from(take));
+            }
+        }
+    }
+    pub fn services_day(&mut self) {
+        let mut food = BTreeMap::new();
+        let mut pts = [0u64; 4];
+        let mut learning = 0u64;
+        let mut mandate = false;
+        for s in self
+            .world
+            .services
+            .sites
+            .values_mut()
+            .filter(|s| s.served != 0)
+        {
+            let n = u64::from(s.served);
+            s.total = s.total.saturating_add(n);
+            match s.kind {
+                TownHall => {
+                    mandate = true;
+                    pts[3] += n
+                }
+                Bank => pts[3] += n,
+                Granary => {
+                    if let Some(road) = s.road {
+                        *food.entry(self.network[road as usize]).or_default() += s.served
+                    }
+                }
+                Hospital => pts[0] += 2 * n,
+                University => {
+                    learning += n.div_ceil(20);
+                    pts[2] += n
+                }
+                Guild => pts[3] += 2 * n,
+                Temple => {
+                    pts[2] += 2 * n;
+                    pts[0] += n
+                }
+                Library => {
+                    learning += n.div_ceil(40);
+                    pts[2] += n
+                }
+                Academy => {
+                    learning += n.div_ceil(25);
+                    pts[1] += n
+                }
+                Forge => {
+                    learning += n.div_ceil(45);
+                    pts[3] += 2 * n
+                }
+                Grove => {
+                    pts[0] += 2 * n;
+                    pts[2] += n
+                }
+                Fire | Watch => pts[1] += 2 * n,
+            }
+        }
+        self.granary_day(food);
+        if mandate && self.world.lineage.leader().is_some() && self.day().is_multiple_of(30) {
+            self.world.lineage.mandate = (self.world.lineage.mandate + 1).min(100);
+        }
+        let city = &mut self.world.services;
+        city.research = city.research.saturating_add(learning);
+        let population = u64::from(self.total.people.max(1));
+        let rating = |n: u64| (n * 25 / population).min(100) as u32;
+        [city.health, city.safety, city.culture, city.prosperity] = pts.map(rating);
+    }
+    pub fn valid_services(&self) -> bool {
+        let mut occupied = BTreeSet::new();
+        let mut employed = BTreeSet::new();
+        let services = &self.world.services;
+        [
+            services.health,
+            services.safety,
+            services.culture,
+            services.prosperity,
+        ]
+        .iter()
+        .all(|&r| r <= 100)
+            && services.sites.iter().all(|(&id, s)| {
+                let Some(cells) = s.kind.cells(id) else {
+                    return false;
+                };
+                s.progress <= 6
+                    && (s.progress == 0 || s.road.is_some())
+                    && s.staff <= s.kind.required()
+                    && s.workers.len() == usize::from(s.staff)
+                    && (s.staff == 0 || s.progress == 6)
+                    && s.served <= s.demand
+                    && (s.served == 0 || s.staff != 0)
+                    && s.workers.iter().all(|w| {
+                        employed.insert(*w) && self.world.economy.residents.contains_key(w)
+                    })
+                    && s.road.is_none_or(|road| {
+                        !cells.contains(&road)
+                            && cells.iter().any(|&i| adjacent(i).any(|a| a == road))
+                    })
+                    && cells.iter().all(|&i| {
+                        self.ready(i)
+                            && (i >= PLANE || !self.world.strata.terrain.contains(&(i + 3 * PLANE)))
+                            && (floor(i) != 3
+                                || self
+                                    .world
+                                    .lots
+                                    .get(&self.root(i % PLANE))
+                                    .is_some_and(|l| l.built() && !l.kind.road()))
+                            && !self.castle_reserved(i)
+                            && !self.street_reserved(i)
+                            && !self.world.lots.contains_key(&i)
+                            && occupied.insert(i)
+                    })
+            })
+    }
+}
+pub fn services_check() -> Result<serde_json::Value, String> {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let root = tile(12, 46).unwrap();
+    let start = c.world.finance.available();
+    c.edit(root, root + SIDE + 1, Homes);
+    c.place_service(root, Library)?;
+    if c.place_service(root + 1, Bank).is_ok()
+        || !c.undo(false)
+        || !c.world.lots.contains_key(&root)
+        || !c.undo(true)
+    {
+        return Err("Site overlap or undo".into());
+    }
+    for (i, k) in ALL
+        .iter()
+        .copied()
+        .enumerate()
+        .filter(|(_, k)| *k != Library)
+    {
+        c.place_service(root + 4 * (i as Id + 1) - (k.size() - 2) * SIDE, k)?;
+    }
+    c.step();
+    if c.world.services.sites.values().any(|s| s.progress != 0) {
+        return Err("Construction without access".into());
+    }
+    let spent = start - c.world.finance.available();
+    let road = root + 2 * SIDE;
+    c.edit(road, road + 62, Road);
+    c.edit(road + SIDE, road + 62 + SIDE, Homes);
+    for _ in 0..40 {
+        c.step();
+    }
+    c.project(1, None);
+    if c.staffed_count(Library) == 0 || c.world.services.research == 0 || !c.valid_services() {
+        return Err("No civic research".into());
+    }
+    let entrance = c.service_road(root).ok_or("Missing road")?;
+    c.edit(entrance, entrance, Erase);
+    if c.staffed_count(Library) != 0 || c.service_road(root).is_some() {
+        return Err("Changed gate".into());
+    }
+    c.edit(entrance, entrance, Road);
+    if c.staffed_count(Library) == 0 {
+        return Err("No recovery".into());
+    }
+    let data = c.encode()?;
+    c.restore(&data)?;
+    if data != c.encode()? {
+        return Err("Civic replay".into());
+    }
+    Ok(
+        serde_json::json!({"sites":c.world.services.sites.len(),"spent":spent,"research":c.world.services.research,"recovered":true,"daily":c.institution_costs().0}),
+    )
+}
+#[test]
+fn civic_district() {
+    services_check().unwrap();
+}
+#[test]
+fn reserve_meals_have_a_source() {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let root = tile(36, 46).unwrap();
+    let street = root + 2 * SIDE;
+    c.place_service(root, Granary).unwrap();
+    c.edit(street, street + 22, Road);
+    c.edit(street + SIDE, street + SIDE + 22, Homes);
+    c.edit(root + 4, root + SIDE + 12, Commerce);
+    for _ in 0..100 {
+        c.step();
+    }
+    let (&store, _) = c
+        .world
+        .plots
+        .iter()
+        .find(|(i, _)| c.world.lots[i].kind == Commerce && c.world.lots[i].built())
+        .unwrap();
+    let e = &mut c.world.economy;
+    e.stock.insert(store, 9);
+    e.produced += 9;
+    assert!(e.conserved());
+    c.services_day();
+    assert!(c.world.services.relief > 0 && c.world.services.relief <= 9);
+    assert!(c.world.economy.conserved());
+}
+#[test]
+fn layered_facility_reserves_exactly_one_footprint() {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let at = PLANE + tile(44, 46).unwrap();
+    assert!(c.place_service(at, Forge).is_err());
+    c.build_layer(at, at + 3 * SIDE + 3, Build::Dig).unwrap();
+    c.place_service(at, Forge).unwrap();
+    assert_eq!(c.service_at(at + 2 * SIDE + 2), Some(at));
+    assert_eq!(c.service_at(at - PLANE), None);
+    assert_eq!(c.edit(at, at + 2 * SIDE + 2, Homes), 0);
+    assert_eq!(c.edit(at + 3, at + 3, Road), 1);
+    assert_eq!(c.edit(at + SIDE + 1, at + SIDE + 1, Erase), 1);
+    assert!(c.world.services.sites.is_empty());
+    assert!(c.undo(false));
+    assert!(c.valid_services());
+}
+#[test]
+fn upper_floor_protects_surface_from_reservation() {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let at = tile(44, 46).unwrap();
+    c.world.strata.terrain.insert(at + 3 * PLANE + SIDE + 1);
+    let before = c.world.clone();
+    assert!(c.place_service(at, Bank).is_err());
+    assert_eq!(c.world, before);
+}

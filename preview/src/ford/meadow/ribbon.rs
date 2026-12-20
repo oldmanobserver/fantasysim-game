@@ -186,6 +186,42 @@ pub(super) fn top(c: &mut Canvas<Button>, g: &Meadow) {
 }
 pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
     let city = &g.city;
+    if g.tray == 7 {
+        frame(c, [14., 63., 238., 548.]);
+        c.text(26., 76., 2, "Public services", GOLD);
+        for (i, k) in services::ALL.into_iter().enumerate() {
+            c.button(
+                [23., 107. + i as f32 * 38., 220., 34.],
+                &format!("{}   {}", k.label(), k.cost()),
+                Facility(k),
+                g.facility == Some(k),
+            )
+        }
+        let s = &city.world.services;
+        if let Some(k) = g.facility {
+            ledger(
+                c,
+                k.label(),
+                &[
+                    k.benefit().into(),
+                    format!("{} x {}    {} crowns", k.size(), k.size(), k.cost()),
+                    format!("{} staff    {} upkeep per day", k.required(), k.upkeep()),
+                    "Build beside a road.".into(),
+                ],
+            );
+        } else {
+            let mut lines = vec![
+                format!("Health {}    Safety {}", s.health, s.safety),
+                format!("Culture {}   Prosperity {}", s.culture, s.prosperity),
+                format!("Research {}", s.research),
+            ];
+            lines.extend(
+                services::ALL
+                    .map(|k| format!("{}    {} staffed", k.label(), city.staffed_count(k))),
+            );
+            ledger(c, "Public services", &lines)
+        }
+    }
     if g.tray == 6 {
         use finance::Action::*;
         let f = &city.world.finance;
@@ -243,6 +279,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             choices.extend([
                 ("7  Clinic    300", Tool(Clinic)),
                 ("8  School   450", Tool(School)),
+                ("More services", Tray(7)),
             ]);
             if g.layer == 0 {
                 choices.extend([
@@ -421,6 +458,32 @@ impl Meadow {
         for _ in 0..ticks {
             self.city.step();
         }
+        if name == "vale_services" {
+            self.tray = 7;
+            self.city.edit(pos(43, 55), pos(62, 55), Stone);
+            self.city.edit(pos(55, 49), pos(55, 55), Stone);
+            self.city.edit(pos(44, 56), pos(62, 57), Homes);
+            for (i, k) in [
+                services::Kind::TownHall,
+                services::Kind::Bank,
+                services::Kind::Hospital,
+                services::Kind::Academy,
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                self.city
+                    .place_service(pos(43 + i as i32 * 3, 55 - i32::from(k.size())), k)
+                    .unwrap()
+            }
+            for _ in 0..60 {
+                self.city.step();
+            }
+            self.city.project(3, None);
+            self.camera.target = point(pos(49, 54));
+            self.camera.radius = 23.;
+            self.camera.pitch = 0.73;
+        }
         if name == "vale_finance" {
             self.city.project(3, None);
             self.tray = 6;
@@ -446,4 +509,31 @@ impl Meadow {
             self.hover = tile(48, 53)
         }
     }
+}
+
+#[test]
+fn site_controls_preserve_unclaimed_neighbors() {
+    let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
+    let mut g = Meadow::new(&t);
+    g.capture("vale_services");
+    assert_eq!(g.city.world.services.sites.len(), 4);
+    panel::draw(&mut g);
+    assert_eq!(
+        g.buttons
+            .iter()
+            .filter(|(_, b)| matches!(b, Facility(_)))
+            .count(),
+        services::ALL.len()
+    );
+    let a = tile(63, 60).unwrap();
+    g.city.edit(a, a + 4, Homes);
+    g.act(Facility(services::Kind::Library));
+    g.commit(a, a);
+    assert_eq!(g.city.service_at(a), Some(a));
+    assert!(g.city.world.lots.contains_key(&(a + 4)));
+    g.act(Tool(Erase));
+    g.commit(a + 1, a + 1);
+    assert!(g.city.service_at(a).is_none());
+    g.act(Undo);
+    assert_eq!(g.city.service_at(a), Some(a));
 }

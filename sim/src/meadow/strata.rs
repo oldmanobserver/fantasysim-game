@@ -101,6 +101,7 @@ impl City {
             return true;
         }
         if !self.ready(id)
+            || self.service_at(id).is_some()
             || self.street_reserved(id)
             || self.castle_reserved(id) && !(k.road() && self.has_road(id))
         {
@@ -128,10 +129,10 @@ impl City {
             && !self.street_protected(id)
             && !self.trade_protected(self.root(id))
             && (floor(id) != 0
-                || self
-                    .property(id)
-                    .iter()
-                    .all(|i| !self.world.lots.contains_key(&(i + 3 * PLANE))))
+                || self.property(id).iter().all(|i| {
+                    !self.world.lots.contains_key(&(i + 3 * PLANE))
+                        && self.service_at(i + 3 * PLANE).is_none()
+                }))
     }
     fn has_road(&self, id: Id) -> bool {
         self.world.lots.get(&id).is_some_and(|l| l.kind.road())
@@ -168,6 +169,11 @@ impl City {
         }
         let s = &self.world.strata;
         let under = a % PLANE;
+        if self.service_at(a).is_some()
+            || matches!(tool, Stairs | Lift | Tree) && self.service_at(under).is_some()
+        {
+            return Err("Erase the civic property first".into());
+        }
         if matches!(tool, Stairs | Lift | Tree)
             && (self.castle_reserved(under) || self.castle_reserved(a))
         {

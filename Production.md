@@ -9,3 +9,7 @@ Use the bottom tool belt in Free Build. City opens L streets, C defense, H histo
 ## P2 Treasury and city management
 
 Open Treasury with F or click the balance. Start with 20,000 crowns or select unlimited funds. Road drags quote the changed cells. Public site costs, taxes, funding, borrowing, bonds, wages, private property accounts, hardship and relief run in Free Build. Click a home or firm with Treasury open to inspect its accounts after midnight. Daily postings include customs. Projections batch up to 30 days after day 120. See finance-check.json and vale_finance.png. Fresh LANDA sessions use Meadow-v10. Pricing and fiscal policy are initial tuning.
+
+## P3 Specialized buildings and services
+
+Civic > More services opens thirteen individually sited facilities with construction costs and upkeep. Placement reserves only the footprint on open or unclaimed land. An adjacent road enables autonomous construction and hiring. Inspect a facility for served demand, local access and staffing. The services trial disconnects and restores a library and checks reserve food conservation separately. The automated report passed. Opening a screenshot during compression locked the PNG, so the ZIP was repacked from the completed review directory and checked separately.

@@ -46,6 +46,7 @@ pub mod finance;
 mod generations;
 pub mod lineage;
 pub mod realms;
+pub mod services;
 pub use generations::*;
 mod street;
 pub use street::*;
@@ -137,6 +138,7 @@ pub struct District {
 #[serde(deny_unknown_fields)]
 pub struct World {
     pub finance: finance::Finance,
+    pub services: services::Services,
     pub creator: creator::Creator,
     pub lineage: lineage::Lineage,
     pub evidence: evidence::Evidence,
@@ -175,6 +177,7 @@ impl City {
         Self {
             world: World {
                 finance: Default::default(),
+                services: Default::default(),
                 creator: Default::default(),
                 lineage: Default::default(),
                 evidence: Default::default(),
@@ -351,7 +354,15 @@ impl City {
         if k == Erase && !self.world.castle.estates.is_empty() {
             estates.extend(area(a, b, k).into_iter().filter_map(|i| self.estate_at(i)));
         }
-        if ids.is_empty() && estates.is_empty() {
+        let mut sites = std::collections::BTreeSet::new();
+        if k == Erase {
+            sites.extend(
+                area(a, b, k)
+                    .into_iter()
+                    .filter_map(|id| self.service_at(id)),
+            );
+        }
+        if ids.is_empty() && estates.is_empty() && sites.is_empty() {
             return 0;
         }
         let bill = finance::cost(k) * if k.road() { ids.len() as i64 } else { 1 };
@@ -360,6 +371,9 @@ impl City {
         }
         self.checkpoint();
         self.finance_charge(bill);
+        for root in &sites {
+            self.world.services.sites.remove(root);
+        }
         for &root in &estates {
             self.remove_estate(root);
         }
@@ -387,7 +401,7 @@ impl City {
             self.claim(a, p)
         }
         self.rebuild();
-        ids.len() + estates.len()
+        ids.len() + estates.len() + sites.len()
     }
     fn checkpoint(&mut self) {
         if self.undo.len() >= 64 {
@@ -420,6 +434,7 @@ impl City {
         self.sync_economy();
         self.estate_staff();
         self.census();
+        self.service_staff();
     }
     fn connect(&mut self) {
         for (i, v) in self.owners.iter_mut().enumerate() {
@@ -639,9 +654,11 @@ impl City {
         self.trade_step();
         self.expedition_step();
         self.defense_step();
+        let changing = self.service_step();
         self.census();
+        self.service_staff();
         self.record_day();
-        developed || castle_changed
+        changing || developed || castle_changed
     }
     pub fn encode(&self) -> Result<Vec<u8>, String> {
         let bytes = serde_json::to_vec(&self.world).map_err(|e| e.to_string())?;
@@ -679,6 +696,7 @@ impl City {
         candidate.world = w;
         candidate.connect();
         if !candidate.valid_creator()
+            || !candidate.valid_services()
             || !candidate.valid_finance()
             || !candidate.valid_archive()
             || !candidate.valid_castle()

@@ -4,8 +4,14 @@
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
 - **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use fresh FO-LAND9 saves in Meadow-v9.
-- **Evidence** target/reviews/20261220-092423-204.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Evidence** target/reviews/20261220-092722-521.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
 - **Next** Follow the five production stages below. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P3 Specialized buildings and services
+
+Started on main at game b393e93 and items e729deb. Civic > More services opens thirteen individually sited facilities with construction costs and upkeep. Placement reserves only the footprint on open or unclaimed land. An adjacent road enables autonomous construction and hiring. Inspect a facility for served demand, local access and staffing. The services trial disconnects and restores a library and checks reserve food conservation separately. The automated report passed. Opening a screenshot during compression locked the PNG, so the ZIP was repacked from the completed review directory and checked separately.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 128 tests, replay and 111 PNG captures passed. Verified target/reviews/20261220-092722-521.zip and its report. Human acceptance remains open.
 
 ## 20 December 2026 | P2 Treasury and city management
 

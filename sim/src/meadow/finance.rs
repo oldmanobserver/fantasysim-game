@@ -263,9 +263,16 @@ impl City {
             return;
         }
         let days = n as i64;
-        let (institutions, bank) = (0_i64, false);
+        let (institutions, bank) = self.institution_costs();
         let budget = i64::from(self.finance_budget());
-        let guards = self.estate_workers();
+        let mut guards = self.estate_workers();
+        guards.extend(
+            self.world
+                .services
+                .sites
+                .values()
+                .flat_map(|s| s.workers.iter().copied()),
+        );
         let w = &mut self.world;
         let f = &mut w.finance;
         f.through = day;
