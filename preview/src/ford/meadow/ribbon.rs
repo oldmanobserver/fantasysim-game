@@ -332,6 +332,18 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ],
         );
     }
+    if g.tray == 29 {
+        ledger(c, "Temple & tradition", &city.rites_lines());
+        actions(
+            c,
+            "Festivals",
+            &[
+                ("Festival on/off", Festival),
+                ("Peoples", Tray(27)),
+                ("Council", Tray(9)),
+            ],
+        );
+    }
     if g.tray == 27 {
         ledger(c, "Peoples", &city.culture_lines(g.selected));
         actions(
@@ -339,6 +351,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             "Community",
             &[
                 ("Magic", Tray(28)),
+                ("Festivals", Tray(29)),
                 ("Public services", Tray(7)),
                 ("Council", Tray(9)),
             ],

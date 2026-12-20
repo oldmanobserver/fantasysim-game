@@ -189,6 +189,7 @@ impl City {
         if !advance {
             self.world.textiles.cleanup(&sites);
         }
+        self.world.rites.retain_sites(&sites);
         self.world.enterprises.retain_sites(&sites);
         self.world.society.retain_sites(&sites);
         e.stock.retain(|id, n| {

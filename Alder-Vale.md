@@ -231,3 +231,7 @@ P > Peoples reports human guild fairs, dwarven forge craft and elven grove tendi
 ## P56 Magical professions and mana
 
 P > Peoples > Magic cycles personal casting, powered healers and powered scholars. Hospitals and groves boost health, academies research. Casters recover one personal mana per live midnight and spend two, or use six from L > Utilities after critical loads. Seven rites double skill. A funded two-academy trial saturated a main, widened it and removed the source with matching save replay.
+
+## P57 Hearth faith and annual vigil
+
+P > Peoples > Festivals sponsors a temple vigil for 60 crowns every 365 live days. Attending households gain two joy. Adults teach children the lantern custom, raising their seven-day festival bonus from six to eight. The funded test compared annual and paused observance and replayed a second vigil. Another restored road access to a temple.
