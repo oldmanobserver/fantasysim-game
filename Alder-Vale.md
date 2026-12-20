@@ -4,6 +4,15 @@ Open Play.cmd. Alder Vale starts paused with 9,216 editable cells, zero resident
 
 Choose Keep (9), Refuge (0) or Citadel (K) from Civic on the surface. Click once and let the city build and staff the castle. Press C for [expeditions and defense](The-Breach.md). Threats start off. Press L for [Lantern Street](Lantern-Street.md). Build the market, trade route and utility network directly in this town.
 
+## Follow a household
+
+Open **P > Households** and click a home. Switch among Population, Families, Housing, Careers, Wealth and Justice to keep inspecting that address. Reports use live midnights. H advances the historical archive separately. Use a fresh town for this build.
+
+1. Let an F1 village run for at least eight live midnights. Check Families for married households. A couple with space and adequate living conditions gets an annual first birth opportunity after the first month. Later births are at least two years apart.
+2. Compare Housing at a crowded home and one near services. Demolition sends residents into a waiting group outside the street workforce. Zone roadside homes to bring them back. New addresses get new resident IDs.
+3. Staff a school and compare a worker with a colleague outside its reach. Careers reports experience and lessons. Compare pay in F > Competition and use Wealth to follow the household cash balance. Try switching Mutual aid off and back on.
+4. Check Justice after a theft. A funded, staffed watch house on a connected road reduces exposure and gathers evidence. A town hall shortens the hearing. Keep the route open until restitution. A new tenant does not inherit a claim.
+
 ## Feed the neighborhood
 
 Open **L > Food** or click the missed meals alert. **Homes short now** counts homes that lack enough food for their next meal. **Last meal** counts individual portions that went unserved. Choose **Next short home** to visit each affected property. A full basket on the road can still reach an empty pantry in time.
@@ -179,3 +188,7 @@ P > Households > Careers tracks five occupations. Staffed schools and educationa
 ## P47 Household wealth and social mobility
 
 P > Households > Wealth shows last live midnight cash per resident, class changes and the cash share of the richest fifth of homes. The bands start at 0, 8, 30 and 100 crowns. These describe cash reserves and exclude property and debt. With Mutual aid on, affluent homes can share up to eight crowns of daily surplus with a household after two poor days. A funded test redistributed existing household cash to simulate concentrated wealth, verified movement both ways, conserved the total and checked the disabled policy and save replay.
+
+## P48 Public safety
+
+A burglary removes six crowns from a home with enough cash. Patrols gather evidence toward 150. Once the evidence is ready, the local hearing takes one live day with town hall coverage or three with a travelling magistrate. A resolved claim restores the six crowns. Cases expire after 14 live reviews or a change of claimant. After a case closes, household precautions prevent repeat thefts for 120 to 210 live days. The simulation tracks property cases and restitution without naming offenders.

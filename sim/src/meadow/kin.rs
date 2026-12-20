@@ -4,6 +4,7 @@ use super::*;
 #[serde(deny_unknown_fields)]
 pub(super) struct Family {
     head: u64,
+    pub(super) last_birth: Option<u64>,
     since: u64,
     partner: Option<(u64, u64)>,
     pub(super) parents: BTreeMap<u64, [u64; 2]>,
@@ -99,7 +100,8 @@ impl City {
                 w.economy.residents.get(&id).is_some_and(|r| r.home == h) && self.working_age(id)
             };
             let known = |id| id > 0 && id <= w.economy.next_id;
-            f.since <= now
+            f.last_birth.is_none_or(|d| d <= now)
+                && f.since <= now
                 && live(f.head)
                 && f.partner
                     .is_none_or(|(i, d)| i != f.head && live(i) && d <= now && !f.kin(f.head, i))
@@ -113,7 +115,7 @@ impl City {
     pub fn family_lines(&self, selected: Option<Id>) -> Vec<String> {
         let p = &self.world.society.population;
         let mut lines = vec![
-            format!("{} marriages   {} transfers", p.weddings, p.successions),
+            format!("Marriages {}   Transfers {}", p.weddings, p.successions),
             "Shared home and savings".into(),
         ];
         let Some((&h, f)) = selected

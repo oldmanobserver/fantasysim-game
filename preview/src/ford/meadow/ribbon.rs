@@ -93,7 +93,12 @@ pub(super) fn top(c: &mut Canvas<Button>, g: &Meadow) {
         333.,
         15.,
         0,
-        &format!("{} ppl   {} homes", d.people, d.households),
+        &format!(
+            "{} ppl   {} {}",
+            d.people,
+            d.households,
+            if d.households == 1 { "home" } else { "homes" }
+        ),
         WHITE,
     );
     let f = &w.world.finance;
@@ -159,61 +164,31 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ],
         );
     }
-    if g.tray == 17 {
-        ledger(c, "Families", &city.family_lines(g.selected));
+    if g.tray == 13 || (16..=21).contains(&g.tray) {
+        let (title, lines) = match g.tray {
+            16 => ("Population", city.population_lines(g.selected)),
+            17 => ("Families", city.family_lines(g.selected)),
+            18 => ("Housing", city.housing_lines(g.selected)),
+            19 => ("Careers", city.career_lines(g.selected)),
+            20 => ("Wealth", city.wealth_lines(g.selected)),
+            21 => ("Justice", city.justice_lines(g.selected)),
+            _ => ("Household needs", city.household_lines(g.selected)),
+        };
+        ledger(c, title, &lines);
         actions(
             c,
             "Town life",
-            &[("Population", Tray(16)), ("Households", Tray(13))],
-        );
-    }
-    if g.tray == 16 {
-        ledger(c, "Population", &city.population_lines(g.selected));
-        actions(
-            c,
-            "Town life",
-            &[("Households", Tray(13)), ("Council", Tray(9))],
-        );
-    }
-    if g.tray == 18 {
-        ledger(c, "Housing", &city.housing_lines(g.selected));
-        actions(
-            c,
-            "Town life",
-            &[("Households", Tray(13)), ("Council", Tray(9))],
-        );
-    }
-    if g.tray == 19 {
-        ledger(c, "Careers", &city.career_lines(g.selected));
-        actions(
-            c,
-            "Town life",
-            &[("Households", Tray(13)), ("Council", Tray(9))],
-        );
-    }
-    if g.tray == 20 {
-        ledger(c, "Wealth", &city.wealth_lines(g.selected));
-        actions(
-            c,
-            "Town life",
-            &[("Households", Tray(13)), ("Council", Tray(9))],
-        );
-    }
-    if g.tray == 13 {
-        ledger(c, "Household needs", &city.household_lines(g.selected));
-        actions(
-            c,
-            "Households",
             &[
+                ("Households", Tray(13)),
                 ("Population", Tray(16)),
                 ("Families", Tray(17)),
                 ("Housing", Tray(18)),
                 ("Careers", Tray(19)),
                 ("Wealth", Tray(20)),
+                ("Justice", Tray(21)),
                 ("Host grants", Council(society::Action::Welcome)),
                 ("Migration", Council(society::Action::Border)),
                 ("Mutual aid", Council(society::Action::Relief)),
-                ("Journals", Tray(12)),
                 ("Council", Tray(9)),
             ],
         );
@@ -815,6 +790,40 @@ impl Meadow {
                 self.city.diplomacy_action(a).unwrap();
             }
         }
+        if let Some(page) = [
+            "vale_population",
+            "vale_families",
+            "vale_housing",
+            "vale_careers",
+            "vale_wealth",
+            "vale_justice",
+        ]
+        .iter()
+        .position(|&s| s == name)
+        {
+            self.city = City::new(self.city.world.seed, self.city.capacity);
+            let home = pos(46, 8);
+            for (k, x, z, u, v) in [
+                (Road, 39, 7, 52, 7),
+                (Homes, 46, 8, 46, 10),
+                (Farms, 39, 3, 42, 6),
+                (Commerce, 43, 5, 44, 6),
+            ] {
+                self.city.edit(pos(x, z), pos(u, v), k);
+            }
+            if page == 3 {
+                let school = pos(47, 6);
+                self.city.edit(school, school, School);
+            }
+            while self.city.day() < if page == 5 { 21 } else { 39 } {
+                self.city.step();
+            }
+            assert!(!self.city.world.finance.unlimited);
+            self.camera.target = point(home);
+            self.camera.radius = 15.;
+            self.selected = Some(home);
+            self.tray = 16 + page as u8;
+        }
         if name == "vale_households" {
             self.tray = 13;
             while self.city.day() < 3 {
@@ -1091,6 +1100,22 @@ fn site_controls_preserve_unclaimed_neighbors() {
     assert_eq!(g.city.service_at(a), Some(a));
 }
 
+#[test]
+fn household_reports_keep_the_selected_home_visible() {
+    let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
+    let mut g = Meadow::new(&t);
+    g.capture("vale_population");
+    let home = g.selected.unwrap();
+    assert!(!g.city.world.finance.unlimited);
+    g.act(Tray(13));
+    for i in 16..=21 {
+        panel::draw(&mut g);
+        assert!(g.buttons.iter().any(|(_, b)| matches!(b,Tray(t) if *t==i)));
+        g.act(Tray(i));
+        assert_eq!(g.selected, Some(home));
+        assert!(!view::occluders(&g).contains(&home));
+    }
+}
 #[test]
 fn civic_choices_share_one_free_build_save() {
     let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();

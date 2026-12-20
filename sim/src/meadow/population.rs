@@ -138,9 +138,19 @@ impl City {
             }
             let parents = self.family_review(home, &members, day);
             let s = &self.world.society;
+            // A one-year window for the first child prevents a whole street
+            // waiting until year two. Subsequent births are two years apart.
+            let family = &s.population.families[&home];
+            let opportunity = family.last_birth.map_or_else(
+                || (day + u64::from(home) * 17).is_multiple_of(u64::from(YEAR)),
+                |last| {
+                    day.saturating_sub(last) >= 2 * u64::from(YEAR)
+                        && (day - last).is_multiple_of(u64::from(YEAR))
+                },
+            );
             if members.len() + (s.arrival(home) as usize) < 6
                 && day >= 32
-                && (day + u64::from(home) * 17).is_multiple_of(2 * YEAR as u64)
+                && opportunity
                 && s.needs.get(&home).is_some_and(Needs::willing)
                 && parents.is_some()
             {
@@ -154,6 +164,13 @@ impl City {
                     .unwrap()
                     .parents
                     .insert(id, parents.unwrap_or_default());
+                self.world
+                    .society
+                    .population
+                    .families
+                    .get_mut(&home)
+                    .unwrap()
+                    .last_birth = Some(day);
                 self.world.society.population.births += 1;
                 changed = true;
             }

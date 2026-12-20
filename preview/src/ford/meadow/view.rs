@@ -298,6 +298,13 @@ pub fn occluders(g: &Meadow) -> Vec<Id> {
             if floor(id) != g.layer || l.kind.road() || !l.built() {
                 return None;
             }
+            // Preserve the property being inspected in the household reports,
+            // even when its rear cells lie between the camera and the entrance.
+            if (g.tray == 13 || (16..=21).contains(&g.tray))
+                && g.selected.is_some_and(|h| h < SIZE && g.city.root(h) == id)
+            {
+                return None;
+            }
             // A camera aimed inside a field must keep that property visible.
             // Only a different property between the eye and focus can occlude it.
             let cells = g.city.property(id);
