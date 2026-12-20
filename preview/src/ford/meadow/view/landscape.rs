@@ -381,6 +381,135 @@ fn crossing(m: &mut Mesh, p: V, span: f32) {
         }
     }
 }
+// A pair of watch towers flanks the east landing of a stone bridge.
+// Free land remains reclaimable by any player tool.
+fn gate_site(g: &Meadow, row: Id) -> Option<Id> {
+    let (cx, r) = reach(point(row * SIDE).z);
+    let east = ((cx + r + 95.) * 0.5).floor() as Id + 1;
+    let west = ((cx - r + 95.) * 0.5).ceil() as Id;
+    let landing = row * SIDE + east;
+    let free = |a: Id| {
+        !g.city.world.lots.contains_key(&a)
+            && g.city.service_at(a).is_none()
+            && !g.city.castle_reserved(a)
+            && !g.city.world.strata.trees.contains(&a)
+    };
+    (east >= west + 3
+        && east + 1 < SIDE
+        && free(landing - SIDE)
+        && free(landing + SIDE)
+        && (row * SIDE + west..=landing + 1)
+            .all(|a| g.city.world.lots.get(&a).is_some_and(|l| l.kind == Stone)))
+    .then_some(landing)
+}
+fn watergate(m: &mut Mesh, p: V) {
+    let wall = [0.57, 0.51, 0.40];
+    let trim = [0.814, 0.654, 0.414];
+    let azure = [0.029, 0.069, 0.235];
+    let gold = [1., 0.61, 0.065];
+    for s in [-1., 1.] {
+        let foot = p + V::Z * s * 1.77;
+        block(m, foot - V::Y * 2., 1.42, 5.25, 1.43, wall);
+        for y in [0.06, 0.32, 2.76, 3.2] {
+            block(m, foot + V::Y * y, 1.55, 0.123, 1.55, trim);
+        }
+        block(m, foot + V::Y * 3.32, 1.58, 0.87, 1.61, PLASTER);
+        for x in [-1., 1.] {
+            for z in [-0.725, 0., 0.725] {
+                block(
+                    m,
+                    foot + V::new(x * 0.777, 3.31, z),
+                    0.083,
+                    0.89,
+                    0.088,
+                    WOOD,
+                );
+            }
+            for z in [-0.36, 0.36] {
+                let glass = foot + V::new(x * 0.8, 3.45, z);
+                block(m, glass, 0.045, 0.46, 0.29, [0.035, 0.12, 0.145]);
+                block(m, glass + V::Y * 0.44, 0.096, 0.077, 0.38, WOOD);
+                block(m, glass - V::Y * 0.03, 0.123, 0.063, 0.42, WOOD);
+            }
+            let banner = foot + V::new(x * 0.814, 1.04, 0.);
+            block(m, banner, 0.048, 1.58, 0.62, azure);
+            for k in [-1., 1.] {
+                block(m, banner + V::Z * 0.305 * k, 0.062, 1.58, 0.033, gold);
+            }
+            block(m, banner + V::Y * 1.52, 0.085, 0.08, 0.91, gold);
+            let sun = banner + V::Y * 0.91 + V::X * x * 0.032;
+            for j in 0..16 {
+                let a = j as f32 * std::f32::consts::FRAC_PI_8;
+                let ray = |t: f32| V::new(0., t.sin(), t.cos());
+                m.tri(
+                    sun.to_array(),
+                    (sun + ray(a) * 0.228).to_array(),
+                    (sun + ray(a + 0.58) * 0.125).to_array(),
+                    gold,
+                );
+            }
+        }
+        block(m, foot + V::Y * 4.12, 1.75, 0.135, 1.76, WOOD);
+        for y in 0..5 {
+            let t = y as f32;
+            let b = foot + V::Y * (4.235 + t * 0.183);
+            for j in 0..4 {
+                let corner =
+                    |i: usize| [V::X + V::Z, V::Z - V::X, -V::X - V::Z, V::X - V::Z][i % 4];
+                let a = 0.975 - 0.18 * t;
+                let r = a - 0.206;
+                quad(
+                    m,
+                    [
+                        b + corner(j) * a,
+                        b + corner(j + 1) * a,
+                        b + corner(j + 1) * r + V::Y * 0.206,
+                        b + corner(j) * r + V::Y * 0.206,
+                    ],
+                    [18., 0.86, 0.],
+                );
+            }
+        }
+        m.ring((foot + V::Y * 5.14).to_array(), 0.107, 0., 0.439, 8, gold);
+    }
+    for i in 0..17 {
+        let at = |k: f32, r: f32| {
+            let (s, c) = (k * std::f32::consts::PI / 17.).sin_cos();
+            p + V::new(0., 1.71 + r * s, r * c)
+        };
+        let a = at(i as f32, 1.062);
+        let b = at(i as f32 + 1., 1.062);
+        let edge = V::X * 0.55;
+        quad(m, [a - edge, b - edge, b + edge, a + edge], ROCK);
+        for s in [-1., 1.] {
+            let q = edge * s;
+            let top = |v: V| V::new(v.x, p.y + 3.35, v.z);
+            quad(m, [a + q, b + q, top(b) + q, top(a) + q], wall);
+            let q = q + V::X * s * 0.016;
+            quad(
+                m,
+                [
+                    a + q,
+                    b + q,
+                    at(i as f32 + 0.963, 1.32) + q,
+                    at(i as f32, 1.32) + q,
+                ],
+                trim.map(|v| v * (0.77 + noise(i) * 0.34)),
+            );
+        }
+    }
+    block(m, p + V::Y * 3.29, 1.17, 0.15, 2.32, trim);
+    for i in -2..=2 {
+        block(
+            m,
+            p + V::new(0., 3.43, i as f32 * 0.437),
+            1.12,
+            0.26,
+            0.249,
+            wall,
+        );
+    }
+}
 fn parapet(m: &mut Mesh, p: V, light: bool) {
     block(m, p, 2., 0.34, 0.14, ROCK);
     for j in -2..=2 {
@@ -470,7 +599,29 @@ pub fn groves(g: &Meadow) -> Mesh {
     if g.layer != 0 {
         return m;
     }
+    let mut towers = std::collections::BTreeSet::new();
+    if let Some((center, lo, hi)) = channel(g) {
+        for z in lo..=hi {
+            for x in -1..=1 {
+                if let Some(id) = tile(
+                    ((center.x + 95.) * 0.5) as i32 + x,
+                    ((center.z + 95.) * 0.5) as i32 + z,
+                ) {
+                    towers.insert(id);
+                }
+            }
+        }
+    }
+    for row in 1..SIDE - 1 {
+        if let Some(landing) = gate_site(g, row) {
+            watergate(&mut m, point(landing));
+            towers.extend([landing - SIDE, landing + SIDE]);
+        }
+    }
     for id in 0..PLANE {
+        if towers.contains(&id) {
+            continue;
+        }
         let base = point(id);
         let (center, w) = reach(base.z);
         let dist = (base.x - center).abs() - w;
@@ -726,6 +877,16 @@ mod tests {
             .iter()
             .filter(|v| v[0].abs() < 0.2)
             .all(|v| v[1] > 0.526 - drop_at(0.)));
+    }
+    #[test]
+    fn gate_yields_to_building_marks() {
+        let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
+        let mut g = Meadow::new(&t);
+        g.city
+            .edit(tile(30, 48).unwrap(), tile(45, 48).unwrap(), Stone);
+        let id = gate_site(&g, 48).unwrap();
+        g.city.edit(id + SIDE, id + SIDE, Homes);
+        assert!(gate_site(&g, 48).is_none());
     }
     #[test]
     fn foliage_budget() {

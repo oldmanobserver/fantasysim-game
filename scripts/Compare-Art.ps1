@@ -1,0 +1,63 @@
+# Offline comparison of the original art archive and unmodified Verify PNGs.
+param([Parameter(Mandatory)][string]$Review, [string]$Baseline)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$game = Split-Path $PSScriptRoot
+$root = Join-Path $game 'target/reviews'
+$art = Join-Path (Split-Path $game) 'fantasysim-items/2026/Requirements/Fantasy_City_Builder_Concept_Art.zip'
+foreach ($id in @($Review,$Baseline)) {
+    if (!$id) {continue}
+    if ($id -notmatch '^\d{8}-\d{6}-\d{3}$') {throw 'Supply a Verify folder name'}
+    $report = Get-Content (Join-Path $root "$id/report.json") -Raw | ConvertFrom-Json
+    if ($report.status -ne 'passed') {throw "Review $id did not pass"}
+}
+$html = [Text.StringBuilder]::new()
+[void]$html.AppendLine('<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Fantasy Observer | Art review</title>
+<style>body{background:#101a23;color:#f8efe3;margin:3vw;font:17px/1.5 system-ui}h1,h2{font:normal 2.1em Georgia;margin:12px 0}h1{font-size:clamp(36px,5vw,76px)}figcaption,small,summary{color:#f2c875;letter-spacing:.06em}figure{margin:0;min-width:0}section{border-top:1px solid #756247;margin-top:42px;padding-top:14px}div{display:grid;grid-template-columns:1fr 1fr;gap:18px}img{width:100%;display:block;margin:8px 0 16px}summary{cursor:pointer}details figure{max-width:900px;margin-top:16px}p{max-width:85ch;color:#d7e0e5}@media(max-width:850px){div{grid-template-columns:1fr}}</style>
+<small>FANTASY OBSERVER &nbsp; / &nbsp; ART REVIEW &nbsp; / &nbsp; P11 &ndash; P16</small><h1>Walking through Alder Vale</h1><p>Original plates from the Art Direction v0.1 companion archive compared with unedited Observer Engine captures from Free Build. The review builds a town using live simulation rules. The paintings set the visual direction. Cameras and layouts vary.</p>')
+function Add-ArtFrame([string]$label, [byte[]]$image) {
+    [void]$html.Append("<figure><figcaption>$label</figcaption><img alt='$label' src='data:image/png;base64,")
+    [void]$html.Append([Convert]::ToBase64String($image))
+    [void]$html.AppendLine("'></figure>")
+}
+function Add-Comparison([int]$plate,[string]$title,[string]$view,[string]$note,[string]$old) {
+    $prefix = '{0:D2}_' -f $plate
+    $entry = $archive.Entries | Where-Object { $_.Name.StartsWith($prefix) }
+    $stream = $entry.Open()
+    $buffer = [IO.MemoryStream]::new()
+    try {
+        $stream.CopyTo($buffer)
+        [void]$html.AppendLine("<section><h2>$title</h2><div>")
+        Add-ArtFrame "Art Direction &middot; page $($plate + 2)" $buffer.ToArray()
+    } finally {
+        $stream.Dispose()
+        $buffer.Dispose()
+    }
+    Add-ArtFrame "Alder Vale &middot; $view" ([IO.File]::ReadAllBytes((Join-Path $root "$Review/$view.png")))
+    [void]$html.AppendLine("</div><p>$note</p>")
+    if ($old -and $Baseline) {
+        [void]$html.AppendLine('<details><summary>Earlier build</summary>')
+        Add-ArtFrame "Earlier view &middot; $old" ([IO.File]::ReadAllBytes((Join-Path $root "$Baseline/$old.png")))
+        [void]$html.AppendLine('</details>')
+    }
+    [void]$html.AppendLine('</section>')
+}
+$archive = [IO.Compression.ZipFile]::OpenRead($art)
+try {
+    Add-Comparison 1 'The river crossing' 'vale_capital' 'Compare the bridge arches, sun banners, blue spires and layering of the distant hills. The live town grows on a flatter grid.' 'vale_overlook'
+    Add-Comparison 2 'Farm country' 'vale_mill' 'Compare the sail cloth, timber supports and stonework. The reference has richer pastures and livestock.'
+    Add-Comparison 3 'Copperdeep' 'free_copperdeep' 'The lift and lamps mark an excavated district. The reference stacks occupied streets across several terraces.'
+    Add-Comparison 4 'Among the boughs' 'free_boughs' 'Arched railings and draped flowers line the timber deck. Its edges still follow the build grid.'
+    Add-Comparison 5 'Market square' 'vale_court' 'The fountain shares a working market plot. Its compact court has less gathering space than the illustration.' 'vale_lane'
+    Add-Comparison 6 'The ferry quay' 'creator_quay' 'The Last Ferry uses a small river channel with a working cargo boat. The painted harbor opens onto the sea.'
+    Add-Comparison 7 'The stronghold' 'vale_spires' 'One-click citadels develop a fortified gate and moated perimeter. The concept has a cliff and a deeper courtyard.'
+    Add-Comparison 8 'Lantern Street' 'vale_festival' 'Compare the light on stone paving, the sky and the illuminated windows. The painting has a denser evening crowd.' 'vale_evening'
+    Add-Comparison 9 'In the saddle' 'vale_ride' 'The mounted view follows streets in the live city. Compare the height of the eye and the framing of the approach.'
+    Add-Comparison 10 'Planning a road' 'vale_plan' 'The tool shows price, road surface, frontage and endpoints. The game follows the tile grid.' 'vale_plan'
+} finally {
+    $archive.Dispose()
+}
+[void]$html.AppendLine('</html>')
+$output = Join-Path $root "$Review-art-review.html"
+[IO.File]::WriteAllText($output,$html.ToString(),[Text.Encoding]::UTF8)
+Write-Output $output

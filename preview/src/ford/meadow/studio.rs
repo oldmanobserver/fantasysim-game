@@ -224,12 +224,37 @@ impl Meadow {
         self.studio_action(Apply(Ferry));
         let a = tile(38, 48).unwrap();
         self.studio_commit(a, a);
+        if name == "creator_quay" {
+            for (x, z, u, v, k) in [
+                (48, 42, 48, 47, Stone),
+                (49, 45, 55, 47, Commerce),
+                (49, 42, 55, 42, Stone),
+                (49, 43, 55, 44, Homes),
+                (43, 43, 47, 43, Stone),
+                (43, 44, 47, 45, Homes),
+            ] {
+                self.city.edit(tile(x, z).unwrap(), tile(u, v).unwrap(), k);
+            }
+        }
         for _ in 0..40 {
             self.city.step();
         }
         self.studio_action(Apply(Start));
-        self.studio_action(Advance(89));
+        if name != "creator_quay" {
+            self.studio_action(Advance(89));
+        }
         self.message.clear();
+        if name == "creator_quay" {
+            self.studio.page = 0;
+            self.access.immersive = true;
+            self.selected = None;
+            self.hover = None;
+            self.camera.target = point(tile(46, 48).unwrap()) + V::Y * 0.89;
+            self.camera.yaw = -0.865;
+            self.camera.radius = 7.4;
+            self.camera.pitch = 0.315;
+            self.zoom = self.camera.radius;
+        }
         if name == "creator_access" {
             self.studio.page = 0;
             self.access.help = true;

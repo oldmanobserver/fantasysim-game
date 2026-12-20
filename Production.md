@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P14 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P16 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## P1 Graphics and interface
 
@@ -77,3 +77,7 @@ Compare vale_capital, vale_moonbridge, vale_spires and vale_mill with pages 3 an
 ## P15 Copperdeep and the elven canopy
 
 Compare free_copperdeep and free_boughs with pages 5 and 6. Use F7 and F8 in the same Free Build city. Mine lifts gain a copper wheel. Decks have branching supports and gold vine rails. Homes change architecture with their level. The reference has more vertical streets and varied platforms. Fixed an overhanging lift trim and reduced hidden flower vertices before verification.
+
+## P16 Mounted streets and the ferry quay
+
+Use N on a connected surface road. Left and right request turns, up cancels, Space stops or starts the horse, and Esc returns. The simulation keeps its previous clock setting. Stone crossings add a gate when clear. The Last Ferry adds the working cargo boat, crane and lighthouse when there is room. Compare vale_ride and creator_quay against pages 11 and 8. Run scripts/Compare-Art.ps1 -Review 20261220-110044-271 -Baseline 20261220-101747-679 to recreate the local gallery. Omit -Baseline on machines without P10. Confirmed all 24 embedded PNGs match their source bytes.

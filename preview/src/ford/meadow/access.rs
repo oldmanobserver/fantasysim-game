@@ -265,6 +265,16 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
     if m.immersive {
         c.buttons.clear();
         c.mesh.clear();
+        if g.ride.is_some() {
+            c.panel([18., 16., 685., 39.], [0.027, 0.035, 0.048]);
+            c.text(
+                28.,
+                26.,
+                0,
+                "Arrows choose the next turn    Space stops or starts    Click to leave",
+                super::super::ui::WHITE,
+            );
+        }
         c.button(
             [1000., 16., 255., 39.],
             "V  /  Esc   Return",

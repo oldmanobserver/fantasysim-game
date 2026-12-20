@@ -3,9 +3,15 @@
 ## Current handoff | 20 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P14. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
-- **Evidence** target/reviews/20261220-105453-532.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P16. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
+- **Evidence** target/reviews/20261220-110044-271.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
 - **Next** Compare the latest live captures and art review with the GDD and the original Art Direction PDF. See Production.md for remaining gaps and live checks. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P16 Mounted streets and the ferry quay
+
+Started on main at game 98175a1 and items 10124e8. Use N on a connected surface road. Left and right request turns, up cancels, Space stops or starts the horse, and Esc returns. The simulation keeps its previous clock setting. Stone crossings add a gate when clear. The Last Ferry adds the working cargo boat, crane and lighthouse when there is room. Compare vale_ride and creator_quay against pages 11 and 8. Run scripts/Compare-Art.ps1 -Review 20261220-110044-271 -Baseline 20261220-101747-679 to recreate the local gallery. Omit -Baseline on machines without P10. Confirmed all 24 embedded PNGs match their source bytes.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 171 tests, replay and 133 PNG captures passed. Verified target/reviews/20261220-110044-271.zip and its report. Human acceptance remains open.
 
 ## 20 December 2026 | P15 Copperdeep and the elven canopy
 

@@ -1,0 +1,328 @@
+//! Compact harbor kit for the three-cell channel between ferry landings.
+//! Fit only real free rows. Occupied banks displace scenery, never the route.
+use super::*;
+use crate::actors::rod;
+use std::f32::consts::{PI, TAU};
+
+const GOLD: Color = [0.956, 0.483, 0.073];
+const INK: Color = [0.071, 0.041, 0.023];
+const ROPE: Color = [0.559, 0.344, 0.132];
+const OAK: Color = [0.384, 0.132, 0.039];
+const BLUE: Color = [0.018, 0.117, 0.444];
+const SUN: Color = [1., 0.52, 0.088];
+
+fn spar(m: &mut Mesh, a: V, b: V, r: f32, c: Color) {
+    rod(m, a, b, r, r, c);
+}
+fn line(m: &mut Mesh, a: V, b: V, t: f32, col: Color) {
+    let u = (b - a).normalize_or_zero();
+    let right = u.cross(V::Y).normalize_or(V::X) * t;
+    let up = u.cross(right);
+    quad(m, [a - right, b - right, b + right, a + right], col);
+    quad(m, [a - up, b - up, b + up, a + up], col);
+}
+
+fn crate_box(m: &mut Mesh, p: V, r: f32) {
+    block(m, p, 2. * r, 1.77 * r, 2. * r, [0.664, 0.316, 0.084]);
+    for s in [-1., 1.] {
+        let q = p + V::X * s * r * 0.687;
+        block(m, q, r * 0.183, r * 1.84, 2.048 * r, WOOD);
+        let face = p + V::Z * s * r * 1.032;
+        line(
+            m,
+            face - V::X * r * 0.7,
+            face + V::new(0.7, 1.77, 0.) * r,
+            r * 0.084,
+            WOOD,
+        );
+    }
+}
+fn cask(m: &mut Mesh, p: V) {
+    for (y, w, v, h, c) in [
+        (0., 0.13, 0.161, 0.195, OAK),
+        (0.195, 0.161, 0.134, 0.195, WOOD),
+        (0.06, 0.151, 0.155, 0.035, INK),
+        (0.27, 0.157, 0.154, 0.036, INK),
+        (0.39, 0.14, 0., 0.012, ROPE),
+    ] {
+        m.ring((p + V::Y * y).to_array(), w, v, h, 9, c);
+    }
+}
+
+fn quay(m: &mut Mesh, p: V, sign: f32, lo: i32, hi: i32) {
+    for row in lo..=hi {
+        let q = p + V::Z * row as f32 * 2.;
+        block(m, q, 0.854, 0.081, 2., INK);
+        for j in 0..8 {
+            let t = noise((row + 4) as u32 * 8 + j);
+            let c = ROPE.map(|v| v * (0.71 + 0.156 * t));
+            block(
+                m,
+                q + V::new(0., 0.081, j as f32 * 0.25 - 0.876),
+                0.924 + 0.037 * t,
+                0.063,
+                0.238,
+                c,
+            );
+        }
+        let pile = q + V::X * (-sign * 0.35);
+        for z in [-0.783, 0.327] {
+            let a = pile + V::Z * z;
+            m.ring(a.to_array(), 0.094, 0.083, 0.403, 7, WOOD);
+            m.ring((a + V::Y * 0.359).to_array(), 0.102, 0.102, 0.05, 7, INK);
+            m.ring((a + V::Y * 0.406).to_array(), 0.089, 0., 0.019, 7, ROPE);
+        }
+        if row != 0 {
+            let a = q + V::new(sign * 0.179, 0.146, 0.627);
+            cask(m, a);
+            crate_box(m, a - V::Z * 0.367, 0.144);
+        }
+    }
+    let q = p + V::new(sign * 0.204, 0.146, -0.51);
+    crate_box(m, q, 0.175);
+    cask(m, q + V::Z * 1.021);
+}
+
+fn davit(m: &mut Mesh, p: V) {
+    block(m, p, 0.658, 0.316, 0.59, ROCK);
+    for z in [-0.159, 0.159] {
+        let a = p + V::Z * z;
+        spar(m, a + V::Y * 0.21, a + V::Y * 1.798, 0.091, WOOD);
+        spar(m, a + V::new(-0.186, 0.28, 0.), a + V::Y * 1.45, 0.058, OAK);
+        spar(
+            m,
+            a + V::Y * 1.016,
+            a + V::new(0.862, 1.962, 0.),
+            0.057,
+            OAK,
+        );
+    }
+    for y in [0.62, 1.33, 1.605] {
+        block(m, p + V::Y * y, 0.255, 0.083, 0.54, INK);
+    }
+    let nose = p + V::new(1.515, 2.247, 0.);
+    spar(m, p + V::new(-0.364, 1.538, 0.), nose, 0.106, OAK);
+    let pivot = p + V::Y * 1.711;
+    for a in [nose, pivot] {
+        spar(m, a - V::Z * 0.137, a + V::Z * 0.137, 0.115, INK);
+        spar(m, a - V::Z * 0.167, a + V::Z * 0.167, 0.064, GOLD);
+    }
+    let hook = nose - V::Y * 0.829;
+    spar(m, nose, hook, 0.018, INK);
+    let q = hook - V::Y * 0.681;
+    for sign in [-1., 1.] {
+        let a = q + V::X * (0.245 * sign);
+        crate_box(m, a, 0.232);
+        for z in [-0.184, 0.184] {
+            line(m, hook, a + V::new(0.188 * sign, 0., z), 0.014, INK);
+        }
+    }
+    block(m, q - V::Y * 0.072, 1.018, 0.072, 0.537, WOOD);
+}
+
+fn hull(m: &mut Mesh, p: V) {
+    let edge = |i: usize, sign: f32| {
+        let u = i as f32 * 0.25 - 1.;
+        p + V::new(
+            0.924 * u,
+            0.344 + 0.16 * u.powi(4),
+            sign * (0.473 - 0.454 * u * u),
+        )
+    };
+    for i in 0..8 {
+        let mut deck = [V::ZERO; 4];
+        for (j, s) in [-1., 1.].into_iter().enumerate() {
+            let a = edge(i, s);
+            let b = edge(i + 1, s);
+            let water = |v: V| p + (v - p) * V::new(0.851, 0., 0.76);
+            let seam = |v: V, t: f32| v.lerp(water(v), t);
+            for (top, base, ink) in [
+                (0., 0.098, GOLD),
+                (0.098, 0.241, WOOD),
+                (0.241, 0.351, BLUE),
+                (0.351, 0.4, GOLD),
+                (0.4, 0.68, OAK),
+                (0.68, 1., WOOD),
+            ] {
+                quad(
+                    m,
+                    [seam(a, top), seam(b, top), seam(b, base), seam(a, base)],
+                    ink,
+                );
+            }
+            deck[j * 3] = a;
+            deck[1 + j] = b;
+            if i.is_multiple_of(2) {
+                line(m, a, a + V::Y * 0.135, 0.024, INK);
+            }
+            line(m, a + V::Y * 0.119, b + V::Y * 0.119, 0.021, WOOD);
+        }
+        quad(m, deck, ROPE);
+    }
+}
+
+fn ship(m: &mut Mesh, p: V, sailing: bool, phase: f32) {
+    hull(m, p);
+    let mast = p + V::new(-0.098, 0., 0.);
+    let top = mast + V::Y * 2.344;
+    rod(m, mast + V::Y * 0.32, top, 0.063, 0.034, WOOD);
+    for side in [-1., 1.] {
+        let end = p + V::new(side * 0.876, 0.46, 0.);
+        line(m, end, top - V::Y * 0.21, 0.012, INK);
+        line(
+            m,
+            top - V::Y * 0.388,
+            p + V::new(-0.169, 0.37, side * 0.454),
+            0.011,
+            ROPE,
+        );
+        let banner = p + V::new(0., 0.449, side * 0.489);
+        quad(
+            m,
+            [
+                banner - V::X * 0.154,
+                banner + V::X * 0.154,
+                banner + V::new(0.144, -0.218, 0.),
+                banner + V::new(-0.144, -0.218, 0.),
+            ],
+            BLUE,
+        );
+        let crest = banner + V::new(0., -0.1, 0.005 * side);
+        let dx = V::X * 0.071;
+        let dy = V::Y * 0.082;
+        quad(m, [crest - dx, crest + dy, crest + dx, crest - dy], GOLD);
+    }
+    crate_box(m, p + V::new(-0.486, 0.376, 0.), 0.185);
+    cask(m, p + V::new(0.376, 0.374, 0.141));
+    cask(m, p + V::new(0.376, 0.374, -0.141));
+    let a = mast + V::Y * 1.96;
+    let span = V::new(0.738, 0., 0.247);
+    spar(m, a - span, a + span, 0.041, OAK);
+    if sailing {
+        let at = |i: usize, j: usize| {
+            let t = i as f32 / 8.;
+            let s = j as f32 / 6.;
+            let billow = (s * PI).sin() * (0.229 + 0.039 * phase);
+            a + span * ((2. * t - 1.) * (0.969 - 0.161 * s))
+                + V::new(0., -1.027 * s + 0.076 * (PI * t).sin() * s, 0.026 + billow)
+        };
+        for i in 0..8 {
+            for j in 0..6 {
+                let c = if i == 0 || i == 7 || j == 5 {
+                    GOLD
+                } else if i % 2 == 0 {
+                    PLASTER
+                } else {
+                    [1., 0.932, 0.745]
+                };
+                quad(
+                    m,
+                    [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)],
+                    c,
+                );
+            }
+        }
+        for i in [0, 8] {
+            line(
+                m,
+                at(i, 6),
+                p + V::new(if i == 0 { -0.774 } else { 0.774 }, 0.438, 0.),
+                0.013,
+                INK,
+            );
+        }
+    } else {
+        spar(
+            m,
+            a - span * 0.946 - V::Y * 0.051,
+            a + span * 0.946 - V::Y * 0.051,
+            0.085,
+            PLASTER,
+        );
+    }
+    let cloth = top - V::Y * 0.052;
+    m.tri(
+        cloth.to_array(),
+        (cloth - V::Y * 0.248).to_array(),
+        (cloth + V::new(0.522, -0.095, phase * 0.106)).to_array(),
+        BRICK,
+    );
+    m.ring(top.to_array(), 0.051, 0., 0.086, 7, GOLD);
+}
+
+fn beacon(m: &mut Mesh, p: V) {
+    for (y, r, t, h, col) in [
+        (0., 0.742, 0.614, 0.54, ROCK),
+        (0.529, 0.541, 0.323, 1.813, PLASTER),
+        (1.374, 0.465, 0.451, 0.104, BRICK),
+        (2.33, 0.415, 0.544, 0.221, WOOD),
+        (2.55, 0.536, 0.536, 0.089, GOLD),
+        (2.635, 0.296, 0.296, 0.461, SUN),
+        (3.095, 0.442, 0.031, 0.312, BRICK),
+        (3.401, 0.055, 0., 0.11, GOLD),
+    ] {
+        m.ring((p + V::Y * y).to_array(), r, t, h, 12, col);
+    }
+    for i in 0..8 {
+        let (s, c) = (TAU * i as f32 / 8.).sin_cos();
+        let a = p + V::new(s * 0.319, 2.632, c * 0.319);
+        spar(m, a, a + V::Y * 0.473, 0.022, WOOD);
+    }
+    block(m, p + V::new(0., 1.73, 0.361), 0.122, 0.276, 0.134, INK);
+}
+
+pub(super) fn fleet(m: &mut Mesh, center: V, phase: f32, sailing: bool, lo: i32, hi: i32) {
+    let phase = if sailing { phase.clamp(-1., 1.) } else { -1. };
+    let left = center - V::X * 2.48;
+    let right = center + V::X * 2.48;
+    quay(m, left, -1., lo, hi);
+    quay(m, right, 1., lo, hi);
+    if lo < 0 || hi > 0 {
+        let sign = if lo < 0 { -1. } else { 1. };
+        davit(m, left + V::new(0., 0.146, sign * 2.));
+        if lo <= -2 || hi >= 2 {
+            let back = if lo <= -2 { -4. } else { 4. };
+            let berth = center + V::new(-0.983, 0., back);
+            hull(m, berth);
+            for x in [-0.451, 0., 0.451] {
+                block(m, berth + V::new(x, 0.373, 0.), 0.141, 0.044, 0.698, WOOD);
+            }
+            line(
+                m,
+                berth - V::X * 0.843 + V::Y * 0.461,
+                left + V::new(0.348, 0.354, back + 0.327),
+                0.016,
+                ROPE,
+            );
+        }
+        if hi - lo >= 3 {
+            let back = if lo <= -2 {
+                -4.
+            } else if hi >= 2 {
+                4.
+            } else {
+                -2.
+            };
+            beacon(m, center + V::new(1.19, 0., back));
+        }
+    }
+    ship(m, center + V::X * phase * 1.043, sailing, phase);
+}
+
+#[test]
+fn ferry_stays_inside_each_available_channel() {
+    for lo in -2..=0 {
+        for hi in 0..=3 {
+            for (phase, sailing) in [(-1., false), (-1., true), (0., true), (1., true)] {
+                let mut m = Mesh::default();
+                fleet(&mut m, V::ZERO, phase, sailing, lo, hi);
+                let low = 2. * lo as f32 - 1.;
+                let high = 2. * hi as f32 + 1.;
+                assert!(m
+                    .0
+                    .iter()
+                    .all(|p| p[0].abs() <= 3. && (low..=high).contains(&p[2])));
+            }
+        }
+    }
+}

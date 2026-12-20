@@ -16,6 +16,7 @@ mod lantern;
 mod medallions;
 mod panel;
 mod ribbon;
+mod riding;
 mod street_view;
 mod studio;
 mod view;
@@ -100,6 +101,7 @@ pub struct Meadow {
     base: bool,
     vegetation: bool,
     follow: Option<Focus>,
+    ride: Option<riding::Ride>,
     hidden: Vec<Id>,
     world: bool,
     mark: bool,
@@ -168,6 +170,7 @@ impl Meadow {
             base: true,
             vegetation: true,
             follow: None,
+            ride: None,
             hidden: vec![],
             world: true,
             mark: true,
@@ -713,6 +716,9 @@ impl Meadow {
     pub fn event(&mut self, event: &WindowEvent) {
         use Button::*;
         use KeyCode::*;
+        if self.ride_event(event) {
+            return;
+        }
         match event {
             WindowEvent::DroppedFile(path) => self.offer_package(path),
             WindowEvent::Focused(false) => {
@@ -834,6 +840,14 @@ impl Meadow {
                         KeyE => Turn(1),
                         KeyR => Reset,
                         Space => Play,
+                        KeyN if self.layer == 0
+                            && !self.in_district
+                            && ribbon::standard(self)
+                            && self.stroke.is_none() =>
+                        {
+                            self.mount();
+                            return;
+                        }
                         KeyT => Speed,
                         F5 => Save,
                         F9 => Load,
@@ -943,6 +957,7 @@ impl Meadow {
             self.tick_district(dt);
             return;
         }
+        self.ride_tick(dt);
         self.studio_tick();
         self.history_tick();
         if !self.paused {
@@ -1032,6 +1047,7 @@ impl Meadow {
         }
     }
     pub fn capture(&mut self, name: &str) {
+        self.ride = None;
         self.lantern = Default::default();
         self.breach = Default::default();
         self.estate = None;

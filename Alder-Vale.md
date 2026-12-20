@@ -8,6 +8,12 @@ Choose Keep (9), Refuge (0) or Citadel (K) from Civic on the surface. Click once
 
 Press Z to visit a market square after two commercial plots at least 2 by 2 develop on the same road network. M frames the nearest windmill on the current level. Some developed farms three tiles wide or wider have mills. Resume time to see the sails move. Press V for the immersive view, V or Esc to return and R to reset the camera. Middle drag lowers the camera to street height.
 
+## Ride through town
+
+On the surface, point to a connected road and press N. The horse starts there or on the nearest connected road to the camera target. Left and right queue a turn, up clears the request and Space stops or starts the horse. The city clock keeps its previous setting. Click, press N, V or Esc to return. This is a sightseeing camera. It does not change traffic or own a vehicle.
+
+A continuous stone road across the river can develop an east gate when both tower sites are clear. Use either site to remove the decoration automatically. For the cargo boat use J and The Last Ferry. Allow open land around the two banks for the full quay.
+
 ## Manage the city
 
 Press F to see the treasury, adjust taxes and funding or inspect a firm. A road or facility spends crowns. Choose unlimited funds for sandbox play. Civic > More services opens the full institution list. Place a site on unused land or over zoning. Connect a road and let people build and staff it.
