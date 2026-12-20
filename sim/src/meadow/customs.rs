@@ -154,6 +154,9 @@ impl Trade {
     fn current(&self) -> Option<&Entry> {
         self.entries.last().filter(|e| !e.settled())
     }
+    pub fn wagon_loaded(&self) -> bool {
+        self.current().is_some_and(|e| e.custody()[1] > 0)
+    }
     pub fn lookup_trade(&self, query: &str) -> Vec<String> {
         self.entries
             .iter()

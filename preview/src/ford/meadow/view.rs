@@ -1024,7 +1024,7 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>) -> Mesh {
             r.at != r.next,
         );
         if range < 17. {
-            figures::carry(&mut m, phase, dwarf, r.basket, minute, seed);
+            figures::carry(&mut m, phase, dwarf, r.basket, minute, seed, r.at != r.next);
         }
         for v in &mut m.0[start..] {
             smooth::turn(v, s, c, 1., scale / 0.308);
@@ -1036,6 +1036,77 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>) -> Mesh {
         }
     }
     m
+}
+
+// Customs sends an actual wagon and porter through the street network.
+// Show each token once at its current stop, even when the crossing is shut.
+pub(super) fn exchange(g: &Meadow, m: &mut Mesh, at: Id, porter: bool) {
+    let trade = &g.city.world.trade;
+    let goal = if porter {
+        trade.shop
+    } else if trade.wagon_loaded() {
+        trade.depot
+    } else {
+        trade.gate
+    };
+    let dir = goal.map(|id| point(id) - point(at)).unwrap_or_default();
+    let forward = if dir.z.abs() > dir.x.abs() {
+        V::Z * dir.z.signum()
+    } else if dir.x < 0. {
+        -V::X
+    } else {
+        V::X
+    };
+    let p = point(at) + V::Y * 0.016 + V::Z * if porter { -0.32 } else { 0.23 };
+    let range = figures::distance(g, p);
+    let start = m.0.len();
+    if !porter {
+        figures::cart(m, p, forward, 0., trade.wagon_loaded(), range < 24.);
+        for v in &mut m.0[start..] {
+            let q = p + (V::new(v[0], v[1], v[2]) - p) * 1.48;
+            v[..3].copy_from_slice(&q.to_array());
+        }
+        return;
+    }
+    let phase = g.time() * 0.21;
+    figures::walker(m, phase, false, false, 251, range, false);
+    // A leather-bound pack for the porter, with a tied bedroll.
+    block(m, V::new(-0.243, 0.668, 0.), 0.255, 0.595, 0.404, WOOD);
+    for z in [-0.129, 0.129] {
+        block(m, V::new(-0.253, 0.688, z), 0.257, 0.567, 0.044, PLASTER);
+    }
+    crate::actors::rod(
+        m,
+        V::new(-0.25, 1.293, -0.235),
+        V::new(-0.25, 1.293, 0.235),
+        0.089,
+        0.089,
+        BRICK,
+    );
+    for v in &mut m.0[start..] {
+        smooth::turn(v, forward.z, forward.x, 1., 1.);
+        let q = p + (forward * v[0] + V::Y * v[1] + forward.cross(V::Y) * v[2]) * 0.308;
+        v[..3].copy_from_slice(&q.to_array());
+    }
+}
+
+#[test]
+fn customs_stays_on_the_correct_stop() {
+    let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
+    let mut g = Meadow::new(&t);
+    g.capture("lantern_cargo");
+    let trade = &g.city.world.trade;
+    for (at, porter) in [(trade.wagon.unwrap(), false), (trade.porter.unwrap(), true)] {
+        let p = point(at);
+        let mut m = Mesh::default();
+        exchange(&g, &mut m, at, porter);
+        assert!(
+            m.0.len() > 200
+                && m.0
+                    .iter()
+                    .all(|v| (v[0] - p.x).abs() <= 1. && (v[2] - p.z).abs() <= 1.)
+        );
+    }
 }
 
 fn height_scale(dwarf: bool) -> f32 {

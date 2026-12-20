@@ -715,14 +715,26 @@ fn clothing_and_stride_stay_grounded() {
 }
 
 /// Props follow the existing two-link arm rather than floating above a head.
-pub(super) fn carry(m: &mut Mesh, phase: f32, dwarf: bool, meals: u32, minute: u16, seed: u32) {
+pub(super) fn carry(
+    m: &mut Mesh,
+    phase: f32,
+    dwarf: bool,
+    meals: u32,
+    minute: u16,
+    seed: u32,
+    walking: bool,
+) {
     let lantern = !(370..1080).contains(&minute) && seed.is_multiple_of(3);
     if meals == 0 && !lantern {
         return;
     }
     let width = if dwarf { 0.255 } else { 0.192 };
     let shoulder = if dwarf { 1.13 } else { 1.434 } + 0.025 * (phase * TAU * 2.).cos();
-    let swing = -(TAU * phase).cos() * 0.41;
+    let swing = if walking {
+        -(TAU * phase).cos() * 0.41
+    } else {
+        0.
+    };
     let hand = V::new(
         swing.sin() * 0.275 + (swing + 0.38).sin() * 0.27,
         shoulder - 0.065 - swing.cos() * 0.275 - (swing + 0.38).cos() * 0.27,
@@ -792,6 +804,15 @@ pub(super) fn carry(m: &mut Mesh, phase: f32, dwarf: bool, meals: u32, minute: u
             BRASS,
         );
     }
+}
+
+#[test]
+fn resting_lantern_stays_in_hand() {
+    let mut a = Mesh::default();
+    let mut b = Mesh::default();
+    carry(&mut a, 0., false, 0, 1180, 3, false);
+    carry(&mut b, 0.5, false, 0, 1180, 3, false);
+    assert!(!a.0.is_empty() && a.0 == b.0);
 }
 
 pub(super) fn cart(m: &mut Mesh, p: V, dir: V, travel: f32, full: bool, near: bool) {

@@ -75,6 +75,9 @@ try {
         Add-Comparison 5 'Residents at eye level' 'vale_faces' 'U frames an actual passerby. Compare the faces, stance and layered clothing with the painted market.'
         Add-Comparison 5 'Market street' 'vale_market' 'Open the earlier build to compare the same street, including the people further along the road.'
     }
+    if (Test-Path -LiteralPath (Join-Path $root "$Review/lantern_cargo.png")) {
+        Add-Comparison 5 'Customs delivery' 'lantern_cargo' 'A working porter collects cargo at the depot. Look at the loaded pack and the cart after unloading.'
+    }
     Add-Comparison 6 'The ferry quay' 'creator_quay' 'Look for the customs pennants, stacked cargo and foam following the working ferry. The painted harbor opens onto the sea.'
     Add-Comparison 7 'The stronghold' 'vale_spires' 'One-click citadels develop a fortified gate and moated perimeter. The concept has a cliff and a deeper courtyard.'
     Add-Comparison 8 'Lantern Street' 'vale_festival' 'Compare the light on stone paving, the sky and the illuminated windows. The painting has a denser evening crowd.' 'vale_evening'

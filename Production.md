@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P25 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P26 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Visual acceptance
 
@@ -121,3 +121,7 @@ Compared free_copperdeep and free_boughs with pages 5 and 6. Copperdeep has a li
 ## P25 Blossoms and working wharves
 
 Compared free_boughs, creator_quay and vale_court against pages 6 to 8. Five-petal flowers replace cones on canopy parcels. Ferry foam follows speed and settles at the landings. Stacked cargo, cloth rolls and customs flags use free dock rows. Individual fruit uses rounded normals. The navigable channel remains narrow compared with the painted harbor.
+
+## P26 Customs at street level
+
+Compare lantern_cargo with page 7. A porter carrying a bound pack stands by a spoked cart at the actual depot. The wagon follows the cargo ledger and sheds its sacks on unloading. Customs gates turn to span the road. Lanterns and baskets follow the relaxed hand on stationary residents. The cast moves between simulation stops and does not yet mime individual exchanges.

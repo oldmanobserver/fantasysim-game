@@ -153,6 +153,29 @@ impl Meadow {
         let mut tab = Tab::Street;
         let id = tile(48, 48).unwrap();
         match name {
+            "lantern_cargo" => {
+                for _ in 0..64 {
+                    if self.city.world.trade.porter.is_some() {
+                        break;
+                    }
+                    self.city.step();
+                }
+                let stop = self.city.world.trade.porter.expect("Porter at the depot");
+                self.layer = 0;
+                self.paused = true;
+                self.clock = 0.;
+                self.access.immersive = true;
+                self.selected = None;
+                self.camera = Camera {
+                    target: point(stop) + V::Y * 0.364,
+                    yaw: -1.33,
+                    pitch: 0.193,
+                    radius: 2.96,
+                };
+                self.zoom = self.camera.radius;
+                self.refresh();
+                return;
+            }
             "lantern_trade" => {
                 tab = Tab::Trade;
                 for _ in 0..8 {
@@ -393,24 +416,52 @@ pub(super) fn actors(g: &Meadow, m: &mut Mesh) {
     for (i, id) in [t.gate, t.depot, t.wagon, t.porter].into_iter().enumerate() {
         if let Some(id) = id.filter(|&id| floor(id) == g.layer) {
             let p = point(id);
-            let color = [GOLD, [0.18, 0.76, 0.85], [0.86, 0.24, 0.08], WHITE][i];
             if i < 2 {
-                for x in [-0.78, 0.78] {
-                    block(m, p + V::X * x, 0.10, 1.23, 0.10, color);
-                }
-                block(m, p + V::Y * 1.23, 1.64, 0.16, 0.18, color);
-            } else {
-                let p = p + V::Z * 0.33;
-                if i == 2 {
-                    block(m, p + V::Y * 0.13, 0.75, 0.26, 0.44, color);
-                    for x in [-0.26, 0.26] {
-                        block(m, p + V::X * x, 0.15, 0.2, 0.52, BG);
-                    }
+                let horizontal = adjacent(id).any(|a| {
+                    a.abs_diff(id) == 1 && g.city.world.lots.get(&a).is_some_and(|l| l.kind.road())
+                });
+                let side = if horizontal { V::Z } else { V::X };
+                let trim = if i == 0 {
+                    [0.714, 0.175, 0.041]
                 } else {
-                    block(m, p, 0.17, 0.43, 0.17, color);
+                    [0.031, 0.351, 0.352]
+                };
+                let oak = [0.16, 0.061, 0.028];
+                let span = |m: &mut Mesh, h: f32, w: f32, d: f32, c| {
+                    let (x, z) = if horizontal { (d, 1.924) } else { (1.924, d) };
+                    block(m, p + V::Y * h, x, w, z, c);
+                };
+                for sign in [-1., 1.] {
+                    let base = p + side * 0.864 * sign;
+                    block(m, base, 0.14, 1.43, 0.14, oak);
+                    block(m, base, 0.227, 0.247, 0.227, [0.37, 0.35, 0.29]);
+                    for h in [0.241, 1.03, 1.225] {
+                        block(
+                            m,
+                            base + V::Y * h,
+                            0.197,
+                            0.053,
+                            0.197,
+                            [0.88, 0.495, 0.109],
+                        );
+                    }
+                    m.ring(
+                        (base + V::Y * 1.557).to_array(),
+                        0.087,
+                        0.,
+                        0.174,
+                        7,
+                        [0.93, 0.51, 0.06],
+                    );
+                    let lamp = base - side * sign * 0.179 + V::Y * 0.94;
+                    block(m, lamp, 0.125, 0.209, 0.125, [1., 0.52, 0.088]);
+                    block(m, lamp + V::Y * 0.207, 0.166, 0.084, 0.166, oak);
                 }
-                block(m, p + V::Y * 0.43, 0.29, 0.24, 0.29, GOLD);
-                m.ring((p + V::Y * 0.88).to_array(), 0.02, 0.16, 0.22, 8, color);
+                span(m, 1.229, 0.131, 0.168, oak);
+                span(m, 1.36, 0.148, 0.212, trim);
+                span(m, 1.507, 0.057, 0.227, [0.96, 0.51, 0.089]);
+            } else {
+                view::exchange(g, m, id, i == 3);
             }
         }
     }

@@ -977,6 +977,7 @@ impl Gpu {
             "lantern_day",
             "lantern_night",
             "lantern_trade",
+            "lantern_cargo",
             "lantern_utilities",
             "breach_castle",
             "breach_loft",
@@ -1057,6 +1058,7 @@ impl Gpu {
                     | "vale_pasture"
                     | "vale_ride"
                     | "vale_banks"
+                    | "lantern_cargo"
                     | "free_copperdeep"
                     | "free_boughs"
                     | "vale_capital"
