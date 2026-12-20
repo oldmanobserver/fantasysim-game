@@ -45,6 +45,7 @@ pub mod careers;
 pub mod creator;
 pub mod diplomacy;
 pub mod economy;
+pub mod enterprises;
 pub mod evidence;
 pub mod exchange;
 pub mod finance;
@@ -150,6 +151,7 @@ pub struct District {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct World {
+    pub enterprises: enterprises::Enterprises,
     pub textiles: textiles::Textiles,
     pub justice: justice::Justice,
     pub wealth: wealth::Wealth,
@@ -199,6 +201,7 @@ impl City {
     pub fn new(seed: u32, capacity: [u32; 5]) -> Self {
         Self {
             world: World {
+                enterprises: Default::default(),
                 textiles: Default::default(),
                 justice: Default::default(),
                 wealth: Default::default(),
@@ -739,6 +742,7 @@ impl City {
             || !candidate.valid_wealth()
             || !candidate.valid_justice()
             || !candidate.valid_textiles()
+            || !candidate.valid_enterprises()
             || !candidate.valid_society()
             || !candidate.valid_ambitions()
             || !candidate.valid_services()

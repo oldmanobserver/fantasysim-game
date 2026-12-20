@@ -189,6 +189,7 @@ impl City {
         if !advance {
             self.world.textiles.cleanup(&sites);
         }
+        self.world.enterprises.retain_sites(&sites);
         self.world.society.retain_sites(&sites);
         e.stock.retain(|id, n| {
             if sites.contains_key(id) {
@@ -282,7 +283,7 @@ impl City {
                     self.world.society.note_meal(id, count, meals);
                     e.consumed += u64::from(meals);
                 }
-            } else if self.world.society.open(id) {
+            } else if self.world.society.open(id) && self.world.enterprises.open(id) {
                 if let Some(d) = self.district(id) {
                     jobs.entry(d).or_default().push(id);
                 }

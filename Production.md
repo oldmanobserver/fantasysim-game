@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P50 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P51 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Gameplay priority
 
@@ -244,3 +244,7 @@ F > Economy shows flax from staffed farms, cloth woven by industry and coats fin
 ## P50 Regional markets
 
 F > Economy > Regional trade shares the Copperdeep road gate and border. Enable imports for mills missing flax or export surplus coats after local orders. Private accounts settle at changing quotes. Tested purchases, sales, border closure, price recovery and deterministic reopening on regular funds.
+
+## P51 Enterprise lifecycles
+
+Select a business and open F > Economy > Enterprises. Profitable firms can reinvest 120 crowns after 35 days to attract customers or earn an industry premium. Repeated payroll shortfalls close the firm. Recapitalization or restored export access can reopen it. A funded workshop expanded, failed, saved and restarted on both replay paths.

@@ -575,6 +575,7 @@ impl City {
             changed = true
         } else if let Some((&id, _)) = w.finance.firms.iter().find(|(id, a)| {
             s.open(**id)
+                && w.enterprises.open(**id)
                 && a.cash < 11
                 && a.sales == 0
                 && w.lots
@@ -649,6 +650,7 @@ impl City {
         self.world.society.last_tick = self.world.ticks;
         if live {
             if self.world.ticks % 720 == 480 {
+                self.enterprises_day();
                 self.textile_day();
                 self.justice_day();
                 self.wealth_day();

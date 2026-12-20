@@ -414,9 +414,16 @@ impl City {
                 } else {
                     firms.insert(id, acct);
                 }
-                if connected && w.society.open(id) && matches!(l.kind, Farms | Commerce) {
+                if connected
+                    && w.society.open(id)
+                    && w.enterprises.open(id)
+                    && matches!(l.kind, Farms | Commerce)
+                {
                     plan.shops.push(id);
                     if staffed.contains(&id) {
+                        if w.enterprises.expanded(id) {
+                            plan.auction.expanded.insert(id);
+                        }
                         plan.auction
                             .register(self.network[plot.front as usize], l.kind, id, prior);
                     }
@@ -470,7 +477,7 @@ impl City {
             };
             let paid = if let Some(firm) = f.firms.get_mut(&j) {
                 let sale = if f.exports && !w.society.embargo() {
-                    (13 + 2 * skill) * days
+                    (13 + 2 * skill + w.enterprises.industry_bonus(j)) * days
                 } else {
                     0
                 };

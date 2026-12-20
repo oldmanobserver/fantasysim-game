@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 type Pool = (Id, usize);
 #[derive(Default)]
 pub(super) struct Auction {
+    pub(super) expanded: BTreeSet<Id>,
     entrants: BTreeMap<Pool, Vec<(Id, i64)>>,
     queues: BTreeMap<Pool, BTreeSet<(i64, Id)>>,
 }
@@ -74,7 +75,7 @@ impl Auction {
                 prices[slot] = a.quote;
                 a.orders += 1;
                 // Customers accept dearer offers as queues grow.
-                queue.insert((score + 8, id));
+                queue.insert((score + if self.expanded.contains(&id) { 4 } else { 8 }, id));
             }
         }
         (suppliers, prices)

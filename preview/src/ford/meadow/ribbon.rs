@@ -193,6 +193,18 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ],
         );
     }
+    if g.tray == 24 {
+        ledger(c, "Enterprises", &city.enterprise_lines(g.selected));
+        actions(
+            c,
+            "Businesses",
+            &[
+                ("Production", Tray(22)),
+                ("Competition", Tray(14)),
+                ("Treasury", Tray(6)),
+            ],
+        );
+    }
     if g.tray == 23 {
         ledger(c, "Copperdeep quotes", &city.exchange_lines());
         actions(
@@ -214,6 +226,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             "Economy",
             &[
                 ("Regional trade", Tray(23)),
+                ("Enterprises", Tray(24)),
                 ("Competition", Tray(14)),
                 ("Treasury", Tray(6)),
             ],

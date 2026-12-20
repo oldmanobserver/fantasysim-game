@@ -1,0 +1,294 @@
+//! Operating firms expand with retained earnings. Insolvency pauses production
+//! and auctions while preserving the building, inventory and existing debts.
+use super::*;
+use std::collections::BTreeSet;
+
+const COST: i64 = 120;
+const RUN: u8 = 35;
+const PAYROLL: i64 = 11;
+
+#[derive(Default, Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Enterprises {
+    books: BTreeMap<Id, Book>,
+    last_tick: u64,
+    opened: u64,
+    expansions: u64,
+    failures: u64,
+    rescues: u64,
+}
+
+#[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Book {
+    kind: Use,
+    founded: u64,
+    profitable: u8,
+    short: u8,
+    expanded: bool,
+    bankrupt: Option<u64>,
+}
+
+impl Enterprises {
+    pub(super) fn open(&self, id: Id) -> bool {
+        self.books.get(&id).is_none_or(|b| b.bankrupt.is_none())
+    }
+    pub(super) fn expanded(&self, id: Id) -> bool {
+        self.books.get(&id).is_some_and(|b| b.expanded)
+    }
+    pub(super) fn industry_bonus(&self, id: Id) -> i64 {
+        if self
+            .books
+            .get(&id)
+            .is_some_and(|b| b.kind == Industry && b.expanded)
+        {
+            3
+        } else {
+            0
+        }
+    }
+    pub(super) fn retain_sites(&mut self, sites: &BTreeMap<Id, Use>) {
+        self.books.retain(|id, b| sites.get(id) == Some(&b.kind));
+    }
+}
+
+impl City {
+    pub(super) fn enterprises_day(&mut self) {
+        let day = self.day();
+        let w = &mut self.world;
+        if w.ticks % 720 != 480 || w.enterprises.last_tick >= w.ticks {
+            return;
+        }
+        let staffed: BTreeSet<_> = w.economy.residents.values().filter_map(|r| r.job).collect();
+        let mut rebuild = false;
+        let roll = &mut w.enterprises;
+        roll.last_tick = w.ticks;
+        let now = (w.ticks + 240) / 720;
+        let f = &mut w.finance;
+        for (&id, account) in &mut f.firms {
+            let Some(lot) = w
+                .lots
+                .get(&id)
+                .filter(|l| l.built() && matches!(l.kind, Farms | Commerce | Industry))
+            else {
+                continue;
+            };
+            let book = roll.books.entry(id).or_insert_with(|| {
+                roll.opened += 1;
+                Book {
+                    kind: lot.kind,
+                    founded: day,
+                    profitable: 0,
+                    short: 0,
+                    expanded: false,
+                    bankrupt: None,
+                }
+            });
+            if let Some(since) = book.bankrupt {
+                // Underwriters advance four payrolls after seven idle days
+                // only if exports and road access have returned.
+                let connected = w
+                    .plots
+                    .get(&id)
+                    .is_some_and(|p| self.network[p.front as usize] != SIZE);
+                let refinance = f.exports && !w.society.embargo() && connected && now - since >= 7;
+                if refinance && account.cash < 4 * PAYROLL && !w.banking.city_owned(id) {
+                    let investment = 4 * PAYROLL - account.cash;
+                    f.outside -= investment;
+                    account.cash += investment;
+                }
+                if account.cash >= 4 * PAYROLL || w.banking.city_owned(id) {
+                    book.bankrupt = None;
+                    roll.rescues += 1;
+                    rebuild = true;
+                }
+                continue;
+            }
+            let short = account.cash < PAYROLL
+                && account.sales < PAYROLL
+                && !w.banking.city_owned(id)
+                && (staffed.contains(&id) || book.short > 0 || !w.society.open(id));
+            book.short = if short { book.short + 1 } else { 0 };
+            if book.short == 3 {
+                book.bankrupt = Some(now);
+                book.short = 0;
+                book.expanded = false;
+                book.profitable = 0;
+                roll.failures += 1;
+                rebuild = true;
+                continue;
+            }
+            if !book.expanded {
+                if account.sales > account.wages + account.levy && staffed.contains(&id) {
+                    book.profitable = (book.profitable + 1).min(RUN);
+                } else {
+                    book.profitable = 0;
+                }
+                if book.profitable == RUN && account.cash >= COST + 10 * PAYROLL {
+                    account.cash -= COST;
+                    f.outside += COST;
+                    book.expanded = true;
+                    roll.expansions += 1;
+                }
+            }
+        }
+        if rebuild {
+            self.rebuild();
+        }
+    }
+    pub(super) fn valid_enterprises(&self) -> bool {
+        let w = &self.world;
+        let r = &w.enterprises;
+        let reviews = r.last_tick.saturating_add(240) / 720;
+        let events = reviews.saturating_mul(u64::from(SIZE));
+        r.last_tick <= w.ticks
+            && (r.last_tick == 0 || r.last_tick % 720 == 480)
+            && r.opened <= events
+            && r.expansions <= events
+            && r.failures <= events
+            && r.rescues <= r.failures
+            && r.books.len() as u64 <= r.opened
+            && r.books.iter().all(|(&id, b)| {
+                id < SIZE
+                    && matches!(b.kind, Farms | Commerce | Industry)
+                    && w.lots
+                        .get(&id)
+                        .is_some_and(|l| l.built() && l.kind == b.kind)
+                    && (1..=self.day()).contains(&b.founded)
+                    && b.short < 3
+                    && b.profitable <= RUN
+                    && (!b.expanded || b.profitable == RUN)
+                    && b.bankrupt.is_none_or(|since| {
+                        (1..=reviews).contains(&since)
+                            && !b.expanded
+                            && b.short == 0
+                            && b.profitable == 0
+                    })
+            })
+    }
+    pub fn enterprise_lines(&self, selected: Option<Id>) -> Vec<String> {
+        let r = &self.world.enterprises;
+        let closed = r.books.values().filter(|b| b.bankrupt.is_some()).count();
+        let mut out = vec![
+            format!("Sites {}   Bankrupt {closed}", r.books.len()),
+            format!("Founded {}   Expanded {}", r.opened, r.expansions),
+            format!("Failures {}   Restarts {}", r.failures, r.rescues),
+        ];
+        let focus = selected
+            .filter(|&i| i < SIZE)
+            .and_then(|h| r.books.get_key_value(&self.root(h)))
+            .or_else(|| {
+                r.books
+                    .iter()
+                    .find(|(_, b)| b.bankrupt.is_some() || b.short > 0)
+            })
+            .or_else(|| r.books.iter().next());
+        if let Some((&id, b)) = focus {
+            let label = match b.kind {
+                Farms => "Farm",
+                Commerce => "Market",
+                _ => "Workshop",
+            };
+            let district = self.district(id);
+            let rivals = r
+                .books
+                .iter()
+                .filter(|(i, p)| {
+                    **i != id
+                        && p.kind == b.kind
+                        && district.is_some()
+                        && self.district(**i) == district
+                        && p.bankrupt.is_none()
+                        && self.world.society.open(**i)
+                })
+                .count();
+            out.push(format!("{label} {id}   Founded D{}", b.founded));
+            out.push(format!("Local rivals {rivals}"));
+            if let Some(a) = self.world.finance.firms.get(&id) {
+                out.push(format!("Cash {}   Sales {}", a.cash, a.sales));
+                out.push(format!("Pay {}   Levy {}", a.wages, a.levy));
+            }
+            if let Some(since) = b.bankrupt {
+                let n = 7u64.saturating_sub((self.world.ticks + 240) / 720 - since);
+                out.push("Bankrupt / payroll failed".into());
+                out.push("Restart needs 44 cr or city".into());
+                out.push("Try Bank credit or exports".into());
+                out.push(format!("Trade review in {n} live days"));
+                out.push("Restore road and trade".into());
+            } else {
+                out.push(
+                    if !self.world.society.open(id) {
+                        "Strike"
+                    } else if !self.staffed(id) {
+                        "Waiting for staff"
+                    } else if b.expanded {
+                        "Expanded"
+                    } else {
+                        "Trading"
+                    }
+                    .into(),
+                );
+                out.push(format!("Payroll risk {} / 3 days", b.short));
+                if b.expanded {
+                    out.push(
+                        if b.kind == Industry {
+                            "Export premium +3 cr"
+                        } else {
+                            "Shorter customer queues"
+                        }
+                        .into(),
+                    )
+                } else {
+                    out.push(format!("Profit run {} / 35 days", b.profitable));
+                    out.push("Invest 120 at 230 cr cash".into());
+                }
+            }
+        } else {
+            out.push("Zone farms, shops or industry".into());
+            out.push("Books open at live midnight".into());
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn trading_workshop_expands_fails_and_restarts() -> Result<(), String> {
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        for (x, z, u, v, k) in [
+            (1, 5, 20, 5, Road),
+            (1, 6, 8, 8, Homes),
+            (12, 3, 16, 4, Industry),
+        ] {
+            assert!(c.edit(tile(x, z).unwrap(), tile(u, v).unwrap(), k) > 0);
+        }
+        while c.day() < 38 {
+            c.step();
+        }
+        let id = *c.world.finance.firms.keys().next().unwrap();
+        assert!(c.world.enterprises.expanded(id));
+        assert!(c.world.finance.firms[&id].sales >= 16);
+        c.finance_action(finance::Action::Trade)?;
+        while c.day() < 105 && c.world.enterprises.open(id) {
+            c.step();
+        }
+        assert!(!c.world.enterprises.open(id) && !c.staffed(id));
+        let bytes = c.encode()?;
+        let mut copy = City::new(46, c.capacity);
+        copy.restore(&bytes)?;
+        for city in [&mut c, &mut copy] {
+            city.finance_action(finance::Action::Trade)?;
+            for _ in 0..24 * 720 {
+                city.step();
+            }
+            assert!(city.world.enterprises.open(id) && city.staffed(id));
+            assert!(!city.world.enterprises.expanded(id));
+            assert!(city.valid_enterprises() && city.valid_finance());
+            assert!(city.world.finance.cash > 0 && !city.world.finance.unlimited);
+        }
+        assert!(copy.world == c.world);
+        Ok(())
+    }
+}

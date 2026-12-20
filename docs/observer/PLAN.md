@@ -16,7 +16,7 @@ The owner rejected the earlier milestone labels as a measure of full design comp
 
 ## Current production follow-up
 
-Read P6 through P50 in [Production](../../Production.md) and the latest tracker. Preserve the timed native orbit, institutional reach, credit recovery, local scores, journal replay and overlapping treaties when expanding the game. The owner has moved the priority to gameplay. Test management decisions and autonomous recovery in fresh cities. Art parity is still open and can wait. Keep measurements for individual fixtures distinct from general population limits.
+Read P6 through P51 in [Production](../../Production.md) and the latest tracker. Preserve the timed native orbit, institutional reach, credit recovery, local scores, journal replay and overlapping treaties when expanding the game. The owner has moved the priority to gameplay. Test management decisions and autonomous recovery in fresh cities. Art parity is still open and can wait. Keep measurements for individual fixtures distinct from general population limits.
 
 ## Decision order
 
