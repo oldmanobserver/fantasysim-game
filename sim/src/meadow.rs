@@ -40,6 +40,7 @@ use Use::*;
 pub mod ambitions;
 pub mod banking;
 pub mod book;
+pub mod budgets;
 pub mod campaign;
 pub mod careers;
 pub mod creator;
@@ -151,6 +152,7 @@ pub struct District {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct World {
+    pub budgets: budgets::Budgets,
     pub enterprises: enterprises::Enterprises,
     pub textiles: textiles::Textiles,
     pub justice: justice::Justice,
@@ -201,6 +203,7 @@ impl City {
     pub fn new(seed: u32, capacity: [u32; 5]) -> Self {
         Self {
             world: World {
+                budgets: Default::default(),
                 enterprises: Default::default(),
                 textiles: Default::default(),
                 justice: Default::default(),
@@ -322,7 +325,14 @@ impl City {
     pub fn effective_capacity(&self, i: usize) -> u32 {
         self.world.legacy.capacity(i)
             + if i >= 3 {
-                (self.capacity[i] * self.finance_budget() / 100).max(1)
+                (self.capacity[i]
+                    * self.finance_budget()
+                    * self
+                        .world
+                        .budgets
+                        .civic(if i == 3 { Clinic } else { School })
+                    / 10000)
+                    .max(1)
             } else {
                 self.capacity[i]
             }
@@ -743,6 +753,7 @@ impl City {
             || !candidate.valid_justice()
             || !candidate.valid_textiles()
             || !candidate.valid_enterprises()
+            || !candidate.valid_budgets()
             || !candidate.valid_society()
             || !candidate.valid_ambitions()
             || !candidate.valid_services()

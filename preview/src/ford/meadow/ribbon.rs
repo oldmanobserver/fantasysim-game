@@ -193,6 +193,22 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ],
         );
     }
+    if g.tray == 25 {
+        use budgets::Action as D;
+        ledger(c, "Public budgets", &city.budget_lines());
+        actions(
+            c,
+            "Departments",
+            &[
+                ("Roads", Department(D::Roads)),
+                ("Care", Department(D::Care)),
+                ("Schools", Department(D::Schools)),
+                ("Safety", Department(D::Safety)),
+                ("Economy", Tray(22)),
+                ("Treasury", Tray(6)),
+            ],
+        );
+    }
     if g.tray == 24 {
         ledger(c, "Enterprises", &city.enterprise_lines(g.selected));
         actions(
@@ -227,6 +243,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             &[
                 ("Regional trade", Tray(23)),
                 ("Enterprises", Tray(24)),
+                ("Departments", Tray(25)),
                 ("Competition", Tray(14)),
                 ("Treasury", Tray(6)),
             ],

@@ -208,3 +208,7 @@ Select a business and open F > Economy > Enterprises. Profitable firms can reinv
 ## P52 District relief institutions
 
 Civic > More services offers two new 2x2 sites. Soup kitchens ration uncommitted farm meals to hungry homes on the same road network after granary relief. Night shelters lend up to 12 beds to overcrowded local households during live reviews. The funded trial checked bed use, meal conservation, disconnection and recovery after save and reload.
+
+## P53 Department budgets and repairs
+
+F > Economy > Departments cycles roads, care, schools and safety through 100%, 50% and 150% of the city rate. Cuts reduce costs and coverage. Road maintenance arrears slow farm carts to 75% or 50%. Restore full city funding and set roads to 150% to clear arrears. The paid trial saved 12 crowns in six days, delayed a shipment, then matched baseline costs and delivery time after repairs.

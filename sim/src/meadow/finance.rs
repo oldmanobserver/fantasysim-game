@@ -7,6 +7,7 @@ mod competition;
 // staff and district memberships stay fixed. Never persist across edits.
 #[derive(Default)]
 pub(super) struct Projection {
+    roads: i64,
     budget: Option<i64>,
     upkeep: i64,
     jobs: Vec<(Id, Id, i64)>,
@@ -355,7 +356,7 @@ impl City {
         } else {
             let guards = guards.unwrap();
             let mut roads = 0;
-            let mut keep = 12 * w.castle.estates.len() as i64;
+            let mut keep = 1200 * w.castle.estates.len() as i64;
             let staffed = w
                 .economy
                 .residents
@@ -380,7 +381,7 @@ impl City {
                 let connected = self.network[plot.front as usize] != SIZE;
                 let value = plots * 85 + if connected { 125 } else { 0 } + budget;
                 if matches!(l.kind, School | Clinic) {
-                    keep += 5;
+                    keep += 5 * i64::from(w.budgets.civic(l.kind));
                     continue;
                 }
                 let household = l.kind == Homes;
@@ -442,7 +443,8 @@ impl City {
                     plan.jobs.push((SIZE, r.home, 0))
                 }
             }
-            plan.upkeep = keep + (roads + 7) / 8;
+            plan.roads = (roads + 7) / 8;
+            plan.upkeep = keep + 100 * plan.roads;
         }
         let stock: i64 = plan
             .shops
@@ -556,7 +558,8 @@ impl City {
         let duty = customs - f.customs;
         f.customs = customs;
         f.interest = (f.debt - f.bonds) / 500 * if bank { 1 } else { 2 } + f.bonds / 500;
-        let bills = (plan.upkeep * budget / 100 + institutions + f.interest) * days;
+        let adjustment = w.budgets.roads(plan.roads, budget);
+        let bills = (plan.upkeep * budget / 10000 + adjustment + institutions + f.interest) * days;
         f.wages = wages / days;
         // Market imports were paid at dispatch. Include them once in the daily statement.
         let imports = std::mem::take(&mut w.economy.relief.unposted);

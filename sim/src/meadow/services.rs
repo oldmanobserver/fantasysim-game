@@ -260,10 +260,10 @@ impl City {
             .sites
             .values()
             .filter(|s| s.progress == 6)
-            .map(|s| i64::from(s.kind.upkeep()))
+            .map(|s| i64::from(s.kind.upkeep() * self.world.budgets.service(s.kind)))
             .sum::<i64>();
         (
-            (bills * i64::from(self.finance_budget()) + 99) / 100,
+            (bills * i64::from(self.finance_budget()) + 9999) / 10000,
             self.staffed_count(Bank) > 0,
         )
     }
@@ -315,7 +315,11 @@ impl City {
             s.workers
                 .extend(workers.drain(workers.len() - usize::from(s.staff)..));
             s.served = s.demand.min(
-                s.kind.capacity() * u32::from(s.staff) * funding / (100 * u32::from(required)),
+                s.kind.capacity()
+                    * u32::from(s.staff)
+                    * funding
+                    * self.world.budgets.service(s.kind)
+                    / (10000 * u32::from(required)),
             );
             *demand -= s.served;
         }

@@ -581,7 +581,7 @@ impl City {
             {
                 return false;
             }
-            if advance && !d.blocked {
+            if advance && !d.blocked && self.world.budgets.cart_moves(self.world.ticks) {
                 if !d.picked {
                     *e.stock.get_mut(farm).unwrap() -= d.cargo;
                     d.picked = true;
