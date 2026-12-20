@@ -211,7 +211,12 @@ impl City {
                 marks.push((offset(a, x, 0)?, offset(a, x + 6, 0)?, Stone));
                 marks.push((offset(a, x, 1)?, offset(a, x + 6, 2)?, Homes));
                 if action == Village {
-                    marks.push((offset(a, x, 3)?, offset(a, x + 6, 3)?, Road));
+                    // Keep every front door on one road network, with
+                    // enough frontage for a farm, market and workshop.
+                    marks.push((offset(a, 7, 0)?, offset(a, 14, 0)?, Road));
+                    marks.push((offset(a, 7, 1)?, offset(a, 10, 4)?, Farms));
+                    marks.push((offset(a, 11, 1)?, offset(a, 12, 2)?, Commerce));
+                    marks.push((offset(a, 13, 1)?, offset(a, 14, 2)?, Industry));
                 }
             }
         }

@@ -128,3 +128,7 @@ Open **O > Civilization**. Every day the city meets all the current requirements
 ### A first week in Alder Vale
 
 Start a fresh game and choose the village option in F1 or lay out your own neighborhood. Follow a worker in P > Journals and try shorter shifts. At midnight compare households in P > Households. Check the selected home in F > Competition to see which farm and shop won its business. In P > Hearings consider a ruling before the deadline. Open O > Civilization before the first promotion to choose which services should grow. The last household review contributes a quarter of base city happiness before hearing effects.
+
+## P37 Daily accounts and a working village
+
+F1 > Start village now connects seven homes, a farm, a market and a workshop on the same street. Residents prefer nearby stocked markets. The seed 46 starter reached Borough on day 8 and missed no portions over the first fortnight. The previous layout had no suppliers and all seven homes were in hardship by day 120. Projections now post every day and carry fractional taxes forward. F shows the thirty-day operating trend, including the effect of tax above 15% on cottage income. Repaying a private account blocks another draw until tomorrow. The regular-funds trials replace the unlimited overrides. Run cargo run --locked --release -p observer-sim --example balance for the tax comparison with live streets through day 15. The larger layout at 75% funding stayed solvent at 15% and 20% tax, but 25% put 43 homes in hardship by day 365. These are layout-specific results.

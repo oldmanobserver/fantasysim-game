@@ -54,7 +54,7 @@ impl Meadow {
                         self.zoom = self.camera.radius;
                         self.paused = false;
                         self.message =
-                            "Village started. Watch households arrive or press Space to pause."
+                            "Village started. Watch food reach the market. Add a clinic and school as revenue grows."
                                 .into();
                         self.refresh()
                     }

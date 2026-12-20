@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P36 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P37 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Gameplay priority
 
@@ -182,3 +182,7 @@ P > Hearings or an alert opens cases about bread, medical access, industry, scho
 ## P36 Civilization and lasting traditions
 
 Open O > Civilization. Maintain a working settlement to become a Borough, Chartered city, Regional capital and Civilization. Each new stage retains earlier conditions. Earn 7, 30, 180 and 730 days of progress respectively. A bad day costs one day of progress. Choose Stewardship, Guilds or Learning before promotion. Each permanent award adds 20 prestige and increases capacity at the relevant staffed sites. Promotions appear in history exports. The latest household review now contributes a quarter of the base city happiness score before hearing effects. Historical projection uses the latest live household review. Balance and long-session pacing remain open. Reviewed vale_journals, vale_households, vale_competition, vale_hearings and vale_ages. The legacy trial with later unlimited funds recorded promotions on days 8, 38, 383 and 4131. See legacy-check.json.
+
+## P37 Daily accounts and a working village
+
+F1 > Start village now connects seven homes, a farm, a market and a workshop on the same street. Residents prefer nearby stocked markets. The seed 46 starter reached Borough on day 8 and missed no portions over the first fortnight. The previous layout had no suppliers and all seven homes were in hardship by day 120. Projections now post every day and carry fractional taxes forward. F shows the thirty-day operating trend, including the effect of tax above 15% on cottage income. Repaying a private account blocks another draw until tomorrow. The regular-funds trials replace the unlimited overrides. Run cargo run --locked --release -p observer-sim --example balance for the tax comparison with live streets through day 15. The larger layout at 75% funding stayed solvent at 15% and 20% tax, but 25% put 43 homes in hardship by day 365. These are layout-specific results.

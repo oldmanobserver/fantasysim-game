@@ -465,6 +465,8 @@ pub fn legacy_trial() -> Result<City, String> {
     c.edit(at(6, 8), at(9, 11), Farms);
     c.edit(at(10, 10), at(11, 11), Commerce);
     c.edit(at(12, 10), at(13, 11), Industry);
+    c.edit(at(44, 8), at(53, 11), Farms);
+    c.edit(at(54, 10), at(59, 11), Commerce);
     c.edit(at(16, 11), at(16, 11), Clinic);
     c.edit(at(20, 11), at(20, 11), School);
     for (x, k) in [
@@ -491,7 +493,8 @@ pub fn legacy_trial() -> Result<City, String> {
     if c.world.finance.cash != cash - 120 {
         return Err("Grant cost missing".into());
     }
-    c.world.finance.unlimited = true;
+    c.finance_action(finance::Action::TaxUp)?;
+    c.finance_action(finance::Action::FundingDown)?;
     if c.legacy_action(Fund).is_ok() {
         return Err("Duplicate grant".into());
     }
@@ -557,7 +560,6 @@ fn pledge_streak_breaks_and_resumes() {
     for _ in 0..100 {
         c.step();
     }
-    c.world.finance.unlimited = true;
     c.legacy_action(self::Action::NextGoal).unwrap();
     c.legacy_action(self::Action::Pledge).unwrap();
     c.project(10, None);

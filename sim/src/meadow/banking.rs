@@ -185,7 +185,7 @@ impl City {
                 return Err("Public firms already have city backing.".into())
             }
             Credit if b.notes.contains_key(&id) || b.barred.contains_key(&id) => {
-                return Err("Existing loan or default prevents another draw.".into())
+                return Err("Credit unavailable. Check your loan or the next eligible day.".into())
             }
             Credit
                 if b.public
@@ -238,6 +238,7 @@ impl City {
             Repay => {
                 let mut n = b.notes.remove(&id).unwrap();
                 Banking::settle(f, id, &mut n, 112);
+                b.barred.insert(id, day + 1);
                 "Borrower settled principal and fee."
             }
             Transfer => {
@@ -293,7 +294,7 @@ impl City {
         let day = self.day();
         let mut lines = vec![
             format!("{}   Cash {}", f.condition(), f.cash),
-            format!("30d forecast {:+}", f.cash - f.arrears + 30 * f.net),
+            format!("30d forecast {:+}", f.cash - f.arrears + f.monthly_net()),
             format!("Debt {}   Unpaid {}", f.debt, f.arrears),
             format!("Bankruptcies {}   Aid D{}", b.filings, b.aid_until.max(day)),
             if b.receivership(day) {
@@ -417,6 +418,9 @@ pub fn banking_check() -> Result<serde_json::Value, String> {
         return Err("Encumbered sale".into());
     }
     c.banking_action(Repay, Some(firm))?;
+    if c.banking_action(Credit, Some(firm)).is_ok() {
+        return Err("Repeated same-day draw".into());
+    }
     c.banking_action(Transfer, Some(firm))?;
     let save = c.encode()?;
     let mut other = c.clone();

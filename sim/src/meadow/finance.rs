@@ -1,5 +1,5 @@
 //! Crown accounts. Internal transfers conserve cash against the outside economy.
-//! One live day per posting. During a frozen street projection, batch invoices.
+//! Settle each day, including projected days, before the next policy decision.
 use super::*;
 #[path = "competition.rs"]
 mod competition;
@@ -38,6 +38,7 @@ pub struct Account {
     pub levy: i64,
     pub sales: i64,
     // Seller's quote in hundredths of a crown, and orders in the last statement.
+    levy_fraction: i64,
     quote: i64,
     orders: u32,
     receipts: i64,
@@ -50,6 +51,7 @@ pub struct Account {
 pub struct Finance {
     pub cash: i64,
     pub net: i64,
+    recent: VecDeque<i64>,
     pub debt: i64,
     pub price: i64,
     pub tax: u32,
@@ -71,7 +73,6 @@ pub struct Finance {
     pub customs: i64,
     pub(super) outside: i64,
     through: u64,
-    street: u64,
     bank: bool,
 }
 impl Default for Finance {
@@ -79,6 +80,7 @@ impl Default for Finance {
         Self {
             cash: OPENING,
             net: 0,
+            recent: VecDeque::new(),
             debt: 0,
             price: 3,
             tax: 10,
@@ -100,12 +102,26 @@ impl Default for Finance {
             customs: 0,
             outside: 0,
             through: 0,
-            street: 0,
             bank: false,
         }
     }
 }
+impl Account {
+    fn assess(&mut self, base: i64, tax: u32) -> i64 {
+        let charge = base * i64::from(tax) + self.levy_fraction;
+        self.levy_fraction = charge % 100;
+        charge / 100
+    }
+}
 impl Finance {
+    // The projection shows operating cash flow. Construction and borrowing
+    // are one-off balance changes, outside this estimate.
+    pub fn monthly_net(&self) -> i64 {
+        (self.net + self.recent.iter().sum::<i64>()) * 30 / (1 + self.recent.len() as i64)
+    }
+    fn cottage_income(&self) -> i64 {
+        7 - i64::from(self.tax.saturating_sub(15) / 5)
+    }
     pub fn available(&self) -> i64 {
         if self.unlimited {
             LIMIT
@@ -120,7 +136,7 @@ impl Finance {
             "Insolvent"
         } else if self.arrears > 0 {
             "Missed payments"
-        } else if self.net < 0 {
+        } else if self.monthly_net() < 0 {
             "Deficit"
         } else {
             "Balanced"
@@ -175,7 +191,9 @@ impl City {
                     f.tax.saturating_sub(5)
                 };
                 if f.tax >= 25 {
-                    "High levies delay new firms."
+                    "High levies cut cottage income and delay new firms."
+                } else if f.tax > 15 {
+                    "High levies cut cottage income at settlement."
                 } else {
                     "New rate applies at settlement."
                 }
@@ -284,11 +302,7 @@ impl City {
         if f.through >= day {
             return;
         }
-        let n = day - f.through;
-        if f.street == self.world.ticks && day > 120 && n < 30 {
-            return;
-        }
-        let days = n as i64;
+        let days = (day - f.through) as i64;
         let (institutions, bank) = self.institution_costs();
         let budget = i64::from(self.finance_budget());
         let mut guards = self.estate_workers();
@@ -301,8 +315,15 @@ impl City {
         );
         let w = &mut self.world;
         let f = &mut w.finance;
+        // Store previous statements only. A late banking adjustment
+        // remains part of the current statement until tomorrow.
+        if f.through > 0 {
+            if f.recent.len() == 29 {
+                f.recent.pop_front();
+            }
+            f.recent.push_back(f.net);
+        }
         f.through = day;
-        f.street = w.ticks;
         f.bank = bank;
         let mut payroll = 0;
         let mut roads = 0;
@@ -343,6 +364,7 @@ impl City {
             } else {
                 f.firms.remove(&id)
             };
+            let levy_fraction = old.as_ref().map_or(0, |a| a.levy_fraction);
             let prior = old.as_ref().map_or(0, |a| a.quote);
             let fraction = old.as_ref().map_or(0, |a| a.fraction);
             let cash = old.map_or_else(
@@ -358,6 +380,7 @@ impl City {
                 cash,
                 value,
                 fraction,
+                levy_fraction,
                 ..Default::default()
             };
             if household {
@@ -422,9 +445,9 @@ impl City {
         }
         let mut taxes = 0;
         f.hardship = 0;
+        let work = f.cottage_income() * days;
         for (&id, home) in &mut f.households {
             // Cottage work earns the household a basic income from outside the settlement.
-            let work = 7 * days;
             f.outside -= work;
             home.cash += work;
             let district = self.network[w.plots[&id].front as usize];
@@ -458,7 +481,10 @@ impl City {
                 }
             }
             f.outside += rest;
-            let levy = (home.wages + work + home.value * days / 50) * i64::from(f.tax) / 100;
+            // Carry sub-crown assessments forward. Tiny firms and homes
+            // should pay the same effective rate as large ones over time.
+            let base = home.wages + work + home.value * days / 50;
+            let levy = home.assess(base, f.tax);
             home.levy = home.cash.min(levy);
             home.cash -= home.levy;
             taxes += home.levy;
@@ -467,7 +493,7 @@ impl City {
             }
         }
         for firm in f.firms.values_mut() {
-            let levy = (firm.sales - firm.wages).max(0) * i64::from(f.tax) / 100;
+            let levy = firm.assess((firm.sales - firm.wages).max(0), f.tax);
             firm.levy = levy.min(firm.cash);
             firm.cash -= firm.levy;
             taxes += firm.levy;
@@ -497,8 +523,9 @@ impl City {
 
     pub fn finance_lines(&self, selected: Option<Id>) -> Vec<String> {
         let f = &self.world.finance;
-        let outlook = if f.net < 0 {
-            format!("{} days of reserves", f.cash / (-f.net))
+        let trend = f.monthly_net();
+        let outlook = if trend < 0 {
+            format!("{} days of reserves", 30 * f.cash / (-trend))
         } else {
             "Reserves stable".into()
         };
@@ -557,13 +584,17 @@ impl City {
         if lines.len() == 12 {
             lines.push("Inspect a home or firm after day 1.".into())
         }
+        lines.push(format!("{}d trend / 30 days  {trend:+}", f.through.min(30)));
+        lines.push(format!("Cottage work  {} cr per home", f.cottage_income()));
+        lines.push("Above 15% slows cottage trade.".into());
         lines
     }
     pub fn valid_finance(&self) -> bool {
         let f = &self.world.finance;
         f.through <= self.day()
-            && self.day() - f.through < 30
-            && f.street <= self.world.ticks
+            && f.through == self.world.archive.through
+            && f.recent.len() == f.through.saturating_sub(1).min(29) as usize
+            && f.recent.iter().all(|v| (-LIMIT..=LIMIT).contains(v))
             && matches!(f.funding, 50 | 75 | 100 | 125)
             && f.tax <= 30
             && f.tax.is_multiple_of(5)
@@ -588,6 +619,7 @@ impl City {
             && f.customs as i128 <= self.world.trade.accounts().treasury
             && f.households.iter().chain(f.firms.iter()).all(|(&i, a)| {
                 i < SIZE
+                    && (0..100).contains(&a.levy_fraction)
                     && [a.cash, a.levy, a.sales, a.wages, a.value]
                         .iter()
                         .all(|n| (0..=LIMIT).contains(n))
@@ -640,4 +672,40 @@ fn recover_with_credit() {
     c.finance_action(Action::Borrow).unwrap();
     assert_eq!(c.world.finance.arrears, 0);
     assert!(c.valid_finance());
+}
+
+#[test]
+fn late_bonds_never_reprice_previous_days() {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    c.project(148, None);
+    assert_eq!(c.world.finance.through, 149);
+    c.finance_action(Action::Bond).unwrap();
+    let before = c.world.finance.cash;
+    c.project(1, None);
+    let f = &c.world.finance;
+    assert_eq!(before - f.cash, f.interest);
+    assert_eq!(f.interest, 4);
+    assert_eq!(f.monthly_net(), -4);
+    assert!(c.valid_finance());
+}
+#[test]
+fn small_profits_pay_fractional_tax_over_time() {
+    let mut acct = Account::default();
+    assert_eq!((0..30).map(|_| acct.assess(2, 10)).sum::<i64>(), 6);
+    assert_eq!(acct.levy_fraction, 0);
+}
+#[test]
+fn village_first_fortnight() {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let a = tile(44, 46).unwrap();
+    c.author(creator::Action::Village, a, a).unwrap();
+    while c.day() < 15 {
+        c.step();
+        assert_eq!(c.world.economy.relief.missed, 0);
+    }
+    let f = &c.world.finance;
+    assert!(!f.unlimited && f.cash > OPENING && f.hardship == 0 && f.arrears == 0);
+    assert!(c.world.economy.conserved() && c.valid_finance());
+    assert!(c.world.legacy.honors().any(|(_, name)| name == "Borough"));
+    c.restore(&c.encode().unwrap()).unwrap();
 }

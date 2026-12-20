@@ -426,7 +426,13 @@ impl City {
                                 .get(&d)?
                                 .iter()
                                 .copied()
-                                .find(|m| e.stock.get(m).is_some_and(|n| *n > 0))
+                                .filter(|m| e.stock.get(m).is_some_and(|n| *n > 0))
+                                .min_by_key(|&m| {
+                                    let door = self.world.plots[&m].front;
+                                    (door % SIDE).abs_diff(r.at % SIDE)
+                                        + (door % PLANE / SIDE).abs_diff(r.at % PLANE / SIDE)
+                                        + 12 * floor(door).abs_diff(floor(r.at))
+                                })
                         });
                         if shop.is_some() {
                             r.shopping = true;

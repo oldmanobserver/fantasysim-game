@@ -524,7 +524,6 @@ pub fn ambitions_check() -> Result<serde_json::Value, String> {
     if c.world.ambitions.petitions[0].done != done {
         return Err("Petition replay drift".into());
     }
-    c.world.finance.unlimited = true;
     c.project(90, None);
     if !c.world.ambitions.agriculture() || !c.world.ambitions.metallurgy() {
         return Err("Discovery missing".into());
@@ -559,7 +558,9 @@ fn no_grant_or_early_monument() {
 fn optional_requests_decline_and_return() {
     let mut c = City::new(46, [36, 12, 16, 30, 24]);
     let a = tile(8, 48).unwrap();
-    c.author(creator::Action::Village, a, a).unwrap();
+    // A food petition needs occupied homes without local suppliers.
+    c.edit(a, a + 6, Road);
+    c.edit(a + SIDE, a + 2 * SIDE + 6, Homes);
     for _ in 0..35 {
         c.step();
     }
