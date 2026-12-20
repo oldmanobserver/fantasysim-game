@@ -369,10 +369,35 @@ pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32) {
             roof(m, well + V::Y * 0.82, 0.9, 0.75, 0.27, BRICK);
         }
         let len = -rear - 2.32;
+        let split = if flock::grazing(id, w, d) {
+            let mid = p + V::new(3.02 - w, 0., rear + 0.21 + len * 0.5);
+            border(m, mid, V::Z * len, true, id);
+            for side in [-1., 0., 1.] {
+                block(m, mid + V::Z * len * 0.49 * side, 0.073, 0.285, 0.077, WOOD);
+            }
+            for i in 0..29 {
+                let seed = id as u32 + 73 * i;
+                let at = mid - V::X * (0.12 + 2.54 * noise(seed))
+                    + V::Z * len * 0.46 * (2. * noise(seed + 11) - 1.);
+                let dx = V::X * 0.047;
+                m.tri(
+                    (at - dx).to_array(),
+                    (at + dx).to_array(),
+                    (at + V::Y * (0.06 + noise(seed + 13) * 0.049)).to_array(),
+                    LEAF,
+                );
+                if i % 4 == 1 {
+                    landscape::bloom(m, at + V::Y * 0.074, 0.054, seed);
+                }
+            }
+            2.94
+        } else {
+            0.
+        };
         garden(
             m,
-            p + V::new(0., 0., rear + 0.21 + len * 0.5),
-            2. * w - 0.45,
+            p + V::new(split * 0.5, 0., rear + 0.21 + len * 0.5),
+            2. * w - 0.45 - split,
             len,
             id.is_multiple_of(2),
         );

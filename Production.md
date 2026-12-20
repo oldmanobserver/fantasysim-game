@@ -4,11 +4,11 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P17 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P22 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Visual acceptance
 
-Compare all ten views at street level and from above. The gallery uses the original companion PNGs at full resolution and unedited engine output. Free Build starts empty. These review towns and camera positions are automated examples of what can be built. The paintings show more varied terrain, roof silhouettes, foliage, crowds and animal poses. Copperdeep still uses one playable floor, canopy homes repeat on a grid and the ferry serves a narrow channel. A normal-speed interactive art and performance review remains open. The synchronized orbit is an offscreen fixture and excludes window presentation.
+Compare all ten views at street level and from above. The gallery uses the original companion PNGs at full resolution and unedited engine output. Free Build starts empty. These review towns and camera positions are automated examples of what can be built. Open the earlier build below a comparison to inspect the same view where available. Terrain now rolls within the playable area, with automatic grading around sites. The paintings still have softer silhouettes, richer foliage, more expressive faces and greater variation in street life. Copperdeep still uses one playable floor, canopy homes repeat on a grid and the ferry serves a narrow channel. A normal-speed interactive art and performance review remains open. The synchronized orbit is an offscreen fixture and excludes window presentation.
 
 ## P1 Graphics and interface
 
@@ -105,3 +105,7 @@ Press U near a street to frame an actual resident in their current position. The
 ## P21 Soft light and orchard detail
 
 Compare vale_faces and vale_gables with the previous milestone. Smooth surface directions now shade faces, clothing and orchard foliage. Packing directions into tagged color channels preserves the six-float mesh format. Verify both the rotated and mirrored cases before changing vertex decoding. Compare-Art now includes 13 views. Checked all 37 gallery images against the source artwork, current captures and P17.
+
+## P22 Grazing fields in Alder Vale
+
+Y visits the closest developed surface farm measuring at least 3 by 3. Cattle and sheep graze beside crops. This is visual detail with no effect on food or staffing. The first screenshot exposed a hidden farm, so the camera now keeps the targeted field visible. The regression test uses actual renderer occlusion. Compare vale_pasture with page 4 and vale_faces with page 7. Open target/reviews/20261220-112653-431-art-review.html or run scripts/Compare-Art.ps1 -Review 20261220-112653-431 -Baseline 20261220-110449-525. Checked all 39 embedded images against the originals. Further review should focus on rigid crop rows, building spacing, painterly material detail, facial expression, crowd variety and rolling streets.

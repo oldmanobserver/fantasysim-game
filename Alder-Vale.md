@@ -6,6 +6,10 @@ Choose Keep (9), Refuge (0) or Citadel (K) from Civic on the surface. Click once
 
 ## Visit your town
 
+Point to a busy street and press U to frame a nearby resident. This places the camera beside them and leaves the clock alone. Pause with Space to study a face or keep the town running to see people pass. Wheel zoom now reaches eye level. Press Y to visit the nearest developed surface farm with a pasture. Farms at least three tiles wide and three deep share their rear field between crops and grazing cattle and sheep. The animals animate with simulation time. They add no new economy rules or chores. Ctrl+Y still redoes an edit.
+
+Surface hills automatically level around development. The camera, mouse ray and preview sample the sloping ground. River crossings continue to use the road plane.
+
 Press Z to visit a market square after two commercial plots at least 2 by 2 develop on the same road network. M frames the nearest windmill on the current level. Some developed farms three tiles wide or wider have mills. Resume time to see the sails move. Press V for the immersive view, V or Esc to return and R to reset the camera. Middle drag lowers the camera to street height.
 
 ## Ride through town

@@ -64,7 +64,10 @@ try {
     if (Test-Path -LiteralPath (Join-Path $root "$Review/vale_gables.png")) {
         Add-Comparison 1 'Gables and gardens' 'vale_gables' 'Look at the dormers, swept eaves, flower boxes and orchard trees from the opposite side of the street.'
     }
-    Add-Comparison 2 'Farm country' 'vale_mill' 'Compare the sail cloth, timber supports and stonework. The reference has richer pastures and livestock.'
+    Add-Comparison 2 'Farm country' 'vale_mill' 'Compare the sail cloth, timber supports and stonework. The edge of the farm now supports a grazing strip.'
+    if (Test-Path -LiteralPath (Join-Path $root "$Review/vale_pasture.png")) {
+        Add-Comparison 2 'Grazing beside the crops' 'vale_pasture' 'The same farm from the rear fence. Cattle and sheep graze on a strip within the developed plot.'
+    }
     Add-Comparison 3 'Copperdeep' 'free_copperdeep' 'The lift and lamps mark an excavated district. The reference stacks occupied streets across several terraces.'
     Add-Comparison 4 'Among the boughs' 'free_boughs' 'Arched railings and draped flowers line the timber deck. Its edges still follow the build grid.'
     Add-Comparison 5 'Market square' 'vale_court' 'The fountain shares a working market plot. Its compact court has less gathering space than the illustration.' 'vale_lane'

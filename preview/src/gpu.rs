@@ -1010,6 +1010,7 @@ impl Gpu {
             "creator_quay",
             "vale_gables",
             "vale_faces",
+            "vale_pasture",
             "vale_ride",
             "creator_rules",
             "creator_access",
@@ -1033,8 +1034,10 @@ impl Gpu {
                     "vale_evening" | "vale_lanterns" | "vale_festival" | "vale_moonbridge" => 19.6,
                     "vale_dusk" => 19.2,
                     "vale_lane" | "vale_overlook" | "vale_market" | "vale_banks" | "vale_plan"
-                    | "creator_quay" | "vale_gables" | "vale_faces" | "vale_ride"
-                    | "vale_court" | "vale_capital" | "vale_spires" | "vale_mill" => 10.,
+                    | "creator_quay" | "vale_gables" | "vale_faces" | "vale_pasture"
+                    | "vale_ride" | "vale_court" | "vale_capital" | "vale_spires" | "vale_mill" => {
+                        10.
+                    }
                     _ => 8.,
                 },
                 0.,
@@ -1051,6 +1054,7 @@ impl Gpu {
                     | "creator_quay"
                     | "vale_gables"
                     | "vale_faces"
+                    | "vale_pasture"
                     | "vale_ride"
                     | "vale_banks"
                     | "free_copperdeep"

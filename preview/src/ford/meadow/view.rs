@@ -298,8 +298,18 @@ pub fn occluders(g: &Meadow) -> Vec<Id> {
             if floor(id) != g.layer || l.kind.road() || !l.built() {
                 return None;
             }
-            g.city
-                .property(id)
+            // A camera aimed inside a field must keep that property visible.
+            // Only a different property between the eye and focus can occlude it.
+            let cells = g.city.property(id);
+            if l.kind == Farms
+                && cells.iter().any(|&cell| {
+                    let offset = point(cell) - cam.target;
+                    offset.x.abs() <= 1. && offset.z.abs() <= 1.
+                })
+            {
+                return None;
+            }
+            cells
                 .into_iter()
                 .any(|cell| {
                     let off = point(cell) - cam.target;
@@ -789,6 +799,10 @@ fn ferry(g: &Meadow, m: &mut Mesh) {
     harbor::fleet(m, center, phase, sailing, lo, hi);
 }
 mod figures;
+mod flock;
+pub(super) fn pasture_view(g: &Meadow) -> Option<Camera> {
+    flock::visit(g)
+}
 mod harbor;
 mod mount;
 mod smooth;
@@ -863,6 +877,7 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>) -> Mesh {
         }
         ferry(g, &mut m);
         grounds::sails(g, &mut m);
+        flock::animate(g, &mut m);
         keep_view::actors(g, &mut m);
         lantern::actors(g, &mut m);
     }

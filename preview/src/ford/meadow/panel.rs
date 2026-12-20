@@ -609,7 +609,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
             }
             Clinic | School => "Place over unbuilt zones. Connect a road at the gold gate.",
             Erase => "Drag to clear land. Occupied homes and residents will be removed.",
-            Inspect => "U Street    N Ride    Z Market    M Mill    I Inspect    V Hide",
+            Inspect => "U Street   N Ride   Z Market   M Mill   Y Pasture   I Inspect   V Hide",
         }
     };
     let strip = if ribbon::standard(g) { 615. } else { 653. };

@@ -809,54 +809,32 @@ impl Meadow {
                         F10 => Level(3),
                         KeyZ if self.control && self.shift => Redo,
                         KeyZ if self.control => Button::Undo,
-                        KeyU if !self.control
-                            && !self.in_district
-                            && ribbon::standard(self)
-                            && self.stroke.is_none() =>
+                        KeyU | KeyM | KeyZ | KeyY
+                            if !self.control
+                                && !self.in_district
+                                && ribbon::standard(self)
+                                && self.stroke.is_none() =>
                         {
-                            if let Some(cam) = view::resident_view(self) {
+                            let (focus,label,missing)=match k{
+                                KeyU=>(view::resident_view(self),"Street view","No residents in view. Try a busy street in daylight."),
+                                KeyM=>(view::mill_view(self),"Windmill","Grow broad farm plots to find a windmill on this level."),
+                                KeyY=>(view::pasture_view(self),"Pasture","Grow a surface farm at least 3 by 3 to visit a pasture."),
+                                _=>(view::market_view(self),"Market square","Market square needs two connected commercial sites of at least 2x2."),
+                            };
+                            if let Some(cam) = focus {
                                 self.act(Tool(Inspect));
                                 self.camera = cam;
                                 self.zoom = cam.radius;
                                 self.follow = None;
                                 self.selected = None;
                                 self.hover = None;
-                                self.message =
-                                    "Street view    Wheel to zoom    V hides controls    R resets"
-                                        .into();
+                                self.message = format!(
+                                    "{label}    Wheel to zoom    V hides controls    R resets"
+                                );
                                 self.refresh();
                             } else {
-                                self.message =
-                                    "No residents in view. Try a busy street in daylight.".into();
+                                self.message = missing.into();
                                 self.hud = true;
-                            }
-                            return;
-                        }
-                        KeyM | KeyZ
-                            if !self.control && !self.in_district && ribbon::standard(self) =>
-                        {
-                            self.hud = true;
-                            let mill = k == KeyM;
-                            let focus = if mill {
-                                view::mill_view(self)
-                            } else {
-                                view::market_view(self)
-                            };
-                            if let Some(cam) = focus {
-                                self.act(Tool(Inspect));
-                                self.camera = cam;
-                                self.zoom = cam.radius;
-                                self.selected = None;
-                                self.hover = None;
-                                self.refresh();
-                                self.message = if mill {
-                                    "Windmill    V hides controls    R resets the camera"
-                                } else {
-                                    "Market square    V hides controls    R resets the camera"
-                                }
-                                .into();
-                            } else {
-                                self.message=if mill {"Grow broad farm plots to find a windmill on this level."}else{"Market square needs two connected commercial sites of at least 2x2."}.into();
                             }
                             return;
                         }

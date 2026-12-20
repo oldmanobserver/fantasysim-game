@@ -3,9 +3,15 @@
 ## Current handoff | 20 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P17. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
-- **Evidence** target/reviews/20261220-112146-770.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P22. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
+- **Evidence** target/reviews/20261220-112653-431.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
 - **Next** Compare the latest live captures and art review with the GDD and the original Art Direction PDF. See Production.md for remaining gaps and live checks. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P22 Grazing fields in Alder Vale
+
+Started on main at game ce1db8d and items a54ac43. Y visits the closest developed surface farm measuring at least 3 by 3. Cattle and sheep graze beside crops. This is visual detail with no effect on food or staffing. The first screenshot exposed a hidden farm, so the camera now keeps the targeted field visible. The regression test uses actual renderer occlusion. Compare vale_pasture with page 4 and vale_faces with page 7. Open target/reviews/20261220-112653-431-art-review.html or run scripts/Compare-Art.ps1 -Review 20261220-112653-431 -Baseline 20261220-110449-525. Checked all 39 embedded images against the originals. Further review should focus on rigid crop rows, building spacing, painterly material detail, facial expression, crowd variety and rolling streets.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 179 tests, replay and 136 PNG captures passed. Verified target/reviews/20261220-112653-431.zip and its report. Human acceptance remains open.
 
 ## 20 December 2026 | P21 Soft light and orchard detail
 
