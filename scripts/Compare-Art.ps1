@@ -14,11 +14,24 @@ foreach ($id in @($Review,$Baseline)) {
 $html = [Text.StringBuilder]::new()
 [void]$html.AppendLine('<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Fantasy Observer | Art review</title>
 <style>body{background:#101a23;color:#f8efe3;margin:3vw;font:17px/1.5 system-ui}h1,h2{font:normal 2.1em Georgia;margin:12px 0}h1{font-size:clamp(36px,5vw,76px)}figcaption,small,summary{color:#f2c875;letter-spacing:.06em}figure{margin:0;min-width:0}section{border-top:1px solid #756247;margin-top:42px;padding-top:14px}div{display:grid;grid-template-columns:1fr 1fr;gap:18px}img{width:100%;display:block;margin:8px 0 16px}summary{cursor:pointer}details figure{max-width:900px;margin-top:16px}p{max-width:85ch;color:#d7e0e5}@media(max-width:850px){div{grid-template-columns:1fr}}</style>
-<small>FANTASY OBSERVER &nbsp; / &nbsp; ART REVIEW &nbsp; / &nbsp; P11 &ndash; P16</small><h1>Walking through Alder Vale</h1><p>Original plates from the Art Direction v0.1 companion archive compared with unedited Observer Engine captures from Free Build. The review builds a town using live simulation rules. The paintings set the visual direction. Cameras and layouts vary.</p>')
+<small>FANTASY OBSERVER &nbsp; / &nbsp; ART REVIEW</small><h1>Walking through Alder Vale</h1><p>Original plates from the Art Direction v0.1 companion archive compared with unedited Observer Engine captures from Free Build. The review builds a town using live simulation rules. The paintings set the visual direction. Cameras and layouts vary. Choose an image for a closer look.</p>
+<style>figure button{background:none;padding:0;border:none;display:block;width:100%;cursor:zoom-in}dialog{border:1px solid #f2c875;background:#101a23;color:white;width:95vw;padding:1vw}dialog::backdrop{background:#071017ed}dialog button{background:#f2c875;padding:8px 16px;cursor:pointer}dialog img{max-height:82vh;object-fit:contain}</style>
+<dialog><form method=dialog><button>Close</button> <span></span></form><img alt=""></dialog>
+<script>document.addEventListener("click", e=>{
+ const button=e.target.closest("figure button")
+ if(!button)return
+ const source=button.querySelector("img"), modal=document.querySelector("dialog")
+ modal.querySelector("span").textContent=source.alt
+ const image=modal.querySelector("img")
+ image.src=source.src
+ image.alt=source.alt
+ modal.showModal()
+})</script>')
+[void]$html.AppendLine("<small>Capture $Review</small>")
 function Add-ArtFrame([string]$label, [byte[]]$image) {
-    [void]$html.Append("<figure><figcaption>$label</figcaption><img alt='$label' src='data:image/png;base64,")
+    [void]$html.Append("<figure><figcaption>$label</figcaption><button><img loading='lazy' alt='$label' src='data:image/png;base64,")
     [void]$html.Append([Convert]::ToBase64String($image))
-    [void]$html.AppendLine("'></figure>")
+    [void]$html.AppendLine("'></button></figure>")
 }
 function Add-Comparison([int]$plate,[string]$title,[string]$view,[string]$note,[string]$old) {
     $prefix = '{0:D2}_' -f $plate
@@ -36,7 +49,7 @@ function Add-Comparison([int]$plate,[string]$title,[string]$view,[string]$note,[
     Add-ArtFrame "Alder Vale &middot; $view" ([IO.File]::ReadAllBytes((Join-Path $root "$Review/$view.png")))
     [void]$html.AppendLine("</div><p>$note</p>")
     if ($old -and $Baseline) {
-        [void]$html.AppendLine('<details><summary>Earlier build</summary>')
+        [void]$html.AppendLine("<details><summary>Earlier build &middot; $Baseline</summary>")
         Add-ArtFrame "Earlier view &middot; $old" ([IO.File]::ReadAllBytes((Join-Path $root "$Baseline/$old.png")))
         [void]$html.AppendLine('</details>')
     }

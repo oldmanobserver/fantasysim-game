@@ -4,7 +4,11 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P16 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P17 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+
+## Visual acceptance
+
+Compare all ten views at street level and from above. The gallery uses the original companion PNGs at full resolution and unedited engine output. Free Build starts empty. These review towns and camera positions are automated examples of what can be built. The paintings show more varied terrain, roof silhouettes, foliage, crowds and animal poses. Copperdeep still uses one playable floor, canopy homes repeat on a grid and the ferry serves a narrow channel. A normal-speed interactive art and performance review remains open. The synchronized orbit is an offscreen fixture and excludes window presentation.
 
 ## P1 Graphics and interface
 
@@ -81,3 +85,7 @@ Compare free_copperdeep and free_boughs with pages 5 and 6. Use F7 and F8 in the
 ## P16 Mounted streets and the ferry quay
 
 Use N on a connected surface road. Left and right request turns, up cancels, Space stops or starts the horse, and Esc returns. The simulation keeps its previous clock setting. Stone crossings add a gate when clear. The Last Ferry adds the working cargo boat, crane and lighthouse when there is room. Compare vale_ride and creator_quay against pages 11 and 8. Run scripts/Compare-Art.ps1 -Review 20261220-110044-271 -Baseline 20261220-101747-679 to recreate the local gallery. Omit -Baseline on machines without P10. Confirmed all 24 embedded PNGs match their source bytes.
+
+## P17 River vegetation and light
+
+Compared the final landscape, gate flowers, sky, lantern court and neighborhood captures against the previous build. The first foliage pass failed the 1,250,000 vertex limit. Concentrating folded foliage along the river restored the existing budget. Open target/reviews/20261220-110449-525-art-review.html for ten pairs and four earlier views. Verified all 24 embedded images byte for byte. The native orbit median was 2.8403 ms over 64 synchronized samples on this machine. Review performance during live play separately.

@@ -247,6 +247,32 @@ fn bough(m: &mut Mesh, p: V, r: f32, light: f32, hue: f32, seed: u32) {
         0.87 + 0.18 * noise(seed + 83),
     ) * r;
     cluster(m, p, scale, seed, [15., light, hue]);
+    // Folded sprays catch light beyond the silhouette of each crown.
+    if r > 0.55 && (p.x - reach(p.z).0).abs() < 11. {
+        for i in 0..5 {
+            let h = seed.wrapping_add(i * 31) % 100000;
+            let (s, c) = (i as f32 * 2.4 + noise(seed) * 6.).sin_cos();
+            let axis = V::new(s, 0., c);
+            let height = noise(h + 7) * 1.1 - 0.24;
+            let radial = (1. - height * height).sqrt();
+            let root = p + scale * (axis * radial * 0.77 + V::Y * height * 0.85);
+            let sprout = axis * (radial * 0.48) + V::Y * (height * 0.45 + 0.07);
+            let width = V::new(c, 0., -s);
+            for side in [-1., 1.] {
+                let tip = root + (sprout + width * side * 0.22) * r;
+                let mid = root.lerp(tip, 0.62);
+                let a = mid + width * r * 0.125;
+                let b = mid - width * r * 0.105;
+
+                let hue_light = (0.95 + noise(h) * 0.38 + height * 0.17) * light;
+                quad(
+                    m,
+                    [root, a, tip, b + V::Y * r * 0.119],
+                    [15., hue_light, hue],
+                );
+            }
+        }
+    }
 }
 fn tree(m: &mut Mesh, p: V, i: u32) {
     let h = 2.2 + noise(i + 3) * 2.23;
@@ -431,6 +457,13 @@ fn watergate(m: &mut Mesh, p: V) {
                 block(m, glass + V::Y * 0.44, 0.096, 0.077, 0.38, WOOD);
                 block(m, glass - V::Y * 0.03, 0.123, 0.063, 0.42, WOOD);
             }
+            let box_at = foot + V::new(x * 0.866, 3.35, 0.);
+            block(m, box_at, 0.21, 0.114, 1.31, WOOD);
+            for n in 0..10 {
+                let at = box_at + V::new(x * 0.04, 0.124, 0.124 * n as f32 - 0.565);
+                crown(m, at, 0.124, [0.15, 0.31, 0.024]);
+                bloom(m, at + V::new(x * 0.078, 0.061, 0.), 0.096, n);
+            }
             let banner = foot + V::new(x * 0.814, 1.04, 0.);
             block(m, banner, 0.048, 1.58, 0.62, azure);
             for k in [-1., 1.] {
@@ -510,6 +543,29 @@ fn watergate(m: &mut Mesh, p: V) {
         );
     }
 }
+fn bloom(m: &mut Mesh, at: V, r: f32, i: u32) {
+    let pink = if i.is_multiple_of(4) {
+        [1., 0.65, 0.76]
+    } else {
+        [0.935, 0.046 + noise(i) * 0.194, 0.275]
+    };
+    let center = at + V::Y * r * 0.32;
+    for n in 0..5 {
+        let (s, c) = (n as f32 * std::f32::consts::TAU * 0.2 + noise(i) * 6.).sin_cos();
+        let tip = at + V::new(s, 0.46 + 0.25 * c, c) * r;
+        let mid = at.lerp(tip, 0.661);
+        let wing = V::new(-c, 0., s) * r * 0.417;
+        quad(m, [at, mid - wing, tip, mid + wing], pink);
+    }
+    m.ring(
+        center.to_array(),
+        r * 0.31,
+        0.,
+        r * 0.42,
+        5,
+        [1., 0.66, 0.057],
+    );
+}
 fn parapet(m: &mut Mesh, p: V, light: bool) {
     block(m, p, 2., 0.34, 0.14, ROCK);
     for j in -2..=2 {
@@ -582,14 +638,7 @@ fn parapet(m: &mut Mesh, p: V, light: bool) {
         for j in 0..7 {
             let pos = p + V::new(0.11 * j as f32 - 0.33, 0.44, side * 0.04);
             crown(m, pos, 0.114, [0.156, 0.31, 0.026]);
-            m.ring(
-                (pos + V::Y * 0.074).to_array(),
-                0.064,
-                0.,
-                0.071,
-                5,
-                [0.88, 0.097 + 0.06 * (j % 3) as f32, 0.235],
-            );
+            bloom(m, pos + V::Y * 0.073, 0.094, j as u32);
         }
     }
 }

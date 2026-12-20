@@ -211,9 +211,13 @@ fn vale(v:Vertex)->vec4f{
    if mine{return vec4f(0.037,0.023,0.073,1.);}
    let cloud=ray.xz/(0.24+max(0.,ray.y));
    let w=wash(cloud*2.)+wash(cloud*5.)*0.46+wash(cloud*18.)*0.12;
+   let vapour=w+wash(cloud*37.)*0.062;
+   let rim=wash(cloud*4.+vec2f(0.2,-0.24));
+   let cotton=mix(vec3f(0.645,0.609,0.805),vec3f(1.14,1.018,0.917),smoothstep(0.34,0.87,rim*0.53+vapour*0.48));
+   let cumulus=mix(cotton,horizon+0.12,night);
    let sun=pow(max(0.,dot(ray,f.sun.xyz)),72.);
    let stars=step(0.9984,grain(floor(cloud*130.)))*night*up;
-   return vec4f(mix(sky,horizon+0.12,smoothstep(0.76,1.18,w)*0.91)+sun*(1.-night)+stars,1.);
+   return vec4f(mix(sky,cumulus,smoothstep(0.813,1.002,vapour)*0.937)+sun*(1.-night)+stars,1.);
  }
  let n=normalize(cross(dq,dp));
  let uv=p.xz;
@@ -289,7 +293,10 @@ fn vale(v:Vertex)->vec4f{
       case 4:{shadow=vec3f(0.35,0.066,0.159);tip=vec3f(1.,0.55,0.68);}
       default:{}
    }
-   base=mix(shadow,tip,0.16+0.64*dapples)*v.tint.y*(0.75+0.47*leaf);
+   let broken=smoothstep(0.48,0.68,0.52*leaf+0.48*spray);
+   let moss=0.12+0.56*dapples+0.16*broken;
+   base=mix(shadow,tip,moss)*v.tint.y*(0.78+0.47*leaf);
+   base+=vec3f(0.16,0.112,0.018)*broken*dapples*v.tint.y;
  }else if v.tint.x>1.5{
    base=textureSampleGrad(paint,paint_sampler,v.tint.yz,(i32(round(v.tint.x))-2)%3,dp.xz,dq.xz).rgb;
  }else if v.tint.x>=0. {
@@ -347,6 +354,14 @@ fn vale(v:Vertex)->vec4f{
     let fresnel=pow(1.-abs(ray.y),3.);
     color=mix(stream,sky,fresnel*(0.13+0.44*wave));
     color*=mix(0.34+shade*0.64,0.23,night);
+    // Broken green reflections where a reach bends close to either bank.
+    if p.y<0.5{
+        let bank=-21.+6.*sin(p.z*0.071)+2.7*cos(p.z*0.153);
+        let width=3.7+0.73*sin(p.z*0.19)+0.62*cos(p.z*0.069);
+        let rim=smoothstep(0.36,1.04,abs(p.x-bank)/width+0.18*(wave-0.5));
+        let reflected=mix(vec3f(0.015,0.062,0.058),vec3f(0.196,0.32,0.087),bend*wave);
+        color=mix(color,reflected*shade,0.69*rim*(1.-night));
+    }
     let glint=smoothstep(0.69,0.92,wave)*(1.-smoothstep(0.092,0.27,footprint));
     color+=mix(vec3f(0.96,0.94,0.786),vec3f(0.75,0.24,0.04),night)*glint*(0.16+0.84*bend);
  }
@@ -443,6 +458,12 @@ fn contact(uv:vec2f)->f32{
  let luminance=dot(paint,vec3f(0.2126,0.7152,0.0722));
  let pigment=mix(vec3f(luminance),paint,1.095);
  let bloom=max(vec3f(0.),spread-vec3f(0.61,0.57,0.56));
- let graded=pigment*(1.-ao)+light+bloom*0.18;
+ // Cool reflected shadows, warm middle values and a soft highlight shoulder.
+ let key=smoothstep(0.055,0.48,luminance);
+ let split=mix(vec3f(0.98,0.96,1.086),vec3f(1.063,1.017,0.977),key);
+ let mist=vec3f(0.013,0.008,0.022)*(1.-key);
+ let exposed=pigment*split*(1.-ao)+light+bloom*0.18+mist;
+ let peaks=max(vec3f(0.),exposed-0.72);
+ let graded=exposed-peaks+peaks/(1.+peaks*1.58);
  return vec4f(max(vec3f(0.),graded)*vignette,1.);
 }

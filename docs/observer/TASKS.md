@@ -3,9 +3,15 @@
 ## Current handoff | 20 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P16. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
-- **Evidence** target/reviews/20261220-110044-271.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P17. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
+- **Evidence** target/reviews/20261220-110449-525.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
 - **Next** Compare the latest live captures and art review with the GDD and the original Art Direction PDF. See Production.md for remaining gaps and live checks. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P17 River vegetation and light
+
+Started on main at game a70becc and items 80fbb81. Compared the final landscape, gate flowers, sky, lantern court and neighborhood captures against the previous build. The first foliage pass failed the 1,250,000 vertex limit. Concentrating folded foliage along the river restored the existing budget. Open target/reviews/20261220-110449-525-art-review.html for ten pairs and four earlier views. Verified all 24 embedded images byte for byte. The native orbit median was 2.8403 ms over 64 synchronized samples on this machine. Review performance during live play separately.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 171 tests, replay and 133 PNG captures passed. Verified target/reviews/20261220-110449-525.zip and its report. Human acceptance remains open.
 
 ## 20 December 2026 | P16 Mounted streets and the ferry quay
 
