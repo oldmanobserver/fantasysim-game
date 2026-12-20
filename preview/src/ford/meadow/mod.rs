@@ -26,6 +26,7 @@ use std::{fs, path::PathBuf};
 use Use::*;
 #[derive(Clone, Copy, PartialEq)]
 enum Button {
+    Bank(banking::Action),
     Council(society::Action),
     Goal(ambitions::Action),
     GoalsPage(u8),
@@ -400,6 +401,13 @@ impl Meadow {
                     .map(str::to_owned)
                     .unwrap_or_else(|e| e);
             }
+            Button::Bank(a) => {
+                self.message = self
+                    .city
+                    .banking_action(a, self.selected)
+                    .map(str::to_owned)
+                    .unwrap_or_else(|e| e);
+            }
             Button::Tray(i) => {
                 if i == 8 {
                     use std::io::Read;
@@ -413,7 +421,7 @@ impl Meadow {
                     }
                 }
                 self.tray = if self.tray == i { 0 } else { i };
-                if i != 6 && i != 9 {
+                if !matches!(i, 6 | 9 | 10) {
                     self.selected = None;
                 }
                 self.tool = Inspect;

@@ -4,8 +4,14 @@
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
 - **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v11 with FO-LANDB.
-- **Evidence** target/reviews/20261220-100432-244.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Evidence** target/reviews/20261220-100644-245.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
 - **Next** Review the current build against the Art Direction PDF and GDD. See Production.md for remaining gaps and live checks. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P7 Banking and financial recovery
+
+Started on main at game dc68573 and items a19d781. Open F > Bank & property and select a home or firm. Switch lenders, take out or settle credit, buy a private firm or sell to a household. Watch the flow of profits and losses. The 30-day forecast extrapolates current net income less arrears. Restructure at 1500 unpaid crowns, request aid and restore credit. See banking-check.json and vale_banking.png.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 140 tests, replay and 115 PNG captures passed. Verified target/reviews/20261220-100644-245.zip and its report. Human acceptance remains open.
 
 ## 20 December 2026 | P6 Illustrated streets and native rendering
 

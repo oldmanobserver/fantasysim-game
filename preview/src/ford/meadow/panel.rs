@@ -530,6 +530,8 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     }
     let hint = if !g.message.is_empty() {
         g.message.as_str()
+    } else if ribbon::standard(g) && g.tray == 10 {
+        "Select a home or business to manage credit. Select a firm for ownership changes."
     } else if ribbon::standard(g) && g.tray == 9 {
         "Select a home. Weekly decisions affect jobs, neighbors and migration."
     } else if ribbon::standard(g) && g.tray == 8 {
@@ -684,7 +686,7 @@ fn all_layer_tools_have_clickable_centers() {
     for layer in 0..4 {
         g.layer = layer;
         let mut actions = Vec::new();
-        for tray in 0..=9 {
+        for tray in 0..=10 {
             g.tray = tray;
             draw(&mut g);
             for &(_, b) in &g.buttons {

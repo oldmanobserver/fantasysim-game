@@ -320,6 +320,23 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ledger(c, "Public services", &lines)
         }
     }
+    if g.tray == 10 {
+        use banking::Action::*;
+        ledger(c, "Credit & property", &city.banking_lines(g.selected));
+        actions(
+            c,
+            "Banking",
+            &[
+                ("Switch lender", Bank(Lender)),
+                ("Request loan", Bank(Credit)),
+                ("Settle loan", Bank(Repay)),
+                ("Buy or sell", Bank(Transfer)),
+                ("Restructure", Bank(Restructure)),
+                ("Request aid", Bank(Aid)),
+                ("Treasury", Tray(6)),
+            ],
+        );
+    }
     if g.tray == 6 {
         use finance::Action::*;
         let f = &city.world.finance;
@@ -328,6 +345,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             c,
             "Budget policy",
             &[
+                ("Bank & property", Tray(10)),
                 ("Tax  -5%", Money(TaxDown)),
                 ("Tax  +5%", Money(TaxUp)),
                 ("Funding  -25%", Money(FundingDown)),
@@ -604,6 +622,14 @@ impl Meadow {
                 self.city.step();
             }
             self.selected = self.city.world.finance.households.keys().next().copied();
+        }
+        if name == "vale_banking" {
+            self.tray = 10;
+            self.city.project(3, None);
+            self.selected = self.city.world.finance.firms.keys().next().copied();
+            self.city
+                .banking_action(banking::Action::Credit, self.selected)
+                .unwrap();
         }
         if name == "vale_finance" {
             self.city.project(3, None);

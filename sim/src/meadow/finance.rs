@@ -57,7 +57,7 @@ pub struct Finance {
     pub hardship: u32,
     pub construction: i64,
     pub customs: i64,
-    outside: i64,
+    pub(super) outside: i64,
     through: u64,
     street: u64,
     bank: bool,
@@ -112,7 +112,7 @@ impl Finance {
             "Balanced"
         }
     }
-    fn clear(&mut self) {
+    pub(super) fn clear(&mut self) {
         let paid = self.cash.min(self.arrears);
         self.arrears -= paid;
         self.cash -= paid;
@@ -134,6 +134,9 @@ impl City {
         use Action::*;
         let f = &self.world.finance;
         match action {
+            Borrow | Bond if self.world.banking.receivership(self.day()) => {
+                return Err("Court supervision. See Banking for the credit reopening day.".into())
+            }
             Borrow | Bond if f.debt >= CREDIT => {
                 return Err("Credit limit reached. Repay 500 crowns.".into())
             }
@@ -223,7 +226,7 @@ impl City {
     }
     pub fn finance_budget(&self) -> u32 {
         let f = &self.world.finance;
-        if !f.unlimited && f.arrears > 0 {
+        if !f.unlimited && (f.arrears > 0 || self.world.banking.receivership(self.day())) {
             50
         } else {
             f.funding
@@ -436,6 +439,7 @@ impl City {
         f.cash += taxes + duty;
         f.outside -= duty + payroll;
         f.arrears += bills + payroll;
+        w.banking.post(f, day, days);
         if f.unlimited && f.cash < f.arrears {
             f.outside -= f.arrears - f.cash;
             f.cash = f.arrears
@@ -458,7 +462,15 @@ impl City {
             format!("Levy {}%   Services {}%", f.tax, self.finance_budget()),
             format!("Works {}   Duties {}", f.construction, f.customs),
             format!("Loans {}   Bonds {}", f.debt - f.bonds, f.bonds),
-            format!("Credit {}   Interest {}", CREDIT - f.debt, f.interest),
+            format!(
+                "Credit {}   Interest {}",
+                if self.world.banking.receivership(self.day()) {
+                    0
+                } else {
+                    CREDIT - f.debt
+                },
+                f.interest
+            ),
             format!("Unpaid {}   {}", f.arrears, outlook),
             format!("Wages {}   Basket {}", f.wages, f.price),
             format!(

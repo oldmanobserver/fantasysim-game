@@ -37,3 +37,7 @@ Use the sibling [Art Direction PDF](../fantasysim-items/2026/Requirements/Fantas
 ## P6 Illustrated streets and native rendering
 
 Compare vale_overlook, vale_plan, vale_lane, vale_evening and vale_dusk. The channel is recessed, the build plane stays level and new landmarks include arched crossings, trees, dormers and shutters. Residents, carts, icons, stone paving, clay courses, sky shading and lamp spill have richer detail. Set OBSERVER_NATIVE=1 before launching to bypass scene scaling. Native orbit rendered 64 measured frames at 3840 x 2160 on RTX 4090 with median 1.04 ms and p95 2.49 ms. This synchronized offscreen test excludes presentation, input, and simulation time. Live performance and comparison to the illustrated PDF remain human checks.
+
+## P7 Banking and financial recovery
+
+Open F > Bank & property and select a home or firm. Switch lenders, take out or settle credit, buy a private firm or sell to a household. Watch the flow of profits and losses. The 30-day forecast extrapolates current net income less arrears. Restructure at 1500 unpaid crowns, request aid and restore credit. See banking-check.json and vale_banking.png.

@@ -38,6 +38,7 @@ pub enum Use {
 }
 use Use::*;
 pub mod ambitions;
+pub mod banking;
 pub mod book;
 pub mod creator;
 pub mod economy;
@@ -143,6 +144,7 @@ pub struct World {
     pub services: services::Services,
     pub ambitions: ambitions::Ambitions,
     pub society: society::Society,
+    pub banking: banking::Banking,
     pub creator: creator::Creator,
     pub lineage: lineage::Lineage,
     pub evidence: evidence::Evidence,
@@ -184,6 +186,7 @@ impl City {
                 services: Default::default(),
                 ambitions: Default::default(),
                 society: Default::default(),
+                banking: Default::default(),
                 creator: Default::default(),
                 lineage: Default::default(),
                 evidence: Default::default(),
@@ -702,6 +705,7 @@ impl City {
         candidate.world = w;
         candidate.connect();
         if !candidate.valid_creator()
+            || !candidate.valid_banking()
             || !candidate.valid_society()
             || !candidate.valid_ambitions()
             || !candidate.valid_services()
