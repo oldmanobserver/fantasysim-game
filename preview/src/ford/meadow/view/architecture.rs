@@ -27,7 +27,16 @@ fn way(m: &mut Mesh, p: V, id: Id, k: Use, city: &City) {
             break;
         }
     }
-    let ink = |value| [17. + side as f32 * 0.1, value, if stone { 1. } else { 0. }];
+    // Encode the open ends of a dirt lane for continuous ruts through
+    // bends. Ordinary paths use zero and retain their packed-earth finish.
+    let mask = [(1, 0), (0, 1), (-1, 0), (0, -1)]
+        .into_iter()
+        .enumerate()
+        .fold(0u32, |bits, (i, (x, z))| {
+            bits | (u32::from(connected(x, z)) << i)
+        });
+    let material = if stone { 1. } else { (mask + 1) as f32 / 40. };
+    let ink = |value| [17. + side as f32 * 0.1, value, material];
     rect(m, p, 2., 2., ink(1.));
     for s in [-1., 1.] {
         for x_edge in [false, true] {
@@ -45,8 +54,8 @@ fn way(m: &mut Mesh, p: V, id: Id, k: Use, city: &City) {
                     rect(m, q, 2., width, c)
                 }
             };
-            strip(m, 0.91, 0.004, 0.18, ink(0.72));
             if stone {
+                strip(m, 0.91, 0.004, 0.18, ink(0.72));
                 for i in 0..5 {
                     let q = p + outward * 0.91 + along * (i as f32 * 0.4 - 0.8) + V::Y * 0.017;
                     let c = [0.52, 0.436, 0.355].map(|v| v * (0.90 + 0.26 * noise(id as u32 + i)));
@@ -56,9 +65,6 @@ fn way(m: &mut Mesh, p: V, id: Id, k: Use, city: &City) {
                         rect(m, q, 0.383, 0.15, c)
                     }
                 }
-            } else {
-                strip(m, 0.48, 0.009, 0.113, ink(0.8));
-                strip(m, 0.97, 0.015, 0.058, [0.38, 0.35, 0.13]);
             }
         }
     }
@@ -867,6 +873,23 @@ pub(super) fn stall(m: &mut Mesh, p: V, id: Id) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn lane_tracks_follow_all_sixteen_connection_masks() {
+        let i = tile(3, 3).unwrap();
+        for mask in 0..16 {
+            let mut c = City::new(46, [10; 5]);
+            c.edit(i, i, Road);
+            for (bit, cell) in [i + 1, i + SIDE, i - 1, i - SIDE].into_iter().enumerate() {
+                if mask & (1 << bit) != 0 {
+                    c.edit(cell, cell, Road);
+                }
+            }
+            let mut m = Mesh::default();
+            way(&mut m, V::ZERO, i, Road, &c);
+            assert_eq!(m.0.len(), 6);
+            assert!(m.0.iter().all(|v| (v[5] * 40.).round() as i32 == mask + 1));
+        }
+    }
     #[test]
     fn junctions_remove_curbs_on_connected_edges_only() {
         let mut c = City::new(46, [10; 5]);

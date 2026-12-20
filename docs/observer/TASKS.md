@@ -3,9 +3,15 @@
 ## Current handoff | 20 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P26. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
-- **Evidence** target/reviews/20261220-115617-635.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P27. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
+- **Evidence** target/reviews/20261220-120100-887.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
 - **Next** Compare the latest live captures and art review with the GDD and the original Art Direction PDF. See Production.md for remaining gaps and live checks. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P27 Citadel cliffs and country lanes
+
+Started on main at game a9ee407 and items 9b083a9. Compared vale_spires and vale_capital with pages 9 and 3, then lantern_cargo against P26. The inner citadel stands above the moat on a stone terrace. Stairs meet the street-level gate. Guards have crested helms, grips and shields. Ruts follow the 16 possible dirt lane connections. The simulation still routes on cells. The painted cliff extends beyond the site and the painted roads have longer curves.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 188 tests, replay and 137 PNG captures passed. Verified target/reviews/20261220-120100-887.zip and its report. Human acceptance remains open.
 
 ## 20 December 2026 | P26 Customs at street level
 

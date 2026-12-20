@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P26 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P27 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Visual acceptance
 
@@ -125,3 +125,7 @@ Compared free_boughs, creator_quay and vale_court against pages 6 to 8. Five-pet
 ## P26 Customs at street level
 
 Compare lantern_cargo with page 7. A porter carrying a bound pack stands by a spoked cart at the actual depot. The wagon follows the cargo ledger and sheds its sacks on unloading. Customs gates turn to span the road. Lanterns and baskets follow the relaxed hand on stationary residents. The cast moves between simulation stops and does not yet mime individual exchanges.
+
+## P27 Citadel cliffs and country lanes
+
+Compared vale_spires and vale_capital with pages 9 and 3, then lantern_cargo against P26. The inner citadel stands above the moat on a stone terrace. Stairs meet the street-level gate. Guards have crested helms, grips and shields. Ruts follow the 16 possible dirt lane connections. The simulation still routes on cells. The painted cliff extends beyond the site and the painted roads have longer curves.

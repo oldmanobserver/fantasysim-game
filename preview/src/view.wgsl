@@ -212,6 +212,19 @@ fn masonry(grid:vec2f,width:f32)->f32{
  return mix(mix(0.48,face+bevel*0.74,inset),1.,smoothstep(0.16,0.57,width));
 }
 @group(0) @binding(5) var glow:texture_2d<f32>;
+// Distance to the road center, in a two-unit cell. A quarter circle
+// joins two perpendicular ends tangentially. Crossings use their open arms.
+fn wheel_path(q:vec2f,mask:u32)->f32{
+    let x=select(0.,1.,(mask&1u)!=0u)-select(0.,1.,(mask&4u)!=0u);
+    let z=select(0.,1.,(mask&2u)!=0u)-select(0.,1.,(mask&8u)!=0u);
+    if abs(x*z)>0.5{return abs(length(q-vec2f(x,z))-1.);}
+    if mask==0u{return length(q);}
+    let east=select(4u,1u,q.x>0.);
+    let north=select(8u,2u,q.y>0.);
+    let a=select(length(q),abs(q.y),(east&mask)!=0u);
+    let b=select(length(q),abs(q.x),(north&mask)!=0u);
+    return min(a,b);
+}
 fn vale(v:Vertex)->vec4f{
  let p=v.world;
  let dp=dpdx(p);
@@ -283,6 +296,17 @@ fn vale(v:Vertex)->vec4f{
    let gravel=wash(uv*1.5)*0.25+0.84;
    let scuff=mix(0.77+0.44*grain(floor(uv*21.)),1.,smoothstep(0.025,0.09,footprint));
    base=vec3f(0.61,0.368,0.164)*v.tint.y*gravel*scuff;
+   if v.tint.z>0.01 && v.tint.z<0.49 {
+     let q=fract(uv*0.5)*2.-1.;
+     let mask=u32(round(v.tint.z*40.))-1u;
+     let tracks=wheel_path(q,mask)+0.142*(wash(uv*1.78)-0.5);
+     let rut=1.-smoothstep(0.018,0.094+footprint,abs(tracks-0.412));
+     let worn=1.-smoothstep(0.04,0.17,footprint);
+     base*=1.-0.29*rut*worn;
+     let flecks=wash(uv*13.);
+     let verge=smoothstep(0.67,0.98,tracks+(flecks-0.5)*0.32);
+     base=mix(base,vec3f(0.172,0.294,0.049)*(0.43+flecks),verge);
+   }
    if v.tint.z>0.5{
      let paving=uv*vec2f(3.2,4.15)+0.28*vec2f(wash(uv*3.),wash(uv*4.));
      let stone=grain(floor(paving+vec2f(floor(paving.y)*0.5,0.)));

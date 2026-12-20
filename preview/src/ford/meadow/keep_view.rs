@@ -673,6 +673,126 @@ fn interior(g: &Meadow, m: &mut Mesh, id: Id, kind: CastleAction) {
         lantern(m, q + V::Y * 0.62, 0.046, 0., 0.096);
     }
 }
+// The inner five cells rise above the moat. Leave the gate at road level,
+// and replace the first floor inside the portcullis with a flanked stair.
+const BLUFF: f32 = 1.52;
+fn bluff(m: &mut Mesh, p: V, offset: V, front: V) -> bool {
+    if offset.dot(front) > 3.9 && offset.length_squared() < 16.1 {
+        let side = V::new(front.z, 0., -front.x);
+        for i in 0..12 {
+            let t = (i as f32 + 0.5) / 12.;
+            let h = 0.14 + BLUFF * (i + 1) as f32 / 12.;
+            let q = p + front * (1. - 2. * t);
+            let (x, z) = if front.x == 0. {
+                (1.997, 0.167)
+            } else {
+                (0.167, 1.997)
+            };
+            block(m, q, x, h, z, if i % 2 == 0 { WALL } else { BASE });
+            if i % 3 == 0 {
+                for s in [-1., 1.] {
+                    block(m, q + side * s * 0.764 + V::Y * h, 0.12, 0.43, 0.12, WOOD);
+                }
+            }
+        }
+        for s in [-1., 1.] {
+            let q = p + side * s * 0.764;
+            rod(
+                m,
+                q + front * 0.94 + V::Y * 0.67,
+                q - front * 0.94 + V::Y * (BLUFF + 0.57),
+                0.052,
+                0.052,
+                GOLD,
+            );
+        }
+        return true;
+    }
+    block(m, p, 2., BLUFF, 2., BASE);
+    for n in [V::X, -V::X, V::Z, -V::Z] {
+        if offset.dot(n) < 3.9 {
+            continue;
+        }
+        let along = V::new(n.z, 0., -n.x);
+        let cut = |j: usize, k: usize| {
+            let t = j as f32 / 6.;
+            let q = p + along * (2. * t - 1.);
+            let r = ((q.x * 27.31 + q.z * 58.13 + k as f32 * 4.82).sin() * 0.5 + 0.5).powi(2);
+            let (x, y) = match k {
+                0 => (1.25 + 0.32 * r, 0.012),
+                1 => (1.07 + 0.32 * r, 0.38 + r * 0.51),
+                2 => (1.01 + r * 0.07, BLUFF - 0.225 + r * 0.18),
+                _ => (0.942, BLUFF + 0.003),
+            };
+            q + n * x + V::Y * y
+        };
+        for j in 0..6 {
+            for k in 0..3 {
+                let a = cut(j, k);
+                let b = cut(j + 1, k);
+                let c = cut(j + 1, k + 1);
+                let d = cut(j, k + 1);
+                let shade = 0.82 + 0.16 * (b.x + a.z * 4.7).sin();
+                let stone = BASE.map(|v| v * shade);
+                m.tri(a.to_array(), b.to_array(), c.to_array(), stone);
+                m.tri(
+                    c.to_array(),
+                    d.to_array(),
+                    a.to_array(),
+                    stone.map(|v| v * 1.21),
+                );
+                if j == 0 || j == 5 {
+                    let (u, v) = if j == 0 { (a, d) } else { (b, c) };
+                    let edge = if j == 0 { -along } else { along };
+                    quad(
+                        m,
+                        [
+                            u,
+                            v,
+                            p + edge + n * 0.97 + V::Y * (v.y - p.y),
+                            p + edge + n * 0.97 + V::Y * (u.y - p.y),
+                        ],
+                        stone,
+                    );
+                }
+            }
+        }
+        for j in [-0.61, 0.26, 0.59] {
+            let q = p + n * 0.84 + along * j + V::Y * BLUFF;
+            let h = 0.19 + 0.066 * (q.x + q.z).sin();
+            m.ring(q.to_array(), 0.21, 0.132, h, 6, [0.119, 0.297, 0.037]);
+            m.ring(
+                (q + V::Y * h).to_array(),
+                0.132,
+                0.033,
+                0.062,
+                6,
+                [0.49, 0.526, 0.058],
+            );
+        }
+    }
+    false
+}
+
+#[test]
+fn citadel_terrace_leaves_moat_and_entrance_clear() {
+    for front in [V::X, -V::X, V::Z, -V::Z] {
+        let mut m = Mesh::default();
+        for x in -2..=2 {
+            for z in -2..=2 {
+                let p = V::new(x as f32 * 2., 0., z as f32 * 2.);
+                assert_eq!(bluff(&mut m, p, p, front), p == front * 4.);
+            }
+        }
+        assert!(
+            m.0.len() < 15000
+                && m.0
+                    .iter()
+                    .all(|v| v[0].abs() <= 5.6 && v[2].abs() <= 5.6 && v[1] >= 0.)
+        );
+    }
+}
+
 pub fn draw(g: &Meadow, m: &mut Mesh) {
     let parts = &g.city.world.castle.parts;
     for (&id, piece) in parts {
@@ -696,7 +816,19 @@ pub fn draw(g: &Meadow, m: &mut Mesh) {
             interior(g, m, id, piece.kind);
             continue;
         }
-        let p = point(id);
+        let mut p = point(id);
+        if g.layer == 0 && piece.built && !matches!(piece.kind, Moat | Gate) {
+            if let Some(root) = g.city.estate_at(id) {
+                let estate = &g.city.world.castle.estates[&root];
+                if estate.kind == CastleKind::Citadel {
+                    let front = (point(estate.gate) - point(root)).normalize();
+                    if bluff(m, p, p - point(root), front) {
+                        continue;
+                    }
+                    p.y += BLUFF;
+                }
+            }
+        }
         if g.layer == 0 && matches!(piece.kind, Hall | Store | Floor | Stair) && piece.built {
             let upper = id + PLANE * 3;
             if let Some(second) = parts.get(&upper) {
@@ -706,7 +838,7 @@ pub fn draw(g: &Meadow, m: &mut Mesh) {
                     if let Some(root) = g.city.estate_at(id) {
                         let estate = &g.city.world.castle.estates[&root];
                         let toward_gate = (point(estate.gate) - point(root)).normalize();
-                        if p.distance_squared(point(root) - toward_gate * 2.) < 0.01 {
+                        if point(id).distance_squared(point(root) - toward_gate * 2.) < 0.01 {
                             crown_hall(m, p + V::Y * 3.69, estate.kind);
                         }
                     }
@@ -873,6 +1005,79 @@ fn soldier(m: &mut Mesh, p: V, tint: C) {
         [0.85, 0.52, 0.29],
     );
     m.ring((p + V::Y * 0.448).to_array(), 0.126, 0.048, 0.11, 6, BASE);
+    // Articulated spear grip and shield arm, with a closed cheek guard
+    // underneath the crested helm.
+    for s in [-1., 1.] {
+        let shoulder = p + V::new(s * 0.091, 0.311, 0.);
+        let elbow = p + V::new(s * 0.138, 0.222, -0.016);
+        let hand = p + if s > 0. {
+            V::new(0.167, 0.296, 0.)
+        } else {
+            V::new(-0.108, 0.258, 0.082)
+        };
+        rod(m, shoulder, elbow, 0.044, 0.031, tint);
+        rod(m, elbow, hand, 0.031, 0.027, BASE);
+        m.ring(shoulder.to_array(), 0.059, 0.038, 0.046, 8, TRIM);
+        m.ring(
+            (hand - V::Y * 0.02).to_array(),
+            0.034,
+            0.033,
+            0.048,
+            7,
+            WOOD,
+        );
+        block(
+            m,
+            p + V::new(0.063 * s, 0.382, 0.046),
+            0.031,
+            0.077,
+            0.061,
+            BASE,
+        );
+        block(
+            m,
+            p + V::new(0.029 * s, 0.418, 0.081),
+            0.018,
+            0.013,
+            0.009,
+            DARK,
+        );
+        block(
+            m,
+            p + V::new(0.068 * s, 0., 0.039),
+            0.087,
+            0.067,
+            0.129,
+            WOOD,
+        );
+    }
+    m.ring((p + V::Y * 0.448).to_array(), 0.132, 0.132, 0.018, 10, GOLD);
+    m.ring((p + V::Y * 0.545).to_array(), 0.049, 0.027, 0.065, 7, GOLD);
+    rod(
+        m,
+        p + V::Y * 0.607,
+        p + V::new(0., 0.634, -0.098),
+        0.027,
+        0.049,
+        tint,
+    );
+    rod(
+        m,
+        p + V::new(0., 0.634, -0.098),
+        p + V::new(0., 0.514, -0.184),
+        0.049,
+        0.013,
+        tint,
+    );
+    m.ring((p + V::Y * 0.195).to_array(), 0.132, 0.124, 0.031, 8, WOOD);
+    block(
+        m,
+        p + V::new(-0.108, 0.154, 0.088),
+        0.185,
+        0.224,
+        0.058,
+        GOLD,
+    );
     block(m, p + V::new(-0.108, 0.16, 0.091), 0.17, 0.21, 0.06, tint);
     block(m, p + V::new(-0.108, 0.2, 0.136), 0.052, 0.12, 0.036, GOLD);
     let q = p + V::X * 0.167;
