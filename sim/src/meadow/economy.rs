@@ -186,6 +186,9 @@ impl City {
         if !advance {
             self.world.society.displaced(&e, &sites);
         }
+        if !advance {
+            self.world.textiles.cleanup(&sites);
+        }
         self.world.society.retain_sites(&sites);
         e.stock.retain(|id, n| {
             if sites.contains_key(id) {

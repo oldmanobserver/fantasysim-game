@@ -192,3 +192,7 @@ P > Households > Wealth shows last live midnight cash per resident, class change
 ## P48 Public safety
 
 A burglary removes six crowns from a home with enough cash. Patrols gather evidence toward 150. Once the evidence is ready, the local hearing takes one live day with town hall coverage or three with a travelling magistrate. A resolved claim restores the six crowns. Cases expire after 14 live reviews or a change of claimant. After a case closes, household precautions prevent repeat thefts for 120 to 210 live days. The simulation tracks property cases and restitution without naming offenders.
+
+## P49 Textile production across districts
+
+F > Economy shows flax from staffed farms, cloth woven by industry and coats finished at markets. Each stage handles one family batch per live midnight across connected freight routes. Stores hold twelve batches. Oldest unfilled orders take priority. A household gains five joy for fourteen live days. Select a firm to diagnose missing inputs. Transfers use district connectivity, without separate visible wagons. A funded village test interrupted the farm road, observed stalled weaving and recovered after reconnection with matching save replay.

@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P48 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P49 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Gameplay priority
 
@@ -236,3 +236,7 @@ P > Households > Wealth shows last live midnight cash per resident, class change
 P > Households opens Town life. Keep the inspected home visible while switching between the six reports. Live property theft removes six crowns. A connected funded watch house reduces exposure and gathers evidence. A town hall accelerates hearings. Successful claims recover the stolen amount. Expired and reassigned claims close unpaid. This first justice model covers property cases without individual offender trials. The funded test compares a broken and restored watch route against an unguarded branch and replays a pending case.
 
 Run cargo run --release --locked -p observer-sim --example life for a full street year without historical jumps. Seed 46 initially logged 77 thefts and no births. A first annual birth window and 120–210 days of precautions after a case now yield four births, two deaths, seven marriages, 21 unguarded thefts and 35 residents in that village. Minimum treasury 19,946 crowns, no missed meals, 12 save checks. This is one starting layout. P43–48 are live systems. Full historical continuity remains P65. After demolition, waiting groups retain household ties and ages but receive fresh street IDs upon placement. See the six vale_population through vale_justice captures. P49 is next.
+
+## P49 Textile production across districts
+
+F > Economy shows flax from staffed farms, cloth woven by industry and coats finished at markets. Each stage handles one family batch per live midnight across connected freight routes. Stores hold twelve batches. Oldest unfilled orders take priority. A household gains five joy for fourteen live days. Select a firm to diagnose missing inputs. Transfers use district connectivity, without separate visible wagons. A funded village test interrupted the farm road, observed stalled weaving and recovered after reconnection with matching save replay.

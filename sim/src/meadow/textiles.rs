@@ -1,0 +1,255 @@
+//! Daily textile batches. One unit at each stage represents one family order.
+//! Transfers settle on connected freight networks, independently of food carts.
+use super::*;
+use std::collections::BTreeSet;
+const LIMIT: u32 = 12;
+#[derive(Default, Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Textiles {
+    stock: BTreeMap<Id, u32>,
+    made: [u64; 3],
+    worn: BTreeMap<Id, u64>,
+    served: u64,
+    lost: u64,
+    last: [Option<(Id, Id)>; 3],
+}
+impl Textiles {
+    pub(super) fn cleanup(&mut self, sites: &BTreeMap<Id, Use>) {
+        self.stock.retain(|id, n| {
+            if matches!(sites.get(id), Some(Farms | Industry | Commerce)) {
+                true
+            } else {
+                self.lost += u64::from(*n);
+                false
+            }
+        });
+        self.worn.retain(|h, _| sites.get(h) == Some(&Homes));
+    }
+    pub(super) fn clothed(&self, h: Id, tick: u64) -> bool {
+        self.worn
+            .get(&h)
+            .is_some_and(|t| tick.saturating_sub(*t) < 720 * 14)
+    }
+    fn level(&self, id: Id) -> u32 {
+        self.stock.get(&id).copied().unwrap_or_default()
+    }
+}
+impl City {
+    pub(super) fn textile_day(&mut self) {
+        let mut t = std::mem::take(&mut self.world.textiles);
+        let tick = self.world.ticks;
+        let jobs: BTreeSet<_> = self
+            .world
+            .economy
+            .residents
+            .values()
+            .filter_map(|r| r.job)
+            .collect();
+        let mut queues = BTreeMap::<(Id, usize), VecDeque<Id>>::new();
+        let mut plants = Vec::new();
+        for &id in &jobs {
+            let stage = match self.world.lots[&id].kind {
+                Farms => 0,
+                Industry => 1,
+                Commerce => 2,
+                _ => continue,
+            };
+            let Some(net) = self.freight_district(id) else {
+                continue;
+            };
+            plants.push((id, stage, net));
+            if t.level(id) > 0 {
+                queues.entry((net, stage)).or_default().push_back(id);
+            }
+        }
+        // Work downstream first. Fresh output cannot be processed twice today.
+        plants.sort_by_key(|&(_, stage, _)| std::cmp::Reverse(stage));
+        for (id, stage, net) in plants {
+            if t.level(id) >= LIMIT {
+                continue;
+            }
+            if stage != 0 {
+                let Some(queue) = queues.get_mut(&(net, stage - 1)) else {
+                    continue;
+                };
+                let Some(src) = queue.pop_front() else {
+                    continue;
+                };
+                *t.stock.get_mut(&src).unwrap() -= 1;
+                if t.level(src) > 0 {
+                    queue.push_back(src);
+                }
+                t.last[stage - 1] = Some((src, id));
+            }
+            *t.stock.entry(id).or_default() += 1;
+            t.made[stage] += 1;
+        }
+        let mut shops = BTreeMap::<Id, Vec<Id>>::new();
+        for id in jobs {
+            if self.world.lots[&id].kind == Commerce && t.level(id) > 0 {
+                if let Some(d) = self.district(id) {
+                    shops.entry(d).or_default().push(id);
+                }
+            }
+        }
+        // Oldest unfilled household order first.
+        let mut due: Vec<_> = self
+            .world
+            .plots
+            .keys()
+            .copied()
+            .filter(|h| {
+                self.world.lots[h].kind == Homes
+                    && self.world.lots[h].built()
+                    && !t.clothed(*h, tick)
+            })
+            .collect();
+        due.sort_by_key(|h| t.worn.get(h).copied());
+        for h in due {
+            let Some(list) = self.district(h).and_then(|d| shops.get_mut(&d)) else {
+                continue;
+            };
+            let Some(&id) = list.last() else { continue };
+            *t.stock.get_mut(&id).unwrap() -= 1;
+            if t.level(id) == 0 {
+                list.pop();
+            }
+            t.served += 1;
+            t.worn.insert(h, tick);
+            t.last[2] = Some((id, h));
+        }
+        self.world.textiles = t;
+    }
+    pub(super) fn valid_textiles(&self) -> bool {
+        let t = &self.world.textiles;
+        let stock: u128 = t.stock.values().map(|n| u128::from(*n)).sum();
+        u128::from(t.made[0]) == stock + u128::from(t.served) + u128::from(t.lost)
+            && t.made[0] <= self.world.ticks.saturating_mul(u64::from(SIZE))
+            && t.made[0] >= t.made[1]
+            && t.made[1] >= t.made[2]
+            && t.made[2] >= t.served
+            && t.stock.iter().all(|(i, n)| {
+                *n <= LIMIT
+                    && self
+                        .world
+                        .lots
+                        .get(i)
+                        .is_some_and(|l| l.built() && matches!(l.kind, Farms | Industry | Commerce))
+            })
+            && t.worn.iter().all(|(i, d)| {
+                *d <= self.world.ticks
+                    && self
+                        .world
+                        .lots
+                        .get(i)
+                        .is_some_and(|l| l.built() && l.kind == Homes)
+            })
+            && t.last.iter().flatten().all(|&(s, d)| s < SIZE && d < SIZE)
+    }
+    pub fn textile_lines(&self, selected: Option<Id>) -> Vec<String> {
+        let t = &self.world.textiles;
+        let mut levels = [0; 3];
+        for (&i, &n) in &t.stock {
+            levels[match self.world.lots[&i].kind {
+                Farms => 0,
+                Industry => 1,
+                _ => 2,
+            }] += n;
+        }
+        let mut lines = vec![
+            "Farm > workshop > market".into(),
+            "Live midnight   Stock / made".into(),
+        ];
+        for (i, label) in ["Flax", "Cloth", "Coats"].iter().enumerate() {
+            lines.push(format!("{label}   {} / {}", levels[i], t.made[i]));
+            if let Some((from, to)) = t.last[i] {
+                lines.push(format!("Last   {from} to {to}"));
+            }
+        }
+        lines.push(format!("Family orders filled   {}", t.served));
+        lines.push("Coats add 5 joy for 14 days".into());
+        if let Some(id) = selected
+            .filter(|&id| id < SIZE)
+            .map(|id| self.root(id))
+            .filter(|id| self.world.plots.contains_key(id))
+        {
+            let k = self.world.lots[&id].kind;
+            lines.push(format!("Site {id}   Stock {}", t.level(id)));
+            let required = match k {
+                Industry => Some(Farms),
+                Commerce => Some(Industry),
+                _ => None,
+            };
+            let state = if k == Homes {
+                if t.clothed(id, self.world.ticks) {
+                    "Clothed"
+                } else {
+                    "Waiting for local coats"
+                }
+            } else if !self.staffed(id) {
+                "Needs staff and road access"
+            } else if t.level(id) >= LIMIT {
+                "Store full / check buyers"
+            } else if let Some(input) = required {
+                let mut suppliers = self
+                    .world
+                    .economy
+                    .residents
+                    .values()
+                    .filter_map(|r| r.job)
+                    .filter(|i| {
+                        self.world.lots[i].kind == input
+                            && self.freight_district(*i) == self.freight_district(id)
+                    })
+                    .peekable();
+                if suppliers.peek().is_none() {
+                    if input == Farms {
+                        "Connect a staffed farm"
+                    } else {
+                        "Connect a staffed workshop"
+                    }
+                } else if suppliers.any(|i| t.level(i) > 0) {
+                    "Input available"
+                } else {
+                    "Waiting for input stock"
+                }
+            } else {
+                "Harvesting flax"
+            };
+            lines.push(state.into());
+        } else {
+            lines.push("Select a firm to check inputs".into());
+        }
+        lines
+    }
+}
+#[test]
+fn fabric_survives_a_freight_cut() {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let a = tile(44, 46).unwrap();
+    c.author(creator::Action::Village, a, a).unwrap();
+    while c.day() < 6 {
+        c.step();
+    }
+    assert!(c.world.textiles.served > 0);
+    let before = c.world.textiles.made;
+    let road = tile(54, 46).unwrap();
+    assert!(c.edit(road, road, Erase) > 0);
+    let mut other = c.clone();
+    other.restore(&c.encode().unwrap()).unwrap();
+    for town in [&mut c, &mut other] {
+        for _ in 0..1440 {
+            town.step();
+        }
+        assert_eq!(town.world.textiles.made[1], before[1]);
+        town.edit(road, road, Road);
+        for _ in 0..2160 {
+            town.step();
+        }
+        assert!(town.world.textiles.made[1] > before[1]);
+        assert!(
+            town.valid_textiles() && !town.world.finance.unlimited && town.world.finance.cash > 0
+        );
+    }
+    assert!(c.world == other.world);
+}

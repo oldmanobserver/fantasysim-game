@@ -193,12 +193,21 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ],
         );
     }
+    if g.tray == 22 {
+        ledger(c, "Production", &city.textile_lines(g.selected));
+        actions(
+            c,
+            "Economy",
+            &[("Competition", Tray(14)), ("Treasury", Tray(6))],
+        );
+    }
     if g.tray == 14 {
         ledger(c, "Local competition", &city.competition_lines(g.selected));
         actions(
             c,
             "Market rules",
             &[
+                ("Production", Tray(22)),
                 ("Toggle fixed rate", Money(finance::Action::FairPrice)),
                 ("Toggle exports", Money(finance::Action::Trade)),
                 ("Bank & property", Tray(10)),
@@ -410,7 +419,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             c,
             "Budget policy",
             &[
-                ("Competition", Tray(14)),
+                ("Economy", Tray(22)),
                 ("Bank & property", Tray(10)),
                 ("Tax  -5%", Money(TaxDown)),
                 ("Tax  +5%", Money(TaxUp)),

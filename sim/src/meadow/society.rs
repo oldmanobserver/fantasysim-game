@@ -649,6 +649,7 @@ impl City {
         self.world.society.last_tick = self.world.ticks;
         if live {
             if self.world.ticks % 720 == 480 {
+                self.textile_day();
                 self.justice_day();
                 self.wealth_day();
             }
