@@ -230,7 +230,72 @@ fn steep(m: &mut Mesh, p: V, h: f32, clay: Color, wall: Color) {
         }
         face(m, line[0] - V::Y * 0.042, run, V::Y * 0.043, OAK);
     }
-    block(m, apex - V::Y * 0.038, 0.12, 0.085, 1.67, WOOD)
+    // A half-round ridge with flared caps projects past both gable ends.
+    // Use the same clay family as the slopes, even on the rotated houses.
+    let profile = |i: usize| {
+        let (sin, cos) = (i as f32 * std::f32::consts::FRAC_PI_4).sin_cos();
+        V::new(cos * 0.091, sin * 0.109, 0.)
+    };
+    let ridge = apex - V::Y * 0.051;
+    let span = V::Z * 0.728;
+    for i in 0..4 {
+        let a = profile(i);
+        let b = profile(i + 1);
+        quad(
+            m,
+            [
+                ridge + a - span,
+                ridge + b - span,
+                ridge + b + span,
+                ridge + a + span,
+            ],
+            clay,
+        );
+        for sign in [-1., 1.] {
+            let start = ridge + span * sign;
+            let cap = ridge + V::Z * (0.851 * sign) + V::Y * 0.013;
+            let u = cap + a * 1.21;
+            let v = cap + b * 1.21;
+            quad(m, [start + a, start + b, v, u], clay);
+            m.tri(cap.to_array(), u.to_array(), v.to_array(), WOOD);
+        }
+    }
+}
+
+// Curved fanlights over a rectangular pane. The frame and glass share a spring line.
+fn arched(m: &mut Mesh, p: V, along: V, out: V, w: f32, h: f32) {
+    for (r, height, offset, paint) in [(w, h, 0., WOOD), (w * 0.76, h - 0.036, 0.008, GLASS)] {
+        let base = p + out * offset;
+        let rise = r * 0.69;
+        let top = base + V::Y * (height - rise);
+        face(
+            m,
+            base - V::Y * rise * 0.5,
+            along * r,
+            V::Y * (height - rise * 0.5),
+            paint,
+        );
+        let arc = |i: usize| {
+            let (s, c) = (i as f32 * std::f32::consts::FRAC_PI_4).sin_cos();
+            top + along * (r * c) + V::Y * (rise * s)
+        };
+        for i in 0..4 {
+            m.tri(
+                top.to_array(),
+                arc(i).to_array(),
+                arc(i + 1).to_array(),
+                paint,
+            );
+        }
+    }
+    face(m, p + out * 0.014, along * 0.012, V::Y * (h - 0.028), WOOD);
+    face(
+        m,
+        p + out * 0.014 + V::Y * (h * 0.26),
+        along * (w * 0.77),
+        V::Y * 0.012,
+        WOOD,
+    );
 }
 
 // Projecting attic with its own pitched roof, flashing and mullion.
@@ -268,15 +333,8 @@ fn dormer(m: &mut Mesh, p: V, pitch: f32, side: f32, clay: Color, wall: Color) {
         );
     }
     let q = (sill + edge) * 0.5;
-    face(m, q, V::Z * 0.184, V::Y * pitch * 0.236, WOOD);
-    face(m, q + x * 0.008, V::Z * 0.122, V::Y * pitch * 0.161, GLASS);
-    face(
-        m,
-        q + x * 0.016,
-        V::Z * 0.014,
-        V::Y * pitch * 0.169,
-        PLASTER,
-    );
+    face(m, q, V::Z * 0.184, V::Y * pitch * 0.236, wall);
+    arched(m, q + x * 0.006, V::Z, x, 0.146, pitch * 0.225);
 }
 
 // A projecting bay and its own small, steep ridge break up the street wall.
@@ -435,13 +493,12 @@ fn flowers(m: &mut Mesh, q: V, out: V, along: V, key: u32) {
     face(m, q + y, w, d, OAK);
     for s in [-1., 1.] {
         face(m, q + w * s, d, y, OAK);
-        face(m, q + d * 1.06 + y * s * 0.66, w, V::Y * 0.007, OAK);
     }
     let petal = [[0.91, 0.032, 0.075], [1., 0.598, 0.06], [0.94, 0.197, 0.41]];
-    for i in 0..5 {
+    for i in 0..4 {
         let seed = key.wrapping_add(i);
         let r = noise(seed);
-        let v = q + along * ((i as f32 - 2.) * 0.086) + V::Y * (0.048 + r * 0.066) + d;
+        let v = q + along * ((i as f32 - 1.5) * 0.109) + V::Y * (0.048 + r * 0.066) + d;
         face(
             m,
             v,
@@ -510,17 +567,6 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
             v[0] = p.x + (v[2] - p.z) * 1.144;
             v[2] = p.z - dx * 0.876;
         }
-    } else if tall {
-        let finial = p + V::new(0., pitch + y, 0.759);
-        m.ring(finial.to_array(), 0.048, 0.022, 0.158, 5, WOOD);
-        m.ring(
-            (finial + V::Y * 0.138).to_array(),
-            0.057,
-            0.,
-            0.102,
-            5,
-            [0.91, 0.48, 0.05],
-        );
     }
     let bay = if k == Homes && !(key >> 9).is_multiple_of(3) {
         let sign = if key & 16 == 0 { 1. } else { -1. };
@@ -552,24 +598,15 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
                 } else {
                     f + V::new(x, 0., s * 0.007)
                 };
-                face(m, q, V::X * 0.159, V::Y * 0.202, WOOD);
                 if s > 0. {
+                    arched(m, q, V::X, V::Z, 0.159, 0.212);
                     for side in [-1., 1.] {
                         let hinge = q + V::new(side * 0.184, 0., 0.025);
                         face(m, hinge, V::X * 0.036, V::Y * 0.175, shutters);
-                        if !raised {
-                            for dy in [-0.097, 0.097] {
-                                face(
-                                    m,
-                                    hinge + V::new(0., dy, 0.006),
-                                    V::X * 0.036,
-                                    V::Y * 0.012,
-                                    OAK,
-                                );
-                            }
-                        }
                     }
+                    continue;
                 }
+                face(m, q, V::X * 0.159, V::Y * 0.202, WOOD);
                 face(m, q + V::Z * 0.007 * s, V::X * 0.115, V::Y * 0.157, GLASS);
                 face(m, q + V::Z * 0.014 * s, V::X * 0.013, V::Y * 0.16, WOOD);
                 face(m, q + V::Z * 0.014 * s, V::X * 0.121, V::Y * 0.014, WOOD);
@@ -661,9 +698,13 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
         );
     }
     let chimney = p + V::new(if key % 2 == 1 { 0.49 } else { -0.49 }, y, -0.23);
-    let height = if k == Industry { 1.52 } else { pitch * 0.91 };
-    block(m, chimney, 0.218, height, 0.219, ROCK);
-    block(m, chimney + V::Y * height, 0.27, 0.092, 0.275, BRICK);
+    let height = if k == Industry {
+        1.52
+    } else {
+        pitch + 0.06 + noise(key ^ 217) * 0.265
+    };
+    block(m, chimney, 0.239, height, 0.235, [0.61, 0.52, 0.42]);
+    block(m, chimney + V::Y * height, 0.308, 0.092, 0.305, ROCK);
     let cap = chimney + V::Y * (height + 0.088);
     if k == Homes {
         let pots = if !tall && (key >> 11).is_multiple_of(2) {
@@ -673,7 +714,7 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
         };
         for i in 0..pots {
             let base = cap + V::X * (i as f32 * 0.133 - 0.066 * (pots - 1) as f32);
-            let rise = 0.089 + 0.04 * i as f32;
+            let rise = 0.05 + 0.04 * i as f32;
             m.ring(base.to_array(), 0.055, 0.069, rise + 0.034, 4, BRICK);
         }
     }

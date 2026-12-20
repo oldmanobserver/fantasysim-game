@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P22 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P23 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Visual acceptance
 
@@ -109,3 +109,7 @@ Compare vale_faces and vale_gables with the previous milestone. Smooth surface d
 ## P22 Grazing fields in Alder Vale
 
 Y visits the closest developed surface farm measuring at least 3 by 3. Cattle and sheep graze beside crops. This is visual detail with no effect on food or staffing. The first screenshot exposed a hidden farm, so the camera now keeps the targeted field visible. The regression test uses actual renderer occlusion. Compare vale_pasture with page 4 and vale_faces with page 7. Open target/reviews/20261220-112653-431-art-review.html or run scripts/Compare-Art.ps1 -Review 20261220-112653-431 -Baseline 20261220-110449-525. Checked all 39 embedded images against the originals. Further review should focus on rigid crop rows, building spacing, painterly material detail, facial expression, crowd variety and rolling streets.
+
+## P23 Village faces and painted stone
+
+Compared vale_faces, vale_gables, vale_capital and vale_pasture with P22 and pages 3, 4 and 7. Added rounded stone courses, reflected daylight, glazed roof details, curved caps and chimneys, varied eye and brow shapes, hair, tailoring and individual crop heads. Close grass highlights looked too strong in the first review.

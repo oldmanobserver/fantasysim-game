@@ -96,7 +96,7 @@ impl Costume {
         } = *self;
         let cap = !gown && !elf && dye & 128 != 0;
         let shade = hair.map(|x| x * 0.59);
-        let light = hair.map(|x| x * 1.24 + 0.012);
+        let light = hair.map(|x| x * 1.36 + 0.021);
         // Tapering jaw, broad temples and an offset cap of hair.
         band(m, h - V::Y * 0.169, 0.092, 0.153, 0.116, 10, skin);
         m.ring((h - V::Y * 0.053).to_array(), 0.153, 0.164, 0.18, 10, skin);
@@ -186,37 +186,78 @@ impl Costume {
                 V::new(0.036, 0.038, 0.052),
                 rose,
             );
+            // An almond silhouette with a shaded upper lid, tucked iris and catchlight.
+            let lift = ((dye >> 20) & 3) as f32 * 0.003;
+            let eye = |u: f32, y, depth| of(0.155 - 0.41 * u + depth, 0.014 + y, 0.059 + u);
+            let inner = eye(-0.031, -0.004, 0.);
+            let outer = eye(0.034, 0.002, 0.);
+            let upper = eye(0., 0.018, 0.);
+            quad(
+                m,
+                [inner, upper, outer, eye(0., -0.014, 0.)],
+                [0.89, 0.75, 0.57],
+            );
+            quad(
+                m,
+                [inner, upper, upper + V::Y * 0.006, inner + V::Y * 0.002],
+                INK,
+            );
+            quad(
+                m,
+                [upper, outer, outer + V::Y * 0.003, upper + V::Y * 0.006],
+                INK,
+            );
             lobe(
                 m,
-                of(0.143, 0.015, 0.063),
-                V::new(0.016, 0.023, 0.034),
-                [0.98, 0.89, 0.71],
+                eye(-0.003, 0.002, 0.003),
+                V::new(0.009, 0.017, 0.016),
+                INK,
             );
-            lobe(m, of(0.156, 0.014, 0.06), V::new(0.011, 0.017, 0.016), INK);
-            let glint = of(0.167, 0.021, 0.063);
-            let r = V::Y * 0.005;
-            let t = V::Z * 0.005;
+            let glint = eye(-0.006, 0.008, 0.013);
+            let r = V::Y * 0.004;
+            let t = V::Z * 0.004;
             quad(
                 m,
                 [glint - r, glint + t, glint + r, glint - t],
                 [1., 0.96, 0.79],
             );
-            rod(
+            let brow = eye(0.008, 0.041 + lift, 0.);
+            let root = eye(-0.03, 0.032 + lift, 0.);
+            quad(
                 m,
-                of(0.157, 0.062, 0.032),
-                of(0.122, 0.057, 0.098),
-                0.012,
-                0.008,
+                [root, brow, brow + V::Y * 0.014, root + V::Y * 0.013],
                 shade,
             );
-            rod(
+            quad(
                 m,
-                of(0.141, -0.091, 0.),
-                of(0.137, -0.076, 0.049),
-                0.01,
-                0.005,
-                [0.19, 0.032, 0.018],
+                [
+                    brow,
+                    of(0.116, 0.044, 0.109),
+                    of(0.116, 0.047, 0.109),
+                    brow + V::Y * 0.014,
+                ],
+                shade,
             );
+            let grin = ((dye >> 16) & 3) as f32 / 3.;
+            let lip = of(0.145, -0.078, 0.);
+            let corner = of(0.134, -0.073 + 0.013 * grin, 0.051);
+            let chin = of(0.138, -0.091 - 0.017 * grin, 0.);
+            let edge = of(0.133, chin.y - h.y + 0.005, 0.029);
+            quad(m, [lip, corner, edge, chin], [0.093, 0.014, 0.012]);
+            quad(
+                m,
+                [chin, edge, edge - V::Y * 0.004, chin - V::Y * 0.006],
+                rose,
+            );
+            if grin > 0.5 {
+                let tooth = lip + V::X * 0.002;
+                let end = tooth.lerp(corner, 0.79);
+                quad(
+                    m,
+                    [tooth, end, end - V::Y * 0.006, tooth - V::Y * 0.011],
+                    [0.99, 0.84, 0.65],
+                );
+            }
             lobe(
                 m,
                 of(0.057, 0.091, 0.151),
@@ -274,15 +315,24 @@ impl Costume {
             },
             rose,
         );
-        if !cap {
+        if cap {
+            // A contrasting quill and pin on the leather hatband.
+            let pin = h + V::new(0.132, 0.129, -0.184);
+            let tip = pin + V::new(-0.185, 0.194, -0.059);
+            let mid = pin.lerp(tip, 0.57);
+            let edge = V::new(0.038, 0.031, 0.);
+            quad(m, [pin, mid + edge, tip, mid], LINEN);
+            quad(m, [pin, mid, tip, mid - edge], BRASS);
+            lobe(m, pin, V::splat(0.03), BRASS);
+        } else {
             for i in 0..5 {
                 let t = i as f32;
                 lobe(
                     m,
                     h + V::new(
                         0.163 - (t - 2.).powi(2) * 0.021,
-                        0.113 + 0.014 * t,
-                        0.061 * t - 0.124,
+                        0.107 + 0.014 * t,
+                        (0.061 * t - 0.124) * if dye & 8192 == 0 { 1. } else { -1. },
                     ),
                     V::new(0.063, 0.068, 0.064),
                     if i % 2 == 0 { light } else { hair },
@@ -311,7 +361,11 @@ impl Costume {
         } = *self;
         let waist = V::Y * (shoulder - 0.42);
         let collar = V::Y * shoulder;
-        let vest = if dwarf || gown { RUSSET } else { cloth };
+        let vest = if dwarf || gown {
+            [RUSSET, LEATHER, cloth][((self.dye >> 23) % 3) as usize]
+        } else {
+            cloth
+        };
         let cloak = elf || (!gown && !dwarf && self.dye & 64 != 0);
         let linen = if cloak {
             cloth.map(|v| v * 0.71)
@@ -319,6 +373,7 @@ impl Costume {
             LINEN
         };
         let w = width * 1.05;
+        let first = m.0.len();
         band(m, waist, w * 0.9, w * 1.09, 0.337, 9, vest);
         m.ring(
             (collar - V::Y * 0.086).to_array(),
@@ -328,6 +383,7 @@ impl Costume {
             9,
             linen,
         );
+        smooth::round(m, first, waist + V::Y * 0.19, V::new(w, 0.49, w));
         let hem = shoulder - if gown { 1.201 } else { 0.71 };
         let radius = if gown { 0.404 } else { width * 1.35 };
         let folds = if close { 20 } else { 8 };
@@ -407,6 +463,17 @@ impl Costume {
                 V::splat(0.018),
                 BRASS,
             );
+        }
+        // Folded revers below the shoulders. Gold piping meets above the buttons.
+        for side in [-1., 1.] {
+            let notch = collar + V::new(w * 1.08, -0.128, 0.);
+            let shoulder = collar + V::new(w * 0.62, 0.021, side * w * 0.62);
+            let seam = collar + V::new(w * 0.83, -0.086, side * w * 0.71);
+            let fold = collar + V::new(w * 0.88, -0.044, side * w * 0.4);
+            quad(m, [notch, fold, shoulder, seam], vest.map(|x| x * 0.68));
+            let trim = V::Z * side * 0.013;
+            quad(m, [notch, fold, fold + trim, notch + trim], BRASS);
+            quad(m, [fold, shoulder, shoulder + trim, fold + trim], BRASS);
         }
         let bag = waist + V::new(w * 0.59, -0.084, w * 0.91);
         lobe(m, bag, V::new(0.098, 0.122, 0.122), RUSSET);
@@ -549,10 +616,20 @@ pub(super) fn walker(
         let elbow = arm + V::new(swing.sin(), -swing.cos(), side * 0.1) * 0.275;
         let bend = swing + 0.38 + gesture;
         let hand = elbow + V::new(bend.sin(), -bend.cos(), 0.) * 0.27;
-        rod(m, arm, elbow, 0.109, 0.102, LINEN);
+        let sleeve = if dye & 0x40000 != 0 {
+            cloth.map(|x| x * 0.81 + 0.05)
+        } else {
+            LINEN
+        };
+        rod(m, arm, elbow, 0.109, 0.102, sleeve);
         rod(m, elbow, hand, 0.081, 0.049, skin);
         lobe(m, hand, V::new(0.072, 0.093, 0.062), skin);
-        lobe(m, arm.lerp(elbow, 0.22), V::new(0.131, 0.176, 0.136), LINEN);
+        lobe(
+            m,
+            arm.lerp(elbow, 0.22),
+            V::new(0.131, 0.176, 0.136),
+            sleeve,
+        );
         if close {
             rod(
                 m,
@@ -578,6 +655,26 @@ pub(super) fn walker(
             );
         }
     }
+}
+
+#[test]
+fn smiles_and_caps_fit_the_close_budget() {
+    let mut counts = std::collections::BTreeSet::new();
+    for seed in 0..96 {
+        for (dwarf, elf) in [(false, false), (true, false), (false, true)] {
+            let mut m = Mesh::default();
+            walker(&mut m, 0., dwarf, elf, seed, 1., false);
+            assert!(m.0.len() < 8500, "{} vertices for seed {seed}", m.0.len());
+            assert!(m
+                .0
+                .iter()
+                .all(|v| v[1] < 2.1 && v.iter().all(|x| x.is_finite())));
+            if !dwarf && !elf {
+                counts.insert(m.0.len());
+            }
+        }
+    }
+    assert!(counts.len() >= 6);
 }
 
 #[test]

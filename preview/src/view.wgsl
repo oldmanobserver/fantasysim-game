@@ -198,6 +198,19 @@ fn shingled(uv:vec2f,width:f32)->f32{
  let detail=mix(0.61,1.04+0.16*grain(floor(q)),smoothstep(0.,0.096+width,edge));
  return mix(detail,1.,smoothstep(0.14,0.56,width));
 }
+// Rounded hand-cut blocks. A chipped, warm upper edge catches light
+// across each course. Fade the relief before the joints become subpixel.
+fn masonry(grid:vec2f,width:f32)->f32{
+ let row=floor(grid.y);
+ let q=vec2f(grid.x+0.5*row+0.29*grain(vec2f(row,3.)),grid.y);
+ let cell=fract(q)-0.5;
+ let edge=abs(cell)-vec2f(0.375,0.31);
+ let sd=min(max(edge.x,edge.y),0.)+length(max(edge,vec2f(0.)))-0.106;
+ let inset=1.-smoothstep(-0.035-width*0.38,0.021+width*0.38,sd);
+ let face=0.84+0.26*grain(floor(q));
+ let bevel=smoothstep(-0.16,-0.02,sd)*(cell.y-cell.x*0.43);
+ return mix(mix(0.48,face+bevel*0.74,inset),1.,smoothstep(0.16,0.57,width));
+}
 @group(0) @binding(5) var glow:texture_2d<f32>;
 fn vale(v:Vertex)->vec4f{
  let p=v.world;
@@ -260,7 +273,9 @@ fn vale(v:Vertex)->vec4f{
    let column=along*5.5+0.5*(floor(course)%2.);
    let lap=fract(column)-0.5;
    let tile=shingled(vec2f(along*5.5,course+lap*lap*0.36),footprint*5.);
-   let clay=grain(floor(vec2f(column,course)));
+   let clay=mix(grain(floor(vec2f(column,course))),0.52,smoothstep(0.038,0.12,footprint));
+   let glaze=wash(vec2f(along*24.,course*0.95)+clay);
+   roof*=1.+(glaze-0.44)*0.38*(1.-smoothstep(0.028,0.074,footprint));
    roof*=mix(vec3f(0.76,0.66,0.72),vec3f(1.21,1.38,1.16),clay);
    roof*=1.+(0.09-0.55*lap*lap)*(1.-smoothstep(0.02,0.11,footprint));
    base=roof*v.tint.y*tile*(0.84+0.26*fract(p.y*6.)*(1.-smoothstep(0.02,0.09,footprint)));
@@ -271,7 +286,7 @@ fn vale(v:Vertex)->vec4f{
    if v.tint.z>0.5{
      let paving=uv*vec2f(3.2,4.15)+0.28*vec2f(wash(uv*3.),wash(uv*4.));
      let stone=grain(floor(paving+vec2f(floor(paving.y)*0.5,0.)));
-     base=mix(vec3f(0.31,0.302,0.346),vec3f(0.65,0.47,0.315),stone)*v.tint.y*gravel*shingled(paving,footprint*3.5);
+     base=mix(vec3f(0.31,0.302,0.346),vec3f(0.65,0.47,0.315),stone)*v.tint.y*gravel*masonry(paving,footprint*3.5);
      base*=0.76+0.35*wash(paving*3.)+0.13*wash(uv*0.82);
      base*=0.84+0.29*wash(paving*9.)+0.08*wash(paving*2.36);
    }
@@ -286,7 +301,13 @@ fn vale(v:Vertex)->vec4f{
        let furrow=sin(uv.x*5.7+uv.y*1.78+broad*3.);
        base=field*(0.81+0.29*turf+0.08*furrow);
    }
-   let blade=wash(uv*vec2f(24.,8.)+fleck*2.);
+   // Short directional strokes gather in clumps and taper into the hills.
+   let twist=uv.x+0.41*uv.y+turf*0.23;
+   let cut=wash(vec2f(twist*44.,uv.y*13.)+fleck*2.);
+   let near=1.-smoothstep(0.015,0.064,footprint);
+   let blade=mix(0.5,cut,near);
+   base*=1.+(smoothstep(0.35,0.72,blade)-0.41)*near*0.48;
+   base+=vec3f(0.33,0.23,0.026)*near*smoothstep(0.73,0.94,cut);
    base*=0.75+0.36*fleck+0.08*turf+0.1*blade;
    base+=vec3f(0.13,0.047,0.006)*smoothstep(0.51,0.94,turf)*blade;
  }else if v.tint.x>14.5{
@@ -329,7 +350,7 @@ fn vale(v:Vertex)->vec4f{
           distance(v.tint,vec3f(0.57,0.51,0.40))<0.003 ||
           distance(v.tint,vec3f(0.32,0.30,0.29))<0.003 {
           let ashlar=local*vec2f(2.72,5.24);
-          let mortar=shingled(ashlar+0.032*wash(ashlar*3.),footprint*4.);
+          let mortar=masonry(ashlar+0.089*wash(ashlar*2.),footprint*4.);
           base*=mortar*mix(vec3f(0.84,0.79,0.83),vec3f(1.08,1.06,1.03),wash(local*1.4));
       }
    }
@@ -346,10 +367,16 @@ fn vale(v:Vertex)->vec4f{
  let sunwash=wash(uv*0.053+vec2f(0.013,0.009)*f.eye.w);
  let shade=visibility(p)*(0.72+0.34*smoothstep(0.12,0.69,sunwash));
  let fill=mix(vec3f(0.266,0.302,0.433),vec3f(0.347,0.40,0.565),max(n.y,0.));
- let direct=mix(vec3f(1.11,0.92,0.68),vec3f(1.73,0.58,0.17),dusk);
+ let direct=mix(vec3f(1.29,1.048,0.74),vec3f(1.73,0.58,0.17),dusk);
  let wrap=select(select(0.,0.34,soft),0.45,v.tint.x>14.5 && v.tint.x<15.5);
  let diffuse=shade*max((dot(n,f.sun.xyz)+wrap)/(1.+wrap),0.);
- let bounce=(1.-abs(n.y))*vec3f(0.126,0.074,0.032);
+ let bounce=(1.-abs(n.y))*vec3f(0.225,0.142,0.068);
+ // Sunlight through the outside of a crown, especially on the riverbank.
+ let foliage=v.tint.x>14.5 && v.tint.x<15.5;
+ if foliage {
+   let halo=pow(1.-abs(clamp(dot(n,ray),-1.,1.)),2.);
+   base*=1.+halo*vec3f(0.71,0.46,0.12)*shade;
+ }
  var color=base*mix(fill+bounce+direct*diffuse,vec3f(0.14,0.19,0.515)*(0.78+abs(n.y)*0.32),night);
  if soft{
    let rim=pow(1.-clamp(dot(n,-ray),0.,1.),3.);
@@ -415,7 +442,7 @@ fn vale(v:Vertex)->vec4f{
     let fog=0.76*smoothstep(9.,67.,depth)+0.52*smoothstep(1.,11.,-p.y);
     color=mix(color*(0.93+0.26*shafts),mix(vec3f(0.41,0.69,0.82),zenith,night),min(0.95,fog*shafts));
  }
- let haze=0.50*smoothstep(24.,126.,depth)*(1.-smoothstep(0.24,0.9,-ray.y));
+ let haze=0.41*smoothstep(33.,137.,depth)*(1.-smoothstep(0.24,0.9,-ray.y));
  let mist=smoothstep(148.,176.,depth);
  let ridge=mix(horizon,vec3f(0.259,0.339,0.663),0.68*(1.-night));
  let aerial=mix(color,mix(vec3f(0.326,0.424,0.734),zenith,night),haze);
@@ -477,7 +504,7 @@ fn contact(uv:vec2f)->f32{
  let vignette=1.-0.24*dot(s.uv-0.5,s.uv-0.5);
  let ao=contact(s.uv);
  let luminance=dot(paint,vec3f(0.2126,0.7152,0.0722));
- let pigment=mix(vec3f(luminance),paint,1.095);
+ let pigment=mix(vec3f(luminance),paint,1.048);
  let bloom=max(vec3f(0.),spread-vec3f(0.61,0.57,0.56));
  // Cool reflected shadows, warm middle values and a soft highlight shoulder.
  let key=smoothstep(0.055,0.48,luminance);

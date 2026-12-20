@@ -133,38 +133,82 @@ fn border(m: &mut Mesh, p: V, run: V, wood: bool, id: Id) {
 }
 fn garden(m: &mut Mesh, p: V, w: f32, d: f32, gold: bool) {
     rect(m, p + V::Y * 0.014, w, d, [0.31, 0.15, 0.049]);
-    let n = (w * 3.18).ceil() as usize;
-    let step = w / n as f32;
-    for i in 0..n {
-        let a = p + V::X * ((i as f32 + 0.5) * step - w * 0.5);
-        let value = noise(i as u32 + 27);
-        let h = if gold {
-            0.201 + 0.125 * value
-        } else {
-            0.104 + 0.097 * value
-        };
-        let c = if gold { STRAW } else { [0.34, 0.59, 0.078] };
-        let c = c.map(|v| v * (0.76 + value * 0.32));
-        let run = V::Z * d * 0.47;
-        for sign in [-1., 1.] {
-            let base = a + V::X * (step * sign * 0.459);
-            let head = a + V::new(step * sign * 0.317, h, 0.);
+    // Keep the seed tied to the property, including when the camera orbits.
+    let seed = hash(p.x.to_bits() ^ p.z.to_bits().rotate_left(9)) % 100000;
+    let rows = (w * 3.18).ceil() as u32;
+    let spacing = w / rows as f32;
+    let count = (d * if gold { 6.5 } else { 4. }).ceil() as u32;
+    let stride = d / count as f32;
+    for i in 0..rows {
+        let x = spacing * (i as f32 + 0.5) - w * 0.5;
+        let row = seed + i * 701;
+        let mut prev = p + V::new(x, 0.079, -d * 0.5);
+        let edge = V::X * spacing * 0.42;
+        for j in 0..count {
+            let k = row + j * 17;
+            let ripeness = noise(k);
+            let z = stride * (j as f32 + 1.) - d * 0.5;
+            let next = p + V::new(x, 0.065 + 0.038 * ripeness, z);
+            let base = if gold { [0.62, 0.34, 0.058] } else { LEAF };
             quad(
                 m,
-                [base - run, base + run, head + run, head - run],
-                if gold { [0.57, 0.31, 0.045] } else { LEAF },
+                [prev - edge, prev + edge, next + edge, next - edge],
+                base.map(|v| v * (0.81 + 0.26 * ripeness)),
             );
-        }
-        rect(m, a + V::Y * h, step * 0.64, d * 0.95, c);
-        for j in 0..(d * 2.25).ceil() as u32 {
-            let q = a + V::new(0., h, d * (noise(i as u32 * 67 + j) - 0.5) * 0.87);
-            let x = V::X * step * 0.266;
-            m.tri(
-                (q - x).to_array(),
-                (q + x).to_array(),
-                (q + V::new(0., 0.082, 0.056)).to_array(),
-                c.map(|v| v * 1.16),
-            )
+            let root = prev.lerp(next, 0.4 + noise(k + 1) * 0.2) - V::Y * 0.063;
+            prev = next;
+            let (sn, cs) = (noise(k + 2) * std::f32::consts::PI).sin_cos();
+            let axis = V::new(sn, 0., cs);
+            if gold {
+                // A sheaf carries two offset ears. The lower blades cross
+                // the row so the profile also reads from the end of the bed.
+                let breeze = spacing * (0.07 + 0.067 * (3. * z + x).sin());
+                for (t, sign) in [(3, -1.), (9, 1.)] {
+                    let v = noise(k + t);
+                    let stalk = root + V::X * sign * spacing * 0.15;
+                    let tip = stalk + V::new(breeze + sign * spacing * 0.06, 0.17 + 0.092 * v, 0.);
+                    let wing = if sign < 0. { axis } else { axis.cross(V::Y) };
+                    let blade = wing * stride.min(spacing) * 0.36;
+                    let tint = [0.81 + 0.17 * v, 0.41 + 0.26 * v, 0.056 + 0.084 * v];
+                    m.tri(
+                        (stalk - blade).to_array(),
+                        (stalk + blade).to_array(),
+                        tip.to_array(),
+                        tint,
+                    );
+                    m.tri(
+                        (stalk - V::X * 0.044).to_array(),
+                        (stalk + V::X * 0.044).to_array(),
+                        (tip + V::X * sign * spacing * 0.143 - V::Y * 0.03).to_array(),
+                        tint.map(|c| c * 0.82),
+                    );
+                    let ear = V::new(0.019, 0.064 + 0.026 * noise(k + t + 1), 0.);
+                    let side = blade * 0.59;
+                    let mid = tip + ear * 0.38;
+                    quad(
+                        m,
+                        [tip - ear * 0.29, mid - side, tip + ear, mid + side],
+                        [0.99, 0.64 + 0.21 * noise(k + t + 2), 0.12 + 0.18 * v],
+                    );
+                }
+            } else {
+                for sign in [-1., 1.] {
+                    let span = axis.cross(V::Y) * stride.min(spacing) * 0.27;
+                    let heart = root + V::Y * (0.11 + ripeness * 0.06);
+                    let leaf = axis * sign * spacing.min(stride) * 0.38;
+                    let shoulder = heart + leaf * 0.44;
+                    quad(
+                        m,
+                        [
+                            root,
+                            shoulder - span,
+                            heart + leaf - V::Y * 0.023,
+                            shoulder + span,
+                        ],
+                        [0.21 + 0.17 * ripeness, 0.47 + 0.17 * noise(k + 5), 0.053],
+                    );
+                }
+            }
         }
     }
 }
@@ -545,6 +589,22 @@ pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32) {
                 seed,
                 petal,
             );
+        }
+    }
+}
+
+#[test]
+fn crops_stay_inside_their_beds_and_repeat() {
+    for (w, d, gold) in [(0.54, 0.56, true), (2.61, 2.68, true), (0.58, 1.72, false)] {
+        let mut first = Mesh::default();
+        let mut second = Mesh::default();
+        garden(&mut first, V::ZERO, w, d, gold);
+        garden(&mut second, V::ZERO, w, d, gold);
+        assert_eq!(first.0, second.0);
+        assert!(first.0.len() < (w * d * 850.) as usize + 96);
+        for v in first.0 {
+            assert!(v[0].abs() <= w * 0.5 + 0.0001 && v[2].abs() <= d * 0.5 + 0.0001);
+            assert!((0.0..0.41).contains(&v[1]));
         }
     }
 }
