@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P27 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P28 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Visual acceptance
 
@@ -129,3 +129,7 @@ Compare lantern_cargo with page 7. A porter carrying a bound pack stands by a sp
 ## P27 Citadel cliffs and country lanes
 
 Compared vale_spires and vale_capital with pages 9 and 3, then lantern_cargo against P26. The inner citadel stands above the moat on a stone terrace. Stairs meet the street-level gate. Guards have crested helms, grips and shields. Ruts follow the 16 possible dirt lane connections. The simulation still routes on cells. The painted cliff extends beyond the site and the painted roads have longer curves.
+
+## P28 Lantern light and living faces
+
+Compared vale_lanterns with the previous build and page 10. Amber spill reaches the opposite curb, people pick up nearby light and paving reflects the lamps at grazing angles. Window light stays local. Check diamond panes in vale_faces with the painted market on page 7. Residents blink on individual cycles and shift gaze and expression. Widened the stronghold view for more clearance above the flag.

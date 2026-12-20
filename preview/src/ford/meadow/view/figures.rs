@@ -81,6 +81,18 @@ struct Costume {
     close: bool,
 }
 
+// Time is in pose cycles. A resident seed offsets the quick lid closure
+// so a group looking toward the camera never blinks in unison.
+fn aperture(phase: f32, dye: u32) -> f32 {
+    let pulse = (phase + ((dye >> 12) & 255) as f32 * 0.079).rem_euclid(4.67);
+    ((pulse - 0.11).abs() / 0.092).clamp(0.065, 1.)
+}
+#[test]
+fn blink_cycle_is_seeded_and_reopens() {
+    assert!(aperture(0.11, 0) < 0.1);
+    assert_eq!(aperture(0.11, 7 << 12), 1.);
+    assert_eq!(aperture(0.22, 0), 1.);
+}
 impl Costume {
     fn face(&self, m: &mut Mesh, h: V, phase: f32) {
         let start = m.0.len();
@@ -188,7 +200,10 @@ impl Costume {
             );
             // An almond silhouette with a shaded upper lid, tucked iris and catchlight.
             let lift = ((dye >> 20) & 3) as f32 * 0.003;
-            let eye = |u: f32, y, depth| of(0.155 - 0.41 * u + depth, 0.014 + y, 0.059 + u);
+            let open = aperture(phase, dye);
+            let gaze = (phase * 1.32 + dye.count_ones() as f32).sin() * 0.006 * s;
+            let eye =
+                |u: f32, y: f32, depth| of(0.155 - 0.41 * u + depth, 0.014 + y * open, 0.059 + u);
             let inner = eye(-0.031, -0.004, 0.);
             let outer = eye(0.034, 0.002, 0.);
             let upper = eye(0., 0.018, 0.);
@@ -209,20 +224,20 @@ impl Costume {
             );
             lobe(
                 m,
-                eye(-0.003, 0.002, 0.003),
-                V::new(0.009, 0.017, 0.016),
+                eye(-0.003 + gaze, 0.002, 0.003),
+                V::new(0.009, 0.017 * open, 0.016),
                 INK,
             );
-            let glint = eye(-0.006, 0.008, 0.013);
-            let r = V::Y * 0.004;
+            let glint = eye(-0.006 + gaze, 0.008, 0.013);
+            let r = V::Y * (0.004 * open);
             let t = V::Z * 0.004;
             quad(
                 m,
                 [glint - r, glint + t, glint + r, glint - t],
                 [1., 0.96, 0.79],
             );
-            let brow = eye(0.008, 0.041 + lift, 0.);
-            let root = eye(-0.03, 0.032 + lift, 0.);
+            let brow = of(0.1517, 0.055 + lift, 0.067);
+            let root = of(0.1673, 0.046 + lift, 0.029);
             quad(
                 m,
                 [root, brow, brow + V::Y * 0.014, root + V::Y * 0.013],
@@ -238,7 +253,7 @@ impl Costume {
                 ],
                 shade,
             );
-            let grin = ((dye >> 16) & 3) as f32 / 3.;
+            let grin = ((dye >> 16) & 3) as f32 / 3. * (0.79 + 0.21 * (phase * 2.21).cos());
             let lip = of(0.145, -0.078, 0.);
             let corner = of(0.134, -0.073 + 0.013 * grin, 0.051);
             let chin = of(0.138, -0.091 - 0.017 * grin, 0.);
@@ -249,7 +264,7 @@ impl Costume {
                 [chin, edge, edge - V::Y * 0.004, chin - V::Y * 0.006],
                 rose,
             );
-            if grin > 0.5 {
+            if (dye >> 16) & 3 >= 2 {
                 let tooth = lip + V::X * 0.002;
                 let end = tooth.lerp(corner, 0.79);
                 quad(

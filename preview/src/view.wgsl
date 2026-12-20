@@ -441,10 +441,11 @@ fn vale(v:Vertex)->vec4f{
  let amber=distance(v.tint,vec3f(1.,0.52,0.088))<0.002 || distance(v.tint,vec3f(1.,0.60,0.14))<0.002;
  if glass{
    let window=vec2f(select(p.x,p.z,abs(n.x)>abs(n.z)),p.y);
-   let lattice=min(abs(fract(window.x*7.)-0.5),abs(fract(window.y*6.)-0.5));
+   let lead=window*vec2f(6.,5.);
+   let lattice=min(abs(fract(lead.x+lead.y)-0.5),abs(fract(lead.x-lead.y)-0.5));
    color+=vec3f(0.09,0.125,0.196)*max(0.,1.-night)*wash(window*12.);
    color+=vec3f(1.76,0.588,0.082)*select(smoothstep(16.7,19.1,f.sun.w),0.76,mine)*(0.86+0.23*grain(floor(uv)));
-   color*=mix(0.43,1.,smoothstep(0.01,0.077,lattice));
+   color*=mix(mix(0.28,1.,smoothstep(0.01,0.093,lattice)),0.88,smoothstep(0.027,0.063,footprint));
  }
  if amber{color+=vec3f(2.4,1.2,0.14)*(night+0.18);}
  if v.tint.x>18.5{
@@ -454,6 +455,17 @@ fn vale(v:Vertex)->vec4f{
     let spill=textureSampleLevel(glow,paint_sampler,clamp((uv+96.)/192.,vec2f(0.001),vec2f(0.999)),0.).rgb;
     let warm=spill*(0.11+base*0.74)*(1.-smoothstep(1.56,3.58,p.y));
     color+=warm*dusk;
+    // Glancing reflections on the crowns of polished paving. Project the
+    // sight line up to lamp height rather than sliding noise past the eye.
+    if v.tint.x>=16.99 && v.tint.x<17.5 && v.tint.z>0.5 {
+        let polish=wash(uv*vec2f(4.5,5.7));
+        let trace=uv+ray.xz*min(3.4,0.98/max(0.12,-ray.y))*(0.67+0.52*polish);
+        let reflected=textureSampleLevel(glow,paint_sampler,clamp((trace+96.)/192.,vec2f(0.001),vec2f(0.999)),0.).rgb;
+        color+=reflected*dusk*(0.09+0.34*polish)*pow(1.-min(1.,abs(ray.y)),2.);
+    }
+    if soft && v.tint.x<1.5 {
+        color+=base*dusk*(0.14*vec3f(0.82,0.67,0.85)+0.74*spill);
+    }
  }
  if distance(v.tint,vec3f(0.011,0.99,0.982))<0.002{color=vec3f(0.05,1.68,2.4);}
  let depth=distance(p,f.eye.xyz);

@@ -66,7 +66,8 @@ fn glow_map(mesh: &[[f32; 6]]) -> Vec<u8> {
     let mut seen = std::collections::BTreeSet::new();
     for &[x, _, z, tag, g, b] in mesh {
         let window = tag == 0.035 && g == 0.12 && b == 0.145;
-        if !window && !(18.9..19.3).contains(&tag) {
+        let oil = (tag, g, b) == (1., 0.52, 0.088) || (tag, g, b) == (1., 0.60, 0.14);
+        if !window && !oil && !(18.9..19.3).contains(&tag) {
             continue;
         }
         let (u, v) = (
@@ -91,11 +92,15 @@ fn glow_map(mesh: &[[f32; 6]]) -> Vec<u8> {
             [218., 36., 27.],
             [19., 143., 174.],
         ][key];
-        for j in (v - 9).max(0)..=(v + 9).min(767) {
-            for i in (u - 9).max(0)..=(u + 9).min(767) {
+        // Lanterns spill across a two-unit street. Window light stays
+        // near the facade. Keep each source local to avoid full-map work.
+        let radius = if window { 9 } else { 13 };
+        for j in (v - radius).max(0)..=(v + radius).min(767) {
+            for i in (u - radius).max(0)..=(u + radius).min(767) {
                 let index = ((j * 768 + i) * 4) as usize;
                 let r2 = ((i - u).pow(2) + (j - v).pow(2)) as f32;
-                let energy = (1. - r2 / 81.).max(0.).powi(2) / (1. + 0.064 * r2);
+                let d2 = r2 / (radius * radius) as f32;
+                let energy = (1. - d2).max(0.).powi(2) / (1. + 3.2 * d2);
                 for k in 0..3 {
                     pixels[index + k] = pixels[index + k].max((energy * ink[k]) as u8);
                 }
@@ -110,7 +115,16 @@ fn spill_is_local_and_independent_of_vertex_count() {
     let a = glow_map(&[light]);
     assert_eq!(a, glow_map(&[light; 30]));
     let c = 4 * (384 * 768 + 384);
-    assert!(a[c] > a[c + 1] && a[c] > a[c + 16] && a[c + 16] > 0 && a[c + 40] == 0);
+    assert!(
+        a[c] > a[c + 1] && a[c] > a[c + 16] && a[c + 16] > 0 && a[c + 40] > 0 && a[c + 52] == 0
+    );
+}
+#[test]
+fn lamp_light_crosses_street_but_window_light_does_not() {
+    let lit = glow_map(&[[0., 1., 0., 1., 0.52, 0.088]]);
+    let glass = glow_map(&[[0., 1., 0., 0.035, 0.12, 0.145]]);
+    let c = 4 * (384 * 768 + 384);
+    assert!(lit[c + 40] > 0 && glass[c + 40] == 0 && lit[c + 56] == 0);
 }
 pub struct Gpu {
     lighting: Option<Mat4>,

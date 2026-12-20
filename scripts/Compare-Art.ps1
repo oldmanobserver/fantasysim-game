@@ -81,6 +81,9 @@ try {
     Add-Comparison 6 'The ferry quay' 'creator_quay' 'Look for the customs pennants, stacked cargo and foam following the working ferry. The painted harbor opens onto the sea.'
     Add-Comparison 7 'The stronghold' 'vale_spires' 'Compare the raised citadel, waterside rock face and fortified entrance. The painting has a longer approach and deeper courtyard.'
     Add-Comparison 8 'Lantern Street' 'vale_festival' 'Compare the light on stone paving, the sky and the illuminated windows. The painting has a denser evening crowd.' 'vale_evening'
+    if (Test-Path -LiteralPath (Join-Path $root "$Review/vale_lanterns.png")) {
+        Add-Comparison 8 'After dusk' 'vale_lanterns' 'Compare foot traffic, lit diamond panes and the changing light on clothing and paving with the daytime market.'
+    }
     Add-Comparison 9 'In the saddle' 'vale_ride' 'The mounted view follows streets in the live city. Compare the height of the eye and the framing of the approach.'
     Add-Comparison 10 'Planning a road' 'vale_plan' 'The tool shows price, road surface, frontage and endpoints. The game follows the tile grid.' 'vale_plan'
 } finally {

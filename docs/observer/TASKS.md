@@ -3,9 +3,15 @@
 ## Current handoff | 20 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P27. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
-- **Evidence** target/reviews/20261220-120100-887.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P28. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
+- **Evidence** target/reviews/20261220-120401-616.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
 - **Next** Compare the latest live captures and art review with the GDD and the original Art Direction PDF. See Production.md for remaining gaps and live checks. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P28 Lantern light and living faces
+
+Started on main at game 783f3d3 and items fe467c5. Compared vale_lanterns with the previous build and page 10. Amber spill reaches the opposite curb, people pick up nearby light and paving reflects the lamps at grazing angles. Window light stays local. Check diamond panes in vale_faces with the painted market on page 7. Residents blink on individual cycles and shift gaze and expression. Widened the stronghold view for more clearance above the flag.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 190 tests, replay and 137 PNG captures passed. Verified target/reviews/20261220-120401-616.zip and its report. Human acceptance remains open.
 
 ## 20 December 2026 | P27 Citadel cliffs and country lanes
 

@@ -738,7 +738,7 @@ impl Meadow {
         }
         if name == "vale_spires" {
             self.camera.target = point(pos(51, 33)) + V::Y * 3.63;
-            self.camera.radius = 19.;
+            self.camera.radius = 20.5;
             self.camera.yaw = -0.36;
             self.camera.pitch = 0.226;
         }
