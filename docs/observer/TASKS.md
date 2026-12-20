@@ -3,9 +3,15 @@
 ## Current handoff | 20 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P44. Try P > Journals, Households and Hearings, then F > Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
-- **Evidence** target/p44-test.log. See Production.md for controls and scope.
-- **Next** P45 housing demand and displacement. Test and commit each milestone on main in both repositories. No pushes.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P45. Try P > Journals, Households and Hearings, then F > Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
+- **Evidence** target/p45-test.log. See Production.md for controls and scope.
+- **Next** P46 careers, education and earnings. Test and commit each milestone on main in both repositories. No pushes.
+
+## 20 December 2026 | P45 Housing demand and rehousing
+
+P > Households > Housing reports appeal, overcrowding, unmet beds and waiting families. Missing beds reduce joy and host preference. Families displaced by demolition wait off map and take priority when homes finish. Staffed services and space rank simultaneous openings. Builders skip the normal shortage delay while families wait. Rehousing preserves ages and household ties with new street IDs. Accounts, job history and journals remain tied to the former address or IDs. The funded test saved after demolition and confirmed identical moves to the served neighborhood on reload.
+
+Strict Clippy and 219 locked workspace tests passed. See target/p45-test.log. Full replay and capture follow at P48.
 
 ## 20 December 2026 | P44 Live families and inheritance
 

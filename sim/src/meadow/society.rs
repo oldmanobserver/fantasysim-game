@@ -276,7 +276,8 @@ impl City {
             })
             .max_by_key(|(id, a)| {
                 let score = s.circles.get(id).map_or(50, |h| h.confidence + h.skill);
-                i64::from(score + s.needs[*id].joy)
+                i64::from(score + s.needs[*id].joy + self.appeal(**id))
+                    - i64::from(self.family(**id).0 >= self.room(**id)) * 40
                     + a.wages.min(24)
                     + i64::from(!self.hungry(**id)) * 20
             })

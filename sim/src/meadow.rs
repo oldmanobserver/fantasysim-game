@@ -641,7 +641,8 @@ impl City {
                     if d.needs[i] == 0 {
                         continue;
                     }
-                } else if d.people >= 18
+                } else if !self.world.society.awaiting()
+                    && d.people >= 18
                     && d.needs[..2].iter().any(|n| *n > 0)
                     && !self.world.ticks.is_multiple_of(5)
                 {

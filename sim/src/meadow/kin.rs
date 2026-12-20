@@ -10,6 +10,28 @@ pub(super) struct Family {
     inheritance: Option<(u64, u64, i64)>,
 }
 impl Family {
+    pub(super) fn can_move(&self, members: &[(u64, u32)], max: u64) -> bool {
+        let present = |id| members.iter().any(|&(i, a)| i == id && a >= 18 * YEAR);
+        present(self.head)
+            && self.partner.is_none_or(|(i, _)| present(i))
+            && self
+                .parents
+                .iter()
+                .all(|(&c, &[a, b])| c <= max && a < c && b < c)
+    }
+    pub(super) fn relocate(&mut self, map: &BTreeMap<u64, u64>) {
+        let new_id = |i| map.get(&i).copied().unwrap_or(i);
+        self.head = new_id(self.head);
+        if let Some((i, _)) = &mut self.partner {
+            *i = new_id(*i);
+        }
+        self.parents = std::mem::take(&mut self.parents)
+            .into_iter()
+            .filter(|(i, _)| map.contains_key(i))
+            .map(|(i, [a, b])| (new_id(i), [new_id(a), new_id(b)]))
+            .collect();
+    }
+
     fn kin(&self, a: u64, b: u64) -> bool {
         let pa = self.parents.get(&a);
         let pb = self.parents.get(&b);

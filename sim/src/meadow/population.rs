@@ -1,5 +1,7 @@
 //! Live cohort clock. Historical projections intentionally leave street time alone.
 use super::*;
+#[path = "housing.rs"]
+mod housing;
 #[path = "kin.rs"]
 mod kin;
 const YEAR: u32 = 365;
@@ -8,6 +10,7 @@ const YEAR: u32 = 365;
 pub struct Population {
     ages: BTreeMap<u64, u32>,
     sizes: BTreeMap<Id, u32>,
+    housing: housing::Housing,
     births: u64,
     deaths: u64,
     settlers: u64,
@@ -91,6 +94,25 @@ impl City {
                 groups.entry(r.home).or_default().push(id);
             }
         }
+        let departed: Vec<_> = self
+            .world
+            .society
+            .arrivals
+            .iter()
+            .filter(|(_, i)| {
+                self.world.society.population.ages[i] >= 80 * YEAR && !self.on_duty(**i)
+            })
+            .map(|(&h, &i)| (h, i))
+            .collect();
+        for (h, id) in departed {
+            let w = &mut self.world;
+            let guest = w.economy.residents.remove(&id).unwrap();
+            w.economy.lost += u64::from(guest.basket);
+            w.society.arrivals.remove(&h);
+            w.society.population.ages.remove(&id);
+            w.society.population.deaths += 1;
+            changed = true;
+        }
         for (home, mut members) in groups {
             let original = members.len();
             let deceased: Vec<_> = members
@@ -149,7 +171,8 @@ impl City {
     }
     pub(super) fn valid_population(&self) -> bool {
         let p = &self.world.society.population;
-        self.valid_families()
+        self.valid_housing()
+            && self.valid_families()
             && p.sizes.iter().all(|(&h, &n)| {
                 (1..=6).contains(&n)
                     && self

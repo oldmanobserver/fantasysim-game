@@ -183,6 +183,9 @@ impl City {
                 sites.insert(id, l.kind);
             }
         }
+        if !advance {
+            self.world.society.displaced(&e, &sites);
+        }
         self.world.society.retain_sites(&sites);
         e.stock.retain(|id, n| {
             if sites.contains_key(id) {
@@ -215,18 +218,43 @@ impl City {
             }
         }
         let mut jobs = BTreeMap::<Id, Vec<Id>>::new();
+        let mut openings = Vec::new();
+        if self.world.society.awaiting() {
+            openings = sites
+                .iter()
+                .filter(|(h, k)| **k == Homes && !heads.contains_key(h))
+                .map(|(&h, _)| h)
+                .collect();
+            openings.sort_by_key(|&h| std::cmp::Reverse(self.appeal(h)));
+        }
+        // Allocate new resident slots in the same order as normal enrollment.
+        let mut first = e.next_id + 1;
+        let mut slots = BTreeMap::new();
+        for &h in &openings {
+            if !self.world.society.awaiting() {
+                break;
+            }
+            self.world.society.resettle(h, first);
+            slots.insert(h, first);
+            first += u64::from(self.family(h).0);
+        }
+        e.next_id = first - 1;
         for (&id, &kind) in &sites {
             if kind == Homes {
                 let count = self.family(id).0;
                 if let std::collections::btree_map::Entry::Vacant(slot) = heads.entry(id) {
                     let at = self.world.plots[&id].front;
-                    slot.insert(e.next_id + 1);
+                    let start = slots.get(&id).copied().unwrap_or_else(|| {
+                        let next = e.next_id + 1;
+                        e.next_id += u64::from(count);
+                        next
+                    });
+                    slot.insert(start);
                     e.stock.insert(id, count);
                     e.starter += u64::from(count);
-                    for _ in 0..count {
-                        e.next_id += 1;
+                    for rid in start..start + u64::from(count) {
                         e.residents.insert(
-                            e.next_id,
+                            rid,
                             Resident {
                                 home: id,
                                 at,

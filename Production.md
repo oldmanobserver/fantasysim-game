@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P44 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P45 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Gameplay priority
 
@@ -218,3 +218,7 @@ Roadmap section 14 adds P43–66. Open P > Households > Population. Live midnigh
 ## P44 Live families and inheritance
 
 P > Households > Families shows the current head, spouse, children and inherited balance for the selected home. Adults in the same home can marry after seven live midnights. Births require a willing household, a couple with at least one partner under 46 and space. Adult children inherit first, then a spouse or another adult. Cash stays in the shared household account. A living deed follows succession when the street head still owns it. Historical jumps retain their independent title history. The funded test followed a birth and accelerated adulthood and old age to verify the heir, savings and save restore.
+
+## P45 Housing demand and rehousing
+
+P > Households > Housing reports appeal, overcrowding, unmet beds and waiting families. Missing beds reduce joy and host preference. Families displaced by demolition wait off map and take priority when homes finish. Staffed services and space rank simultaneous openings. Builders skip the normal shortage delay while families wait. Rehousing preserves ages and household ties with new street IDs. Accounts, job history and journals remain tied to the former address or IDs. The funded test saved after demolition and confirmed identical moves to the served neighborhood on reload.

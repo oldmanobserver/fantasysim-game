@@ -46,6 +46,7 @@ impl City {
                 .households
                 .get(&home)
                 .is_some_and(|a| a.cash >= 30);
+            let crowded = self.family(home).0.saturating_sub(self.room(home));
             let n = self.world.society.needs.entry(home).or_default();
             n.leisure = total > n.visits;
             n.visits = total;
@@ -64,6 +65,7 @@ impl City {
                 + 10 * u32::from(clinic)
                 + 10 * u32::from(school)
                 + 10 * u32::from(n.leisure);
+            n.joy = n.joy.saturating_sub(crowded * 5);
             n.strain = if n.joy < 45 {
                 n.strain.saturating_add(1)
             } else {
