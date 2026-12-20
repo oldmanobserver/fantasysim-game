@@ -200,9 +200,9 @@ fn vale(v:Vertex)->vec4f{
  let ray=normalize(p-f.eye.xyz);
  let dusk=smoothstep(16.,19.,f.sun.w);
  let night=smoothstep(17.3,19.85,f.sun.w);
- let up=smoothstep(-0.1,0.4,ray.y);
- let horizon=mix(mix(vec3f(0.82,0.87,0.98),vec3f(1.,0.5,0.26),dusk),vec3f(0.09,0.082,0.236),night);
- let zenith=mix(vec3f(0.08,0.35,0.77),vec3f(0.006,0.009,0.055),smoothstep(16.5,20.5,f.sun.w));
+ let up=smoothstep(-0.085,0.255,ray.y);
+ let horizon=mix(mix(vec3f(0.73,0.817,1.),vec3f(0.79,0.34,0.25),dusk),vec3f(0.102,0.113,0.405),night);
+ let zenith=mix(vec3f(0.04,0.285,0.91),vec3f(0.01,0.019,0.158),smoothstep(16.5,20.5,f.sun.w));
  let sky=mix(horizon,zenith,up);
  if v.tint.x< -1.5 {
    let cloud=ray.xz/(0.24+max(0.,ray.y));
@@ -214,7 +214,9 @@ fn vale(v:Vertex)->vec4f{
  let n=normalize(cross(dq,dp));
  let uv=p.xz;
  var base=v.tint;
- if v.tint.x>17.5 {
+ if v.tint.x>18.5 {
+   base=vec3f(1.,0.605,0.095);
+ }else if v.tint.x>17.5 {
    let style=i32(round(v.tint.z));
    var roof=vec3f(0.65,0.136,0.046);
    switch(style){
@@ -252,6 +254,25 @@ fn vale(v:Vertex)->vec4f{
    let blade=wash(uv*vec2f(24.,8.)+fleck*2.);
    base*=0.75+0.36*fleck+0.08*turf+0.1*blade;
    base+=vec3f(0.13,0.047,0.006)*smoothstep(0.51,0.94,turf)*blade;
+ }else if v.tint.x>14.5{
+   // Four scales of broken color, locked to the crown in world space.
+   let sprig=vec2f(p.x+p.z*0.73,p.y-p.z*0.54+p.x*0.22);
+   let mass=wash(sprig*3.7);
+   let spray=wash(sprig*vec2f(11.,16.)+mass);
+   let cut=wash(sprig*vec2f(29.,47.)+spray);
+   let falloff=smoothstep(0.035,0.15,footprint);
+   let leaf=mix(cut,0.5,falloff);
+   let dapples=smoothstep(0.34,0.72,0.42*mass+0.34*spray+0.24*leaf);
+   var shadow=vec3f(0.007,0.064,0.043);
+   var tip=vec3f(0.128,0.332,0.083);
+   switch(i32(round(v.tint.z))){
+      case 1:{shadow=vec3f(0.045,0.14,0.014);tip=vec3f(0.54,0.72,0.062);}
+      case 2:{shadow=vec3f(0.013,0.094,0.029);tip=vec3f(0.32,0.545,0.048);}
+      case 3:{shadow=vec3f(0.24,0.06,0.011);tip=vec3f(0.99,0.59,0.036);}
+      case 4:{shadow=vec3f(0.35,0.066,0.159);tip=vec3f(1.,0.55,0.68);}
+      default:{}
+   }
+   base=mix(shadow,tip,0.11+0.82*dapples)*v.tint.y*(0.62+0.72*leaf);
  }else if v.tint.x>1.5{
    base=textureSampleGrad(paint,paint_sampler,v.tint.yz,(i32(round(v.tint.x))-2)%3,dp.xz,dq.xz).rgb;
  }else if v.tint.x>=0. {
@@ -275,9 +296,10 @@ fn vale(v:Vertex)->vec4f{
  let shade=visibility(p)*(0.72+0.34*smoothstep(0.12,0.69,sunwash));
  let fill=mix(vec3f(0.266,0.302,0.433),vec3f(0.347,0.40,0.565),max(n.y,0.));
  let direct=mix(vec3f(1.11,0.92,0.68),vec3f(1.73,0.58,0.17),dusk);
- let diffuse=shade*max(dot(n,f.sun.xyz),0.);
+ let wrap=select(0.,0.45,v.tint.x>14.5 && v.tint.x<15.5);
+ let diffuse=shade*max((dot(n,f.sun.xyz)+wrap)/(1.+wrap),0.);
  let bounce=(1.-abs(n.y))*vec3f(0.126,0.074,0.032);
- var color=base*mix(fill+bounce+direct*diffuse,vec3f(0.098,0.149,0.385)*(0.78+abs(n.y)*0.32),night);
+ var color=base*mix(fill+bounce+direct*diffuse,vec3f(0.14,0.19,0.515)*(0.78+abs(n.y)*0.32),night);
  if v.tint.x>17.05 && v.tint.x<17.5 && dusk>0. {
     let a=round((v.tint.x-17.)*10.)*1.5707963;
     let across=fract(uv*0.5)*2.-1.;
@@ -289,14 +311,14 @@ fn vale(v:Vertex)->vec4f{
     let line=uv*vec2f(1.5,3.4)-vec2f(0.09,0.49)*f.eye.w;
     let wave=wash(line+wash(line*0.4))+0.57*wash(line*2.3);
     let edge=smoothstep(1.14,1.52,wave);
-    let stream=mix(vec3f(0.006,0.115,0.21),vec3f(0.046,0.43,0.405),wave*0.58);
-    color=mix(stream,sky,0.51*pow(1.-abs(ray.y),3.))+edge*vec3f(0.76,0.73,0.54);
+    let stream=mix(vec3f(0.004,0.07,0.141),vec3f(0.018,0.33,0.285),wave*0.58);
+    color=mix(stream,sky,0.51*pow(1.-abs(ray.y),3.))+edge*vec3f(0.35,0.31,0.185);
     let glint=pow(max(0.,1.-abs(wave-0.82)),32.);
     color*=mix(0.34+shade*0.5,0.23,night);
     color+=mix(vec3f(0.24,0.26,0.24),vec3f(0.52,0.18,0.035),night)*glint*wash(uv*0.56);
  }
  let glass=distance(v.tint,vec3f(0.035,0.12,0.145))<0.002;
- let amber=distance(v.tint,vec3f(1.,0.52,0.088))<0.002 || distance(v.tint,vec3f(1.,0.60,0.14))<0.002;
+ let amber=v.tint.x>18.5 || distance(v.tint,vec3f(1.,0.52,0.088))<0.002 || distance(v.tint,vec3f(1.,0.60,0.14))<0.002;
  if glass{
    let window=vec2f(select(p.x,p.z,abs(n.x)>abs(n.z)),p.y);
    let lattice=min(abs(fract(window.x*7.)-0.5),abs(fract(window.y*6.)-0.5));
@@ -307,10 +329,11 @@ fn vale(v:Vertex)->vec4f{
  if amber{color+=vec3f(2.4,1.2,0.14)*(night+0.18);}
  if distance(v.tint,vec3f(0.011,0.99,0.982))<0.002{color=vec3f(0.05,1.68,2.4);}
  let depth=distance(p,f.eye.xyz);
- let haze=0.24*smoothstep(24.,126.,depth)*(1.-smoothstep(0.24,0.9,-ray.y));
- let mist=smoothstep(142.,174.,depth);
- let aerial=mix(color,mix(vec3f(0.4,0.53,0.78),zenith,night),haze);
- return vec4f(mix(aerial,horizon,mist),1.);
+ let haze=0.50*smoothstep(24.,126.,depth)*(1.-smoothstep(0.24,0.9,-ray.y));
+ let mist=smoothstep(148.,176.,depth);
+ let ridge=mix(horizon,vec3f(0.259,0.339,0.663),0.68*(1.-night));
+ let aerial=mix(color,mix(vec3f(0.326,0.424,0.734),zenith,night),haze);
+ return vec4f(mix(aerial,ridge,mist),1.);
 }
 
 @group(0) @binding(0) var scene_image:texture_2d<f32>;
@@ -319,6 +342,35 @@ struct Screen{ @builtin(position) pos:vec4f, @location(0) uv:vec2f }
 @vertex fn fullscreen(@builtin(vertex_index) i:u32)->Screen{
  let uv=vec2f(f32((i<<1u)&2u),f32(i&2u));
  return Screen(vec4f(uv*vec2f(2.,-2.)+vec2f(-1.,1.),0.,1.),uv);
+}
+@group(0) @binding(2) var scene_depth:texture_depth_2d;
+fn view_z(at:vec2i,limit:vec2i)->f32{
+ let z=textureLoad(scene_depth,clamp(at,vec2i(0),limit),0);
+ // Mat4::perspective_rh in Camera::project, near 0.08 and far 175.
+ return 14./(175.-174.92*z);
+}
+// Sum horizons on opposite sides so sloping planes cancel. Suppress
+// unrelated surfaces at depth discontinuities, especially at the skyline.
+fn horizon_pair(p:vec2i,axis:vec2i,limit:vec2i,z:f32,span:f32)->f32{
+ let delta=vec2f(z)-vec2f(view_z(p+axis,limit),view_z(p-axis,limit));
+ let slopes=clamp(delta/span,vec2f(-1.),vec2f(1.));
+ let weight=1.-smoothstep(vec2f(0.42),vec2f(1.45),abs(delta));
+ return clamp(dot(slopes,weight)-0.12,0.,1.);
+}
+fn contact(uv:vec2f)->f32{
+ let size=vec2i(textureDimensions(scene_depth));
+ let limit=size-1;
+ let p=vec2i(uv*vec2f(size));
+ let z=view_z(p,limit);
+ if z>78.{return 0.;}
+ let step_size=z*0.822/f32(size.y);
+ let a=i32(clamp(0.049/step_size,1.,6.));
+ let b=i32(clamp(0.18/step_size,2.,14.));
+ let small=f32(a)*step_size;
+ let big=f32(b)*step_size*1.414;
+ let close=horizon_pair(p,vec2i(a,0),limit,z,small)+horizon_pair(p,vec2i(0,a),limit,z,small);
+ let far=horizon_pair(p,vec2i(b,b),limit,z,big)+horizon_pair(p,vec2i(-b,b),limit,z,big);
+ return (close*0.15+far*0.13)*(1.-smoothstep(40.,78.,z));
 }
 @fragment fn resolve(s:Screen)->@location(0) vec4f{
  // Filter high contrast steps and scatter light around hot lanterns before UI.
@@ -337,5 +389,9 @@ struct Screen{ @builtin(position) pos:vec4f, @location(0) uv:vec2f }
              textureSample(scene_image,linear_filter,s.uv-q*2.2).rgb)*0.25;
  let light=max(vec3f(0.),near-0.64)*0.21+max(vec3f(0.),spread-0.48)*0.14;
  let vignette=1.-0.24*dot(s.uv-0.5,s.uv-0.5);
- return vec4f((paint+light)*vignette,1.);
+ let ao=contact(s.uv);
+ let luminance=dot(paint,vec3f(0.2126,0.7152,0.0722));
+ let pigment=mix(vec3f(luminance),paint,1.095);
+ let graded=pigment*(1.-ao)+light;
+ return vec4f(max(vec3f(0.),graded)*vignette,1.);
 }

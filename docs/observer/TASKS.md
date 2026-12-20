@@ -4,8 +4,14 @@
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
 - **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P10. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
-- **Evidence** target/reviews/20261220-101747-679.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
-- **Next** Review the current build against the Art Direction PDF and GDD. See Production.md for remaining gaps and live checks. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+- **Evidence** target/reviews/20261220-103511-357.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Next** Compare the latest live captures and art review with the GDD and the original Art Direction PDF. See Production.md for remaining gaps and live checks. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P11 Street life and river valley
+
+Started on main at game ddc99f3 and items 724d6e5. Against Art Direction pages 3, 4 and 7 the first capture showed a rigid row of idle people, bare banks and white peaks obscuring the sky. The second pass grouped actual residents by frontage, lowered the ridge and planted both banks. Compare vale_market, vale_banks and vale_lane. Middle drag now allows an eye-level street angle. Occlusion at corners uses scene depth. Soft geometry and painterly detail still need comparison in play.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 156 tests, replay and 123 PNG captures passed. Verified target/reviews/20261220-103511-357.zip and its report. Human acceptance remains open.
 
 ## 20 December 2026 | P10 Resident histories and regional diplomacy
 

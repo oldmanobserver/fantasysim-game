@@ -662,6 +662,9 @@ pub fn people(g: &Meadow) -> Mesh {
             );
         }
     }
+    let minute = g.city.minute();
+    let workers = g.city.estate_workers();
+    let mut groups = std::collections::BTreeMap::new();
     for (&id, r) in &e.residents {
         if g.city.is_guard(id) {
             continue;
@@ -673,32 +676,93 @@ pub fn people(g: &Meadow) -> Mesh {
         let delta = point(r.next) - a;
         let dwarf = g.city.family(r.home).1 || g.city.mixed(r.home) && id.is_multiple_of(2);
         let mut pos = a + delta * g.clock + V::Y * 0.016;
-        if r.target.is_none() && !g.city.evacuating(id) && g.follow != Some(Focus::Person(id)) {
+        let idle = r.target.is_none() && !g.city.evacuating(id);
+        let seed = id as u32;
+        let range = figures::distance(g, pos);
+        let followed = g.follow == Some(Focus::Person(id));
+        // People who are home can gather by their own front door. Never
+        // synthesize passersby or display a second copy of a staffed role.
+        if idle
+            && !followed
+            && (!(390..1280).contains(&minute)
+                || range > 64.
+                || hash(seed).is_multiple_of(4)
+                || workers.contains(&id)
+                || g.city.door(r.home) != Some(r.at)
+                || g.city.institution_job(id).is_some())
+        {
             continue;
         }
-        for j in 0..32 {
-            let lane = (hash(id as u32).wrapping_add(j)) % 32;
-            let offset = |v: u32| {
-                if v < 2 {
-                    -0.78 + v as f32 * 0.27
+        let horizontal = if delta.length_squared() > 0. {
+            delta.x.abs() > delta.z.abs()
+        } else {
+            (point(r.home).z - a.z).abs() >= (point(r.home).x - a.x).abs()
+        };
+        let along = if horizontal { V::X } else { V::Z };
+        let across = if horizontal { V::Z } else { V::X };
+        // A frontage can host a conversation or a lone browser. Form an
+        // arc around a shared point, with each member facing into the group.
+        let tile_seed = hash(u32::from(r.at) ^ g.city.world.seed);
+        let cluster = along * ((noise(tile_seed) - 0.5) * 0.96)
+            + across * if tile_seed & 64 == 0 { 0.605 } else { -0.605 };
+        let mut facing = delta;
+        let mut placed = false;
+        let gathering = idle && r.at == r.next;
+        let member = if gathering {
+            let count = groups.entry(r.at).or_insert(0u32);
+            if *count > tile_seed % 3 && !followed {
+                continue;
+            }
+            *count += 1;
+            *count - 1
+        } else {
+            0
+        };
+        for j in 0..24 {
+            let key = hash(seed.wrapping_add(j * 131));
+            let mut desired = delta;
+            let offset = if gathering && j < 6 {
+                let theta = std::f32::consts::TAU * noise(tile_seed.rotate_left(8))
+                    + member as f32 * 2.34
+                    + j as f32 * 0.64;
+                let (sn, cs) = theta.sin_cos();
+                let arc = along * cs * 0.343 + across * sn * 0.235;
+                desired = -arc;
+                cluster + arc
+            } else {
+                let sign = if key & 1 == 0 { -1. } else { 1. };
+                desired = if r.at == r.next {
+                    -across * sign
                 } else {
-                    0.51 + (v - 2) as f32 * 0.27
-                }
+                    desired
+                };
+                across * sign * (0.32 + 0.424 * noise(key))
+                    + along * (1.44 * noise(key.rotate_left(7)) - 0.72)
             };
-            let candidate = pos + V::new(offset(lane % 4), 0., (lane / 4) as f32 * 0.22 - 0.77);
-            pos = candidate;
-            if occupied.insert((
+            let candidate = pos + offset;
+            let cell = (
                 (candidate.x * 4.).round() as i32,
                 (candidate.z * 4.).round() as i32,
-            )) {
+            );
+            if occupied.insert(cell) {
+                pos = candidate;
+                facing = desired;
+                placed = true;
                 break;
             }
-            pos = a + delta * g.clock + V::Y * 0.016;
         }
-        let (s, c) = delta.z.atan2(delta.x).sin_cos();
+        if !placed && gathering && !followed {
+            continue;
+        }
+        let sway = if r.at == r.next {
+            0.16 * (g.time() * 1.6 + seed as f32).sin()
+        } else {
+            0.
+        };
+        let (s, c) = (facing.z.atan2(facing.x) + sway).sin_cos();
         if g.follow == Some(Focus::Person(id)) {
             m.ring(
-                (pos + V::Y * 0.68).to_array(),
+                (pos + V::Y * 0.77).to_array(),
                 0.01,
                 0.1,
                 0.16,
@@ -708,24 +772,29 @@ pub fn people(g: &Meadow) -> Mesh {
         }
         let elf = g.city.elves(r.home);
         let start = m.0.len();
+        let scale = height_scale(dwarf) * (0.94 + 0.12 * noise(seed.rotate_left(3)));
+        let phase = if r.at == r.next {
+            0.25
+        } else {
+            g.time() * 1.24 + noise(seed)
+        };
         figures::walker(
             &mut m,
-            if r.at == r.next {
-                0.
-            } else {
-                g.time() * 1.24 + noise(id as u32)
-            },
+            phase,
             dwarf,
             elf,
-            g.city.world.seed.wrapping_add(id as u32),
-            figures::distance(g, pos),
+            g.city.world.seed.wrapping_add(seed),
+            range,
         );
+        if range < 17. {
+            figures::carry(&mut m, phase, dwarf, r.basket, minute, seed);
+        }
         for v in &mut m.0[start..] {
-            let x = v[0] * 0.22;
-            let z = v[2] * 0.22;
+            let x = v[0] * 0.308;
+            let z = v[2] * 0.308;
             v[0] = pos.x + c * x - s * z;
             v[2] = pos.z + s * x + c * z;
-            v[1] = pos.y + v[1] * height_scale(dwarf);
+            v[1] = pos.y + v[1] * scale;
         }
     }
     m
@@ -733,9 +802,9 @@ pub fn people(g: &Meadow) -> Mesh {
 
 fn height_scale(dwarf: bool) -> f32 {
     if dwarf {
-        0.177
+        0.264
     } else {
-        0.22
+        0.298
     }
 }
 #[cfg(test)]

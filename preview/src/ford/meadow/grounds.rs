@@ -2,19 +2,88 @@ use super::architecture::{cottage, stall};
 use super::*;
 const LEAF: Color = [0.095, 0.31, 0.055];
 const STRAW: Color = [0.94, 0.57, 0.094];
+// Lobed canopies use the same leaf pigments as the wild groves. Keep chips
+// and fruit solid-coloured so they catch the sun without emitting light.
+fn cluster(m: &mut Mesh, p: V, r: V, seed: u32, color: Color) {
+    let point = |i: u32| {
+        let (s, c) = (i as f32 * std::f32::consts::TAU / 5. + noise(seed) * 3.).sin_cos();
+        p + r * V::new(s, noise(seed.wrapping_add(i % 5)) * 0.44 - 0.22, c)
+    };
+    for i in 0..5 {
+        let a = point(i).to_array();
+        let b = point(i + 1).to_array();
+        m.tri(a, b, (p + V::Y * r.y).to_array(), color);
+        let mut deep = color;
+        deep[1] *= 0.75;
+        m.tri(b, a, (p - V::Y * r.y * 0.8).to_array(), deep);
+    }
+}
 fn fruit(m: &mut Mesh, p: V) {
-    m.ring(p.to_array(), 0.07, 0.046, 0.72, 6, WOOD);
-    m.ring((p + V::Y * 0.43).to_array(), 0.18, 0.41, 0.39, 7, LEAF);
-    m.ring(
-        (p + V::Y * 0.82).to_array(),
-        0.41,
-        0.11,
-        0.48,
-        7,
-        [0.18, 0.41, 0.044],
+    let seed = p.x.to_bits() ^ p.z.to_bits().rotate_left(7);
+    let h = 0.88 + noise(seed) * 0.29;
+    m.ring(p.to_array(), 0.078, 0.036, h, 7, WOOD);
+    cluster(
+        m,
+        p + V::Y * (h + 0.23),
+        V::new(0.32, 0.42, 0.31),
+        seed,
+        [15., 1.14, 1.],
     );
-    for x in [-0.19, 0.12] {
-        block(m, p + V::new(x, 0.79, 0.35), 0.086, 0.09, 0.09, BRICK)
+    for i in 0..8 {
+        let n = seed.wrapping_add(i);
+        let (s, c) = (i as f32 * 2.4).sin_cos();
+        let q = p + V::new(s * 0.237, h + noise(n) * 0.35 - 0.184, c * 0.237);
+        cluster(
+            m,
+            q,
+            V::new(0.215, 0.269, 0.21),
+            n,
+            [
+                15.,
+                0.81 + noise(n) * 0.42,
+                if i % 3 == 0 { 2. } else { 1. },
+            ],
+        );
+        if i % 3 != 0 {
+            cluster(
+                m,
+                q + V::new(s * 0.181, -0.08, c * 0.181),
+                V::splat(0.057),
+                n,
+                [0.85, 0.054, 0.019],
+            );
+        }
+    }
+}
+fn border(m: &mut Mesh, p: V, run: V, wood: bool, id: Id) {
+    if run.length() < 0.01 {
+        return;
+    }
+    if wood {
+        for h in [0.064, 0.157] {
+            block(
+                m,
+                p + V::Y * h,
+                run.x.abs().max(0.033),
+                0.044,
+                run.z.abs().max(0.033),
+                WOOD,
+            );
+        }
+    } else {
+        let n = (run.length() * 2.75).ceil() as u32;
+        let size = run.abs() / n as f32 * 0.87 + V::new(0.065, 0., 0.065);
+        for i in 0..n {
+            let seed = id as u32 * 73 + i;
+            let q = p + run * ((i as f32 + 0.5) / n as f32 - 0.5) + V::Y * 0.095;
+            cluster(
+                m,
+                q,
+                size + V::Y * (0.117 + noise(seed) * 0.098),
+                seed,
+                [15., 0.75 + 0.49 * noise(seed + 11), 2.],
+            );
+        }
     }
 }
 fn garden(m: &mut Mesh, p: V, w: f32, d: f32, gold: bool) {
@@ -137,14 +206,25 @@ pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32) {
     } else if floor(id) == 2 {
         [0.44, 0.235, 0.086]
     } else if matches!(k, Industry | Commerce) {
-        [0.426, 0.302, 0.179]
+        [17., 0.75 + noise(id.into()) * 0.15, 0.]
     } else {
-        [0.126 + noise(id as u32) * 0.085, 0.323, 0.072]
+        [16., 0.81 + noise(id as u32) * 0.22, 0.34]
     };
     rect(m, center, w * 2. - 0.03, d * 2. - 0.03, grass);
     let gate = if w >= 2. { -w + 1. } else { 0. };
     let path = p + V::new(gate, 0.013, 0.);
-    rect(m, path, 0.4, 2., [0.72, 0.51, 0.26]);
+    rect(m, path, 0.4, 2., [17., 0.91, 0.]);
+    for j in 0..5 {
+        let seed = id as u32 * 3 + j;
+        let q = path + V::new(0.052 * (noise(seed) - 0.5), 0.009, 0.835 - j as f32 * 0.312);
+        rect(
+            m,
+            q,
+            0.254 + noise(seed + 1) * 0.093,
+            0.23 + noise(seed) * 0.055,
+            ROCK.map(|c| c * (1.05 + noise(seed + 2) * 0.48)),
+        );
+    }
     if w > 1. && k != Farms {
         rect(
             m,
@@ -154,23 +234,18 @@ pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32) {
             [0.72, 0.51, 0.26],
         );
     }
-    let rail = if k == Farms || (k == Homes && id.is_multiple_of(3)) {
-        WOOD
-    } else {
-        [0.135, 0.285, 0.043]
-    };
+    let wood = k == Farms || hash(id.into()).is_multiple_of(3);
     for s in [-1., 1.] {
         let edge = (w - 0.07) * s;
         let post = gate + s * 0.31;
         let side = center + V::X * edge;
-        block(m, side, 0.07, 0.17, 2. * d - 0.13, rail);
-        block(
+        border(m, side, V::Z * (2. * d - 0.22), wood, id);
+        border(
             m,
             p + V::new((edge + post) * 0.5, 0., 0.91),
-            (edge - post).abs(),
-            0.16,
-            0.095,
-            rail,
+            V::X * (edge - post),
+            wood,
+            id,
         );
         for x in [post, edge] {
             block(m, p + V::new(x, 0., 0.91), 0.1, 0.26, 0.105, WOOD)
@@ -186,7 +261,13 @@ pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32) {
             )
         }
     }
-    block(m, p + V::Z * (rear + 0.07), w * 2. - 0.12, 0.16, 0.07, rail);
+    border(
+        m,
+        p + V::Z * (rear + 0.07),
+        V::X * (w * 2. - 0.22),
+        wood,
+        id,
+    );
     if k == Farms && w > 1. {
         house(m, p + V::new(gate, 0., -0.22), Homes, id, 0.77);
         let shed = p + V::new(w - 1.1, 0., -0.31);
@@ -368,17 +449,27 @@ pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32) {
                 }
             }
         }
-        for i in 0..4 {
-            let a = p + V::new(0.38 + i as f32 * 0.12, 0., 0.651);
-            block(m, a, 0.113, 0.18, 0.13, LEAF);
-            block(
+        for i in 0..7 {
+            let seed = id as u32 * 7 + i;
+            let h = 0.17 + 0.089 * noise(seed);
+            let q = p + V::new(
+                0.376 + i as f32 * 0.073,
+                h * 0.43,
+                0.618 + noise(seed + 7) * 0.091,
+            );
+            cluster(m, q, V::new(0.089, h * 0.59, 0.099), seed, [15., 1., 1.]);
+            let petal = if i % 2 == 0 {
+                STRAW
+            } else {
+                [0.96, 0.045, 0.087]
+            };
+            cluster(
                 m,
-                a + V::Y * 0.18,
-                0.082,
-                0.085,
-                0.09,
-                if i % 2 == 0 { STRAW } else { BRICK },
-            )
+                q + V::Y * (h * 0.54),
+                V::new(0.056, 0.04, 0.059),
+                seed,
+                petal,
+            );
         }
     }
 }

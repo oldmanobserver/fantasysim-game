@@ -348,7 +348,7 @@ impl Gpu {
             },
             usage: TextureUsages::RENDER_ATTACHMENT
                 | if depth {
-                    TextureUsages::empty()
+                    TextureUsages::TEXTURE_BINDING
                 } else {
                     TextureUsages::COPY_SRC
                 },
@@ -480,10 +480,15 @@ impl Gpu {
             usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
         });
+        let depth = self.texture(w, h, true);
         let group = self.device.create_bind_group(&BindGroupDescriptor {
             label: Some("Alder Vale composite"),
             layout: &self.resolve.get_bind_group_layout(0),
             entries: &[
+                BindGroupEntry {
+                    binding: 2,
+                    resource: BindingResource::TextureView(&depth.create_view(&Default::default())),
+                },
                 BindGroupEntry {
                     binding: 0,
                     resource: BindingResource::TextureView(&color.create_view(&Default::default())),
@@ -503,7 +508,7 @@ impl Gpu {
         self.scaled = Some(SceneTarget {
             color,
             group,
-            depth: self.texture(w, h, true),
+            depth,
         });
     }
     pub fn draw(&mut self, target: &Texture, depth: &Texture, cam: &Camera, hour: f32, time: f32) {
@@ -655,7 +660,11 @@ impl Gpu {
                     view: &depth_view,
                     depth_ops: Some(Operations {
                         load: LoadOp::Clear(1.),
-                        store: StoreOp::Discard,
+                        store: if self.scaled.is_some() {
+                            StoreOp::Store
+                        } else {
+                            StoreOp::Discard
+                        },
                     }),
                     stencil_ops: None,
                 }),
@@ -891,6 +900,9 @@ impl Gpu {
             "vale_journals",
             "vale_wonders",
             "vale_lane",
+            "vale_banks",
+            "vale_market",
+            "vale_lanterns",
             "vale_plan",
             "vale_evening",
             "vale_dusk",
@@ -913,9 +925,11 @@ impl Gpu {
                 self.pose(0),
                 match name {
                     "lantern_night" => 20.,
-                    "vale_evening" => 19.6,
+                    "vale_evening" | "vale_lanterns" => 19.6,
                     "vale_dusk" => 19.2,
-                    "vale_lane" | "vale_overlook" | "vale_plan" => 10.,
+                    "vale_lane" | "vale_overlook" | "vale_market" | "vale_banks" | "vale_plan" => {
+                        10.
+                    }
                     _ => 8.,
                 },
                 0.,
@@ -927,6 +941,9 @@ impl Gpu {
                 name,
                 "vale_lane"
                     | "vale_dusk"
+                    | "vale_market"
+                    | "vale_lanterns"
+                    | "vale_banks"
                     | "vale_overlook"
                     | "vale_plan"
                     | "lane"

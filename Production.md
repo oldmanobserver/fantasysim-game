@@ -57,3 +57,7 @@ O > Further study adds six fields. Pledges can run concurrently and grant titles
 ## P10 Resident histories and regional diplomacy
 
 Open P > Journals after midnight to inspect individual memories, food sharing and friendships or follow a resident. P > Diplomacy offers simultaneous agreements, counteroffers, disputes and arbitration with three states. FO-LANDC sessions use Meadow-v12. The 10,000-person trial saved and replayed 10,000 journal pages at midnight in a 5,060,888-byte save. The measured midnight tick took 15.25 ms. The separate 96-tick movement benchmark recorded a 4.90 ms median and 5.52 ms p95 after indexing staffed jobs. The RTX 4090 native 4K offscreen orbit recorded 1.20 ms median and 3.24 ms p95. Gameplay balance, player acceptance of the art and live display pacing remain open.
+
+## P11 Street life and river valley
+
+Against Art Direction pages 3, 4 and 7 the first capture showed a rigid row of idle people, bare banks and white peaks obscuring the sky. The second pass grouped actual residents by frontage, lowered the ridge and planted both banks. Compare vale_market, vale_banks and vale_lane. Middle drag now allows an eye-level street angle. Occlusion at corners uses scene depth. Soft geometry and painterly detail still need comparison in play.

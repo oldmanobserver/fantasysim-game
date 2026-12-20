@@ -825,7 +825,7 @@ impl Meadow {
                 let (dx, dy) = (x - self.cursor.0, y - self.cursor.1);
                 if self.pan {
                     let (s, c) = self.camera.yaw.sin_cos();
-                    let z = dy / self.camera.pitch.sin();
+                    let z = dy / self.camera.pitch.sin().max(0.26);
                     let f = self.camera.radius * 0.00114;
                     self.camera.target.x =
                         (self.camera.target.x + (dx * c + z * s) * f).clamp(-96., 96.);
@@ -834,7 +834,13 @@ impl Meadow {
                 }
                 if self.orbit {
                     self.camera.yaw += dx * 0.007;
-                    self.camera.pitch = (self.camera.pitch - dy * 0.005).clamp(0.31, 1.52)
+                    self.camera.pitch = (self.camera.pitch - dy * 0.005).clamp(0.10, 1.52);
+                    // Raise the aim to eye level for shallow street views, while picking
+                    // still traces the actual ray to the fixed road plane.
+                    if !self.in_district {
+                        self.camera.target.y =
+                            0.55 + 0.58 * ((0.31 - self.camera.pitch) / 0.2).clamp(0., 1.);
+                    }
                 }
                 if self.pan || self.orbit {
                     self.actors = true;

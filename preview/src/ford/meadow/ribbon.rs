@@ -652,9 +652,9 @@ impl Meadow {
         self.camera.radius = 37.;
         self.camera.target = point(tile(41, 48).unwrap());
         let ticks = match name {
-            "vale_evening" => 348,
+            "vale_evening" | "vale_lanterns" => 348,
             "vale_dusk" => 336,
-            "vale_lane" | "vale_overlook" | "vale_plan" => 60,
+            "vale_lane" | "vale_overlook" | "vale_market" | "vale_banks" | "vale_plan" => 60,
             _ => 120,
         };
         for _ in 0..ticks {
@@ -781,6 +781,18 @@ impl Meadow {
             self.camera.pitch = 0.33;
             self.camera.yaw = 1.49;
             self.camera.target = point(tile(53, 48).unwrap())
+        }
+        if matches!(name, "vale_market" | "vale_lanterns") {
+            self.camera.target = point(pos(53, 48)) + V::Y * 0.58;
+            self.camera.radius = 4.6;
+            self.camera.yaw = 1.49;
+            self.camera.pitch = 0.11;
+        }
+        if name == "vale_banks" {
+            self.camera.target = V::new(-18., 1.25, 0.);
+            self.camera.radius = 17.;
+            self.camera.yaw = -0.47;
+            self.camera.pitch = 0.23;
         }
         if name == "vale_plan" {
             self.tray = 1;

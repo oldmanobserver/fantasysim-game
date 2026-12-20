@@ -1,7 +1,7 @@
 //! Road-oriented structures. The parcel transform rotates the entire local kit.
 use super::*;
 const GLASS: Color = [0.035, 0.12, 0.145];
-const GLOW: Color = [1., 0.52, 0.088];
+const GLOW: Color = [19., 1., 0.];
 const OAK: Color = [0.122, 0.048, 0.024];
 
 fn way(m: &mut Mesh, p: V, id: Id, k: Use, city: &City) {
@@ -134,14 +134,37 @@ fn steep(m: &mut Mesh, p: V, h: f32, clay: Color, wall: Color) {
             (end + V::Y * h).to_array(),
             wall,
         );
-        for side in [-1., 1.] {
-            m.tri(
-                (end + x * side).to_array(),
-                (end + V::new(0.64 * side, h * 0.196, 0.)).to_array(),
-                (end + V::Y * h).to_array(),
-                wall,
+        // A split truss and bright infill at the face of the gable.
+        let fascia = end + V::Z * (0.016 * s);
+        for a in [-1., 1.] {
+            let foot = fascia + V::X * (0.58 * a);
+            let shoulder = fascia + V::new(a * 0.044, 0.434 * h, 0.);
+            let width = V::Y * 0.035;
+            quad(
+                m,
+                [
+                    foot - width,
+                    foot + width,
+                    shoulder + width,
+                    shoulder - width,
+                ],
+                OAK,
             );
         }
+        face(
+            m,
+            fascia + V::Y * (h * 0.445),
+            V::X * 0.414,
+            V::Y * 0.027,
+            OAK,
+        );
+        face(
+            m,
+            fascia + V::Y * (h * 0.616) + V::Z * 0.009 * s,
+            V::X * 0.094,
+            V::Y * h * 0.116,
+            GLASS,
+        );
         for j in [-1., 1.] {
             let r = end + V::Z * (0.012 * s) + V::X * (j * 0.31);
             face(
@@ -225,8 +248,8 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
     let key = hash(u32::from(id) + 172);
     let civic = matches!(k, Clinic | School);
     let tall = civic || k == Industry || key % 7 < 3;
-    let y = if tall { 1.48 } else { 0.91 } + noise(key) * 0.15;
-    let pitch = 0.65 + noise(key ^ 519) * 0.44;
+    let y = if tall { 1.51 } else { 0.95 } + noise(key) * 0.24;
+    let pitch = 0.73 + noise(key ^ 519) * 0.54;
     let style = match k {
         School => 3.,
         Clinic => 2.,
@@ -235,7 +258,7 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
         _ if floor(id) == 2 => 2.,
         _ => [0., 0., 1., 0., 4., 0., 4.][(key % 7) as usize],
     };
-    let clay = [18., 0.78 + noise(key ^ 75) * 0.46, style];
+    let clay = [18., 0.64 + noise(key ^ 75) * 0.54, style];
     let wall = match k {
         Clinic => [0.95, 0.88, 0.68],
         School => [0.88, 0.58, 0.29],
@@ -253,6 +276,10 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
         block(m, p + V::Y * 0.77, 1.59, 0.085, 1.37, OAK);
         block(m, p + V::Y * 0.855, 1.55, y - 0.855, 1.32, wall);
     }
+    // Turn some ridge lines across the street, fitting the long half-timbered
+    // attic to the shorter front wall without reversing triangle winding.
+    let cross = k == Homes && (key >> 6).is_multiple_of(3);
+    let attic = m.0.len();
     steep(m, p + V::Y * y, pitch, clay, wall);
     if !civic && pitch > 0.74 {
         dormer(
@@ -263,6 +290,26 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
             clay,
             wall,
         );
+    }
+    if cross {
+        for v in &mut m.0[attic..] {
+            let dx = v[0] - p.x;
+            v[0] = p.x + (v[2] - p.z) * 1.144;
+            v[2] = p.z - dx * 0.876;
+        }
+    } else if tall {
+        for sign in [-1., 1.] {
+            let finial = p + V::new(0., pitch + y, sign * 0.759);
+            m.ring(finial.to_array(), 0.048, 0.022, 0.158, 5, WOOD);
+            m.ring(
+                (finial + V::Y * 0.138).to_array(),
+                0.057,
+                0.,
+                0.102,
+                5,
+                [0.91, 0.48, 0.05],
+            );
+        }
     }
     let shutters = [
         [0.03, 0.183, 0.162],
@@ -283,11 +330,37 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
             for x in [-0.463, 0.463] {
                 let q = f + V::new(x, 0., s * 0.007);
                 face(m, q, V::X * 0.159, V::Y * 0.202, WOOD);
+                if s > 0. {
+                    for side in [-1., 1.] {
+                        let hinge = q + V::new(side * 0.184, 0., 0.025);
+                        face(m, hinge, V::X * 0.036, V::Y * 0.175, shutters);
+                        for dy in [-0.097, 0.097] {
+                            face(
+                                m,
+                                hinge + V::new(0., dy, 0.006),
+                                V::X * 0.036,
+                                V::Y * 0.012,
+                                OAK,
+                            );
+                        }
+                    }
+                }
                 face(m, q + V::Z * 0.007 * s, V::X * 0.115, V::Y * 0.157, GLASS);
                 face(m, q + V::Z * 0.014 * s, V::X * 0.013, V::Y * 0.16, WOOD);
                 face(m, q + V::Z * 0.014 * s, V::X * 0.121, V::Y * 0.014, WOOD);
             }
             let side = p + V::new((z + 0.114) * s, (top + bottom) * 0.5, 0.);
+            if level == 1 {
+                for a in [-1., 1.] {
+                    face(
+                        m,
+                        f + V::Z * (s * 0.012),
+                        V::new(0.203, a * up.y, 0.),
+                        V::X * 0.026,
+                        OAK,
+                    );
+                }
+            }
             for at in [-0.57, 0., 0.57] {
                 face(m, side + V::Z * at, V::Z * 0.032, up, OAK)
             }
@@ -305,7 +378,20 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
                     );
                 }
                 if level == 0 {
-                    block(m, q - V::Y * 0.212, 0.12, 0.044, 0.355, ROCK);
+                    face(
+                        m,
+                        q - V::Y * 0.197 + V::X * (s * 0.02),
+                        V::Z * 0.22,
+                        V::Y * 0.022,
+                        ROCK,
+                    );
+                    face(
+                        m,
+                        q - V::Y * 0.175 + V::X * (s * 0.02),
+                        V::Z * 0.22,
+                        V::X * 0.031,
+                        ROCK,
+                    );
                 }
             }
         }
@@ -347,6 +433,16 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
     let height = if k == Industry { 1.52 } else { pitch * 0.91 };
     block(m, chimney, 0.218, height, 0.219, ROCK);
     block(m, chimney + V::Y * height, 0.27, 0.092, 0.275, BRICK);
+    let cap = chimney + V::Y * (height + 0.088);
+    if k == Homes {
+        let pots = if (key >> 11).is_multiple_of(2) { 2 } else { 1 };
+        for i in 0..pots {
+            let base = cap + V::X * (i as f32 * 0.133 - 0.066 * (pots - 1) as f32);
+            let rise = 0.089 + 0.04 * i as f32;
+            m.ring(base.to_array(), 0.068, 0.047, rise, 6, BRICK);
+            m.ring((base + V::Y * rise).to_array(), 0.059, 0.056, 0.034, 6, OAK);
+        }
+    }
     if k == Industry {
         let forge = p + V::new(0.49, 0., 0.72);
         block(m, forge, 0.56, 0.63, 0.38, ROCK);
@@ -381,17 +477,47 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
         block(m, top, 0.739, 0.078, 0.723, WOOD);
         m.ring((top + V::Y * 0.076).to_array(), 0.53, 0.028, 0.67, 8, clay);
         m.ring((top + V::Y * 0.72).to_array(), 0.069, 0.014, 0.178, 6, GLOW)
-    } else if tall {
-        block(m, p + V::new(0., 0.78, 0.747), 1.15, 0.085, 0.234, WOOD);
-        for x in [-0.46, 0.46] {
-            block(
+    }
+    if k == Homes {
+        let sill = if tall { 0.802 } else { 0.18 };
+        for side in [-1., 1.] {
+            let q = p + V::new(0.468 * side, sill, 0.746);
+            block(m, q, 0.422, 0.093, 0.151, WOOD);
+            face(
                 m,
-                p + V::new(x, 0.855, 0.748),
-                0.21,
-                0.103,
-                0.133,
-                [0.149, 0.4, 0.067],
-            )
+                q + V::new(0., 0.071, 0.078),
+                V::X * 0.216,
+                V::Y * 0.012,
+                OAK,
+            );
+            for i in 0..5 {
+                let h = 0.124 + 0.034 * noise(key.wrapping_add(i));
+                let v = q + V::new((i as f32 - 2.) * 0.078, h, 0.086);
+                face(
+                    m,
+                    v,
+                    V::new(0.054, 0.023 * side, 0.),
+                    V::new(0., -0.063, 0.053),
+                    [0.098, 0.331, 0.033],
+                );
+                let bloom = if (i ^ key).is_multiple_of(2) {
+                    [0.93, 0.081, 0.064]
+                } else {
+                    [1., 0.701, 0.126]
+                };
+                face(
+                    m,
+                    v + V::new(0.006, 0.012, 0.025),
+                    V::new(0.019, 0.014, 0.),
+                    V::new(0.015, -0.023, 0.01),
+                    bloom,
+                );
+            }
+        }
+        let q = p + V::new(0., 0.372, 0.68);
+        for j in [-1., 1.] {
+            face(m, q + V::X * (j * 0.147), V::X * 0.011, V::Y * 0.261, WOOD);
+            face(m, q + V::Y * (j * 0.207), V::X * 0.141, V::Y * 0.022, SLATE);
         }
     }
 }
@@ -402,39 +528,96 @@ pub(super) fn stall(m: &mut Mesh, p: V, id: Id) {
         [0.63, 0.19, 0.06],
         [0.042, 0.36, 0.218],
     ][(hash(id.into()) % 4) as usize];
-    for x in [-0.69, 0.69] {
-        for z in [-0.43, 0.43] {
-            block(m, p + V::new(x, 0., z), 0.057, 0.85, 0.057, WOOD)
+    let crest = 1.24 + 0.16 * noise(id.into());
+    for x in [-0.71, 0.71] {
+        for z in [-0.43, 0.54] {
+            block(m, p + V::new(x, 0., z), 0.053, crest - 0.25, 0.053, OAK);
         }
     }
-    block(m, p + V::Z * 0.42, 1.48, 0.32, 0.41, WOOD);
+    // Sag between the ridge pole and the front beam. Scallops remain
+    // aligned to each stripe even when the stall turns toward another road.
     for i in 0..9 {
-        let q = p + V::X * ((i as f32 - 4.) * 0.185);
-        let c = if i % 2 == 0 { stripe } else { PLASTER };
-        for s in [-1., 1.] {
-            face(
-                m,
-                q + V::new(0., 0.982, s * 0.323),
-                V::X * 0.093,
-                V::new(0., -0.147, s * 0.323),
-                c,
-            )
+        let q = p + V::X * ((i as f32 - 4.) * 0.189);
+        let c = if i % 2 == 0 {
+            stripe
+        } else {
+            [0.97, 0.82, 0.55]
+        };
+        let hem = q + V::new(0., crest - 0.32, 0.706);
+        let peak = q + V::Y * crest;
+        let edge = q + V::new(0., crest - 0.315, -0.59);
+        let valley = q + V::new(0., crest - 0.25, 0.35);
+        let x = V::X * 0.0945;
+        for (a, b) in [(edge, peak), (peak, valley), (valley, hem)] {
+            quad(m, [a - x, b - x, b + x, a + x], c);
         }
+        let a = hem - V::Y * 0.094;
+        let b = a - V::Y * 0.048 + V::Z * 0.012;
+        let u = x * 0.57;
+        quad(m, [hem - x, a - x, a + x, hem + x], c);
+        quad(m, [a - x, b - u, b + u, a + x], c);
         face(
             m,
-            q + V::new(0., 0.767, 0.646),
-            V::X * 0.093,
-            V::Y * 0.07,
-            c,
+            b + V::Y * 0.012 + V::Z * 0.002,
+            u,
+            V::Y * 0.009,
+            [0.94, 0.55, 0.084],
         );
+    }
+    block(m, p + V::Z * 0.437, 1.48, 0.349, 0.41, WOOD);
+    for h in [0.048, 0.298] {
+        face(m, p + V::new(0., h, 0.65), V::X * 0.738, V::Y * 0.022, OAK);
+    }
+    for i in 0..4 {
+        let a = p + V::new((i as f32 - 1.5) * 0.355, 0.36, 0.476);
+        let color = [
+            [0.72, 0.031, 0.013],
+            [0.415, 0.61, 0.032],
+            [0.96, 0.39, 0.008],
+            [0.287, 0.045, 0.149],
+            [0.874, 0.58, 0.112],
+        ][(i + id as usize) % 5];
+        // Willow baskets, a ring of fruit with a smaller layer on top.
+        m.ring(a.to_array(), 0.124, 0.175, 0.113, 8, [0.39, 0.168, 0.042]);
+        for j in 0..10 {
+            let angle = j as f32 * 2.39996;
+            let r = 0.036 * (j as f32).sqrt();
+            let (sn, cs) = angle.sin_cos();
+            let pos = a + V::new(r * cs, 0.191 - r * 0.65, r * sn);
+            let tint = color.map(|v| v * (0.71 + 0.42 * noise(j + u32::from(id))));
+            // Four diamond facets with a projecting shoulder and no hidden base.
+            let x = V::X * 0.068;
+            let z = V::Z * 0.068;
+            for (u, v) in [(x, z), (z, -x), (-x, -z), (-z, x)] {
+                m.tri(
+                    (pos + u).to_array(),
+                    (pos + V::Y * 0.064).to_array(),
+                    (pos + v).to_array(),
+                    tint,
+                );
+            }
+        }
+    }
+    // Folded banner behind the counter and two hanging strings of herbs.
+    face(
+        m,
+        p + V::new(0., 0.69, -0.431),
+        V::X * 0.684,
+        V::Y * 0.257,
+        stripe.map(|v| v * 0.54),
+    );
+    for s in [-1., 1.] {
+        let q = p + V::new(s * 0.603, crest - 0.58, 0.32);
+        face(m, q + V::Y * 0.206, V::X * 0.009, V::Y * 0.145, WOOD);
+        m.ring(q.to_array(), 0.076, 0.013, 0.182, 5, [0.12, 0.27, 0.03]);
         m.ring(
-            (q + V::new(0., 0.32, 0.4)).to_array(),
-            0.09,
-            0.055,
-            0.149,
+            (q + V::Y * 0.156).to_array(),
+            0.03,
+            0.029,
+            0.025,
             5,
-            [BRICK, GLOW, [0.23, 0.51, 0.055]][i / 3],
-        )
+            PLASTER,
+        );
     }
 }
 
@@ -461,13 +644,25 @@ mod tests {
         assert_eq!(road(&c), 6);
     }
     #[test]
+    fn stalls_retain_counter_clearance() {
+        for id in 0..12 {
+            let mut m = Mesh::default();
+            stall(&mut m, V::ZERO, id);
+            assert!(m.0.len() < 1500, "{} vertices", m.0.len());
+            assert!(m
+                .0
+                .iter()
+                .all(|v| v[0].abs() < 0.90 && v[2].abs() < 0.80 && v[1] >= 0.));
+        }
+    }
+    #[test]
     fn homes_use_seeded_silhouettes_and_tagged_tile() {
         let mut variants = std::collections::BTreeSet::new();
         for i in 0..24 {
             let mut m = Mesh::default();
             cottage(&mut m, V::ZERO, Homes, i);
             assert!(m.0.iter().all(|v| v[0].abs() < 1. && v[2].abs() < 1.));
-            assert!(m.0.len() < 1500);
+            assert!(m.0.len() < 2300, "{} vertices", m.0.len());
             let tile = m.0.iter().find(|v| v[3] == 18.).unwrap();
             variants.insert(tile[5] as u8);
         }
