@@ -27,6 +27,7 @@ const INK: Color = [0.025, 0.009, 0.012];
 // A rounded lobe with shared cuts around its equator. Useful for curls,
 // cheeks, sleeves and other small forms where a sphere costs too much.
 fn lobe(m: &mut Mesh, p: V, size: V, color: Color) {
+    let first = m.0.len();
     let rim = |i: usize| {
         let (s, c) = (TAU * i as f32 / 6.).sin_cos();
         let d = size * V::new(c, 0., s);
@@ -52,6 +53,7 @@ fn lobe(m: &mut Mesh, p: V, size: V, color: Color) {
             color,
         );
     }
+    smooth::round(m, first, p, size);
 }
 
 // Skip the cap where another piece already covers the opening.
@@ -98,6 +100,7 @@ impl Costume {
         // Tapering jaw, broad temples and an offset cap of hair.
         band(m, h - V::Y * 0.169, 0.092, 0.153, 0.116, 10, skin);
         m.ring((h - V::Y * 0.053).to_array(), 0.153, 0.164, 0.18, 10, skin);
+        smooth::round(m, start, h, V::new(0.164, 0.205, 0.164));
         lobe(
             m,
             h + V::new(-0.067, 0.049, 0.),
@@ -189,11 +192,19 @@ impl Costume {
                 V::new(0.016, 0.023, 0.034),
                 [0.98, 0.89, 0.71],
             );
-            lobe(m, of(0.156, 0.014, 0.06), V::new(0.011, 0.022, 0.017), INK);
+            lobe(m, of(0.156, 0.014, 0.06), V::new(0.011, 0.017, 0.016), INK);
+            let glint = of(0.167, 0.021, 0.063);
+            let r = V::Y * 0.005;
+            let t = V::Z * 0.005;
+            quad(
+                m,
+                [glint - r, glint + t, glint + r, glint - t],
+                [1., 0.96, 0.79],
+            );
             rod(
                 m,
-                of(0.157, 0.052, 0.032),
-                of(0.122, 0.068, 0.098),
+                of(0.157, 0.062, 0.032),
+                of(0.122, 0.057, 0.098),
                 0.012,
                 0.008,
                 shade,
@@ -282,6 +293,7 @@ impl Costume {
         let yaw = ((dye >> 12) % 9) as f32 * 0.084 - 0.336 + 0.06 * (phase * TAU).sin();
         let (s, c) = yaw.sin_cos();
         for v in &mut m.0[start..] {
+            smooth::turn(v, s, c, 1., 1.);
             let (x, z) = (v[0], v[2]);
             v[0] = c * x - s * z;
             v[2] = s * x + c * z;

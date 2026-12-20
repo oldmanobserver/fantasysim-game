@@ -4,8 +4,14 @@
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
 - **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P17. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
-- **Evidence** target/reviews/20261220-111802-157.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Evidence** target/reviews/20261220-112146-770.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
 - **Next** Compare the latest live captures and art review with the GDD and the original Art Direction PDF. See Production.md for remaining gaps and live checks. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P21 Soft light and orchard detail
+
+Started on main at game 9996844 and items fde1fe3. Compare vale_faces and vale_gables with the previous milestone. Smooth surface directions now shade faces, clothing and orchard foliage. Packing directions into tagged color channels preserves the six-float mesh format. Verify both the rotated and mirrored cases before changing vertex decoding. Compare-Art now includes 13 views. Checked all 37 gallery images against the source artwork, current captures and P17.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 177 tests, replay and 135 PNG captures passed. Verified target/reviews/20261220-112146-770.zip and its report. Human acceptance remains open.
 
 ## 20 December 2026 | P20 Residents at street level
 

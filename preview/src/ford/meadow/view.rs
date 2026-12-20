@@ -457,14 +457,15 @@ pub fn buildings(g: &Meadow) -> Mesh {
             build(&mut m, p, l, id, (w, d), &g.city);
         }
         if let Some(front) = front.filter(|_| !l.kind.road()) {
+            let side = V::new(front.z, 0., -front.x);
+            let sign = if (point(id) - p).dot(side) > 0. {
+                -1.
+            } else {
+                1.
+            };
             for v in &mut m.0[start..] {
-                let side = V::new(front.z, 0., -front.x);
-                let x = (v[0] - p.x)
-                    * if (point(id) - p).dot(side) > 0. {
-                        -1.
-                    } else {
-                        1.
-                    };
+                smooth::turn(v, -front.x, front.z, sign, 1.);
+                let x = (v[0] - p.x) * sign;
                 let z = v[2] - p.z;
                 v[0] = p.x + x * front.z + z * front.x;
                 v[2] = p.z + z * front.z - x * front.x;
@@ -790,6 +791,7 @@ fn ferry(g: &Meadow, m: &mut Mesh) {
 mod figures;
 mod harbor;
 mod mount;
+mod smooth;
 pub fn people(g: &Meadow) -> Mesh {
     crowd(g, None)
 }
@@ -1031,6 +1033,7 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>) -> Mesh {
             figures::carry(&mut m, phase, dwarf, r.basket, minute, seed);
         }
         for v in &mut m.0[start..] {
+            smooth::turn(v, s, c, 1., scale / 0.308);
             let x = v[0] * 0.308;
             let z = v[2] * 0.308;
             v[0] = pos.x + c * x - s * z;

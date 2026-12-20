@@ -493,7 +493,7 @@ fn watergate(m: &mut Mesh, p: V) {
         );
     }
 }
-fn bloom(m: &mut Mesh, at: V, r: f32, i: u32) {
+pub(super) fn bloom(m: &mut Mesh, at: V, r: f32, i: u32) {
     let pink = if i.is_multiple_of(4) {
         [1., 0.65, 0.76]
     } else {

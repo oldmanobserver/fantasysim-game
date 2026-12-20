@@ -7,7 +7,7 @@ struct Frame {
 @group(0) @binding(2) var compare:sampler_comparison;
 @group(0) @binding(3) var paint:texture_2d_array<f32>;
 @group(0) @binding(4) var paint_sampler:sampler;
-struct Vertex { @builtin(position) pos:vec4f, @location(0) world:vec3f, @location(1) tint:vec3f }
+struct Vertex { @builtin(position) pos:vec4f, @location(0) world:vec3f, @location(1) tint:vec3f, @location(2) smooth_normal:vec3f }
 struct Plant {
  @location(2) root:vec4f,
  @location(3) pigment:vec4f,
@@ -34,6 +34,13 @@ fn position(local:vec3f,plant:Plant)->vec3f{
  let p=position(local,plant);
  v.pos=f.vp*vec4f(p,1.);
  v.tint=select(tint,tint*plant.pigment.xyz,plant.root.w>0.);
+ v.smooth_normal=vec3f(0.);
+ // Packed by meadow/view/smooth.rs. Decode before interpolation.
+ if f.stream.w< -1.5 && tint.x>=64. && plant.root.w==0.{
+    let code=floor(tint/32.);
+    v.tint=tint-code*32.;
+    v.smooth_normal=(code-64.)/62.;
+ }
  v.world=p;
  if tint.x < -1.5 {
    v.tint.y=p.x;v.tint.z=p.y;
@@ -219,7 +226,9 @@ fn vale(v:Vertex)->vec4f{
    let stars=step(0.9984,grain(floor(cloud*130.)))*night*up;
    return vec4f(mix(sky,cumulus,smoothstep(0.813,1.002,vapour)*0.937)+sun*(1.-night)+stars,1.);
  }
- let n=normalize(cross(dq,dp));
+ let soft=dot(v.smooth_normal,v.smooth_normal)>0.001;
+ var n=normalize(cross(dq,dp));
+ if soft{n=normalize(v.smooth_normal);}
  let uv=p.xz;
  var base=v.tint;
  let lamp=select(select(vec3f(1.,0.39,0.042),vec3f(1.,0.077,0.062),v.tint.x>19.05),vec3f(0.028,0.764,0.912),v.tint.x>19.15);
@@ -304,6 +313,8 @@ fn vale(v:Vertex)->vec4f{
    base+=vec3f(0.16,0.112,0.018)*broken*dapples*v.tint.y;
  }else if v.tint.x>1.5{
    base=textureSampleGrad(paint,paint_sampler,v.tint.yz,(i32(round(v.tint.x))-2)%3,dp.xz,dq.xz).rgb;
+ }else if soft{
+   base*=0.945+0.09*wash(p.xz*26.+p.y*39.);
  }else if v.tint.x>=0. {
    let h=select(p.x,p.z,abs(n.x)>abs(n.z));
    let local=vec2f(h,p.y);
@@ -336,10 +347,15 @@ fn vale(v:Vertex)->vec4f{
  let shade=visibility(p)*(0.72+0.34*smoothstep(0.12,0.69,sunwash));
  let fill=mix(vec3f(0.266,0.302,0.433),vec3f(0.347,0.40,0.565),max(n.y,0.));
  let direct=mix(vec3f(1.11,0.92,0.68),vec3f(1.73,0.58,0.17),dusk);
- let wrap=select(0.,0.45,v.tint.x>14.5 && v.tint.x<15.5);
+ let wrap=select(select(0.,0.34,soft),0.45,v.tint.x>14.5 && v.tint.x<15.5);
  let diffuse=shade*max((dot(n,f.sun.xyz)+wrap)/(1.+wrap),0.);
  let bounce=(1.-abs(n.y))*vec3f(0.126,0.074,0.032);
  var color=base*mix(fill+bounce+direct*diffuse,vec3f(0.14,0.19,0.515)*(0.78+abs(n.y)*0.32),night);
+ if soft{
+   let rim=pow(1.-clamp(dot(n,-ray),0.,1.),3.);
+   let key=0.14+0.86*max(0.,dot(n,f.sun.xyz));
+   color+=base*(1.-night)*vec3f(0.24,0.185,0.115)*(0.32+rim*key);
+ }
  if v.tint.x>17.05 && v.tint.x<17.5 && dusk>0. {
     let a=round((v.tint.x-17.)*10.)*1.5707963;
     let across=fract(uv*0.5)*2.-1.;

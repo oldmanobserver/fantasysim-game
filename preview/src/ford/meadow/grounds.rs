@@ -5,6 +5,7 @@ const STRAW: Color = [0.94, 0.57, 0.094];
 // Lobed canopies use the same leaf pigments as the wild groves. Keep chips
 // and fruit solid-coloured so they catch the sun without emitting light.
 fn cluster(m: &mut Mesh, p: V, r: V, seed: u32, color: Color) {
+    let first = m.0.len();
     let point = |i: u32| {
         let (s, c) = (i as f32 * std::f32::consts::TAU / 5. + noise(seed) * 3.).sin_cos();
         p + r * V::new(s, noise(seed.wrapping_add(i % 5)) * 0.44 - 0.22, c)
@@ -17,6 +18,42 @@ fn cluster(m: &mut Mesh, p: V, r: V, seed: u32, color: Color) {
         deep[1] *= 0.75;
         m.tri(b, a, (p - V::Y * r.y * 0.8).to_array(), deep);
     }
+    smooth::round(m, first, p, r);
+}
+// A rounded shoulder, tucked stem and shallow highlight keep apples
+// legible from the street without replacing the orchard with a billboard.
+fn apple(m: &mut Mesh, p: V, i: u32) {
+    let start = m.0.len();
+    let hue = [0.84, 0.038 + noise(i) * 0.054, 0.014];
+    let radius = 0.055 + 0.014 * noise(i + 32);
+    let edge = |k: f32| {
+        let (s, c) = (k * std::f32::consts::TAU / 6.).sin_cos();
+        p + V::new(s, 0.14, c) * radius
+    };
+    for k in 0..6 {
+        let a = edge(k as f32);
+        let b = edge(k as f32 + 1.);
+        for y in [0.92, -0.96] {
+            m.tri(
+                a.to_array(),
+                b.to_array(),
+                (p + V::Y * radius * y).to_array(),
+                hue,
+            );
+        }
+    }
+    smooth::round(m, start, p, V::ONE);
+    let stem = p + V::Y * radius * 0.89;
+    quad(
+        m,
+        [
+            stem,
+            stem + V::new(0.038, 0.025, 0.024),
+            stem + V::new(0.071, 0.045, 0.),
+            stem + V::new(0.03, 0.036, -0.032),
+        ],
+        LEAF,
+    );
 }
 fn fruit(m: &mut Mesh, p: V) {
     let seed = p.x.to_bits() ^ p.z.to_bits().rotate_left(7);
@@ -37,16 +74,13 @@ fn fruit(m: &mut Mesh, p: V) {
             0.89 + 0.23 * noise(n),
             n,
         );
+        if i % 2 == 0 {
+            let twig = q + axis * 0.123 + V::Y * 0.083;
+            foliage::spray(m, twig, 0.139, 2., 1.21, n + 71);
+        }
         if i % 3 != 0 {
             let a = q + axis * 0.172 - V::Y * 0.091;
-            cluster(m, a, V::splat(0.064), n, [0.835, 0.048, 0.015]);
-            cluster(
-                m,
-                a + axis * 0.033 + V::Y * 0.036,
-                V::splat(0.018),
-                n,
-                [1., 0.435, 0.094],
-            );
+            apple(m, a, n);
         }
     }
 }
@@ -71,6 +105,22 @@ fn border(m: &mut Mesh, p: V, run: V, wood: bool, id: Id) {
         for i in 0..n {
             let seed = id as u32 * 73 + i;
             let q = p + run * ((i as f32 + 0.5) / n as f32 - 0.5) + V::Y * 0.095;
+            let tangent = run.normalize();
+            let height = 0.117 + noise(seed) * 0.098;
+            for side in [-1., 1.] {
+                let stem = q + tangent * (side * 0.087) + V::Y * (height * 0.77);
+                let leaf = tangent * 0.052 + V::Y * 0.029;
+                let tip = stem + V::Y * 0.041;
+                let across = tangent.cross(V::Y) * 0.058;
+                quad(
+                    m,
+                    [stem - leaf, tip - across, stem + leaf, tip + across],
+                    [15., 1.19, 2.],
+                );
+                if seed.is_multiple_of(3) {
+                    landscape::bloom(m, tip, 0.043, seed);
+                }
+            }
             cluster(
                 m,
                 q,

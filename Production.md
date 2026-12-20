@@ -101,3 +101,7 @@ Compare vale_gables, vale_mill and vale_market against pages 3, 4 and 7. Street 
 ## P20 Residents at street level
 
 Press U near a street to frame an actual resident in their current position. The city clock keeps running if already playing. Zoom in for faces and clothing. The first still frame caught a raised boot on a stationary resident. Idle poses now keep both feet grounded and animate separate gestures. Compare vale_faces and vale_ride with pages 7 and 11.
+
+## P21 Soft light and orchard detail
+
+Compare vale_faces and vale_gables with the previous milestone. Smooth surface directions now shade faces, clothing and orchard foliage. Packing directions into tagged color channels preserves the six-float mesh format. Verify both the rotated and mirrored cases before changing vertex decoding. Compare-Art now includes 13 views. Checked all 37 gallery images against the source artwork, current captures and P17.

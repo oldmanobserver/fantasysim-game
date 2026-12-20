@@ -48,7 +48,10 @@ function Add-Comparison([int]$plate,[string]$title,[string]$view,[string]$note,[
     }
     Add-ArtFrame "Alder Vale &middot; $view" ([IO.File]::ReadAllBytes((Join-Path $root "$Review/$view.png")))
     [void]$html.AppendLine("</div><p>$note</p>")
-    if ($old -and $Baseline) {
+    if ($Baseline -and (Test-Path -LiteralPath (Join-Path $root "$Baseline/$view.png"))) {
+        $old = $view
+    }
+    if ($old -and $Baseline -and (Test-Path -LiteralPath (Join-Path $root "$Baseline/$old.png"))) {
         [void]$html.AppendLine("<details><summary>Earlier build &middot; $Baseline</summary>")
         Add-ArtFrame "Earlier view &middot; $old" ([IO.File]::ReadAllBytes((Join-Path $root "$Baseline/$old.png")))
         [void]$html.AppendLine('</details>')
@@ -57,11 +60,18 @@ function Add-Comparison([int]$plate,[string]$title,[string]$view,[string]$note,[
 }
 $archive = [IO.Compression.ZipFile]::OpenRead($art)
 try {
-    Add-Comparison 1 'The river crossing' 'vale_capital' 'Compare the bridge arches, sun banners, blue spires and layering of the distant hills. The live town grows on a flatter grid.' 'vale_overlook'
+    Add-Comparison 1 'The river crossing' 'vale_capital' 'Compare the bridge arches, sun banners, blue spires and layering of the distant hills. Construction levels the ground around town. Look beyond the rooftops for rolling terrain and fields.' 'vale_overlook'
+    if (Test-Path -LiteralPath (Join-Path $root "$Review/vale_gables.png")) {
+        Add-Comparison 1 'Gables and gardens' 'vale_gables' 'Look at the dormers, swept eaves, flower boxes and orchard trees from the opposite side of the street.'
+    }
     Add-Comparison 2 'Farm country' 'vale_mill' 'Compare the sail cloth, timber supports and stonework. The reference has richer pastures and livestock.'
     Add-Comparison 3 'Copperdeep' 'free_copperdeep' 'The lift and lamps mark an excavated district. The reference stacks occupied streets across several terraces.'
     Add-Comparison 4 'Among the boughs' 'free_boughs' 'Arched railings and draped flowers line the timber deck. Its edges still follow the build grid.'
     Add-Comparison 5 'Market square' 'vale_court' 'The fountain shares a working market plot. Its compact court has less gathering space than the illustration.' 'vale_lane'
+    if (Test-Path -LiteralPath (Join-Path $root "$Review/vale_faces.png")) {
+        Add-Comparison 5 'Residents at eye level' 'vale_faces' 'U frames an actual passerby. Compare the faces, stance and layered clothing with the painted market.'
+        Add-Comparison 5 'Market street' 'vale_market' 'Open the earlier build to compare the same street, including the people further along the road.'
+    }
     Add-Comparison 6 'The ferry quay' 'creator_quay' 'The Last Ferry uses a small river channel with a working cargo boat. The painted harbor opens onto the sea.'
     Add-Comparison 7 'The stronghold' 'vale_spires' 'One-click citadels develop a fortified gate and moated perimeter. The concept has a cliff and a deeper courtyard.'
     Add-Comparison 8 'Lantern Street' 'vale_festival' 'Compare the light on stone paving, the sky and the illuminated windows. The painting has a denser evening crowd.' 'vale_evening'
