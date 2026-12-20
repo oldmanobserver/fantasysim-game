@@ -46,6 +46,7 @@ pub mod evidence;
 pub mod exchange;
 pub mod finance;
 mod generations;
+pub mod legacy;
 pub mod lineage;
 pub mod realms;
 pub mod services;
@@ -145,6 +146,7 @@ pub struct World {
     pub ambitions: ambitions::Ambitions,
     pub society: society::Society,
     pub banking: banking::Banking,
+    pub legacy: legacy::Legacy,
     pub creator: creator::Creator,
     pub lineage: lineage::Lineage,
     pub evidence: evidence::Evidence,
@@ -187,6 +189,7 @@ impl City {
                 ambitions: Default::default(),
                 society: Default::default(),
                 banking: Default::default(),
+                legacy: Default::default(),
                 creator: Default::default(),
                 lineage: Default::default(),
                 evidence: Default::default(),
@@ -293,11 +296,12 @@ impl City {
         self.door(id).map(|d| self.network[d as usize])
     }
     pub fn effective_capacity(&self, i: usize) -> u32 {
-        if i >= 3 {
-            (self.capacity[i] * self.finance_budget() / 100).max(1)
-        } else {
-            self.capacity[i]
-        }
+        self.world.legacy.capacity(i)
+            + if i >= 3 {
+                (self.capacity[i] * self.finance_budget() / 100).max(1)
+            } else {
+                self.capacity[i]
+            }
     }
     pub fn build_cost(&self, a: Id, b: Id, k: Use) -> i64 {
         if !k.road() {
@@ -549,22 +553,18 @@ impl City {
                 }
             }
         }
-        let funding = self.finance_budget();
+        let capacities = std::array::from_fn::<_, 5, _>(|i| self.effective_capacity(i));
         for d in self.districts.values_mut() {
             self.total.people += d.people;
             self.total.dwarves += d.dwarves;
             self.total.elves += d.elves;
             self.total.households += d.households;
-            for i in 0..5 {
+            for (i, capacity) in capacities.into_iter().enumerate() {
                 let threshold = [1, 2, 4, 8, 12][i];
                 let target = if d.people < threshold {
                     0
                 } else {
-                    d.people.div_ceil(if i >= 3 {
-                        (self.capacity[i] * funding / 100).max(1)
-                    } else {
-                        self.capacity[i]
-                    })
+                    d.people.div_ceil(capacity)
                 };
                 d.needs[i] = target.saturating_sub(d.open[i] + d.pending[i]);
                 self.total.staffed[i] += d.staffed[i];
@@ -705,6 +705,7 @@ impl City {
         candidate.world = w;
         candidate.connect();
         if !candidate.valid_creator()
+            || !candidate.valid_legacy()
             || !candidate.valid_banking()
             || !candidate.valid_society()
             || !candidate.valid_ambitions()

@@ -666,7 +666,7 @@ fn council_and_treasury_share_selection_and_allow_policy_changes() {
     g.act(Undo);
     assert_eq!(g.city.world.society, before);
     g.act(Tray(8));
-    for page in 0..4 {
+    for page in 0..8 {
         g.act(GoalsPage(page));
         draw(&mut g);
         assert_eq!(g.goals, page);
@@ -675,9 +675,29 @@ fn council_and_treasury_share_selection_and_allow_policy_changes() {
                 .iter()
                 .filter(|(_, b)| matches!(b, GoalsPage(_)))
                 .count(),
-            4
+            8
         );
     }
+}
+#[test]
+fn local_scores_rotate_and_bad_input_is_preserved() {
+    let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
+    let mut g = Meadow::new(&t);
+    let dir = std::env::temp_dir().join(format!("vale-scores-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    for _ in 0..13 {
+        g.store_score(&dir).unwrap();
+    }
+    let scores = Meadow::scores(&dir).unwrap();
+    assert_eq!(scores.len(), 12);
+    assert_eq!(scores[0].0, 2);
+    assert_eq!(scores[11].0, 13);
+    let file = dir.join("scores.json");
+    std::fs::write(&file, "bad").unwrap();
+    assert!(g.store_score(&dir).is_err());
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "bad");
+    std::fs::remove_file(file).unwrap();
+    std::fs::remove_dir(dir).unwrap();
 }
 #[test]
 fn all_layer_tools_have_clickable_centers() {

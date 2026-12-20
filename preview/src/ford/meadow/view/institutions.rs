@@ -2,6 +2,8 @@
 //! the original road, even during a closure.
 #[path = "landmarks.rs"]
 mod landmarks;
+#[path = "wonders.rs"]
+mod wonders;
 use super::*;
 use services::Kind::{self, *};
 const GLASS: Color = [0.035, 0.12, 0.145];
@@ -253,7 +255,7 @@ fn finished(m: &mut Mesh, k: Kind) {
     }
 }
 
-fn project(m: &mut Mesh, k: Kind, progress: u8, staff: u8) {
+fn project(m: &mut Mesh, k: Kind, progress: u8, staff: u8, wonder: bool) {
     let r = k.size() as f32;
     block(
         m,
@@ -286,6 +288,8 @@ fn project(m: &mut Mesh, k: Kind, progress: u8, staff: u8) {
                 WOOD,
             )
         }
+    } else if wonder {
+        wonders::build(m, k);
     } else {
         finished(m, k);
     }
@@ -311,6 +315,7 @@ fn project(m: &mut Mesh, k: Kind, progress: u8, staff: u8) {
     }
 }
 pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
+    let seats = g.city.wonder_seats();
     for (&id, site) in &g.city.world.services.sites {
         if floor(id) != g.layer {
             continue;
@@ -325,7 +330,13 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
             }
         });
         let start = m.0.len();
-        project(m, site.kind, site.progress, site.staff);
+        project(
+            m,
+            site.kind,
+            site.progress,
+            site.staff,
+            seats.contains(&Some(id)),
+        );
         let right = V::new(front.z, 0., -front.x);
         for v in &mut m.0[start..] {
             let world = p + right * v[0] + V::Y * v[1] + front * v[2];
@@ -338,7 +349,7 @@ fn models_fit_reserved_land() {
     for k in services::ALL {
         for progress in [0, 5, 6] {
             let mut m = Mesh::default();
-            project(&mut m, k, progress, k.required());
+            project(&mut m, k, progress, k.required(), false);
             assert!(!m.0.is_empty());
             let r = k.size() as f32;
             assert!(

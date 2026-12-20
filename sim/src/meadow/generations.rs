@@ -37,6 +37,7 @@ impl City {
         self.finance_day();
         self.services_day();
         self.ambitions_day();
+        self.legacy_day();
         self.society_day();
         self.creator_day();
     }

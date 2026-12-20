@@ -247,27 +247,49 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
     }
     if g.tray == 8 {
         use ambitions::Action::*;
-        let mut lines = city.ambition_lines(g.goals);
-        if g.goals == 3 && !g.previous.is_empty() {
-            lines.push("Saved comparison".into());
-            lines.push(g.previous.clone())
-        }
+        let mut commands = vec![
+            ("Petitions", GoalsPage(0)),
+            ("Research", GoalsPage(1)),
+            ("Honors", GoalsPage(2)),
+            ("Districts", GoalsPage(3)),
+            ("Further study", GoalsPage(4)),
+            ("Wonders", GoalsPage(5)),
+            ("Pledges", GoalsPage(6)),
+            ("City records", GoalsPage(7)),
+        ];
+        let lines = match g.goals {
+            4..=6 => city.legacy_lines(g.goals - 4),
+            7 => {
+                let mut rows = g.previous.clone();
+                rows.sort_by_key(|r| std::cmp::Reverse((r.1, r.5, r.4, r.0)));
+                let mut lines = vec![
+                    city.scorecard(),
+                    "Last 12 records by fame".into(),
+                    "No.  Fame  Day  People  Pr  Joy".into(),
+                ];
+                for (n, f, d, p, wealth, h) in rows {
+                    lines.push(format!("{n:>3} {f:>4} {d:>6} {p:>5} {wealth:>3} {h:>3}"))
+                }
+                lines.push("Pr = prosperity, Joy = happiness".into());
+                lines
+            }
+            _ => city.ambition_lines(g.goals),
+        };
         ledger(
             c,
             [
                 "Petitions",
                 "Research and wonders",
                 "Honors and trends",
-                "Rankings",
+                "District rankings",
+                "Advanced studies",
+                "Wonders",
+                "Pledges",
+                "City records",
             ][g.goals as usize],
             &lines,
         );
-        let mut commands = vec![
-            ("Petitions", GoalsPage(0)),
-            ("Research", GoalsPage(1)),
-            ("Honors", GoalsPage(2)),
-            ("Rankings", GoalsPage(3)),
-        ];
+        use legacy::Action as A;
         match g.goals {
             0 => commands.extend([
                 ("Next request", Goal(Next)),
@@ -279,7 +301,19 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                 ("Grant 100", Goal(Fund)),
                 ("Great Forge 600", Goal(Wonder)),
             ]),
-            3 => commands.push(("Record score", Record)),
+            4 => commands.extend([
+                ("Next study", Legacy(A::NextStudy)),
+                ("Fund 120", Legacy(A::Fund)),
+            ]),
+            5 => commands.extend([
+                ("Next wonder", Legacy(A::NextWonder)),
+                ("Commission 800", Legacy(A::Commission)),
+            ]),
+            6 => commands.extend([
+                ("Next pledge", Legacy(A::NextGoal)),
+                ("Pledge", Legacy(A::Pledge)),
+            ]),
+            7 => commands.push(("Record score", Record)),
             _ => {}
         }
         actions(c, "City goals", &commands)
@@ -663,9 +697,18 @@ impl Meadow {
                 .iter()
                 .all(|&kind| self.city.staffed_count(kind) == 1));
             self.camera.target = point(pos(57, 62));
-            self.camera.radius = 34.;
+            self.camera.radius = 38.;
             self.camera.yaw = -0.08;
             self.camera.pitch = 0.73;
+        }
+        if name == "vale_legacy" {
+            self.tray = 8;
+            self.goals = 5;
+            self.city = legacy::legacy_trial().unwrap();
+            self.camera.target = point(pos(30, 11));
+            self.camera.radius = 25.;
+            self.camera.pitch = 0.55;
+            self.camera.yaw = -0.23;
         }
         if name == "vale_finance" {
             self.city.project(3, None);

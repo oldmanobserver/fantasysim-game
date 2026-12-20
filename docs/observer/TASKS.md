@@ -4,8 +4,14 @@
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
 - **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v11 with FO-LANDB.
-- **Evidence** target/reviews/20261220-101130-553.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Evidence** target/reviews/20261220-101419-239.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
 - **Next** Review the current build against the Art Direction PDF and GDD. See Production.md for remaining gaps and live checks. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P9 Studies wonders and city records
+
+Started on main at game f3e1d05 and items afeaf6e. O > Further study adds six fields. Pledges can run concurrently and grant titles. A temple hosts the Hanging Gardens, a guild the Hall of Guilds and an academy the Moon Observatory. Studies and wonders change service capacity and record honors in history. Compare the last twelve manually saved snapshots in City records across local cities. See vale_legacy.png and legacy-check.json.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 148 tests, replay and 117 PNG captures passed. Verified target/reviews/20261220-101419-239.zip and its report. Human acceptance remains open.
 
 ## 20 December 2026 | P8 Civic landmarks and service coverage
 

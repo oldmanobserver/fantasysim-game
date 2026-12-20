@@ -45,7 +45,7 @@ impl Export {
             .flatten()
             .filter(|d| (first..=last).contains(d)),
         );
-        let mut honors: Vec<_> = w.ambitions.honors().collect();
+        let mut honors: Vec<_> = w.ambitions.honors().chain(w.legacy.honors()).collect();
         honors.sort_unstable();
         dates.extend(
             honors
@@ -291,5 +291,18 @@ mod tests {
         assert!(rest.contains("Museum holds it in trust"));
         assert!(rest.contains("Reconstruction"));
         assert!(text.ends_with("</html>"));
+    }
+    #[test]
+    fn books_date_legacy_honors() {
+        let c = crate::meadow::legacy::legacy_trial().unwrap();
+        let mut book = Export::new(&c, c.day());
+        while !book.step() {}
+        let html = String::from_utf8(book.finish().unwrap()).unwrap();
+        let (first, rest) = html.split_once("</article>").unwrap();
+        for (day, title) in c.world.legacy.honors() {
+            let honor = format!("Day {day} &middot; Civic honor &middot; {title}");
+            assert!(!first.contains(&honor));
+            assert!(rest.contains(&honor));
+        }
     }
 }

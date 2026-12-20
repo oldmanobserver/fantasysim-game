@@ -86,6 +86,10 @@ fn validate(
         out.join("banking-check.json"),
         serde_json::to_vec_pretty(&observer_sim::meadow::banking::banking_check()?)?,
     )?;
+    std::fs::write(
+        out.join("legacy-check.json"),
+        serde_json::to_vec_pretty(&observer_sim::meadow::legacy::legacy_check()?)?,
+    )?;
     visitor_trial(out, t)?;
     let founding = observer_sim::founding::verify(t.seed, &t.founding, &dir)?;
     std::fs::write(

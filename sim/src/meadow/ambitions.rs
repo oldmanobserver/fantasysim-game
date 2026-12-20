@@ -169,11 +169,15 @@ impl City {
             + s.prosperity
             + u32::from(f.net >= 0 && f.arrears == 0) * 100)
             / 6;
-        a.happiness =
-            ((comfort * 2 + access * 2 + s.health + s.safety + s.culture + a.prestige().min(100))
-                / 8)
-            .saturating_sub(f.tax.saturating_sub(15))
-            .min(100);
+        a.happiness = ((comfort * 2
+            + access * 2
+            + s.health
+            + s.safety
+            + s.culture
+            + (a.prestige() + w.legacy.prestige()).min(100))
+            / 8)
+        .saturating_sub(f.tax.saturating_sub(15))
+        .min(100);
         let conditions = [
             farm > 0 && market > 0,
             school > 0,
@@ -314,7 +318,7 @@ impl City {
             self.day(),
             a.prosperity,
             a.happiness,
-            a.prestige()
+            a.prestige() + self.world.legacy.prestige()
         )
     }
     pub fn ambition_lines(&self, page: u8) -> Vec<String> {

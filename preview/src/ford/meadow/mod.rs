@@ -26,6 +26,7 @@ use std::{fs, path::PathBuf};
 use Use::*;
 #[derive(Clone, Copy, PartialEq)]
 enum Button {
+    Legacy(legacy::Action),
     Bank(banking::Action),
     Council(society::Action),
     Goal(ambitions::Action),
@@ -57,10 +58,11 @@ enum Button {
     District(district::Command),
     Ignore,
 }
+type CityScore = (u64, u32, u64, usize, u32, u32);
 pub struct Meadow {
     tray: u8,
     goals: u8,
-    previous: String,
+    previous: Vec<CityScore>,
     facility: Option<services::Kind>,
     pub camera: Camera,
     district: Option<Box<district::Lab>>,
@@ -130,7 +132,7 @@ impl Meadow {
             in_district: false,
             tray: 1,
             goals: 0,
-            previous: String::new(),
+            previous: Vec::new(),
             facility: None,
             city: City::from_terrain(t),
             lantern: Default::default(),
@@ -234,6 +236,51 @@ impl Meadow {
     }
     fn save(&self) -> Result<(), String> {
         self.city.save_verified(&directory())
+    }
+    fn load_scores(&mut self, dir: &std::path::Path) {
+        self.previous = Self::scores(dir).unwrap_or_default();
+    }
+    fn scores(dir: &std::path::Path) -> std::io::Result<Vec<CityScore>> {
+        use std::io::Read;
+        match fs::File::open(dir.join("scores.json")) {
+            Ok(file) => {
+                let rows: Vec<CityScore> = serde_json::from_reader(file.take(4096))?;
+                if rows.len() > 12 {
+                    return Err(std::io::Error::other("Unexpected score count"));
+                }
+                Ok(rows)
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+            Err(e) => Err(e),
+        }
+    }
+    fn store_score(&mut self, dir: &std::path::Path) -> std::io::Result<()> {
+        fs::create_dir_all(dir)?;
+        let mut rows = Self::scores(dir)?;
+        let next = rows
+            .iter()
+            .map(|s| s.0)
+            .max()
+            .unwrap_or(0)
+            .saturating_add(1);
+        let w = &self.city.world;
+        let a = &w.ambitions;
+        rows.push((
+            next,
+            a.prestige() + w.legacy.prestige(),
+            self.city.day(),
+            w.economy.residents.len(),
+            a.prosperity,
+            a.happiness,
+        ));
+        if rows.len() > 12 {
+            rows.remove(0);
+        }
+        let tmp = dir.join("scores.pending");
+        fs::write(&tmp, serde_json::to_vec(&rows)?)?;
+        fs::rename(tmp, dir.join("scores.json"))?;
+        self.previous = rows;
+        Ok(())
     }
     fn act(&mut self, b: Button) {
         self.stroke = None;
@@ -372,27 +419,31 @@ impl Meadow {
                     .unwrap_or_else(|e| e);
             }
             Button::GoalsPage(page) => {
+                if page == 7 {
+                    self.load_scores(&directory());
+                }
                 self.goals = page;
                 self.tray = 8;
                 self.tool = Inspect;
                 self.build = None;
                 self.estate = None
             }
+            Button::Legacy(a) => {
+                self.message = self
+                    .city
+                    .legacy_action(a)
+                    .map(str::to_owned)
+                    .unwrap_or_else(|e| e);
+            }
             Button::Record => {
                 self.message = if self.studio.draft.is_some() {
                     "Return to the draft first.".into()
                 } else {
-                    let score = self.city.scorecard();
-                    match fs::create_dir_all(directory())
-                        .and_then(|_| fs::write(directory().join("comparison.txt"), &score))
-                    {
-                        Ok(()) => {
-                            self.previous = score;
-                            "Comparison saved for future cities.".into()
-                        }
-                        Err(_) => "Could not save your comparison.".into(),
+                    match self.store_score(&directory()) {
+                        Ok(()) => "Score added to the local city records.".into(),
+                        Err(e) => format!("Could not store score. {e}"),
                     }
-                }
+                };
             }
             Button::Council(a) => {
                 self.message = self
@@ -410,15 +461,7 @@ impl Meadow {
             }
             Button::Tray(i) => {
                 if i == 8 {
-                    use std::io::Read;
-                    let mut line = String::new();
-                    if fs::File::open(directory().join("comparison.txt"))
-                        .and_then(|f| f.take(40).read_to_string(&mut line))
-                        .is_ok()
-                        && line.is_ascii()
-                    {
-                        self.previous = line
-                    }
+                    self.load_scores(&directory());
                 }
                 self.tray = if self.tray == i { 0 } else { i };
                 if !matches!(i, 6 | 9 | 10) {
@@ -855,7 +898,9 @@ impl Meadow {
             self.clock += dt * self.speed as f32;
             while self.clock >= 1. {
                 self.clock -= 1.;
+                let before = self.city.world.legacy.wonder_count();
                 let changed = self.city.step();
+                self.world |= before != self.city.world.legacy.wonder_count();
                 self.world |=
                     changed || self.city.lantern().is_some() || self.city.party_at().is_some();
                 self.mark |= self.estate.is_some()
