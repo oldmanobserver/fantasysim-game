@@ -25,6 +25,9 @@ impl City {
         1 + (self.world.ticks + 240) / 720 + self.world.archive.projected
     }
     pub(super) fn record_day(&mut self) {
+        self.record_with(&mut finance::Projection::default());
+    }
+    fn record_with(&mut self, ledger: &mut finance::Projection) {
         let day = self.day();
         let w = &mut self.world;
         if w.archive.through == day {
@@ -34,7 +37,7 @@ impl City {
         w.lineage.day(day, &w.economy);
         w.realms.day(day, w.seed.into(), w.economy.residents.len());
         w.evidence.day(day, &w.lineage, &w.realms);
-        self.finance_day();
+        self.post_finance(ledger);
         self.services_day();
         self.diplomacy_day();
         self.ambitions_day();
@@ -45,12 +48,18 @@ impl City {
     }
     pub fn project(&mut self, days: u64, wedding: Option<u64>) -> bool {
         self.record_day();
-        for _ in 0..days.min(365000) {
+        // The first day may still process a live shift, arrivals or closures.
+        let mut ledger = finance::Projection::default();
+        for i in 0..days.min(365000) {
             if self.world.archive.projected >= 3_650_000 {
                 break;
             }
             self.world.archive.projected += 1;
-            self.record_day();
+            if i == 0 {
+                self.record_day();
+            } else {
+                self.record_with(&mut ledger);
+            }
             if wedding.is_some_and(|id| self.world.lineage.wed_on(id, self.day())) {
                 return true;
             }
@@ -190,4 +199,27 @@ pub fn generations_check(seed: u32, capacity: [u32; 5]) -> Result<serde_json::Va
 #[test]
 fn archive_integrity() {
     generations_check(3, [100; 5]).unwrap();
+}
+
+#[test]
+fn projected_accounts_match_individual_days() {
+    use finance::Action::*;
+    let mut city = neighborhood(46, [36, 12, 16, 30, 24]);
+    for _ in 0..141 {
+        city.step();
+    }
+    for action in [Borrow, FairPrice, Trade, TaxDown, FundingUp, FairPrice] {
+        city.finance_action(action).unwrap();
+        let mut daily = city.clone();
+        city.project(370, None);
+        for _ in 0..370 {
+            daily.project(1, None);
+        }
+        assert!(!city.world.finance.unlimited);
+        assert!(
+            city.encode().unwrap() == daily.encode().unwrap(),
+            "projection diverged after {action:?}"
+        );
+        city.step();
+    }
 }

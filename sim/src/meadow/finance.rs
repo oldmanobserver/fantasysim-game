@@ -3,6 +3,18 @@
 use super::*;
 #[path = "competition.rs"]
 mod competition;
+// Scratch space for one uninterrupted projection. Only the street layout,
+// staff and district memberships stay fixed. Never persist across edits.
+#[derive(Default)]
+pub(super) struct Projection {
+    budget: Option<i64>,
+    upkeep: i64,
+    jobs: Vec<(Id, Id)>,
+    shops: Vec<Id>,
+    districts: Vec<Id>,
+    auction: competition::Auction,
+    baskets: Vec<([Option<Id>; 2], [i64; 2])>,
+}
 const CREDIT: i64 = 6000;
 const OPENING: i64 = 20000;
 const LIMIT: i64 = 1_000_000_000_000_000;
@@ -297,6 +309,9 @@ impl City {
         true
     }
     pub fn finance_day(&mut self) {
+        self.post_finance(&mut Projection::default());
+    }
+    pub(super) fn post_finance(&mut self, plan: &mut Projection) {
         let day = self.day();
         let f = &self.world.finance;
         if f.through >= day {
@@ -305,14 +320,17 @@ impl City {
         let days = (day - f.through) as i64;
         let (institutions, bank) = self.institution_costs();
         let budget = i64::from(self.finance_budget());
-        let mut guards = self.estate_workers();
-        guards.extend(
-            self.world
-                .services
-                .sites
-                .values()
-                .flat_map(|s| s.workers.iter().copied()),
-        );
+        let guards = plan.budget.is_none().then(|| {
+            let mut guards = self.estate_workers();
+            guards.extend(
+                self.world
+                    .services
+                    .sites
+                    .values()
+                    .flat_map(|s| s.workers.iter().copied()),
+            );
+            guards
+        });
         let w = &mut self.world;
         let f = &mut w.finance;
         // Store previous statements only. A late banking adjustment
@@ -326,87 +344,104 @@ impl City {
         f.through = day;
         f.bank = bank;
         let mut payroll = 0;
-        let mut roads = 0;
-        let mut keep = 12 * w.castle.estates.len() as i64;
-        let mut jobs = Vec::new();
-        let mut auction = competition::Auction::default();
         f.last_fixed = f.fixed;
-        let staffed = w
-            .economy
-            .residents
-            .values()
-            .filter_map(|r| r.job)
-            .collect::<std::collections::BTreeSet<_>>();
-        let mut stock = 0;
-        let mut homes = BTreeMap::new();
-        let mut firms = BTreeMap::new();
-        for (&id, l) in &w.lots {
-            if !l.built() {
-                continue;
+        if let Some(previous) = plan.budget.replace(budget) {
+            for a in f.households.values_mut().chain(f.firms.values_mut()) {
+                a.value += budget - previous;
+                a.sales = 0;
+                a.receipts = 0;
+                a.wages = 0;
             }
-            if l.kind.road() {
-                roads += if l.kind == Stone { 2 } else { 1 };
-                continue;
-            }
-            let Some(plot) = w.plots.get(&id) else {
-                continue;
-            };
-            let plots = i64::from(plot.width) * i64::from(plot.depth);
-            let connected = self.network[plot.front as usize] != SIZE;
-            let value = plots * 85 + if connected { 125 } else { 0 } + budget;
-            if matches!(l.kind, School | Clinic) {
-                keep += 5;
-                continue;
-            }
-            let household = l.kind == Homes;
-            let old = if household {
-                f.households.remove(&id)
-            } else {
-                f.firms.remove(&id)
-            };
-            let levy_fraction = old.as_ref().map_or(0, |a| a.levy_fraction);
-            let prior = old.as_ref().map_or(0, |a| a.quote);
-            let fraction = old.as_ref().map_or(0, |a| a.fraction);
-            let cash = old.map_or_else(
-                || {
-                    // Arriving capital pays the private builder. Only retained cash enters the city.
-                    let retained = if household { 95 } else { 300 } - plots * 4;
-                    f.outside -= retained;
-                    retained
-                },
-                |a| a.cash,
-            );
-            let acct = Account {
-                cash,
-                value,
-                fraction,
-                levy_fraction,
-                ..Default::default()
-            };
-            if household {
-                homes.insert(id, acct);
-            } else {
-                firms.insert(id, acct);
-            }
-            if connected && w.society.open(id) && matches!(l.kind, Farms | Commerce) {
-                stock += i64::from(w.economy.stock.get(&id).copied().unwrap_or(0));
-                if staffed.contains(&id) {
-                    auction.register(self.network[plot.front as usize], l.kind, id, prior);
+        } else {
+            let guards = guards.unwrap();
+            let mut roads = 0;
+            let mut keep = 12 * w.castle.estates.len() as i64;
+            let staffed = w
+                .economy
+                .residents
+                .values()
+                .filter_map(|r| r.job)
+                .collect::<std::collections::BTreeSet<_>>();
+
+            let mut homes = BTreeMap::new();
+            let mut firms = BTreeMap::new();
+            for (&id, l) in &w.lots {
+                if !l.built() {
+                    continue;
+                }
+                if l.kind.road() {
+                    roads += if l.kind == Stone { 2 } else { 1 };
+                    continue;
+                }
+                let Some(plot) = w.plots.get(&id) else {
+                    continue;
+                };
+                let plots = i64::from(plot.width) * i64::from(plot.depth);
+                let connected = self.network[plot.front as usize] != SIZE;
+                let value = plots * 85 + if connected { 125 } else { 0 } + budget;
+                if matches!(l.kind, School | Clinic) {
+                    keep += 5;
+                    continue;
+                }
+                let household = l.kind == Homes;
+                let old = if household {
+                    f.households.remove(&id)
+                } else {
+                    f.firms.remove(&id)
+                };
+                let levy_fraction = old.as_ref().map_or(0, |a| a.levy_fraction);
+                let prior = old.as_ref().map_or(0, |a| a.quote);
+                let fraction = old.as_ref().map_or(0, |a| a.fraction);
+                let cash = old.map_or_else(
+                    || {
+                        // Arriving capital pays the private builder. Only retained cash enters the city.
+                        let retained = if household { 95 } else { 300 } - plots * 4;
+                        f.outside -= retained;
+                        retained
+                    },
+                    |a| a.cash,
+                );
+                let acct = Account {
+                    cash,
+                    value,
+                    fraction,
+                    levy_fraction,
+                    ..Default::default()
+                };
+                if household {
+                    homes.insert(id, acct);
+                    plan.districts.push(self.network[plot.front as usize]);
+                } else {
+                    firms.insert(id, acct);
+                }
+                if connected && w.society.open(id) && matches!(l.kind, Farms | Commerce) {
+                    plan.shops.push(id);
+                    if staffed.contains(&id) {
+                        plan.auction
+                            .register(self.network[plot.front as usize], l.kind, id, prior);
+                    }
                 }
             }
-        }
-        for gone in f.households.values().chain(f.firms.values()) {
-            f.outside += gone.cash
-        }
-        f.households = homes;
-        f.firms = firms;
-        for (&rid, r) in &w.economy.residents {
-            if let Some(j) = r.job {
-                jobs.push((j, r.home))
-            } else if guards.contains(&rid) {
-                jobs.push((SIZE, r.home))
+            for gone in f.households.values().chain(f.firms.values()) {
+                f.outside += gone.cash
             }
+            f.households = homes;
+            f.firms = firms;
+            for (&rid, r) in &w.economy.residents {
+                if let Some(j) = r.job {
+                    plan.jobs.push((j, r.home))
+                } else if guards.contains(&rid) {
+                    plan.jobs.push((SIZE, r.home))
+                }
+            }
+            plan.upkeep = keep + (roads + 7) / 8;
         }
+        let stock: i64 = plan
+            .shops
+            .iter()
+            .filter_map(|id| w.economy.stock.get(id))
+            .map(|&n| i64::from(n))
+            .sum();
         let desired = if stock < f.households.len() as i64 {
             7
         } else if stock > 4 * f.households.len() as i64 {
@@ -415,9 +450,20 @@ impl City {
             4
         };
         f.price += (desired - f.price).signum();
-        auction.publish(f, &w.economy.stock);
+        // A deterministic auction produces the same assignments until a
+        // quote changes. Granaries can still change stock every day.
+        if plan.auction.publish(f, &w.economy.stock) || plan.baskets.len() != f.households.len() {
+            plan.baskets.clear();
+            for firm in f.firms.values_mut() {
+                firm.orders = 0;
+            }
+            for &district in &plan.districts {
+                plan.baskets
+                    .push(plan.auction.choose(district, &mut f.firms));
+            }
+        }
         let mut wages = 0;
-        for (j, h) in jobs {
+        for &(j, h) in &plan.jobs {
             let Some(home) = f.households.get_mut(&h) else {
                 continue;
             };
@@ -446,12 +492,10 @@ impl City {
         let mut taxes = 0;
         f.hardship = 0;
         let work = f.cottage_income() * days;
-        for (&id, home) in &mut f.households {
+        for ((&id, home), &(suppliers, prices)) in f.households.iter_mut().zip(&plan.baskets) {
             // Cottage work earns the household a basic income from outside the settlement.
             f.outside -= work;
             home.cash += work;
-            let district = self.network[w.plots[&id].front as usize];
-            let (suppliers, prices) = auction.choose(district, &mut f.firms);
             home.suppliers = suppliers;
             let total = prices[0] + prices[1];
             let invoice = total * days + home.fraction;
@@ -502,7 +546,7 @@ impl City {
         let duty = customs - f.customs;
         f.customs = customs;
         f.interest = (f.debt - f.bonds) / 500 * if bank { 1 } else { 2 } + f.bonds / 500;
-        let bills = ((keep + (roads + 7) / 8) * budget / 100 + institutions + f.interest) * days;
+        let bills = (plan.upkeep * budget / 100 + institutions + f.interest) * days;
         f.wages = wages / days;
         // Market imports were paid at dispatch. Include them once in the daily statement.
         let imports = std::mem::take(&mut w.economy.relief.unposted);

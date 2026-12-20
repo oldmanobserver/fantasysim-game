@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P39 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P40 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Gameplay priority
 
@@ -194,3 +194,9 @@ Start with F1 > Start village and follow the route in Alder-Vale.md. O > Wonders
 ## P39 Get groceries home before the meal
 
 Shoppers account for baskets already headed to a stall, prefer enough stock for the family, include the return distance and can stop on their way home or retry at another stall. Arrivals at serving time count once. Stock still changes hands only on pickup and delivery. Seed 46 missed 24 portions in rapid expansion and 19 with staged housing before this change. The regular treasury village grew from seven to 58 homes with zero missed portions during days 8–30 in both openings on seeds 46, 7, 23 and 91. Repeat with cargo run --release -p observer-sim --example growth. Genuine shortfalls and disconnected roads still need supply or relief.
+
+## P40 Faster daily settlement in Generations
+
+A Generations jump reuses the street layout, job list and supplier assignments while quotes stay fixed. The first projected day handles any remaining live changes. Stock, quotes, wages, interest, taxes, institutions and civilization still settle daily. No state is shared across jumps. The UI now shortens the 730-day batch above 123 households to keep Stop responsive. Archive and save limits are unchanged.
+
+Repeat with cargo run --release --locked -p observer-sim --example projection. Median of three local release runs per case, timing only City::project with regular funds. One home over 1,000 years took 641.4 ms before and 114.2 ms after. The 54-home neighborhood over 100 years went from 570.5 to 77.3 ms. With 288 homes over ten years it went from 480.3 to 61.5 ms. Saved CRCs matched in all three cases. Six successive 370-day jumps with policy changes matched one-day saves byte for byte. The four paid growth reports also matched P39. These are historical projection timings. Live simulation and rendering run separately.

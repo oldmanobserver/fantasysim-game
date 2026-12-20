@@ -20,15 +20,17 @@ impl Auction {
             .or_default()
             .push((id, prior));
     }
-    pub(super) fn publish(&mut self, f: &mut Finance, stock: &BTreeMap<Id, u32>) {
-        for (&pool, sellers) in &self.entrants {
+    pub(super) fn publish(&mut self, f: &mut Finance, stock: &BTreeMap<Id, u32>) -> bool {
+        let mut changed = false;
+        for sellers in self.entrants.values_mut() {
             let pressure = match sellers.len() {
                 1 => 65,
                 2 => 0,
                 _ => -35,
             };
-            let queue = self.queues.entry(pool).or_default();
-            for &(id, prior) in sellers {
+            for (id, previous) in sellers {
+                let id = *id;
+                let prior = *previous;
                 let scarcity = match stock.get(&id).copied().unwrap_or_default() {
                     0 => 70,
                     1..=12 => 15,
@@ -42,9 +44,19 @@ impl Auction {
                 } else {
                     revise(if prior == 0 { base } else { prior }, target)
                 };
-                queue.insert((a.quote, id));
+                changed |= prior != a.quote;
+                *previous = a.quote;
             }
         }
+        if changed || self.queues.len() != self.entrants.len() {
+            for (&pool, sellers) in &self.entrants {
+                let queue = self.queues.entry(pool).or_default();
+                queue.clear();
+                queue.extend(sellers.iter().map(|&(id, price)| (price, id)));
+            }
+            return true;
+        }
+        false
     }
     pub(super) fn choose(
         &mut self,

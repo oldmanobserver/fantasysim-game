@@ -221,7 +221,10 @@ impl Meadow {
         self.paused = true;
         self.hud = true;
         let before = self.city.day();
-        let hit = self.city.project(h.remaining.min(730), h.wedding);
+        // Bound daily settlements per frame so large jumps remain cancellable.
+        let homes = u64::from(self.city.total.households.max(1));
+        let batch = (90_000 / homes).clamp(1, 730);
+        let hit = self.city.project(h.remaining.min(batch), h.wedding);
         let after = self.city.day();
         self.world |= after != before;
         h.remaining -= after - before;

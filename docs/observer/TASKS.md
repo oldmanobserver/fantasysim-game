@@ -3,9 +3,17 @@
 ## Current handoff | 20 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P39. Try P > Journals, Households and Hearings, then F > Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
-- **Evidence** target/p39-test.log. See Production.md for controls and scope.
-- **Next** Improve projection performance while preserving daily accounts. Test and commit each milestone on main in both repositories. No pushes.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P40. Try P > Journals, Households and Hearings, then F > Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
+- **Evidence** target/reviews/20261220-140702-559.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Next** Continue gameplay in Free Build. The owner considers the current graphics sufficient. Use campaign-check.json, the growth example and the projection example as regular-treasury baselines. Try mixed-floor delivery and supply shocks next. Keep projections equivalent to daily settlement and measure large-city memory near the archive limit. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P40 Faster daily settlement in Generations
+
+Started on main at game 30faaf1 and items f3a63da. A Generations jump reuses the street layout, job list and supplier assignments while quotes stay fixed. The first projected day handles any remaining live changes. Stock, quotes, wages, interest, taxes, institutions and civilization still settle daily. No state is shared across jumps. The UI now shortens the 730-day batch above 123 households to keep Stop responsive. Archive and save limits are unchanged.
+
+Repeat with cargo run --release --locked -p observer-sim --example projection. Median of three local release runs per case, timing only City::project with regular funds. One home over 1,000 years took 641.4 ms before and 114.2 ms after. The 54-home neighborhood over 100 years went from 570.5 to 77.3 ms. With 288 homes over ten years it went from 480.3 to 61.5 ms. Saved CRCs matched in all three cases. Six successive 370-day jumps with policy changes matched one-day saves byte for byte. The four paid growth reports also matched P39. These are historical projection timings. Live simulation and rendering run separately.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 212 tests, replay and 166 PNG captures passed. Verified target/reviews/20261220-140702-559.zip and its report. Human acceptance remains open.
 
 ## 20 December 2026 | P39 Get groceries home before the meal
 
