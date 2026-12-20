@@ -215,7 +215,7 @@ impl City {
             Relief => {
                 s.relief = !s.relief;
                 if s.relief {
-                    "Voluntary aid on. Friends can share 10 crowns."
+                    "Mutual aid on. Friends and affluent homes can share savings."
                 } else {
                     "Voluntary aid paused."
                 }
@@ -648,6 +648,9 @@ impl City {
         let live = self.world.society.last_tick != self.world.ticks;
         self.world.society.last_tick = self.world.ticks;
         if live {
+            if self.world.ticks % 720 == 480 {
+                self.wealth_day();
+            }
             self.review_needs(day);
             self.population_day();
             self.careers_day();

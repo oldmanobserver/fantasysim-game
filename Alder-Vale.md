@@ -175,3 +175,7 @@ P > Households > Housing reports appeal, overcrowding, unmet beds and waiting fa
 ## P46 Education and skilled careers
 
 P > Households > Careers tracks five occupations. Staffed schools and educational institutions distribute lessons within reach. Skilled work takes 70 employed days or 35 days plus 14 lessons. Mastery needs 70 days and 35 lessons. A skilled or master worker earns one or two extra crowns when selling exports and adds twice that to sales. Public pay reflects skill and funding. Historical jumps freeze lessons and practice. A funded village comparison measured 11 vs 12 crowns per day at day 39, then 13 for a master farmer at day 74 and identical replay.
+
+## P47 Household wealth and social mobility
+
+P > Households > Wealth shows last live midnight cash per resident, class changes and the cash share of the richest fifth of homes. The bands start at 0, 8, 30 and 100 crowns. These describe cash reserves and exclude property and debt. With Mutual aid on, affluent homes can share up to eight crowns of daily surplus with a household after two poor days. A funded test redistributed existing household cash to simulate concentrated wealth, verified movement both ways, conserved the total and checked the disabled policy and save replay.

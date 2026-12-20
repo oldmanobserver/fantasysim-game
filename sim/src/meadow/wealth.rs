@@ -1,0 +1,241 @@
+//! Household class follows liquid reserves per resident at each live midnight.
+//! Property valuations and loans are shown separately in the treasury.
+use super::*;
+use std::cmp::Reverse;
+const POVERTY: i64 = 8;
+const AFFLUENT: i64 = 100;
+const GIFT: i64 = 8;
+const LABELS: [&str; 4] = ["Poor", "Working", "Middle", "Affluent"];
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Snapshot {
+    tenant: u64,
+    cash: i64,
+    people: u32,
+    poor_days: u32,
+    change: i8,
+    gift: i64,
+}
+impl Snapshot {
+    fn per_head(&self) -> i64 {
+        self.cash / i64::from(self.people)
+    }
+    fn class(&self) -> usize {
+        [POVERTY, 30, AFFLUENT].partition_point(|&n| n <= self.per_head())
+    }
+}
+
+#[derive(Default, Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Wealth {
+    day: u64,
+    homes: BTreeMap<Id, Snapshot>,
+    rises: u64,
+    falls: u64,
+}
+
+impl City {
+    pub(super) fn wealth_day(&mut self) {
+        let day = self.day();
+        if self.world.wealth.day >= day {
+            return;
+        }
+        let w = &mut self.world;
+        let roll = &mut w.wealth;
+        roll.day = day;
+        let accounts = &mut w.finance.households;
+        let mut now = BTreeMap::new();
+        for (&tenant, resident) in &w.economy.residents {
+            let id = resident.home;
+            if let Some(a) = accounts.get(&id) {
+                now.entry(id)
+                    .or_insert(Snapshot {
+                        tenant,
+                        cash: a.cash,
+                        people: 0,
+                        poor_days: 0,
+                        change: 0,
+                        gift: 0,
+                    })
+                    .people += 1;
+            }
+        }
+        // Each willing affluent household supports at most one family a day.
+        // Longest hardship first, then smallest reserves per person.
+        if w.society.relief {
+            let mut donors = Vec::new();
+            let mut recipients = Vec::new();
+            for (&id, h) in &now {
+                let surplus = h.cash - AFFLUENT * i64::from(h.people);
+                let days = roll
+                    .homes
+                    .get(&id)
+                    .filter(|old| old.tenant == h.tenant)
+                    .map_or(0, |old| old.poor_days);
+                if surplus > 0 {
+                    donors.push((Reverse(surplus), id));
+                } else if days >= 2 && h.class() == 0 {
+                    recipients.push((Reverse(days), h.per_head(), id));
+                }
+            }
+            donors.sort_unstable();
+            recipients.sort_unstable();
+            for ((Reverse(spare), donor), (_, _, recipient)) in donors.into_iter().zip(recipients) {
+                let need = POVERTY * i64::from(now[&recipient].people) - now[&recipient].cash;
+                let amount = GIFT.min(spare).min(need);
+                for (home, delta) in [(donor, -amount), (recipient, amount)] {
+                    accounts.get_mut(&home).unwrap().cash += delta;
+                    let row = now.get_mut(&home).unwrap();
+                    row.cash += delta;
+                    row.gift = delta;
+                }
+            }
+        }
+        for (&id, h) in &mut now {
+            let old = roll.homes.get(&id).filter(|old| old.tenant == h.tenant);
+            if h.class() == 0 {
+                h.poor_days = old.map_or(0, |a| a.poor_days).saturating_add(1);
+            }
+            if let Some(previous) = old {
+                h.change = h.class() as i8 - previous.class() as i8;
+                if h.change > 0 {
+                    roll.rises = roll.rises.saturating_add(1);
+                }
+                if h.change < 0 {
+                    roll.falls = roll.falls.saturating_add(1);
+                }
+            }
+        }
+        roll.homes = now;
+    }
+
+    pub(super) fn valid_wealth(&self) -> bool {
+        let r = &self.world.wealth;
+        r.day <= self.day()
+            && (r.day != 0 || *r == Wealth::default())
+            && r.homes.values().map(|a| i128::from(a.gift)).sum::<i128>() == 0
+            && r.homes.iter().all(|(&id, h)| {
+                id < SIZE
+                    && h.tenant > 0
+                    && h.tenant <= self.world.economy.next_id
+                    && (1..=u32::from(SIZE)).contains(&h.people)
+                    && (0..=1_000_000_000_000_000).contains(&h.cash)
+                    && (-GIFT..=GIFT).contains(&h.gift)
+                    && (0..=3).contains(&(h.class() as i16 - i16::from(h.change)))
+                    && (-3..=3).contains(&h.change)
+                    && (h.poor_days > 0) == (h.class() == 0)
+                    && u64::from(h.poor_days) <= r.day
+            })
+    }
+
+    pub fn wealth_lines(&self, selected: Option<Id>) -> Vec<String> {
+        let w = &self.world.wealth;
+        if w.homes.is_empty() {
+            return vec!["Homes report at live midnight".into()];
+        }
+        let mut groups = [0u32; 4];
+        let mut cash = Vec::new();
+        let mut gifts = 0;
+        for h in w.homes.values() {
+            groups[h.class()] += 1;
+            cash.push(i128::from(h.cash));
+            gifts += h.gift.max(0);
+        }
+        cash.sort_unstable();
+        let total: i128 = cash.iter().sum();
+        let top: i128 = cash.iter().rev().take(cash.len().div_ceil(5)).sum();
+        let share = (top * 100).checked_div(total).unwrap_or(0);
+        let (id, h) = selected
+            .filter(|&x| x < SIZE)
+            .and_then(|x| w.homes.get_key_value(&self.root(x)))
+            .unwrap_or_else(|| w.homes.iter().min_by_key(|(_, a)| a.per_head()).unwrap());
+        let aid = if self.world.society.relief {
+            "on"
+        } else {
+            "off"
+        };
+        vec![
+            format!("Day {}   Cash per person", w.day),
+            format!("Poor {}   Working {}", groups[0], groups[1]),
+            format!("Middle {}   Affluent {}", groups[2], groups[3]),
+            format!("Top fifth owns {share}% of cash"),
+            format!("Moves up {}   Down {}", w.rises, w.falls),
+            format!("Mutual aid {aid}   {gifts} cr given"),
+            format!("Home {id}   {}   {:+} tiers", LABELS[h.class()], h.change),
+            format!("{} cr each   Aid {:+}", h.per_head(), h.gift),
+            format!("Days below 8 cr   {}", h.poor_days),
+        ]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn private_aid_conserves_cash_and_tracks_mobility() {
+        let mut city = City::new(46, [36, 12, 16, 30, 24]);
+        let x = tile(10, 48).unwrap();
+        city.edit(x, x + 25, Road);
+        city.edit(x + SIDE, x + SIDE * 3 + 14, Homes);
+        while city.day() < 2 {
+            city.step();
+        }
+        assert!(!city.world.finance.unlimited);
+        // Concentrate existing private cash in one home without changing
+        // either public cash or the outside balance.
+        let donor = *city
+            .world
+            .wealth
+            .homes
+            .iter()
+            .min_by_key(|(_, h)| h.people)
+            .unwrap()
+            .0;
+        let accounts = &mut city.world.finance.households;
+        let sum: i64 = accounts.values().map(|a| a.cash).sum();
+        for a in accounts.values_mut() {
+            a.cash = 0;
+        }
+        accounts.get_mut(&donor).unwrap().cash = sum;
+        assert!(city.valid_finance());
+        let mut paused = city.clone();
+        paused.society_action(society::Action::Relief).unwrap();
+        while city.day() < 4 {
+            city.step();
+            paused.step();
+        }
+        let save = city.encode().unwrap();
+        let mut replay = city.clone();
+        replay.restore(&save).unwrap();
+        while city.day() < 5 {
+            city.step();
+            replay.step();
+            paused.step();
+        }
+        assert_eq!(city.world.wealth, replay.world.wealth);
+        assert!(city.valid_wealth() && city.valid_finance());
+        assert!(city.world.wealth.rises > 0 && city.world.wealth.falls > 0);
+        assert_eq!(city.world.wealth.homes[&donor].gift, -GIFT);
+        assert!(city.world.wealth.homes.values().any(|h| h.gift == GIFT));
+        assert!(paused.world.wealth.homes.values().all(|h| h.gift == 0));
+        assert_eq!(city.world.finance.cash, paused.world.finance.cash);
+        let cash = |c: &City| {
+            c.world
+                .finance
+                .households
+                .values()
+                .map(|a| a.cash)
+                .sum::<i64>()
+        };
+        assert_eq!(cash(&city), cash(&paused));
+        assert_eq!(
+            city.world.finance.households[&donor].cash + GIFT,
+            paused.world.finance.households[&donor].cash
+        );
+        assert_eq!(city.wealth_lines(Some(donor)).len(), 9);
+        city.world.wealth.homes.get_mut(&donor).unwrap().people = 0;
+        assert!(!city.valid_wealth());
+    }
+}
