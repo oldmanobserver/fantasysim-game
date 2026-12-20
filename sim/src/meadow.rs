@@ -55,6 +55,7 @@ pub mod finance;
 mod food;
 pub mod justice;
 pub mod mana;
+pub mod neighbors;
 pub mod rites;
 pub mod textiles;
 pub mod wealth;
@@ -156,6 +157,7 @@ pub struct District {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct World {
+    pub neighbors: neighbors::Neighbors,
     pub rites: rites::Rites,
     pub mana: mana::Mana,
     pub cultures: cultures::Cultures,
@@ -211,6 +213,7 @@ impl City {
     pub fn new(seed: u32, capacity: [u32; 5]) -> Self {
         Self {
             world: World {
+                neighbors: Default::default(),
                 rites: Default::default(),
                 mana: Default::default(),
                 cultures: Default::default(),
@@ -770,6 +773,7 @@ impl City {
             || !candidate.valid_cultures()
             || !candidate.valid_mana()
             || !candidate.valid_rites()
+            || !candidate.valid_neighbors()
             || !candidate.valid_society()
             || !candidate.valid_ambitions()
             || !candidate.valid_services()

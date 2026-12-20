@@ -3,9 +3,15 @@
 ## Current handoff | 20 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P57. Open P > Households for Population, Families, Housing, Careers, Wealth and Justice. Try P > Journals and Hearings, then F > Economy for Production, Regional trade, Enterprises, Departments, Economic cycles and Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
-- **Evidence** target/p57-test.log. See Production.md for controls and scope.
-- **Next** P58 Neighbors. Test and commit each milestone on main in both repositories. No pushes.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P58. Open P > Households for Population, Families, Housing, Careers, Wealth and Justice. Try P > Journals and Hearings, then F > Economy for Production, Regional trade, Enterprises, Departments, Economic cycles and Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
+- **Evidence** target/p58-test.log. See Production.md for controls and scope.
+- **Next** P59 Diplomacy. Test and commit each milestone on main in both repositories. No pushes.
+
+## 20 December 2026 | P58 Neighboring governments
+
+P > Peoples > Neighbors tracks Haven and Copperdeep as regional populations, towns and reserves. Councils meet weekly and leadership changes after 84 live days. Builders invest sooner and stewards extend aid sooner. Exports, river agreements and the freight gate affect prosperity. Closing the pass halted Copperdeep growth while Haven continued. Restoring access and replaying recovered growth. Neighboring towns are simulated in the report, without additional editable maps.
+
+Strict Clippy and 237 locked workspace tests passed. See target/p58-test.log. Full replay and capture follow at P60.
 
 ## 20 December 2026 | P57 Hearth faith and annual vigil
 

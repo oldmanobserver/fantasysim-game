@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P57 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P58 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Gameplay priority
 
@@ -274,3 +274,7 @@ P > Peoples > Magic cycles personal casting, powered healers and powered scholar
 ## P57 Hearth faith and annual vigil
 
 P > Peoples > Festivals sponsors a temple vigil for 60 crowns every 365 live days. Attending households gain two joy. Adults teach children the lantern custom, raising their seven-day festival bonus from six to eight. The funded test compared annual and paused observance and replayed a second vigil. Another restored road access to a temple.
+
+## P58 Neighboring governments
+
+P > Peoples > Neighbors tracks Haven and Copperdeep as regional populations, towns and reserves. Councils meet weekly and leadership changes after 84 live days. Builders invest sooner and stewards extend aid sooner. Exports, river agreements and the freight gate affect prosperity. Closing the pass halted Copperdeep growth while Haven continued. Restoring access and replaying recovered growth. Neighboring towns are simulated in the report, without additional editable maps.

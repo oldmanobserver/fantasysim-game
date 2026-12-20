@@ -551,7 +551,7 @@ impl Meadow {
                     self.load_scores(&directory());
                 }
                 self.tray = if self.tray == i { 0 } else { i };
-                if !matches!(i, 6 | 9 | 10 | 12 | 13 | 14 | 16..=29) {
+                if !matches!(i, 6 | 9 | 10 | 12 | 13 | 14 | 16..=30) {
                     self.selected = None;
                 }
                 self.tool = Inspect;
