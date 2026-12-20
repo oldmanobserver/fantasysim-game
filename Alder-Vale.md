@@ -111,3 +111,20 @@ F > Competition lets you inspect household invoices, business offers, orders and
 ## P35 Council hearings and civic decisions
 
 P > Hearings or an alert opens cases about bread, medical access, industry, schooling and welcoming neighbors. From day two the council gives three days to choose, then resolves the issue without spending public funds. The next case can open 14 days after a ruling. Decisions affect happiness and prosperity for ten days. Some fund study or transfer money to poorer homes. Family grants cannot create food. Historical projections use the latest street conditions.
+
+## P36 Civilization and lasting traditions
+
+Open **O > Civilization**. Every day the city meets all the current requirements earns a day of progress. Missing a requirement costs one day. A promotion is permanent and starts the next stage at zero. The city keeps running after the last promotion.
+
+| Reach | Days | Additional requirements |
+| --- | ---: | --- |
+| Borough | 7 | Eight residents and a staffed farm and market |
+| Chartered city | 30 | Staff a clinic and school and clear arrears, or use unlimited funds with both services staffed |
+| Regional capital | 180 | Finish an advanced study and earn a pledge |
+| Civilization | 730 | Finish three advanced studies in total and complete a wonder |
+
+**Next tradition** cycles the reward for the upcoming promotion. Stewardship adds six places per farm and clinic. Guilds adds six per market and workshop. Learning adds twelve per school. Rewards stack and each promotion earns 20 prestige. Open H to project history or export a chronicle. A projection reuses the last live household review while street time stands still.
+
+### A first week in Alder Vale
+
+Start a fresh game and choose the village option in F1 or lay out your own neighborhood. Follow a worker in P > Journals and try shorter shifts. At midnight compare households in P > Households. Check the selected home in F > Competition to see which farm and shop won its business. In P > Hearings consider a ruling before the deadline. Open O > Civilization before the first promotion to choose which services should grow. The last household review contributes a quarter of base city happiness before hearing effects.

@@ -697,7 +697,7 @@ fn council_and_treasury_share_selection_and_allow_policy_changes() {
     g.act(Undo);
     assert_eq!(g.city.world.society, before);
     g.act(Tray(8));
-    for page in 0..8 {
+    for page in 0..9 {
         g.act(GoalsPage(page));
         draw(&mut g);
         assert_eq!(g.goals, page);
@@ -706,7 +706,7 @@ fn council_and_treasury_share_selection_and_allow_policy_changes() {
                 .iter()
                 .filter(|(_, b)| matches!(b, GoalsPage(_)))
                 .count(),
-            8
+            9
         );
     }
 }

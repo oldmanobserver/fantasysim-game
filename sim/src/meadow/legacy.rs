@@ -2,6 +2,8 @@
 //! daily staffing snapshot. A pledge may run alongside every other pledge.
 use super::*;
 use services::Kind;
+#[path = "ages.rs"]
+mod ages;
 
 const STUDIES: [&str; 6] = [
     "Irrigation",
@@ -57,6 +59,7 @@ const HEADER: [&str; 5] = ["Farm", "Market", "Workshop", "Clinic", "School"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
+    Tradition,
     NextStudy,
     Fund,
     NextWonder,
@@ -110,6 +113,7 @@ impl Record {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Legacy {
+    ages: ages::Ages,
     field: usize,
     wonder: usize,
     goal: usize,
@@ -129,6 +133,7 @@ impl Legacy {
             .chain(self.monuments.iter().zip(WONDERS))
             .chain(self.pledges.iter().zip(TITLES))
             .filter_map(|(r, name)| (r.end > 0).then_some((r.end, name)))
+            .chain(self.ages.honors())
     }
     pub fn wonder_count(&self) -> usize {
         self.monuments.iter().filter(|m| m.end > 0).count()
@@ -136,6 +141,7 @@ impl Legacy {
     pub fn prestige(&self) -> u32 {
         self.monuments.iter().filter(|r| r.end > 0).count() as u32 * 50
             + self.pledges.iter().filter(|r| r.end > 0).count() as u32 * 15
+            + self.ages.prestige()
     }
     pub fn capacity(&self, i: usize) -> u32 {
         let (wonder, bonus) = match i {
@@ -144,7 +150,8 @@ impl Legacy {
             4 => (2, 12),
             _ => return 0,
         };
-        BONUS[i] * u32::from(self.studies[i].end > 0)
+        self.ages.capacity(i)
+            + BONUS[i] * u32::from(self.studies[i].end > 0)
             + bonus * u32::from(self.monuments[wonder].end > 0)
     }
 }
@@ -216,6 +223,7 @@ impl City {
         if d <= self.world.legacy.through {
             return;
         }
+        self.age_day();
         let rates = self.daily_study();
         let mut crews = [0; 3];
         for (i, r) in self.world.legacy.monuments.iter().enumerate() {
@@ -287,6 +295,7 @@ impl City {
         }
         let l = &mut self.world.legacy;
         Ok(match action {
+            Tradition => return l.ages.choose(),
             NextStudy => {
                 l.field = (i + 1) % 6;
                 "Review another advanced field."
@@ -419,7 +428,8 @@ impl City {
     pub fn valid_legacy(&self) -> bool {
         let l = &self.world.legacy;
         let d = self.day();
-        l.field < 6
+        l.ages.valid(d)
+            && l.field < 6
             && l.wonder < 3
             && l.goal < 5
             && l.through == self.world.archive.through
@@ -507,7 +517,8 @@ pub fn legacy_trial() -> Result<City, String> {
     if !c.valid_legacy()
         || c.encode()? != expected
         || c.world.legacy.monuments.iter().any(|m| m.end == 0)
-        || c.world.legacy.capacity(0) != 19
+        || c.world.legacy.ages.honors().count() != 4
+        || c.world.legacy.capacity(0) != 43
         || c.wonder_seats().contains(&None)
     {
         return Err("Legacy replay or wonder bonus failed".into());

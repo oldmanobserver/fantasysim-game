@@ -3,9 +3,15 @@
 ## Current handoff | 20 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P35. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
-- **Evidence** target/p35-test.log. See Production.md for controls and scope.
-- **Next** Integrate long-term civilization progression. Test and commit each milestone on main in both repositories. No pushes.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P36. Try P > Journals, Households and Hearings, then F > Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for how promotions work.
+- **Evidence** target/reviews/20261220-131840-397.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Next** Continue gameplay in Free Build. The owner considers the current graphics sufficient. Playtest shifts, migration grants, contracts, hearings and promotions together across a full live week. Check balance in small towns before scaling up. Watch for crowding at market doors and compare cash contracts to physical routes. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P36 Civilization and lasting traditions
+
+Started on main at game 7c7410a and items a5a864f. Open O > Civilization. Maintain a working settlement to become a Borough, Chartered city, Regional capital and Civilization. Each new stage retains earlier conditions. Earn 7, 30, 180 and 730 days of progress respectively. A bad day costs one day of progress. Choose Stewardship, Guilds or Learning before promotion. Each permanent award adds 20 prestige and increases capacity at the relevant staffed sites. Promotions appear in history exports. The latest household review now contributes a quarter of the base city happiness score before hearing effects. Historical projection uses the latest live household review. Balance and long-session pacing remain open. Reviewed vale_journals, vale_households, vale_competition, vale_hearings and vale_ages. The legacy trial with later unlimited funds recorded promotions on days 8, 38, 383 and 4131. See legacy-check.json.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 206 tests, replay and 165 PNG captures passed. Verified target/reviews/20261220-131840-397.zip and its report. Human acceptance remains open.
 
 ## 20 December 2026 | P35 Council hearings and civic decisions
 

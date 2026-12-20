@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P35 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P36 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Gameplay priority
 
@@ -178,3 +178,7 @@ F > Competition lets you inspect household invoices, business offers, orders and
 ## P35 Council hearings and civic decisions
 
 P > Hearings or an alert opens cases about bread, medical access, industry, schooling and welcoming neighbors. From day two the council gives three days to choose, then resolves the issue without spending public funds. The next case can open 14 days after a ruling. Decisions affect happiness and prosperity for ten days. Some fund study or transfer money to poorer homes. Family grants cannot create food. Historical projections use the latest street conditions.
+
+## P36 Civilization and lasting traditions
+
+Open O > Civilization. Maintain a working settlement to become a Borough, Chartered city, Regional capital and Civilization. Each new stage retains earlier conditions. Earn 7, 30, 180 and 730 days of progress respectively. A bad day costs one day of progress. Choose Stewardship, Guilds or Learning before promotion. Each permanent award adds 20 prestige and increases capacity at the relevant staffed sites. Promotions appear in history exports. The latest household review now contributes a quarter of the base city happiness score before hearing effects. Historical projection uses the latest live household review. Balance and long-session pacing remain open. Reviewed vale_journals, vale_households, vale_competition, vale_hearings and vale_ages. The legacy trial with later unlimited funds recorded promotions on days 8, 38, 383 and 4131. See legacy-check.json.

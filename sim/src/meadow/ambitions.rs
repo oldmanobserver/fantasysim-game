@@ -147,6 +147,7 @@ impl City {
             return;
         }
         self.hearing_day(day);
+        let household_joy = self.household_happiness();
         let d = &self.total;
         let places = std::array::from_fn::<_, 5, _>(|i| self.effective_capacity(i));
         let w = &mut self.world;
@@ -185,6 +186,10 @@ impl City {
             / 8)
         .saturating_sub(f.tax.saturating_sub(15))
         .min(100);
+        // Carry the latest completed household review through projections.
+        if let Some(score) = household_joy {
+            a.happiness = (a.happiness * 3 + score) / 4;
+        }
         let (joy, wealth) = a.hearings.effects(day);
         a.happiness = a.happiness.saturating_add_signed(joy).min(100);
         a.prosperity = a.prosperity.saturating_add_signed(wealth).min(100);

@@ -262,8 +262,10 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ("Wonders", GoalsPage(5)),
             ("Pledges", GoalsPage(6)),
             ("City records", GoalsPage(7)),
+            ("Civilization", GoalsPage(8)),
         ];
         let lines = match g.goals {
+            8 => city.age_lines(),
             4..=6 => city.legacy_lines(g.goals - 4),
             7 => {
                 let mut rows = g.previous.clone();
@@ -292,6 +294,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                 "Wonders",
                 "Pledges",
                 "City records",
+                "Civilization",
             ][g.goals as usize],
             &lines,
         );
@@ -320,6 +323,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                 ("Pledge", Legacy(A::Pledge)),
             ]),
             7 => commands.push(("Record score", Record)),
+            8 => commands.push(("Next tradition", Legacy(A::Tradition))),
             _ => {}
         }
         actions(c, "City goals", &commands)
@@ -785,6 +789,12 @@ impl Meadow {
                 self.city.step();
             }
         }
+        if name == "vale_ages" {
+            self.tray = 8;
+            self.goals = 8;
+            self.city.project(10, None);
+            self.city.legacy_action(legacy::Action::Tradition).unwrap();
+        }
         if name == "vale_journals" {
             self.tray = 12;
             while self.city.day() < 15 {
@@ -1023,4 +1033,37 @@ fn site_controls_preserve_unclaimed_neighbors() {
     assert!(g.city.service_at(a).is_none());
     g.act(Undo);
     assert_eq!(g.city.service_at(a), Some(a));
+}
+
+#[test]
+fn civic_choices_share_one_free_build_save() {
+    let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
+    let mut g = Meadow::new(&t);
+    g.capture("vale_hearings");
+    assert_eq!(g.tray, 15);
+    assert!(g.city.event_prompt().is_some());
+    g.act(Goal(ambitions::Action::EventB));
+    assert_eq!(g.city.rulings(), 1);
+    g.act(Tray(13));
+    g.act(Council(society::Action::Welcome));
+    assert!(g.city.household_happiness().is_some());
+    g.act(Tray(12));
+    g.act(Hours);
+    assert!(g.city.world.economy.short_shifts);
+    g.act(Tray(14));
+    g.act(Money(finance::Action::FairPrice));
+    assert!(g.city.competition_lines(None)[0].contains("Fixed"));
+    g.act(GoalsPage(8));
+    g.act(Legacy(legacy::Action::Tradition));
+    assert!(g
+        .city
+        .age_lines()
+        .iter()
+        .any(|line| line.contains("Guilds")));
+    let bytes = g.city.encode().unwrap();
+    g.city.project(10, None);
+    let expected = g.city.encode().unwrap();
+    g.city.restore(&bytes).unwrap();
+    g.city.project(10, None);
+    assert_eq!(expected, g.city.encode().unwrap());
 }
