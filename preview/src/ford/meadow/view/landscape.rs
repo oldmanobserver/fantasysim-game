@@ -1,6 +1,6 @@
 //! River and banks stay under the pick plane for automatic reclamation.
 use super::*;
-fn reach(z: f32) -> (f32, f32) {
+pub(super) fn reach(z: f32) -> (f32, f32) {
     (
         -21. + 6. * (z * 0.071).sin() + 2.7 * (z * 0.153).cos(),
         3.7 + 0.73 * (z * 0.19).sin() + 0.62 * (z * 0.069).cos(),
@@ -36,7 +36,10 @@ fn backdrop(m: &mut Mesh) {
             let b = p(i, j + 1);
             let d = p(i + 1, j);
             let rock = (a.y - b.y).abs() + (a.y - d.y).abs();
-            let color = if a.y > 13. {
+            let parcel = noise(((i + 48) / 4 * 30 + (j + 48) / 3) as u32 + 971);
+            let color = if (0.75..6.8).contains(&a.y) && rock < 2.6 && parcel > 0.41 {
+                [16., 0.87, 1.5 + parcel]
+            } else if a.y > 13. {
                 [0.145, 0.128, 0.251]
             } else if rock > 3. {
                 [0.22, 0.236, 0.29]
@@ -154,6 +157,7 @@ pub fn land(g: &Meadow) -> Mesh {
     let mut m = Mesh::default();
     backdrop(&mut m);
     river(&mut m);
+    g.relief.hills(&mut m);
     bridge(&mut m);
     m
 }
@@ -201,7 +205,7 @@ fn crown(m: &mut Mesh, p: V, r: f32, c: Color) {
     let scale = V::new(1.1, 0.53 + 0.26 * n, 0.75 + n * 0.29) * r;
     cluster(m, p, scale, seed, c.map(|v| v * (0.89 + n * 0.21)));
 }
-fn pine(m: &mut Mesh, p: V, h: f32, tiers: u32) {
+pub(super) fn pine(m: &mut Mesh, p: V, h: f32, tiers: u32) {
     let seed = hash(p.x.to_bits() ^ p.z.to_bits().rotate_left(7)) % 50000;
     let breadth = 0.146 + 0.111 * noise(seed);
     let tilt = V::new(noise(seed + 5) - 0.5, 0., noise(seed + 7) - 0.5) * h * 0.138;
@@ -274,64 +278,6 @@ fn bough(m: &mut Mesh, p: V, r: f32, light: f32, hue: f32, seed: u32) {
         }
     }
 }
-fn tree(m: &mut Mesh, p: V, i: u32) {
-    let h = 2.2 + noise(i + 3) * 2.23;
-    let leaf = noise(i + 72);
-    m.ring(p.to_array(), h * 0.05, h * 0.021, h * 0.62, 6, WOOD);
-    if leaf < 0.265 {
-        pine(m, p, h, 4);
-        return;
-    }
-    let hue = if leaf > 0.961 {
-        4.
-    } else if leaf > 0.923 {
-        3.
-    } else if leaf > 0.756 {
-        1.
-    } else {
-        2.
-    };
-    let core = p + V::Y * (h * 0.64);
-    let count = if p.x.abs().max(p.z.abs()) < 55. {
-        8u32
-    } else {
-        4u32
-    };
-    for k in 0..count {
-        let t = k as f32 / count as f32;
-        let (s, c) = (k as f32 * 2.4 + leaf * 20.).sin_cos();
-        let r = h * (0.216 - 0.124 * t);
-        let tip = core
-            + V::new(
-                s * r,
-                h * (t * 0.246 - 0.075 + 0.105 * noise(i + 42 * k)),
-                c * r,
-            );
-        if k < 3 && count > 4 {
-            crate::actors::rod(m, p + V::Y * h * 0.28, tip, 0.073, 0.037, WOOD)
-        }
-        let j = i + 37 * k;
-        bough(
-            m,
-            tip,
-            (0.159 + 0.097 * noise(j + 20)) * h,
-            0.77 + 0.54 * t,
-            hue,
-            j,
-        );
-        // Smaller overlapping leaf masses break up the outside profile.
-        if count > 4 && k.is_multiple_of(2) {
-            bough(
-                m,
-                tip + V::new(s, 0.28, c) * h * 0.138,
-                h * 0.126,
-                1.06 + t * 0.23,
-                hue,
-                j + 14,
-            );
-        }
-    }
-}
 fn meadow(m: &mut Mesh, p: V, i: u32, wet: bool) {
     let color = match i % 5 {
         0 => [0.53, 0.167, 0.77],
@@ -355,7 +301,11 @@ fn meadow(m: &mut Mesh, p: V, i: u32, wet: bool) {
             [0.216, 0.38, 0.04],
         );
         if j % 2 == 0 && noise(i + 11) > 0.42 {
-            m.ring(tip.to_array(), 0.102, 0., 0.084, 5, color);
+            for sign in [1., -1.] {
+                let wing = V::new(0.066, 0., 0.066 * sign);
+                let stem = V::Y * 0.071;
+                quad(m, [tip - stem, tip - wing, tip + stem, tip + wing], color);
+            }
         }
     }
 }
@@ -758,6 +708,7 @@ pub fn groves(g: &Meadow) -> Mesh {
             continue;
         }
         let mut p = base + V::new(noise(i + 33) - 0.5, -0.047, noise(i + 21) - 0.5);
+        p.y += g.relief.rise(p);
         let (c, r) = reach(p.z);
         let dist = (p.x - c).abs() - r;
         let mid = 0.55 + 0.22 * (p.z * 2.73).cos();
@@ -892,7 +843,7 @@ pub fn groves(g: &Meadow) -> Mesh {
         let forest =
             (p.x * 0.212).sin() * (p.z * 0.16).cos() + (p.z * 0.24 + p.x * 0.132).sin() * 0.52;
         if (p.x.abs() > 14. || p.z.abs() > 9.) && dist > 1.4 && forest > 0.41 && noise(i) > 0.52 {
-            tree(&mut m, p, i);
+            foliage::tree(&mut m, p, i);
             if noise(i + 323) > 0.54 {
                 crown(&mut m, p + V::Y * 0.17, 0.39, [0.143, 0.29, 0.032]);
                 meadow(&mut m, p + V::X * 0.36, i, false);

@@ -272,6 +272,11 @@ fn vale(v:Vertex)->vec4f{
    let fleck=wash(uv*vec2f(4.,9.));
    let band=clamp(broad*0.68+turf*0.34+v.tint.z*0.29-0.09,0.,1.);
    base=mix(vec3f(0.058,0.222,0.048),vec3f(0.485,0.604,0.093),band*band)*v.tint.y;
+   if v.tint.z>1.5{
+       let field=mix(vec3f(0.185,0.366,0.054),vec3f(0.989,0.605,0.097),smoothstep(1.96,2.45,v.tint.z));
+       let furrow=sin(uv.x*5.7+uv.y*1.78+broad*3.);
+       base=field*(0.81+0.29*turf+0.08*furrow);
+   }
    let blade=wash(uv*vec2f(24.,8.)+fleck*2.);
    base*=0.75+0.36*fleck+0.08*turf+0.1*blade;
    base+=vec3f(0.13,0.047,0.006)*smoothstep(0.51,0.94,turf)*blade;

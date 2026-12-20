@@ -272,8 +272,11 @@ fn infrastructure(g: &Meadow, m: &mut Mesh) {
         }
     }
 }
+mod foliage;
 mod landscape;
+mod relief;
 pub use landscape::{groves, land};
+pub(crate) use relief::Relief;
 mod architecture;
 mod fountain;
 mod garlands;
@@ -474,6 +477,15 @@ pub fn buildings(g: &Meadow) -> Mesh {
     m
 }
 pub fn brush(g: &Meadow) -> Mesh {
+    let mut mesh = flat_brush(g);
+    if g.layer == 0 {
+        for v in &mut mesh.0 {
+            v[1] += g.relief.rise(V::new(v[0], 0., v[2]));
+        }
+    }
+    mesh
+}
+fn flat_brush(g: &Meadow) -> Mesh {
     let mut m = Mesh::default();
     if let Some(k) = g.facility {
         if let Some(id) = g.hover {

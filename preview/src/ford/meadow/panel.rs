@@ -618,14 +618,14 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
         let bill = city.build_cost(a, b, g.tool);
         let text = format!("{} tiles   /   {} crowns", area(a, b, g.tool).len(), bill);
         let width = super::super::ui::width(0, &text) + 22.;
-        let cam = g.camera;
+        let cam = g.surface_camera();
         let (s, r) = cam.yaw.sin_cos();
         let (h, v) = cam.pitch.sin_cos();
         let mut eye = cam.target + cam.radius * V::new(s * v, h, r * v);
         eye.y = eye.y.max(1.68);
         let view = (cam.target - eye).normalize();
         let right = V::new(r, 0., -s);
-        let offset = point(b) - eye;
+        let offset = point(b) + V::Y * g.relief.rise(point(b)) - eye;
         let depth = offset.dot(view);
         if depth > 0.08 && ribbon::standard(g) {
             let unit = g.size.1 as f32 / (2. * g.scale() * 0.39_f32.tan() * depth);

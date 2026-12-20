@@ -1,0 +1,157 @@
+//! Heights at tile corners. The two triangles used for rendering are also
+//! used for mouse picking. Developed lots keep their original datum.
+use super::*;
+
+const N: usize = SIDE as usize + 1;
+#[derive(Default, PartialEq)]
+pub(crate) struct Relief(Vec<f32>);
+
+impl Relief {
+    pub(crate) fn bake(g: &Meadow) -> Self {
+        if g.layer != 0 {
+            return Self::default();
+        }
+        let mut weights = vec![8u8; N * N];
+        let water = channel(g);
+        let mut clear = |id: Id| {
+            let k = id as usize + usize::from(id / SIDE);
+            for i in [k, k + 1, k + N, k + N + 1] {
+                weights[i] = 0;
+            }
+        };
+        for &id in g.city.world.lots.range(..PLANE).map(|(id, _)| id) {
+            clear(id);
+        }
+        for &id in &g.city.world.strata.trees {
+            if id < PLANE {
+                clear(id);
+            }
+        }
+        for id in 0..PLANE {
+            let p = point(id);
+            let (x, w) = landscape::reach(p.z);
+            if (p.x - x).abs() < w + 4.
+                || p.x.abs().max(p.z.abs()) >= 95.
+                || g.city.castle_reserved(id)
+                || g.city.service_at(id).is_some()
+                || water.is_some_and(|(q, lo, hi)| {
+                    (p.x - q.x).abs() < 4.
+                        && (lo as f32 * 2. - 1. ..=hi as f32 * 2. + 1.).contains(&(p.z - q.z))
+                })
+            {
+                clear(id);
+            }
+        }
+        for i in N..N * N {
+            weights[i] = weights[i].min(weights[i - N] + 1);
+            if i % N != 0 {
+                weights[i] = weights[i].min(weights[i - 1] + 1);
+            }
+        }
+        for i in (0..N * N - N).rev() {
+            weights[i] = weights[i].min(weights[i + N] + 1);
+            if i % N != N - 1 {
+                weights[i] = weights[i].min(weights[i + 1] + 1);
+            }
+        }
+        Self(
+            weights
+                .into_iter()
+                .enumerate()
+                .map(|(i, d)| {
+                    let x = (i % N) as f32 * 2. - 96.;
+                    let z = (i / N) as f32 * 2. - 96.;
+                    let u = (x * 0.079 + z * 0.048).sin();
+                    let v = (z * 0.121 - x * 0.035).cos();
+                    let h =
+                        (1.48 + 1.1 * u + 0.98 * v + 0.31 * (x * 0.23 + z * 0.17).sin()).max(0.);
+                    let t = (d as f32 / 7.).min(1.);
+                    let meadow = ((x.abs().max(z.abs()) - 8.) / 32.).clamp(0., 1.);
+                    t * t * (3. - 2. * t) * h * (0.29 + 0.71 * meadow)
+                })
+                .collect(),
+        )
+    }
+    pub(crate) fn rise(&self, p: V) -> f32 {
+        let x = (p.x + 96.) * 0.5;
+        let z = (p.z + 96.) * 0.5;
+        if self.0.is_empty() || !(0. ..96.).contains(&x) || !(0. ..96.).contains(&z) {
+            return 0.;
+        }
+        let i = z as usize * N + x as usize;
+        let (a, b) = (x.fract(), z.fract());
+        let mid = if b > a { self.0[i + N] } else { self.0[i + 1] };
+        self.0[i] * (1. - a.max(b)) + self.0[i + N + 1] * a.min(b) + mid * (a - b).abs()
+    }
+    pub(crate) fn pick(&self, eye: V, ray: V) -> V {
+        let end = (0.55 - eye.y) / ray.y;
+        if self.0.is_empty() {
+            return eye + ray * end;
+        }
+        let mut t = ((4.6 - eye.y) / ray.y).max(0.);
+        let mut last = t;
+        while t < end {
+            let p = eye + ray * t;
+            if p.y <= 0.55 + self.rise(p) {
+                break;
+            }
+            last = t;
+            t += 0.24;
+            if t > 190. {
+                return eye + ray * end;
+            }
+        }
+        let mut hi = t.min(end);
+        for _ in 0..13 {
+            let k = (last + hi) * 0.5;
+            let p = eye + ray * k;
+            if p.y > 0.55 + self.rise(p) {
+                last = k
+            } else {
+                hi = k
+            }
+        }
+        eye + ray * hi
+    }
+    pub(super) fn hills(&self, m: &mut Mesh) {
+        if self.0.is_empty() {
+            return;
+        }
+        let at = |i: usize| {
+            V::new(
+                (i % N) as f32 * 2. - 96.,
+                0.5 + self.0[i],
+                (i / N) as f32 * 2. - 96.,
+            )
+        };
+        for z in 0..N - 1 {
+            for x in 0..N - 1 {
+                let i = z * N + x;
+                if [i, i + 1, i + N, i + N + 1].iter().any(|&k| self.0[k] > 0.) {
+                    quad(
+                        m,
+                        [at(i), at(i + N), at(i + N + 1), at(i + 1)],
+                        [16., 1., 0.22],
+                    );
+                }
+            }
+        }
+    }
+}
+#[test]
+fn hill_pick_and_automatic_leveling() {
+    let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
+    let mut g = Meadow::new(&t);
+    let r = Relief::bake(&g);
+    let id = (0..PLANE).find(|&i| r.rise(point(i)) > 2.5).unwrap();
+    let p = point(id) + V::Y * r.rise(point(id));
+    let ray = V::new(0.3, -1., 0.65).normalize();
+    assert!(r.pick(p - ray * 15., ray).distance(p) < 0.001);
+    g.city.edit(id, id, Stone);
+    let leveled = Relief::bake(&g);
+    for dx in [-1., 0., 1.] {
+        for dz in [-1., 0., 1.] {
+            assert_eq!(leveled.rise(point(id) + V::new(dx, 0., dz)), 0.);
+        }
+    }
+}

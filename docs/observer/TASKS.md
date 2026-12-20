@@ -4,8 +4,14 @@
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
 - **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P17. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
-- **Evidence** target/reviews/20261220-110449-525.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Evidence** target/reviews/20261220-111125-324.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
 - **Next** Compare the latest live captures and art review with the GDD and the original Art Direction PDF. See Production.md for remaining gaps and live checks. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P18 Rolling terrain and branching woodland
+
+Started on main at game d111cbe and items ae12284. Compare vale_capital, vale_plan and vale_overlook with P17 and pages 3, 4 and 12. Slopes now reach into the playable map. Building and planting level their sites without new tools. The surface camera and picking ray sample the same triangle heights as the land. Fewer hidden flower faces and simpler outer tree crowns kept the original woodland budget.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 173 tests, replay and 133 PNG captures passed. Verified target/reviews/20261220-111125-324.zip and its report. Human acceptance remains open.
 
 ## 20 December 2026 | P17 River vegetation and light
 

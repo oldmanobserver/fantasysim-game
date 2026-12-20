@@ -89,3 +89,7 @@ Use N on a connected surface road. Left and right request turns, up cancels, Spa
 ## P17 River vegetation and light
 
 Compared the final landscape, gate flowers, sky, lantern court and neighborhood captures against the previous build. The first foliage pass failed the 1,250,000 vertex limit. Concentrating folded foliage along the river restored the existing budget. Open target/reviews/20261220-110449-525-art-review.html for ten pairs and four earlier views. Verified all 24 embedded images byte for byte. The native orbit median was 2.8403 ms over 64 synchronized samples on this machine. Review performance during live play separately.
+
+## P18 Rolling terrain and branching woodland
+
+Compare vale_capital, vale_plan and vale_overlook with P17 and pages 3, 4 and 12. Slopes now reach into the playable map. Building and planting level their sites without new tools. The surface camera and picking ray sample the same triangle heights as the land. Fewer hidden flower faces and simpler outer tree crowns kept the original woodland budget.

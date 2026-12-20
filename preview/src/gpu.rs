@@ -1098,7 +1098,7 @@ impl Gpu {
                         vale.camera.pitch = original.pitch - t * 0.16;
                         vale.camera.radius = original.radius * (1. - 0.78 * t);
                         vale.render(self, w, h);
-                        self.draw(color, depth, &vale.camera, 10., t);
+                        self.draw(color, depth, &vale.surface_camera(), 10., t);
                         self.device.poll(Maintain::Wait);
                         if frame >= 4 {
                             samples.push(start.elapsed().as_secs_f64() * 1000.);
@@ -1117,7 +1117,7 @@ impl Gpu {
                     vale.camera = original;
                 }
                 vale.render(self, w, h);
-                pose = vale.camera;
+                pose = vale.surface_camera();
             }
             if first_names.contains(&name) {
                 first.capture(name);

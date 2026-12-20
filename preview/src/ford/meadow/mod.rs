@@ -100,6 +100,7 @@ pub struct Meadow {
     message: String,
     base: bool,
     vegetation: bool,
+    relief: view::Relief,
     follow: Option<Focus>,
     ride: Option<riding::Ride>,
     hidden: Vec<Id>,
@@ -169,6 +170,7 @@ impl Meadow {
             message: String::new(),
             base: true,
             vegetation: true,
+            relief: Default::default(),
             follow: None,
             ride: None,
             hidden: vec![],
@@ -198,12 +200,25 @@ impl Meadow {
     fn scale(&self) -> f32 {
         (self.size.0 as f32 / 1280.).min(self.size.1 as f32 / 720.)
     }
+    pub fn surface_camera(&self) -> Camera {
+        let mut c = self.camera;
+        if !self.in_district && self.layer == 0 {
+            let (s, r) = c.yaw.sin_cos();
+            let (h, v) = c.pitch.sin_cos();
+            let eye = c.target + c.radius * V::new(v * s, h, v * r);
+            c.target.y += self
+                .relief
+                .rise(c.target)
+                .max((self.relief.rise(eye) + 1.5 - eye.y).max(0.));
+        }
+        c
+    }
     fn hit(&self) -> Option<Id> {
         let (x, y) = self.cursor;
         if self.button().is_some() {
             return None;
         }
-        let c = self.camera;
+        let c = self.surface_camera();
         let (s, r) = c.yaw.sin_cos();
         let (h, v) = c.pitch.sin_cos();
         let mut eye = c.target + c.radius * V::new(v * s, h, v * r);
@@ -217,7 +232,11 @@ impl Meadow {
         if ray.y >= -0.001 {
             return None;
         }
-        let p = eye + ray * ((0.55 - eye.y) / ray.y);
+        let p = if self.layer == 0 && !self.in_district {
+            self.relief.pick(eye, ray)
+        } else {
+            eye + ray * ((0.55 - eye.y) / ray.y)
+        };
         tile(
             if self.in_district {
                 (((p.x + 96.) / 2.).floor() as i32).rem_euclid(96)
@@ -1016,6 +1035,14 @@ impl Meadow {
         if self.in_district {
             self.render_district(g);
             return;
+        }
+        if self.vegetation || self.base {
+            let new = view::Relief::bake(self);
+            if new != self.relief {
+                self.relief = new;
+                self.base = true;
+                self.mark = true;
+            }
         }
         if self.base {
             g.board(&view::land(self));
