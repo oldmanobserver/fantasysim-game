@@ -655,6 +655,7 @@ impl City {
                 self.justice_day();
                 self.wealth_day();
                 self.cycles_day();
+                self.cultures_day();
             }
             self.review_needs(day);
             self.population_day();

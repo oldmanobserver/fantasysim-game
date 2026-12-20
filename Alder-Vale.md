@@ -223,3 +223,7 @@ F > Economy > Departments cycles roads, care, schools and safety through 100%, 5
 ## P54 Economic cycles
 
 F > Economy > Economic cycles shows the live demand score, household hardship, idle firms, trade access and debt pressure. Prosperity at +35 raises cottage pay by one crown per home. Recession at -8 cuts it by one. At -12 with at least 4,000 debt, arrears or receivership, private credit freezes and cottage pay falls by two. A 200-crown bridge payment goes to up to ten firms with the least cash. It supports demand and unfreezes private credit for ten live days. Wait 30 live days between payments. Restore exports and reduce debt for lasting recovery. The historical projection uses the current rate and does not advance the live cycle.
+
+## P55 Peoples and shared traditions
+
+P > Peoples reports human guild fairs, dwarven forge craft and elven grove tending. Local staffed seats add up to six household joy. Libraries add up to four through shared stories in mixed districts. Select a home for attendance. The paid test cut and restored library access and replayed the recovery.

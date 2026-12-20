@@ -3,9 +3,15 @@
 ## Current handoff | 20 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P54. Open P > Households for Population, Families, Housing, Careers, Wealth and Justice. Try P > Journals and Hearings, then F > Economy for Production, Regional trade, Enterprises, Departments, Economic cycles and Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
-- **Evidence** target/reviews/20261220-164847-768.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
-- **Next** P55 Cultures is next in section 14 of the items Development Roadmap. Distinguish needs, preferences and traditions across mixed communities. Keep live household, production, enterprise and cycle reviews on the live clock until P65 continuity. Check cargo test --locked -p observer-sim --test life and --test supply plus the funded growth example. Preserve the existing settlement and serve all levels. The owner requested tested milestone commits on main. No pushes.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P55. Open P > Households for Population, Families, Housing, Careers, Wealth and Justice. Try P > Journals and Hearings, then F > Economy for Production, Regional trade, Enterprises, Departments, Economic cycles and Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
+- **Evidence** target/p55-test.log. See Production.md for controls and scope.
+- **Next** P56 Magic. Test and commit each milestone on main in both repositories. No pushes.
+
+## 20 December 2026 | P55 Peoples and shared traditions
+
+P > Peoples reports human guild fairs, dwarven forge craft and elven grove tending. Local staffed seats add up to six household joy. Libraries add up to four through shared stories in mixed districts. Select a home for attendance. The paid test cut and restored library access and replayed the recovery.
+
+Strict Clippy and 233 locked workspace tests passed. See target/p55-test.log. Full replay and capture follow at P60.
 
 ## 20 December 2026 | P54 Economic cycles and bridge funding
 

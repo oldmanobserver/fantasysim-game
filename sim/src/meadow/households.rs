@@ -87,6 +87,7 @@ impl City {
                 + 10 * u32::from(school)
                 + 10 * u32::from(n.leisure);
             n.joy = (n.joy.saturating_sub(crowded * 5)
+                + self.world.cultures.joy(home)
                 + 5 * u32::from(self.world.textiles.clothed(home, self.world.ticks)))
             .min(100);
             n.strain = if n.joy < 45 {

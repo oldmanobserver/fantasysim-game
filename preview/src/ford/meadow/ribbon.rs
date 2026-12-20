@@ -320,6 +320,14 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         }
         actions(c, "Residents", &commands);
     }
+    if g.tray == 27 {
+        ledger(c, "Peoples", &city.culture_lines(g.selected));
+        actions(
+            c,
+            "Community",
+            &[("Public services", Tray(7)), ("Council", Tray(9))],
+        );
+    }
     if g.tray == 9 {
         use society::Action::*;
         ledger(c, "Council & households", &city.society_lines(g.selected));
@@ -327,6 +335,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             c,
             "Civic policies",
             &[
+                ("Peoples", Tray(27)),
                 ("Hearings", Tray(15)),
                 ("Households", Tray(13)),
                 ("Change charter", Council(Charter)),
