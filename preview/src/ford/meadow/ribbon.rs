@@ -394,7 +394,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         c.text(26., 76., 2, "Public services", GOLD);
         for (i, k) in services::ALL.into_iter().enumerate() {
             c.button(
-                [23., 107. + i as f32 * 38., 220., 34.],
+                [23., 107. + i as f32 * 33., 220., 30.],
                 &format!("{}   {}", k.label(), k.cost()),
                 Facility(k),
                 g.facility == Some(k),
@@ -798,8 +798,8 @@ impl Meadow {
             self.city.edit(pos(44, 66), pos(72, 66), Stone);
             self.city.edit(pos(72, 60), pos(72, 66), Stone);
             for (i, k) in services::ALL.into_iter().enumerate() {
-                let x = 47 + (i % 7) as i32 * 3;
-                let z = if i < 7 { 60 } else { 66 } - i32::from(k.size());
+                let x = 47 + (i % 8) as i32 * 3;
+                let z = if i < 8 { 60 } else { 66 } - i32::from(k.size());
                 self.city.place_service(pos(x, z), k).unwrap();
             }
             for _ in 0..120 {
@@ -1111,7 +1111,7 @@ fn staffed_landmarks() {
     let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
     let mut g = Meadow::new(&t);
     g.capture("vale_landmarks");
-    assert_eq!(g.city.world.services.sites.len(), 13);
+    assert_eq!(g.city.world.services.sites.len(), services::ALL.len());
 }
 #[test]
 fn site_controls_preserve_unclaimed_neighbors() {

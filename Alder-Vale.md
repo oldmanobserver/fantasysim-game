@@ -204,3 +204,7 @@ F > Economy > Regional trade shares the Copperdeep road gate and border. Enable 
 ## P51 Enterprise lifecycles
 
 Select a business and open F > Economy > Enterprises. Profitable firms can reinvest 120 crowns after 35 days to attract customers or earn an industry premium. Repeated payroll shortfalls close the firm. Recapitalization or restored export access can reopen it. A funded workshop expanded, failed, saved and restarted on both replay paths.
+
+## P52 District relief institutions
+
+Civic > More services offers two new 2x2 sites. Soup kitchens ration uncommitted farm meals to hungry homes on the same road network after granary relief. Night shelters lend up to 12 beds to overcrowded local households during live reviews. The funded trial checked bed use, meal conservation, disconnection and recovery after save and reload.

@@ -3,9 +3,15 @@
 ## Current handoff | 20 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P51. Open P > Households for Population, Families, Housing, Careers, Wealth and Justice. Try P > Journals and Hearings, then F > Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
-- **Evidence** target/p51-test.log. See Production.md for controls and scope.
-- **Next** P52 Institutions. Test and commit each milestone on main in both repositories. No pushes.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P52. Open P > Households for Population, Families, Housing, Careers, Wealth and Justice. Try P > Journals and Hearings, then F > Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
+- **Evidence** target/p52-test.log. See Production.md for controls and scope.
+- **Next** P53 Public budgets. Test and commit each milestone on main in both repositories. No pushes.
+
+## 20 December 2026 | P52 District relief institutions
+
+Civic > More services offers two new 2x2 sites. Soup kitchens ration uncommitted farm meals to hungry homes on the same road network after granary relief. Night shelters lend up to 12 beds to overcrowded local households during live reviews. The funded trial checked bed use, meal conservation, disconnection and recovery after save and reload.
+
+Strict Clippy and 227 locked workspace tests passed. See target/p52-test.log. Full replay and capture follow at P54.
 
 ## 20 December 2026 | P51 Enterprise lifecycles
 

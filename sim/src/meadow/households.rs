@@ -35,6 +35,19 @@ impl City {
         for r in self.world.economy.residents.values() {
             *visits.entry(r.home).or_default() += u64::from(r.leisure_visits);
         }
+        let mut beds = BTreeMap::<Id, u32>::new();
+        for site in self
+            .world
+            .services
+            .sites
+            .values()
+            .filter(|s| s.kind == services::Kind::Shelter && s.served > 0)
+        {
+            if let Some(r) = site.road {
+                *beds.entry(self.network[r as usize]).or_default() += site.served;
+            }
+        }
+        self.world.services.beds_used = 0;
         for (home, total) in visits {
             let district = self.district(home).and_then(|i| self.districts.get(&i));
             let linked = district.is_some();
@@ -46,7 +59,15 @@ impl City {
                 .households
                 .get(&home)
                 .is_some_and(|a| a.cash >= 30);
-            let crowded = self.family(home).0.saturating_sub(self.room(home));
+            let mut crowded = self.family(home).0.saturating_sub(self.room(home));
+            if crowded > 0 {
+                if let Some(left) = self.district(home).and_then(|net| beds.get_mut(&net)) {
+                    let used = crowded.min(*left);
+                    *left -= used;
+                    crowded -= used;
+                    self.world.services.beds_used += used;
+                }
+            }
             let n = self.world.society.needs.entry(home).or_default();
             n.leisure = total > n.visits;
             n.visits = total;

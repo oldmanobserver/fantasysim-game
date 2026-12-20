@@ -245,6 +245,16 @@ fn finished(m: &mut Mesh, k: Kind) {
                 )
             }
         }
+        Kitchen => {
+            hall(m, p - V::Z * 0.39, 2.62, 2.12, 1.25, IVORY, OXIDE);
+            block(m, p + V::new(0.88, 0., -0.68), 0.32, 2.24, 0.32, BRICK);
+            block(m, p + V::Z * 1.12, 2.45, 0.58, 0.48, WOOD);
+        }
+        Shelter => {
+            for x in [-0.78, 0.78] {
+                hall(m, p + V::X * x, 1.47, 2.45, 1.42, IVORY, TURQUOISE);
+            }
+        }
         Fire => {
             hall(m, p - V::X * 0.42, 1.94, 2.63, 1.4, BRICK, OXIDE);
             spire(m, p + V::X * 1., 2.43, 0.51, OXIDE);

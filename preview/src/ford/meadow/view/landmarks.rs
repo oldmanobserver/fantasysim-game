@@ -251,6 +251,20 @@ pub(super) fn crown(m: &mut Mesh, k: Kind, p: V) {
             }
             flag(m, p + V::Y * 4.83, OXIDE);
         }
+        Kitchen => {
+            for x in [-0.73, 0., 0.73] {
+                let q = p + V::new(x, 0.58, 1.12);
+                m.ring(q.to_array(), 0.13, 0.23, 0.2, 10, ASH);
+                m.ring((q + V::Y * 0.2).to_array(), 0.19, 0.19, 0.01, 10, GILT);
+            }
+        }
+        Shelter => {
+            for x in [-0.78, 0.78] {
+                let q = p + V::new(x, 0., 1.26);
+                block(m, q, 0.49, 0.95, 0.1, WOOD);
+                block(m, q + V::Y * 1.05, 0.93, 0.1, 0.62, OXIDE);
+            }
+        }
         Fire => {
             let base = p + V::new(0.48, 0., 1.64);
             let top = p + V::new(0.88, 2.57, 0.45);

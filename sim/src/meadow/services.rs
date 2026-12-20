@@ -17,11 +17,13 @@ pub enum Kind {
     Grove,
     Watch,
     Fire,
+    Kitchen,
+    Shelter,
 }
 use Kind::*;
-pub const ALL: [Kind; 13] = [
+pub const ALL: [Kind; 15] = [
     TownHall, Bank, Granary, Hospital, University, Guild, Temple, Library, Academy, Forge, Grove,
-    Watch, Fire,
+    Watch, Fire, Kitchen, Shelter,
 ];
 impl Kind {
     pub fn label(self) -> &'static str {
@@ -39,6 +41,8 @@ impl Kind {
             Grove => "Elven grove",
             Watch => "Watch house",
             Fire => "Fire station",
+            Kitchen => "Soup kitchen",
+            Shelter => "Night shelter",
         }
     }
     pub fn benefit(self) -> &'static str {
@@ -56,6 +60,8 @@ impl Kind {
             Grove => "Elven healing and culture",
             Watch => "Street safety",
             Fire => "Fire prevention and safety",
+            Kitchen => "Farm meals for hungry homes",
+            Shelter => "Beds ease local crowding",
         }
     }
     pub fn size(self) -> Id {
@@ -86,6 +92,8 @@ impl Kind {
             Grove => 580,
             Watch => 270,
             Fire => 350,
+            Kitchen => 240,
+            Shelter => 290,
         }
     }
     pub fn upkeep(self) -> u32 {
@@ -96,6 +104,8 @@ impl Kind {
             University | Library | Temple | Fire | Watch => 75,
             Hospital | Forge | Grove => 60,
             Granary => 24,
+            Kitchen => 16,
+            Shelter => 12,
             _ => 90,
         }
     }
@@ -127,6 +137,8 @@ pub struct Services {
     pub prosperity: u32,
     pub culture: u32,
     pub relief: u64,
+    pub kitchen_meals: u64,
+    pub beds_used: u32,
 }
 fn street(city: &City, id: Id, kind: Kind) -> Option<Id> {
     kind.cells(id)?
@@ -325,6 +337,14 @@ impl City {
             format!("Serve {} of {}   Total {}", s.served, s.demand, s.total),
             format!("Base upkeep {} crowns/day", s.kind.upkeep()),
         ];
+        match s.kind {
+            Kitchen => lines.push(format!(
+                "Vale meals sent {}",
+                self.world.services.kitchen_meals
+            )),
+            Shelter => lines.push(format!("Vale beds used {}", self.world.services.beds_used)),
+            _ => {}
+        }
         lines.push(if let Some(i) = self.service_road(root) {
             format!("Road {} / {}", i % SIDE, i % PLANE / SIDE)
         } else if let Some(i) = s.road {
@@ -342,9 +362,9 @@ impl City {
         lines
     }
 
-    // Transfer meals from local market reserves only. Every ration keeps its
+    // Transfer from market reserves or farms with no cart consignment. Every ration keeps its
     // original production record, including on demolition and recovery.
-    fn granary_day(&mut self, mut reserves: BTreeMap<Id, u32>) {
+    fn ration_day(&mut self, mut reserves: BTreeMap<Id, u32>, source: Use) {
         if reserves.is_empty() {
             return;
         }
@@ -359,7 +379,10 @@ impl City {
             }
             match self.world.lots[&id].kind {
                 Homes if self.hungry(id) => needy.push((id, net, self.family(id).0)),
-                Commerce if self.world.economy.stock[&id] > 0 => {
+                kind if kind == source
+                    && self.world.economy.stock[&id] > 0
+                    && !self.world.economy.deliveries.contains_key(&id) =>
+                {
                     stores.entry(net).or_default().push(id)
                 }
                 _ => {}
@@ -380,6 +403,13 @@ impl City {
                 if stock[&shop] == 0 {
                     from.pop();
                 }
+                if source == Farms {
+                    self.world.services.kitchen_meals = self
+                        .world
+                        .services
+                        .kitchen_meals
+                        .saturating_add(u64::from(take));
+                }
                 self.world.services.relief =
                     self.world.services.relief.saturating_add(u64::from(take));
             }
@@ -387,6 +417,7 @@ impl City {
     }
     pub fn services_day(&mut self) {
         let mut food = BTreeMap::new();
+        let mut kitchen = BTreeMap::new();
         let mut pts = [0u64; 4];
         let mut learning = 0u64;
         let mut mandate = false;
@@ -405,6 +436,12 @@ impl City {
                     pts[3] += n
                 }
                 Bank => pts[3] += n,
+                Kitchen => {
+                    if let Some(road) = s.road {
+                        *kitchen.entry(self.network[road as usize]).or_default() += s.served;
+                    }
+                }
+                Shelter => {} // Beds are allocated during household review.
                 Granary => {
                     if let Some(road) = s.road {
                         *food.entry(self.network[road as usize]).or_default() += s.served
@@ -439,7 +476,8 @@ impl City {
                 Fire | Watch => pts[1] += 2 * n,
             }
         }
-        self.granary_day(food);
+        self.ration_day(food, Commerce);
+        self.ration_day(kitchen, Farms);
         if mandate && self.world.lineage.leader().is_some() && self.day().is_multiple_of(30) {
             self.world.lineage.mandate = (self.world.lineage.mandate + 1).min(100);
         }
@@ -691,4 +729,39 @@ fn upper_floor_protects_surface_from_reservation() {
     let before = c.world.clone();
     assert!(c.place_service(at, Bank).is_err());
     assert_eq!(c.world, before);
+}
+
+#[test]
+fn neighbourhood_relief() -> Result<(), String> {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let r = tile(36, 46).unwrap();
+    let road = r + 2 * SIDE;
+    c.place_service(r, Kitchen)?;
+    c.place_service(r + 3, Shelter)?;
+    c.edit(road, road + 26, Road);
+    c.edit(road + SIDE, road + SIDE + 22, Homes);
+    c.edit(road + 8 - 4 * SIDE, road + 11 - SIDE, Farms);
+    for _ in 0..1460 {
+        c.step();
+    }
+    assert!(c.world.services.beds_used > 0 && c.world.services.beds_used <= 12);
+    assert!(c.world.services.kitchen_meals > 0 && c.world.economy.conserved());
+    let n = c.world.services.kitchen_meals;
+    c.edit(road, road + 1, Erase);
+    assert_eq!(c.world.services.sites[&r].served, 0);
+    for _ in 0..720 {
+        c.step();
+    }
+    assert_eq!(c.world.services.kitchen_meals, n);
+    c.edit(road, road + 1, Road);
+    let mut copy = c.clone();
+    copy.restore(&c.encode()?)?;
+    for town in [&mut c, &mut copy] {
+        for _ in 0..720 {
+            town.step();
+        }
+    }
+    assert!(c.world == copy.world && c.world.services.kitchen_meals > n);
+    assert!(!c.world.finance.unlimited && c.world.finance.cash > 0);
+    Ok(())
 }
