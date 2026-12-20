@@ -93,3 +93,7 @@ Compared the final landscape, gate flowers, sky, lantern court and neighborhood 
 ## P18 Rolling terrain and branching woodland
 
 Compare vale_capital, vale_plan and vale_overlook with P17 and pages 3, 4 and 12. Slopes now reach into the playable map. Building and planting level their sites without new tools. The surface camera and picking ray sample the same triangle heights as the land. Fewer hidden flower faces and simpler outer tree crowns kept the original woodland budget.
+
+## P19 Gabled streets and orchard courts
+
+Compare vale_gables, vale_mill and vale_market against pages 3, 4 and 7. Street homes use offset wings, dormers, swept eaves, entrance arches and flower boxes. Orchard trees carry layered sprays. The home test now covers 96 variants within the existing vertex limit.

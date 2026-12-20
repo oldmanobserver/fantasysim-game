@@ -595,7 +595,8 @@ impl Meadow {
             "vale_evening" | "vale_lanterns" | "vale_festival" | "vale_moonbridge" => 348,
             "vale_dusk" => 336,
             "vale_lane" | "vale_overlook" | "vale_market" | "vale_banks" | "vale_plan"
-            | "vale_ride" | "vale_court" | "vale_capital" | "vale_spires" | "vale_mill" => 60,
+            | "vale_gables" | "vale_ride" | "vale_court" | "vale_capital" | "vale_spires"
+            | "vale_mill" => 60,
             _ => 120,
         };
         for _ in 0..ticks {
@@ -776,6 +777,14 @@ impl Meadow {
         if name == "vale_plan" {
             self.stroke = tile(42, 53);
             self.hover = tile(52, 53)
+        }
+        if name == "vale_gables" {
+            self.access.immersive = true;
+            self.camera.target = point(pos(50, 49)) + V::Y * 1.21;
+            self.camera.radius = 4.65;
+            self.camera.yaw = -2.11;
+            self.camera.pitch = 0.135;
+            self.zoom = self.camera.radius;
         }
         if name == "vale_ride" {
             self.camera.yaw = -std::f32::consts::FRAC_PI_2;

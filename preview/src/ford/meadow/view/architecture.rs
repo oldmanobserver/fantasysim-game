@@ -123,17 +123,28 @@ pub(super) fn build(m: &mut Mesh, p: V, l: Lot, id: Id, (w, d): (f32, f32), city
 fn face(m: &mut Mesh, q: V, u: V, v: V, c: Color) {
     quad(m, [q - u - v, q + u - v, q + u + v, q - u + v], c);
 }
+fn roof_line(p: V, h: f32, s: f32) -> [V; 4] {
+    [(0.926, 0.), (0.642, 0.185), (0.29, 0.535), (0., 1.)]
+        .map(|(x, y)| p + V::new(s * x, y * h, 0.))
+}
+
 fn steep(m: &mut Mesh, p: V, h: f32, clay: Color, wall: Color) {
     let apex = p + V::Y * h;
     for s in [-1., 1.] {
         let end = p + V::Z * 0.66 * s;
-        let x = V::X * 0.8;
-        m.tri(
-            (end - x).to_array(),
-            (end + x).to_array(),
-            (end + V::Y * h).to_array(),
-            wall,
-        );
+        // Build the infill along the same swept profile as the rafters.
+        for dir in [-1., 1.] {
+            let corners = roof_line(end, h, dir);
+            for pair in corners.windows(2) {
+                let [a, b] = [pair[0], pair[1]];
+                let base = |v: V| V::new(v.x, end.y, v.z);
+                if a.y == end.y {
+                    m.tri(base(a).to_array(), b.to_array(), base(b).to_array(), wall);
+                } else {
+                    quad(m, [base(a), base(b), b, a], wall);
+                }
+            }
+        }
         // A split truss and bright infill at the face of the gable.
         let fascia = end + V::Z * (0.016 * s);
         for a in [-1., 1.] {
@@ -154,7 +165,7 @@ fn steep(m: &mut Mesh, p: V, h: f32, clay: Color, wall: Color) {
         face(
             m,
             fascia + V::Y * (h * 0.445),
-            V::X * 0.414,
+            V::X * 0.348,
             V::Y * 0.027,
             OAK,
         );
@@ -182,18 +193,42 @@ fn steep(m: &mut Mesh, p: V, h: f32, clay: Color, wall: Color) {
             V::Y * (h * 0.41),
             OAK,
         );
-        let edge = p + V::X * (0.91 * s);
-        let mid = p + V::new(0.64 * s, 0.196 * h, 0.);
-        let run = V::Z * 0.79;
-        for (a, b) in [(edge, mid), (mid, apex)] {
+        let line = roof_line(p, h, s);
+        let run = V::Z * 0.776;
+        for pair in line.windows(2) {
+            let (a, b) = (pair[0], pair[1]);
             quad(m, [a - run, a + run, b + run, b - run], clay);
             for z in [-1., 1.] {
                 let f = a + run * z;
                 let g = b + run * z;
-                quad(m, [f, g, g - V::Y * 0.065, f - V::Y * 0.065], WOOD);
+                quad(m, [f, g, g - V::Y * 0.085, f - V::Y * 0.085], OAK);
+                if z < 0. {
+                    continue;
+                }
+                let detail = V::Z * z * 0.004 - V::Y * 0.019;
+                quad(
+                    m,
+                    [
+                        f + detail,
+                        g + detail,
+                        g + detail - V::Y * 0.021,
+                        f + detail - V::Y * 0.021,
+                    ],
+                    WOOD,
+                );
+                quad(
+                    m,
+                    [
+                        f - V::Y * 0.085,
+                        g - V::Y * 0.085,
+                        g - V::Y * 0.085 - V::Z * z * 0.116,
+                        f - V::Y * 0.085 - V::Z * z * 0.116,
+                    ],
+                    OAK,
+                );
             }
         }
-        face(m, edge - V::Y * 0.035, run, V::Y * 0.035, OAK);
+        face(m, line[0] - V::Y * 0.042, run, V::Y * 0.043, OAK);
     }
     block(m, apex - V::Y * 0.038, 0.12, 0.085, 1.67, WOOD)
 }
@@ -202,7 +237,7 @@ fn steep(m: &mut Mesh, p: V, h: f32, clay: Color, wall: Color) {
 // Local X points down the slope and local Z follows the main ridge.
 fn dormer(m: &mut Mesh, p: V, pitch: f32, side: f32, clay: Color, wall: Color) {
     let x = V::X * side;
-    let sill = p + x * 0.67 + V::Z * 0.26 + V::Y * (0.147 * pitch);
+    let sill = p + x * 0.67 + V::Y * (0.147 * pitch);
     let edge = sill + V::Y * (pitch * 0.47);
     let peak = edge + V::Y * 0.216;
     for s in [-1., 1.] {
@@ -244,6 +279,186 @@ fn dormer(m: &mut Mesh, p: V, pitch: f32, side: f32, clay: Color, wall: Color) {
     );
 }
 
+// A projecting bay and its own small, steep ridge break up the street wall.
+fn oriel(m: &mut Mesh, p: V, h: f32, clay: Color, wall: Color) {
+    let up = V::Y * (0.5 * h);
+    face(m, p + up + V::Z * 0.806, V::X * 0.258, up, wall);
+    face(
+        m,
+        p + V::new(0., 0.073, 0.816),
+        V::X * 0.276,
+        V::Y * 0.073,
+        ROCK,
+    );
+    if h > 1.4 {
+        face(
+            m,
+            p + V::new(0., 0.806, 0.818),
+            V::X * 0.268,
+            V::Y * 0.036,
+            OAK,
+        );
+    }
+    let f = p + V::new(0., h, 0.81);
+    let peak = f + V::Y * 0.416;
+    for s in [-1., 1.] {
+        face(
+            m,
+            p + up + V::new(s * 0.258, 0., 0.704),
+            V::Z * 0.102,
+            up,
+            OAK,
+        );
+        face(
+            m,
+            p + up + V::new(s * 0.239, 0., 0.82),
+            V::X * 0.022,
+            up,
+            OAK,
+        );
+        let a = f + V::X * s * 0.313;
+        m.tri(f.to_array(), a.to_array(), peak.to_array(), wall);
+        let b = a + V::Z * 0.131;
+        let c = peak + V::Z * 0.131;
+        quad(m, [b, c, c - V::Z * 0.566, b - V::Z * 0.566], clay);
+        quad(m, [b, c, c - V::Y * 0.061, b - V::Y * 0.061], OAK);
+        face(
+            m,
+            b - V::Y * 0.03 - V::Z * 0.283,
+            V::Y * 0.03,
+            V::Z * 0.283,
+            WOOD,
+        );
+    }
+    face(m, f + V::Z * 0.011, V::X * 0.289, V::Y * 0.034, OAK);
+    face(
+        m,
+        f + V::new(0., 0.161, 0.013),
+        V::X * 0.021,
+        V::Y * 0.18,
+        OAK,
+    );
+    face(
+        m,
+        peak + V::Z * 0.132 - V::Y * 0.026,
+        V::X * 0.036,
+        V::Y * 0.034,
+        WOOD,
+    );
+}
+
+fn portal(m: &mut Mesh, p: V) {
+    let q = p + V::Y * 0.485;
+    let iron = [0.043, 0.031, 0.025];
+    face(m, q - V::Y * 0.206, V::X * 0.158, V::Y * 0.206, WOOD);
+    for s in [-1., 1.] {
+        face(
+            m,
+            p + V::new(s * 0.185, 0.28, 0.036),
+            V::X * 0.032,
+            V::Y * 0.206,
+            OAK,
+        );
+        face(
+            m,
+            p + V::new(s * 0.053, 0.28, 0.005),
+            V::X * 0.005,
+            V::Y * 0.205,
+            OAK,
+        );
+        face(
+            m,
+            p + V::new(-0.076, 0.292 + s * 0.137, 0.009),
+            V::X * 0.078,
+            V::Y * 0.015,
+            iron,
+        );
+    }
+    face(
+        m,
+        p + V::new(0.1, 0.287, 0.022),
+        V::X * 0.019,
+        V::Y * 0.019,
+        [0.93, 0.48, 0.076],
+    );
+    let spoke = |i| {
+        let (sin, cos) = (std::f32::consts::PI * i as f32 / 6.).sin_cos();
+        V::new(cos, sin, 0.)
+    };
+    for i in 0..6 {
+        let a = spoke(i);
+        let b = spoke(i + 1);
+        m.tri(
+            q.to_array(),
+            (q + a * 0.159).to_array(),
+            (q + b * 0.159).to_array(),
+            GLASS,
+        );
+        let edge = q + V::Z * 0.036;
+        quad(
+            m,
+            [
+                edge + a * 0.154,
+                edge + b * 0.154,
+                edge + b * 0.217,
+                edge + a * 0.217,
+            ],
+            OAK,
+        );
+        quad(
+            m,
+            [
+                q + a * 0.154,
+                q + b * 0.154,
+                edge + b * 0.154,
+                edge + a * 0.154,
+            ],
+            WOOD,
+        );
+        if i % 2 == 1 {
+            m.tri(
+                (q + V::Z * 0.004).to_array(),
+                (q + a * 0.157 + V::Z * 0.004).to_array(),
+                (q + a * 0.133 + b * 0.024 + V::Z * 0.004).to_array(),
+                WOOD,
+            );
+        }
+    }
+    face(m, q + V::Z * 0.007, V::X * 0.159, V::Y * 0.015, OAK);
+}
+
+fn flowers(m: &mut Mesh, q: V, out: V, along: V, key: u32) {
+    let d = out * 0.061;
+    let w = along * 0.213;
+    let y = V::Y * 0.044;
+    face(m, q + d, w, y, WOOD);
+    face(m, q + y, w, d, OAK);
+    for s in [-1., 1.] {
+        face(m, q + w * s, d, y, OAK);
+        face(m, q + d * 1.06 + y * s * 0.66, w, V::Y * 0.007, OAK);
+    }
+    let petal = [[0.91, 0.032, 0.075], [1., 0.598, 0.06], [0.94, 0.197, 0.41]];
+    for i in 0..5 {
+        let seed = key.wrapping_add(i);
+        let r = noise(seed);
+        let v = q + along * ((i as f32 - 2.) * 0.086) + V::Y * (0.048 + r * 0.066) + d;
+        face(
+            m,
+            v,
+            along * 0.061 + V::Y * (0.033 - r * 0.062),
+            out * 0.038 - V::Y * 0.064,
+            [0.052 + r * 0.072, 0.208 + r * 0.192, 0.023],
+        );
+        face(
+            m,
+            v + out * 0.037 + V::Y * 0.014,
+            along * 0.027 + V::Y * 0.016,
+            V::Y * 0.027 - along * 0.016 - out * 0.012,
+            petal[(seed % 3) as usize],
+        );
+    }
+}
+
 pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
     let key = hash(u32::from(id) + 172);
     let civic = matches!(k, Clinic | School);
@@ -282,14 +497,12 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
     let attic = m.0.len();
     steep(m, p + V::Y * y, pitch, clay, wall);
     if !civic && pitch > 0.74 {
-        dormer(
-            m,
-            p + V::Y * y,
-            pitch,
-            if key % 2 == 1 { -1. } else { 1. },
-            clay,
-            wall,
-        );
+        let side = if cross || key % 2 == 1 { -1. } else { 1. };
+        let z = if cross && key % 2 == 1 { -0.29 } else { 0.29 };
+        dormer(m, p + V::Y * y + V::Z * z, pitch, side, clay, wall);
+        if k == Homes && tall && !cross {
+            dormer(m, p + V::Y * y + V::Z * z, pitch, -side, clay, wall);
+        }
     }
     if cross {
         for v in &mut m.0[attic..] {
@@ -298,19 +511,24 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
             v[2] = p.z - dx * 0.876;
         }
     } else if tall {
-        for sign in [-1., 1.] {
-            let finial = p + V::new(0., pitch + y, sign * 0.759);
-            m.ring(finial.to_array(), 0.048, 0.022, 0.158, 5, WOOD);
-            m.ring(
-                (finial + V::Y * 0.138).to_array(),
-                0.057,
-                0.,
-                0.102,
-                5,
-                [0.91, 0.48, 0.05],
-            );
-        }
+        let finial = p + V::new(0., pitch + y, 0.759);
+        m.ring(finial.to_array(), 0.048, 0.022, 0.158, 5, WOOD);
+        m.ring(
+            (finial + V::Y * 0.138).to_array(),
+            0.057,
+            0.,
+            0.102,
+            5,
+            [0.91, 0.48, 0.05],
+        );
     }
+    let bay = if k == Homes && !(key >> 9).is_multiple_of(3) {
+        let sign = if key & 16 == 0 { 1. } else { -1. };
+        oriel(m, p + V::X * (sign * 0.463), y, clay, wall);
+        sign
+    } else {
+        0.
+    };
     let shutters = [
         [0.03, 0.183, 0.162],
         [0.282, 0.075, 0.032],
@@ -328,20 +546,27 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
             }
             face(m, f + up + V::Z * 0.008 * s, V::X * 0.78, V::Y * 0.041, OAK);
             for x in [-0.463, 0.463] {
-                let q = f + V::new(x, 0., s * 0.007);
+                let raised = bay * x > 0. && s > 0.;
+                let q = if raised {
+                    p + V::new(x, f.y - p.y, 0.815)
+                } else {
+                    f + V::new(x, 0., s * 0.007)
+                };
                 face(m, q, V::X * 0.159, V::Y * 0.202, WOOD);
                 if s > 0. {
                     for side in [-1., 1.] {
                         let hinge = q + V::new(side * 0.184, 0., 0.025);
                         face(m, hinge, V::X * 0.036, V::Y * 0.175, shutters);
-                        for dy in [-0.097, 0.097] {
-                            face(
-                                m,
-                                hinge + V::new(0., dy, 0.006),
-                                V::X * 0.036,
-                                V::Y * 0.012,
-                                OAK,
-                            );
+                        if !raised {
+                            for dy in [-0.097, 0.097] {
+                                face(
+                                    m,
+                                    hinge + V::new(0., dy, 0.006),
+                                    V::X * 0.036,
+                                    V::Y * 0.012,
+                                    OAK,
+                                );
+                            }
                         }
                     }
                 }
@@ -377,7 +602,9 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
                         shutters,
                     );
                 }
-                if level == 0 {
+                if k == Homes && level == usize::from(tall) && at * s > 0. {
+                    flowers(m, q - V::Y * 0.254 + V::X * 0.062 * s, V::X * s, V::Z, key);
+                } else if level == 0 {
                     face(
                         m,
                         q - V::Y * 0.197 + V::X * (s * 0.02),
@@ -396,10 +623,14 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
             }
         }
     }
-    block(m, p + V::Z * 0.64, 0.374, 0.679, 0.07, OAK);
     block(m, p + V::Z * 0.78, 0.50, 0.089, 0.235, ROCK);
-    block(m, p + V::new(0.11, 0.328, 0.69), 0.049, 0.044, 0.03, GLOW);
-    if !civic {
+    if k == Homes {
+        portal(m, p + V::Z * 0.669);
+    } else {
+        block(m, p + V::Z * 0.64, 0.374, 0.679, 0.07, OAK);
+        block(m, p + V::new(0.11, 0.328, 0.69), 0.049, 0.044, 0.03, GLOW);
+    }
+    if !civic && bay == 0. {
         let lintel = p + V::new(0., 0.758, 0.642);
         for s in [-1., 1.] {
             let q = lintel + V::X * (0.276 * s);
@@ -435,12 +666,15 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
     block(m, chimney + V::Y * height, 0.27, 0.092, 0.275, BRICK);
     let cap = chimney + V::Y * (height + 0.088);
     if k == Homes {
-        let pots = if (key >> 11).is_multiple_of(2) { 2 } else { 1 };
+        let pots = if !tall && (key >> 11).is_multiple_of(2) {
+            2
+        } else {
+            1
+        };
         for i in 0..pots {
             let base = cap + V::X * (i as f32 * 0.133 - 0.066 * (pots - 1) as f32);
             let rise = 0.089 + 0.04 * i as f32;
-            m.ring(base.to_array(), 0.068, 0.047, rise, 6, BRICK);
-            m.ring((base + V::Y * rise).to_array(), 0.059, 0.056, 0.034, 6, OAK);
+            m.ring(base.to_array(), 0.055, 0.069, rise + 0.034, 4, BRICK);
         }
     }
     if k == Industry {
@@ -479,45 +713,11 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
         m.ring((top + V::Y * 0.72).to_array(), 0.069, 0.014, 0.178, 6, GLOW)
     }
     if k == Homes {
-        let sill = if tall { 0.802 } else { 0.18 };
+        let sill = if tall { 0.838 } else { 0.18 };
         for side in [-1., 1.] {
-            let q = p + V::new(0.468 * side, sill, 0.746);
-            block(m, q, 0.422, 0.093, 0.151, WOOD);
-            face(
-                m,
-                q + V::new(0., 0.071, 0.078),
-                V::X * 0.216,
-                V::Y * 0.012,
-                OAK,
-            );
-            for i in 0..5 {
-                let h = 0.124 + 0.034 * noise(key.wrapping_add(i));
-                let v = q + V::new((i as f32 - 2.) * 0.078, h, 0.086);
-                face(
-                    m,
-                    v,
-                    V::new(0.054, 0.023 * side, 0.),
-                    V::new(0., -0.063, 0.053),
-                    [0.098, 0.331, 0.033],
-                );
-                let bloom = if (i ^ key).is_multiple_of(2) {
-                    [0.93, 0.081, 0.064]
-                } else {
-                    [1., 0.701, 0.126]
-                };
-                face(
-                    m,
-                    v + V::new(0.006, 0.012, 0.025),
-                    V::new(0.019, 0.014, 0.),
-                    V::new(0.015, -0.023, 0.01),
-                    bloom,
-                );
-            }
-        }
-        let q = p + V::new(0., 0.372, 0.68);
-        for j in [-1., 1.] {
-            face(m, q + V::X * (j * 0.147), V::X * 0.011, V::Y * 0.261, WOOD);
-            face(m, q + V::Y * (j * 0.207), V::X * 0.141, V::Y * 0.022, SLATE);
+            let front = if bay == side { 0.855 } else { 0.71 };
+            let q = p + V::new(0.463 * side, sill, front);
+            flowers(m, q, V::Z, V::X, key);
         }
     }
 }
@@ -658,7 +858,7 @@ mod tests {
     #[test]
     fn homes_use_seeded_silhouettes_and_tagged_tile() {
         let mut variants = std::collections::BTreeSet::new();
-        for i in 0..24 {
+        for i in 0..96 {
             let mut m = Mesh::default();
             cottage(&mut m, V::ZERO, Homes, i);
             assert!(m.0.iter().all(|v| v[0].abs() < 1. && v[2].abs() < 1.));

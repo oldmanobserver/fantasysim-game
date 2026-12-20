@@ -35,7 +35,7 @@ fn fork(m: &mut Mesh, path: [V; 3], radii: [f32; 3], sides: usize, spin: f32) {
     }
 }
 
-fn spray(m: &mut Mesh, p: V, r: f32, hue: f32, light: f32, seed: u32) {
+pub(super) fn spray(m: &mut Mesh, p: V, r: f32, hue: f32, light: f32, seed: u32) {
     let spin = noise(seed) * TAU;
     let apex = p + V::new(0.16, 0.73, -0.09) * r;
     let shade = p - V::Y * r * 0.72;

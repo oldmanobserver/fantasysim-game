@@ -22,35 +22,30 @@ fn fruit(m: &mut Mesh, p: V) {
     let seed = p.x.to_bits() ^ p.z.to_bits().rotate_left(7);
     let h = 0.88 + noise(seed) * 0.29;
     m.ring(p.to_array(), 0.078, 0.036, h, 7, WOOD);
-    cluster(
-        m,
-        p + V::Y * (h + 0.23),
-        V::new(0.32, 0.42, 0.31),
-        seed,
-        [15., 1.14, 1.],
-    );
+    let seed = seed % 100000;
+    foliage::spray(m, p + V::Y * (h + 0.23), 0.34, 2., 1.14, seed);
     for i in 0..8 {
-        let n = seed.wrapping_add(i);
+        let n = seed + i;
         let (s, c) = (i as f32 * 2.4).sin_cos();
-        let q = p + V::new(s * 0.237, h + noise(n) * 0.35 - 0.184, c * 0.237);
-        cluster(
+        let axis = V::new(s, 0., c);
+        let q = p + axis * 0.231 + V::Y * (h + noise(n) * 0.38 - 0.19);
+        foliage::spray(
             m,
             q,
-            V::new(0.215, 0.269, 0.21),
+            0.225,
+            if i % 3 == 0 { 1. } else { 2. },
+            0.89 + 0.23 * noise(n),
             n,
-            [
-                15.,
-                0.81 + noise(n) * 0.42,
-                if i % 3 == 0 { 2. } else { 1. },
-            ],
         );
         if i % 3 != 0 {
+            let a = q + axis * 0.172 - V::Y * 0.091;
+            cluster(m, a, V::splat(0.064), n, [0.835, 0.048, 0.015]);
             cluster(
                 m,
-                q + V::new(s * 0.181, -0.08, c * 0.181),
-                V::splat(0.057),
+                a + axis * 0.033 + V::Y * 0.036,
+                V::splat(0.018),
                 n,
-                [0.85, 0.054, 0.019],
+                [1., 0.435, 0.094],
             );
         }
     }
