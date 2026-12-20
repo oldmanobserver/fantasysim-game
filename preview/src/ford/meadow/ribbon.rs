@@ -652,9 +652,10 @@ impl Meadow {
         self.camera.radius = 37.;
         self.camera.target = point(tile(41, 48).unwrap());
         let ticks = match name {
-            "vale_evening" | "vale_lanterns" => 348,
+            "vale_evening" | "vale_lanterns" | "vale_festival" => 348,
             "vale_dusk" => 336,
-            "vale_lane" | "vale_overlook" | "vale_market" | "vale_banks" | "vale_plan" => 60,
+            "vale_lane" | "vale_overlook" | "vale_market" | "vale_banks" | "vale_plan"
+            | "vale_court" => 60,
             _ => 120,
         };
         for _ in 0..ticks {
@@ -788,6 +789,9 @@ impl Meadow {
             self.camera.yaw = 1.49;
             self.camera.pitch = 0.11;
         }
+        if matches!(name, "vale_court" | "vale_festival") {
+            self.camera = view::market_view(self).expect("Developed market court");
+        }
         if name == "vale_banks" {
             self.camera.target = V::new(-18., 1.25, 0.);
             self.camera.radius = 17.;
@@ -810,6 +814,15 @@ impl Meadow {
     }
 }
 
+#[test]
+fn court_view_uses_built_properties() {
+    let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
+    let mut g = Meadow::new(&t);
+    assert!(view::market_view(&g).is_none());
+    g.capture("vale_court");
+    g.hidden = view::occluders(&g);
+    assert!(view::buildings(&g).0.iter().any(|v| v[3] == 21.));
+}
 #[test]
 fn staffed_landmarks() {
     let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();

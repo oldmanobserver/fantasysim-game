@@ -198,6 +198,41 @@ fn barn(m: &mut Mesh, p: V) {
         }
     }
 }
+pub(super) fn square(m: &mut Mesh, p: V, id: Id, w: f32, d: f32) {
+    rect(m, p + V::Z * (1. - d), 2. * w, 2. * d, [17., 1.17, 1.]);
+    let start = m.0.len();
+    fountain::draw(m, V::ZERO);
+    let q = p + V::new(-0.78, 0.016, -0.71);
+    for v in &mut m.0[start..] {
+        v[0] = q.x + 0.81 * v[0];
+        v[1] += q.y;
+        v[2] = q.z + 0.81 * v[2];
+    }
+    let offset = p + V::new(1.13, 0., -0.89);
+    stall(m, offset, id);
+    // The ropes cross the back of the court, leaving the jets visible from the street.
+    garlands::draw(m, p - V::Z * (2. * d - 0.36), id, w, d);
+    for x in [-1.53, 0., 1.53] {
+        let pot = p + V::new(x, 0., 1.52 - 2. * d);
+        m.ring(pot.to_array(), 0.19, 0.29, 0.44, 8, BRICK);
+        cluster(
+            m,
+            pot + V::Y * 0.59,
+            V::new(0.36, 0.37, 0.34),
+            id as u32,
+            [15., 1., 2.],
+        );
+    }
+}
+#[test]
+fn court_remains_inside_shop() {
+    let mut m = Mesh::default();
+    square(&mut m, V::ZERO, 37, 2., 2.);
+    assert!(m
+        .0
+        .iter()
+        .all(|v| v[0].abs() <= 2. && (-3.0..=1.).contains(&v[2])));
+}
 pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32) {
     let rear = 1. - 2. * d;
     let center = p + V::Z * (1. - d);
@@ -341,6 +376,7 @@ pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32) {
     match k {
         Commerce => {
             stall(m, q, id);
+            garlands::draw(m, p, id, w, d);
             if d > 1. && !id.is_multiple_of(4) {
                 block(m, q - V::Z * 1.09, 1.42, 1.08, 0.83, PLASTER);
                 roof(m, q + V::new(0., 1.08, -1.09), 1.66, 1.05, 0.48, SLATE);

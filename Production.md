@@ -61,3 +61,7 @@ Open P > Journals after midnight to inspect individual memories, food sharing an
 ## P11 Street life and river valley
 
 Against Art Direction pages 3, 4 and 7 the first capture showed a rigid row of idle people, bare banks and white peaks obscuring the sky. The second pass grouped actual residents by frontage, lowered the ridge and planted both banks. Compare vale_market, vale_banks and vale_lane. Middle drag now allows an eye-level street angle. Occlusion at corners uses scene depth. Soft geometry and painterly detail still need comparison in play.
+
+## P12 Market square and lantern light
+
+Develop a second commercial property with at least 2x2 cells on the same road network to create a fountain court. Press Z to visit the nearest square on your level. V hides controls and R resets. Compare vale_court and vale_festival with pages 7 and 10. I moved hanging lamps to the rear of the court and refined the approach after a post obscured the fountain. The jets, pennants and light cast by buildings are part of live play.

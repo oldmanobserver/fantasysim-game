@@ -783,6 +783,23 @@ impl Meadow {
                         F10 => Level(3),
                         KeyZ if self.control && self.shift => Redo,
                         KeyZ if self.control => Button::Undo,
+                        KeyZ if !self.in_district && ribbon::standard(self) => {
+                            self.hud = true;
+                            if let Some(cam) = view::market_view(self) {
+                                self.act(Tool(Inspect));
+                                self.camera = cam;
+                                self.zoom = cam.radius;
+                                self.selected = None;
+                                self.hover = None;
+                                self.refresh();
+                                self.message =
+                                    "Market square    V hides controls    R resets the camera"
+                                        .into();
+                            } else {
+                                self.message="Market square needs two connected commercial sites of at least 2x2.".into();
+                            }
+                            return;
+                        }
                         KeyY if self.control => Redo,
                         Digit1 => Tool(Road),
                         Digit2 => Tool(Stone),

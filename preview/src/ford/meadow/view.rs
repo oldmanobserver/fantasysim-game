@@ -256,6 +256,8 @@ fn infrastructure(g: &Meadow, m: &mut Mesh) {
 mod landscape;
 pub use landscape::{groves, land};
 mod architecture;
+mod fountain;
+mod garlands;
 #[path = "grounds.rs"]
 mod grounds;
 mod institutions;
@@ -282,14 +284,64 @@ pub fn occluders(g: &Meadow) -> Vec<Id> {
                     let depth = s * off.x + c * off.z;
                     depth > 0.4
                         && depth < cam.radius * cam.pitch.cos() + 0.9
-                        && (off.x * c - off.z * s).abs() < 1.75
+                        && (off.x * c - off.z * s).abs() < 0.93
                         && depth * cam.pitch.tan() < 2.45
                 })
                 .then_some(id)
         })
         .collect()
 }
+// One public court on a developed commercial block. The vendor remains
+// on its original lot and neither the fountain nor the awning enters a road.
+fn courts(g: &Meadow) -> std::collections::BTreeSet<Id> {
+    let mut rows = std::collections::BTreeMap::<Id, Vec<Id>>::new();
+    for (&id, lot) in &g.city.world.lots {
+        if floor(id) == g.layer
+            && lot.kind == Commerce
+            && lot.built()
+            && g.city
+                .world
+                .plots
+                .get(&id)
+                .is_some_and(|s| s.width >= 2 && s.depth >= 2)
+        {
+            if let Some(net) = g.city.district(id) {
+                rows.entry(net).or_default().push(id);
+            }
+        }
+    }
+    rows.values()
+        .filter(|lots| lots.len() >= 2)
+        .map(|lots| lots[1])
+        .collect()
+}
+pub(super) fn market_view(g: &Meadow) -> Option<Camera> {
+    let id = courts(g).into_iter().min_by(|&a, &b| {
+        let distance = |i| point(i).distance_squared(g.camera.target);
+        distance(a).total_cmp(&distance(b))
+    })?;
+    let site = g.city.world.plots.get(&id)?;
+    let cells = site.cells(id);
+    let out = (point(site.front) - point(id)) * 0.5;
+    let center = (point(cells[0]) + point(*cells.last()?)) * 0.5 + out * (site.depth as f32 - 1.);
+    let along = V::new(out.z, 0., -out.x);
+    let side = if (point(id) - center).dot(along) > 0. {
+        -along
+    } else {
+        along
+    };
+    // Approach from the street, keeping the basin in front of the stall.
+    let target = center - side * 0.82 - out * 0.38 + V::Y * 1.03;
+    let dir = out * 0.962 - side * 0.273;
+    Some(Camera {
+        target,
+        yaw: dir.x.atan2(dir.z),
+        pitch: 0.186,
+        radius: 4.05,
+    })
+}
 pub fn buildings(g: &Meadow) -> Mesh {
+    let squares = courts(g);
     let mut m = Mesh::default();
     for (&id, &l) in &g.city.world.lots {
         if floor(id) != g.layer || g.city.root(id) != id {
@@ -307,7 +359,7 @@ pub fn buildings(g: &Meadow) -> Mesh {
             p = (point(cells[0]) + point(*cells.last().unwrap())) * 0.5 + front.unwrap() * (d - 1.);
         }
         let start = m.0.len();
-        if g.hidden.binary_search(&id).is_ok() {
+        if !squares.contains(&id) && g.hidden.binary_search(&id).is_ok() {
             for cell in g.city.property(id) {
                 rect(&mut m, point(cell), 1.98, 1.98, [0.42, 0.38, 0.25]);
             }
@@ -319,7 +371,11 @@ pub fn buildings(g: &Meadow) -> Mesh {
             }
             continue;
         }
-        build(&mut m, p, l, id, (w, d), &g.city);
+        if squares.contains(&id) {
+            grounds::square(&mut m, p, id, w, d);
+        } else {
+            build(&mut m, p, l, id, (w, d), &g.city);
+        }
         if let Some(front) = front.filter(|_| !l.kind.road()) {
             for v in &mut m.0[start..] {
                 let side = V::new(front.z, 0., -front.x);

@@ -191,6 +191,7 @@ fn shingled(uv:vec2f,width:f32)->f32{
  let detail=mix(0.61,1.04+0.16*grain(floor(q)),smoothstep(0.,0.096+width,edge));
  return mix(detail,1.,smoothstep(0.14,0.56,width));
 }
+@group(0) @binding(5) var glow:texture_2d<f32>;
 fn vale(v:Vertex)->vec4f{
  let p=v.world;
  let dp=dpdx(p);
@@ -214,8 +215,15 @@ fn vale(v:Vertex)->vec4f{
  let n=normalize(cross(dq,dp));
  let uv=p.xz;
  var base=v.tint;
- if v.tint.x>18.5 {
-   base=vec3f(1.,0.605,0.095);
+ let lamp=select(select(vec3f(1.,0.39,0.042),vec3f(1.,0.077,0.062),v.tint.x>19.05),vec3f(0.028,0.764,0.912),v.tint.x>19.15);
+ if v.tint.x>19.5{
+    let glitter=wash(uv*12.+p.y*3.+f.eye.w*vec2f(0.26,0.59));
+    let crest=pow(0.5+0.5*sin(18.*p.y+f.eye.w*4.+p.x*5.),3.);
+    let jet=mix(vec3f(0.13,0.605,0.731),vec3f(1.),crest);
+    let pool=mix(vec3f(0.014,0.20,0.255),vec3f(0.12,0.82,0.883),glitter);
+    return vec4f(select(pool,jet,v.tint.x>20.5)*v.tint.y*(1.-0.34*night),1.);
+ }else if v.tint.x>18.5 {
+   base=lamp;
  }else if v.tint.x>17.5 {
    let style=i32(round(v.tint.z));
    var roof=vec3f(0.65,0.136,0.046);
@@ -240,10 +248,11 @@ fn vale(v:Vertex)->vec4f{
    let scuff=mix(0.77+0.44*grain(floor(uv*21.)),1.,smoothstep(0.025,0.09,footprint));
    base=vec3f(0.61,0.368,0.164)*v.tint.y*gravel*scuff;
    if v.tint.z>0.5{
-     let paving=uv*vec2f(3.,4.)+0.18*vec2f(wash(uv*3.),wash(uv*4.));
+     let paving=uv*vec2f(3.2,4.15)+0.28*vec2f(wash(uv*3.),wash(uv*4.));
      let stone=grain(floor(paving+vec2f(floor(paving.y)*0.5,0.)));
      base=mix(vec3f(0.31,0.302,0.346),vec3f(0.65,0.47,0.315),stone)*v.tint.y*gravel*shingled(paving,footprint*3.5);
-     base*=0.87+0.25*wash(paving*3.);
+     base*=0.76+0.35*wash(paving*3.)+0.13*wash(uv*0.82);
+     base*=0.84+0.29*wash(paving*9.)+0.08*wash(paving*2.36);
    }
  }else if v.tint.x>15.5{
    let broad=wash(uv*0.078);
@@ -256,7 +265,7 @@ fn vale(v:Vertex)->vec4f{
    base+=vec3f(0.13,0.047,0.006)*smoothstep(0.51,0.94,turf)*blade;
  }else if v.tint.x>14.5{
    // Four scales of broken color, locked to the crown in world space.
-   let sprig=vec2f(p.x+p.z*0.73,p.y-p.z*0.54+p.x*0.22);
+   let sprig=vec2f(p.x+p.z*0.73,p.y-p.z*0.54+p.x*0.22)+vec2f(wash(p.xz*9.),wash(p.zy*9.))*0.094;
    let mass=wash(sprig*3.7);
    let spray=wash(sprig*vec2f(11.,16.)+mass);
    let cut=wash(sprig*vec2f(29.,47.)+spray);
@@ -272,7 +281,7 @@ fn vale(v:Vertex)->vec4f{
       case 4:{shadow=vec3f(0.35,0.066,0.159);tip=vec3f(1.,0.55,0.68);}
       default:{}
    }
-   base=mix(shadow,tip,0.11+0.82*dapples)*v.tint.y*(0.62+0.72*leaf);
+   base=mix(shadow,tip,0.16+0.64*dapples)*v.tint.y*(0.75+0.47*leaf);
  }else if v.tint.x>1.5{
    base=textureSampleGrad(paint,paint_sampler,v.tint.yz,(i32(round(v.tint.x))-2)%3,dp.xz,dq.xz).rgb;
  }else if v.tint.x>=0. {
@@ -318,7 +327,7 @@ fn vale(v:Vertex)->vec4f{
     color+=mix(vec3f(0.24,0.26,0.24),vec3f(0.52,0.18,0.035),night)*glint*wash(uv*0.56);
  }
  let glass=distance(v.tint,vec3f(0.035,0.12,0.145))<0.002;
- let amber=v.tint.x>18.5 || distance(v.tint,vec3f(1.,0.52,0.088))<0.002 || distance(v.tint,vec3f(1.,0.60,0.14))<0.002;
+ let amber=distance(v.tint,vec3f(1.,0.52,0.088))<0.002 || distance(v.tint,vec3f(1.,0.60,0.14))<0.002;
  if glass{
    let window=vec2f(select(p.x,p.z,abs(n.x)>abs(n.z)),p.y);
    let lattice=min(abs(fract(window.x*7.)-0.5),abs(fract(window.y*6.)-0.5));
@@ -327,6 +336,14 @@ fn vale(v:Vertex)->vec4f{
    color*=mix(0.43,1.,smoothstep(0.01,0.077,lattice));
  }
  if amber{color+=vec3f(2.4,1.2,0.14)*(night+0.18);}
+ if v.tint.x>18.5{
+    color=lamp*mix(0.86,2.1,night)+night*vec3f(0.45,0.193,0.052);
+ }
+ if dusk>0.001 && all(abs(uv)<vec2f(95.75)){
+    let spill=textureSampleLevel(glow,paint_sampler,clamp((uv+96.)/192.,vec2f(0.001),vec2f(0.999)),0.).rgb;
+    let warm=spill*(0.11+base*0.74)*(1.-smoothstep(1.56,3.58,p.y));
+    color+=warm*dusk;
+ }
  if distance(v.tint,vec3f(0.011,0.99,0.982))<0.002{color=vec3f(0.05,1.68,2.4);}
  let depth=distance(p,f.eye.xyz);
  let haze=0.50*smoothstep(24.,126.,depth)*(1.-smoothstep(0.24,0.9,-ray.y));
@@ -392,6 +409,7 @@ fn contact(uv:vec2f)->f32{
  let ao=contact(s.uv);
  let luminance=dot(paint,vec3f(0.2126,0.7152,0.0722));
  let pigment=mix(vec3f(luminance),paint,1.095);
- let graded=pigment*(1.-ao)+light;
+ let bloom=max(vec3f(0.),spread-vec3f(0.61,0.57,0.56));
+ let graded=pigment*(1.-ao)+light+bloom*0.18;
  return vec4f(max(vec3f(0.),graded)*vignette,1.);
 }

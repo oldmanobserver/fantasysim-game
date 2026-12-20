@@ -59,6 +59,59 @@ fn scene_size(w: u32, h: u32) -> (u32, u32) {
         (h as f64 * scale).round().max(1.) as u32,
     )
 }
+// Rasterize light once per change to the buildings. The brightest vertex
+// in each stamp wins so tessellation cannot make a lamp brighter.
+fn glow_map(mesh: &[[f32; 6]]) -> Vec<u8> {
+    let mut pixels = vec![0u8; 768 * 768 * 4];
+    let mut seen = std::collections::BTreeSet::new();
+    for &[x, _, z, tag, g, b] in mesh {
+        let window = tag == 0.035 && g == 0.12 && b == 0.145;
+        if !window && !(18.9..19.3).contains(&tag) {
+            continue;
+        }
+        let (u, v) = (
+            (x * 4. + 384.).round() as i32,
+            (z * 4. + 384.).round() as i32,
+        );
+        let key = if window {
+            0
+        } else if tag > 19.15 {
+            3
+        } else if tag > 19.05 {
+            2
+        } else {
+            1
+        };
+        if !seen.insert((u, v, key)) {
+            continue;
+        }
+        let ink = [
+            [109., 39., 6.],
+            [233., 93., 18.],
+            [218., 36., 27.],
+            [19., 143., 174.],
+        ][key];
+        for j in (v - 9).max(0)..=(v + 9).min(767) {
+            for i in (u - 9).max(0)..=(u + 9).min(767) {
+                let index = ((j * 768 + i) * 4) as usize;
+                let r2 = ((i - u).pow(2) + (j - v).pow(2)) as f32;
+                let energy = (1. - r2 / 81.).max(0.).powi(2) / (1. + 0.064 * r2);
+                for k in 0..3 {
+                    pixels[index + k] = pixels[index + k].max((energy * ink[k]) as u8);
+                }
+            }
+        }
+    }
+    pixels
+}
+#[test]
+fn spill_is_local_and_independent_of_vertex_count() {
+    let light = [0., 1., 0., 19., 1., 0.];
+    let a = glow_map(&[light]);
+    assert_eq!(a, glow_map(&[light; 30]));
+    let c = 4 * (384 * 768 + 384);
+    assert!(a[c] > a[c + 1] && a[c] > a[c + 16] && a[c + 16] > 0 && a[c + 40] == 0);
+}
 pub struct Gpu {
     lighting: Option<Mat4>,
     scaled: Option<SceneTarget>,
@@ -66,6 +119,7 @@ pub struct Gpu {
     format: TextureFormat,
     pub vale: bool,
     native_scene: bool,
+    lamplight: Texture,
     pub grayscale: bool,
     layers: [Option<Batch>; 5],
     pub plants: crate::foliage::Foliage,
@@ -266,10 +320,30 @@ impl Gpu {
             mipmap_filter: FilterMode::Linear,
             ..Default::default()
         });
+        let lamplight = device.create_texture(&TextureDescriptor {
+            label: Some("Local spill from Alder Vale lights"),
+            size: Extent3d {
+                width: 768,
+                height: 768,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: TextureDimension::D2,
+            format: TextureFormat::Rgba8Unorm,
+            usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
         let group = device.create_bind_group(&BindGroupDescriptor {
             label: None,
             layout: &pipeline.get_bind_group_layout(0),
             entries: &[
+                BindGroupEntry {
+                    binding: 5,
+                    resource: BindingResource::TextureView(
+                        &lamplight.create_view(&Default::default()),
+                    ),
+                },
                 BindGroupEntry {
                     binding: 0,
                     resource: camera.as_entire_binding(),
@@ -304,6 +378,7 @@ impl Gpu {
             reduced: false,
             wind_time: None,
             vale: false,
+            lamplight,
             native_scene: std::env::var_os("OBSERVER_NATIVE").is_some(),
             grayscale: false,
             layers: Default::default(),
@@ -363,6 +438,18 @@ impl Gpu {
         self.studio = Some(upload(&self.device, &m.0));
     }
     pub fn layer(&mut self, index: usize, m: &scene::Mesh) {
+        if self.vale && index == 0 {
+            self.queue.write_texture(
+                self.lamplight.as_image_copy(),
+                &glow_map(&m.0),
+                ImageDataLayout {
+                    offset: 0,
+                    bytes_per_row: Some(768 * 4),
+                    rows_per_image: None,
+                },
+                self.lamplight.size(),
+            );
+        }
         if index <= 1 {
             self.lighting = None;
         }
@@ -900,6 +987,8 @@ impl Gpu {
             "vale_journals",
             "vale_wonders",
             "vale_lane",
+            "vale_court",
+            "vale_festival",
             "vale_banks",
             "vale_market",
             "vale_lanterns",
@@ -925,11 +1014,10 @@ impl Gpu {
                 self.pose(0),
                 match name {
                     "lantern_night" => 20.,
-                    "vale_evening" | "vale_lanterns" => 19.6,
+                    "vale_evening" | "vale_lanterns" | "vale_festival" => 19.6,
                     "vale_dusk" => 19.2,
-                    "vale_lane" | "vale_overlook" | "vale_market" | "vale_banks" | "vale_plan" => {
-                        10.
-                    }
+                    "vale_lane" | "vale_overlook" | "vale_market" | "vale_banks" | "vale_plan"
+                    | "vale_court" => 10.,
                     _ => 8.,
                 },
                 0.,
@@ -944,6 +1032,8 @@ impl Gpu {
                     | "vale_market"
                     | "vale_lanterns"
                     | "vale_banks"
+                    | "vale_court"
+                    | "vale_festival"
                     | "vale_overlook"
                     | "vale_plan"
                     | "lane"
