@@ -77,7 +77,15 @@ pub(super) fn build(m: &mut Mesh, p: V, l: Lot, id: Id, (w, d): (f32, f32), city
         return;
     }
     if l.built() {
-        grounds::draw(m, p, k, id, w, d);
+        grounds::draw(
+            m,
+            p,
+            k,
+            id,
+            w,
+            d,
+            k == Homes && roof_date(city, id).is_some(),
+        );
         return;
     }
     let center = p + V::Z * (1. - d);
@@ -134,7 +142,7 @@ fn roof_line(p: V, h: f32, s: f32) -> [V; 4] {
         .map(|(x, y)| p + V::new(s * x, y * h, 0.))
 }
 
-fn steep(m: &mut Mesh, p: V, h: f32, clay: Color, wall: Color) {
+fn steep(m: &mut Mesh, p: V, h: f32, clay: Color, wall: Color, repaired: bool) {
     let apex = p + V::Y * h;
     for s in [-1., 1.] {
         let end = p + V::Z * 0.66 * s;
@@ -200,6 +208,29 @@ fn steep(m: &mut Mesh, p: V, h: f32, clay: Color, wall: Color) {
             OAK,
         );
         let line = roof_line(p, h, s);
+        if repaired {
+            // The new tiles straddle the same rafters on either side of
+            // the ridge. Break the seam at the next course down.
+            let lift = V::Y * 0.008;
+            let replacement = [18., 1.34, if clay[2] == 0. { 4. } else { 0. }];
+            for (a, b, start) in [
+                (line[1].lerp(line[2], 0.26), line[2], 0.43),
+                (line[2], line[2].lerp(line[3], 0.63), 0.33),
+            ] {
+                let edge = V::Z * 0.727;
+                let seam = V::Z * start;
+                quad(
+                    m,
+                    [
+                        a + seam + lift,
+                        a + edge + lift,
+                        b + edge + lift,
+                        b + seam + lift,
+                    ],
+                    replacement,
+                );
+            }
+        }
         let run = V::Z * 0.776;
         for pair in line.windows(2) {
             let (a, b) = (pair[0], pair[1]);
@@ -522,7 +553,7 @@ fn flowers(m: &mut Mesh, q: V, out: V, along: V, key: u32) {
     }
 }
 
-pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
+pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id, repaired: bool) {
     let key = hash(u32::from(id) + 172);
     let civic = matches!(k, Clinic | School);
     let tall = civic || k == Industry || key % 7 < 3;
@@ -558,7 +589,7 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
     // attic to the shorter front wall without reversing triangle winding.
     let cross = k == Homes && (key >> 6).is_multiple_of(3);
     let attic = m.0.len();
-    steep(m, p + V::Y * y, pitch, clay, wall);
+    steep(m, p + V::Y * y, pitch, clay, wall, repaired);
     if !civic && pitch > 0.74 {
         let side = if cross || key % 2 == 1 { -1. } else { 1. };
         let z = if cross && key % 2 == 1 { -0.29 } else { 0.29 };
@@ -922,11 +953,21 @@ mod tests {
         }
     }
     #[test]
+    fn inherited_tiles_leave_the_original_model_intact() {
+        let mut base = Mesh::default();
+        let mut aged = Mesh::default();
+        cottage(&mut base, V::ZERO, Homes, 4737, false);
+        cottage(&mut aged, V::ZERO, Homes, 4737, true);
+        assert_eq!(aged.0.len(), base.0.len() + 24);
+        aged.0.retain(|v| v[3..] != [18., 1.34, 4.]);
+        assert_eq!(aged.0, base.0);
+    }
+    #[test]
     fn homes_use_seeded_silhouettes_and_tagged_tile() {
         let mut variants = std::collections::BTreeSet::new();
         for i in 0..96 {
             let mut m = Mesh::default();
-            cottage(&mut m, V::ZERO, Homes, i);
+            cottage(&mut m, V::ZERO, Homes, i, false);
             assert!(m.0.iter().all(|v| v[0].abs() < 1. && v[2].abs() < 1.));
             assert!(m.0.len() < 2300, "{} vertices", m.0.len());
             let tile = m.0.iter().find(|v| v[3] == 18.).unwrap();

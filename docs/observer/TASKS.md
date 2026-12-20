@@ -3,9 +3,15 @@
 ## Current handoff | 20 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P29. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
-- **Evidence** target/reviews/20261220-121329-057.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P30. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
+- **Evidence** target/reviews/20261220-122106-439.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
 - **Next** Compare the latest live captures and art review with the GDD and the original Art Direction PDF. See Production.md for remaining gaps and live checks. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P30 Retiling after inheritance
+
+Started on main at game 95fa598 and items 74b3343. The PDF page 13 variation check uses the P29 cottage after 31 projected years. The first patch hid behind the dormer. The revised courses appear on the outer slope. Surface cottage parcels with an ID divisible by three show fresh tiles after a deed passes to an heir. H > Households reports the acquisition day. This is cosmetic and adds no cost or new management task. The 24 added vertices leave the original cottage intact. Replayed the camera control logic with a test harness. Run scripts/Compare-Art.ps1 -Review 20261220-122106-439 -Baseline 20261220-112653-431 for twenty comparisons with all ten original plates and the village sequence. Verified all 77 embedded images byte for byte. See the village review sheet above for remaining work.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 193 tests, replay and 160 PNG captures passed. Verified target/reviews/20261220-122106-439.zip and its report. Human acceptance remains open.
 
 ## 20 December 2026 | P29 The garden cottage journey
 

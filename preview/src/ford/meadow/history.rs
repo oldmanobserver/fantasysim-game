@@ -223,6 +223,7 @@ impl Meadow {
         let before = self.city.day();
         let hit = self.city.project(h.remaining.min(730), h.wedding);
         let after = self.city.day();
+        self.world |= after != before;
         h.remaining -= after - before;
         if hit || after == before || h.remaining == 0 {
             self.message = if hit {
@@ -329,6 +330,9 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             let home = property(g);
             if let Some(id) = home {
                 lines = l.summary(id, day);
+                if let Some(date) = view::roof_date(&g.city, id) {
+                    lines.insert(1, format!("Roof retiled on day {date}"));
+                }
                 if let Some(owner) = l.owner(id) {
                     let mut ancestors = l.ancestors(owner, h.offset, 4);
                     if ancestors.is_empty() {

@@ -96,6 +96,12 @@ try {
         </script><style>#walk img[hidden]{display:none}</style>')
         Add-Comparison 9 'Looking along the crossing' 'vale_walk00' 'Follow the same stone street as in the hill view. This camera is on foot.'
         Add-Comparison 2 'The garden cottage' 'vale_walk19' 'Find the path from the street to the door. Compare the front garden and entrance with the following view.'
+        if (Test-Path -LiteralPath (Join-Path $root "$Review/vale_heir.png")) {
+            [void]$html.AppendLine('<section><h2>Thirty-one years later</h2><div>')
+            Add-ArtFrame "Original household" ([IO.File]::ReadAllBytes((Join-Path $root "$Review/vale_walk19.png")))
+            Add-ArtFrame "After inheritance" ([IO.File]::ReadAllBytes((Join-Path $root "$Review/vale_heir.png")))
+            [void]$html.AppendLine('</div><p>Page 13 &middot; Look for the new clay tiles near the ridge. The garden path and doorway stay in place. The household history records the date.</p></section>')
+        }
         Add-Comparison 8 'The same door after dusk' 'vale_return' 'Only the lighting changes for this pair. The clock and placement remain fixed to isolate changes in visibility.'
     }
     Add-Comparison 2 'Farm country' 'vale_mill' 'Compare the sail cloth, timber supports and stonework. The edge of the farm now supports a grazing strip.'

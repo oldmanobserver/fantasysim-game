@@ -223,9 +223,9 @@ fn garden(m: &mut Mesh, p: V, w: f32, d: f32, gold: bool) {
         }
     }
 }
-fn house(m: &mut Mesh, p: V, k: Use, id: Id, scale: f32) {
+fn house(m: &mut Mesh, p: V, k: Use, id: Id, scale: f32, repaired: bool) {
     let start = m.0.len();
-    cottage(m, p, k, id);
+    cottage(m, p, k, id, repaired);
     for v in &mut m.0[start..] {
         v[0] = p.x + (v[0] - p.x) * scale;
         v[2] = p.z + (v[2] - p.z) * scale;
@@ -292,7 +292,7 @@ fn court_remains_inside_shop() {
         .iter()
         .all(|v| v[0].abs() <= 2. && (-3.0..=1.).contains(&v[2])));
 }
-pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32) {
+pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32, repaired: bool) {
     let rear = 1. - 2. * d;
     let center = p + V::Z * (1. - d);
     let grass = if floor(id) == 1 {
@@ -363,7 +363,7 @@ pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32) {
         id,
     );
     if k == Farms && w > 1. {
-        house(m, p + V::new(gate, 0., -0.22), Homes, id, 0.77);
+        house(m, p + V::new(gate, 0., -0.22), Homes, id, 0.77, false);
         let shed = p + V::new(w - 1.1, 0., -0.31);
         if windmill::hosts(id, w) {
             windmill::tower(m, p + windmill::seat(w))
@@ -485,7 +485,7 @@ pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32) {
             }
         }
         Clinic | School => {
-            house(m, q - V::Z * 0.35, k, id, 1.28);
+            house(m, q - V::Z * 0.35, k, id, 1.28, false);
             for s in [-1., 1.] {
                 fruit(m, q + V::new((w - 0.6) * s, 0., -1.55));
                 if k == School {
@@ -505,7 +505,7 @@ pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32) {
             }
         }
         Farms => {
-            house(m, p - V::Z * 0.32, Homes, id, 0.59);
+            house(m, p - V::Z * 0.32, Homes, id, 0.59, false);
             garden(m, p + V::new(0.56, 0., 0.47), 0.54, 0.56, true)
         }
         _ => house(
@@ -518,6 +518,7 @@ pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32) {
             } else {
                 0.68 + noise(id as u32) * 0.094
             },
+            repaired,
         ),
     }
     if matches!(k, Commerce | Industry) {

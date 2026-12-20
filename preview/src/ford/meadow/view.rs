@@ -375,6 +375,18 @@ pub(super) fn garden_home(g: &Meadow) -> Id {
         .expect("occupied garden home")
 }
 
+// A subset of households re-tile on succession. Read the existing deed
+// instead of introducing a second age clock or storing cosmetic state.
+pub(super) fn roof_date(city: &City, id: Id) -> Option<u64> {
+    if id >= PLANE || !id.is_multiple_of(3) {
+        return None;
+    }
+    let book = &city.world.lineage;
+    let owner = book.people.get(&book.owner(id)?)?;
+    owner.parent?;
+    owner.acquired
+}
+
 pub(super) fn mill_view(g: &Meadow) -> Option<Camera> {
     grounds::mill_view(g)
 }

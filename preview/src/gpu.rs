@@ -1045,6 +1045,7 @@ impl Gpu {
             "vale_walk18",
             "vale_walk19",
             "vale_return",
+            "vale_heir",
             "vale_gables",
             "vale_faces",
             "vale_pasture",
@@ -1068,7 +1069,9 @@ impl Gpu {
                 self.pose(0),
                 match name {
                     "vale_return" => 19.6,
-                    n if n.starts_with("vale_walk") || n == "vale_hill" => 12.,
+                    n if n.starts_with("vale_walk") || matches!(n, "vale_hill" | "vale_heir") => {
+                        12.
+                    }
                     "lantern_night" => 20.,
                     "vale_evening" | "vale_lanterns" | "vale_festival" | "vale_moonbridge" => 19.6,
                     "vale_dusk" => 19.2,
@@ -1099,6 +1102,7 @@ impl Gpu {
                         | "vale_banks"
                         | "vale_hill"
                         | "vale_return"
+                        | "vale_heir"
                         | "lantern_cargo"
                         | "free_copperdeep"
                         | "free_boughs"

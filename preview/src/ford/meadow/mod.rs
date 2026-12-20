@@ -987,7 +987,9 @@ impl Meadow {
             while self.clock >= 1. {
                 self.clock -= 1.;
                 let before = self.city.world.legacy.wonder_count();
+                let day = self.city.day();
                 let changed = self.city.step();
+                self.world |= self.city.day() != day;
                 self.world |= before != self.city.world.legacy.wonder_count();
                 self.world |=
                     changed || self.city.lantern().is_some() || self.city.party_at().is_some();

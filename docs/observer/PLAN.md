@@ -12,7 +12,7 @@ The owner rejected the earlier milestone labels as a measure of full design comp
 
 ## Current production follow-up
 
-Read P6 through P29 in [Production](../../Production.md) and the latest tracker. Preserve the timed native orbit, institutional reach, credit recovery, local scores, journal replay and overlapping treaties when expanding the game. The next evaluation pairs visual comparison with normal-speed play in a fresh city. Keep measurements for individual fixtures distinct from general population limits.
+Read P6 through P30 in [Production](../../Production.md) and the latest tracker. Preserve the timed native orbit, institutional reach, credit recovery, local scores, journal replay and overlapping treaties when expanding the game. The next evaluation pairs visual comparison with normal-speed play in a fresh city. Keep measurements for individual fixtures distinct from general population limits.
 
 ## Decision order
 

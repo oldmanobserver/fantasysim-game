@@ -4,11 +4,24 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P29 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P30 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Visual acceptance
 
 Compare all ten views at street level and from above. The gallery uses the original companion PNGs at full resolution and unedited engine output. Free Build starts empty. These review towns and camera positions are automated examples of what can be built. Open the earlier build below a comparison to inspect the same view where available. Terrain now rolls within the playable area, with automatic grading around sites. The paintings still have softer silhouettes, richer foliage, more expressive faces and greater variation in street life. Copperdeep still uses one playable floor, canopy homes repeat on a grid and the ferry serves a narrow channel. A normal-speed interactive art and performance review remains open. The synchronized orbit is an offscreen fixture and excludes window presentation.
+
+### Village review sheet | PDF pages 4 and 13
+
+The gallery uses ten original art plates. Click a still for full resolution. The Play button advances 20 fixed camera stops at five frames per second. This checks visibility during approach. The city is paused, so the sequence cannot measure live motion quality or frame pacing.
+
+| Check | Decision | Evidence and next check |
+| --- | --- | --- |
+| Hilltop | Revise | In vale_hill the mill and crossing are easy to find. The refuge dominates the farm and the livestock is small at this distance. Check the cottage landmark with a first-time player. |
+| Gate and garden | Pass for this seed | The final approach shows the whole porch, front path, gable and chimney. A route from the crossing reaches the occupied plot. The same home and door survive restore. |
+| Dusk and planning | Revise | vale_walk19 and vale_return use the same camera. Diamond panes pick up the light. Compare vale_plan and vale_lanterns at normal speed. Check reduced effects, larger text and non-color cues together. Tracks turn at junctions, but road placement remains on a grid. |
+| Variation and age | Revise | The roof test checks the added tiles against unchanged underlying vertices. Compare vale_heir to vale_walk19. More variation in adjacent silhouettes and garden layouts would reduce visible repetition. |
+| Neighborhoods and harbor | Revise | The foundry walk adds depth to Copperdeep. Its upper level is scenery. Canopy terraces remain regular, and the river harbor lacks the coastline of page 8. |
+| People and materials | Revise | Faces blink and hold individual expressions. Crowd gestures, cloth, tree edges and rock faces remain more geometric than the paintings. Check walking residents, guard motion and trade at normal speed. |
 
 ## P1 Graphics and interface
 
@@ -137,3 +150,7 @@ Compared vale_lanterns with the previous build and page 10. Amber spill reaches 
 ## P29 The garden cottage journey
 
 Pages 4 and 13 ask for a repeatable village journey. Compare vale_hill, vale_walk00 through vale_walk19 and vale_return. The first close framing cropped the roof and path. After two revisions the final approach includes the chimney cap and front gate. Verified a route from the crossing and the same entrance after restoring the city. The 20-frame gallery sequence moves the camera with the simulation held. Dusk changes lighting only.
+
+## P30 Retiling after inheritance
+
+The PDF page 13 variation check uses the P29 cottage after 31 projected years. The first patch hid behind the dormer. The revised courses appear on the outer slope. Surface cottage parcels with an ID divisible by three show fresh tiles after a deed passes to an heir. H > Households reports the acquisition day. This is cosmetic and adds no cost or new management task. The 24 added vertices leave the original cottage intact. Replayed the camera control logic with a test harness. Run scripts/Compare-Art.ps1 -Review 20261220-122106-439 -Baseline 20261220-112653-431 for twenty comparisons with all ten original plates and the village sequence. Verified all 77 embedded images byte for byte. See the village review sheet above for remaining work.

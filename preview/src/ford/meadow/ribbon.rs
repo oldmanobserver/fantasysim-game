@@ -798,9 +798,19 @@ impl Meadow {
             self.camera = view::pasture_view(self).expect("working pasture");
             self.zoom = self.camera.radius;
         }
-        if name == "vale_hill" || name.starts_with("vale_walk") || name == "vale_return" {
+        if name == "vale_hill"
+            || name.starts_with("vale_walk")
+            || matches!(name, "vale_return" | "vale_heir")
+        {
             self.access.immersive = true;
             let id = view::garden_home(self);
+            if name == "vale_heir" {
+                self.city.project(365 * 31, None);
+                assert!(
+                    view::roof_date(&self.city, id).is_some(),
+                    "Expected inherited roof at {id}"
+                );
+            }
             let site = &self.city.world.plots[&id];
             let cells = site.cells(id);
             let x = (point(cells[0]).x + point(*cells.last().unwrap()).x) * 0.5;
@@ -813,7 +823,7 @@ impl Meadow {
                     radius: 28.5,
                 };
             } else {
-                let t = if name == "vale_return" {
+                let t = if matches!(name, "vale_return" | "vale_heir") {
                     1.
                 } else {
                     name[9..].parse::<u32>().unwrap() as f32 / 19.
@@ -844,6 +854,24 @@ impl Meadow {
     }
 }
 
+#[test]
+fn dated_tiles_follow_the_deed() {
+    let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
+    let mut g = Meadow::new(&t);
+    g.capture("vale_walk19");
+    let id = view::garden_home(&g);
+    let entrance = g.city.door(id);
+    let aim = g.camera.target;
+    assert_eq!(view::roof_date(&g.city, id), None);
+    g.capture("vale_heir");
+    let date = view::roof_date(&g.city, id).unwrap();
+    assert!(date <= g.city.day());
+    assert_eq!(entrance, g.city.door(id));
+    assert_eq!(aim, g.camera.target);
+    let state = g.city.encode().unwrap();
+    g.city.restore(&state).unwrap();
+    assert_eq!(Some(date), view::roof_date(&g.city, id));
+}
 #[test]
 fn village_approach_retains_the_front_door() {
     let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
