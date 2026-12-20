@@ -41,3 +41,7 @@ Compare vale_overlook, vale_plan, vale_lane, vale_evening and vale_dusk. The cha
 ## P7 Banking and financial recovery
 
 Open F > Bank & property and select a home or firm. Switch lenders, take out or settle credit, buy a private firm or sell to a household. Watch the flow of profits and losses. The 30-day forecast extrapolates current net income less arrears. Restructure at 1500 unpaid crowns, request aid and restore credit. See banking-check.json and vale_banking.png.
+
+## P8 Civic landmarks and service coverage
+
+See vale_landmarks.png for the full set of staffed civic sites. A separate 1,252-resident trial measures each specialty against eligible demand and available staffing. Operating costs fell from 55 to 42 crowns per day when funding fell to 75 percent. The library lost service after road removal and recovered when reconnected. See services-check.json.

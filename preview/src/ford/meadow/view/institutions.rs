@@ -1,5 +1,7 @@
 //! Civic silhouettes use a local courtyard frame. The public entrance faces
 //! the original road, even during a closure.
+#[path = "landmarks.rs"]
+mod landmarks;
 use super::*;
 use services::Kind::{self, *};
 const GLASS: Color = [0.035, 0.12, 0.145];
@@ -72,6 +74,7 @@ fn spire(m: &mut Mesh, p: V, h: f32, r: f32, tint: Color) {
 }
 fn finished(m: &mut Mesh, k: Kind) {
     let p = V::Y * 0.088 - V::Z * 0.24;
+    landmarks::crown(m, k, p);
     match k {
         TownHall => {
             hall(m, p, 2.14, 2.51, 1.74, PLASTER, OXIDE);
@@ -343,5 +346,23 @@ fn models_fit_reserved_land() {
                 "{k:?}"
             );
         }
+    }
+}
+
+#[test]
+fn skyline_profiles_differ_at_town_scale() {
+    // Compare orthographic heights in quarter-unit increments, independently
+    // of the site colors and staff flag.
+    let mut profiles = std::collections::BTreeSet::new();
+    for k in services::ALL {
+        let mut m = Mesh::default();
+        finished(&mut m, k);
+        let mut profile = [0u8; 24];
+        for v in m.0 {
+            assert!(v.iter().all(|a| a.is_finite()));
+            let i = ((v[0] + 3.) * 4.) as usize;
+            profile[i] = profile[i].max((v[1] * 4.).round() as u8);
+        }
+        assert!(profiles.insert(profile), "Repeated skyline for {k:?}");
     }
 }

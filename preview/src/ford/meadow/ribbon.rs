@@ -578,7 +578,12 @@ impl Meadow {
         self.camera.yaw = -0.41;
         self.camera.radius = 37.;
         self.camera.target = point(tile(41, 48).unwrap());
-        let ticks = if name == "vale_dusk" { 350 } else { 120 };
+        let ticks = match name {
+            "vale_evening" => 348,
+            "vale_dusk" => 336,
+            "vale_lane" | "vale_overlook" | "vale_plan" => 60,
+            _ => 120,
+        };
         for _ in 0..ticks {
             self.city.step();
         }
@@ -631,6 +636,37 @@ impl Meadow {
                 .banking_action(banking::Action::Credit, self.selected)
                 .unwrap();
         }
+        if name == "vale_landmarks" {
+            self.city.edit(pos(44, 60), pos(72, 60), Stone);
+            let gate = pos(45, 60) + 2 * PLANE;
+            self.city.build_layer(gate, gate, Build::Stairs).unwrap();
+            self.city
+                .build_layer(gate, gate + 14 + 2 * SIDE, Build::Deck)
+                .unwrap();
+            self.city.edit(gate, gate + 14, Road);
+            self.city.edit(gate + SIDE, gate + 14 + SIDE * 2, Homes);
+            self.city.cycle_policy(2);
+            self.city.cycle_policy(2);
+            self.city.edit(pos(46, 52), pos(46, 60), Stone);
+            self.city.edit(pos(41, 61), pos(72, 62), Homes);
+            self.city.edit(pos(44, 66), pos(72, 66), Stone);
+            self.city.edit(pos(72, 60), pos(72, 66), Stone);
+            for (i, k) in services::ALL.into_iter().enumerate() {
+                let x = 47 + (i % 7) as i32 * 3;
+                let z = if i < 7 { 60 } else { 66 } - i32::from(k.size());
+                self.city.place_service(pos(x, z), k).unwrap();
+            }
+            for _ in 0..120 {
+                self.city.step();
+            }
+            assert!(services::ALL
+                .iter()
+                .all(|&kind| self.city.staffed_count(kind) == 1));
+            self.camera.target = point(pos(57, 62));
+            self.camera.radius = 34.;
+            self.camera.yaw = -0.08;
+            self.camera.pitch = 0.73;
+        }
         if name == "vale_finance" {
             self.city.project(3, None);
             self.tray = 6;
@@ -658,6 +694,13 @@ impl Meadow {
     }
 }
 
+#[test]
+fn staffed_landmarks() {
+    let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
+    let mut g = Meadow::new(&t);
+    g.capture("vale_landmarks");
+    assert_eq!(g.city.world.services.sites.len(), 13);
+}
 #[test]
 fn site_controls_preserve_unclaimed_neighbors() {
     let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();

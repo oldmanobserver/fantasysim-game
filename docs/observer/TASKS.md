@@ -4,8 +4,14 @@
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
 - **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v11 with FO-LANDB.
-- **Evidence** target/reviews/20261220-100644-245.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Evidence** target/reviews/20261220-101130-553.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
 - **Next** Review the current build against the Art Direction PDF and GDD. See Production.md for remaining gaps and live checks. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P8 Civic landmarks and service coverage
+
+Started on main at game f4c063e and items 27be8c6. See vale_landmarks.png for the full set of staffed civic sites. A separate 1,252-resident trial measures each specialty against eligible demand and available staffing. Operating costs fell from 55 to 42 crowns per day when funding fell to 75 percent. The library lost service after road removal and recovered when reconnected. See services-check.json.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 142 tests, replay and 116 PNG captures passed. Verified target/reviews/20261220-101130-553.zip and its report. Human acceptance remains open.
 
 ## 20 December 2026 | P7 Banking and financial recovery
 

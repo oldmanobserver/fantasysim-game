@@ -222,6 +222,7 @@ impl City {
             }
         };
         self.census();
+        self.service_staff();
         Ok(msg)
     }
     pub fn finance_budget(&self) -> u32 {

@@ -495,6 +495,93 @@ impl City {
             })
     }
 }
+// Exercise the full catalogue at a scale where one of each will not cover
+// demand. Measure service slots per institution, never unique residents across
+// different services. Surface households use the forge and canopy elves the grove.
+fn district_trial() -> Result<serde_json::Value, String> {
+    let mut city = City::new(46, [36, 12, 16, 30, 24]);
+    let x = tile(6, 24).unwrap();
+    city.edit(x, x + 9 * SIDE, Road);
+    for j in 0..4 {
+        let start = x + 3 * j * SIDE;
+        city.edit(start + 1, start + 80, Road);
+        city.edit(start + SIDE + 1, start + SIDE + 80, Homes);
+    }
+    let stairs = tile(5, 62).unwrap() + 2 * PLANE;
+    city.build_layer(stairs, stairs, Build::Stairs)?;
+    city.build_layer(stairs - 3 * SIDE, stairs + SIDE + 48, Build::Deck)?;
+    city.edit(stairs + 1, stairs + 48, Road);
+    city.edit(stairs + 1 + SIDE, stairs + 48 + SIDE, Homes);
+    city.cycle_policy(2);
+    city.cycle_policy(2);
+    let mut library = 0;
+    for (i, k) in ALL.into_iter().enumerate() {
+        let site = if k == Grove {
+            stairs + 4 - 3 * SIDE
+        } else {
+            x + 4 + 4 * i as Id - k.size() * SIDE
+        };
+        city.place_service(site, k)?;
+        if k == Library {
+            library = site
+        }
+    }
+    for _ in 0..420 {
+        city.step();
+        if city.total.people >= 1000 && city.total.elves >= 60 {
+            break;
+        }
+    }
+    let population = city.total.people;
+    if population < 1000 || !city.valid_services() {
+        return Err(format!(
+            "Larger district verification failed for {population} people"
+        ));
+    }
+    let mut records = vec![];
+    for site in city.world.services.sites.values() {
+        let k = site.kind;
+        if site.staff != k.required()
+            || site.served != k.capacity().min(site.demand)
+            || site.served == 0
+        {
+            return Err(format!(
+                "Unexpected {} coverage {}/{} with {} workers",
+                k.label(),
+                site.served,
+                site.demand,
+                site.staff
+            ));
+        }
+        records.push(serde_json::json!({"name":k.label(),"daily":k.upkeep(),"staff":site.staff,"served":site.served,"eligible":site.demand}));
+    }
+    let expected: i64 = ALL.iter().map(|k| i64::from(k.upkeep())).sum();
+    if city.institution_costs().0 != expected {
+        return Err("Full operating cost mismatch".into());
+    }
+    city.finance_action(finance::Action::FundingDown)?;
+    let reduced = city.institution_costs().0;
+    if reduced != (expected * 75 + 99) / 100
+        || city.world.services.sites[&library].served != Library.capacity() * 75 / 100
+    {
+        return Err("Reduced spending did not affect costs and reach together".into());
+    }
+    city.finance_action(finance::Action::FundingUp)?;
+    let gate = city.service_road(library).ok_or("Missing library gate")?;
+    city.edit(gate, gate, Erase);
+    let offline = &city.world.services.sites[&library];
+    if offline.served != 0 || offline.staff != 0 || city.institution_costs().0 != expected {
+        return Err("Closed library must retain upkeep and release staff".into());
+    }
+    city.edit(gate, gate, Road);
+    if city.world.services.sites[&library].served != Library.capacity() || !city.valid_services() {
+        return Err("Missing library recovery".into());
+    }
+    Ok(
+        serde_json::json!({"population":population,"sites":records,"daily":expected,"reduced":reduced,"recovered":true}),
+    )
+}
+
 pub fn services_check() -> Result<serde_json::Value, String> {
     let mut c = City::new(46, [36, 12, 16, 30, 24]);
     let root = tile(12, 46).unwrap();
@@ -546,7 +633,7 @@ pub fn services_check() -> Result<serde_json::Value, String> {
         return Err("Civic replay".into());
     }
     Ok(
-        serde_json::json!({"sites":c.world.services.sites.len(),"spent":spent,"research":c.world.services.research,"recovered":true,"daily":c.institution_costs().0}),
+        serde_json::json!({"large":district_trial()?,"sites":c.world.services.sites.len(),"spent":spent,"research":c.world.services.research,"recovered":true,"daily":c.institution_costs().0}),
     )
 }
 #[test]
