@@ -117,6 +117,17 @@ fn icon(c: &mut Canvas<Button>, x: f32, y: f32, i: usize) {
             "   rrr   ",
             "    r    ",
         ],
+        [
+            "    g    ",
+            "  ggwgg  ",
+            "ggggggggg",
+            "  w g w  ",
+            " w  g  w ",
+            "bbb g bbb",
+            " g  g  g ",
+            "   ggg   ",
+            " ggggggg ",
+        ],
     ];
     for (row, line) in art[i].iter().enumerate() {
         for (col, ch) in line.bytes().enumerate() {
@@ -190,6 +201,23 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         if let Some(s) = city.world.ambitions.prompt() {
             c.button([945., 58., 320., 32.], &s, GoalsPage(0), false);
         }
+    }
+    if g.tray == 9 {
+        use society::Action::*;
+        ledger(c, "Council & households", &city.society_lines(g.selected));
+        actions(
+            c,
+            "Civic policies",
+            &[
+                ("Change charter", Council(Charter)),
+                ("Migration", Council(Border)),
+                ("Treaty 10 mandate", Council(Compact)),
+                ("Disputes", Council(Tension)),
+                ("Mutual aid", Council(Relief)),
+                ("Training   20", Council(Training)),
+                ("Call election", Council(Vote)),
+            ],
+        );
     }
     if g.tray == 8 {
         use ambitions::Action::*;
@@ -416,21 +444,22 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ("City", Tray(5), 6),
         ("Treasury", Tray(6), 7),
         ("Goals", Tray(8), 8),
+        ("Council", Tray(9), 9),
     ];
-    let width = tools.len() as f32 * 86.;
+    let width = tools.len() as f32 * 78.;
     let start = 640. - width / 2.;
     frame(c, [start - 7., 644., width + 14., 65.]);
     for (i, (s, b, pic)) in tools.into_iter().enumerate() {
-        let x = start + i as f32 * 86.;
+        let x = start + i as f32 * 78.;
         let on = matches!(b,Tray(i) if g.tray==i) || matches!(b,Tool(t) if g.tray==0 && g.tool==t);
-        let bounds = [x, 648., 84., 56.];
+        let bounds = [x, 648., 76., 56.];
         c.buttons.push((bounds, b));
         c.panel(bounds, if on { [0.145, 0.105, 0.055] } else { PANEL });
         if on {
-            c.rect([x, 648., 84., 2.], GOLD)
+            c.rect([x, 648., 76., 2.], GOLD)
         }
-        icon(c, x + 28., 653., pic);
-        c.center(x + 42., 683., 0, s, if on { GOLD } else { WHITE });
+        icon(c, x + 24., 653., pic);
+        c.center(x + 38., 683., 0, s, if on { GOLD } else { WHITE });
     }
     frame(c, [1050., 646., 216., 61.]);
     c.button([1056., 652., 63., 48.], "Q  <", Turn(-1), false);
@@ -535,6 +564,14 @@ impl Meadow {
             self.city.project(1, None);
             self.city.ambition(ambitions::Action::Study).unwrap();
             self.city.project(27, None);
+        }
+        if name == "vale_society" {
+            self.tray = 9;
+            self.city.society_action(society::Action::Training).unwrap();
+            while self.city.day() < 15 {
+                self.city.step();
+            }
+            self.selected = self.city.world.finance.households.keys().next().copied();
         }
         if name == "vale_finance" {
             self.city.project(3, None);

@@ -8,7 +8,7 @@ Use the bottom tool belt in Free Build. City opens L streets, C defense, H histo
 
 ## P2 Treasury and city management
 
-Open Treasury with F or click the balance. Start with 20,000 crowns or select unlimited funds. Road drags quote the changed cells. Public site costs, taxes, funding, borrowing, bonds, wages, private property accounts, hardship and relief run in Free Build. Click a home or firm with Treasury open to inspect its accounts after midnight. Daily postings include customs. Projections batch up to 30 days after day 120. See finance-check.json and vale_finance.png. Fresh LANDA sessions use Meadow-v10. Pricing and fiscal policy are initial tuning.
+Open Treasury with F or click the balance. Start with 20,000 crowns or select unlimited funds. Road drags quote the changed cells. Public site costs, taxes, funding, borrowing, bonds, wages, private property accounts, hardship and relief run in Free Build. Click a home or firm with Treasury open to inspect its accounts after midnight. Daily postings include customs. Projections batch up to 30 days after day 120. See finance-check.json and vale_finance.png. P2 used Meadow-v10. Start fresh in Meadow-v11 for P5. Pricing and fiscal policy are initial tuning.
 
 ## P3 Specialized buildings and services
 
@@ -17,3 +17,19 @@ Civic > More services opens thirteen individually sited facilities with construc
 ## P4 Goals and civilization progression
 
 Open Goals with O. Optional petitions offer advice and rewards. Direct study, fund discoveries and sponsor the Great Forge. Honors tracks happiness, prestige and dated achievements. Rankings compares district coverage and lets you record one local score for future cities. The replay completed a petition on day 5 and finished the wonder in historical projection. See vale_ambitions.png and ambitions-check.json.
+
+## P5 Households and civic life
+
+Open Council with P and click a home after the first week. Change charter, vote, offer training, toggle mutual aid or regulate migration. Workers can change jobs, strike or move from Haven. Opt-in disputes affect trade and migration. Skills and friendships belong to households. Historical projection holds street movement and jobs fixed and batches household reviews annually after day 120. See society-check.json and vale_society.png. Start fresh with FO-LANDB and Meadow-v11.
+
+## Acceptance checks against the original design
+
+Use the sibling [Art Direction PDF](../fantasysim-items/2026/Requirements/Fantasy_City_Builder_Art_Direction_v0.1.pdf) and [GDD](../fantasysim-items/2026/Requirements/Fantasy_City_Builder_GDD_v0.2.md). Compare the following evidence in the latest review directory before expanding the feature list.
+
+| Area | Check in Alder Vale | Still open |
+| --- | --- | --- |
+| Art and interface | Compare vale_overlook, vale_plan, vale_lane and vale_dusk with pages 3, 4, 7, 10, 12 and 13. Orbit from a settlement view down to a street. | Material and character detail, terrain depth and illustration quality still differ from the PDF. Measure frame times while moving the camera at native 4K. |
+| Finance | Start without unlimited funds. Compare the balance before and after a road drag, a bond issue and a tax change. Inspect a household and its employer after midnight. | The fiscal controls cover a subset of GV04.3. Private bank lending, business ownership transfers and full bankruptcy recovery need further work. |
+| Institutions | Place a library over painted zoning. Supply a road and workers, then sever the road. Compare staff and service reach. | Review the thirteen facilities for distinct silhouettes, scale, useful coverage and operating costs in larger towns. |
+| Goals | Open a petition, maintain its condition, inspect the reward and compare a second city with the recorded score. | GV02.2 has a wider vision. This build has three fields of study, one wonder and one local score comparison. |
+| Society | Run two live weeks with a connected, employed neighborhood. Check Council for applicants, work changes and friends. Try closing the border before a move. | Household relationships and regional trade friction cover part of the wider design. Large populations, individual social histories and multi-state diplomacy need further work. |

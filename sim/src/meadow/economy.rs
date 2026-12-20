@@ -141,6 +141,7 @@ impl City {
                 sites.insert(id, l.kind);
             }
         }
+        self.world.society.retain_sites(&sites);
         e.stock.retain(|id, n| {
             if sites.contains_key(id) {
                 true
@@ -191,8 +192,10 @@ impl City {
                     *n -= meals;
                     e.consumed += u64::from(meals);
                 }
-            } else if let Some(d) = self.district(id) {
-                jobs.entry(d).or_default().push(id);
+            } else if self.world.society.open(id) {
+                if let Some(d) = self.district(id) {
+                    jobs.entry(d).or_default().push(id);
+                }
             }
         }
         for list in jobs.values_mut() {

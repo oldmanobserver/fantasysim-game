@@ -2,6 +2,8 @@
 
 Open a local coding session with both existing folders accessible. A chat with only an attachment can work on that copy. Confirm the actual workspace before editing. The two repositories stay independent.
 
+Read [Production](Production.md) and the current tracker first. The five production builds have individual local main commits. Keep the art comparison and live play review open until the owner has assessed them. Use fresh worlds.
+
 ## First desktop session
 
 Paste this into a local session when ready to implement the proposed next update.

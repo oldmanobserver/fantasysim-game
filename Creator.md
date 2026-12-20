@@ -13,7 +13,7 @@ You can also set banks by dragging between two populated road sites. Copy roads 
 
 ## Share and export
 
-Use **J > Share and export**. Files stay local under `%LOCALAPPDATA%\FantasyObserver\Meadow-v10`. Each output has one slot. Copy it elsewhere to retain another edition.
+Use **J > Share and export**. Files stay local under `%LOCALAPPDATA%\FantasyObserver\Meadow-v11`. Each output has one slot. Copy it elsewhere to retain another edition.
 
 - **Publish locally** writes AlderVale.foworld with the current world, scenario state, bundled content identifiers, a generic creator credit and independent play permission. Share only maps you have permission to share. The file includes player-named trees.
 - Drop a .foworld file on the game and choose **Open copy**. Without a drop, it opens the local published file. Required Valley v1 terrain, seed, capacities and LANDA rules must match. A missing decorative kit uses local art. Choose Before import to return to the previous world. Save your current copy first if you want to keep its changes. The opened copy has its own timeline. Nothing writes back to the package.

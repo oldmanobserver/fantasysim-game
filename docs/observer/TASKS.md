@@ -1,11 +1,17 @@
 # Fantasy Observer | Session tracker
 
-## Current handoff | 19 December 2026
+## Current handoff | 20 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use fresh FO-LAND9 saves in Meadow-v9.
-- **Evidence** target/reviews/20261220-093220-162.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
-- **Next** Follow the five production stages below. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v11 with FO-LANDB.
+- **Evidence** target/reviews/20261220-093550-899.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Next** Review the five builds against the Art Direction PDF and GDD. See Production.md for remaining gaps and live checks. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P5 Households and civic life
+
+Started on main at game c4686c4 and items 29499b3. Open Council with P and click a home after the first week. Change charter, vote, offer training, toggle mutual aid or regulate migration. Workers can change jobs, strike or move from Haven. Opt-in disputes affect trade and migration. Skills and friendships belong to households. Historical projection holds street movement and jobs fixed and batches household reviews annually after day 120. See society-check.json and vale_society.png. Start fresh with FO-LANDB and Meadow-v11.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 135 tests, replay and 113 PNG captures passed. Verified target/reviews/20261220-093550-899.zip and its report. Human acceptance remains open.
 
 ## 20 December 2026 | P4 Goals and civilization progression
 

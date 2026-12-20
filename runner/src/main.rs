@@ -78,6 +78,10 @@ fn validate(
         out.join("ambitions-check.json"),
         serde_json::to_vec_pretty(&observer_sim::meadow::ambitions::ambitions_check()?)?,
     )?;
+    std::fs::write(
+        out.join("society-check.json"),
+        serde_json::to_vec_pretty(&observer_sim::meadow::society::society_check()?)?,
+    )?;
     visitor_trial(out, t)?;
     let founding = observer_sim::founding::verify(t.seed, &t.founding, &dir)?;
     std::fs::write(

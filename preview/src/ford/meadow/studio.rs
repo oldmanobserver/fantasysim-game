@@ -33,7 +33,7 @@ const WORLD: &str = "AlderVale.foworld";
 const ACCOUNT: &str = "Chronicle.html";
 fn output(name: &str, data: &[u8]) -> Result<String, String> {
     exchange::publish_file(&directory(), name, data)?;
-    Ok(format!("Saved {name} in the Meadow-v10 folder."))
+    Ok(format!("Saved {name} in the Meadow-v11 folder."))
 }
 impl Meadow {
     pub(super) fn offer_package(&mut self, path: &std::path::Path) {
@@ -376,7 +376,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             "Each export replaces its own file.",
             "",
             "%LOCALAPPDATA%",
-            "FantasyObserver / Meadow-v10",
+            "FantasyObserver / Meadow-v11",
         ]
         .iter()
         .enumerate()

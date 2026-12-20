@@ -330,7 +330,7 @@ impl City {
             } else {
                 firms.insert(id, acct);
             }
-            if connected && matches!(l.kind, Farms | Commerce) {
+            if connected && w.society.open(id) && matches!(l.kind, Farms | Commerce) {
                 stock += i64::from(w.economy.stock.get(&id).copied().unwrap_or(0));
                 if l.kind == Farms {
                     farms.push(id)
@@ -365,7 +365,11 @@ impl City {
                 continue;
             };
             let paid = if let Some(firm) = f.firms.get_mut(&j) {
-                let sale = if f.exports { 13 * days } else { 0 };
+                let sale = if f.exports && !w.society.embargo() {
+                    13 * days
+                } else {
+                    0
+                };
                 firm.cash += sale;
                 firm.sales += sale;
                 f.outside -= sale;
@@ -459,7 +463,13 @@ impl City {
             format!("Wages {}   Basket {}", f.wages, f.price),
             format!(
                 "Exports {}   Bank {}",
-                if f.exports { "open" } else { "held" },
+                if self.world.society.embargo() {
+                    "disputed"
+                } else if f.exports {
+                    "open"
+                } else {
+                    "held"
+                },
                 if f.bank { "local" } else { "outside" }
             ),
             format!("Homes {}   At risk {}", f.households.len(), f.hardship),

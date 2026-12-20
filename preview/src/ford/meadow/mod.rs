@@ -26,6 +26,7 @@ use std::{fs, path::PathBuf};
 use Use::*;
 #[derive(Clone, Copy, PartialEq)]
 enum Button {
+    Council(society::Action),
     Goal(ambitions::Action),
     GoalsPage(u8),
     Record,
@@ -111,7 +112,7 @@ fn directory() -> PathBuf {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("target"))
         .join("FantasyObserver")
-        .join("Meadow-v10")
+        .join("Meadow-v11")
 }
 fn point(id: Id) -> V {
     V::new(
@@ -392,6 +393,13 @@ impl Meadow {
                     }
                 }
             }
+            Button::Council(a) => {
+                self.message = self
+                    .city
+                    .society_action(a)
+                    .map(str::to_owned)
+                    .unwrap_or_else(|e| e);
+            }
             Button::Tray(i) => {
                 if i == 8 {
                     use std::io::Read;
@@ -405,7 +413,7 @@ impl Meadow {
                     }
                 }
                 self.tray = if self.tray == i { 0 } else { i };
-                if i != 6 {
+                if i != 6 && i != 9 {
                     self.selected = None;
                 }
                 self.tool = Inspect;
@@ -721,6 +729,7 @@ impl Meadow {
                         Digit0 => Estate(CastleKind::Refuge),
                         KeyK => Estate(CastleKind::Citadel),
                         KeyX => Tool(Erase),
+                        KeyP => Tray(9),
                         KeyI => Tool(Inspect),
                         KeyH => History(history::Action::Toggle),
                         KeyC => Breach(breach::Command::Toggle),

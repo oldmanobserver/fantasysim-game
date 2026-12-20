@@ -48,6 +48,7 @@ mod generations;
 pub mod lineage;
 pub mod realms;
 pub mod services;
+pub mod society;
 pub use generations::*;
 mod street;
 pub use street::*;
@@ -141,6 +142,7 @@ pub struct World {
     pub finance: finance::Finance,
     pub services: services::Services,
     pub ambitions: ambitions::Ambitions,
+    pub society: society::Society,
     pub creator: creator::Creator,
     pub lineage: lineage::Lineage,
     pub evidence: evidence::Evidence,
@@ -181,6 +183,7 @@ impl City {
                 finance: Default::default(),
                 services: Default::default(),
                 ambitions: Default::default(),
+                society: Default::default(),
                 creator: Default::default(),
                 lineage: Default::default(),
                 evidence: Default::default(),
@@ -269,7 +272,7 @@ impl City {
         let mut n = (id as u32 ^ self.world.seed).wrapping_mul(0x9e3779b9);
         n ^= n >> 16;
         (
-            1 + n % 6,
+            1 + n % 6 + self.world.society.arrival(id),
             self.world
                 .origins
                 .get(&id)
@@ -668,7 +671,7 @@ impl City {
         if bytes.len() > 63_999_988 {
             return Err("Archive exceeds the 64 MB world limit".into());
         }
-        let mut out = b"FO-LANDA".to_vec();
+        let mut out = b"FO-LANDB".to_vec();
         out.extend(crc32fast::hash(&bytes).to_le_bytes());
         out.extend(bytes);
         Ok(out)
@@ -676,7 +679,7 @@ impl City {
     pub fn restore(&mut self, data: &[u8]) -> Result<(), String> {
         if data.len() < 12
             || data.len() > 64_000_000
-            || &data[..8] != b"FO-LANDA"
+            || &data[..8] != b"FO-LANDB"
             || data[8..12] != crc32fast::hash(&data[12..]).to_le_bytes()
         {
             return Err("Invalid meadow save".into());
@@ -699,6 +702,7 @@ impl City {
         candidate.world = w;
         candidate.connect();
         if !candidate.valid_creator()
+            || !candidate.valid_society()
             || !candidate.valid_ambitions()
             || !candidate.valid_services()
             || !candidate.valid_finance()

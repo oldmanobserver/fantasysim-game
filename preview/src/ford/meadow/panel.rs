@@ -530,6 +530,8 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     }
     let hint = if !g.message.is_empty() {
         g.message.as_str()
+    } else if ribbon::standard(g) && g.tray == 9 {
+        "Select a home. Weekly decisions affect jobs, neighbors and migration."
     } else if ribbon::standard(g) && g.tray == 8 {
         "Optional goals update at midnight. Earn titles while the city continues growing."
     } else if ribbon::standard(g) && g.tray == 7 {
@@ -640,13 +642,49 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
 }
 
 #[test]
+fn council_and_treasury_share_selection_and_allow_policy_changes() {
+    let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
+    let mut g = Meadow::new(&t);
+    g.act(Tray(6));
+    let site = tile(42, 41).unwrap();
+    g.commit(site, site);
+    g.act(Tray(9));
+    assert_eq!(g.selected, Some(site));
+    draw(&mut g);
+    assert_eq!(
+        g.buttons
+            .iter()
+            .filter(|(_, b)| matches!(b, Council(_)))
+            .count(),
+        7
+    );
+    let before = g.city.world.society.clone();
+    g.act(Council(society::Action::Border));
+    assert_ne!(g.city.world.society, before);
+    g.act(Undo);
+    assert_eq!(g.city.world.society, before);
+    g.act(Tray(8));
+    for page in 0..4 {
+        g.act(GoalsPage(page));
+        draw(&mut g);
+        assert_eq!(g.goals, page);
+        assert_eq!(
+            g.buttons
+                .iter()
+                .filter(|(_, b)| matches!(b, GoalsPage(_)))
+                .count(),
+            4
+        );
+    }
+}
+#[test]
 fn all_layer_tools_have_clickable_centers() {
     let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
     let mut g = Meadow::new(&t);
     for layer in 0..4 {
         g.layer = layer;
         let mut actions = Vec::new();
-        for tray in 0..=8 {
+        for tray in 0..=9 {
             g.tray = tray;
             draw(&mut g);
             for &(_, b) in &g.buttons {

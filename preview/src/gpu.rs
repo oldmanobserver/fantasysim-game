@@ -877,6 +877,7 @@ impl Gpu {
             "vale_finance",
             "vale_services",
             "vale_ambitions",
+            "vale_society",
             "vale_lane",
             "vale_plan",
             "vale_dusk",
