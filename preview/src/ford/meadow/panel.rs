@@ -609,13 +609,42 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
             }
             Clinic | School => "Place over unbuilt zones. Connect a road at the gold gate.",
             Erase => "Drag to clear land. Occupied homes and residents will be removed.",
-            Inspect => "Inspect a home to follow a resident or a farm to track freight.",
+            Inspect => "I inspects a home    Z visits the market square    V hides controls",
         }
     };
     let strip = if ribbon::standard(g) { 615. } else { 653. };
     let plan;
     let hint = if let Some((a, b)) = g.stroke.zip(g.hover).filter(|_| g.tool.road()) {
         let bill = city.build_cost(a, b, g.tool);
+        let text = format!("{} tiles   /   {} crowns", area(a, b, g.tool).len(), bill);
+        let width = super::super::ui::width(0, &text) + 22.;
+        let cam = g.camera;
+        let (s, r) = cam.yaw.sin_cos();
+        let (h, v) = cam.pitch.sin_cos();
+        let mut eye = cam.target + cam.radius * V::new(s * v, h, r * v);
+        eye.y = eye.y.max(1.68);
+        let view = (cam.target - eye).normalize();
+        let right = V::new(r, 0., -s);
+        let offset = point(b) - eye;
+        let depth = offset.dot(view);
+        if depth > 0.08 && ribbon::standard(g) {
+            let unit = g.size.1 as f32 / (2. * g.scale() * 0.39_f32.tan() * depth);
+            let x = (640. + offset.dot(right) * unit + 17.).clamp(213., 1260. - width);
+            let y = (360. - offset.dot(right.cross(view)) * unit - 45.).clamp(58., 574.);
+            c.rect([x - 1., y - 1., width + 2., 28.], GOLD);
+            c.panel([x, y, width, 26.], BG);
+            c.text(
+                x + 11.,
+                y + 5.,
+                0,
+                &text,
+                if bill > city.world.finance.available() {
+                    RED
+                } else {
+                    WHITE
+                },
+            );
+        }
         plan = format!(
             "{}  /  {} cells  /  {} crowns    {}",
             g.tool.label(),

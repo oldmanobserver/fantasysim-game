@@ -21,152 +21,41 @@ fn frame(c: &mut Canvas<Button>, [x, y, w, h]: [f32; 4]) {
         }
     }
 }
-fn icon(c: &mut Canvas<Button>, x: f32, y: f32, i: usize) {
-    let art = [
-        [
-            "    ss   ",
-            "   gwwg  ",
-            "   swgs  ",
-            "  swwsg  ",
-            "  gsswwg ",
-            " gwwwgss ",
-            " gsssgwwg",
-            "gwwwwsssg",
-            "sssssssss",
-        ],
-        [
-            "    l    ",
-            "   llg   ",
-            "  llggb  ",
-            " llggbbb ",
-            "llggbbbbb",
-            " lggrrrg ",
-            "  grrrg  ",
-            "   rrg   ",
-            "    g    ",
-        ],
-        [
-            "w w   w w",
-            "www   www",
-            "gwg r gwg",
-            " g rrr g ",
-            " wrrgrrw ",
-            " wwwwwww ",
-            " gwgggwg ",
-            " wgs sgw ",
-            " gg   gg ",
-        ],
-        [
-            "    l    ",
-            "   lll   ",
-            "  llllg  ",
-            "   lgg   ",
-            " blllllg ",
-            " bbllggg ",
-            "bbb g bbb",
-            "    g    ",
-            "  ggggg  ",
-        ],
-        [
-            "  ggggg  ",
-            " gwbbbw g",
-            " gwbbbw g",
-            " gbbbbg  ",
-            "  ggggg  ",
-            " ggs gg  ",
-            " g   gg  ",
-            "gg    gg ",
-            "g      gg",
-        ],
-        [
-            "    w   g",
-            "    w  gg",
-            " r  w gg ",
-            " rr wgg  ",
-            "  rrgg   ",
-            "   gggr  ",
-            "  ggs rr ",
-            " ggs   r ",
-            "ggs      ",
-        ],
-        [
-            "    g    ",
-            "   ggg   ",
-            "  ggwgg  ",
-            " ggwgwgg ",
-            "ggggggggg",
-            " w w w w ",
-            " w w w w ",
-            " gwgwgwg ",
-            "ggggggggg",
-        ],
-        [
-            " ggggggg ",
-            " gwrrrwg ",
-            " gwwwwwg ",
-            " gwbbwwg ",
-            " gwwwwwg ",
-            " gwllwwg ",
-            " gwwwwwg ",
-            " ggggggg ",
-            "  r r    ",
-        ],
-        [
-            "    g    ",
-            "   gwg   ",
-            "   gwg   ",
-            "  ggwgg  ",
-            " gwwwwwg ",
-            " ggrrrgg ",
-            "ggggrgggg",
-            "   rrr   ",
-            "    r    ",
-        ],
-        [
-            "    g    ",
-            "  ggwgg  ",
-            "ggggggggg",
-            "  w g w  ",
-            " w  g  w ",
-            "bbb g bbb",
-            " g  g  g ",
-            "   ggg   ",
-            " ggggggg ",
-        ],
-    ];
-    // Painted enamel badges in hammered brass bezels.
-    for (radius, tint) in [
-        (17., [0.34, 0.16, 0.041]),
-        (16., [0.079, 0.043, 0.019]),
-        (14., [0.011, 0.023, 0.031]),
-    ] {
-        for j in -8..=8 {
-            let v = j as f32 * radius / 9.;
-            let u = (radius * radius - v * v).sqrt();
+fn sample(c: &mut Canvas<Button>, x: f32, y: f32, stone: bool) {
+    let (w, h) = (47., 29.);
+    c.rect([x - 1., y - 1., w + 2., h + 2.], [0.36, 0.21, 0.075]);
+    c.rect([x, y, w, h], [0.063, 0.038, 0.021]);
+    for j in 0..6 {
+        for i in 0..10 {
+            let k = (j * 23 + i * 17) % 11;
+            let mut base = if stone {
+                [0.44, 0.384, 0.326]
+            } else {
+                [0.53, 0.303, 0.105]
+            };
+            if i == 0 || i == 9 {
+                base = [0.17, 0.239, 0.046]
+            }
+            let dx = i as f32 * 4.6 + 0.4;
+            let dy = j as f32 * 4.65 + 0.65;
+            let color = base.map(|v| v * (0.59 + 0.059 * k as f32));
             c.rect(
-                [x + 13.5 - u, y + 13. + v - 1., 2. * u, 2.],
-                tint.map(|k| k * (1. - v * 0.035)),
+                [
+                    x + dx,
+                    y + dy,
+                    if stone { 4.1 } else { 4.65 },
+                    if stone { 4.1 } else { 4.7 },
+                ],
+                color,
             );
+            if stone {
+                c.rect([x + dx, y + dy, 4.1, 0.72], color.map(|v| v * 1.58));
+            }
         }
     }
-    for (row, line) in art[i].iter().enumerate() {
-        for (col, ch) in line.bytes().enumerate() {
-            let tint = match ch {
-                b'w' => WHITE,
-                b's' => [0.23, 0.28, 0.31],
-                b'b' => [0.09, 0.42, 0.72],
-                b'g' => GOLD,
-                b'l' => [0.28, 0.69, 0.23],
-                b'r' => [0.84, 0.16, 0.054],
-                _ => continue,
-            };
-            let left = x + col as f32 * 3.;
-            let top = y + row as f32 * 3.;
-            let shade = 1.07 - (row + col) as f32 * 0.024;
-            c.rect([left, top, 3., 3.], tint.map(|k| (k * shade).min(1.)));
-            if row == 0 || art[i][row - 1].as_bytes()[col] != ch {
-                c.rect([left, top, 3., 0.83], tint.map(|k| 0.18 + k * 0.8));
-            }
+    if !stone {
+        for dx in [14., 31.] {
+            c.rect([x + dx, y, 2.25, h], [0.276, 0.129, 0.044]);
         }
     }
 }
@@ -174,7 +63,20 @@ pub(super) fn top(c: &mut Canvas<Button>, g: &Meadow) {
     frame(c, [3., 3., 1274., 41.]);
     let w = &g.city;
     let d = &w.total;
-    c.text(17., 7., 3, "Alder Vale", WHITE);
+    for i in 0..8 {
+        let a = i as f32 * std::f32::consts::FRAC_PI_4;
+        let (s, r) = a.sin_cos();
+        let p = [19. + r * 10., 23. + s * 10.];
+        c.triangle(
+            [
+                p,
+                [19. - s * 3., 23. + r * 3.],
+                [19. + s * 3., 23. - r * 3.],
+            ],
+            GOLD,
+        );
+    }
+    c.text(34., 7., 3, "Alder Vale", WHITE);
     c.text(
         188.,
         15.,
@@ -519,7 +421,8 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
     };
     if !choices.is_empty() {
         frame(c, [15., 63., 188., 54. + choices.len() as f32 * 38.]);
-        c.text(28., 76., 2, title, GOLD);
+        c.center(109., 76., 2, title, GOLD);
+        c.rect([30., 99., 158., 1.], [0.36, 0.21, 0.075]);
         for (i, (s, b)) in choices.into_iter().enumerate() {
             let y = 105. + 38. * i as f32;
             let on = match b {
@@ -528,6 +431,30 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                 BuildTool(k) => g.build == Some(k),
                 _ => false,
             };
+            if g.tray == 1 {
+                c.buttons.push(([24., y, 170., 34.], b));
+                c.rect(
+                    [24., y, 170., 34.],
+                    if on { GOLD } else { [0.19, 0.13, 0.05] },
+                );
+                c.panel(
+                    [25., y + 1., 168., 32.],
+                    if on { [0.113, 0.071, 0.03] } else { BG },
+                );
+                sample(c, 27., y + 2.5, b == Tool(Stone));
+                c.text(
+                    82.,
+                    y + 9.,
+                    0,
+                    if i == 0 {
+                        "1 Dirt    2 cr"
+                    } else {
+                        "2 Stone  5 cr"
+                    },
+                    if on { GOLD } else { WHITE },
+                );
+                continue;
+            }
             c.button([24., y, 170., 33.], s, b, on);
             if let Tool(t) = b {
                 c.rect([25., y + 3., 4., 27.], view::color(t))
@@ -571,17 +498,12 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         let on = matches!(b,Tray(i) if g.tray==i) || matches!(b,Tool(t) if g.tray==0 && g.tool==t);
         let bounds = [x, 648., 76., 56.];
         c.buttons.push((bounds, b));
-        c.panel(bounds, if on { [0.145, 0.105, 0.055] } else { PANEL });
+        c.panel(bounds, if on { [0.115, 0.071, 0.027] } else { BG });
+        c.rect([x + 75., 656., 1., 40.], [0.128, 0.089, 0.041]);
         if on {
             c.rect([x, 648., 76., 2.], GOLD)
         }
-        for sign in [-1., 1.] {
-            let cx = x + 38. + sign * 25.;
-            let color = if on { GOLD } else { [0.20, 0.109, 0.031] };
-            c.rect([cx - 4., 666., 9., 1.], color);
-            c.rect([cx, 664., 1., 5.], color);
-        }
-        icon(c, x + 24., 654., pic);
+        medallions::icon(c, x + 24., 654., pic);
         c.center(x + 38., 683., 0, s, if on { GOLD } else { WHITE });
     }
     frame(c, [1050., 646., 216., 61.]);
@@ -801,15 +723,17 @@ impl Meadow {
         if name == "vale_plan" {
             self.tray = 1;
             self.tool = Road;
-            self.camera.pitch = 0.8;
-            self.camera.target = point(tile(44, 52).unwrap());
+            self.camera.pitch = 0.405;
+            self.camera.radius = 25.;
+            self.camera.yaw = 0.39;
+            self.camera.target = point(tile(46, 52).unwrap());
         }
         self.zoom = self.camera.radius;
         self.refresh();
         self.hover = None;
         if name == "vale_plan" {
             self.stroke = tile(42, 53);
-            self.hover = tile(48, 53)
+            self.hover = tile(52, 53)
         }
     }
 }

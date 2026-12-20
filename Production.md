@@ -65,3 +65,7 @@ Against Art Direction pages 3, 4 and 7 the first capture showed a rigid row of i
 ## P12 Market square and lantern light
 
 Develop a second commercial property with at least 2x2 cells on the same road network to create a fountain court. Press Z to visit the nearest square on your level. V hides controls and R resets. Compare vale_court and vale_festival with pages 7 and 10. I moved hanging lamps to the rear of the court and refined the approach after a post obscured the fountain. The jets, pennants and light cast by buildings are part of live play.
+
+## P13 Illustrated tools and road planning
+
+Compare vale_plan against PDF page 12. The road tray previews both buildable surfaces. Drag to see dashed frontage, route edges, endpoints and the actual tile count and crown quote beside the cursor. The base bar retains the total and cancellation hints. Road construction still follows the tile grid.

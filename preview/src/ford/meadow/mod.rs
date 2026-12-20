@@ -13,6 +13,7 @@ mod breach;
 mod history;
 mod keep_view;
 mod lantern;
+mod medallions;
 mod panel;
 mod ribbon;
 mod street_view;

@@ -501,29 +501,87 @@ pub fn brush(g: &Meadow) -> Mesh {
         }
         if g.tool.road() {
             let ids = area(a, b, g.tool);
-            let long = (a % SIDE).abs_diff(b % SIDE) >= (a / SIDE).abs_diff(b / SIDE);
+            let affordable = g.city.build_cost(a, b, g.tool) <= g.city.world.finance.available();
+            let route: std::collections::BTreeSet<_> = ids.iter().copied().collect();
             for &id in &ids {
-                let p = point(id) + V::Y * 0.087;
-                let valid = g.city.can_zone(id, g.tool)
+                let p = point(id) + V::Y * 0.084;
+                let valid = affordable
+                    && g.city.root(id) == id
+                    && g.city.can_zone(id, g.tool)
                     && g.city
                         .world
                         .lots
                         .get(&id)
                         .is_none_or(|l| l.kind.road() || l.progress == 0);
-                let tint = if valid { [0.21, 0.78, 0.38] } else { BRICK };
-                rect(&mut m, p, 1.95, 1.95, tint);
-                for sign in [-1., 1.] {
-                    for offset in [0.69, 0.90] {
-                        let q = p + V::Y * 0.014;
-                        if long {
-                            rect(&mut m, q + V::Z * offset * sign, 2., 0.052, PLASTER)
+                let highlight = if valid {
+                    [0.34, 1., 0.56]
+                } else {
+                    [1., 0.098, 0.038]
+                };
+                let ink = if valid {
+                    [22., 1., if g.tool == Stone { 1. } else { 0. }]
+                } else {
+                    BRICK
+                };
+                rect(&mut m, p, 2., 2., ink);
+                for axis in [V::X, -V::X, V::Z, -V::Z] {
+                    let next = tile(
+                        i32::from(id % SIDE) + axis.x as i32,
+                        i32::from(id % PLANE / SIDE) + axis.z as i32,
+                    )
+                    .map(|v| v + floor(id) * PLANE);
+                    if next.is_some_and(|v| route.contains(&v)) {
+                        continue;
+                    }
+                    let edge = p + axis * 0.967 + V::Y * 0.012;
+                    let along = V::new(axis.z, 0., -axis.x);
+                    let strip = |m: &mut Mesh, q: V, len: f32, t: f32, c| {
+                        if axis.x != 0. {
+                            rect(m, q, t, len, c)
                         } else {
-                            rect(&mut m, q + V::X * offset * sign, 0.052, 2., PLASTER)
+                            rect(m, q, len, t, c)
+                        }
+                    };
+                    strip(&mut m, edge, 2., 0.075, highlight);
+                    strip(&mut m, edge - axis * 0.17, 2., 0.035, [0.81, 0.96, 0.76]);
+                    // One optional frontage cell. Never mark occupied land.
+                    if let Some(cell) = next.filter(|&i| {
+                        valid
+                            && g.city.can_zone(i, Homes)
+                            && !g.city.world.lots.contains_key(&i)
+                            && g.city.service_at(i).is_none()
+                    }) {
+                        let q = point(cell) + V::Y * 0.043;
+                        for j in 0..5 {
+                            let at = j as f32 * 0.4 - 0.8;
+                            strip(
+                                &mut m,
+                                q + axis * 0.962 + along * at,
+                                0.21,
+                                0.035,
+                                [0.79, 0.886, 0.69],
+                            );
+                            strip(
+                                &mut m,
+                                q + along * 0.963 + axis * at,
+                                0.035,
+                                0.21,
+                                [0.79, 0.886, 0.69],
+                            );
                         }
                     }
                 }
-                if Some(&id) == ids.first() || Some(&id) == ids.last() {
-                    m.ring((p + V::Y * 0.03).to_array(), 0.39, 0.35, 0.09, 12, PLASTER);
+                if id == a || id == b {
+                    let o = p + V::Y * 0.039;
+                    m.ring(o.to_array(), 0.349, 0.35, 0.017, 18, highlight);
+                    m.ring(
+                        (o + V::Y * 0.019).to_array(),
+                        0.302,
+                        0.,
+                        0.019,
+                        18,
+                        [0.96, 1., 0.89],
+                    );
                 }
             }
             return m;

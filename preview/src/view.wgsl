@@ -216,6 +216,11 @@ fn vale(v:Vertex)->vec4f{
  let uv=p.xz;
  var base=v.tint;
  let lamp=select(select(vec3f(1.,0.39,0.042),vec3f(1.,0.077,0.062),v.tint.x>19.05),vec3f(0.028,0.764,0.912),v.tint.x>19.15);
+ if v.tint.x>21.5{
+    let course=shingled(uv*vec2f(3.2,4.15),footprint*3.);
+    let road=mix(vec3f(0.38,0.31,0.15),vec3f(0.54,0.49,0.43),v.tint.z)*course;
+    return vec4f(mix(road,vec3f(0.138,0.899,0.395),0.41),1.);
+ }
  if v.tint.x>19.5{
     let glitter=wash(uv*12.+p.y*3.+f.eye.w*vec2f(0.26,0.59));
     let crest=pow(0.5+0.5*sin(18.*p.y+f.eye.w*4.+p.x*5.),3.);

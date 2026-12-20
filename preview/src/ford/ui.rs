@@ -52,6 +52,19 @@ impl<A> Canvas<A> {
             bg: BG,
         }
     }
+    pub(super) fn triangle(&mut self, points: [[f32; 2]; 3], c: Color) {
+        self.z -= 0.0000003;
+        for [a, b] in points {
+            self.mesh.push([
+                (a - 640.) * self.sx,
+                (360. - b) * self.sy,
+                self.z,
+                -4. - c[0],
+                c[1],
+                c[2],
+            ])
+        }
+    }
     pub(super) fn rect(&mut self, [x, y, w, h]: Box2, c: Color) {
         self.z -= 0.0000003;
         for (a, b) in [
