@@ -660,6 +660,7 @@ impl City {
                 self.neighbors_day();
                 self.alliances_day();
                 self.frontier_day();
+                self.seasons_day();
             }
             self.review_needs(day);
             self.population_day();
@@ -668,7 +669,7 @@ impl City {
         if live && day % 7 == 2 {
             self.applications(day)
         }
-        let interval = if live || day <= 120 { 7 } else { 365 };
+        let interval = if live || day <= 120 { 7 } else { 360 };
         if !day.is_multiple_of(interval) {
             return;
         }

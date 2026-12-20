@@ -4,7 +4,7 @@ use super::*;
 mod housing;
 #[path = "kin.rs"]
 mod kin;
-const YEAR: u32 = 365;
+const YEAR: u32 = 360;
 #[derive(Default, Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Population {

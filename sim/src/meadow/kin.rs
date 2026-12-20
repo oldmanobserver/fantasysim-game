@@ -152,7 +152,10 @@ fn child_inherits_shared_savings() {
     ] {
         c.edit(tile(x, z).unwrap(), tile(u, v).unwrap(), k);
     }
-    while c.day() < 33 {
+    let due = (32..32 + u64::from(YEAR))
+        .find(|d| (d + u64::from(home) * 17).is_multiple_of(u64::from(YEAR)))
+        .unwrap();
+    while c.day() <= due {
         c.step();
     }
     let p = &mut c.world.society.population;

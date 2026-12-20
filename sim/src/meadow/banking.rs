@@ -284,7 +284,7 @@ impl City {
                 f.cash += amount;
                 f.outside -= amount;
                 f.clear();
-                b.aid_until = day + 365;
+                b.aid_until = day + 360;
                 "Haven paid up to 1000 overdue crowns. Next request in one year."
             }
         };
@@ -365,7 +365,7 @@ impl City {
         let f = &self.world.finance;
         let day = self.day();
         b.court_until <= day + 90
-            && b.aid_until <= day + 365
+            && b.aid_until <= day + 360
             && b.filings <= day
             && b.flow.unsigned_abs() <= 1_000_000_000_000_000
             && b.defaults <= day.saturating_mul(u64::from(SIZE))

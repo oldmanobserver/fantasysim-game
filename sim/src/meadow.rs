@@ -59,6 +59,7 @@ pub mod justice;
 pub mod mana;
 pub mod neighbors;
 pub mod rites;
+pub mod seasons;
 pub mod textiles;
 pub mod wealth;
 pub use food::*;
@@ -159,6 +160,7 @@ pub struct District {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct World {
+    pub seasons: seasons::Seasons,
     pub frontier: frontier::Frontier,
     pub alliances: alliances::Alliances,
     pub neighbors: neighbors::Neighbors,
@@ -217,6 +219,7 @@ impl City {
     pub fn new(seed: u32, capacity: [u32; 5]) -> Self {
         Self {
             world: World {
+                seasons: Default::default(),
                 frontier: Default::default(),
                 alliances: Default::default(),
                 neighbors: Default::default(),
@@ -782,6 +785,7 @@ impl City {
             || !candidate.valid_neighbors()
             || !candidate.valid_alliances()
             || !candidate.valid_frontier()
+            || !candidate.valid_seasons()
             || !candidate.valid_society()
             || !candidate.valid_ambitions()
             || !candidate.valid_services()

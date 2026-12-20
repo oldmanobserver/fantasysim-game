@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P60 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P61 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Gameplay priority
 
@@ -288,3 +288,7 @@ P > Diplomacy > Alliances offers an 84-day exclusive charter for 90 crowns with 
 P > Diplomacy > Frontier controls a seven-day campaign against Copperdeep. War starts off and requires both enabling war and ordering a march. Staffed castles, citadel supplies and a Haven alliance support commanders. A ceasefire preserves the current frontier. A victory can secure a crossing if Claim land was selected. Defeat risks losing one. Peaceful purchase needs 65 goodwill, open trade and 420 crowns. Control affects tolls on the regional road. Sieges and four or more points of damage block customs and textile trade. Repairs cost 20 crowns per point per live day. This is strategic control of the ford and pass. Homes and property on the 96x96 map stay intact.
 
 The funded trial compared peace, purchase, siege defeat, early ceasefire and a supplied citadel victory, including save replay and paid reconstruction. Reviewed six captures from vale_peoples to vale_frontier. Growth seeds 46, 7, 23 and 91 replayed with zero missed growth meals and projected cash at least 11,301. Seed 46 ran 365 live days with 12 save checks, no missed portions and a 19,946 crown floor. See target/paid60.txt and target/life60.txt. Regional towns and crossing ownership are modeled through reports. Live household, faith and frontier developments remain separate from historical projection pending P65.
+
+## P61 Seasonal agriculture
+
+F > Economy > Seasons or P > Peoples > Seasons forecasts weather in five-day periods. Four 90-day seasons align aging, anniversaries and annual reviews to the 360-day design calendar. Surface harvests respond to rain, drought, autumn yields and frost. Underground farms keep normal output. Authorize covers and irrigation at three crowns per farm on adverse live days to restore field output to at least 95%. Tested winter payments, replay, birth, inheritance and food conservation.

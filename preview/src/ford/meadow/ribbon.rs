@@ -256,6 +256,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             c,
             "Economy",
             &[
+                ("Seasons", Tray(33)),
                 ("Regional trade", Tray(23)),
                 ("Enterprises", Tray(24)),
                 ("Departments", Tray(25)),
@@ -395,6 +396,18 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ],
         );
     }
+    if g.tray == 33 {
+        ledger(c, "Seasons & crops", &city.season_lines());
+        actions(
+            c,
+            "Seasons",
+            &[
+                ("Farm aid on/off", FarmAid),
+                ("Peoples", Tray(27)),
+                ("Council", Tray(9)),
+            ],
+        );
+    }
     if g.tray == 27 {
         ledger(c, "Peoples", &city.culture_lines(g.selected));
         actions(
@@ -404,6 +417,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                 ("Magic", Tray(28)),
                 ("Festivals", Tray(29)),
                 ("Neighbors", Tray(30)),
+                ("Seasons", Tray(33)),
                 ("Public services", Tray(7)),
                 ("Council", Tray(9)),
             ],

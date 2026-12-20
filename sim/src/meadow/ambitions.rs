@@ -6,7 +6,7 @@ mod events;
 
 const FIELDS: [&str; 3] = ["Agriculture", "Metallurgy", "Medicine"];
 const STUDY: u32 = 90;
-const WORK: u32 = 365 * 40;
+const WORK: u32 = 360 * 40;
 const CHARTERS: [(&str, &str, &str); 6] = [
     (
         "Millers",

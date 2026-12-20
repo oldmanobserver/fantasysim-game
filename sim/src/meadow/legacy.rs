@@ -53,7 +53,7 @@ const CONDITIONS: [&str; 5] = [
     "Two treaties and no conquest",
     "60 happiness and 50 prosperity",
 ];
-const DAYS: [u32; 5] = [1, 90, 180, 365, 365];
+const DAYS: [u32; 5] = [1, 90, 180, 360, 360];
 const STUDY: u32 = 360;
 const HEADER: [&str; 5] = ["Farm", "Market", "Workshop", "Clinic", "School"];
 
@@ -245,7 +245,7 @@ impl City {
                 if price == RUSH_COST && l.pace[i] != Pace::Rush {
                     continue;
                 }
-                let remaining = YEARS[i] * 365 - l.monuments[i].score - result[i].0;
+                let remaining = YEARS[i] * 360 - l.monuments[i].score - result[i].0;
                 let work = crews[i].min(remaining).min((funds / price).min(3) as u32);
                 let bill = price * i64::from(work);
                 result[i].0 += work;
@@ -314,7 +314,7 @@ impl City {
         }
         for ((r, (n, _)), years) in l.monuments.iter_mut().zip(crews).zip(YEARS) {
             if r.open() && r.start < d {
-                r.advance(d, n, years * 365)
+                r.advance(d, n, years * 360)
             }
         }
     }
@@ -438,7 +438,7 @@ impl City {
                     format!("{} and {}", STUDIES[a], STUDIES[b]),
                     format!("Staff {}", SERVICE[i].label()),
                     format!("{} site years   Max 3 crews", YEARS[i]),
-                    format!("{} / {} work days", r.score, 365 * YEARS[i]),
+                    format!("{} / {} work days", r.score, 360 * YEARS[i]),
                     if r.end > 0 {
                         format!("Completed day {}", r.end)
                     } else if r.open() {
@@ -459,7 +459,7 @@ impl City {
                     ));
                 }
                 for ((r, name), years) in l.monuments.iter().zip(WONDERS).zip(YEARS) {
-                    out.push(r.row(name, years * 365))
+                    out.push(r.row(name, years * 360))
                 }
                 out
             }
@@ -515,7 +515,7 @@ impl City {
                     && (r.score as u64) <= 8 * (d - r.start + 1)
             })
             && l.monuments.iter().enumerate().all(|(i, r)| {
-                r.valid(d, YEARS[i] * 365)
+                r.valid(d, YEARS[i] * 360)
                     && u64::from(r.score) <= 6 * (d - r.start)
                     && l.paid[i] <= u64::from(r.score) * RUSH_COST as u64
                     && l.paid[i].is_multiple_of(BASE_COST as u64)
@@ -590,10 +590,10 @@ pub fn legacy_trial() -> Result<City, String> {
     }
     c.project(130, None);
     let checkpoint = c.encode()?;
-    c.project(365 * 24, None);
+    c.project(360 * 24, None);
     let expected = c.encode()?;
     c.restore(&checkpoint)?;
-    c.project(365 * 24, None);
+    c.project(360 * 24, None);
     if !c.valid_legacy()
         || c.encode()? != expected
         || c.world.legacy.monuments.iter().any(|m| m.end == 0)
@@ -623,7 +623,7 @@ fn reject_spurious_completion() {
     assert!(c.legacy_action(self::Action::Pledge).is_err());
     c.world.legacy.monuments[2] = Record {
         start: 1,
-        score: YEARS[2] * 365,
+        score: YEARS[2] * 360,
         end: 1,
     };
     assert!(!c.valid_legacy());

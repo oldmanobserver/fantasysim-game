@@ -41,6 +41,7 @@ enum Button {
     Money(finance::Action),
     Textile(bool),
     BridgeAid,
+    FarmAid,
     March(frontier::Action),
     Alliance(alliances::Action),
     Festival,
@@ -516,6 +517,13 @@ impl Meadow {
                     .map(str::to_owned)
                     .unwrap_or_else(|e| e)
             }
+            Button::FarmAid => {
+                self.message = self
+                    .city
+                    .season_action()
+                    .map(str::to_owned)
+                    .unwrap_or_else(|e| e)
+            }
             Button::BridgeAid => {
                 self.message = self
                     .city
@@ -567,7 +575,7 @@ impl Meadow {
                     self.load_scores(&directory());
                 }
                 self.tray = if self.tray == i { 0 } else { i };
-                if !matches!(i, 6 | 9 | 10 | 12 | 13 | 14 | 16..=32) {
+                if !matches!(i, 6 | 9 | 10 | 12 | 13 | 14 | 16..=33) {
                     self.selected = None;
                 }
                 self.tool = Inspect;

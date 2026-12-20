@@ -104,7 +104,7 @@ impl Evidence {
         if let Some(d) = self.festival.filter(|&d| d <= day) {
             lines.push(format!(
                 "Lamp vigil   next D{}",
-                day + (365 - (day - d) % 365) % 365
+                day + (360 - (day - d) % 360) % 360
             ));
         }
         lines.push(if !self.library(day) || by(self.missing, day) {
@@ -186,6 +186,6 @@ mod tests {
         let now = e.lines(21);
         assert!(now.iter().any(|s| s.contains("owner unknown")));
         assert!(now.iter().any(|s| s.contains("Museum")));
-        assert!(now.iter().any(|s| s.contains("D385")));
+        assert!(now.iter().any(|s| s.contains("D380")));
     }
 }

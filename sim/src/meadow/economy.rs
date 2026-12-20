@@ -338,8 +338,16 @@ impl City {
                     farms.entry(district).or_default().push(id);
                     let n = e.stock.entry(id).or_default();
                     if advance && *n < 144 {
-                        let harvest =
-                            (1 + u32::from(self.world.ambitions.agriculture())).min(144 - *n);
+                        let rate = if floor(id) == 1 {
+                            100
+                        } else {
+                            self.crop_rate()
+                        };
+                        let phase = (self.world.ticks % 100 * 37 + u64::from(id) * 13) % 100;
+                        let yield_units = rate / 100 + u64::from(phase < rate % 100);
+                        let harvest = (yield_units as u32
+                            * (1 + u32::from(self.world.ambitions.agriculture())))
+                        .min(144 - *n);
                         *n += harvest;
                         e.produced += u64::from(harvest)
                     }

@@ -3,7 +3,7 @@
 //! The outlying mining polity can fail even when Alder Vale thrives.
 use serde::{Deserialize, Serialize};
 
-const YEAR: u64 = 365;
+const YEAR: u64 = 360;
 const TERM: u64 = YEAR * 20;
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -382,7 +382,7 @@ mod tests {
         assert_eq!(r.haven_population, r.eras[5].estimated_population);
         assert!(!r.generate(19));
         let founders = r.treaties[0].clone();
-        for day in 3..=365001 {
+        for day in 3..=360001 {
             r.day(day, 19, 5);
             if r.ruin == Some(day) {
                 assert_eq!(r.mine_population, 0);
@@ -399,7 +399,7 @@ mod tests {
         assert_eq!(r.treaties[0], founders);
         assert_ne!(r.office, founders.signers);
         assert!(r.reclaimed.is_some());
-        assert!(r.valid(365001));
+        assert!(r.valid(360001));
         assert!(!r.valid(3));
     }
 }

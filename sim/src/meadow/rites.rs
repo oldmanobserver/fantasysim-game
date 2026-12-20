@@ -3,7 +3,7 @@
 use super::*;
 
 const FEE: i64 = 60;
-const YEAR: u64 = 365;
+const YEAR: u64 = 360;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -228,7 +228,7 @@ fn annual_vigil_passes_to_children() -> Result<(), String> {
     }
     assert_eq!(c.world.rites.held, 1);
     assert_eq!(c.world.rites.last_lanterns, 0);
-    while c.day() < 368 {
+    while c.day() < 363 {
         c.step();
     }
     let mut replay = City::new(46, c.capacity);
@@ -236,7 +236,7 @@ fn annual_vigil_passes_to_children() -> Result<(), String> {
     let mut paused = c.clone();
     paused.rites_action()?;
     for city in [&mut c, &mut replay, &mut paused] {
-        while city.day() < 369 {
+        while city.day() < 364 {
             city.step();
         }
         assert!(city.valid_rites() && city.valid_finance() && !city.world.finance.unlimited);

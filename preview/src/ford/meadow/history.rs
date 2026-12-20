@@ -155,11 +155,11 @@ impl Meadow {
                         return;
                     }
                     self.paused = true;
-                    if !fits(&self.city, 365) {
+                    if !fits(&self.city, 360) {
                         self.message = "Archive full. Try a smaller settlement.".into();
                         return;
                     }
-                    self.history.remaining = 365;
+                    self.history.remaining = 360;
                     self.history.wedding = Some(id);
                 } else {
                     self.message = "First register a household by advancing a day.".into()
@@ -268,9 +268,9 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
     c.text(29., 121., 0, "Street time held", SOFT);
     for (i, (label, a)) in [
         ("One day", Jump(1)),
-        ("Ten years", Jump(3650)),
-        ("Century", Jump(36500)),
-        ("Millennium", Jump(365000)),
+        ("Ten years", Jump(3600)),
+        ("Century", Jump(36000)),
+        ("Millennium", Jump(360000)),
         ("To wedding", Wedding),
         ("Stop", Cancel),
     ]
@@ -459,7 +459,7 @@ fn fits(city: &City, days: u64) -> bool {
         .map(|p| p.home)
         .collect::<std::collections::BTreeSet<_>>()
         .len() as u64;
-    city.world.lineage.people.len() as u64 + homes * 2 * (days.div_ceil(30 * 365) + 1) <= 150_000
+    city.world.lineage.people.len() as u64 + homes * 2 * (days.div_ceil(30 * 360) + 1) <= 150_000
 }
 
 #[test]
@@ -482,7 +482,7 @@ fn history_stops_and_cancels() {
     g.history_tick();
     assert_eq!(g.city.day(), 9);
     assert_eq!(g.history.remaining, 0);
-    g.act(History(Jump(36500)));
+    g.act(History(Jump(36000)));
     g.history_tick();
     assert!(g.history.remaining > 0);
     g.act(History(Cancel));

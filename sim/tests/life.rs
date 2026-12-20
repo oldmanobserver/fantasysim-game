@@ -14,7 +14,8 @@ fn family_town() -> City {
 #[test]
 fn a_funded_birth_feeds_a_new_resident() {
     let mut c = family_town();
-    while c.day() < 32 {
+    // Household 814 has its first birth window on day 202 of the 360-day calendar.
+    while c.day() < 202 {
         c.step();
     }
     let home = tile(46, 8).unwrap();

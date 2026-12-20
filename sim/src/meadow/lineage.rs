@@ -4,7 +4,7 @@ use super::{Economy, Id, SIZE};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-const YEAR: u64 = 365;
+const YEAR: u64 = 360;
 const ARCHIVE: u64 = 1 << 63;
 const LIMIT: u32 = 100;
 
