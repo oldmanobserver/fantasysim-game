@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P28 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P29 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Visual acceptance
 
@@ -133,3 +133,7 @@ Compared vale_spires and vale_capital with pages 9 and 3, then lantern_cargo aga
 ## P28 Lantern light and living faces
 
 Compared vale_lanterns with the previous build and page 10. Amber spill reaches the opposite curb, people pick up nearby light and paving reflects the lamps at grazing angles. Window light stays local. Check diamond panes in vale_faces with the painted market on page 7. Residents blink on individual cycles and shift gaze and expression. Widened the stronghold view for more clearance above the flag.
+
+## P29 The garden cottage journey
+
+Pages 4 and 13 ask for a repeatable village journey. Compare vale_hill, vale_walk00 through vale_walk19 and vale_return. The first close framing cropped the roof and path. After two revisions the final approach includes the chimney cap and front gate. Verified a route from the crossing and the same entrance after restoring the city. The 20-frame gallery sequence moves the camera with the simulation held. Dusk changes lighting only.

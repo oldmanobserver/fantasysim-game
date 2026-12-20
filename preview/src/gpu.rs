@@ -1023,6 +1023,28 @@ impl Gpu {
             "vale_evening",
             "vale_dusk",
             "creator_quay",
+            "vale_hill",
+            "vale_walk00",
+            "vale_walk01",
+            "vale_walk02",
+            "vale_walk03",
+            "vale_walk04",
+            "vale_walk05",
+            "vale_walk06",
+            "vale_walk07",
+            "vale_walk08",
+            "vale_walk09",
+            "vale_walk10",
+            "vale_walk11",
+            "vale_walk12",
+            "vale_walk13",
+            "vale_walk14",
+            "vale_walk15",
+            "vale_walk16",
+            "vale_walk17",
+            "vale_walk18",
+            "vale_walk19",
+            "vale_return",
             "vale_gables",
             "vale_faces",
             "vale_pasture",
@@ -1045,6 +1067,8 @@ impl Gpu {
                 name,
                 self.pose(0),
                 match name {
+                    "vale_return" => 19.6,
+                    n if n.starts_with("vale_walk") || n == "vale_hill" => 12.,
                     "lantern_night" => 20.,
                     "vale_evening" | "vale_lanterns" | "vale_festival" | "vale_moonbridge" => 19.6,
                     "vale_dusk" => 19.2,
@@ -1060,36 +1084,39 @@ impl Gpu {
         }
         frames.rotate_right(first_names.len() + meadow_names.len());
         for (name, mut pose, hour, time) in frames {
-            let full = matches!(
-                name,
-                "vale_lane"
-                    | "vale_dusk"
-                    | "vale_market"
-                    | "vale_lanterns"
-                    | "creator_quay"
-                    | "vale_gables"
-                    | "vale_faces"
-                    | "vale_pasture"
-                    | "vale_ride"
-                    | "vale_banks"
-                    | "lantern_cargo"
-                    | "free_copperdeep"
-                    | "free_boughs"
-                    | "vale_capital"
-                    | "vale_spires"
-                    | "vale_mill"
-                    | "vale_moonbridge"
-                    | "vale_court"
-                    | "vale_festival"
-                    | "vale_overlook"
-                    | "vale_plan"
-                    | "lane"
-                    | "night"
-                    | "walkers"
-                    | "stride"
-                    | "mill"
-                    | "sails"
-            );
+            let full = name.starts_with("vale_walk")
+                || matches!(
+                    name,
+                    "vale_lane"
+                        | "vale_dusk"
+                        | "vale_market"
+                        | "vale_lanterns"
+                        | "creator_quay"
+                        | "vale_gables"
+                        | "vale_faces"
+                        | "vale_pasture"
+                        | "vale_ride"
+                        | "vale_banks"
+                        | "vale_hill"
+                        | "vale_return"
+                        | "lantern_cargo"
+                        | "free_copperdeep"
+                        | "free_boughs"
+                        | "vale_capital"
+                        | "vale_spires"
+                        | "vale_mill"
+                        | "vale_moonbridge"
+                        | "vale_court"
+                        | "vale_festival"
+                        | "vale_overlook"
+                        | "vale_plan"
+                        | "lane"
+                        | "night"
+                        | "walkers"
+                        | "stride"
+                        | "mill"
+                        | "sails"
+                );
             let (w, h, ref color, ref depth) = targets[if name == "vale_overlook" {
                 2
             } else {

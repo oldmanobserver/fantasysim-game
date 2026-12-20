@@ -504,7 +504,7 @@ fn flowers(m: &mut Mesh, q: V, out: V, along: V, key: u32) {
     for i in 0..4 {
         let seed = key.wrapping_add(i);
         let r = noise(seed);
-        let v = q + along * ((i as f32 - 1.5) * 0.109) + V::Y * (0.048 + r * 0.066) + d;
+        let v = q + along * ((i as f32 - 1.5) * 0.109) + V::Y * (0.034 + r * 0.049) + d;
         face(
             m,
             v,

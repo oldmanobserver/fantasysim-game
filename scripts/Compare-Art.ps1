@@ -64,6 +64,40 @@ try {
     if (Test-Path -LiteralPath (Join-Path $root "$Review/vale_gables.png")) {
         Add-Comparison 1 'Gables and gardens' 'vale_gables' 'Look at the dormers, swept eaves, flower boxes and orchard trees from the opposite side of the street.'
     }
+    if (Test-Path -LiteralPath (Join-Path $root "$Review/vale_hill.png")) {
+        Add-Comparison 2 'Windmill village from the hill' 'vale_hill' 'Follow the road from the bridge to the fields, the mill and the red cottage on the far side. The next sequence keeps the town and weather fixed.'
+        [void]$html.AppendLine('<section><h2>From the crossing to the garden door</h2><p>Page 13 &middot; Move the camera along the road through 20 engine frames. The simulation is paused. Use the slider to check the silhouette and sight lines.</p>
+<style>#walk img{margin:0;max-height:70vh;object-fit:contain}#walk button{background:#f2c875;color:#101a23;padding:.6em 1.3em;font:inherit;cursor:pointer}#walk input{width:55%;vertical-align:middle;accent-color:#f2c875}</style>
+<section id=walk><button type=button>Play</button> <input type=range aria-label="Approach frame" min=0 max=19 value=0> <output>1 / 20</output>')
+        foreach ($i in 0..19) {
+            $frame = 'vale_walk{0:d2}.png' -f $i
+            $src = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root "$Review/$frame")))
+            [void]$html.AppendLine("<img hidden alt='$frame' src='data:image/png;base64,$src'>")
+        }
+        [void]$html.AppendLine('</section></section><script>
+        {
+          const w=document.getElementById("walk"), frames=w.querySelectorAll("img"), slider=w.querySelector("input"), play=w.querySelector("button")
+          let timer
+          function show(i){
+            frames.forEach((img,j)=>img.hidden=i!==j)
+            w.querySelector("output").textContent=(i+1)+" / 20"
+            slider.value=i
+          }
+          function stop(){clearInterval(timer);timer=null;play.textContent="Play"}
+          slider.oninput=()=>{stop();show(+slider.value)}
+          play.onclick=()=>{
+            if(timer){stop();return}
+            if(+slider.value===19)show(0)
+            play.textContent="Pause"
+            timer=setInterval(()=>{show(+slider.value+1);if(+slider.value===19)stop()},200)
+          }
+          show(0)
+        }
+        </script><style>#walk img[hidden]{display:none}</style>')
+        Add-Comparison 9 'Looking along the crossing' 'vale_walk00' 'Follow the same stone street as in the hill view. This camera is on foot.'
+        Add-Comparison 2 'The garden cottage' 'vale_walk19' 'Find the path from the street to the door. Compare the front garden and entrance with the following view.'
+        Add-Comparison 8 'The same door after dusk' 'vale_return' 'Only the lighting changes for this pair. The clock and placement remain fixed to isolate changes in visibility.'
+    }
     Add-Comparison 2 'Farm country' 'vale_mill' 'Compare the sail cloth, timber supports and stonework. The edge of the farm now supports a grazing strip.'
     if (Test-Path -LiteralPath (Join-Path $root "$Review/vale_pasture.png")) {
         Add-Comparison 2 'Grazing beside the crops' 'vale_pasture' 'The same farm from the rear fence. Cattle and sheep graze on a strip within the developed plot.'

@@ -60,6 +60,7 @@ fn fruit(m: &mut Mesh, p: V) {
     let h = 0.88 + noise(seed) * 0.29;
     m.ring(p.to_array(), 0.078, 0.036, h, 7, WOOD);
     let seed = seed % 100000;
+    let blossom = noise(seed + 28) > 0.63;
     foliage::spray(m, p + V::Y * (h + 0.23), 0.34, 2., 1.14, seed);
     for i in 0..8 {
         let n = seed + i;
@@ -70,7 +71,13 @@ fn fruit(m: &mut Mesh, p: V) {
             m,
             q,
             0.225,
-            if i % 3 == 0 { 1. } else { 2. },
+            if blossom && i % 2 == 0 {
+                4.
+            } else if i % 3 == 0 {
+                1.
+            } else {
+                2.
+            },
             0.89 + 0.23 * noise(n),
             n,
         );
@@ -80,7 +87,11 @@ fn fruit(m: &mut Mesh, p: V) {
         }
         if i % 3 != 0 {
             let a = q + axis * 0.172 - V::Y * 0.091;
-            apple(m, a, n);
+            if blossom {
+                landscape::bloom(m, a + V::Y * 0.18, 0.084, n);
+            } else {
+                apple(m, a, n);
+            }
         }
     }
 }
@@ -555,6 +566,39 @@ pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32) {
     }
     if k == Homes {
         if d > 1. {
+            // A sheltered entry on deep garden plots. The central opening
+            // aligns with the existing fanlight and the path from the gate.
+            let key = hash(id as u32 + 172);
+            if !(key >> 9).is_multiple_of(3) {
+                let scale = if w > 1. {
+                    0.96
+                } else {
+                    0.68 + noise(id as u32) * 0.094
+                };
+                let porch = q + V::Z * (0.67 * scale + 0.206);
+                let ink = if key & 8 != 0 {
+                    WOOD
+                } else {
+                    [0.039, 0.174, 0.132]
+                };
+                for s in [-1., 1.] {
+                    let post = porch + V::X * s * 0.248;
+                    block(m, post, 0.055, 0.734, 0.061, ink);
+                    block(m, post, 0.092, 0.142, 0.094, ROCK);
+                    block(m, post + V::Y * 0.656, 0.087, 0.089, 0.086, WOOD);
+                    landscape::bloom(m, post + V::new(s * 0.056, 0.641, 0.032), 0.062, id as u32);
+                }
+                let beam = porch + V::Y * 0.729;
+                block(m, beam, 0.601, 0.049, 0.089, WOOD);
+                roof(
+                    m,
+                    beam - V::Z * 0.082 + V::Y * 0.048,
+                    0.643,
+                    0.369,
+                    0.189,
+                    if key & 8 == 0 { SLATE } else { BRICK },
+                );
+            }
             fruit(m, p + V::new(-0.43, 0., rear + 0.61));
             garden(m, p + V::new(0.41, 0., rear + 0.71), 0.68, 0.94, false);
             if d > 2. {
@@ -577,18 +621,7 @@ pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32) {
                 0.618 + noise(seed + 7) * 0.091,
             );
             cluster(m, q, V::new(0.089, h * 0.59, 0.099), seed, [15., 1., 1.]);
-            let petal = if i % 2 == 0 {
-                STRAW
-            } else {
-                [0.96, 0.045, 0.087]
-            };
-            cluster(
-                m,
-                q + V::Y * (h * 0.54),
-                V::new(0.056, 0.04, 0.059),
-                seed,
-                petal,
-            );
+            landscape::bloom(m, q + V::Y * (h * 0.46), 0.068, seed);
         }
     }
 }

@@ -3,9 +3,15 @@
 ## Current handoff | 20 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P28. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
-- **Evidence** target/reviews/20261220-120401-616.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P29. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
+- **Evidence** target/reviews/20261220-121329-057.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
 - **Next** Compare the latest live captures and art review with the GDD and the original Art Direction PDF. See Production.md for remaining gaps and live checks. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P29 The garden cottage journey
+
+Started on main at game 06f4e8d and items 8ebc750. Pages 4 and 13 ask for a repeatable village journey. Compare vale_hill, vale_walk00 through vale_walk19 and vale_return. The first close framing cropped the roof and path. After two revisions the final approach includes the chimney cap and front gate. Verified a route from the crossing and the same entrance after restoring the city. The 20-frame gallery sequence moves the camera with the simulation held. Dusk changes lighting only.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 191 tests, replay and 159 PNG captures passed. Verified target/reviews/20261220-121329-057.zip and its report. Human acceptance remains open.
 
 ## 20 December 2026 | P28 Lantern light and living faces
 

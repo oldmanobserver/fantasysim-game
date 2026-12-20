@@ -798,6 +798,44 @@ impl Meadow {
             self.camera = view::pasture_view(self).expect("working pasture");
             self.zoom = self.camera.radius;
         }
+        if name == "vale_hill" || name.starts_with("vale_walk") || name == "vale_return" {
+            self.access.immersive = true;
+            let id = view::garden_home(self);
+            let site = &self.city.world.plots[&id];
+            let cells = site.cells(id);
+            let x = (point(cells[0]).x + point(*cells.last().unwrap()).x) * 0.5;
+            let road = point(site.front);
+            if name == "vale_hill" {
+                self.camera = Camera {
+                    target: V::new(-33., 1.14, -0.3),
+                    yaw: -0.66,
+                    pitch: 0.478,
+                    radius: 28.5,
+                };
+            } else {
+                let t = if name == "vale_return" {
+                    1.
+                } else {
+                    name[9..].parse::<u32>().unwrap() as f32 / 19.
+                };
+                let progress = t * (2. - t);
+                let eye = V::new(
+                    -18. + (x + 21.83) * progress,
+                    1.62,
+                    road.z - 0.12 - 0.55 * progress,
+                );
+                let turn = t * t * (3. - 2. * t);
+                let target = V::new(x, 1.42 + 0.48 * turn, road.z + 2. * turn);
+                let delta = eye - target;
+                self.camera = Camera {
+                    target,
+                    yaw: delta.x.atan2(delta.z),
+                    pitch: (delta.y / delta.length()).asin(),
+                    radius: delta.length(),
+                };
+            }
+            self.zoom = self.camera.radius;
+        }
         if name == "vale_ride" {
             self.camera.yaw = -std::f32::consts::FRAC_PI_2;
             self.hover = tile(36, 48);
@@ -806,6 +844,27 @@ impl Meadow {
     }
 }
 
+#[test]
+fn village_approach_retains_the_front_door() {
+    let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
+    let mut g = Meadow::new(&t);
+    g.capture("vale_walk19");
+    let id = view::garden_home(&g);
+    let door = g.city.door(id).unwrap();
+    assert!(g
+        .city
+        .route_step(tile(36, 48).unwrap(), door, false)
+        .is_some());
+    assert!(!view::occluders(&g).contains(&id));
+    let aim = g.camera.target;
+    let state = g.city.encode().unwrap();
+    g.capture("vale_spires");
+    g.city.restore(&state).unwrap();
+    assert_eq!(view::garden_home(&g), id);
+    assert_eq!(g.city.door(id), Some(door));
+    g.capture("vale_return");
+    assert_eq!(g.camera.target, aim);
+}
 #[test]
 fn court_view_uses_built_properties() {
     let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();

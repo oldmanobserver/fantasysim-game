@@ -347,6 +347,34 @@ fn courts(g: &Meadow) -> std::collections::BTreeSet<Id> {
         .map(|lots| lots[1])
         .collect()
 }
+// Follow a real, occupied red-roof cottage on the western river road.
+// The plot's entrance defines both the end of the walk and its orientation.
+pub(super) fn garden_home(g: &Meadow) -> Id {
+    g.city
+        .world
+        .plots
+        .iter()
+        .filter_map(|(&id, plot)| {
+            let lot = &g.city.world.lots[&id];
+            let roof = hash(id as u32 + 172) % 7;
+            (lot.kind == Homes
+                && lot.built()
+                && matches!(roof, 0 | 1 | 3 | 5)
+                && id / SIDE == 49
+                && id % SIDE < 34
+                && plot.front + SIDE == id
+                && g.city
+                    .world
+                    .economy
+                    .residents
+                    .values()
+                    .any(|r| r.home == id))
+            .then_some(id)
+        })
+        .max()
+        .expect("occupied garden home")
+}
+
 pub(super) fn mill_view(g: &Meadow) -> Option<Camera> {
     grounds::mill_view(g)
 }
