@@ -300,7 +300,7 @@ pub fn occluders(g: &Meadow) -> Vec<Id> {
             }
             // Preserve the property being inspected in household and economy reports,
             // even when its rear cells lie between the camera and the entrance.
-            if (g.tray == 13 || (16..=35).contains(&g.tray))
+            if (g.tray == 13 || (16..=36).contains(&g.tray))
                 && g.selected.is_some_and(|h| h < SIZE && g.city.root(h) == id)
             {
                 return None;

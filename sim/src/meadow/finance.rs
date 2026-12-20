@@ -271,6 +271,7 @@ impl City {
             }
             Unlimited => {
                 f.unlimited = !f.unlimited;
+                self.world.objectives.assisted = true;
                 "Unlimited mode covers bills and public works."
             }
         };

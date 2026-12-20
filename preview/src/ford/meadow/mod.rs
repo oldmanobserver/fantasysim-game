@@ -306,7 +306,7 @@ impl Meadow {
         let a = &w.ambitions;
         rows.push((
             next,
-            a.prestige() + w.legacy.prestige(),
+            a.prestige() + w.legacy.prestige() + w.objectives.fame(),
             self.city.day(),
             w.economy.residents.len(),
             a.prosperity,
@@ -591,7 +591,7 @@ impl Meadow {
                     self.load_scores(&directory());
                 }
                 self.tray = if self.tray == i { 0 } else { i };
-                if !matches!(i, 6 | 9 | 10 | 12 | 13 | 14 | 16..=35) {
+                if !matches!(i, 6 | 9 | 10 | 12 | 13 | 14 | 16..=36) {
                     self.selected = None;
                 }
                 self.tool = Inspect;

@@ -659,6 +659,7 @@ impl City {
                 self.seasons_day();
                 self.crises_day();
                 self.politics_day();
+                self.objectives_day();
             }
             self.review_needs(day);
             self.population_day();

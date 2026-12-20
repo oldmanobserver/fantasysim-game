@@ -3,9 +3,15 @@
 ## Current handoff | 20 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P63. Open P > Peoples for culture, magic, festivals and neighbors. P > Diplomacy includes Alliances and Frontier. War starts off. Open P > Households for Population, Families, Housing, Careers, Wealth and Justice. Try P > Journals and Hearings, then F > Economy for Production, Regional trade, Enterprises, Departments, Economic cycles and Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
-- **Evidence** target/p63-test.log. See Production.md for controls and scope.
-- **Next** P64 Objectives. Test and commit each milestone on main in both repositories. No pushes.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P64. Open P > Peoples for culture, magic, festivals and neighbors. P > Diplomacy includes Alliances and Frontier. War starts off. Open P > Households for Population, Families, Housing, Careers, Wealth and Justice. Try P > Journals and Hearings, then F > Economy for Production, Regional trade, Enterprises, Departments, Economic cycles and Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
+- **Evidence** target/p64b-test.log. See Production.md for controls and scope.
+- **Next** P65 Continuity. Test and commit each milestone on main in both repositories. No pushes.
+
+## 20 December 2026 | P64 Living goals and achievements
+
+O > Living goals unlocks six parallel challenges as the town grows, diversifies, enters winter or faces crises, regional competition and tax unrest. Streaks reset after setbacks. Each achievement keeps its date and adds ten fame. Enabling unlimited funds disqualifies the treasury challenge only. Tested funded emergency recovery, replay and a full import-free winter through the first morning of spring.
+
+Strict Clippy and 245 locked workspace tests passed. See target/p64b-test.log. Full replay and capture follow at P66.
 
 ## 20 December 2026 | P63 Council factions and rebellion
 

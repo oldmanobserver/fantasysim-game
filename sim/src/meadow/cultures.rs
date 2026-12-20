@@ -6,7 +6,7 @@ use services::Kind::{Forge, Grove, Guild, Library};
 pub struct Cultures {
     population: [u32; 3],
     served: [u32; 3],
-    exchange: u32,
+    pub(super) exchange: u32,
     homes: BTreeMap<Id, ([u32; 3], u32, u32)>,
 }
 impl Cultures {

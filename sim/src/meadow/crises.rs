@@ -42,6 +42,14 @@ pub struct Crises {
     selected: usize,
     reviewed: u64,
 }
+impl Crises {
+    pub(super) fn ongoing(&self) -> bool {
+        self.hazards.iter().any(|h| h.active.is_some())
+    }
+    pub(super) fn recovered(&self) -> bool {
+        self.hazards.iter().any(|h| h.resolved > 0)
+    }
+}
 impl Hazard {
     fn remaining(&self, i: usize, day: u64) -> u64 {
         let period = if self.rate == 1 { 120 } else { 360 };

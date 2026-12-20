@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P63 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P64 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Gameplay priority
 
@@ -300,3 +300,7 @@ P > Peoples > Crises tracks river fever, flash floods and mana storms separately
 ## P63 Council factions and rebellion
 
 P > Peoples > Politics shows the household and guild ballot, current chair and tax resistance. Sustained heavy levies can unseat the chair and halt household tax receipts. Concessions divide 60 crowns among up to six poor households for fourteen days of calm. Lower taxes to address the cause. Tested elections, strike, aid, reform and replay with a normal treasury.
+
+## P64 Living goals and achievements
+
+O > Living goals unlocks six parallel challenges as the town grows, diversifies, enters winter or faces crises, regional competition and tax unrest. Streaks reset after setbacks. Each achievement keeps its date and adds ten fame. Enabling unlimited funds disqualifies the treasury challenge only. Tested funded emergency recovery, replay and a full import-free winter through the first morning of spring.

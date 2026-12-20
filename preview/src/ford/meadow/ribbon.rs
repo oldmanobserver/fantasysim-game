@@ -440,6 +440,21 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ],
         );
     }
+    if g.tray == 36 {
+        ledger(c, "Living goals", &city.objective_lines());
+        actions(
+            c,
+            "Living goals",
+            &[
+                ("City goals", Tray(8)),
+                ("Emergencies", Tray(34)),
+                ("Politics", Tray(35)),
+                ("Seasons", Tray(33)),
+                ("Peoples", Tray(27)),
+                ("Council", Tray(9)),
+            ],
+        );
+    }
     if g.tray == 27 {
         ledger(c, "Peoples", &city.culture_lines(g.selected));
         actions(
@@ -452,6 +467,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                 ("Seasons", Tray(33)),
                 ("Crises", Tray(34)),
                 ("Politics", Tray(35)),
+                ("Living goals", Tray(36)),
                 ("Public services", Tray(7)),
                 ("Council", Tray(9)),
             ],
@@ -491,6 +507,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ("Pledges", GoalsPage(6)),
             ("City records", GoalsPage(7)),
             ("Civilization", GoalsPage(8)),
+            ("Living goals", Tray(36)),
         ];
         let lines = match g.goals {
             8 => city.age_lines(),

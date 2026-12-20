@@ -337,7 +337,7 @@ impl City {
             self.day(),
             a.prosperity,
             a.happiness,
-            a.prestige() + self.world.legacy.prestige()
+            a.prestige() + self.world.legacy.prestige() + self.world.objectives.fame()
         )
     }
     pub fn ambition_lines(&self, page: u8) -> Vec<String> {

@@ -59,6 +59,7 @@ pub mod frontier;
 pub mod justice;
 pub mod mana;
 pub mod neighbors;
+pub mod objectives;
 pub mod politics;
 pub mod rites;
 pub mod seasons;
@@ -162,6 +163,7 @@ pub struct District {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct World {
+    pub objectives: objectives::Objectives,
     pub politics: politics::Politics,
     pub crises: crises::Crises,
     pub seasons: seasons::Seasons,
@@ -223,6 +225,7 @@ impl City {
     pub fn new(seed: u32, capacity: [u32; 5]) -> Self {
         Self {
             world: World {
+                objectives: Default::default(),
                 politics: Default::default(),
                 crises: Default::default(),
                 seasons: Default::default(),
@@ -727,6 +730,9 @@ impl City {
             self.world.lots.get_mut(&id).unwrap().progress += 1
         }
         self.advance_economy();
+        if self.world.ticks.is_multiple_of(MEAL_INTERVAL) && self.world.economy.relief.missed > 0 {
+            self.world.objectives.missed = true;
+        }
         self.utility_step();
         self.estate_step();
         self.trade_step();
@@ -794,6 +800,7 @@ impl City {
             || !candidate.valid_seasons()
             || !candidate.valid_crises()
             || !candidate.valid_politics()
+            || !candidate.valid_objectives()
             || !candidate.valid_society()
             || !candidate.valid_ambitions()
             || !candidate.valid_services()
