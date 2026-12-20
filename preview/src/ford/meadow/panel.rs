@@ -530,6 +530,8 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     }
     let hint = if !g.message.is_empty() {
         g.message.as_str()
+    } else if ribbon::standard(g) && g.tray == 8 {
+        "Optional goals update at midnight. Earn titles while the city continues growing."
     } else if ribbon::standard(g) && g.tray == 7 {
         "Choose one site. Local staff run it automatically once the access road is open."
     } else if ribbon::standard(g) && g.tray == 6 {
@@ -644,7 +646,7 @@ fn all_layer_tools_have_clickable_centers() {
     for layer in 0..4 {
         g.layer = layer;
         let mut actions = Vec::new();
-        for tray in 0..=7 {
+        for tray in 0..=8 {
             g.tray = tray;
             draw(&mut g);
             for &(_, b) in &g.buttons {

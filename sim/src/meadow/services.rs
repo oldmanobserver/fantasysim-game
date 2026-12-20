@@ -268,7 +268,7 @@ impl City {
                 }
             }
         }
-        let funding = self.finance_budget();
+        let funding = self.finance_budget() + 15 * u32::from(self.world.ambitions.medicine());
         let mut remaining = BTreeMap::new();
         for s in self.world.services.sites.values_mut() {
             s.workers.clear();

@@ -243,8 +243,10 @@ impl City {
                     farms.entry(district).or_default().push(id);
                     let n = e.stock.entry(id).or_default();
                     if advance && *n < 144 {
-                        *n += 1;
-                        e.produced += 1
+                        let harvest =
+                            (1 + u32::from(self.world.ambitions.agriculture())).min(144 - *n);
+                        *n += harvest;
+                        e.produced += u64::from(harvest)
                     }
                 }
                 _ => {}
@@ -260,11 +262,14 @@ impl City {
                     // harvester recovers three additional meals, subject to storage space.
                     let farm = local[(e.repairs % local.len() as u64) as usize];
                     let stock = e.stock.get_mut(&farm).unwrap();
-                    if *stock <= 141 {
+                    let yield_bonus = 3
+                        + u32::from(self.world.ambitions.metallurgy())
+                        + u32::from(self.world.ambitions.wonder());
+                    if *stock <= 144 - yield_bonus {
                         e.tools += 1;
                         e.repairs += 1;
-                        *stock += 3;
-                        e.produced += 3;
+                        *stock += yield_bonus;
+                        e.produced += u64::from(yield_bonus);
                     }
                 }
             }

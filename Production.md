@@ -13,3 +13,7 @@ Open Treasury with F or click the balance. Start with 20,000 crowns or select un
 ## P3 Specialized buildings and services
 
 Civic > More services opens thirteen individually sited facilities with construction costs and upkeep. Placement reserves only the footprint on open or unclaimed land. An adjacent road enables autonomous construction and hiring. Inspect a facility for served demand, local access and staffing. The services trial disconnects and restores a library and checks reserve food conservation separately. The automated report passed. Opening a screenshot during compression locked the PNG, so the ZIP was repacked from the completed review directory and checked separately.
+
+## P4 Goals and civilization progression
+
+Open Goals with O. Optional petitions offer advice and rewards. Direct study, fund discoveries and sponsor the Great Forge. Honors tracks happiness, prestige and dated achievements. Rankings compares district coverage and lets you record one local score for future cities. The replay completed a petition on day 5 and finished the wonder in historical projection. See vale_ambitions.png and ambitions-check.json.

@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 pub struct Export {
     evidence: Evidence,
     region: Realms,
+    honors: Vec<(u64, &'static str)>,
     award: Option<u64>,
     conquest: Option<u64>,
     terms: Vec<(u64, Option<u64>)>,
@@ -44,6 +45,14 @@ impl Export {
             .flatten()
             .filter(|d| (first..=last).contains(d)),
         );
+        let mut honors: Vec<_> = w.ambitions.honors().collect();
+        honors.sort_unstable();
+        dates.extend(
+            honors
+                .iter()
+                .map(|&(day, _)| day)
+                .filter(|d| (first..=last).contains(d)),
+        );
         let source = w.archive.parent.map_or_else(
             || "Original volume".to_string(),
             |(hash, day)| format!("Fork of {hash:08x} on day {day}"),
@@ -63,6 +72,7 @@ impl Export {
             evidence: e.clone(),
             region: r.clone(),
             terms: w.lineage.terms.clone(),
+            honors,
             award: w.creator.award,
             conquest: w.archive.conquest,
             dates: dates.into_iter().collect(),
@@ -126,6 +136,11 @@ impl Export {
             self.html.push_str(&format!(
                 "<p>Office register &middot; {}</p>",
                 Lineage::label(id)
+            ));
+        }
+        for &(at, title) in self.honors.iter().take_while(|(at, _)| *at <= day) {
+            self.html.push_str(&format!(
+                "<p>Day {at} &middot; Civic honor &middot; {title}</p>"
             ));
         }
         if let Some(d) = self.award.filter(|&at| at <= day) {

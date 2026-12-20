@@ -186,6 +186,50 @@ pub(super) fn top(c: &mut Canvas<Button>, g: &Meadow) {
 }
 pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
     let city = &g.city;
+    if g.tray < 5 && g.selected.is_none() && g.follow.is_none() {
+        if let Some(s) = city.world.ambitions.prompt() {
+            c.button([945., 58., 320., 32.], &s, GoalsPage(0), false);
+        }
+    }
+    if g.tray == 8 {
+        use ambitions::Action::*;
+        let mut lines = city.ambition_lines(g.goals);
+        if g.goals == 3 && !g.previous.is_empty() {
+            lines.push("Saved comparison".into());
+            lines.push(g.previous.clone())
+        }
+        ledger(
+            c,
+            [
+                "Petitions",
+                "Research and wonders",
+                "Honors and trends",
+                "Rankings",
+            ][g.goals as usize],
+            &lines,
+        );
+        let mut commands = vec![
+            ("Petitions", GoalsPage(0)),
+            ("Research", GoalsPage(1)),
+            ("Honors", GoalsPage(2)),
+            ("Rankings", GoalsPage(3)),
+        ];
+        match g.goals {
+            0 => commands.extend([
+                ("Next request", Goal(Next)),
+                ("Accept", Goal(Accept)),
+                ("Decline", Goal(Decline)),
+            ]),
+            1 => commands.extend([
+                ("Change priority", Goal(Study)),
+                ("Grant 100", Goal(Fund)),
+                ("Great Forge 600", Goal(Wonder)),
+            ]),
+            3 => commands.push(("Record score", Record)),
+            _ => {}
+        }
+        actions(c, "City goals", &commands)
+    }
     if g.tray == 7 {
         frame(c, [14., 63., 238., 548.]);
         c.text(26., 76., 2, "Public services", GOLD);
@@ -371,6 +415,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ("Erase", Tool(Erase), 5),
         ("City", Tray(5), 6),
         ("Treasury", Tray(6), 7),
+        ("Goals", Tray(8), 8),
     ];
     let width = tools.len() as f32 * 86.;
     let start = 640. - width / 2.;
@@ -483,6 +528,13 @@ impl Meadow {
             self.camera.target = point(pos(49, 54));
             self.camera.radius = 23.;
             self.camera.pitch = 0.73;
+        }
+        if name == "vale_ambitions" {
+            self.tray = 8;
+            self.goals = 1;
+            self.city.project(1, None);
+            self.city.ambition(ambitions::Action::Study).unwrap();
+            self.city.project(27, None);
         }
         if name == "vale_finance" {
             self.city.project(3, None);

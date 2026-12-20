@@ -26,6 +26,9 @@ use std::{fs, path::PathBuf};
 use Use::*;
 #[derive(Clone, Copy, PartialEq)]
 enum Button {
+    Goal(ambitions::Action),
+    GoalsPage(u8),
+    Record,
     Facility(services::Kind),
     Money(finance::Action),
     Tray(u8),
@@ -54,6 +57,8 @@ enum Button {
 }
 pub struct Meadow {
     tray: u8,
+    goals: u8,
+    previous: String,
     facility: Option<services::Kind>,
     pub camera: Camera,
     district: Option<Box<district::Lab>>,
@@ -122,6 +127,8 @@ impl Meadow {
             district: None,
             in_district: false,
             tray: 1,
+            goals: 0,
+            previous: String::new(),
             facility: None,
             city: City::from_terrain(t),
             lantern: Default::default(),
@@ -355,7 +362,48 @@ impl Meadow {
                     .unwrap_or_else(|e| e);
                 self.world = true;
             }
+            Button::Goal(a) => {
+                self.message = self
+                    .city
+                    .ambition(a)
+                    .map(str::to_owned)
+                    .unwrap_or_else(|e| e);
+            }
+            Button::GoalsPage(page) => {
+                self.goals = page;
+                self.tray = 8;
+                self.tool = Inspect;
+                self.build = None;
+                self.estate = None
+            }
+            Button::Record => {
+                self.message = if self.studio.draft.is_some() {
+                    "Return to the draft first.".into()
+                } else {
+                    let score = self.city.scorecard();
+                    match fs::create_dir_all(directory())
+                        .and_then(|_| fs::write(directory().join("comparison.txt"), &score))
+                    {
+                        Ok(()) => {
+                            self.previous = score;
+                            "Comparison saved for future cities.".into()
+                        }
+                        Err(_) => "Could not save your comparison.".into(),
+                    }
+                }
+            }
             Button::Tray(i) => {
+                if i == 8 {
+                    use std::io::Read;
+                    let mut line = String::new();
+                    if fs::File::open(directory().join("comparison.txt"))
+                        .and_then(|f| f.take(40).read_to_string(&mut line))
+                        .is_ok()
+                        && line.is_ascii()
+                    {
+                        self.previous = line
+                    }
+                }
                 self.tray = if self.tray == i { 0 } else { i };
                 if i != 6 {
                     self.selected = None;
@@ -651,6 +699,7 @@ impl Meadow {
                     }
                     let b = match k {
                         KeyF => Tray(6),
+                        KeyO => Tray(8),
                         KeyJ => Studio(studio::Command::Toggle),
                         F4 => Level((self.layer + 1) % 4),
                         F6 => Level(0),

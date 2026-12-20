@@ -4,8 +4,14 @@
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
 - **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use fresh FO-LAND9 saves in Meadow-v9.
-- **Evidence** target/reviews/20261220-092722-521.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Evidence** target/reviews/20261220-093220-162.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
 - **Next** Follow the five production stages below. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P4 Goals and civilization progression
+
+Started on main at game bb3c37f and items a93c976. Open Goals with O. Optional petitions offer advice and rewards. Direct study, fund discoveries and sponsor the Great Forge. Honors tracks happiness, prestige and dated achievements. Rankings compares district coverage and lets you record one local score for future cities. The replay completed a petition on day 5 and finished the wonder in historical projection. See vale_ambitions.png and ambitions-check.json.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 131 tests, replay and 112 PNG captures passed. Verified target/reviews/20261220-093220-162.zip and its report. Human acceptance remains open.
 
 ## 20 December 2026 | P3 Specialized buildings and services
 
