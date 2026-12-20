@@ -15,6 +15,13 @@ pub const CASTLES: &[(CastleKind, &str)] = &[
     (Citadel, "Citadel 7x7"),
 ];
 impl CastleKind {
+    pub fn price(self) -> i64 {
+        match self {
+            Keep => 900,
+            Refuge => 1300,
+            Citadel => 1800,
+        }
+    }
     pub fn size(self) -> u16 {
         match self {
             Keep => 3,
@@ -177,6 +184,9 @@ impl City {
         })
     }
     pub fn estate_preview(&self, id: Id, k: CastleKind) -> Result<Vec<Id>, String> {
+        if self.world.finance.available() < k.price() {
+            return Err("Insufficient funds. Open Treasury to review borrowing.".into());
+        }
         let cells = footprint(id, k).ok_or("Center the castle on the surface within the map")?;
         if cells.iter().any(|&i| {
             !self.can_zone(i, Homes)
@@ -198,6 +208,7 @@ impl City {
         let cells = self.estate_preview(id, k)?;
         let gate = self.estate_entrance(id, k);
         self.checkpoint();
+        self.finance_charge(k.price());
         for i in cells {
             self.world.lots.remove(&i);
         }

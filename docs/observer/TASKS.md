@@ -4,8 +4,14 @@
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
 - **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use fresh FO-LAND9 saves in Meadow-v9.
-- **Evidence** target/reviews/20261220-092046-150.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Evidence** target/reviews/20261220-092423-204.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
 - **Next** Follow the five production stages below. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P2 Treasury and city management
+
+Started on main at game 7209621 and items b66e51a. Open Treasury with F or click the balance. Start with 20,000 crowns or select unlimited funds. Road drags quote the changed cells. Public site costs, taxes, funding, borrowing, bonds, wages, private property accounts, hardship and relief run in Free Build. Click a home or firm with Treasury open to inspect its accounts after midnight. Daily postings include customs. Projections batch up to 30 days after day 120. See finance-check.json and vale_finance.png. Fresh LANDA sessions use Meadow-v10. Pricing and fiscal policy are initial tuning.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 122 tests, replay and 110 PNG captures passed. Verified target/reviews/20261220-092423-204.zip and its report. Human acceptance remains open.
 
 ## 20 December 2026 | P1 Graphics and interface
 

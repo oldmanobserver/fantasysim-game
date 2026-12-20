@@ -614,7 +614,7 @@ impl Entry {
 pub struct Accounts {
     merchant: i128,
     guild: i128,
-    treasury: i128,
+    pub(super) treasury: i128,
     shops: i128,
     weaver: i128,
     municipal_business: i128,

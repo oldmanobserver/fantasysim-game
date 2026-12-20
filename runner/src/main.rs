@@ -66,6 +66,10 @@ fn validate(
             &serde_json::json!({"session":observer_sim::meadow::creator::session_check(t.seed,t.service_capacity)?,"ferry":observer_sim::meadow::creator::creator_check()?,"exchange":observer_sim::meadow::exchange::exchange_check()?}),
         )?,
     )?;
+    std::fs::write(
+        out.join("finance-check.json"),
+        serde_json::to_vec_pretty(&observer_sim::meadow::finance::finance_check()?)?,
+    )?;
     visitor_trial(out, t)?;
     let founding = observer_sim::founding::verify(t.seed, &t.founding, &dir)?;
     std::fs::write(

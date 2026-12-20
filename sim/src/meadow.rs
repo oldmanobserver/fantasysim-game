@@ -42,6 +42,7 @@ pub mod creator;
 pub mod economy;
 pub mod evidence;
 pub mod exchange;
+pub mod finance;
 mod generations;
 pub mod lineage;
 pub mod realms;
@@ -135,6 +136,7 @@ pub struct District {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct World {
+    pub finance: finance::Finance,
     pub creator: creator::Creator,
     pub lineage: lineage::Lineage,
     pub evidence: evidence::Evidence,
@@ -172,6 +174,7 @@ impl City {
     pub fn new(seed: u32, capacity: [u32; 5]) -> Self {
         Self {
             world: World {
+                finance: Default::default(),
                 creator: Default::default(),
                 lineage: Default::default(),
                 evidence: Default::default(),
@@ -277,6 +280,31 @@ impl City {
     pub fn district(&self, id: Id) -> Option<Id> {
         self.door(id).map(|d| self.network[d as usize])
     }
+    pub fn effective_capacity(&self, i: usize) -> u32 {
+        if i >= 3 {
+            (self.capacity[i] * self.finance_budget() / 100).max(1)
+        } else {
+            self.capacity[i]
+        }
+    }
+    pub fn build_cost(&self, a: Id, b: Id, k: Use) -> i64 {
+        if !k.road() {
+            return finance::cost(k);
+        }
+        finance::cost(k)
+            * area(a, b, k)
+                .iter()
+                .filter(|&&id| {
+                    self.root(id) == id
+                        && self.can_zone(id, k)
+                        && self
+                            .world
+                            .lots
+                            .get(&id)
+                            .is_none_or(|l| l.kind != k && (l.kind.road() || l.progress == 0))
+                })
+                .count() as i64
+    }
     pub fn edit(&mut self, a: Id, b: Id, k: Use) -> usize {
         if a >= SIZE || b >= SIZE || floor(a) != floor(b) || k == Inspect {
             return 0;
@@ -326,7 +354,12 @@ impl City {
         if ids.is_empty() && estates.is_empty() {
             return 0;
         }
+        let bill = finance::cost(k) * if k.road() { ids.len() as i64 } else { 1 };
+        if self.world.finance.available() < bill {
+            return 0;
+        }
         self.checkpoint();
+        self.finance_charge(bill);
         for &root in &estates {
             self.remove_estate(root);
         }
@@ -492,6 +525,7 @@ impl City {
                 }
             }
         }
+        let funding = self.finance_budget();
         for d in self.districts.values_mut() {
             self.total.people += d.people;
             self.total.dwarves += d.dwarves;
@@ -502,7 +536,11 @@ impl City {
                 let target = if d.people < threshold {
                     0
                 } else {
-                    d.people.div_ceil(self.capacity[i])
+                    d.people.div_ceil(if i >= 3 {
+                        (self.capacity[i] * funding / 100).max(1)
+                    } else {
+                        self.capacity[i]
+                    })
                 };
                 d.needs[i] = target.saturating_sub(d.open[i] + d.pending[i]);
                 self.total.staffed[i] += d.staffed[i];
@@ -554,6 +592,9 @@ impl City {
             let Some(key) = self.district(id) else {
                 continue;
             };
+            if l.progress == 0 && !self.finance_allows(l.kind) {
+                continue;
+            }
             if l.progress == 0 {
                 if starts >= 4 {
                     continue;
@@ -607,7 +648,7 @@ impl City {
         if bytes.len() > 63_999_988 {
             return Err("Archive exceeds the 64 MB world limit".into());
         }
-        let mut out = b"FO-LAND9".to_vec();
+        let mut out = b"FO-LANDA".to_vec();
         out.extend(crc32fast::hash(&bytes).to_le_bytes());
         out.extend(bytes);
         Ok(out)
@@ -615,7 +656,7 @@ impl City {
     pub fn restore(&mut self, data: &[u8]) -> Result<(), String> {
         if data.len() < 12
             || data.len() > 64_000_000
-            || &data[..8] != b"FO-LAND9"
+            || &data[..8] != b"FO-LANDA"
             || data[8..12] != crc32fast::hash(&data[12..]).to_le_bytes()
         {
             return Err("Invalid meadow save".into());
@@ -638,6 +679,7 @@ impl City {
         candidate.world = w;
         candidate.connect();
         if !candidate.valid_creator()
+            || !candidate.valid_finance()
             || !candidate.valid_archive()
             || !candidate.valid_castle()
             || !candidate.valid_expedition()
@@ -748,4 +790,20 @@ mod tests {
         c.edit(38, 38, Erase);
         assert_eq!(c.destinations(Commerce)[30], SIZE);
     }
+}
+
+#[test]
+fn road_bill_is_atomic() {
+    let mut c = City::new(2, [30; 5]);
+    let quote = c.build_cost(10, 15, Road);
+    let before = c.world.clone();
+    assert_eq!(c.edit(10, 15, Road), 6);
+    assert_eq!(before.finance.cash - c.world.finance.cash, quote);
+    assert_eq!(c.build_cost(10, 15, Road), 0);
+    assert!(c.undo(false));
+    assert_eq!(c.world, before);
+    c.finance_charge(c.world.finance.cash - 1);
+    let empty = c.world.clone();
+    assert_eq!(c.edit(10, 15, Road), 0);
+    assert_eq!(c.world, empty);
 }

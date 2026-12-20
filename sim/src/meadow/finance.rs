@@ -1,0 +1,566 @@
+//! Crown accounts. Internal transfers conserve cash against the outside economy.
+//! One live day per posting. During a frozen street projection, batch invoices.
+use super::*;
+const CREDIT: i64 = 6000;
+const OPENING: i64 = 20000;
+const LIMIT: i64 = 1_000_000_000_000_000;
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Action {
+    TaxUp,
+    TaxDown,
+    FundingUp,
+    FundingDown,
+    Borrow,
+    Bond,
+    Repay,
+    Relief,
+    Trade,
+    Unlimited,
+}
+pub fn cost(k: Use) -> i64 {
+    match k {
+        Road => 2,
+        Stone => 5,
+        Clinic => 300,
+        School => 450,
+        _ => 0,
+    }
+}
+#[derive(Clone, Default, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Account {
+    pub cash: i64,
+    pub value: i64,
+    pub wages: i64,
+    pub levy: i64,
+    pub sales: i64,
+}
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Finance {
+    pub cash: i64,
+    pub net: i64,
+    pub debt: i64,
+    pub price: i64,
+    pub tax: u32,
+    pub funding: u32,
+    pub unlimited: bool,
+    pub households: BTreeMap<Id, Account>,
+    pub firms: BTreeMap<Id, Account>,
+    pub exports: bool,
+    pub bonds: i64,
+    pub arrears: i64,
+    pub revenue: i64,
+    pub spending: i64,
+    pub wages: i64,
+    pub interest: i64,
+    pub hardship: u32,
+    pub construction: i64,
+    pub customs: i64,
+    outside: i64,
+    through: u64,
+    street: u64,
+    bank: bool,
+}
+impl Default for Finance {
+    fn default() -> Self {
+        Self {
+            cash: OPENING,
+            net: 0,
+            debt: 0,
+            price: 3,
+            tax: 10,
+            funding: 100,
+            unlimited: false,
+            households: BTreeMap::new(),
+            firms: BTreeMap::new(),
+            exports: true,
+            bonds: 0,
+            arrears: 0,
+            revenue: 0,
+            spending: 0,
+            wages: 0,
+            interest: 0,
+            hardship: 0,
+            construction: 0,
+            customs: 0,
+            outside: 0,
+            through: 0,
+            street: 0,
+            bank: false,
+        }
+    }
+}
+impl Finance {
+    pub fn available(&self) -> i64 {
+        if self.unlimited {
+            LIMIT
+        } else {
+            self.cash
+        }
+    }
+    pub fn condition(&self) -> &'static str {
+        if self.unlimited {
+            "Unlimited"
+        } else if self.arrears >= 1500 {
+            "Insolvent"
+        } else if self.arrears > 0 {
+            "Missed payments"
+        } else if self.net < 0 {
+            "Deficit"
+        } else {
+            "Balanced"
+        }
+    }
+    fn clear(&mut self) {
+        let paid = self.cash.min(self.arrears);
+        self.arrears -= paid;
+        self.cash -= paid;
+        self.outside += paid;
+    }
+    fn reconciled(&self) -> bool {
+        self.households
+            .values()
+            .chain(self.firms.values())
+            .map(|a| i128::from(a.cash))
+            .sum::<i128>()
+            + i128::from(self.cash)
+            + i128::from(self.outside)
+            == i128::from(OPENING)
+    }
+}
+impl City {
+    pub fn finance_action(&mut self, action: Action) -> Result<&'static str, String> {
+        use Action::*;
+        let f = &self.world.finance;
+        match action {
+            Borrow | Bond if f.debt >= CREDIT => {
+                return Err("Credit limit reached. Repay 500 crowns.".into())
+            }
+            Repay if f.debt < 500 || f.cash < 500 => {
+                return Err("Repayment requires 500 crowns and outstanding debt.".into())
+            }
+            Relief if f.cash < 250 && !f.unlimited => {
+                return Err("Need 250 crowns for targeted aid.".into())
+            }
+            Relief if f.households.is_empty() => {
+                return Err("Advance one day to enroll households.".into())
+            }
+            _ => {}
+        }
+        self.checkpoint();
+        let f = &mut self.world.finance;
+        let msg = match action {
+            TaxUp | TaxDown => {
+                f.tax = if action == TaxUp {
+                    (f.tax + 5).min(30)
+                } else {
+                    f.tax.saturating_sub(5)
+                };
+                if f.tax >= 25 {
+                    "High levies delay new firms."
+                } else {
+                    "New rate applies at settlement."
+                }
+            }
+            FundingUp | FundingDown => {
+                f.funding = if action == FundingUp {
+                    (f.funding + 25).min(125)
+                } else {
+                    (f.funding - 25).max(50)
+                };
+                "Service capacity and payroll adjusted."
+            }
+            Borrow | Bond => {
+                let n = if action == Bond {
+                    (CREDIT - f.debt).min(2000)
+                } else {
+                    500
+                };
+                if action == Bond {
+                    f.bonds += n
+                }
+                f.debt += n;
+                f.cash += n;
+                f.outside -= n;
+                f.clear();
+                "Funds drawn. Outstanding bills settled first."
+            }
+            Repay => {
+                if f.debt == f.bonds {
+                    f.bonds -= 500
+                }
+                f.debt -= 500;
+                f.cash -= 500;
+                f.outside += 500;
+                "Repaid 500 crowns. Loans first."
+            }
+            Relief => {
+                let mut poor = f.households.values_mut().collect::<Vec<_>>();
+                poor.sort_by_key(|a| a.cash);
+                let n = poor.len().min(10);
+                for (i, a) in poor.into_iter().take(n).enumerate() {
+                    a.cash += (250 / n + usize::from(i < 250 % n)) as i64
+                }
+                if !f.unlimited {
+                    f.cash -= 250
+                } else {
+                    f.outside -= 250
+                }
+                "250 crowns shared among the poorest homes."
+            }
+            Trade => {
+                f.exports = !f.exports;
+                "Export permissions changed."
+            }
+            Unlimited => {
+                f.unlimited = !f.unlimited;
+                "Unlimited mode covers bills and public works."
+            }
+        };
+        self.census();
+        Ok(msg)
+    }
+    pub fn finance_budget(&self) -> u32 {
+        let f = &self.world.finance;
+        if !f.unlimited && f.arrears > 0 {
+            50
+        } else {
+            f.funding
+        }
+    }
+    pub fn finance_allows(&self, k: Use) -> bool {
+        let f = &self.world.finance;
+        if f.unlimited {
+            return true;
+        }
+        match k {
+            Industry | Commerce if f.tax >= 25 => self.world.ticks.is_multiple_of(12),
+            Clinic | School => f.arrears < 1500,
+            _ => true,
+        }
+    }
+    pub fn finance_charge(&mut self, cost: i64) -> bool {
+        let f = &mut self.world.finance;
+        if cost < 0 || cost > f.available() {
+            return false;
+        }
+        if !f.unlimited {
+            f.cash -= cost;
+            f.outside += cost;
+            f.construction += cost
+        }
+        true
+    }
+    pub fn finance_day(&mut self) {
+        let day = self.day();
+        let f = &self.world.finance;
+        if f.through >= day {
+            return;
+        }
+        let n = day - f.through;
+        if f.street == self.world.ticks && day > 120 && n < 30 {
+            return;
+        }
+        let days = n as i64;
+        let (institutions, bank) = (0_i64, false);
+        let budget = i64::from(self.finance_budget());
+        let guards = self.estate_workers();
+        let w = &mut self.world;
+        let f = &mut w.finance;
+        f.through = day;
+        f.street = w.ticks;
+        f.bank = bank;
+        let mut payroll = 0;
+        let mut roads = 0;
+        let mut keep = 12 * w.castle.estates.len() as i64;
+        let mut jobs = Vec::new();
+        let mut merchants = Vec::new();
+        let mut farms = Vec::new();
+        let mut stock = 0;
+        let mut homes = BTreeMap::new();
+        let mut firms = BTreeMap::new();
+        for (&id, l) in &w.lots {
+            if !l.built() {
+                continue;
+            }
+            if l.kind.road() {
+                roads += if l.kind == Stone { 2 } else { 1 };
+                continue;
+            }
+            let Some(plot) = w.plots.get(&id) else {
+                continue;
+            };
+            let plots = i64::from(plot.width) * i64::from(plot.depth);
+            let connected = self.network[plot.front as usize] != SIZE;
+            let value = plots * 85 + if connected { 125 } else { 0 } + budget;
+            if matches!(l.kind, School | Clinic) {
+                keep += 5;
+                continue;
+            }
+            let household = l.kind == Homes;
+            let old = if household {
+                f.households.remove(&id)
+            } else {
+                f.firms.remove(&id)
+            };
+            let cash = old.map_or_else(
+                || {
+                    // Arriving capital pays the private builder. Only retained cash enters the city.
+                    let retained = if household { 95 } else { 300 } - plots * 4;
+                    f.outside -= retained;
+                    retained
+                },
+                |a| a.cash,
+            );
+            let acct = Account {
+                cash,
+                value,
+                ..Default::default()
+            };
+            if household {
+                homes.insert(id, acct);
+            } else {
+                firms.insert(id, acct);
+            }
+            if connected && matches!(l.kind, Farms | Commerce) {
+                stock += i64::from(w.economy.stock.get(&id).copied().unwrap_or(0));
+                if l.kind == Farms {
+                    farms.push(id)
+                } else {
+                    merchants.push(id)
+                }
+            }
+        }
+        for gone in f.households.values().chain(f.firms.values()) {
+            f.outside += gone.cash
+        }
+        f.households = homes;
+        f.firms = firms;
+        for (&rid, r) in &w.economy.residents {
+            if let Some(j) = r.job {
+                jobs.push((j, r.home))
+            } else if guards.contains(&rid) {
+                jobs.push((SIZE, r.home))
+            }
+        }
+        let desired = if stock < f.households.len() as i64 {
+            7
+        } else if stock > 4 * f.households.len() as i64 {
+            2
+        } else {
+            4
+        };
+        f.price += (desired - f.price).signum();
+        let mut wages = 0;
+        for (j, h) in jobs {
+            let Some(home) = f.households.get_mut(&h) else {
+                continue;
+            };
+            let paid = if let Some(firm) = f.firms.get_mut(&j) {
+                let sale = if f.exports { 13 * days } else { 0 };
+                firm.cash += sale;
+                firm.sales += sale;
+                f.outside -= sale;
+                let wage = firm.cash.min(11 * days);
+                firm.cash -= wage;
+                firm.wages += wage;
+                wage
+            } else {
+                let wage = 12 * budget / 100 * days;
+                payroll += wage;
+                wage
+            };
+            home.cash += paid;
+            home.wages += paid;
+            wages += paid;
+        }
+        let mut taxes = 0;
+        f.hardship = 0;
+        for (i, home) in f.households.values_mut().enumerate() {
+            // Cottage work earns the household a basic income from outside the settlement.
+            let work = 7 * days;
+            f.outside -= work;
+            home.cash += work;
+            let bill = f.price * days;
+            let spent = home.cash.min(bill);
+            home.cash -= spent;
+            home.sales = spent;
+            if spent < bill {
+                f.hardship += 1
+            }
+            let mut rest = spent;
+            for (sellers, amount) in [(&farms, spent / 2), (&merchants, spent - spent / 2)] {
+                if !sellers.is_empty() {
+                    let firm = f.firms.get_mut(&sellers[i % sellers.len()]).unwrap();
+                    firm.cash += amount;
+                    firm.sales += amount;
+                    rest -= amount
+                }
+            }
+            f.outside += rest;
+            let levy = (home.wages + work + home.value * days / 50) * i64::from(f.tax) / 100;
+            home.levy = home.cash.min(levy);
+            home.cash -= home.levy;
+            taxes += home.levy;
+            if home.levy < levy && spent == bill {
+                f.hardship += 1
+            }
+        }
+        for firm in f.firms.values_mut() {
+            let levy = (firm.sales - firm.wages).max(0) * i64::from(f.tax) / 100;
+            firm.levy = levy.min(firm.cash);
+            firm.cash -= firm.levy;
+            taxes += firm.levy;
+        }
+        let customs = w.trade.accounts().treasury as i64;
+        let duty = customs - f.customs;
+        f.customs = customs;
+        f.interest = (f.debt - f.bonds) / 500 * if bank { 1 } else { 2 } + f.bonds / 500;
+        let bills = ((keep + (roads + 7) / 8) * budget / 100 + institutions + f.interest) * days;
+        f.wages = wages / days;
+        f.spending = (bills + payroll) / days;
+        f.revenue = (taxes + duty) / days;
+        f.net = f.revenue - f.spending;
+        f.cash += taxes + duty;
+        f.outside -= duty + payroll;
+        f.arrears += bills + payroll;
+        if f.unlimited && f.cash < f.arrears {
+            f.outside -= f.arrears - f.cash;
+            f.cash = f.arrears
+        }
+        f.clear();
+        debug_assert!(f.reconciled());
+    }
+
+    pub fn finance_lines(&self, selected: Option<Id>) -> Vec<String> {
+        let f = &self.world.finance;
+        let outlook = if f.net < 0 {
+            format!("{} days of reserves", f.cash / (-f.net))
+        } else {
+            "Reserves stable".into()
+        };
+        let mut lines = vec![
+            format!("{}   /   {} crowns", f.condition(), f.cash),
+            format!("Day {}  Net {:+} per day", f.through, f.net),
+            format!("Income {}   Bills {}", f.revenue, f.spending),
+            format!("Levy {}%   Services {}%", f.tax, self.finance_budget()),
+            format!("Works {}   Duties {}", f.construction, f.customs),
+            format!("Loans {}   Bonds {}", f.debt - f.bonds, f.bonds),
+            format!("Credit {}   Interest {}", CREDIT - f.debt, f.interest),
+            format!("Unpaid {}   {}", f.arrears, outlook),
+            format!("Wages {}   Basket {}", f.wages, f.price),
+            format!(
+                "Exports {}   Bank {}",
+                if f.exports { "open" } else { "held" },
+                if f.bank { "local" } else { "outside" }
+            ),
+            format!("Homes {}   At risk {}", f.households.len(), f.hardship),
+            format!("Firms {}   Booked D{}", f.firms.len(), f.through),
+        ];
+        if let Some(id) = selected.filter(|&i| i < SIZE).map(|i| self.root(i)) {
+            let home = f.households.get(&id);
+            if let Some(a) = home.or_else(|| f.firms.get(&id)) {
+                lines.extend([
+                    format!(
+                        "{} {}  Value {}",
+                        if home.is_some() { "Home" } else { "Firm" },
+                        id,
+                        a.value
+                    ),
+                    format!("Cash {}   Tax {}", a.cash, a.levy),
+                    format!(
+                        "Wages {}   {} {}",
+                        a.wages,
+                        if home.is_some() { "Spent" } else { "Sales" },
+                        a.sales
+                    ),
+                ]);
+            }
+        }
+        if lines.len() == 12 {
+            lines.push("Inspect a home or firm after day 1.".into())
+        }
+        lines
+    }
+    pub fn valid_finance(&self) -> bool {
+        let f = &self.world.finance;
+        f.through <= self.day()
+            && self.day() - f.through < 30
+            && f.street <= self.world.ticks
+            && matches!(f.funding, 50 | 75 | 100 | 125)
+            && f.tax <= 30
+            && f.tax.is_multiple_of(5)
+            && (2..=7).contains(&f.price)
+            && (0..=CREDIT).contains(&f.debt)
+            && (0..=f.debt).contains(&f.bonds)
+            && f.bonds % 500 == 0
+            && f.debt % 500 == 0
+            && [
+                f.cash,
+                f.arrears,
+                f.construction,
+                f.interest,
+                f.revenue,
+                f.spending,
+                f.wages,
+                f.customs,
+            ]
+            .iter()
+            .all(|n| (0..=LIMIT).contains(n))
+            && f.net == f.revenue - f.spending
+            && f.customs as i128 <= self.world.trade.accounts().treasury
+            && f.households.iter().chain(f.firms.iter()).all(|(&i, a)| {
+                i < SIZE
+                    && [a.cash, a.levy, a.sales, a.wages, a.value]
+                        .iter()
+                        .all(|n| (0..=LIMIT).contains(n))
+            })
+            && f.reconciled()
+    }
+}
+pub fn finance_check() -> Result<serde_json::Value, String> {
+    let mut c = layered_town(46, [36, 12, 16, 30, 24])?;
+    c.project(1, None);
+    let f = &c.world.finance;
+    if f.households.is_empty() || f.firms.is_empty() || !f.reconciled() {
+        return Err("Missing finance accounts".into());
+    }
+    c.finance_action(Action::Borrow)?;
+    c.finance_action(Action::Bond)?;
+    c.finance_action(Action::Repay)?;
+    c.finance_action(Action::Relief)?;
+    c.finance_action(Action::TaxDown)?;
+    c.finance_action(Action::FundingDown)?;
+    c.finance_action(Action::Trade)?;
+    c.project(3, None);
+    let save = c.encode()?;
+    let mut replay = c.clone();
+    replay.restore(&save)?;
+    for city in [&mut c, &mut replay] {
+        city.project(35, None);
+    }
+    if replay.world != c.world || !c.valid_finance() {
+        return Err("Financial replay diverged".into());
+    }
+    let f = &c.world.finance;
+    Ok(
+        serde_json::json!({"balanced":true,"tax":f.tax,"debt":f.debt,"households":f.households.len(),"firms":f.firms.len(),"rate":f.interest,"wages":f.wages}),
+    )
+}
+#[test]
+fn reconciliation_and_replay() {
+    finance_check().unwrap();
+}
+#[test]
+fn recover_with_credit() {
+    let mut c = City::new(46, [12; 5]);
+    c.edit(100, 108, Road);
+    assert!(c.finance_charge(c.world.finance.cash));
+    assert!(!c.finance_charge(1));
+    c.project(3, None);
+    assert!(c.world.finance.arrears > 0);
+    c.finance_action(Action::Borrow).unwrap();
+    assert_eq!(c.world.finance.arrears, 0);
+    assert!(c.valid_finance());
+}

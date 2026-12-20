@@ -7,7 +7,7 @@ use std::{
     path::Path,
     sync::atomic::{AtomicU64, Ordering},
 };
-const MAGIC: &[u8; 8] = b"FO-PLAY9";
+const MAGIC: &[u8; 8] = b"FO-PLAYA";
 const WORLD_LIMIT: usize = 64_000_000;
 const HEADER: usize = 16;
 const MANIFEST_LIMIT: usize = 8188;
@@ -106,7 +106,7 @@ impl City {
         Manifest {
             author: "Local Alder Vale creator".into(),
             permission: "independent local play".into(),
-            required: "terrain.preview.valley@1 / Observer Engine LAND9".into(),
+            required: "terrain.preview.valley@1 / Observer Engine LANDA".into(),
             decoration: "bundled meadow kit@1".into(),
             seed: self.world.seed,
             capacity: self.capacity,
@@ -129,7 +129,7 @@ impl City {
             || bytes.len() > HEADER + MANIFEST_LIMIT + WORLD_LIMIT
             || &bytes[..8] != MAGIC
         {
-            return Err("Expected a current FO-PLAY9 package".into());
+            return Err("Expected a current FO-PLAYA package".into());
         }
         let len = u32::from_le_bytes(bytes[8..12].try_into().unwrap()) as usize;
         if len > MANIFEST_LIMIT
@@ -150,7 +150,7 @@ impl City {
             || info.capacity != local.capacity
             || info.civic != local.civic
         {
-            return Err("Requires matching Valley terrain v1 and rules LAND9".into());
+            return Err("Requires matching Valley terrain v1 and rules LANDA".into());
         }
         let mut branch = self.isolated_city();
         branch.fork(world)?;

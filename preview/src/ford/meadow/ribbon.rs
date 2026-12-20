@@ -1,5 +1,5 @@
 //! Compact planning controls. Keep the map clear between the header and tool belt.
-use super::super::ui::{Canvas, BG, GOLD, PANEL, SOFT, WHITE};
+use super::super::ui::{Canvas, BG, GOLD, PANEL, WHITE};
 use super::*;
 use Button::*;
 pub(super) fn standard(g: &Meadow) -> bool {
@@ -151,19 +151,19 @@ pub(super) fn top(c: &mut Canvas<Button>, g: &Meadow) {
         GOLD,
     );
     c.text(
-        355.,
+        333.,
         15.,
         0,
-        &format!("{} people    {} homes", d.people, d.households),
+        &format!("{} ppl   {} homes", d.people, d.households),
         WHITE,
     );
-    c.text(
-        575.,
-        15.,
-        0,
-        &format!("{} stone", w.world.strata.stone),
-        SOFT,
-    );
+    let f = &w.world.finance;
+    let coins = if f.unlimited {
+        "Unlimited".to_string()
+    } else {
+        format!("{} cr  {:+}", f.cash, f.net)
+    };
+    c.button([526., 9., 152., 29.], &coins, Tray(6), f.arrears > 0);
     for (i, (text, b)) in [
         (if g.paused { "Resume" } else { "Pause" }, Play),
         (&format!("{}x", g.speed), Speed),
@@ -186,12 +186,47 @@ pub(super) fn top(c: &mut Canvas<Button>, g: &Meadow) {
 }
 pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
     let city = &g.city;
+    if g.tray == 6 {
+        use finance::Action::*;
+        let f = &city.world.finance;
+        ledger(c, "Royal treasury", &city.finance_lines(g.selected));
+        actions(
+            c,
+            "Budget policy",
+            &[
+                ("Tax  -5%", Money(TaxDown)),
+                ("Tax  +5%", Money(TaxUp)),
+                ("Funding  -25%", Money(FundingDown)),
+                ("Funding  +25%", Money(FundingUp)),
+                ("Borrow 500", Money(Borrow)),
+                ("Issue bonds", Money(Bond)),
+                ("Repay 500", Money(Repay)),
+                ("Relief 250", Money(Relief)),
+                (
+                    if f.exports {
+                        "Stop exports"
+                    } else {
+                        "Sell surplus"
+                    },
+                    Money(Trade),
+                ),
+                (
+                    if f.unlimited {
+                        "Restore budget"
+                    } else {
+                        "Unlimited funds"
+                    },
+                    Money(Unlimited),
+                ),
+            ],
+        );
+    }
     let mut choices = vec![];
     let title = match g.tray {
         1 => {
             choices.extend([
-                ("1   Dirt road", Tool(Road)),
-                ("2   Cobblestone", Tool(Stone)),
+                ("1   Dirt    2 / tile", Tool(Road)),
+                ("2   Stone  5 / tile", Tool(Stone)),
             ]);
             "Roads"
         }
@@ -205,12 +240,15 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             "Zoning"
         }
         3 => {
-            choices.extend([("7   Clinic", Tool(Clinic)), ("8   School", Tool(School))]);
+            choices.extend([
+                ("7  Clinic    300", Tool(Clinic)),
+                ("8  School   450", Tool(School)),
+            ]);
             if g.layer == 0 {
                 choices.extend([
-                    ("9   Keep", Estate(CastleKind::Keep)),
-                    ("0   Refuge", Estate(CastleKind::Refuge)),
-                    ("K   Citadel", Estate(CastleKind::Citadel)),
+                    ("9  Keep     900", Estate(CastleKind::Keep)),
+                    ("0  Refuge  1300", Estate(CastleKind::Refuge)),
+                    ("K  Citadel  1800", Estate(CastleKind::Citadel)),
                 ])
             }
             "Civic sites"
@@ -295,6 +333,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ("Inspect", Tool(Inspect), 4),
         ("Erase", Tool(Erase), 5),
         ("City", Tray(5), 6),
+        ("Treasury", Tray(6), 7),
     ];
     let width = tools.len() as f32 * 86.;
     let start = 640. - width / 2.;
@@ -315,6 +354,24 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
     c.button([1056., 652., 63., 48.], "Q  <", Turn(-1), false);
     c.button([1122., 652., 70., 48.], "Reset", Reset, false);
     c.button([1195., 652., 65., 48.], ">  E", Turn(1), false);
+}
+fn ledger(c: &mut Canvas<Button>, title: &str, lines: &[String]) {
+    frame(c, [906., 64., 360., 526.]);
+    c.text(922., 81., 2, title, GOLD);
+    for (i, line) in lines.iter().take(18).enumerate() {
+        let y = 117. + i as f32 * 25.;
+        if i.is_multiple_of(2) {
+            c.rect([915., y - 3., 341., 23.], PANEL)
+        }
+        c.text(922., y, 0, line, if i == 0 { GOLD } else { WHITE });
+    }
+}
+fn actions(c: &mut Canvas<Button>, title: &str, list: &[(&str, Button)]) {
+    frame(c, [14., 64., 201., 55. + list.len() as f32 * 39.]);
+    c.text(27., 79., 2, title, GOLD);
+    for (i, (s, b)) in list.iter().enumerate() {
+        c.button([23., 107. + 39. * i as f32, 183., 34.], s, *b, false)
+    }
 }
 impl Meadow {
     pub(super) fn capture_vale(&mut self, name: &str) {
@@ -363,6 +420,11 @@ impl Meadow {
         let ticks = if name == "vale_dusk" { 350 } else { 120 };
         for _ in 0..ticks {
             self.city.step();
+        }
+        if name == "vale_finance" {
+            self.city.project(3, None);
+            self.tray = 6;
+            self.selected = self.city.world.finance.households.keys().next().copied();
         }
         if name == "vale_lane" {
             self.camera.radius = 7.;

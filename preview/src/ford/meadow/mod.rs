@@ -26,6 +26,7 @@ use std::{fs, path::PathBuf};
 use Use::*;
 #[derive(Clone, Copy, PartialEq)]
 enum Button {
+    Money(finance::Action),
     Tray(u8),
     Access(access::Action),
     Studio(studio::Command),
@@ -103,7 +104,7 @@ fn directory() -> PathBuf {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("target"))
         .join("FantasyObserver")
-        .join("Meadow-v9")
+        .join("Meadow-v10")
 }
 fn point(id: Id) -> V {
     V::new(
@@ -309,10 +310,27 @@ impl Meadow {
             self.studio.page = 0;
             self.studio.tool = None;
         }
+        if matches!(b, Button::Tray(_)) {
+            self.history = Default::default();
+            self.studio.page = 0;
+            self.breach = Default::default();
+            self.lantern = Default::default();
+            self.follow = None;
+        }
         match b {
+            Button::Money(a) => {
+                self.message = self
+                    .city
+                    .finance_action(a)
+                    .map(str::to_owned)
+                    .unwrap_or_else(|e| e);
+                self.world = true;
+            }
             Button::Tray(i) => {
                 self.tray = if self.tray == i { 0 } else { i };
-                self.selected = None;
+                if i != 6 {
+                    self.selected = None;
+                }
                 self.tool = Inspect;
                 self.build = None;
                 self.estate = None;
@@ -505,6 +523,8 @@ impl Meadow {
                     self.message =
                         "Site reserved. Add a road at the gold gate to start construction.".into();
                 }
+            } else if self.city.world.finance.available() < self.city.build_cost(a, b, self.tool) {
+                self.message = "Insufficient crowns. Open Treasury for funding options.".into()
             } else if self.layer != 0 && !self.city.ready(a) {
                 self.message = if self.layer == 1 {
                     "Dig a floor before painting. Stairs are optional."
@@ -587,6 +607,7 @@ impl Meadow {
                         return;
                     }
                     let b = match k {
+                        KeyF => Tray(6),
                         KeyJ => Studio(studio::Command::Toggle),
                         F4 => Level((self.layer + 1) % 4),
                         F6 => Level(0),

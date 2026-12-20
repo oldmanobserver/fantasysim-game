@@ -144,7 +144,10 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     let d = &city.total;
     ribbon::top(&mut c, g);
     layer_controls(&mut c, g);
-    if ribbon::standard(g) && (g.selected.is_some() || g.tray == 5 || g.follow.is_some()) {
+    if ribbon::standard(g)
+        && g.tray < 6
+        && (g.selected.is_some() || g.tray == 5 || g.follow.is_some())
+    {
         let x = 936.;
         let e = &city.world.economy;
         let selected = g
@@ -200,7 +203,10 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                     WHITE,
                 );
                 for (offset, value) in [
-                    (110., (district.staffed[i] * city.capacity[i]).to_string()),
+                    (
+                        110.,
+                        (district.staffed[i] * city.effective_capacity(i)).to_string(),
+                    ),
                     (
                         174.,
                         format!("{}/{}", district.staffed[i], district.open[i]),
@@ -374,9 +380,13 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                 } else if city.staffed(id) {
                     let i = l.kind.service().unwrap();
                     let gap = local.map_or(0, |d| {
-                        d.people.saturating_sub(d.staffed[i] * city.capacity[i])
+                        d.people
+                            .saturating_sub(d.staffed[i] * city.effective_capacity(i))
                     });
-                    format!("{} places  /  {gap} unserved locally", city.capacity[i])
+                    format!(
+                        "{} places  /  {gap} unserved locally",
+                        city.effective_capacity(i)
+                    )
                 } else {
                     "No worker / Connect more homes".into()
                 };
@@ -510,6 +520,8 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     }
     let hint = if !g.message.is_empty() {
         g.message.as_str()
+    } else if ribbon::standard(g) && g.tray == 6 {
+        "Accounts settle at midnight. Click a home or business for its ledger."
     } else if g.studio.page == 2 {
         "Publish and open local copies or export an illustrated history."
     } else if g.studio.page != 0 {
@@ -581,10 +593,17 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     let strip = if ribbon::standard(g) { 615. } else { 653. };
     let plan;
     let hint = if let Some((a, b)) = g.stroke.zip(g.hover).filter(|_| g.tool.road()) {
+        let bill = city.build_cost(a, b, g.tool);
         plan = format!(
-            "{}   /   {} cells    Release to build    Right click to cancel",
+            "{}  /  {} cells  /  {} crowns    {}",
             g.tool.label(),
-            area(a, b, g.tool).len()
+            area(a, b, g.tool).len(),
+            bill,
+            if city.world.finance.available() < bill {
+                "Insufficient funds"
+            } else {
+                "Release to build   Right click cancels"
+            }
         );
         &plan
     } else {
@@ -613,7 +632,7 @@ fn all_layer_tools_have_clickable_centers() {
     for layer in 0..4 {
         g.layer = layer;
         let mut actions = Vec::new();
-        for tray in 0..=5 {
+        for tray in 0..=6 {
             g.tray = tray;
             draw(&mut g);
             for &(_, b) in &g.buttons {
