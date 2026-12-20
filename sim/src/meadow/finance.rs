@@ -1,6 +1,8 @@
 //! Crown accounts. Internal transfers conserve cash against the outside economy.
 //! One live day per posting. During a frozen street projection, batch invoices.
 use super::*;
+#[path = "competition.rs"]
+mod competition;
 const CREDIT: i64 = 6000;
 const OPENING: i64 = 20000;
 const LIMIT: i64 = 1_000_000_000_000_000;
@@ -16,6 +18,7 @@ pub enum Action {
     Relief,
     Trade,
     Unlimited,
+    FairPrice,
 }
 pub fn cost(k: Use) -> i64 {
     match k {
@@ -34,6 +37,13 @@ pub struct Account {
     pub wages: i64,
     pub levy: i64,
     pub sales: i64,
+    // Seller's quote in hundredths of a crown, and orders in the last statement.
+    quote: i64,
+    orders: u32,
+    receipts: i64,
+    // Household's last suppliers and fractional balance carried to tomorrow.
+    suppliers: [Option<Id>; 2],
+    fraction: i64,
 }
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -48,6 +58,8 @@ pub struct Finance {
     pub households: BTreeMap<Id, Account>,
     pub firms: BTreeMap<Id, Account>,
     pub exports: bool,
+    fixed: bool,
+    last_fixed: bool,
     pub bonds: i64,
     pub arrears: i64,
     pub revenue: i64,
@@ -75,6 +87,8 @@ impl Default for Finance {
             households: BTreeMap::new(),
             firms: BTreeMap::new(),
             exports: true,
+            fixed: false,
+            last_fixed: false,
             bonds: 0,
             arrears: 0,
             revenue: 0,
@@ -212,6 +226,14 @@ impl City {
                 }
                 "250 crowns shared among the poorest homes."
             }
+            FairPrice => {
+                f.fixed = !f.fixed;
+                if f.fixed {
+                    "Next settlement pays two crowns per local supplier."
+                } else {
+                    "Local sellers will compete on price again."
+                }
+            }
             Trade => {
                 f.exports = !f.exports;
                 "Export permissions changed."
@@ -286,8 +308,14 @@ impl City {
         let mut roads = 0;
         let mut keep = 12 * w.castle.estates.len() as i64;
         let mut jobs = Vec::new();
-        let mut merchants = Vec::new();
-        let mut farms = Vec::new();
+        let mut auction = competition::Auction::default();
+        f.last_fixed = f.fixed;
+        let staffed = w
+            .economy
+            .residents
+            .values()
+            .filter_map(|r| r.job)
+            .collect::<std::collections::BTreeSet<_>>();
         let mut stock = 0;
         let mut homes = BTreeMap::new();
         let mut firms = BTreeMap::new();
@@ -315,6 +343,8 @@ impl City {
             } else {
                 f.firms.remove(&id)
             };
+            let prior = old.as_ref().map_or(0, |a| a.quote);
+            let fraction = old.as_ref().map_or(0, |a| a.fraction);
             let cash = old.map_or_else(
                 || {
                     // Arriving capital pays the private builder. Only retained cash enters the city.
@@ -327,6 +357,7 @@ impl City {
             let acct = Account {
                 cash,
                 value,
+                fraction,
                 ..Default::default()
             };
             if household {
@@ -336,10 +367,8 @@ impl City {
             }
             if connected && w.society.open(id) && matches!(l.kind, Farms | Commerce) {
                 stock += i64::from(w.economy.stock.get(&id).copied().unwrap_or(0));
-                if l.kind == Farms {
-                    farms.push(id)
-                } else {
-                    merchants.push(id)
+                if staffed.contains(&id) {
+                    auction.register(self.network[plot.front as usize], l.kind, id, prior);
                 }
             }
         }
@@ -363,6 +392,7 @@ impl City {
             4
         };
         f.price += (desired - f.price).signum();
+        auction.publish(f, &w.economy.stock);
         let mut wages = 0;
         for (j, h) in jobs {
             let Some(home) = f.households.get_mut(&h) else {
@@ -392,12 +422,18 @@ impl City {
         }
         let mut taxes = 0;
         f.hardship = 0;
-        for (i, home) in f.households.values_mut().enumerate() {
+        for (&id, home) in &mut f.households {
             // Cottage work earns the household a basic income from outside the settlement.
             let work = 7 * days;
             f.outside -= work;
             home.cash += work;
-            let bill = f.price * days;
+            let district = self.network[w.plots[&id].front as usize];
+            let (suppliers, prices) = auction.choose(district, &mut f.firms);
+            home.suppliers = suppliers;
+            let total = prices[0] + prices[1];
+            let invoice = total * days + home.fraction;
+            home.fraction = invoice % 100;
+            let bill = invoice / 100;
             let spent = home.cash.min(bill);
             home.cash -= spent;
             home.sales = spent;
@@ -405,9 +441,17 @@ impl City {
                 f.hardship += 1
             }
             let mut rest = spent;
-            for (sellers, amount) in [(&farms, spent / 2), (&merchants, spent - spent / 2)] {
-                if !sellers.is_empty() {
-                    let firm = f.firms.get_mut(&sellers[i % sellers.len()]).unwrap();
+            let grower = (spent * prices[0]
+                + if (day ^ u64::from(id)).is_multiple_of(2) {
+                    total - 1
+                } else {
+                    0
+                })
+                / total;
+            for (seller, amount) in suppliers.into_iter().zip([grower, spent - grower]) {
+                if let Some(key) = seller {
+                    let firm = f.firms.get_mut(&key).unwrap();
+                    firm.receipts += amount;
                     firm.cash += amount;
                     firm.sales += amount;
                     rest -= amount
@@ -475,7 +519,7 @@ impl City {
                 f.interest
             ),
             format!("Unpaid {}   {}", f.arrears, outlook),
-            format!("Wages {}   Basket {}", f.wages, f.price),
+            format!("Wages {}   Base basket {}", f.wages, f.price),
             format!(
                 "Exports {}   Bank {}",
                 if self.world.society.embargo() {
@@ -548,6 +592,7 @@ impl City {
                         .iter()
                         .all(|n| (0..=LIMIT).contains(n))
             })
+            && f.valid_competition()
             && f.reconciled()
     }
 }

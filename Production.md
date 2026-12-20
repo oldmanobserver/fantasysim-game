@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P33 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P34 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Gameplay priority
 
@@ -170,3 +170,7 @@ In P > Journals follow a resident or change the city between six and eight hour 
 ## P33 Household needs and migration
 
 P > Households shows the latest live midnight review. Actual meals, road access, savings, a staffed local clinic and school, and evenings out affect happiness and weekly confidence. Willing households can welcome a newcomer. Host grants pay 40 crowns on successful arrival. After three strained reviews an unemployed guest can leave at weekly review. Check Migration and Mutual aid to adjust existing policies. Historical projection holds household needs still.
+
+## P34 Competing farms and shops
+
+F > Competition lets you inspect household invoices, business offers, orders and revenue. Staffed firms in the same road district compete on price and queues. Scarcity and rival counts affect the next offers. Toggle fixed rates to charge two crowns per local supplier. An absent supplier costs four outside. Cash settlement affects profits and taxes independently of physical food collection. A projected finance batch uses one price review.

@@ -170,6 +170,19 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ],
         );
     }
+    if g.tray == 14 {
+        ledger(c, "Local competition", &city.competition_lines(g.selected));
+        actions(
+            c,
+            "Market rules",
+            &[
+                ("Toggle fixed rate", Money(finance::Action::FairPrice)),
+                ("Toggle exports", Money(finance::Action::Trade)),
+                ("Bank & property", Tray(10)),
+                ("Treasury", Tray(6)),
+            ],
+        );
+    }
     if g.tray == 12 {
         ledger(
             c,
@@ -355,6 +368,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             c,
             "Budget policy",
             &[
+                ("Competition", Tray(14)),
                 ("Bank & property", Tray(10)),
                 ("Tax  -5%", Money(TaxDown)),
                 ("Tax  +5%", Money(TaxUp)),
@@ -736,6 +750,13 @@ impl Meadow {
         }
         if name == "vale_households" {
             self.tray = 13;
+            while self.city.day() < 3 {
+                self.city.step();
+            }
+            self.selected = self.city.world.finance.households.keys().next().copied();
+        }
+        if name == "vale_competition" {
+            self.tray = 14;
             while self.city.day() < 3 {
                 self.city.step();
             }
