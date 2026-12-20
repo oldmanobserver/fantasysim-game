@@ -661,6 +661,7 @@ impl City {
                 self.alliances_day();
                 self.frontier_day();
                 self.seasons_day();
+                self.crises_day();
             }
             self.review_needs(day);
             self.population_day();

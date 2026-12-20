@@ -408,6 +408,23 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ],
         );
     }
+    if g.tray == 34 {
+        ledger(c, "Emergencies", &city.crisis_lines());
+        actions(
+            c,
+            "Crises",
+            &[
+                ("Next hazard", Respond(crises::Action::Next)),
+                ("Frequency", Respond(crises::Action::Frequency)),
+                ("Severity", Respond(crises::Action::Severity)),
+                ("Auto dispatch", Respond(crises::Action::Auto)),
+                ("Send team 60", Respond(crises::Action::Dispatch)),
+                ("Start event", Respond(crises::Action::Trigger)),
+                ("Peoples", Tray(27)),
+                ("Council", Tray(9)),
+            ],
+        );
+    }
     if g.tray == 27 {
         ledger(c, "Peoples", &city.culture_lines(g.selected));
         actions(
@@ -418,6 +435,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                 ("Festivals", Tray(29)),
                 ("Neighbors", Tray(30)),
                 ("Seasons", Tray(33)),
+                ("Crises", Tray(34)),
                 ("Public services", Tray(7)),
                 ("Council", Tray(9)),
             ],

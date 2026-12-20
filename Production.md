@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P61 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P62 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Gameplay priority
 
@@ -292,3 +292,7 @@ The funded trial compared peace, purchase, siege defeat, early ceasefire and a s
 ## P61 Seasonal agriculture
 
 F > Economy > Seasons or P > Peoples > Seasons forecasts weather in five-day periods. Four 90-day seasons align aging, anniversaries and annual reviews to the 360-day design calendar. Surface harvests respond to rain, drought, autumn yields and frost. Underground farms keep normal output. Authorize covers and irrigation at three crowns per farm on adverse live days to restore field output to at least 95%. Tested winter payments, replay, birth, inheritance and food conservation.
+
+## P62 District emergencies
+
+P > Peoples > Crises tracks river fever, flash floods and mana storms separately. Set severity, frequency and automatic dispatch for each hazard. A crew costs 60 crowns. Clinics and hospitals, shelters and academies reduce local harm. Untreated households spend savings on the emergency. The funded trial compared containment, untreated losses and recovery across a reload.

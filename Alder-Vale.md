@@ -261,3 +261,7 @@ P > Diplomacy > Frontier controls a seven-day campaign against Copperdeep. War s
 ## P61 Seasonal agriculture
 
 F > Economy > Seasons or P > Peoples > Seasons forecasts weather in five-day periods. Four 90-day seasons align aging, anniversaries and annual reviews to the 360-day design calendar. Surface harvests respond to rain, drought, autumn yields and frost. Underground farms keep normal output. Authorize covers and irrigation at three crowns per farm on adverse live days to restore field output to at least 95%. Tested winter payments, replay, birth, inheritance and food conservation.
+
+## P62 District emergencies
+
+P > Peoples > Crises tracks river fever, flash floods and mana storms separately. Set severity, frequency and automatic dispatch for each hazard. A crew costs 60 crowns. Clinics and hospitals, shelters and academies reduce local harm. Untreated households spend savings on the emergency. The funded trial compared containment, untreated losses and recovery across a reload.
