@@ -8,6 +8,10 @@ Choose Keep (9), Refuge (0) or Citadel (K) from Civic on the surface. Click once
 
 Open **L > Food** or click the missed meals alert. **Homes short now** counts homes that lack enough food for their next meal. **Last meal** counts individual portions that went unserved. Choose **Next short home** to visit each affected property. A full basket on the road can still reach an empty pantry in time.
 
+**Between levels**  A lift carries carts. Stairs let people walk to a market on another level. Connect both landings to roads. To supply a mine or canopy without stairs, provide a staffed market on that level and a freight route to a working farm.
+
+**During a closure**  A cart that has crossed the break can finish its trip. A loaded cart cut off ahead tries another reachable market with room and waits if none is available. Uncollected stock stays at the farm. If the Food panel says **Check freight lifts or roads**, reconnect the route, give shoppers stairs to a supplied market, or fund temporary imports at a staffed market.
+
 Try a road with homes and commerce, leaving farms until later. Resume and watch the first supply run. **Local only** leaves provisioning to the town. Choose **Cover up to 24** or **Cover up to 96** to let the city buy the shortfall after every meal, every 3 hours and 12 minutes of street time. Each imported portion costs two crowns. The limit applies across all districts together. Check the treasury before leaving a standing order active. Unlimited funds waive the charge.
 
 The order covers the next meal. It cannot undo a missed one. Only staffed markets can receive imports. Residents collect their share and carry it home. Restore broken routes, add local farms and switch back to local supply when the town can feed itself. Compare the next missed meal count and treasury balance.

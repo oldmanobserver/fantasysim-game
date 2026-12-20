@@ -125,9 +125,14 @@ impl City {
             return "Reconnect the home by road".into();
         };
         let mut market = false;
+        let mut farm = false;
+        let mut freight = std::collections::BTreeSet::new();
         for job in e.residents.values().filter_map(|r| r.job) {
             if self.district(job) == Some(net) && self.world.lots[&job].kind == Commerce {
                 market = true;
+                if let Some(d) = self.freight_district(job) {
+                    freight.insert(d);
+                }
                 if e.stock.get(&job).copied().unwrap_or_default() > 0 {
                     return if head.shopping {
                         "Going to market"
@@ -139,6 +144,20 @@ impl City {
             }
         }
         if market {
+            for job in e.residents.values().filter_map(|r| r.job) {
+                if self.world.lots[&job].kind == Farms {
+                    farm = true;
+                    if self
+                        .freight_district(job)
+                        .is_some_and(|d| freight.contains(&d))
+                    {
+                        return "Market empty - check farms".into();
+                    }
+                }
+            }
+            if farm {
+                return "Check freight lifts or roads".into();
+            }
             "Market empty - check farms"
         } else {
             "Need a staffed local market"

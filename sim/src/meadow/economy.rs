@@ -535,6 +535,16 @@ impl City {
                 }
                 return false;
             }
+            // A reservation is still farm stock. Release it if the planned
+            // route closes, so another reachable market can order it.
+            if !d.picked
+                && (self.door(*farm) != Some(d.at)
+                    || !active.contains(farm)
+                    || !active.contains(&d.market)
+                    || self.freight_district(*farm) != self.freight_district(d.market))
+            {
+                return false;
+            }
             if advance && !d.blocked {
                 if !d.picked {
                     *e.stock.get_mut(farm).unwrap() -= d.cargo;
@@ -543,19 +553,28 @@ impl City {
                     d.at = d.next
                 }
             }
-            let next = self.hop(d.at, d.market, true);
-            d.blocked = next.is_none()
-                || !active.contains(farm)
-                || !active.contains(&d.market)
-                || self.freight_district(*farm) != self.freight_district(d.market);
-            d.next = if d.blocked {
-                d.at
+            // A loaded cart needs a route from its current tile. A lift
+            // closing behind it cannot stop the final leg. If cut off
+            // ahead, divert to another reachable stall or hold the load.
+            let mut next = if active.contains(&d.market) {
+                self.hop(d.at, d.market, true)
             } else {
-                next.unwrap_or(d.at)
+                None
             };
-            if !d.picked {
-                d.next = d.at
+            if advance && d.picked && next.is_none() {
+                if let Some(&shop) = markets
+                    .get(&self.freight_net[d.at as usize])
+                    .into_iter()
+                    .flatten()
+                    .filter(|m| e.stock.get(m).copied().unwrap_or_default() < 72)
+                    .min_by_key(|m| e.stock.get(m).copied().unwrap_or_default())
+                {
+                    d.market = shop;
+                    next = self.hop(d.at, shop, true);
+                }
             }
+            d.blocked = next.is_none();
+            d.next = if d.picked { next.unwrap_or(d.at) } else { d.at };
             if advance && d.picked && !d.blocked && self.door(d.market) == Some(d.at) {
                 *e.stock.entry(d.market).or_default() += d.cargo;
                 e.received += u64::from(d.cargo);

@@ -63,3 +63,134 @@ fn lift_supply() -> Result<(), String> {
     }
     Ok(())
 }
+
+// Stop the destination lift at reservation, pickup or just after crossing.
+fn cut(level: Id, phase: u8) -> Result<(City, Delivery), String> {
+    let mut c = city(46, 0, level)?;
+    for _ in 0..300 {
+        c.step();
+        if let Some(d) = c
+            .world
+            .economy
+            .deliveries
+            .values()
+            .find(|d| {
+                floor(d.market) == level
+                    && match phase {
+                        0 => !d.picked,
+                        1 => d.picked && floor(d.at) == 0,
+                        _ => floor(d.at) == level,
+                    }
+            })
+            .cloned()
+        {
+            let g = at(level, 48, 48);
+            c.build_layer(g, g, Lift)?;
+            return Ok((c, d));
+        }
+    }
+    Err("No remote shipment".into())
+}
+#[test]
+fn interrupted_shipments() -> Result<(), String> {
+    for level in 1..=2 {
+        for phase in [2, 1, 0] {
+            let (mut c, d) = cut(level, phase)?;
+            let before = c.world.economy.received;
+            let mut restored = City::new(46, [36, 12, 16, 30, 24]);
+            restored.restore(&c.encode()?)?;
+            for _ in 0..40 {
+                c.step();
+                restored.step();
+                assert!(c.world.economy.conserved() && !c.world.finance.unlimited);
+                if c.world.economy.received != before {
+                    break;
+                }
+            }
+            assert!(c.world == restored.world);
+            assert_eq!(c.world.economy.lost, 0);
+            let received = c.world.economy.received - before;
+            println!("level {level} phase {phase} delivered {received}");
+            assert!(received > 0, "stalled at phase {phase}");
+            if phase != 0 {
+                assert_eq!(received, u64::from(d.cargo));
+            }
+        }
+    }
+    Ok(())
+}
+#[test]
+fn isolated_market() -> Result<(), String> {
+    for level in 1..=2 {
+        isolated_level(level)?;
+    }
+    Ok(())
+}
+fn isolated_level(level: Id) -> Result<(), String> {
+    let (mut c, _) = cut(level, 1)?;
+    let mut aided = c.clone();
+    aided.world.economy.relief.policy = FoodPolicy::Emergency;
+    let mut missed = [0, 0];
+    for (i, town) in [&mut c, &mut aided].into_iter().enumerate() {
+        while town.world.ticks < 6 * MEAL_INTERVAL {
+            town.step();
+            let e = &town.world.economy;
+            assert!(e.conserved() && !town.world.finance.unlimited);
+            if town.world.ticks.is_multiple_of(MEAL_INTERVAL) {
+                missed[i] += e.relief.missed;
+            }
+        }
+    }
+    let relief = &aided.world.economy.relief;
+    println!(
+        "level {level} missed {missed:?}, imported {}, cost {}",
+        relief.imported, relief.paid
+    );
+    let isolated = c
+        .world
+        .economy
+        .residents
+        .values()
+        .filter(|r| floor(r.home) == level)
+        .count() as u32;
+    assert!(isolated > 0);
+    assert_eq!(missed[0], 5 * isolated);
+    assert_eq!(relief.imported, u64::from(6 * isolated));
+    let home = c
+        .short_homes()
+        .into_iter()
+        .find(|&h| floor(h) == level)
+        .unwrap();
+    assert_eq!(c.food_status(home), "Check freight lifts or roads");
+    // A working stair is a second way to get food. Shoppers can use
+    // the surface market without sending freight through the closed lift.
+    let mut walking = c.clone();
+    let gate = at(level, 48, 48);
+    walking.build_layer(gate, gate, Stairs)?;
+    let mut crossed = false;
+    for _ in 0..MEAL_INTERVAL * 6 {
+        walking.step();
+        let e = &walking.world.economy;
+        assert!(e.conserved() && !walking.world.finance.unlimited);
+        assert!(e.deliveries.values().all(|d| floor(d.market) != level));
+        crossed |= e
+            .residents
+            .values()
+            .any(|r| floor(r.home) == level && floor(r.at) == 0 && r.basket > 0);
+    }
+    assert!(crossed);
+    assert_eq!(walking.world.economy.relief.missed, 0);
+    assert_eq!(walking.world.economy.relief.imported, 0);
+    assert_eq!(missed[1], 0);
+    assert_eq!(relief.paid, relief.imported as i64 * 2);
+    assert!(relief.paid > 0 && aided.world.finance.cash > 0);
+    let g = at(level, 48, 48);
+    c.build_layer(g, g, Lift)?;
+    for _ in 0..MEAL_INTERVAL * 6 {
+        c.step();
+    }
+    assert_eq!(c.world.economy.relief.missed, 0);
+    assert_eq!(c.world.economy.relief.imported, 0);
+    assert!(c.world.economy.conserved());
+    Ok(())
+}

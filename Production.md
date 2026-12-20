@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P41 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P42 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Gameplay priority
 
@@ -204,3 +204,9 @@ Repeat with cargo run --release --locked -p observer-sim --example projection. M
 ## P41 Feed neighborhoods across freight lifts
 
 Lifts move farm carts between levels. Each separate walking district needs a staffed market. Dispatch now ranks next-meal shortages ahead of reserves and accounts for pantries, shoppers and inbound loads. Households share first servings before collecting reserves. In nine seed 46 layouts the first twelve meals went from 102 missed portions in total to zero. All 36 combinations of farm level, largest neighborhood and seed (46, 7, 23, 91) passed with no imports, borrowing, arrears or unlimited funds. Run cargo test --locked -p observer-sim --test supply -- --nocapture.
+
+## P42 Recover deliveries during lift outages
+
+Before this change a canopy lift closure after crossing held the cart on the destination level. A closure before crossing could stall the entire farm. Carts now route from their actual tiles, divert to a reachable staffed market with room or hold picked cargo. Unpicked reservations release when disconnected. L > Food distinguishes a broken freight connection from a local shortage.
+
+Tested underground and canopy lift closures at reservation, pickup and after crossing. All six save and restore comparisons agreed with uninterrupted play. During a separate six-meal isolation starting before the first delivery, missed portions without imports fell from 445 to 290 in the canopy trial, all in the isolated district. Underground isolation missed 235. Emergency orders brought both to zero for 696 and 564 crowns respectively, including the order for the upcoming meal. Restoring the lift or adding passenger stairs separately returned the final meal to zero misses without imports. Regular treasury throughout. Repeat with cargo test --locked -p observer-sim --test supply -- --nocapture.
