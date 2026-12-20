@@ -522,6 +522,8 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     }
     let hint = if !g.message.is_empty() {
         g.message.as_str()
+    } else if ribbon::standard(g) && g.tray == 13 {
+        "Click a home to check its needs. Happiness updates at midnight."
     } else if ribbon::standard(g) && g.tray == 11 {
         "Choose a realm and offer terms. Review the reply before ratifying."
     } else if ribbon::standard(g) && g.tray == 12 {

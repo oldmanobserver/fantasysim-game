@@ -2,10 +2,14 @@
 //! Historical projections keep local route, job and stock snapshots frozen.
 use super::*;
 use services::Kind;
+#[path = "households.rs"]
+mod households;
+use households::Needs;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
     Charter,
     Border,
+    Welcome,
     Compact,
     Tension,
     Relief,
@@ -41,6 +45,8 @@ struct Circle {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Society {
+    needs: BTreeMap<Id, Needs>,
+    grants: bool,
     circles: BTreeMap<Id, Circle>,
     arrivals: BTreeMap<Id, u64>,
     applicant: Option<(Id, u64)>,
@@ -64,6 +70,8 @@ pub struct Society {
 impl Default for Society {
     fn default() -> Self {
         Self {
+            needs: BTreeMap::new(),
+            grants: false,
             circles: BTreeMap::new(),
             arrivals: BTreeMap::new(),
             applicant: None,
@@ -97,6 +105,7 @@ impl Society {
         !self.closed.contains_key(&id)
     }
     pub(super) fn retain_sites(&mut self, sites: &BTreeMap<Id, Use>) {
+        self.needs.retain(|id, _| sites.get(id) == Some(&Homes));
         self.applicant = self
             .applicant
             .filter(|(id, _)| sites.get(id) == Some(&Homes));
@@ -165,6 +174,14 @@ impl City {
                     "Council gives priority to poor households."
                 } else {
                     "Merchant guild gives priority to payroll rescue."
+                }
+            }
+            Welcome => {
+                s.grants = !s.grants;
+                if s.grants {
+                    "Each new host receives 40 crowns if funded."
+                } else {
+                    "Settling grants paused."
                 }
             }
             Border => {
@@ -249,12 +266,15 @@ impl City {
             .filter(|(id, a)| {
                 !s.arrivals.contains_key(id)
                     && self.family(**id).0 < 6
-                    && a.cash >= 30
+                    && (a.cash >= 30 || (s.grants && w.finance.available() >= 40))
+                    && s.needs.get(id).is_some_and(Needs::willing)
                     && self.district(**id).is_some()
             })
             .max_by_key(|(id, a)| {
                 let score = s.circles.get(id).map_or(50, |h| h.confidence + h.skill);
-                i64::from(score) + a.wages.min(24) + i64::from(!self.hungry(**id)) * 20
+                i64::from(score + s.needs[*id].joy)
+                    + a.wages.min(24)
+                    + i64::from(!self.hungry(**id)) * 20
             })
             .map(|(&id, _)| id);
         if let Some(home) = candidate {
@@ -267,7 +287,10 @@ impl City {
         let s = &w.society;
         let depart = s.arrivals.iter().find_map(|(&home, &rid)| {
             let r = w.economy.residents.get(&rid)?;
-            (s.circles.get(&home)?.distress >= 2 && r.job.is_none() && r.basket == 0)
+            ((s.circles.get(&home)?.distress >= 2
+                || s.needs.get(&home).is_some_and(|h| h.strain >= 3))
+                && r.job.is_none()
+                && r.basket == 0)
                 .then_some((home, rid))
         });
         if let Some((home, rid)) = depart {
@@ -302,7 +325,20 @@ impl City {
         let Some(net) = self.district(home) else {
             return false;
         };
-        if self.family(home).0 >= 6
+        let grant = self.world.society.grants && self.world.finance.available() >= 40;
+        if self
+            .world
+            .society
+            .needs
+            .get(&home)
+            .is_none_or(|n| !n.willing())
+            || self
+                .world
+                .finance
+                .households
+                .get(&home)
+                .is_none_or(|a| a.cash < 30 && !grant)
+            || self.family(home).0 >= 6
             || self
                 .world
                 .society
@@ -343,6 +379,14 @@ impl City {
                 leisure_visits: 0,
             },
         );
+        if grant {
+            if w.finance.unlimited {
+                w.finance.outside -= 40;
+            } else {
+                w.finance.cash -= 40;
+            }
+            w.finance.households.get_mut(&home).unwrap().cash += 40;
+        }
         w.society.arrivals.insert(home, rid);
         w.realms.haven_population -= 1;
         w.society.moves += 1;
@@ -443,6 +487,9 @@ impl City {
             circle.confidence = factors
                 .saturating_sub(w.finance.tax + u32::from(w.finance.arrears > 0) * 12)
                 .min(100);
+            if let Some(profile) = s.needs.get(&id).filter(|n| n.day > 0) {
+                circle.confidence = (circle.confidence * 2 + profile.joy) / 3;
+            }
             circle.distress = if circle.confidence < 30 {
                 circle.distress.saturating_add(1)
             } else {
@@ -595,6 +642,9 @@ impl City {
         }
         let live = self.world.society.last_tick != self.world.ticks;
         self.world.society.last_tick = self.world.ticks;
+        if live {
+            self.review_needs(day);
+        }
         if live && day % 7 == 2 {
             self.applications(day)
         }
@@ -615,7 +665,8 @@ impl City {
     pub fn valid_society(&self) -> bool {
         let s = &self.world.society;
         let e = &self.world.economy;
-        s.trust <= 100
+        self.valid_needs()
+            && s.trust <= 100
             && s.affinity <= 100
             && s.last_tick <= self.world.ticks
             && s.news.len() <= 32

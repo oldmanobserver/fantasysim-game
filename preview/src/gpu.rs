@@ -1008,6 +1008,7 @@ impl Gpu {
             "vale_landmarks",
             "vale_legacy",
             "vale_diplomacy",
+            "vale_households",
             "vale_journals",
             "vale_wonders",
             "vale_lane",

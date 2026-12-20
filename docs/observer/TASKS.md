@@ -3,9 +3,15 @@
 ## Current handoff | 20 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P32. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
-- **Evidence** target/p32-test.log. See Production.md for controls and scope.
-- **Next** Integrate household happiness and migration. Test and commit each milestone on main in both repositories. No pushes.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P33. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
+- **Evidence** target/p33-test.log. See Production.md for controls and scope.
+- **Next** Integrate district business competition. Test and commit each milestone on main in both repositories. No pushes.
+
+## 20 December 2026 | P33 Household needs and migration
+
+P > Households shows the latest live midnight review. Actual meals, road access, savings, a staffed local clinic and school, and evenings out affect happiness and weekly confidence. Willing households can welcome a newcomer. Host grants pay 40 crowns on successful arrival. After three strained reviews an unemployed guest can leave at weekly review. Check Migration and Mutual aid to adjust existing policies. Historical projection holds household needs still.
+
+Strict Clippy and 199 locked workspace tests passed. See target/p33-test.log. Full replay and capture follow at P36.
 
 ## 20 December 2026 | P32 Work shifts and evenings out
 

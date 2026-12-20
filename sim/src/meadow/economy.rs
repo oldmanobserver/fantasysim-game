@@ -240,6 +240,7 @@ impl City {
                     let meals = (*n).min(count);
                     *n -= meals;
                     e.relief.missed += count - meals;
+                    self.world.society.note_meal(id, count, meals);
                     e.consumed += u64::from(meals);
                 }
             } else if self.world.society.open(id) {

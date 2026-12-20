@@ -1,0 +1,230 @@
+//! Daily household experience, measured only while street time advances.
+use super::*;
+
+#[derive(Default, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Needs {
+    pub(super) day: u64,
+    due: u32,
+    eaten: u32,
+    missed: u32,
+    visits: u64,
+    leisure: bool,
+    linked: bool,
+    clinic: bool,
+    school: bool,
+    secure: bool,
+    pub(super) joy: u32,
+    pub(super) strain: u16,
+}
+impl Needs {
+    pub(super) fn willing(&self) -> bool {
+        self.day > 0 && self.linked && self.joy >= 45 && self.strain == 0
+    }
+}
+impl Society {
+    pub(in crate::meadow) fn note_meal(&mut self, id: Id, count: u32, eaten: u32) {
+        let n = self.needs.entry(id).or_default();
+        n.due += count;
+        n.eaten += eaten;
+    }
+}
+impl City {
+    pub(super) fn review_needs(&mut self, day: u64) {
+        let mut visits = BTreeMap::<Id, u64>::new();
+        for r in self.world.economy.residents.values() {
+            *visits.entry(r.home).or_default() += u64::from(r.leisure_visits);
+        }
+        for (home, total) in visits {
+            let district = self.district(home).and_then(|i| self.districts.get(&i));
+            let linked = district.is_some();
+            let clinic = district.is_some_and(|d| d.staffed[3] > 0);
+            let school = district.is_some_and(|d| d.staffed[4] > 0);
+            let secure = self
+                .world
+                .finance
+                .households
+                .get(&home)
+                .is_some_and(|a| a.cash >= 30);
+            let n = self.world.society.needs.entry(home).or_default();
+            n.leisure = total > n.visits;
+            n.visits = total;
+            n.day = day;
+            n.linked = linked;
+            n.school = school;
+            n.clinic = clinic;
+            n.secure = secure;
+            n.missed = n.due - n.eaten;
+            let food = (40 * n.eaten).checked_div(n.due).unwrap_or(20);
+            n.due = 0;
+            n.eaten = 0;
+            n.joy = food
+                + 15 * u32::from(linked)
+                + 15 * u32::from(secure)
+                + 10 * u32::from(clinic)
+                + 10 * u32::from(school)
+                + 10 * u32::from(n.leisure);
+            n.strain = if n.joy < 45 {
+                n.strain.saturating_add(1)
+            } else {
+                0
+            };
+        }
+    }
+    pub(super) fn valid_needs(&self) -> bool {
+        self.world.society.needs.iter().all(|(&id, n)| {
+            self.world.plots.contains_key(&id)
+                && self
+                    .world
+                    .lots
+                    .get(&id)
+                    .is_some_and(|l| l.kind == Homes && l.built())
+                && n.day <= self.day()
+                && n.joy <= 100
+                && n.eaten <= n.due
+                && n.due <= 48
+                && n.missed <= 48
+                && n.visits <= 6 * u64::from(u32::MAX)
+                && u64::from(n.strain) <= n.day
+        })
+    }
+    pub fn household_happiness(&self) -> Option<u32> {
+        let mut sum = 0_u32;
+        let mut count = 0;
+        for n in self.world.society.needs.values().filter(|n| n.day > 0) {
+            sum += n.joy;
+            count += 1;
+        }
+        sum.checked_div(count)
+    }
+    pub fn household_lines(&self, selected: Option<Id>) -> Vec<String> {
+        let s = &self.world.society;
+        let yn = |b| if b { "yes" } else { "no" };
+        let mut lines = vec![
+            format!(
+                "Border {}   Guests {}",
+                if s.open_border { "open" } else { "closed" },
+                s.arrivals.len()
+            ),
+            format!(
+                "40 per new host   {}",
+                if !s.grants {
+                    "off"
+                } else if self.world.finance.available() < 40 {
+                    "unfunded"
+                } else {
+                    "on"
+                }
+            ),
+            format!("Mutual aid   {}", yn(s.relief)),
+            s.applicant
+                .map_or("No pending application".into(), |(h, d)| {
+                    format!("D{d}   Applying to home {h}")
+                }),
+        ];
+        let Some(avg) = self.household_happiness() else {
+            lines.push("Homes report at midnight.".into());
+            return lines;
+        };
+        let (id, n) = selected
+            .filter(|&i| i < SIZE)
+            .map(|i| self.root(i))
+            .and_then(|h| s.needs.get_key_value(&h))
+            .filter(|(_, n)| n.day > 0)
+            .or_else(|| {
+                s.needs
+                    .iter()
+                    .filter(|(_, n)| n.day > 0)
+                    .min_by_key(|(_, n)| n.joy)
+            })
+            .unwrap();
+        lines.extend([
+            format!(
+                "Mean joy {avg}%   Strained {}",
+                s.needs.values().filter(|n| n.strain > 0).count()
+            ),
+            "Click a home or see lowest joy".into(),
+            format!("D{}  Home {}   Joy {}%", n.day, id, n.joy),
+            format!("Missed portions   {}", n.missed),
+            format!("Savings 30+   {}", yn(n.secure)),
+            format!("Road access   {}", yn(n.linked)),
+            format!("Clinic {}    School {}", yn(n.clinic), yn(n.school)),
+            format!("Leisure visit   {}", yn(n.leisure)),
+            format!("Days below 45%   {}", n.strain),
+            if s.arrivals.contains_key(id) {
+                if n.strain >= 3 {
+                    "Jobless guest may leave"
+                } else {
+                    "Hosting a guest"
+                }
+            } else if n.willing() && self.family(*id).0 < 6 {
+                "Willing to host"
+            } else {
+                "Unable to host"
+            }
+            .into(),
+            "Haven reviews hosts weekly.".into(),
+        ]);
+        lines
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn town() -> City {
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        let x = tile(10, 48).unwrap();
+        c.edit(x, x + 25, Road);
+        c.edit(x + SIDE, x + SIDE * 3 + 14, Homes);
+        while c.day() < 2 {
+            c.step();
+        }
+        c
+    }
+    #[test]
+    fn missed_portions_change_willingness_and_survive_replay() {
+        let mut c = town();
+        let h = *c.world.society.needs.keys().next().unwrap();
+        assert!(c.world.society.needs[&h].missed > 0);
+        assert!(!c.world.society.needs[&h].willing());
+        assert!(c.world.society.applicant.is_none());
+        let bytes = c.encode().unwrap();
+        c.restore(&bytes).unwrap();
+        let old = c.household_happiness().unwrap();
+        c.world.society.note_meal(h, 4, 4);
+        c.review_needs(c.day());
+        assert!(c.world.society.needs[&h].willing());
+        assert!(c.household_happiness().unwrap() > old);
+        c.world.society.needs.get_mut(&h).unwrap().joy = 101;
+        assert!(!c.valid_society());
+    }
+    #[test]
+    fn funded_arrivals_and_unemployed_departures() {
+        let mut c = town();
+        let h = *c
+            .world
+            .society
+            .needs
+            .keys()
+            .find(|&&id| c.family(id).0 < 6)
+            .unwrap();
+        c.world.society.note_meal(h, 4, 4);
+        c.review_needs(c.day());
+        c.society_action(Action::Welcome).unwrap();
+        c.world.society.applicant = Some((h, 2));
+        c.weekly_households(7);
+        let before = c.world.finance.cash;
+        let savings = c.world.finance.households[&h].cash;
+        assert!(c.visiting_family(7));
+        assert_eq!(before - 40, c.world.finance.cash);
+        assert_eq!(savings + 40, c.world.finance.households[&h].cash);
+        assert!(c.valid_finance());
+        for day in 8..11 {
+            c.world.society.note_meal(h, 4, 0);
+            c.review_needs(day);
+        }
+        assert!(c.visiting_family(14));
+        assert!(c.world.society.arrivals.is_empty());
+    }
+}

@@ -99,3 +99,7 @@ Verify.cmd writes working-check.json, alder-interaction.json and six neighborhoo
 ## P32 Work shifts and evenings out
 
 In P > Journals follow a resident or change the city between six and eight hour shifts. Starts rotate between 06:00, 08:00 and 10:00. Farm attendance earns extra meals every four ticks while storage permits. Baseline production and services still run on assigned staffing. Shopping takes priority. Fed residents can visit a connected market from 16:00 on short shifts or 18:00 on regular shifts and head home at 21:00. Inspect shows their current activity. Projection holds street time.
+
+## P33 Household needs and migration
+
+P > Households shows the latest live midnight review. Actual meals, road access, savings, a staffed local clinic and school, and evenings out affect happiness and weekly confidence. Willing households can welcome a newcomer. Host grants pay 40 crowns on successful arrival. After three strained reviews an unemployed guest can leave at weekly review. Check Migration and Mutual aid to adjust existing policies. Historical projection holds household needs still.

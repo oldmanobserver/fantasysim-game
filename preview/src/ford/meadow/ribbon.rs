@@ -156,6 +156,20 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ],
         );
     }
+    if g.tray == 13 {
+        ledger(c, "Household needs", &city.household_lines(g.selected));
+        actions(
+            c,
+            "Households",
+            &[
+                ("Host grants", Council(society::Action::Welcome)),
+                ("Migration", Council(society::Action::Border)),
+                ("Mutual aid", Council(society::Action::Relief)),
+                ("Journals", Tray(12)),
+                ("Council", Tray(9)),
+            ],
+        );
+    }
     if g.tray == 12 {
         ledger(
             c,
@@ -194,6 +208,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             c,
             "Civic policies",
             &[
+                ("Households", Tray(13)),
                 ("Change charter", Council(Charter)),
                 ("Migration", Council(Border)),
                 ("Treaty 10 mandate", Council(Compact)),
@@ -718,6 +733,13 @@ impl Meadow {
             for a in [Propose, Accept, Next, Clause, Propose] {
                 self.city.diplomacy_action(a).unwrap();
             }
+        }
+        if name == "vale_households" {
+            self.tray = 13;
+            while self.city.day() < 3 {
+                self.city.step();
+            }
+            self.selected = self.city.world.finance.households.keys().next().copied();
         }
         if name == "vale_journals" {
             self.tray = 12;
