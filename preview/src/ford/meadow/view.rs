@@ -625,6 +625,7 @@ fn ferry(g: &Meadow, m: &mut Mesh) {
         }
     }
 }
+mod figures;
 pub fn people(g: &Meadow) -> Mesh {
     let mut m = Mesh::default();
     ferry(g, &mut m);
@@ -637,15 +638,15 @@ pub fn people(g: &Meadow) -> Mesh {
             continue;
         }
         let p = point(r.at).lerp(point(r.next), g.clock) + V::Y * 0.018;
-        block(&mut m, p + V::Y * 0.09, 0.38, 0.14, 0.38, WOOD);
-        for x in [-0.15, 0.15] {
-            for z in [-0.15, 0.15] {
-                block(&mut m, p + V::new(x, 0., z), 0.09, 0.16, 0.09, SLATE);
-            }
-        }
-        if r.picked {
-            block(&mut m, p + V::Y * 0.23, 0.33, 0.21, 0.33, color(Industry));
-        }
+        let dir = point(r.next) - point(r.at);
+        figures::cart(
+            &mut m,
+            p,
+            dir,
+            g.clock * dir.length(),
+            r.picked,
+            figures::distance(g, p) < 19.,
+        );
         if r.blocked || g.follow == Some(Focus::Freight(farm)) {
             m.ring(
                 (p + V::Y * 0.63).to_array(),
@@ -706,44 +707,25 @@ pub fn people(g: &Meadow) -> Mesh {
             );
         }
         let elf = g.city.elves(r.home);
-        if elf {
-            m.ring(
-                (pos + V::Y * 0.42).to_array(),
-                0.12,
-                0.,
-                0.23,
-                6,
-                [0.05, 0.64, 0.49],
-            );
-        }
         let start = m.0.len();
-        if g.camera.radius > 36. {
-            m.ring(
-                pos.to_array(),
-                0.064,
-                0.057,
-                if dwarf { 0.29 } else { 0.43 },
-                5,
-                if dwarf { BRICK } else { SLATE },
-            );
-        } else {
-            crate::actors::walker(
-                &mut m,
-                if r.at == r.next {
-                    0.
-                } else {
-                    g.time() * 1.24 + noise(id as u32)
-                },
-                dwarf,
-                g.city.world.seed.wrapping_add(id as u32),
-            );
-            for v in &mut m.0[start..] {
-                let x = v[0] * 0.22;
-                let z = v[2] * 0.22;
-                v[0] = pos.x + c * x - s * z;
-                v[2] = pos.z + s * x + c * z;
-                v[1] = pos.y + v[1] * height_scale(dwarf);
-            }
+        figures::walker(
+            &mut m,
+            if r.at == r.next {
+                0.
+            } else {
+                g.time() * 1.24 + noise(id as u32)
+            },
+            dwarf,
+            elf,
+            g.city.world.seed.wrapping_add(id as u32),
+            figures::distance(g, pos),
+        );
+        for v in &mut m.0[start..] {
+            let x = v[0] * 0.22;
+            let z = v[2] * 0.22;
+            v[0] = pos.x + c * x - s * z;
+            v[2] = pos.z + s * x + c * z;
+            v[1] = pos.y + v[1] * height_scale(dwarf);
         }
     }
     m

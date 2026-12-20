@@ -65,6 +65,7 @@ pub struct Gpu {
     resolve: RenderPipeline,
     format: TextureFormat,
     pub vale: bool,
+    native_scene: bool,
     pub grayscale: bool,
     layers: [Option<Batch>; 5],
     pub plants: crate::foliage::Foliage,
@@ -303,6 +304,7 @@ impl Gpu {
             reduced: false,
             wind_time: None,
             vale: false,
+            native_scene: std::env::var_os("OBSERVER_NATIVE").is_some(),
             grayscale: false,
             layers: Default::default(),
             hud: None,
@@ -583,8 +585,12 @@ impl Gpu {
             .write_buffer(&self.camera, 0, bytemuck::cast_slice(&data));
         self.prepare_ms = start.elapsed().as_secs_f64() * 1000.;
         let mut enc = self.device.create_command_encoder(&Default::default());
-        let (w, h) = scene_size(target.width(), target.height());
-        if self.vale && (w, h) != (target.width(), target.height()) {
+        let (w, h) = if self.native_scene {
+            (target.width(), target.height())
+        } else {
+            scene_size(target.width(), target.height())
+        };
+        if self.vale {
             self.resize_scene(w, h);
         } else {
             self.scaled = None;
@@ -880,6 +886,7 @@ impl Gpu {
             "vale_society",
             "vale_lane",
             "vale_plan",
+            "vale_evening",
             "vale_dusk",
             "creator_rules",
             "creator_access",
@@ -900,6 +907,7 @@ impl Gpu {
                 self.pose(0),
                 match name {
                     "lantern_night" => 20.,
+                    "vale_evening" => 19.6,
                     "vale_dusk" => 19.2,
                     "vale_lane" | "vale_overlook" | "vale_plan" => 10.,
                     _ => 8.,
@@ -942,6 +950,36 @@ impl Gpu {
                     self.hud = None;
                 }
                 vale.capture(name);
+                if name == "vale_overlook" {
+                    let original = vale.camera;
+                    let native = self.native_scene;
+                    self.native_scene = true;
+                    let mut samples = Vec::new();
+                    for frame in 0..68 {
+                        let start = Instant::now();
+                        let t = frame as f32 / 67.;
+                        vale.camera.yaw = original.yaw + t * 1.35;
+                        vale.camera.pitch = original.pitch - t * 0.16;
+                        vale.camera.radius = original.radius * (1. - 0.78 * t);
+                        vale.render(self, w, h);
+                        self.draw(color, depth, &vale.camera, 10., t);
+                        self.device.poll(Maintain::Wait);
+                        if frame >= 4 {
+                            samples.push(start.elapsed().as_secs_f64() * 1000.);
+                        }
+                    }
+                    let mut sorted = samples.clone();
+                    sorted.sort_by(f64::total_cmp);
+                    fs::write(
+                        out.join("native-orbit.json"),
+                        serde_json::to_vec_pretty(&serde_json::json!({
+                          "width":w,"height":h,"synchronized_ms":samples,"median_ms":(sorted[31]+sorted[32])/2.,
+                          "p95_ms":sorted[60],"max_ms":sorted[63],"mean_fps":64000./samples.iter().sum::<f64>()
+                        }))?,
+                    )?;
+                    self.native_scene = native;
+                    vale.camera = original;
+                }
                 vale.render(self, w, h);
                 pose = vale.camera;
             }

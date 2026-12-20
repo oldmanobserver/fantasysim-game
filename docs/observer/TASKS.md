@@ -4,8 +4,14 @@
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
 - **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v11 with FO-LANDB.
-- **Evidence** target/reviews/20261220-093550-899.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
-- **Next** Review the five builds against the Art Direction PDF and GDD. See Production.md for remaining gaps and live checks. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+- **Evidence** target/reviews/20261220-100432-244.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Next** Review the current build against the Art Direction PDF and GDD. See Production.md for remaining gaps and live checks. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P6 Illustrated streets and native rendering
+
+Started on main at game bf00f89 and items 05248d1. Compare vale_overlook, vale_plan, vale_lane, vale_evening and vale_dusk. The channel is recessed, the build plane stays level and new landmarks include arched crossings, trees, dormers and shutters. Residents, carts, icons, stone paving, clay courses, sky shading and lamp spill have richer detail. Set OBSERVER_NATIVE=1 before launching to bypass scene scaling. Native orbit rendered 64 measured frames at 3840 x 2160 on RTX 4090 with median 1.04 ms and p95 2.49 ms. This synchronized offscreen test excludes presentation, input, and simulation time. Live performance and comparison to the illustrated PDF remain human checks.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 137 tests, replay and 114 PNG captures passed. Verified target/reviews/20261220-100432-244.zip and its report. Human acceptance remains open.
 
 ## 20 December 2026 | P5 Households and civic life
 

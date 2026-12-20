@@ -225,14 +225,23 @@ fn vale(v:Vertex)->vec4f{
      default:{}
    }
    let along=select(p.x,p.z,abs(n.x)>abs(n.z));
-   let tile=shingled(vec2f(along*5.5,p.y*6.),footprint*5.);
+   let course=p.y*6.;
+   let column=along*5.5+0.5*(floor(course)%2.);
+   let lap=fract(column)-0.5;
+   let tile=shingled(vec2f(along*5.5,course+lap*lap*0.36),footprint*5.);
+   let clay=grain(floor(vec2f(column,course)));
+   roof*=mix(vec3f(0.76,0.66,0.72),vec3f(1.21,1.38,1.16),clay);
+   roof*=1.+(0.09-0.55*lap*lap)*(1.-smoothstep(0.02,0.11,footprint));
    base=roof*v.tint.y*tile*(0.84+0.26*fract(p.y*6.)*(1.-smoothstep(0.02,0.09,footprint)));
  }else if v.tint.x>16.5{
    let gravel=wash(uv*1.5)*0.25+0.84;
    let scuff=mix(0.77+0.44*grain(floor(uv*21.)),1.,smoothstep(0.025,0.09,footprint));
    base=vec3f(0.61,0.368,0.164)*v.tint.y*gravel*scuff;
    if v.tint.z>0.5{
-     base=vec3f(0.47,0.40,0.333)*v.tint.y*gravel*shingled(uv*vec2f(3.,4.),footprint*3.5);
+     let paving=uv*vec2f(3.,4.)+0.18*vec2f(wash(uv*3.),wash(uv*4.));
+     let stone=grain(floor(paving+vec2f(floor(paving.y)*0.5,0.)));
+     base=mix(vec3f(0.31,0.302,0.346),vec3f(0.65,0.47,0.315),stone)*v.tint.y*gravel*shingled(paving,footprint*3.5);
+     base*=0.87+0.25*wash(paving*3.);
    }
  }else if v.tint.x>15.5{
    let broad=wash(uv*0.078);
@@ -240,7 +249,9 @@ fn vale(v:Vertex)->vec4f{
    let fleck=wash(uv*vec2f(4.,9.));
    let band=clamp(broad*0.68+turf*0.34+v.tint.z*0.29-0.09,0.,1.);
    base=mix(vec3f(0.058,0.222,0.048),vec3f(0.485,0.604,0.093),band*band)*v.tint.y;
-   base*=0.84+0.30*fleck+0.07*turf;
+   let blade=wash(uv*vec2f(24.,8.)+fleck*2.);
+   base*=0.75+0.36*fleck+0.08*turf+0.1*blade;
+   base+=vec3f(0.13,0.047,0.006)*smoothstep(0.51,0.94,turf)*blade;
  }else if v.tint.x>1.5{
    base=textureSampleGrad(paint,paint_sampler,v.tint.yz,(i32(round(v.tint.x))-2)%3,dp.xz,dq.xz).rgb;
  }else if v.tint.x>=0. {
@@ -259,19 +270,30 @@ fn vale(v:Vertex)->vec4f{
    }
    base*=0.82+0.31*wash(brush)+0.04*wash(brush*0.26);
  }
- let shade=visibility(p);
- let fill=mix(vec3f(0.335,0.39,0.467),vec3f(0.42,0.48,0.61),max(n.y,0.));
+ // Broken sunlight from broad bands of cloud shadow.
+ let sunwash=wash(uv*0.053+vec2f(0.013,0.009)*f.eye.w);
+ let shade=visibility(p)*(0.72+0.34*smoothstep(0.12,0.69,sunwash));
+ let fill=mix(vec3f(0.266,0.302,0.433),vec3f(0.347,0.40,0.565),max(n.y,0.));
  let direct=mix(vec3f(1.11,0.92,0.68),vec3f(1.73,0.58,0.17),dusk);
  let diffuse=shade*max(dot(n,f.sun.xyz),0.);
  let bounce=(1.-abs(n.y))*vec3f(0.126,0.074,0.032);
  var color=base*mix(fill+bounce+direct*diffuse,vec3f(0.098,0.149,0.385)*(0.78+abs(n.y)*0.32),night);
+ if v.tint.x>17.05 && v.tint.x<17.5 && dusk>0. {
+    let a=round((v.tint.x-17.)*10.)*1.5707963;
+    let across=fract(uv*0.5)*2.-1.;
+    let dist=length(across-vec2f(-cos(a),-sin(a))*0.81);
+    let fade=1.-smoothstep(0.68,1.,max(abs(across.x),abs(across.y)));
+    color+=vec3f(0.96,0.35,0.049)*fade*dusk/(1.+4.*dist*dist);
+ }
  if v.tint.x<0.{
     let line=uv*vec2f(1.5,3.4)-vec2f(0.09,0.49)*f.eye.w;
     let wave=wash(line+wash(line*0.4))+0.57*wash(line*2.3);
     let edge=smoothstep(1.14,1.52,wave);
     let stream=mix(vec3f(0.006,0.115,0.21),vec3f(0.046,0.43,0.405),wave*0.58);
     color=mix(stream,sky,0.51*pow(1.-abs(ray.y),3.))+edge*vec3f(0.76,0.73,0.54);
-    color*=mix(0.42+shade*0.47,0.17,night);
+    let glint=pow(max(0.,1.-abs(wave-0.82)),32.);
+    color*=mix(0.34+shade*0.5,0.23,night);
+    color+=mix(vec3f(0.24,0.26,0.24),vec3f(0.52,0.18,0.035),night)*glint*wash(uv*0.56);
  }
  let glass=distance(v.tint,vec3f(0.035,0.12,0.145))<0.002;
  let amber=distance(v.tint,vec3f(1.,0.52,0.088))<0.002 || distance(v.tint,vec3f(1.,0.60,0.14))<0.002;
@@ -299,5 +321,21 @@ struct Screen{ @builtin(position) pos:vec4f, @location(0) uv:vec2f }
  return Screen(vec4f(uv*vec2f(2.,-2.)+vec2f(-1.,1.),0.,1.),uv);
 }
 @fragment fn resolve(s:Screen)->@location(0) vec4f{
- return textureSample(scene_image,linear_filter,s.uv);
+ // Filter high contrast steps and scatter light around hot lanterns before UI.
+ let d=1./vec2f(textureDimensions(scene_image));
+ let c=textureSample(scene_image,linear_filter,s.uv).rgb;
+ let q=vec2f(d.x,-d.y);
+ let near=(textureSample(scene_image,linear_filter,s.uv+d*0.63).rgb+
+           textureSample(scene_image,linear_filter,s.uv-d*0.63).rgb+
+           textureSample(scene_image,linear_filter,s.uv+q*0.63).rgb+
+           textureSample(scene_image,linear_filter,s.uv-q*0.63).rgb)*0.25;
+ let contrast=length(c-near);
+ let paint=mix(c,near,0.44*smoothstep(0.09,0.49,contrast));
+ let spread=(textureSample(scene_image,linear_filter,s.uv+d*2.2).rgb+
+             textureSample(scene_image,linear_filter,s.uv-d*2.2).rgb+
+             textureSample(scene_image,linear_filter,s.uv+q*2.2).rgb+
+             textureSample(scene_image,linear_filter,s.uv-q*2.2).rgb)*0.25;
+ let light=max(vec3f(0.),near-0.64)*0.21+max(vec3f(0.),spread-0.48)*0.14;
+ let vignette=1.-0.24*dot(s.uv-0.5,s.uv-0.5);
+ return vec4f((paint+light)*vignette,1.);
 }

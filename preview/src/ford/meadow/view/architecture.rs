@@ -11,7 +11,23 @@ fn way(m: &mut Mesh, p: V, id: Id, k: Use, city: &City) {
             .and_then(|i| city.world.lots.get(&(i + floor(id) * PLANE)))
             .is_some_and(|lot| lot.kind.road())
     };
-    let ink = |value| [17., value, if stone { 1. } else { 0. }];
+    // Encode the lit curb in the paving material. Keep junctions clear.
+    let mut side = 0;
+    if stone && ((id % SIDE) + (id % PLANE / SIDE)).is_multiple_of(3) {
+        for (i, (dx, dz)) in [(0, -1), (1, 0), (0, 1), (-1, 0)].into_iter().enumerate() {
+            if connected(dx, dz) {
+                continue;
+            }
+            side = i + 1;
+            let q = p + V::new(dx as f32 * 0.81, 0.02, dz as f32 * 0.81);
+            m.ring(q.to_array(), 0.13, 0.066, 0.28, 6, ROCK);
+            m.ring((q + V::Y * 0.28).to_array(), 0.051, 0.034, 0.92, 6, OAK);
+            m.ring((q + V::Y * 1.2).to_array(), 0.11, 0.15, 0.27, 6, GLOW);
+            m.ring((q + V::Y * 1.47).to_array(), 0.2, 0., 0.19, 6, SLATE);
+            break;
+        }
+    }
+    let ink = |value| [17. + side as f32 * 0.1, value, if stone { 1. } else { 0. }];
     rect(m, p, 2., 2., ink(1.));
     for s in [-1., 1.] {
         for x_edge in [false, true] {
@@ -159,6 +175,52 @@ fn steep(m: &mut Mesh, p: V, h: f32, clay: Color, wall: Color) {
     block(m, apex - V::Y * 0.038, 0.12, 0.085, 1.67, WOOD)
 }
 
+// Projecting attic with its own pitched roof, flashing and mullion.
+// Local X points down the slope and local Z follows the main ridge.
+fn dormer(m: &mut Mesh, p: V, pitch: f32, side: f32, clay: Color, wall: Color) {
+    let x = V::X * side;
+    let sill = p + x * 0.67 + V::Z * 0.26 + V::Y * (0.147 * pitch);
+    let edge = sill + V::Y * (pitch * 0.47);
+    let peak = edge + V::Y * 0.216;
+    for s in [-1., 1.] {
+        let z = V::Z * s;
+        let a = edge + z * 0.183;
+        m.tri(edge.to_array(), a.to_array(), peak.to_array(), wall);
+        quad(
+            m,
+            [
+                a,
+                a - x * 0.42,
+                sill - x * 0.42 + z * 0.183,
+                sill + z * 0.183,
+            ],
+            wall,
+        );
+        let fascia = edge + z * 0.227 + x * 0.052;
+        let ridge = peak + x * 0.052;
+        quad(
+            m,
+            [fascia, fascia - x * 0.583, ridge - x * 0.583, ridge],
+            clay,
+        );
+        quad(
+            m,
+            [fascia, ridge, ridge - V::Y * 0.033, fascia - V::Y * 0.033],
+            OAK,
+        );
+    }
+    let q = (sill + edge) * 0.5;
+    face(m, q, V::Z * 0.184, V::Y * pitch * 0.236, WOOD);
+    face(m, q + x * 0.008, V::Z * 0.122, V::Y * pitch * 0.161, GLASS);
+    face(
+        m,
+        q + x * 0.016,
+        V::Z * 0.014,
+        V::Y * pitch * 0.169,
+        PLASTER,
+    );
+}
+
 pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
     let key = hash(u32::from(id) + 172);
     let civic = matches!(k, Clinic | School);
@@ -192,6 +254,21 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
         block(m, p + V::Y * 0.855, 1.55, y - 0.855, 1.32, wall);
     }
     steep(m, p + V::Y * y, pitch, clay, wall);
+    if !civic && pitch > 0.74 {
+        dormer(
+            m,
+            p + V::Y * y,
+            pitch,
+            if key % 2 == 1 { -1. } else { 1. },
+            clay,
+            wall,
+        );
+    }
+    let shutters = [
+        [0.03, 0.183, 0.162],
+        [0.282, 0.075, 0.032],
+        [0.04, 0.129, 0.236],
+    ][(key % 3) as usize];
     for s in [-1., 1.] {
         for level in 0..=usize::from(tall) {
             let bottom = if level == 0 { 0.14 } else { 0.85 };
@@ -215,13 +292,57 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id) {
                 face(m, side + V::Z * at, V::Z * 0.032, up, OAK)
             }
             for at in [-0.286, 0.286] {
-                face(m, side + V::Z * at, V::Z * 0.114, V::Y * 0.17, GLASS)
+                let q = side + V::Z * at;
+                face(m, q, V::Z * 0.114, V::Y * 0.17, GLASS);
+                face(m, q + V::X * (0.008 * s), V::Z * 0.117, V::Y * 0.013, WOOD);
+                for a in [-1., 1.] {
+                    face(
+                        m,
+                        q + V::Z * (a * 0.169),
+                        V::Z * 0.048,
+                        V::Y * 0.178,
+                        shutters,
+                    );
+                }
+                if level == 0 {
+                    block(m, q - V::Y * 0.212, 0.12, 0.044, 0.355, ROCK);
+                }
             }
         }
     }
     block(m, p + V::Z * 0.64, 0.374, 0.679, 0.07, OAK);
     block(m, p + V::Z * 0.78, 0.50, 0.089, 0.235, ROCK);
     block(m, p + V::new(0.11, 0.328, 0.69), 0.049, 0.044, 0.03, GLOW);
+    if !civic {
+        let lintel = p + V::new(0., 0.758, 0.642);
+        for s in [-1., 1.] {
+            let q = lintel + V::X * (0.276 * s);
+            quad(
+                m,
+                [
+                    q,
+                    q + V::Z * 0.27 - V::Y * 0.091,
+                    q + V::Z * 0.27 - V::Y * 0.132,
+                    q - V::Y * 0.051,
+                ],
+                OAK,
+            );
+        }
+        face(
+            m,
+            lintel + V::new(0., -0.045, 0.135),
+            V::X * 0.302,
+            V::new(0., -0.045, 0.135),
+            clay,
+        );
+        face(
+            m,
+            lintel + V::new(0., -0.114, 0.27),
+            V::X * 0.302,
+            V::Y * 0.024,
+            WOOD,
+        );
+    }
     let chimney = p + V::new(if key % 2 == 1 { 0.49 } else { -0.49 }, y, -0.23);
     let height = if k == Industry { 1.52 } else { pitch * 0.91 };
     block(m, chimney, 0.218, height, 0.219, ROCK);

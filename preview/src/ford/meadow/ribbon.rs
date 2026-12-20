@@ -10,9 +10,14 @@ fn frame(c: &mut Canvas<Button>, [x, y, w, h]: [f32; 4]) {
     c.rect([x - 2., y - 2., w + 4., h + 4.], [0.055, 0.037, 0.022]);
     c.rect([x - 1., y - 1., w + 2., h + 2.], [0.49, 0.29, 0.085]);
     c.panel([x, y, w, h], BG);
+    c.rect([x + 8., y + 1., w - 16., 1.], [0.22, 0.137, 0.049]);
+    c.rect([x + 8., y + h - 2., w - 16., 1.], [0.14, 0.071, 0.023]);
     for a in [x + 3., x + w - 6.] {
         for b in [y + 3., y + h - 6.] {
-            c.rect([a, b, 3., 3.], GOLD)
+            c.rect([a - 2., b + 1., 7., 1.], GOLD);
+            c.rect([a + 1., b - 2., 1., 7.], GOLD);
+            c.rect([a, b, 3., 3.], [0.37, 0.16, 0.026]);
+            c.rect([a, b, 2., 2.], GOLD)
         }
     }
 }
@@ -129,6 +134,21 @@ fn icon(c: &mut Canvas<Button>, x: f32, y: f32, i: usize) {
             " ggggggg ",
         ],
     ];
+    // Painted enamel badges in hammered brass bezels.
+    for (radius, tint) in [
+        (17., [0.34, 0.16, 0.041]),
+        (16., [0.079, 0.043, 0.019]),
+        (14., [0.011, 0.023, 0.031]),
+    ] {
+        for j in -8..=8 {
+            let v = j as f32 * radius / 9.;
+            let u = (radius * radius - v * v).sqrt();
+            c.rect(
+                [x + 13.5 - u, y + 13. + v - 1., 2. * u, 2.],
+                tint.map(|k| k * (1. - v * 0.035)),
+            );
+        }
+    }
     for (row, line) in art[i].iter().enumerate() {
         for (col, ch) in line.bytes().enumerate() {
             let tint = match ch {
@@ -140,7 +160,13 @@ fn icon(c: &mut Canvas<Button>, x: f32, y: f32, i: usize) {
                 b'r' => [0.84, 0.16, 0.054],
                 _ => continue,
             };
-            c.rect([x + col as f32 * 3., y + row as f32 * 3., 3., 3.], tint)
+            let left = x + col as f32 * 3.;
+            let top = y + row as f32 * 3.;
+            let shade = 1.07 - (row + col) as f32 * 0.024;
+            c.rect([left, top, 3., 3.], tint.map(|k| (k * shade).min(1.)));
+            if row == 0 || art[i][row - 1].as_bytes()[col] != ch {
+                c.rect([left, top, 3., 0.83], tint.map(|k| 0.18 + k * 0.8));
+            }
         }
     }
 }
@@ -458,7 +484,13 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         if on {
             c.rect([x, 648., 76., 2.], GOLD)
         }
-        icon(c, x + 24., 653., pic);
+        for sign in [-1., 1.] {
+            let cx = x + 38. + sign * 25.;
+            let color = if on { GOLD } else { [0.20, 0.109, 0.031] };
+            c.rect([cx - 4., 666., 9., 1.], color);
+            c.rect([cx, 664., 1., 5.], color);
+        }
+        icon(c, x + 24., 654., pic);
         c.center(x + 38., 683., 0, s, if on { GOLD } else { WHITE });
     }
     frame(c, [1050., 646., 216., 61.]);
@@ -578,7 +610,7 @@ impl Meadow {
             self.tray = 6;
             self.selected = self.city.world.finance.households.keys().next().copied();
         }
-        if name == "vale_lane" {
+        if matches!(name, "vale_lane" | "vale_evening") {
             self.camera.radius = 7.;
             self.camera.pitch = 0.33;
             self.camera.yaw = 1.49;
