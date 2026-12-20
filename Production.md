@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P42 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P43 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Gameplay priority
 
@@ -210,3 +210,7 @@ Lifts move farm carts between levels. Each separate walking district needs a sta
 Before this change a canopy lift closure after crossing held the cart on the destination level. A closure before crossing could stall the entire farm. Carts now route from their actual tiles, divert to a reachable staffed market with room or hold picked cargo. Unpicked reservations release when disconnected. L > Food distinguishes a broken freight connection from a local shortage.
 
 Tested underground and canopy lift closures at reservation, pickup and after crossing. All six save and restore comparisons agreed with uninterrupted play. During a separate six-meal isolation starting before the first delivery, missed portions without imports fell from 445 to 290 in the canopy trial, all in the isolated district. Underground isolation missed 235. Emergency orders brought both to zero for 696 and 564 crowns respectively, including the order for the upcoming meal. Restoring the lift or adding passenger stairs separately returned the final meal to zero misses without imports. Regular treasury throughout. Repeat with cargo test --locked -p observer-sim --test supply -- --nocapture.
+
+## P43 Aging and population in Free Build
+
+Roadmap section 14 adds P43–66. Open P > Households > Population. Live midnights age residents. Children consume food and join the workforce at 18. Initial adults have staggered ages. The starting lifespan is 80 years with active duty delaying removal. A new adult takes over a home without an adult. Historical jumps still freeze the street. Funded tests covered a natural birth on the 32nd midnight, replay, food conservation and an accelerated old-age death.

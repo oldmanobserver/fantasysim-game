@@ -1,0 +1,201 @@
+//! Live cohort clock. Historical projections intentionally leave street time alone.
+use super::*;
+const YEAR: u32 = 365;
+#[derive(Default, Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Population {
+    ages: BTreeMap<u64, u32>,
+    sizes: BTreeMap<Id, u32>,
+    births: u64,
+    deaths: u64,
+    settlers: u64,
+}
+impl Society {
+    pub(in crate::meadow) fn base_size(&self, home: Id, original: u32) -> u32 {
+        self.population
+            .sizes
+            .get(&home)
+            .copied()
+            .unwrap_or(original)
+    }
+    pub(in crate::meadow) fn retain_population(&mut self, e: &Economy, sites: &BTreeMap<Id, Use>) {
+        self.population
+            .ages
+            .retain(|id, _| e.residents.contains_key(id));
+        self.population
+            .sizes
+            .retain(|h, _| sites.get(h) == Some(&Homes));
+    }
+}
+impl City {
+    pub fn working_age(&self, id: u64) -> bool {
+        self.world
+            .society
+            .population
+            .ages
+            .get(&id)
+            .is_none_or(|&a| a >= 18 * YEAR)
+    }
+    fn settle(&mut self, home: Id, age: u32) -> u64 {
+        let w = &mut self.world;
+        let at = w.plots[&home].front;
+        w.economy.next_id += 1;
+        let id = w.economy.next_id;
+        w.economy.residents.insert(
+            id,
+            Resident {
+                home,
+                at,
+                next: at,
+                job: None,
+                target: None,
+                shopping: false,
+                blocked: false,
+                basket: 0,
+                leisure: false,
+                leisure_day: 0,
+                leisure_visits: 0,
+            },
+        );
+        w.society.population.ages.insert(id, age);
+        id
+    }
+    pub(super) fn population_day(&mut self) {
+        if self.world.ticks % 720 != 480 {
+            return;
+        }
+        let day = (self.world.ticks + 240) / 720;
+        let mut groups = BTreeMap::<Id, Vec<u64>>::new();
+        let mut changed = false;
+        let w = &mut self.world;
+        for (&id, r) in &w.economy.residents {
+            let age = w.society.population.ages.entry(id).or_insert_with(|| {
+                let mix = id.wrapping_mul(7919) ^ u64::from(w.seed);
+                if id.is_multiple_of(11) {
+                    80 * YEAR - 40 - (mix % YEAR as u64) as u32
+                } else {
+                    20 * YEAR + (mix % (45 * YEAR) as u64) as u32
+                }
+            });
+            *age = age.saturating_add(1);
+            changed |= *age == 18 * YEAR;
+            if w.society.arrivals.get(&r.home) != Some(&id) {
+                groups.entry(r.home).or_default().push(id);
+            }
+        }
+        for (home, mut members) in groups {
+            let original = members.len();
+            let deceased: Vec<_> = members
+                .iter()
+                .copied()
+                .filter(|&id| {
+                    self.world.society.population.ages[&id] >= 80 * YEAR && !self.on_duty(id)
+                })
+                .collect();
+            for id in deceased {
+                let w = &mut self.world;
+                let r = w.economy.residents.remove(&id).unwrap();
+                w.economy.lost += u64::from(r.basket);
+                w.society.population.ages.remove(&id);
+                w.society.population.deaths += 1;
+                members.retain(|&i| i != id);
+                changed = true;
+            }
+            // A vacant deed gets a new adult settler. A minor cannot head a home alone.
+            if !members.iter().any(|&id| self.working_age(id)) {
+                members.push(self.settle(home, 28 * YEAR));
+                self.world.society.population.settlers += 1;
+            }
+            let s = &self.world.society;
+            if members.len() + (s.arrival(home) as usize) < 6
+                && day >= 32
+                && (day + u64::from(home) * 17).is_multiple_of(2 * YEAR as u64)
+                && s.needs.get(&home).is_some_and(Needs::willing)
+                && members
+                    .iter()
+                    .filter(|i| (18 * YEAR..46 * YEAR).contains(&s.population.ages[i]))
+                    .count()
+                    >= 2
+            {
+                members.push(self.settle(home, 0));
+                self.world.society.population.births += 1;
+                changed = true;
+            }
+            if members.len() != original {
+                self.world
+                    .society
+                    .population
+                    .sizes
+                    .insert(home, members.len() as u32);
+            }
+        }
+        if changed {
+            self.rebuild();
+        }
+    }
+    pub(super) fn valid_population(&self) -> bool {
+        let p = &self.world.society.population;
+        p.sizes.iter().all(|(&h, &n)| {
+            (1..=6).contains(&n)
+                && self
+                    .world
+                    .lots
+                    .get(&h)
+                    .is_some_and(|l| l.kind == Homes && l.built())
+        }) && p
+            .ages
+            .iter()
+            .all(|(id, &age)| age < 10000 * YEAR && self.world.economy.residents.contains_key(id))
+            && p.births <= self.world.economy.next_id
+            && p.deaths <= self.world.economy.next_id
+            && p.settlers <= self.world.economy.next_id
+    }
+    pub fn population_lines(&self, selected: Option<Id>) -> Vec<String> {
+        let p = &self.world.society.population;
+        let kids = p.ages.values().filter(|&&a| a < 18 * YEAR).count();
+        let elders = p.ages.values().filter(|&&a| a >= 65 * YEAR).count();
+        let mut lines = vec![
+            format!("{} residents", self.total.people),
+            format!("Children {kids}   Seniors {elders}"),
+            format!("Births {}   Deaths {}", p.births, p.deaths),
+            format!("New guardians / settlers {}", p.settlers),
+            "Ages update at live midnight".into(),
+            "Choose a home for ages".into(),
+        ];
+        if let Some(h) = selected.map(|h| self.root(h)) {
+            for (&id, _) in self
+                .world
+                .economy
+                .residents
+                .iter()
+                .filter(|(_, r)| r.home == h)
+            {
+                let age = p
+                    .ages
+                    .get(&id)
+                    .map_or("Arriving".into(), |a| format!("{} years", a / YEAR));
+                lines.push(format!("Resident {id}   {age}"));
+            }
+        }
+        lines
+    }
+}
+#[test]
+fn live_cohorts() {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let a = tile(44, 46).unwrap();
+    c.author(creator::Action::Village, a, a).unwrap();
+    for _ in 0..480 {
+        c.step();
+    }
+    let id = *c.world.economy.residents.keys().next().unwrap();
+    c.world.society.population.ages.insert(id, 80 * YEAR - 1);
+    for _ in 0..720 {
+        c.step();
+    }
+    assert!(!c.world.economy.residents.contains_key(&id));
+    assert_eq!(c.world.society.population.deaths, 1);
+    assert_eq!(c.total.people as usize, c.world.economy.residents.len());
+    assert!(!c.world.finance.unlimited);
+    c.restore(&c.encode().unwrap()).unwrap();
+}

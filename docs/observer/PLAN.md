@@ -2,6 +2,10 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Living civilization
+
+Follow the [P43–P66 roadmap](../../../fantasysim-items/2026/Requirements/Fantasy_City_Builder_Development_Roadmap_v0.1.md) section 14. Use P43–48 for population, family, housing, work, wealth and public safety, P49–54 for economic management, P55–60 for fantasy societies and P61–66 for continuity and scale. Production.md records delivered scope.
+
 ## Simulation priority
 
 AV14–16 apply to all future milestones. Give the player a consequential choice such as a location, policy, service or risk. Residents and institutions handle routine decisions, resource use and recovery. Prefer observing a resident, explaining a shortage or tracing a consequence over adding more placement tools. Keep optional fine control separate from the default path. Check that progress continues away from the camera and survives save and load. Generations runs daily historical events independently of movement ticks. See [Generations](../../Generations.md) for projection limits. Keep measured small-settlement results separate from large-city estimates.
@@ -12,7 +16,7 @@ The owner rejected the earlier milestone labels as a measure of full design comp
 
 ## Current production follow-up
 
-Read P6 through P42 in [Production](../../Production.md) and the latest tracker. Preserve the timed native orbit, institutional reach, credit recovery, local scores, journal replay and overlapping treaties when expanding the game. The owner has moved the priority to gameplay. Test management decisions and autonomous recovery in fresh cities. Art parity is still open and can wait. Keep measurements for individual fixtures distinct from general population limits.
+Read P6 through P43 in [Production](../../Production.md) and the latest tracker. Preserve the timed native orbit, institutional reach, credit recovery, local scores, journal replay and overlapping treaties when expanding the game. The owner has moved the priority to gameplay. Test management decisions and autonomous recovery in fresh cities. Art parity is still open and can wait. Keep measurements for individual fixtures distinct from general population limits.
 
 ## Decision order
 

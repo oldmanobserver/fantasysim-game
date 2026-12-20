@@ -287,7 +287,7 @@ impl City {
         let mut n = (id as u32 ^ self.world.seed).wrapping_mul(0x9e3779b9);
         n ^= n >> 16;
         (
-            1 + n % 6 + self.world.society.arrival(id),
+            self.world.society.base_size(id, 1 + n % 6) + self.world.society.arrival(id),
             self.world
                 .origins
                 .get(&id)

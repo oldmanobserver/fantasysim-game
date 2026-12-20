@@ -3,9 +3,15 @@
 ## Current handoff | 20 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P42. Try P > Journals, Households and Hearings, then F > Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
-- **Evidence** target/reviews/20261220-154554-477.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
-- **Next** Continue gameplay in Free Build. The owner considers the current graphics sufficient. Use campaign-check.json, the growth example and the projection example as regular-treasury baselines. Run cargo test --locked -p observer-sim --test supply -- --nocapture for cross-level supply and outage recovery. Future stress tests could combine rolling power failures and simultaneous market closures. Keep projections equivalent to daily settlement and measure large-city memory near the archive limit. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P43. Try P > Journals, Households and Hearings, then F > Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
+- **Evidence** target/p43-test.log. See Production.md for controls and scope.
+- **Next** P44 marriages, household succession and family records. Test and commit each milestone on main in both repositories. No pushes.
+
+## 20 December 2026 | P43 Aging and population in Free Build
+
+Roadmap section 14 adds P43–66. Open P > Households > Population. Live midnights age residents. Children consume food and join the workforce at 18. Initial adults have staggered ages. The starting lifespan is 80 years with active duty delaying removal. A new adult takes over a home without an adult. Historical jumps still freeze the street. Funded tests covered a natural birth on the 32nd midnight, replay, food conservation and an accelerated old-age death.
+
+Strict Clippy and 217 locked workspace tests passed. See target/p43-test.log. Full replay and capture follow at P48.
 
 ## 20 December 2026 | P42 Recover deliveries during lift outages
 

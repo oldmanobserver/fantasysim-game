@@ -5,6 +5,8 @@ use services::Kind;
 #[path = "households.rs"]
 mod households;
 use households::Needs;
+#[path = "population.rs"]
+mod population;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
     Charter,
@@ -45,6 +47,7 @@ struct Circle {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Society {
+    population: population::Population,
     needs: BTreeMap<Id, Needs>,
     grants: bool,
     circles: BTreeMap<Id, Circle>,
@@ -70,6 +73,7 @@ pub struct Society {
 impl Default for Society {
     fn default() -> Self {
         Self {
+            population: Default::default(),
             needs: BTreeMap::new(),
             grants: false,
             circles: BTreeMap::new(),
@@ -644,6 +648,7 @@ impl City {
         self.world.society.last_tick = self.world.ticks;
         if live {
             self.review_needs(day);
+            self.population_day();
         }
         if live && day % 7 == 2 {
             self.applications(day)
@@ -665,7 +670,8 @@ impl City {
     pub fn valid_society(&self) -> bool {
         let s = &self.world.society;
         let e = &self.world.economy;
-        self.valid_needs()
+        self.valid_population()
+            && self.valid_needs()
             && s.trust <= 100
             && s.affinity <= 100
             && s.last_tick <= self.world.ticks

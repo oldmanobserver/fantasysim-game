@@ -262,7 +262,8 @@ impl City {
         let mut pool = BTreeMap::<Id, Vec<u64>>::new();
         let guards = self.estate_workers();
         for (&id, p) in &self.world.economy.residents {
-            if p.job.is_none() && !self.on_duty(id) && !guards.contains(&id) {
+            if self.working_age(id) && p.job.is_none() && !self.on_duty(id) && !guards.contains(&id)
+            {
                 if let Some(net) = self.district(p.home) {
                     pool.entry(net).or_default().push(id)
                 }

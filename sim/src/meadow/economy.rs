@@ -202,6 +202,7 @@ impl City {
                 false
             }
         });
+        self.world.society.retain_population(&e, &sites);
         let meal = advance && self.world.ticks.is_multiple_of(MEAL_INTERVAL);
         if meal {
             e.relief.missed = 0;
@@ -263,7 +264,7 @@ impl City {
         // the local workforce, giving food production and trade first call.
         let mut active = BTreeSet::new();
         for (&id, r) in &e.residents {
-            if self.on_duty(id) {
+            if !self.working_age(id) || self.on_duty(id) {
                 continue;
             }
             if let Some(job) = self.district(r.home).and_then(|d| jobs.get_mut(&d)?.pop()) {
@@ -272,7 +273,7 @@ impl City {
         }
         let mut available = active.clone();
         for (&id, r) in &mut e.residents {
-            if self.on_duty(id) {
+            if !self.working_age(id) || self.on_duty(id) {
                 r.job = None;
                 continue;
             }
@@ -289,7 +290,7 @@ impl City {
                 .push(job);
         }
         for (&id, r) in &mut e.residents {
-            if r.job.is_some() || self.on_duty(id) {
+            if !self.working_age(id) || r.job.is_some() || self.on_duty(id) {
                 continue;
             }
             r.job = self.district(r.home).and_then(|d| jobs.get_mut(&d)?.pop());

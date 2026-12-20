@@ -220,7 +220,11 @@ impl City {
                 let mut roster: Vec<_> = e
                     .residents
                     .iter()
-                    .filter(|(i, p)| !staff.contains(i) && self.district(p.home) == Some(district))
+                    .filter(|(i, p)| {
+                        self.working_age(**i)
+                            && !staff.contains(i)
+                            && self.district(p.home) == Some(district)
+                    })
                     .map(|(&i, p)| (p.job.is_some(), i))
                     .collect();
                 roster.sort_unstable();
