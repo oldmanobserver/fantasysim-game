@@ -1151,8 +1151,8 @@ impl Meadow {
                     V::new(7., 1.48, 0.6)
                 };
                 self.camera.yaw = if mine { -0.43 } else { 1.31 };
-                self.camera.pitch = if mine { 0.16 } else { 0.174 };
-                self.camera.radius = if mine { 9.6 } else { 10.2 };
+                self.camera.pitch = if mine { 0.184 } else { 0.245 };
+                self.camera.radius = if mine { 11.2 } else { 14.2 };
                 self.zoom = self.camera.radius;
                 self.refresh();
             }

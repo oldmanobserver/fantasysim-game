@@ -3,9 +3,15 @@
 ## Current handoff | 20 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P23. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
-- **Evidence** target/reviews/20261220-114343-111.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P24. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
+- **Evidence** target/reviews/20261220-114740-905.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
 - **Next** Compare the latest live captures and art review with the GDD and the original Art Direction PDF. See Production.md for remaining gaps and live checks. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P24 High gardens and foundry walks
+
+Started on main at game 66b1b29 and items bf8afd4. Compared free_copperdeep and free_boughs with pages 5 and 6. Copperdeep has a lit foundry gallery above its northern arcade. Tall trees carry lookout rings in clear areas, with smaller branching trees in deep home gardens. Removed duplicate rear planters to keep the original vertex ceiling. The paired garden beds still showed repeated cones. Grass highlights are softer in vale_pasture.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 182 tests, replay and 136 PNG captures passed. Verified target/reviews/20261220-114740-905.zip and its report. Human acceptance remains open.
 
 ## 20 December 2026 | P23 Village faces and painted stone
 

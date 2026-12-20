@@ -192,6 +192,77 @@ fn arch(m: &mut Mesh, p: V, seed: u32) {
         block(m, center - V::Y * 0.319, 0.097, 0.486, 0.094, LAMP);
     }
 }
+// The north wall steps back above the existing arcade. Reserve the front
+// of the cut for a lit foundry walk. Never claim a playable cell.
+fn gallery(m: &mut Mesh, p: V, id: Id) {
+    let base = p + V::new(0., 2.37, 0.42);
+    let seed = u32::from(id) * 73;
+    let level = i32::from(id % SIDE) % 6;
+    let h = 1.12 + noise(seed) * 0.47;
+    block(m, base, 2., 0.14, 1.12, ROCK);
+    block(m, base + V::new(0., 0.08, 0.56), 2., 0.04, 0.03, GILT);
+    if level == 0 || level == 3 {
+        geode(m, base + V::new(-0.48, 0.14, 0.21), seed, 0.78);
+        // Twin buttresses carry the elevated line of lanterns.
+        for s in [-1., 1.] {
+            let post = base + V::new(0.81 * s, 0.14, 0.24);
+            block(m, post, 0.18, 1.91, 0.21, ROCK);
+            for y in [0.26, 1.74] {
+                block(m, post + V::Y * y, 0.24, 0.085, 0.27, GILT);
+            }
+            block(m, post + V::Y * 1.91, 0.13, 0.29, 0.14, LAMP);
+        }
+    } else {
+        let q = base - V::Z * 0.34;
+        block(m, q, 1.68, h, 0.81, ROCK);
+        for i in -2..=2 {
+            let a = q + V::new(i as f32 * 0.309, 0.42, 0.412);
+            block(m, a, 0.214, 0.49, 0.057, IRON);
+            block(m, a + V::new(0., 0.052, 0.032), 0.151, 0.383, 0.031, LAMP);
+            block(m, a + V::Z * 0.051, 0.024, 0.49, 0.016, BRONZE);
+        }
+        let roof = q + V::Y * h;
+        block(m, roof, 1.85, 0.103, 1.02, GILT);
+        for sign in [-1., 1.] {
+            let a = roof + V::new(0.925 * sign, 0.09, 0.51);
+            let b = roof + V::new(0., 0.73, 0.51);
+            quad(m, [a, b, b - V::Z, a - V::Z], [18., 0.85, 0.]);
+            m.tri(
+                a.to_array(),
+                b.to_array(),
+                (roof + V::new(0., 0.09, 0.51)).to_array(),
+                BRONZE,
+            );
+        }
+        let stack = roof + V::new(-0.49, 0.21, 0.12);
+        m.ring(stack.to_array(), 0.158, 0.119, 1.09, 8, COPPER);
+        m.ring(
+            (stack + V::Y * 1.27).to_array(),
+            0.174,
+            0.174,
+            0.116,
+            8,
+            GILT,
+        );
+    }
+    for x in [-0.84, 0., 0.84] {
+        block(m, base + V::new(x, 0.14, 0.49), 0.09, 0.31, 0.09, BRONZE);
+    }
+    block(m, base + V::new(0., 0.43, 0.49), 2., 0.057, 0.074, GILT);
+}
+
+#[test]
+fn foundry_walk_stays_above_its_arch() {
+    for id in PLANE..PLANE + 6 {
+        let mut m = Mesh::default();
+        gallery(&mut m, V::ZERO, id);
+        assert!(m
+            .0
+            .iter()
+            .all(|v| v[0].abs() <= 1. && v[2].abs() <= 1. && v[1] >= 2.37));
+    }
+}
+
 fn rock(m: &mut Mesh, p: V, h: f32, seed: u32) {
     let axis = |i: usize| {
         let (s, c) = (TAU * i as f32 / 8. + 0.397).sin_cos();
@@ -255,7 +326,8 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
         let p = point(id) - V::Y * 0.061;
         if rank == 3 {
             arch(m, p, seed);
-            rock(m, p - V::Z * 0.24, 3.05 + noise(seed) * 0.99, seed);
+            rock(m, p - V::Z * 0.24, 2.31, seed);
+            gallery(m, p, id);
             for step in 1..=3 {
                 let Some(b) = id.checked_sub(step * SIDE).filter(|&n| n >= PLANE) else {
                     break;

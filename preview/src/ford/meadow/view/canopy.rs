@@ -168,6 +168,48 @@ fn support(m: &mut Mesh, p: V, seed: u32, detail: bool) {
     }
 }
 
+// A branching shade tree in a deep rear garden. Keep the point of
+// attachment and outermost flowers within the parcel, even on narrow sites.
+pub(super) fn garden_tree(m: &mut Mesh, p: V, seed: u32) {
+    let h = 2.57 + noise(seed) * 1.78;
+    let fork = p + V::new(0.105, h * 0.54, 0.);
+    let top = p + V::new(-0.095, h, 0.);
+    limb(m, &[(p, 0.29), (fork, 0.173), (top, 0.065)], 6, seed);
+    for i in 0..4 {
+        let axis = radial(i as f32 * 1.571 + noise(seed) * 5.);
+        let tip = p + axis * 0.49 + V::Y * h * (0.73 + noise(seed + i) * 0.26);
+        limb(m, &[(fork, 0.082), (tip, 0.041)], 4, seed + i);
+        leaves(m, tip, 0.415, seed + i, 1.);
+    }
+    leaves(m, top, 0.697, seed + 9, 2.);
+}
+
+// Ring balconies on the surrounding old growth are scenery. Deck supports
+// and playable landing access remain entirely owned by the city.
+fn lookout(m: &mut Mesh, p: V, seed: u32) {
+    m.ring(p.to_array(), 1.19, 2.37, 0.58, 14, BARK);
+    let lip = p + V::Y * 0.574;
+    m.ring(lip.to_array(), 2.39, 2.407, 0.097, 14, GOLD);
+    for i in 0..14 {
+        let a = radial(TAU * i as f32 / 14.);
+        let b = radial(TAU * (i + 1) as f32 / 14.);
+        let q = lip + V::Y * 0.096;
+        m.tri(
+            q.to_array(),
+            (q + a * 2.402).to_array(),
+            (q + b * 2.402).to_array(),
+            IVORY,
+        );
+        m.ring((q + a * 2.32).to_array(), 0.053, 0.032, 0.424, 4, GOLD);
+        let x = q + V::Y * 0.403 + a * 2.32;
+        let y = q + V::Y * 0.403 + b * 2.32;
+        quad(m, [x, y, y + V::Y * 0.056, x + V::Y * 0.056], GOLD);
+        if i % 5 == 0 {
+            wisteria(m, lip + a * 2.385, V::Y.cross(a), seed + i);
+        }
+    }
+}
+
 fn giant(m: &mut Mesh, p: V, h: f32, seed: u32) {
     let lean = radial(noise(seed + 3) * TAU);
     let knee = p + lean * (h * 0.093) + V::Y * h * 0.32;
@@ -184,6 +226,9 @@ fn giant(m: &mut Mesh, p: V, h: f32, seed: u32) {
         9,
         seed,
     );
+    if h > 12. && seed.is_multiple_of(3) {
+        lookout(m, fork + V::Y * 0.37, seed);
+    }
     let hue = if seed % 3 == 1 { 1. } else { 2. };
     for j in 0u32..5 {
         let axis = radial(j as f32 * 2.4 + noise(seed + 29) * TAU);
@@ -249,7 +294,7 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
                 }
             }
             let h = if clear {
-                12.1 + noise(seed + 3) * 8.6
+                14.5 + noise(seed + 3) * 9.5
             } else {
                 6.7 + noise(seed + 6) * 2.12
             };

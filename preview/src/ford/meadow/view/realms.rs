@@ -150,7 +150,7 @@ fn leaf_roof(m: &mut Mesh, p: V, seed: u32) {
 }
 
 fn bower(m: &mut Mesh, p: V, seed: u32) {
-    let h = 0.995 + noise(seed + 4) * 0.47;
+    let h = 0.995 + noise(seed + 4) * 0.74;
     block(m, p, 1.741, 0.132, 1.45, BRASS);
     block(m, p + V::Y * 0.128, 1.417, h, 1.2, PEARL);
     block(m, p + V::Y * (h + 0.119), 1.526, 0.094, 1.294, BRASS);
@@ -261,7 +261,10 @@ pub(super) fn home(m: &mut Mesh, p: V, id: Id, w: f32, d: f32, canopy: bool) {
         );
     }
     if canopy {
-        bower(m, q, seed)
+        bower(m, q, seed);
+        if d >= 2. {
+            canopy::garden_tree(m, p + V::Z * (2. - 2. * d), seed);
+        }
     } else {
         stonehouse(m, q, seed)
     }
@@ -280,23 +283,18 @@ pub(super) fn home(m: &mut Mesh, p: V, id: Id, w: f32, d: f32, canopy: bool) {
             let post = edge + V::Z * (0.904 - i as f32 * 0.904);
             block(m, post, 0.082, 0.284, 0.082, c);
         }
-        if d > 1. {
+        if d > 1. && !canopy {
             let a = p + V::new(s * 0.434, 0.094, 1.606 - d * 2.);
-            if canopy {
-                m.ring(a.to_array(), 0.281, 0.335, 0.283, 8, WOOD);
-                wisteria(m, a + V::new(0., 0.33, 0.31), seed + 31);
-            } else {
-                m.ring(a.to_array(), 0.272, 0.212, 0.364, 8, IRON);
-                for i in 0..3 {
-                    m.ring(
-                        (a + V::new((i as f32 - 1.) * 0.114, 0.364, 0.)).to_array(),
-                        0.073,
-                        0.,
-                        0.171 + noise(seed + i) * 0.37,
-                        5,
-                        [0.011, 0.99, 0.982],
-                    );
-                }
+            m.ring(a.to_array(), 0.272, 0.212, 0.364, 8, IRON);
+            for i in 0..3 {
+                m.ring(
+                    (a + V::new((i as f32 - 1.) * 0.114, 0.364, 0.)).to_array(),
+                    0.073,
+                    0.,
+                    0.171 + noise(seed + i) * 0.37,
+                    5,
+                    [0.011, 0.99, 0.982],
+                );
             }
         }
     }

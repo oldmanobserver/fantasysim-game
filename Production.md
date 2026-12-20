@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P23 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P24 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Visual acceptance
 
@@ -113,3 +113,7 @@ Y visits the closest developed surface farm measuring at least 3 by 3. Cattle an
 ## P23 Village faces and painted stone
 
 Compared vale_faces, vale_gables, vale_capital and vale_pasture with P22 and pages 3, 4 and 7. Added rounded stone courses, reflected daylight, glazed roof details, curved caps and chimneys, varied eye and brow shapes, hair, tailoring and individual crop heads. Close grass highlights looked too strong in the first review.
+
+## P24 High gardens and foundry walks
+
+Compared free_copperdeep and free_boughs with pages 5 and 6. Copperdeep has a lit foundry gallery above its northern arcade. Tall trees carry lookout rings in clear areas, with smaller branching trees in deep home gardens. Removed duplicate rear planters to keep the original vertex ceiling. The paired garden beds still showed repeated cones. Grass highlights are softer in vale_pasture.

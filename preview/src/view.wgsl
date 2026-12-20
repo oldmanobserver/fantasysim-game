@@ -306,8 +306,8 @@ fn vale(v:Vertex)->vec4f{
    let cut=wash(vec2f(twist*44.,uv.y*13.)+fleck*2.);
    let near=1.-smoothstep(0.015,0.064,footprint);
    let blade=mix(0.5,cut,near);
-   base*=1.+(smoothstep(0.35,0.72,blade)-0.41)*near*0.48;
-   base+=vec3f(0.33,0.23,0.026)*near*smoothstep(0.73,0.94,cut);
+   base*=1.+(smoothstep(0.35,0.72,blade)-0.48)*near*0.31;
+   base+=vec3f(0.125,0.084,0.016)*near*smoothstep(0.73,0.94,cut);
    base*=0.75+0.36*fleck+0.08*turf+0.1*blade;
    base+=vec3f(0.13,0.047,0.006)*smoothstep(0.51,0.94,turf)*blade;
  }else if v.tint.x>14.5{
