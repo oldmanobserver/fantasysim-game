@@ -2,7 +2,7 @@
 
 Open a local coding session with both existing folders accessible. A chat with only an attachment can work on that copy. Confirm the actual workspace before editing. The two repositories stay independent.
 
-Read [Production](Production.md) and the current tracker first. P1 through P24 have individual local main commits. Start with the latest review in docs/observer/TASKS.md. Keep the art comparison and live play review open until the owner has assessed them. Use fresh worlds.
+Read [Production](Production.md) and the current tracker first. P1 through P25 have individual local main commits. Start with the latest review in docs/observer/TASKS.md. Keep the art comparison and live play review open until the owner has assessed them. Use fresh worlds.
 
 For the art review run Verify.cmd and use the timestamp folder name with scripts/Compare-Art.ps1 -Review <timestamp>. The script reads the original companion archive from the items repository. Open the resulting HTML in target/reviews to see pages 3 through 12 beside live captures. Optional -Baseline <earlier timestamp> adds matching older captures where available. All review output stays local. In Free Build try U by a resident, N on connected roads, M or Y near farms and Z near markets. See Alder-Vale.md for controls.
 

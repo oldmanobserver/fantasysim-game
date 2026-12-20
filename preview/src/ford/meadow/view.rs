@@ -431,19 +431,7 @@ pub fn buildings(g: &Meadow) -> Mesh {
                         let seed = id as u32 * 4 + j;
                         let at = bed + V::new(0., 0.16, j as f32 * 0.39 - 0.58);
                         if canopy {
-                            m.ring(at.to_array(), 0.265, 0.173, 0.31, 6, [0.123, 0.372, 0.052]);
-                            m.ring(
-                                (at + V::Y * 0.31).to_array(),
-                                0.168,
-                                0.055,
-                                0.145 + noise(seed) * 0.2,
-                                5,
-                                if seed.is_multiple_of(3) {
-                                    [1., 0.402, 0.51]
-                                } else {
-                                    [0.461, 0.164, 0.797]
-                                },
-                            );
+                            canopy::flowers(&mut m, at, seed + u32::from(side > 0.) * 53);
                         } else {
                             block(
                                 &mut m,
@@ -782,15 +770,6 @@ fn ferry(g: &Meadow, m: &mut Mesh) {
     let length = (hi - lo + 1) as f32 * 2.;
     rect(m, water, 6., length, [-1., 0., 0.]);
     rect(m, water + V::Y * 0.005, 4.8, length, [-1., 0., 0.]);
-    for i in 0..25 {
-        let p = water
-            + V::new(
-                (noise(i) - 0.5) * 4.6,
-                0.012,
-                (noise(i + 87) - 0.5) * (length - 0.3),
-            );
-        rect(m, p, 0.25 + noise(i + 1) * 0.48, 0.038, [0.27, 0.73, 0.81]);
-    }
     let phase = if sailing {
         (g.time() * 0.14).cos()
     } else {

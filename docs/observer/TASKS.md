@@ -3,9 +3,15 @@
 ## Current handoff | 20 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P24. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
-- **Evidence** target/reviews/20261220-114740-905.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P25. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
+- **Evidence** target/reviews/20261220-115156-598.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
 - **Next** Compare the latest live captures and art review with the GDD and the original Art Direction PDF. See Production.md for remaining gaps and live checks. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P25 Blossoms and working wharves
+
+Started on main at game e7f43cd and items 0f32d24. Compared free_boughs, creator_quay and vale_court against pages 6 to 8. Five-petal flowers replace cones on canopy parcels. Ferry foam follows speed and settles at the landings. Stacked cargo, cloth rolls and customs flags use free dock rows. Individual fruit uses rounded normals. The navigable channel remains narrow compared with the painted harbor.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 184 tests, replay and 136 PNG captures passed. Verified target/reviews/20261220-115156-598.zip and its report. Human acceptance remains open.
 
 ## 20 December 2026 | P24 High gardens and foundry walks
 

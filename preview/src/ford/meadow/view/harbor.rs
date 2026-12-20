@@ -75,6 +75,36 @@ fn quay(m: &mut Mesh, p: V, sign: f32, lo: i32, hi: i32) {
         if row != 0 {
             let a = q + V::new(sign * 0.179, 0.146, 0.627);
             cask(m, a);
+            if sign > 0. {
+                // Folded sailcloth, lashed cargo and the customs pennant.
+                let base = q + V::new(0.097, 0.146, -0.54);
+                crate_box(m, base, 0.201);
+                crate_box(m, base + V::Y * 0.36, 0.147);
+                for j in 0..3 {
+                    let bale = base + V::new(-0.049, 0.06 + 0.111 * j as f32, 0.311);
+                    spar(m, bale - V::X * 0.131, bale + V::X * 0.131, 0.059, PLASTER);
+                }
+                if row == hi || row == lo {
+                    let top = q + V::new(0.363, 1.85, -0.72);
+                    spar(m, top - V::Y * 1.71, top, 0.024, WOOD);
+                    m.ring(top.to_array(), 0.069, 0., 0.149, 7, GOLD);
+                    let fly = top - V::Y * 0.055;
+                    let a = fly + V::Z * 0.296 + V::X * 0.047;
+                    let b = fly + V::Z * 0.658 - V::Y * 0.069;
+                    for (x, y) in [(fly, a), (a, b)] {
+                        quad(m, [x, y, y - V::Y * 0.337, x - V::Y * 0.337], BLUE);
+                        quad(
+                            m,
+                            [x, y, y - V::Y * 0.034, x - V::Y * 0.034].map(|v| v - V::X * 0.003),
+                            GOLD,
+                        );
+                    }
+                    let c = a - V::Y * 0.156 - V::X * 0.023;
+                    let u = V::Z * 0.123;
+                    let v = V::Y * 0.127;
+                    quad(m, [c - u, c + v, c + u, c - v], GOLD);
+                }
+            }
             crate_box(m, a - V::Z * 0.367, 0.144);
         }
     }
@@ -161,8 +191,59 @@ fn hull(m: &mut Mesh, p: V) {
     }
 }
 
+// Broken bow waves follow the actual waterline. At either landing the
+// hull slows to rest and the foam disappears even on a running service.
+fn froth(m: &mut Mesh, p: V, phase: f32) {
+    let speed = (1. - phase * phase).max(0.).sqrt();
+    if speed < 0.04 {
+        return;
+    }
+    for side in [-1., 1.] {
+        for row in 0..3 {
+            let curve = |i: u32| {
+                let x = i as f32 / 20. - 1.;
+                let spread = 0.41 * (1. - x * x).max(0.).sqrt();
+                let crest = 0.048 * row as f32 + 0.032 * (phase * 9. + x * 12. + row as f32).sin();
+                p + V::new(
+                    x * 0.862,
+                    0.013 + row as f32 * 0.002,
+                    side * (spread + crest + 0.054),
+                )
+            };
+            for i in 0..40 {
+                let k = noise(83 * row + i);
+                if k < 0.14 + 0.21 * row as f32 {
+                    continue;
+                }
+                let a = curve(i);
+                let b = curve(i + 1);
+                let w = V::Z * side * speed * (0.009 + 0.032 * k);
+                quad(
+                    m,
+                    [a, b, b + w, a + w * 0.48],
+                    [0.46 + 0.41 * k, 0.84, 0.77],
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn landing_water_settles() {
+    let mut m = Mesh::default();
+    for t in [-1., 1.] {
+        froth(&mut m, V::ZERO, t);
+    }
+    assert!(m.0.is_empty());
+    froth(&mut m, V::ZERO, 0.);
+    assert!(!m.0.is_empty() && m.0.iter().all(|v| v[2].abs() < 0.68 && v[0].abs() < 0.9));
+}
+
 fn ship(m: &mut Mesh, p: V, sailing: bool, phase: f32) {
     hull(m, p);
+    if sailing {
+        froth(m, p, phase);
+    }
     let mast = p + V::new(-0.098, 0., 0.);
     let top = mast + V::Y * 2.344;
     rod(m, mast + V::Y * 0.32, top, 0.063, 0.034, WOOD);

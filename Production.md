@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P24 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P25 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Visual acceptance
 
@@ -117,3 +117,7 @@ Compared vale_faces, vale_gables, vale_capital and vale_pasture with P22 and pag
 ## P24 High gardens and foundry walks
 
 Compared free_copperdeep and free_boughs with pages 5 and 6. Copperdeep has a lit foundry gallery above its northern arcade. Tall trees carry lookout rings in clear areas, with smaller branching trees in deep home gardens. Removed duplicate rear planters to keep the original vertex ceiling. The paired garden beds still showed repeated cones. Grass highlights are softer in vale_pasture.
+
+## P25 Blossoms and working wharves
+
+Compared free_boughs, creator_quay and vale_court against pages 6 to 8. Five-petal flowers replace cones on canopy parcels. Ferry foam follows speed and settles at the landings. Stacked cargo, cloth rolls and customs flags use free dock rows. Individual fruit uses rounded normals. The navigable channel remains narrow compared with the painted harbor.

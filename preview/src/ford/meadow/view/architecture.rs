@@ -826,17 +826,19 @@ pub(super) fn stall(m: &mut Mesh, p: V, id: Id) {
             let (sn, cs) = angle.sin_cos();
             let pos = a + V::new(r * cs, 0.191 - r * 0.65, r * sn);
             let tint = color.map(|v| v * (0.71 + 0.42 * noise(j + u32::from(id))));
-            // Four diamond facets with a projecting shoulder and no hidden base.
-            let x = V::X * 0.068;
-            let z = V::Z * 0.068;
+            // Smooth each fruit separately so the basket keeps distinct highlights.
+            let first = m.0.len();
+            let x = V::X * 0.053;
+            let z = V::Z * 0.053;
             for (u, v) in [(x, z), (z, -x), (-x, -z), (-z, x)] {
                 m.tri(
                     (pos + u).to_array(),
-                    (pos + V::Y * 0.064).to_array(),
+                    (pos + V::Y * 0.052).to_array(),
                     (pos + v).to_array(),
                     tint,
                 );
             }
+            smooth::round(m, first, pos - V::Y * 0.012, V::splat(0.054));
         }
     }
     // Folded banner behind the counter and two hanging strings of herbs.

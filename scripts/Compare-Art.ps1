@@ -68,14 +68,14 @@ try {
     if (Test-Path -LiteralPath (Join-Path $root "$Review/vale_pasture.png")) {
         Add-Comparison 2 'Grazing beside the crops' 'vale_pasture' 'The same farm from the rear fence. Cattle and sheep graze on a strip within the developed plot.'
     }
-    Add-Comparison 3 'Copperdeep' 'free_copperdeep' 'The lift and lamps mark an excavated district. The reference stacks occupied streets across several terraces.'
-    Add-Comparison 4 'Among the boughs' 'free_boughs' 'Arched railings and draped flowers line the timber deck. Its edges still follow the build grid.'
+    Add-Comparison 3 'Copperdeep' 'free_copperdeep' 'Compare the illuminated foundry walk above the excavation and the central lift. The reference stacks occupied streets across several terraces.'
+    Add-Comparison 4 'Among the boughs' 'free_boughs' 'Look at flowering beds and trees behind the houses, and hanging gardens in the surrounding forest. Its edges still follow the build grid.'
     Add-Comparison 5 'Market square' 'vale_court' 'The fountain shares a working market plot. Its compact court has less gathering space than the illustration.' 'vale_lane'
     if (Test-Path -LiteralPath (Join-Path $root "$Review/vale_faces.png")) {
         Add-Comparison 5 'Residents at eye level' 'vale_faces' 'U frames an actual passerby. Compare the faces, stance and layered clothing with the painted market.'
         Add-Comparison 5 'Market street' 'vale_market' 'Open the earlier build to compare the same street, including the people further along the road.'
     }
-    Add-Comparison 6 'The ferry quay' 'creator_quay' 'The Last Ferry uses a small river channel with a working cargo boat. The painted harbor opens onto the sea.'
+    Add-Comparison 6 'The ferry quay' 'creator_quay' 'Look for the customs pennants, stacked cargo and foam following the working ferry. The painted harbor opens onto the sea.'
     Add-Comparison 7 'The stronghold' 'vale_spires' 'One-click citadels develop a fortified gate and moated perimeter. The concept has a cliff and a deeper courtyard.'
     Add-Comparison 8 'Lantern Street' 'vale_festival' 'Compare the light on stone paving, the sky and the illuminated windows. The painting has a denser evening crowd.' 'vale_evening'
     Add-Comparison 9 'In the saddle' 'vale_ride' 'The mounted view follows streets in the live city. Compare the height of the eye and the framing of the approach.'

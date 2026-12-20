@@ -55,6 +55,44 @@ fn leaves(m: &mut Mesh, p: V, r: f32, seed: u32, hue: f32) {
     }
 }
 
+pub(super) fn flowers(m: &mut Mesh, p: V, seed: u32) {
+    let q = p + V::Y * (0.115 + noise(seed) * 0.087);
+    foliage::spray(m, q, 0.219, 2., 1.19, seed);
+    let tint = [
+        [0.45, 0.123, 0.67],
+        [1., 0.36, 0.53],
+        [0.86, 0.617, 1.],
+        [0.93, 0.65, 0.128],
+    ][(hash(seed) % 4) as usize];
+    for i in 0..5 {
+        let dir = radial(i as f32 * 2.4 + noise(seed));
+        let center = q + V::Y * (0.083 + 0.129 * noise(seed + 47 + i)) + dir * 0.126;
+        let petal = |k: f32| center + radial(k * TAU / 5.) * 0.071 + V::Y * 0.033;
+        for k in 0..5 {
+            let a = petal(k as f32);
+            let b = petal(k as f32 + 1.);
+            let tip = (a + b) * 0.5;
+            let tip = tip + (tip - center) * 0.37;
+            let c = tint.map(|v| v * (0.71 + noise(seed + k) * 0.55));
+            quad(m, [center, a, tip, b], c);
+        }
+    }
+}
+
+#[test]
+fn blossom_beds_fit_between_paths() {
+    for seed in 0..48 {
+        let mut m = Mesh::default();
+        flowers(&mut m, V::ZERO, seed);
+        assert!(
+            m.0.len() < 240
+                && m.0
+                    .iter()
+                    .all(|v| v[0].abs() < 0.35 && v[2].abs() < 0.35 && v[1] < 0.5)
+        );
+    }
+}
+
 fn wisteria(m: &mut Mesh, p: V, tangent: V, seed: u32) {
     for k in 0..4 {
         let q = p + tangent * ((k as f32 - 1.5) * 0.126);
