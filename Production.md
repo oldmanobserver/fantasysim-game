@@ -2,13 +2,17 @@
 
 The original GDD, simulation and interface requirements and Art Direction PDF govern production review. A passed implementation check is evidence for a specific behavior. It cannot establish visual equivalence, balance or full game completion. Review the same live city across planning, walking, day, dusk and disruption.
 
+## Current build
+
+P6 through P10 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+
 ## P1 Graphics and interface
 
 Use the bottom tool belt in Free Build. City opens L streets, C defense, H history and J creator. Select Inspect and click a site for details. The new preview render path adds varied architecture, roads, lighting, river crossings and seasonal foliage colors. The 4K path composites a native interface over a scene capped at 1440p equivalent. See vale_overlook, vale_lane, vale_dusk and vale_plan. The river yields to construction, hills surround the flat placement grid and the art remains stylized. Static captures do not measure interactive FPS or establish full PDF parity.
 
 ## P2 Treasury and city management
 
-Open Treasury with F or click the balance. Start with 20,000 crowns or select unlimited funds. Road drags quote the changed cells. Public site costs, taxes, funding, borrowing, bonds, wages, private property accounts, hardship and relief run in Free Build. Click a home or firm with Treasury open to inspect its accounts after midnight. Daily postings include customs. Projections batch up to 30 days after day 120. See finance-check.json and vale_finance.png. P2 used Meadow-v10. Start fresh in Meadow-v11 for P5. Pricing and fiscal policy are initial tuning.
+Open Treasury with F or click the balance. Start with 20,000 crowns or select unlimited funds. Road drags quote the changed cells. Public site costs, taxes, funding, borrowing, bonds, wages, private property accounts, hardship and relief run in Free Build. Click a home or firm with Treasury open to inspect its accounts after midnight. Daily postings include customs. Projections batch up to 30 days after day 120. See finance-check.json and vale_finance.png. P2 used Meadow-v10. Pricing and fiscal policy are initial tuning.
 
 ## P3 Specialized buildings and services
 
@@ -16,23 +20,23 @@ Civic > More services opens thirteen individually sited facilities with construc
 
 ## P4 Goals and civilization progression
 
-Open Goals with O. Optional petitions offer advice and rewards. Direct study, fund discoveries and sponsor the Great Forge. Honors tracks happiness, prestige and dated achievements. Rankings compares district coverage and lets you record one local score for future cities. The replay completed a petition on day 5 and finished the wonder in historical projection. See vale_ambitions.png and ambitions-check.json.
+Open Goals with O. Optional petitions offer advice and rewards. Direct study, fund discoveries and sponsor the Great Forge. Honors tracks happiness, prestige and dated achievements. P4 originally recorded one score. P9 separates district coverage and local records. The replay completed a petition on day 5 and finished the wonder in historical projection. See vale_ambitions.png and ambitions-check.json.
 
 ## P5 Households and civic life
 
-Open Council with P and click a home after the first week. Change charter, vote, offer training, toggle mutual aid or regulate migration. Workers can change jobs, strike or move from Haven. Opt-in disputes affect trade and migration. Skills and friendships belong to households. Historical projection holds street movement and jobs fixed and batches household reviews annually after day 120. See society-check.json and vale_society.png. Start fresh with FO-LANDB and Meadow-v11.
+Open Council with P and click a home after the first week. Change charter, vote, offer training, toggle mutual aid or regulate migration. Workers can change jobs, strike or move from Haven. Opt-in disputes affect trade and migration. Skills and friendships belong to households. Historical projection holds street movement and jobs fixed and batches household reviews annually after day 120. See society-check.json and vale_society.png. P5 used FO-LANDB and Meadow-v11.
 
 ## Acceptance checks against the original design
 
 Use the sibling [Art Direction PDF](../fantasysim-items/2026/Requirements/Fantasy_City_Builder_Art_Direction_v0.1.pdf) and [GDD](../fantasysim-items/2026/Requirements/Fantasy_City_Builder_GDD_v0.2.md). Compare the following evidence in the latest review directory before expanding the feature list.
 
-| Area | Check in Alder Vale | Still open |
+| Area | Reproduce in Free Build | Scope of the check |
 | --- | --- | --- |
-| Art and interface | Compare vale_overlook, vale_plan, vale_lane and vale_dusk with pages 3, 4, 7, 10, 12 and 13. Orbit from a settlement view down to a street. | Material and character detail, terrain depth and illustration quality still differ from the PDF. Measure frame times while moving the camera at native 4K. |
-| Finance | Start without unlimited funds. Compare the balance before and after a road drag, a bond issue and a tax change. Inspect a household and its employer after midnight. | The fiscal controls cover a subset of GV04.3. Private bank lending, business ownership transfers and full bankruptcy recovery need further work. |
-| Institutions | Place a library over painted zoning. Supply a road and workers, then sever the road. Compare staff and service reach. | Review the thirteen facilities for distinct silhouettes, scale, useful coverage and operating costs in larger towns. |
-| Goals | Open a petition, maintain its condition, inspect the reward and compare a second city with the recorded score. | GV02.2 has a wider vision. This build has three fields of study, one wonder and one local score comparison. |
-| Society | Run two live weeks with a connected, employed neighborhood. Check Council for applicants, work changes and friends. Try closing the border before a move. | Household relationships and regional trade friction cover part of the wider design. Large populations, individual social histories and multi-state diplomacy need further work. |
+| Art | Compare vale_overlook, vale_plan, vale_lane and vale_evening with pages 3, 4, 7, 10, 12 and 13. Use OBSERVER_NATIVE=1 for native scene detail at 4K. | native-orbit.json measures synchronized rendering with camera motion. Evaluate live pacing, atmosphere, crowd density and legibility separately. The art uses procedural geometry. |
+| Finance | In F > Bank & property, give a private firm credit, settle, then transfer ownership. Review the 30-day projection. | banking-check.json tests recovery, public and private accounts, an ownership round trip and replay. The forecast assumes stable net income. |
+| Institutions | Compare vale_landmarks with the catalog. Adjust funding and disconnect a library. | services-check.json reports staff, eligible demand, coverage, costs and recovery across the surface and canopy. Check silhouettes at normal zoom. |
+| Progress | In O, choose Further study, Wonders or Pledges. Record two cities under City records. | legacy-check.json exercises new studies and completion dates. The local chart ranks the last twelve manual records, including repeated snapshots from one city. |
+| Society | In P, open Journals after midnight and follow a resident. In Diplomacy try overlapping trade, culture and research agreements. | journals-check.json and diplomacy-check.json verify local sharing, disputes and replay. lantern-check.json measures 10,000 residents on controlled street layouts. Citywide history projection preserves street snapshots. |
 
 ## P6 Illustrated streets and native rendering
 
@@ -49,3 +53,7 @@ See vale_landmarks.png for the full set of staffed civic sites. A separate 1,252
 ## P9 Studies wonders and city records
 
 O > Further study adds six fields. Pledges can run concurrently and grant titles. A temple hosts the Hanging Gardens, a guild the Hall of Guilds and an academy the Moon Observatory. Studies and wonders change service capacity and record honors in history. Compare the last twelve manually saved snapshots in City records across local cities. See vale_legacy.png and legacy-check.json.
+
+## P10 Resident histories and regional diplomacy
+
+Open P > Journals after midnight to inspect individual memories, food sharing and friendships or follow a resident. P > Diplomacy offers simultaneous agreements, counteroffers, disputes and arbitration with three states. FO-LANDC sessions use Meadow-v12. The 10,000-person trial saved and replayed 10,000 journal pages at midnight in a 5,060,888-byte save. The measured midnight tick took 15.25 ms. The separate 96-tick movement benchmark recorded a 4.90 ms median and 5.52 ms p95 after indexing staffed jobs. The RTX 4090 native 4K offscreen orbit recorded 1.20 ms median and 3.24 ms p95. Gameplay balance, player acceptance of the art and live display pacing remain open.

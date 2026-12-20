@@ -3,9 +3,15 @@
 ## Current handoff | 20 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v11 with FO-LANDB.
-- **Evidence** target/reviews/20261220-101419-239.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P10. In Treasury use Bank & property, in Goals use City records, and in Council open Journals or Diplomacy.
+- **Evidence** target/reviews/20261220-101747-679.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
 - **Next** Review the current build against the Art Direction PDF and GDD. See Production.md for remaining gaps and live checks. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+
+## 20 December 2026 | P10 Resident histories and regional diplomacy
+
+Started on main at game d2daa83 and items 4b2f346. Open P > Journals after midnight to inspect individual memories, food sharing and friendships or follow a resident. P > Diplomacy offers simultaneous agreements, counteroffers, disputes and arbitration with three states. FO-LANDC sessions use Meadow-v12. The 10,000-person trial saved and replayed 10,000 journal pages at midnight in a 5,060,888-byte save. The measured midnight tick took 15.25 ms. The separate 96-tick movement benchmark recorded a 4.90 ms median and 5.52 ms p95 after indexing staffed jobs. The RTX 4090 native 4K offscreen orbit recorded 1.20 ms median and 3.24 ms p95. Gameplay balance, player acceptance of the art and live display pacing remain open.
+
+Ran cargo fmt, locked release builds and scripts/Verify.ps1. Strict Clippy, 154 tests, replay and 120 PNG captures passed. Verified target/reviews/20261220-101747-679.zip and its report. Human acceptance remains open.
 
 ## 20 December 2026 | P9 Studies wonders and city records
 

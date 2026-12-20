@@ -10,6 +10,10 @@ AV14–16 apply to all future milestones. Give the player a consequential choice
 
 The owner rejected the earlier milestone labels as a measure of full design completion. Use [Production](../../Production.md) and the sibling 2026 Requirements, including Art Direction pages 3, 4, 7, 10, 12 and 13. Work in Alder Vale. Review graphics and interface, treasury and economy, public institutions, goals and progression, then autonomous civic life. Test each stage before its main commit. Preserve manual art and gameplay review.
 
+## Current production follow-up
+
+Read P6 through P10 in [Production](../../Production.md) and the latest tracker. Preserve the timed native orbit, institutional reach, credit recovery, local scores, journal replay and overlapping treaties when expanding the game. The next evaluation pairs visual comparison with normal-speed play in a fresh city. Keep measurements for individual fixtures distinct from general population limits.
+
 ## Decision order
 
 1. Apply the owner's latest explicit decisions and record changes in the affected requirements and tracker.

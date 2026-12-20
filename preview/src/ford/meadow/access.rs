@@ -151,8 +151,8 @@ const GUIDE: [(&str, &str); 6] = [
         "Leertaste pausiert die Zeit. Familien bauen und suchen Arbeit.",
     ),
     (
-        "Press I and select a home to follow a resident.",
-        "Mit I ein Haus und dann eine Person auswaehlen.",
+        "I follows residents. F banking, O goals, P council and journals.",
+        "I Bewohner, F Finanzen, O Ziele, P Rat und Tagebuch.",
     ),
     (
         "H opens family history. L opens trade and utilities.",

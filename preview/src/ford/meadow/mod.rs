@@ -26,6 +26,8 @@ use std::{fs, path::PathBuf};
 use Use::*;
 #[derive(Clone, Copy, PartialEq)]
 enum Button {
+    Foreign(diplomacy::Action),
+    NextResident,
     Legacy(legacy::Action),
     Bank(banking::Action),
     Council(society::Action),
@@ -62,6 +64,7 @@ type CityScore = (u64, u32, u64, usize, u32, u32);
 pub struct Meadow {
     tray: u8,
     goals: u8,
+    resident_index: usize,
     previous: Vec<CityScore>,
     facility: Option<services::Kind>,
     pub camera: Camera,
@@ -115,7 +118,7 @@ fn directory() -> PathBuf {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("target"))
         .join("FantasyObserver")
-        .join("Meadow-v11")
+        .join("Meadow-v12")
 }
 fn point(id: Id) -> V {
     V::new(
@@ -132,6 +135,7 @@ impl Meadow {
             in_district: false,
             tray: 1,
             goals: 0,
+            resident_index: 0,
             previous: Vec::new(),
             facility: None,
             city: City::from_terrain(t),
@@ -459,12 +463,23 @@ impl Meadow {
                     .map(str::to_owned)
                     .unwrap_or_else(|e| e);
             }
+            Button::Foreign(a) => {
+                self.message = self
+                    .city
+                    .diplomacy_action(a)
+                    .map(str::to_owned)
+                    .unwrap_or_else(|e| e);
+            }
+            Button::NextResident => {
+                self.follow = None;
+                self.resident_index = self.resident_index.wrapping_add(1);
+            }
             Button::Tray(i) => {
                 if i == 8 {
                     self.load_scores(&directory());
                 }
                 self.tray = if self.tray == i { 0 } else { i };
-                if !matches!(i, 6 | 9 | 10) {
+                if !matches!(i, 6 | 9 | 10 | 12) {
                     self.selected = None;
                 }
                 self.tool = Inspect;
@@ -657,6 +672,7 @@ impl Meadow {
                 Err(message) => self.message = message,
             }
         } else if self.tool == Inspect {
+            self.resident_index = 0;
             self.selected = Some(self.city.root(b))
         } else {
             let n = self.city.edit(a, b, self.tool);

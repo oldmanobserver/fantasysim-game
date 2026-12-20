@@ -8,9 +8,13 @@ Choose Keep (9), Refuge (0) or Citadel (K) from Civic on the surface. Click once
 
 Press F to see the treasury, adjust taxes and funding or inspect a firm. A road or facility spends crowns. Choose unlimited funds for sandbox play. Civic > More services opens the full institution list. Place a site on unused land or over zoning. Connect a road and let people build and staff it.
 
-With residents settled, run past midnight. Open Goals with O. Accept a petition and keep its condition true for three days. Research lets you direct study and invest in a wonder. Rankings can record a score for your next city.
+With residents settled, run past midnight. Open Goals with O. Accept a petition and keep its condition true for three days. Research lets you direct study and invest in a wonder. Districts ranks local coverage. City records keeps the last twelve snapshots across saves, ranked by fame. Further study opens six specialized fields. Staff the required institutions before commissioning wonders.
 
 After the first week, open Council with P and click a home. Check friendships and pay, enable training or mutual aid and watch the next weekly update. Leave time running in the live town for migration and workplace action. Historical projection holds street activity fixed.
+
+Bank & property in Treasury lets you switch lenders, settle a loan or trade ownership of a firm. A household needs enough savings to buy from the city. Restructuring limits public borrowing. Check the 30-day forecast before expanding services.
+
+Open Journals in Council to browse residents of a selected home or follow one along the road. Live midnight updates track hunger, friendships, job changes and food sharing. Diplomacy opens three neighboring governments. Select a realm, offer a clause and review its weekly cost before ratifying. Withdrawals can trigger disputes.
 
 ## Plan your first neighborhood
 
@@ -39,7 +43,7 @@ Try a straight road 16 squares long. Paint green homes three squares deep on one
 
 ### Current saves
 
-F1 opens the guide. J opens [Creator](Creator.md) and H opens [Generations](Generations.md). F5 writes FO-LANDB and retains the last valid save as a backup. F9 validates the map, sites, residents and food ledger before replacing the city. Start fresh for this build.
+F1 opens the guide. J opens [Creator](Creator.md) and H opens [Generations](Generations.md). F5 writes FO-LANDC and retains the last valid save as a backup. F9 validates the map, sites, residents and food ledger before replacing the city. Start fresh for this build.
 
 ## Controls
 
@@ -60,7 +64,7 @@ F1 opens the guide. J opens [Creator](Creator.md) and H opens [Generations](Gene
 | F3 | Switch to East Ford or back |
 | F2 | Toggle the scenery preview |
 
-Undo pauses the game and restores the entire map and clock to just before the edit, including intervening construction. Redo restores the later state. Up to 64 edits are retained in memory. A new edit clears redo. Loading clears both histories. F5 replaces the single Alder Vale slot in %LOCALAPPDATA%\FantasyObserver\Meadow-v11. F3 then F9 opens an older East Ford save separately.
+Undo pauses the game and restores the entire map and clock to just before the edit, including intervening construction. Redo restores the later state. Up to 64 edits are retained in memory. A new edit clears redo. Loading clears both histories. F5 replaces the single Alder Vale slot in %LOCALAPPDATA%\FantasyObserver\Meadow-v12. F3 then F9 opens an older East Ford save separately.
 
 ## Trial rules
 

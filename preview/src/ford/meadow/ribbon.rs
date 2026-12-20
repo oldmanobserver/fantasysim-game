@@ -228,6 +228,43 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             c.button([945., 58., 320., 32.], &s, GoalsPage(0), false);
         }
     }
+    if g.tray == 11 {
+        use diplomacy::Action as D;
+        ledger(c, "Foreign relations", &city.diplomacy_lines());
+        actions(
+            c,
+            "Diplomacy",
+            &[
+                ("Next realm", Foreign(D::Next)),
+                ("Next clause", Foreign(D::Clause)),
+                ("Offer terms", Foreign(D::Propose)),
+                ("Ratify", Foreign(D::Accept)),
+                ("Withdraw", Foreign(D::Withdraw)),
+                ("Restitution", Foreign(D::Resolve)),
+                ("Council", Tray(9)),
+            ],
+        );
+    }
+    if g.tray == 12 {
+        ledger(
+            c,
+            "Resident journal",
+            &city.journal_lines(g.selected, g.resident_index),
+        );
+        let mut commands = vec![("Next resident", NextResident), ("Council", Tray(9))];
+        if let Some(id) = city.journal_id(g.selected, g.resident_index) {
+            let focus = Focus::Person(id);
+            commands.push((
+                if g.follow == Some(focus) {
+                    "Stop following"
+                } else {
+                    "Follow resident"
+                },
+                Follow(focus),
+            ));
+        }
+        actions(c, "Residents", &commands);
+    }
     if g.tray == 9 {
         use society::Action::*;
         ledger(c, "Council & households", &city.society_lines(g.selected));
@@ -242,6 +279,8 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                 ("Mutual aid", Council(Relief)),
                 ("Training   20", Council(Training)),
                 ("Call election", Council(Vote)),
+                ("Diplomacy", Tray(11)),
+                ("Journals", Tray(12)),
             ],
         );
     }
@@ -709,6 +748,28 @@ impl Meadow {
             self.camera.radius = 25.;
             self.camera.pitch = 0.55;
             self.camera.yaw = -0.23;
+        }
+        if name == "vale_diplomacy" {
+            self.tray = 11;
+            self.city.project(2, None);
+            use diplomacy::Action::*;
+            for a in [Propose, Accept, Next, Clause, Propose] {
+                self.city.diplomacy_action(a).unwrap();
+            }
+        }
+        if name == "vale_journals" {
+            self.tray = 12;
+            while self.city.day() < 15 {
+                self.city.step();
+            }
+            self.selected = self.city.world.finance.households.keys().next().copied();
+        }
+        if name == "vale_wonders" {
+            self.city = legacy::legacy_trial().unwrap();
+            self.camera.target = point(pos(30, 11));
+            self.camera.radius = 22.;
+            self.camera.pitch = 0.49;
+            self.camera.yaw = -0.16;
         }
         if name == "vale_finance" {
             self.city.project(3, None);

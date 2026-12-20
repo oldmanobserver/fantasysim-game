@@ -50,7 +50,7 @@ pub struct Society {
     open_border: bool,
     tension: bool,
     train: bool,
-    relief: bool,
+    pub(super) relief: bool,
     representative: Option<Id>,
     trust: u32,
     affinity: u32,

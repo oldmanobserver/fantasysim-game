@@ -530,6 +530,10 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     }
     let hint = if !g.message.is_empty() {
         g.message.as_str()
+    } else if ribbon::standard(g) && g.tray == 11 {
+        "Choose a realm and offer terms. Review the reply before ratifying."
+    } else if ribbon::standard(g) && g.tray == 12 {
+        "Select a home to browse its residents. Journals follow the live town."
     } else if ribbon::standard(g) && g.tray == 10 {
         "Select a home or business to manage credit. Select a firm for ownership changes."
     } else if ribbon::standard(g) && g.tray == 9 {
@@ -700,13 +704,34 @@ fn local_scores_rotate_and_bad_input_is_preserved() {
     std::fs::remove_dir(dir).unwrap();
 }
 #[test]
+fn journals_follow_live_residents_and_treaties_can_be_undone() {
+    let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
+    let mut g = Meadow::new(&t);
+    g.capture("vale_diplomacy");
+    let before = g.city.world.diplomacy.clone();
+    g.act(Foreign(diplomacy::Action::Accept));
+    assert_ne!(g.city.world.diplomacy, before);
+    g.act(Undo);
+    assert_eq!(g.city.world.diplomacy, before);
+    g.act(Tray(12));
+    draw(&mut g);
+    let id = g.city.journal_id(None, 0).unwrap();
+    let follow = Follow(Focus::Person(id));
+    assert!(g.buttons.iter().any(|(_, b)| *b == follow));
+    g.act(follow);
+    assert!(g.follow == Some(Focus::Person(id)));
+    g.act(NextResident);
+    assert!(g.follow.is_none());
+    assert_ne!(g.city.journal_id(None, g.resident_index), Some(id));
+}
+#[test]
 fn all_layer_tools_have_clickable_centers() {
     let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
     let mut g = Meadow::new(&t);
     for layer in 0..4 {
         g.layer = layer;
         let mut actions = Vec::new();
-        for tray in 0..=10 {
+        for tray in 0..=12 {
             g.tray = tray;
             draw(&mut g);
             for &(_, b) in &g.buttons {

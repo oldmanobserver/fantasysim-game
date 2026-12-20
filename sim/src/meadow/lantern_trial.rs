@@ -112,6 +112,41 @@ fn measure(target: usize) -> Result<Value, String> {
         json!({"residents":target,"resident_steps":target*96,"walking_steps":moved,"ticks":96,"median_us":times[48],"p95_us":times[91],"max_us":times[95],"save_bytes":size,"restore_us":load,"replay":true,"ledger":c.trade_info(at(41,48))}),
     )
 }
+/// Build an ordinary street population just before midnight. Measure a full
+/// daily posting separately from the 96-tick mixed movement benchmark.
+fn large_midnight(target: usize) -> Result<Value, String> {
+    let mut city = City::new(46, [36, 12, 16, 30, 24]);
+    while city.world.ticks < 478 {
+        city.step();
+    }
+    populate(&mut city, target)?;
+    city.step();
+    let checkpoint = city.encode()?;
+    let mut copy = City::new(46, city.capacity);
+    copy.restore(&checkpoint)?;
+    let clock = Instant::now();
+    city.step();
+    let elapsed = clock.elapsed().as_micros();
+    copy.step();
+    let saved = city.encode()?;
+    if copy.world != city.world
+        || !city.world.economy.conserved()
+        || city.world.journals.entries() != target
+    {
+        return Err("Daily social replay mismatch".into());
+    }
+    copy.restore(&saved)?;
+    if copy.world != city.world {
+        return Err("Post-midnight restore mismatch".into());
+    }
+    Ok(
+        json!({"population":target,"pages":city.world.journals.entries(),"save_bytes":saved.len(),"elapsed_us":elapsed,"replay":true}),
+    )
+}
+#[test]
+fn social_replay() {
+    large_midnight(256).unwrap();
+}
 pub fn lantern_check() -> Result<Value, String> {
     let street = street_check()?;
     let customs = trade_check()?;
@@ -120,7 +155,9 @@ pub fn lantern_check() -> Result<Value, String> {
     for target in [256, 1000, 10000] {
         trials.push(measure(target)?);
     }
-    Ok(json!({"street":street,"customs":customs,"utilities":utilities,"trials":trials}))
+    Ok(
+        json!({"midnight":large_midnight(10000)?,"street":street,"customs":customs,"utilities":utilities,"trials":trials}),
+    )
 }
 #[test]
 fn mixed_load_replay() {

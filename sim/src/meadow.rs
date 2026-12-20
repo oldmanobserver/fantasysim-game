@@ -41,11 +41,13 @@ pub mod ambitions;
 pub mod banking;
 pub mod book;
 pub mod creator;
+pub mod diplomacy;
 pub mod economy;
 pub mod evidence;
 pub mod exchange;
 pub mod finance;
 mod generations;
+pub mod journals;
 pub mod legacy;
 pub mod lineage;
 pub mod realms;
@@ -147,6 +149,8 @@ pub struct World {
     pub society: society::Society,
     pub banking: banking::Banking,
     pub legacy: legacy::Legacy,
+    pub journals: journals::Journals,
+    pub diplomacy: diplomacy::Diplomacy,
     pub creator: creator::Creator,
     pub lineage: lineage::Lineage,
     pub evidence: evidence::Evidence,
@@ -190,6 +194,8 @@ impl City {
                 society: Default::default(),
                 banking: Default::default(),
                 legacy: Default::default(),
+                journals: Default::default(),
+                diplomacy: Default::default(),
                 creator: Default::default(),
                 lineage: Default::default(),
                 evidence: Default::default(),
@@ -511,8 +517,12 @@ impl City {
         }
     }
     fn census(&mut self) {
+        let mut occupied = vec![false; usize::from(SIZE)];
         let mut mixed_dwarves = BTreeMap::<Id, u32>::new();
         for (&pid, r) in &self.world.economy.residents {
+            if let Some(job) = r.job.filter(|&j| j < SIZE) {
+                occupied[job as usize] = true;
+            }
             if pid.is_multiple_of(2) && self.mixed(r.home) {
                 *mixed_dwarves.entry(r.home).or_default() += 1;
             }
@@ -529,7 +539,7 @@ impl City {
             let (size, dwarf) = self.family(id);
             let elf = self.elves(id);
             let staffed = l.kind.service().is_some()
-                && self.staffed(id)
+                && occupied[id as usize]
                 && (l.kind != Clinic || self.utility_clinic(id));
             let d = self.districts.entry(key).or_default();
             if l.kind == Homes && l.built() {
@@ -674,7 +684,7 @@ impl City {
         if bytes.len() > 63_999_988 {
             return Err("Archive exceeds the 64 MB world limit".into());
         }
-        let mut out = b"FO-LANDB".to_vec();
+        let mut out = b"FO-LANDC".to_vec();
         out.extend(crc32fast::hash(&bytes).to_le_bytes());
         out.extend(bytes);
         Ok(out)
@@ -682,7 +692,7 @@ impl City {
     pub fn restore(&mut self, data: &[u8]) -> Result<(), String> {
         if data.len() < 12
             || data.len() > 64_000_000
-            || &data[..8] != b"FO-LANDB"
+            || &data[..8] != b"FO-LANDC"
             || data[8..12] != crc32fast::hash(&data[12..]).to_le_bytes()
         {
             return Err("Invalid meadow save".into());
@@ -705,6 +715,8 @@ impl City {
         candidate.world = w;
         candidate.connect();
         if !candidate.valid_creator()
+            || !candidate.valid_diplomacy()
+            || !candidate.valid_journals()
             || !candidate.valid_legacy()
             || !candidate.valid_banking()
             || !candidate.valid_society()
