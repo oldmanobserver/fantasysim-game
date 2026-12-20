@@ -64,7 +64,11 @@ fn grow(c: &mut City, staged: bool) -> Result<u32, String> {
 }
 /// Returns a mid-construction city for capture and the complete trial report.
 pub fn ordinary_campaign() -> Result<(City, Value), String> {
-    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    campaign_for_seed(46)
+}
+
+pub fn campaign_for_seed(seed: u32) -> Result<(City, Value), String> {
+    let mut c = City::new(seed, [36, 12, 16, 30, 24]);
     let a = at(44, 46);
     c.author(creator::Action::Village, a, a)?;
     let mut log = vec![snapshot(&c)];
@@ -77,6 +81,11 @@ pub fn ordinary_campaign() -> Result<(City, Value), String> {
     let mut staged = c.clone();
     let staged_missed = grow(&mut staged, true)?;
     let missed = grow(&mut c, false)?;
+    if missed != 0 || staged_missed != 0 {
+        return Err(format!(
+            "Supplied expansion missed meals: rapid {missed}, staged {staged_missed}"
+        ));
+    }
     log.push(snapshot(&c));
     // Compare tax pressure without changing the main playthrough.
     let mut pressure = c.clone();

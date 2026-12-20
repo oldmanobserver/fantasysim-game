@@ -3,9 +3,15 @@
 ## Current handoff | 20 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P38. Try P > Journals, Households and Hearings, then F > Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
-- **Evidence** target/reviews/20261220-133848-265.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
-- **Next** Continue gameplay in Free Build. The owner considers the current graphics sufficient. Use campaign-check.json and vale_campaign.png as the regular-treasury baseline. Broaden playtesting beyond seed 46, including supply shocks and mixed-floor delivery. Track large-city projection duration now that accounts post daily. Preserve unrelated changes. The owner requested one tested commit per milestone on main. No pushes.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P39. Try P > Journals, Households and Hearings, then F > Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
+- **Evidence** target/p39-test.log. See Production.md for controls and scope.
+- **Next** Improve projection performance while preserving daily accounts. Test and commit each milestone on main in both repositories. No pushes.
+
+## 20 December 2026 | P39 Get groceries home before the meal
+
+Shoppers account for baskets already headed to a stall, prefer enough stock for the family, include the return distance and can stop on their way home or retry at another stall. Arrivals at serving time count once. Stock still changes hands only on pickup and delivery. Seed 46 missed 24 portions in rapid expansion and 19 with staged housing before this change. The regular treasury village grew from seven to 58 homes with zero missed portions during days 8–30 in both openings on seeds 46, 7, 23 and 91. Repeat with cargo run --release -p observer-sim --example growth. Genuine shortfalls and disconnected roads still need supply or relief.
+
+Strict Clippy and 211 locked workspace tests passed. See target/p39-test.log. Full replay and capture follow at P40.
 
 ## 20 December 2026 | P38 Paid wonders and a regular treasury campaign
 

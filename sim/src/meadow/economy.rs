@@ -205,6 +205,13 @@ impl City {
         let meal = advance && self.world.ticks.is_multiple_of(MEAL_INTERVAL);
         if meal {
             e.relief.missed = 0;
+            // Movement for this tick ends at next. A basket reaching the
+            // front door at serving time is available before we count needs.
+            for r in e.residents.values_mut() {
+                if r.basket > 0 && r.target == Some(r.home) && self.door(r.home) == Some(r.next) {
+                    *e.stock.get_mut(&r.home).unwrap() += std::mem::take(&mut r.basket);
+                }
+            }
         }
         let mut jobs = BTreeMap::<Id, Vec<Id>>::new();
         for (&id, &kind) in &sites {
@@ -338,6 +345,24 @@ impl City {
         if meal {
             self.order_food(&mut e, &heads, &markets);
         }
+        // Count demand already walking to each market. This is a shopping
+        // estimate, never a transfer: meals leave the ledger only on pickup.
+        let mut expected = BTreeMap::<Id, u32>::new();
+        let allowance = |home: Id, stock: &BTreeMap<Id, u32>| {
+            let count = self.family(home).0;
+            if e.relief.ordered > 0 {
+                count.saturating_sub(stock[&home])
+            } else {
+                count * 2
+            }
+        };
+        if advance {
+            for r in e.residents.values().filter(|r| r.shopping) {
+                if let Some(t) = r.target.filter(|&t| t != r.home) {
+                    *expected.entry(t).or_default() += allowance(r.home, &e.stock);
+                }
+            }
+        }
         for (&id, r) in &mut e.residents {
             let home = r.home;
             if advance {
@@ -400,41 +425,52 @@ impl City {
                                 }
                             }
                         } else {
-                            {
-                                // During a relief round, share stock before anyone
-                                // takes a second helping.
-                                let count = self.family(home).0;
-                                let allowance = if e.relief.ordered > 0 {
-                                    count.saturating_sub(e.stock[&home])
-                                } else {
-                                    count * 2
-                                };
-                                let n = e.stock.entry(t).or_default();
-                                r.basket = (*n).min(allowance);
-                                *n -= r.basket;
+                            let want = allowance(home, &e.stock);
+                            if let Some(queued) = expected.get_mut(&t) {
+                                *queued = queued.saturating_sub(want);
                             }
+                            let n = e.stock.entry(t).or_default();
+                            r.basket = (*n).min(want);
+                            *n -= r.basket;
+                            // If a stall sold out, try a second market from
+                            // here, without first returning empty-handed.
+                            r.shopping = r.basket > 0;
                             r.target = Some(home);
                         }
                     }
                 }
-                if !r.shopping && r.target != Some(home) {
+                // Stop on the way back from a distant shift or an outing.
+                // Do not walk past the market just to start a new round trip.
+                if !r.shopping && r.basket == 0 {
                     if heads[&home] == id
                         && e.stock[&home] < self.family(home).0 + u32::from(e.relief.ordered == 0)
                     {
+                        let want = allowance(home, &e.stock);
                         let shop = self.district(home).and_then(|d| {
                             markets
                                 .get(&d)?
                                 .iter()
                                 .copied()
-                                .filter(|m| e.stock.get(m).is_some_and(|n| *n > 0))
+                                .filter(|m| {
+                                    e.stock.get(m).is_some_and(|n| {
+                                        *n > expected.get(m).copied().unwrap_or_default()
+                                    })
+                                })
                                 .min_by_key(|&m| {
                                     let door = self.world.plots[&m].front;
-                                    (door % SIDE).abs_diff(r.at % SIDE)
-                                        + (door % PLANE / SIDE).abs_diff(r.at % PLANE / SIDE)
-                                        + 12 * floor(door).abs_diff(floor(r.at))
+                                    let distance = |from: Id| {
+                                        (door % SIDE).abs_diff(from % SIDE)
+                                            + (door % PLANE / SIDE).abs_diff(from % PLANE / SIDE)
+                                            + 12 * floor(door).abs_diff(floor(from))
+                                    };
+                                    let back = distance(self.world.plots[&home].front);
+                                    let spare =
+                                        e.stock[&m] - expected.get(&m).copied().unwrap_or_default();
+                                    (spare < want, distance(r.at) + back, back)
                                 })
                         });
-                        if shop.is_some() {
+                        if let Some(dest) = shop {
+                            *expected.entry(dest).or_default() += want;
                             r.shopping = true;
                             r.leisure = false;
                             r.target = shop;

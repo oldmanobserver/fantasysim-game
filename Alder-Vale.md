@@ -147,3 +147,7 @@ In **O > Civilization**, Chartered city and later stages now require no more tha
 4. After Irrigation and Sanitation, commission the Hanging Gardens at a staffed temple. The test commissions on day 481. Use H for long projections. It preserves the street snapshot while the economy and civilization advance. Return to live play to check current deliveries.
 
 Run `cargo run --release --locked -p observer-sim --example campaign` to reproduce the comparison. Review campaign-check.json in a verification folder. The dates reflect this particular town and its choices.
+
+## P39 Get groceries home before the meal
+
+Shoppers account for baskets already headed to a stall, prefer enough stock for the family, include the return distance and can stop on their way home or retry at another stall. Arrivals at serving time count once. Stock still changes hands only on pickup and delivery. Seed 46 missed 24 portions in rapid expansion and 19 with staged housing before this change. The regular treasury village grew from seven to 58 homes with zero missed portions during days 8–30 in both openings on seeds 46, 7, 23 and 91. Repeat with cargo run --release -p observer-sim --example growth. Genuine shortfalls and disconnected roads still need supply or relief.
