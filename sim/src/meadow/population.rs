@@ -1,5 +1,7 @@
 //! Live cohort clock. Historical projections intentionally leave street time alone.
 use super::*;
+#[path = "kin.rs"]
+mod kin;
 const YEAR: u32 = 365;
 #[derive(Default, Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -9,6 +11,9 @@ pub struct Population {
     births: u64,
     deaths: u64,
     settlers: u64,
+    families: BTreeMap<Id, kin::Family>,
+    weddings: u64,
+    successions: u64,
 }
 impl Society {
     pub(in crate::meadow) fn base_size(&self, home: Id, original: u32) -> u32 {
@@ -19,6 +24,9 @@ impl Society {
             .unwrap_or(original)
     }
     pub(in crate::meadow) fn retain_population(&mut self, e: &Economy, sites: &BTreeMap<Id, Use>) {
+        self.population
+            .families
+            .retain(|h, _| sites.get(h) == Some(&Homes));
         self.population
             .ages
             .retain(|id, _| e.residents.contains_key(id));
@@ -106,18 +114,24 @@ impl City {
                 members.push(self.settle(home, 28 * YEAR));
                 self.world.society.population.settlers += 1;
             }
+            let parents = self.family_review(home, &members, day);
             let s = &self.world.society;
             if members.len() + (s.arrival(home) as usize) < 6
                 && day >= 32
                 && (day + u64::from(home) * 17).is_multiple_of(2 * YEAR as u64)
                 && s.needs.get(&home).is_some_and(Needs::willing)
-                && members
-                    .iter()
-                    .filter(|i| (18 * YEAR..46 * YEAR).contains(&s.population.ages[i]))
-                    .count()
-                    >= 2
+                && parents.is_some()
             {
-                members.push(self.settle(home, 0));
+                let id = self.settle(home, 0);
+                members.push(id);
+                self.world
+                    .society
+                    .population
+                    .families
+                    .get_mut(&home)
+                    .unwrap()
+                    .parents
+                    .insert(id, parents.unwrap_or_default());
                 self.world.society.population.births += 1;
                 changed = true;
             }
@@ -135,17 +149,18 @@ impl City {
     }
     pub(super) fn valid_population(&self) -> bool {
         let p = &self.world.society.population;
-        p.sizes.iter().all(|(&h, &n)| {
-            (1..=6).contains(&n)
-                && self
-                    .world
-                    .lots
-                    .get(&h)
-                    .is_some_and(|l| l.kind == Homes && l.built())
-        }) && p
-            .ages
-            .iter()
-            .all(|(id, &age)| age < 10000 * YEAR && self.world.economy.residents.contains_key(id))
+        self.valid_families()
+            && p.sizes.iter().all(|(&h, &n)| {
+                (1..=6).contains(&n)
+                    && self
+                        .world
+                        .lots
+                        .get(&h)
+                        .is_some_and(|l| l.kind == Homes && l.built())
+            })
+            && p.ages.iter().all(|(id, &age)| {
+                age < 10000 * YEAR && self.world.economy.residents.contains_key(id)
+            })
             && p.births <= self.world.economy.next_id
             && p.deaths <= self.world.economy.next_id
             && p.settlers <= self.world.economy.next_id

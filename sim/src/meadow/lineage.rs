@@ -193,6 +193,30 @@ impl Lineage {
             self.appoint(day, Some(id))
         }
     }
+    pub(super) fn succeed(&mut self, day: u64, home: Id, old: u64, heir: u64) {
+        // Keep a historical successor if a projection already transferred
+        // the deed. Only the current street anchor needs replacement then.
+        if self.anchors.get(&home) != Some(&old) {
+            return;
+        }
+        if !self.people.contains_key(&heir) {
+            self.create(day, home, Some(heir));
+        }
+        self.anchors.insert(home, heir);
+        if self.owner(home) != Some(old) || self.people[&heir].died.is_some() {
+            return;
+        }
+        let p = self.people.get_mut(&old).unwrap();
+        p.released = Some(day);
+        p.died = Some(day);
+        if self.advisor == Some(old) {
+            self.advisor = None;
+        }
+        self.grant(day, heir);
+        if self.leader() == Some(old) {
+            self.appoint(day, Some(heir));
+        }
+    }
     fn census(&mut self, day: u64, e: &Economy) {
         self.last_resident = e.next_id;
         self.count = e.residents.len();
@@ -234,7 +258,7 @@ impl Lineage {
         for (id, event) in events {
             let home = self.people[&id].home;
             if event == Event::Death {
-                self.people.get_mut(&id).unwrap().died = Some(day);
+                self.people.get_mut(&id).unwrap().died.get_or_insert(day);
                 if self.advisor == Some(id) {
                     self.advisor = None
                 }
@@ -245,11 +269,19 @@ impl Lineage {
             }
             match event {
                 Event::Wedding => {
+                    if self.people[&id].spouse.is_some() {
+                        continue;
+                    }
                     // The next member of an arriving household can be a partner.
                     let spouse = id
                         .checked_add(1)
                         .filter(|s| {
-                            *s < ARCHIVE && economy.residents.get(s).is_some_and(|r| r.home == home)
+                            *s < ARCHIVE
+                                && self
+                                    .people
+                                    .get(s)
+                                    .is_some_and(|p| p.spouse.is_none() && p.died.is_none())
+                                && economy.residents.get(s).is_some_and(|r| r.home == home)
                         })
                         .unwrap_or_else(|| self.create(day, home, None));
                     for (a, b) in [(id, spouse), (spouse, id)] {

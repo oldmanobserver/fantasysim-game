@@ -163,3 +163,7 @@ Lifts move farm carts between levels. Each separate walking district needs a sta
 ## P43 Aging and population in Free Build
 
 Roadmap section 14 adds P43–66. Open P > Households > Population. Live midnights age residents. Children consume food and join the workforce at 18. Initial adults have staggered ages. The starting lifespan is 80 years with active duty delaying removal. A new adult takes over a home without an adult. Historical jumps still freeze the street. Funded tests covered a natural birth on the 32nd midnight, replay, food conservation and an accelerated old-age death.
+
+## P44 Live families and inheritance
+
+P > Households > Families shows the current head, spouse, children and inherited balance for the selected home. Adults in the same home can marry after seven live midnights. Births require a willing household, a couple with at least one partner under 46 and space. Adult children inherit first, then a spouse or another adult. Cash stays in the shared household account. A living deed follows succession when the street head still owns it. Historical jumps retain their independent title history. The funded test followed a birth and accelerated adulthood and old age to verify the heir, savings and save restore.

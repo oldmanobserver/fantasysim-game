@@ -159,6 +159,14 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ],
         );
     }
+    if g.tray == 17 {
+        ledger(c, "Families", &city.family_lines(g.selected));
+        actions(
+            c,
+            "Town life",
+            &[("Population", Tray(16)), ("Households", Tray(13))],
+        );
+    }
     if g.tray == 16 {
         ledger(c, "Population", &city.population_lines(g.selected));
         actions(
@@ -174,6 +182,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             "Households",
             &[
                 ("Population", Tray(16)),
+                ("Families", Tray(17)),
                 ("Host grants", Council(society::Action::Welcome)),
                 ("Migration", Council(society::Action::Border)),
                 ("Mutual aid", Council(society::Action::Relief)),

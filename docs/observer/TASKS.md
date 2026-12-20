@@ -3,9 +3,15 @@
 ## Current handoff | 20 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
-- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P43. Try P > Journals, Households and Hearings, then F > Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
-- **Evidence** target/p43-test.log. See Production.md for controls and scope.
-- **Next** P44 marriages, household succession and family records. Test and commit each milestone on main in both repositories. No pushes.
+- **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P44. Try P > Journals, Households and Hearings, then F > Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
+- **Evidence** target/p44-test.log. See Production.md for controls and scope.
+- **Next** P45 housing demand and displacement. Test and commit each milestone on main in both repositories. No pushes.
+
+## 20 December 2026 | P44 Live families and inheritance
+
+P > Households > Families shows the current head, spouse, children and inherited balance for the selected home. Adults in the same home can marry after seven live midnights. Births require a willing household, a couple with at least one partner under 46 and space. Adult children inherit first, then a spouse or another adult. Cash stays in the shared household account. A living deed follows succession when the street head still owns it. Historical jumps retain their independent title history. The funded test followed a birth and accelerated adulthood and old age to verify the heir, savings and save restore.
+
+Strict Clippy and 218 locked workspace tests passed. See target/p44-test.log. Full replay and capture follow at P48.
 
 ## 20 December 2026 | P43 Aging and population in Free Build
 
