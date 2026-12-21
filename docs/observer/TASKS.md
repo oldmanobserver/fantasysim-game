@@ -4,8 +4,14 @@
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
 - **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P66. Open P > Peoples for culture, magic, festivals, neighbors, seasons, crises and politics. O > Living goals tracks achievements. H defaults to Living for all systems. Ledger keeps the street clock held. P > Diplomacy includes Alliances and Frontier. War starts off. Open P > Households for Population, Families, Housing, Careers, Wealth and Justice. Try P > Journals and Hearings, then F > Economy for Production, Regional trade, Enterprises, Departments, Economic cycles and Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
-- **Evidence** 248 tests passed in target/p67-test.log. See sim/tests/independent.rs.
-- **Next** R2 extended funded balance and R3 Windows readiness. Preserve the empty start and normal treasury. Keep human acceptance separate. No pushes.
+- **Evidence** 249 tests passed. See target/p68-test.log, endurance-final.txt and paid68.txt under target. Four growth replays had no missed growth meals. Run cargo run --release --locked -p observer-sim --example endurance -- 5.
+- **Next** R3 Windows readiness. Preserve the empty start and normal treasury. Keep human acceptance separate. No pushes.
+
+## 20 December 2026 | R2 Extended seasonal balance
+
+Started on game a618ca3 and items cc0c112 on main. Seasons now charges three crowns per outdoor field on adverse days. Underground farms already produce at full rate and are exempt. Four matched five-year live runs on seeds 46 and 91 compared autonomous villages with farm aid and automatic crews. No meals were missed, cash stayed at or above 19,946 and all 80 quarterly reload checks matched the following day. In the severe, frequent trial, 42 crew dispatches cost 2,520 crowns and prevented 5,304 crowns of household losses. Farm aid cost another 2,520 without changing missed meals in this well-supplied village. The previous large-city opening risk remains.
+
+249 tests passed. See target/p68-test.log, endurance-final.txt and paid68.txt under target. Four growth replays had no missed growth meals. Run cargo run --release --locked -p observer-sim --example endurance -- 5.
 
 ## 20 December 2026 | R1 Independent food supply review
 

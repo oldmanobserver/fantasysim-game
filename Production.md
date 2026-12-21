@@ -322,3 +322,9 @@ The full 360-day village run held at least 19,946 crowns with 12 reloads and no 
 L > Food > Last shortage cycles through affected addresses from the most recent missed meal, even after a delivery or reload. Next short home checks current stock. The report now identifies incoming carts and disconnected farms after workers lose access. In an independent automated start on seed 73, cutting the road left seven homes short. Restoring one road tile restarted local delivery without imports and replayed identically from a save.
 
 Verified with normal funds, strict Clippy and locked workspace tests. 248 tests passed in target/p67-test.log. See sim/tests/independent.rs.
+
+## R2 Extended seasonal balance
+
+Seasons now charges three crowns per outdoor field on adverse days. Underground farms already produce at full rate and are exempt. Four matched five-year live runs on seeds 46 and 91 compared autonomous villages with farm aid and automatic crews. No meals were missed, cash stayed at or above 19,946 and all 80 quarterly reload checks matched the following day. In the severe, frequent trial, 42 crew dispatches cost 2,520 crowns and prevented 5,304 crowns of household losses. Farm aid cost another 2,520 without changing missed meals in this well-supplied village. The previous large-city opening risk remains.
+
+Verified with normal funds, strict Clippy and locked workspace tests. 249 tests passed. See target/p68-test.log, endurance-final.txt and paid68.txt under target. Four growth replays had no missed growth meals. Run cargo run --release --locked -p observer-sim --example endurance -- 5.

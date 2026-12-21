@@ -194,3 +194,33 @@ fn isolated_level(level: Id) -> Result<(), String> {
     assert!(c.world.economy.conserved());
     Ok(())
 }
+
+#[test]
+fn indoor_fields_are_exempt_from_weather_bills() -> Result<(), String> {
+    for level in 0..3 {
+        let mut c = city(46, level, 0)?;
+        c.season_action()?;
+        for _ in 0..720 {
+            c.step();
+        }
+        assert!(!c.world.finance.unlimited && c.valid_finance());
+        let farms = c
+            .world
+            .lots
+            .values()
+            .filter(|l| l.kind == Farms && l.built())
+            .count();
+        assert!(farms > 0);
+        let cost = if level == 1 { 0 } else { 3 * farms };
+        assert!(c
+            .season_lines()
+            .contains(&format!("3 cr per field   {cost} total")));
+        c.project(271 - c.day(), None);
+        for _ in 0..720 {
+            c.step();
+        }
+        assert!(c.season_lines().contains(&format!("Spent {cost} cr")));
+        assert!(c.valid_finance());
+    }
+    Ok(())
+}

@@ -50,7 +50,9 @@ impl City {
             .world
             .plots
             .keys()
-            .filter(|id| self.world.lots[id].kind == Farms && self.world.lots[id].built())
+            .filter(|id| {
+                floor(**id) != 1 && self.world.lots[id].kind == Farms && self.world.lots[id].built()
+            })
             .count() as i64
     }
     pub(super) fn valid_seasons(&self) -> bool {
@@ -92,7 +94,7 @@ impl City {
             "Indoor farms stay at 100%".into(),
             format!("Aid policy   {}", if s.cover { "on" } else { "off" }),
             format!("Paid today   {}", if s.funded { "Yes" } else { "No" }),
-            format!("3 cr per farm   {} total", self.cover_cost()),
+            format!("3 cr per field   {} total", self.cover_cost()),
             "Bad weather only at midnight".into(),
             "Irrigation and covers to 95%".into(),
             format!("Spent {} cr", s.spent),
