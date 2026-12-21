@@ -466,6 +466,7 @@ impl City {
                 self.world.lots.remove(&id);
                 self.world.plots.remove(&id);
                 self.world.origins.remove(&id);
+                self.world.finance.leases.remove(&id);
             } else {
                 self.world.lots.insert(
                     id,

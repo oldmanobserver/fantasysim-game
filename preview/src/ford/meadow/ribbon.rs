@@ -642,6 +642,24 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ],
         );
     }
+    if g.tray == 39 {
+        ledger(c, "Household leases", &city.lease_lines(g.selected));
+        actions(
+            c,
+            "Ground rent",
+            &[
+                ("Surface", Unit(0)),
+                ("Mine", Unit(1)),
+                ("Canopy", Unit(2)),
+                ("Loft", Unit(3)),
+                ("Rent 1 / day", Lease(1)),
+                ("Rent 2 / day", Lease(2)),
+                ("Rent 3 / day", Lease(3)),
+                ("End lease", Lease(0)),
+                ("Treasury", Tray(6)),
+            ],
+        );
+    }
     if g.tray == 6 {
         use finance::Action::*;
         let f = &city.world.finance;
@@ -652,6 +670,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             &[
                 ("Economy", Tray(22)),
                 ("Bank & property", Tray(10)),
+                ("Leases", Tray(39)),
                 ("Tax  -5%", Money(TaxDown)),
                 ("Tax  +5%", Money(TaxUp)),
                 ("Funding  -25%", Money(FundingDown)),

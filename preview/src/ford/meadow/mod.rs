@@ -40,6 +40,8 @@ enum Button {
     Record,
     Facility(services::Kind),
     Money(finance::Action),
+    Lease(i64),
+    Unit(Id),
     Textile(bool),
     BridgeAid,
     Patron(usize),
@@ -449,6 +451,18 @@ impl Meadow {
                     k.benefit()
                 );
             }
+            Button::Lease(rate) => {
+                self.message = self.city.lease_rate(self.selected, rate).into();
+            }
+            Button::Unit(level) => {
+                if let Some(id) = self.selected {
+                    self.layer = level;
+                    self.selected = Some(id % PLANE + level * PLANE);
+                    self.refresh();
+                } else {
+                    self.message = "Inspect a home to choose an address.".into();
+                }
+            }
             Button::Money(a) => {
                 self.message = self
                     .city
@@ -604,7 +618,7 @@ impl Meadow {
                     self.load_scores(&directory());
                 }
                 self.tray = if self.tray == i { 0 } else { i };
-                if !matches!(i, 6 | 9 | 10 | 12 | 13 | 14 | 16..=36) {
+                if !matches!(i, 6 | 9 | 10 | 12 | 13 | 14 | 16..=36 | 39) {
                     self.selected = None;
                 }
                 self.tool = Inspect;

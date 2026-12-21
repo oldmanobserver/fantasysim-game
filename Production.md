@@ -418,3 +418,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. Exercised 
 C > Expedition > Name heir home identifies a resident before sponsorship. Pay 60 crowns initially and 20 on repeat. Return the relic for eight research. Revival requires a recovered body and eight essence before the third day expires. Probate transfers the purse once to the chosen household or guild fallback. See The-Breach.md.
 
 Verified with normal funds, strict Clippy and locked workspace tests. Compared peaceful and risky play. Reloaded immediately before expiry and exercised revival and inheritance. One party and one seam per city remain the scope.
+
+## R18 Independent stacked household leases
+
+Inspect a settled home. F > Leases sets an optional municipal rent of one to three crowns daily after food and tax. Change floors at the same address to manage each lease. Inaccessible homes and households short of cash owe no back rent. Freight lifts cannot replace foot access.
+
+Verified with normal funds, strict Clippy and locked workspace tests. Compared six crowns of rent with a control. Closed canopy stairs with an active lift. Checked reload, reopening, demolition and undo.

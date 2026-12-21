@@ -1,0 +1,212 @@
+//! Optional municipal ground leases belong to a single unit, never a column.
+use super::*;
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(in crate::meadow) struct Lease {
+    rate: i64,
+    paid: i64,
+    total: i64,
+    waived: i64,
+}
+// Pedestrian districts are keyed by their smallest road ID, so districts
+// reaching the surface have a surface key, even after a stair detour.
+fn accessible(plot: &Plot, network: &[Id]) -> bool {
+    network[plot.front as usize] < PLANE
+}
+impl Finance {
+    pub(super) fn collect_rent(
+        &mut self,
+        plots: &BTreeMap<Id, Plot>,
+        network: &[Id],
+        days: i64,
+    ) -> i64 {
+        let mut collected = 0;
+        for (&id, contract) in &mut self.leases {
+            let Some(home) = self.households.get_mut(&id) else {
+                continue;
+            };
+            let due = contract.rate * days;
+            let paid = if accessible(&plots[&id], network) {
+                due.min(home.cash)
+            } else {
+                0
+            };
+            home.cash -= paid;
+            contract.paid = paid;
+            contract.total += paid;
+            contract.waived += due - paid;
+            collected += paid;
+        }
+        collected
+    }
+}
+impl City {
+    fn lease_home(&self, id: Id) -> bool {
+        self.world.finance.households.contains_key(&id)
+            && self
+                .world
+                .lots
+                .get(&id)
+                .is_some_and(|lot| lot.kind == Homes && lot.built())
+            && self.world.plots.contains_key(&id)
+    }
+    pub(super) fn valid_leases(&self) -> bool {
+        let f = &self.world.finance;
+        f.leases.iter().all(|(&id, l)| {
+            self.lease_home(id)
+                && (1..=3).contains(&l.rate)
+                && (0..=LIMIT).contains(&l.total)
+                && (0..=LIMIT).contains(&l.waived)
+                && (0..=l.total).contains(&l.paid)
+                && l.total + l.waived <= f.through.saturating_mul(3).min(LIMIT as u64) as i64
+        })
+    }
+    pub fn lease_rate(&mut self, selected: Option<Id>, rate: i64) -> &'static str {
+        let Some(id) = selected
+            .filter(|&i| i < SIZE)
+            .map(|i| self.root(i))
+            .filter(|&id| self.lease_home(id))
+        else {
+            return "Inspect a finished home after its first settlement.";
+        };
+        if !(0..=3).contains(&rate) {
+            return "Choose a daily rate of 0 to 3 crowns.";
+        }
+        self.checkpoint();
+        let contracts = &mut self.world.finance.leases;
+        if rate == 0 {
+            contracts.remove(&id);
+            "Lease ended for this unit."
+        } else {
+            contracts.entry(id).or_default().rate = rate;
+            "Rent starts at the next settlement. Lost access waives rent."
+        }
+    }
+    pub fn lease_lines(&self, selected: Option<Id>) -> Vec<String> {
+        let f = &self.world.finance;
+        let Some(site) = selected.filter(|&i| i < SIZE) else {
+            return vec![
+                "Inspect a home on the map.".into(),
+                "Choose its daily rent here.".into(),
+                "Each floor has its own lease.".into(),
+                "Allow a day for new accounts.".into(),
+            ];
+        };
+        let mut lines = vec![format!(
+            "Address {}, {}    {} leases in town",
+            site % SIDE,
+            site % PLANE / SIDE,
+            f.leases.len()
+        )];
+        for (i, label) in ["Surface", "Mine", "Canopy", "Loft"]
+            .into_iter()
+            .enumerate()
+        {
+            let id = self.root(site % PLANE + i as Id * PLANE);
+            let mark = if i == floor(site) as usize { ">" } else { " " };
+            if !self.lease_home(id) {
+                lines.push(format!("{mark} {label}    No household account"));
+                continue;
+            }
+            let access = if accessible(&self.world.plots[&id], &self.network) {
+                "Open"
+            } else {
+                "No access"
+            };
+            lines.push(format!(
+                "{mark} {label}   {access}   {} cr",
+                f.households[&id].cash
+            ));
+            if let Some(l) = f.leases.get(&id) {
+                lines.push(format!("    Rent {} / day    Last paid {}", l.rate, l.paid));
+                lines.push(format!("    Paid {}    Waived {}", l.total, l.waived));
+            } else {
+                lines.push("    No lease".into());
+            }
+        }
+        lines.extend(
+            [
+                "Only the marked unit changes.",
+                "Food and tax come first.",
+                "No surface path or cash?",
+                "Unpaid rent is waived daily.",
+            ]
+            .map(String::from),
+        );
+        lines
+    }
+}
+#[test]
+fn paid_leases_isolate_cut_canopy() -> Result<(), String> {
+    use Build::*;
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let gate = tile(48, 48).unwrap();
+    let home = gate + SIDE;
+    for level in 0..3 {
+        let stair = gate + level * PLANE;
+        if level > 0 {
+            c.build_layer(stair, stair, Stairs)?;
+            c.build_layer(stair, stair, Lift)?;
+            c.build_layer(
+                stair + SIDE,
+                stair + SIDE,
+                if level == 1 { Dig } else { Deck },
+            )?;
+        } else {
+            c.edit(stair, stair, Road);
+        }
+        assert_eq!(c.edit(stair + SIDE, stair + SIDE, Homes), 1);
+    }
+    let advance = |town: &mut City| {
+        let day = town.day();
+        while town.day() == day {
+            town.step();
+        }
+    };
+    advance(&mut c);
+    for level in 0..3 {
+        let id = home + level * PLANE;
+        assert!(c.lease_home(id));
+        c.lease_rate(Some(id), 1 + i64::from(level));
+    }
+    let mut control = c.clone();
+    control.world.finance.leases.clear();
+    advance(&mut c);
+    advance(&mut control);
+    assert_eq!(c.world.finance.cash, control.world.finance.cash + 6);
+    for level in 0..3 {
+        let id = home + level * PLANE;
+        assert_eq!(
+            c.world.finance.households[&id].cash + i64::from(level) + 1,
+            control.world.finance.households[&id].cash
+        );
+    }
+    let top = gate + 2 * PLANE;
+    c.build_layer(top, top, Stairs)?;
+    assert!(!c.links(top, true).is_empty());
+    assert!(c
+        .lease_lines(Some(top + SIDE))
+        .iter()
+        .any(|l| l.contains("Canopy   No access")));
+    c.restore(&c.encode()?)?;
+    advance(&mut c);
+    let leases = &c.world.finance.leases;
+    assert_eq!(
+        (
+            leases[&home].total,
+            leases[&(home + PLANE)].total,
+            leases[&(top + SIDE)].total
+        ),
+        (2, 4, 3)
+    );
+    assert_eq!(leases[&(top + SIDE)].waived, 3);
+    c.build_layer(top, top, Stairs)?;
+    advance(&mut c);
+    assert_eq!(c.world.finance.leases[&(top + SIDE)].total, 6);
+    assert!(c.valid_finance() && !c.world.finance.unlimited && c.world.finance.cash > 0);
+    c.edit(top + SIDE, top + SIDE, Erase);
+    assert_eq!(c.world.finance.leases.len(), 2);
+    assert!(c.undo(false));
+    assert_eq!(c.world.finance.leases.len(), 3);
+    Ok(())
+}

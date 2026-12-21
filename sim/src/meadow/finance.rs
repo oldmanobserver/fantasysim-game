@@ -3,6 +3,7 @@
 use super::*;
 #[path = "competition.rs"]
 mod competition;
+mod leases;
 // Scratch space for one uninterrupted projection. Only the street layout,
 // staff and district memberships stay fixed. Never persist across edits.
 #[derive(Default)]
@@ -70,6 +71,7 @@ pub struct Finance {
     pub tax: u32,
     pub funding: u32,
     pub unlimited: bool,
+    pub(in crate::meadow) leases: BTreeMap<Id, leases::Lease>,
     pub households: BTreeMap<Id, Account>,
     pub firms: BTreeMap<Id, Account>,
     pub exports: bool,
@@ -99,6 +101,7 @@ impl Default for Finance {
             tax: 10,
             funding: 100,
             unlimited: false,
+            leases: BTreeMap::new(),
             households: BTreeMap::new(),
             firms: BTreeMap::new(),
             exports: true,
@@ -556,6 +559,9 @@ impl City {
                 f.hardship += 1
             }
         }
+        // Rent is subordinate to food and tax. Post transfers before banking
+        // clears the treasury, including every settlement in Ledger.
+        taxes += f.collect_rent(&w.plots, &self.network, days);
         for firm in f.firms.values_mut() {
             let levy = firm.assess((firm.sales - firm.wages).max(0), f.tax);
             firm.levy = levy.min(firm.cash);
@@ -664,7 +670,8 @@ impl City {
     }
     pub fn valid_finance(&self) -> bool {
         let f = &self.world.finance;
-        f.through <= self.day()
+        self.valid_leases()
+            && f.through <= self.day()
             && f.through == self.world.archive.through
             && f.recent.len() == f.through.saturating_sub(1).min(29) as usize
             && f.recent.iter().all(|v| (-LIMIT..=LIMIT).contains(v))
