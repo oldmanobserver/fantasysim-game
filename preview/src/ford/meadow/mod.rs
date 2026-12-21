@@ -682,8 +682,11 @@ impl Meadow {
                 self.layer = level;
                 if let Some(landing) = self.city.organic_focus(level) {
                     self.camera = home();
-                    self.camera.target = point(landing);
-                    self.camera.radius = 18.;
+                    self.camera.target = point(landing) + V::Y * 0.56;
+                    // Keep both axes of an L-shaped landing clear of the camera cutaway.
+                    self.camera.yaw = 1.0;
+                    self.camera.pitch = 0.42;
+                    self.camera.radius = 11.8;
                     self.zoom = self.camera.radius;
                 }
                 self.build = None;
@@ -1172,7 +1175,7 @@ impl Meadow {
                 self.mark |= self.estate.is_some()
                     || self.lantern.tab.is_some()
                     || self.breach.tab.is_some();
-                self.vegetation |= changed && self.layer >= 2;
+                self.vegetation |= changed && self.layer != 0;
                 self.hud = true;
                 self.lesson_tick();
                 if self.paused {
@@ -1344,6 +1347,7 @@ impl Meadow {
                 "free_loft" => 3,
                 _ => 0,
             }));
+            self.camera.target = point(tile(48, 48).unwrap());
             self.selected = Some(self.layer * PLANE + tile(48, 48).unwrap());
             if matches!(name, "free_copperdeep" | "free_boughs") {
                 let mine = self.layer == 1;
@@ -1359,11 +1363,12 @@ impl Meadow {
                 }
                 self.access.immersive = true;
                 self.selected = None;
-                self.camera.target = if mine {
-                    V::new(2.1, 1.84, 0.)
-                } else {
-                    V::new(7., 1.48, 0.6)
-                };
+                self.camera.target = point(tile(48, 48).unwrap())
+                    + if mine {
+                        V::new(1.1, 1.29, -1.)
+                    } else {
+                        V::new(6., 0.93, -0.4)
+                    };
                 self.camera.yaw = if mine { -0.43 } else { 1.31 };
                 self.camera.pitch = if mine { 0.184 } else { 0.245 };
                 self.camera.radius = if mine { 11.2 } else { 14.2 };

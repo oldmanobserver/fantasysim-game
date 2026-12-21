@@ -16,7 +16,7 @@ fn radial(angle: f32) -> V {
 
 // Branch sections keep the same angular frame through the bend. This
 // avoids cracks where a heavy trunk divides into smaller limbs.
-fn limb(m: &mut Mesh, path: &[(V, f32)], n: usize, seed: u32) {
+pub(super) fn limb(m: &mut Mesh, path: &[(V, f32)], n: usize, seed: u32) {
     for segment in path.windows(2) {
         let (a, r) = segment[0];
         let (b, s) = segment[1];
@@ -34,12 +34,12 @@ fn limb(m: &mut Mesh, path: &[(V, f32)], n: usize, seed: u32) {
     }
 }
 
-fn leaves(m: &mut Mesh, p: V, r: f32, seed: u32, hue: f32) {
+pub(super) fn leaves(m: &mut Mesh, p: V, r: f32, seed: u32, hue: f32) {
     let top = (p + V::Y * r * 0.76).to_array();
     let bottom = (p - V::Y * r * 0.69).to_array();
     let pair = |j: u32| {
         let t = TAU * (j % 5) as f32 / 5. + noise(seed) * 4.;
-        let b = 0.8 + 0.24 * noise(seed + j % 5);
+        let b = 0.69 + 0.47 * noise(seed + j % 5);
         (
             (p + (radial(t) * b - V::Y * 0.16) * r).to_array(),
             (p + (radial(t + 0.55) * 0.75 + V::Y * (0.48 * b)) * r).to_array(),
@@ -299,8 +299,13 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
     let detailed = count < 640;
     for &id in st.terrain.range(deck) {
         let p = point(id) - V::Y * 0.033;
-        if st.supports.contains(&id) {
+        let occupied = g.city.world.lots.get(&id);
+        let home = occupied.is_some_and(|l| l.kind == Homes && l.built());
+        if st.supports.contains(&id) || home {
             support(m, p, id.into(), count < 1600)
+        }
+        if home || occupied.is_some_and(|l| l.kind.road()) {
+            continue;
         }
         for out in [V::X, -V::X, V::Z, -V::Z] {
             let x = i32::from(id % SIDE) + out.x as i32;
@@ -334,7 +339,7 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
             let h = if clear {
                 14.5 + noise(seed + 3) * 9.5
             } else {
-                6.7 + noise(seed + 6) * 2.12
+                7.4 + noise(seed + 6) * 2.32
             };
             if !tile(px, pz)
                 .is_some_and(|id| g.city.world.lots.contains_key(&id) || st.trees.contains(&id))
@@ -350,7 +355,7 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
                 leaves(
                     m,
                     q,
-                    2.7 + noise(seed + j) * 1.93,
+                    1.58 + noise(seed + j) * 1.61,
                     seed + j,
                     if j == 0 { 1. } else { 2. },
                 );

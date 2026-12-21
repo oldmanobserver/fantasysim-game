@@ -241,7 +241,7 @@ fn vale(v:Vertex)->vec4f{
  let zenith=mix(vec3f(0.04,0.285,0.91),vec3f(0.01,0.019,0.158),smoothstep(16.5,20.5,f.sun.w));
  let sky=mix(horizon,zenith,up);
  if v.tint.x< -1.5 {
-   if mine{return vec4f(0.037,0.023,0.073,1.);}
+   if mine{return vec4f(0.037,0.073,0.088,1.);}
    let cloud=ray.xz/(0.24+max(0.,ray.y));
    let w=wash(cloud*2.)+wash(cloud*5.)*0.46+wash(cloud*18.)*0.12;
    let vapour=w+wash(cloud*37.)*0.062;
@@ -471,12 +471,22 @@ fn vale(v:Vertex)->vec4f{
  let depth=distance(p,f.eye.xyz);
  if mine{
    let dust=1.-exp(-0.021*max(depth-8.,0.));
-   return vec4f(mix(color*vec3f(1.26,1.15,1.17),vec3f(0.056,0.048,0.125),dust),1.);
+   let strata=wash(p.xz*1.87+p.y*vec2f(1.5,4.1));
+   if v.tint.r<0.33 && v.tint.b>v.tint.r && v.tint.g<0.32 {
+     color=base*vec3f(0.49,0.62,0.7)*(0.29+0.76*max(0.,n.y)+0.35*strata)*(0.57+0.52*wash(p.xz*10.+p.y*17.));
+   }
+   if p.y< -2.51 {color=vec3f(0.012,0.12,0.13)*(0.64+0.66*wash(p.xz*vec2f(3.,12.)));}
+   let pool=smoothstep(0.,2.65,0.54-p.y);
+   color*=mix(vec3f(1.2,1.1,1.07),vec3f(0.23,0.47,0.57),pool);
+   return vec4f(mix(color,vec3f(0.037,0.073,0.088),dust),1.);
  }
  if bough{
+    if foliage { color*=vec3f(0.28,0.59,0.75); color.b+=color.g*0.17; }
     let shafts=0.57+0.43*wash((p.xz+p.y*vec2f(0.48,0.16))*0.27);
     let fog=0.76*smoothstep(9.,67.,depth)+0.52*smoothstep(1.,11.,-p.y);
-    color=mix(color*(0.93+0.26*shafts),mix(vec3f(0.41,0.69,0.82),zenith,night),min(0.95,fog*shafts));
+    let under=smoothstep(0.1,5.,-p.y);
+    color*=mix(vec3f(0.87+0.26*shafts),vec3f(0.105,0.26,0.265),under);
+    color=mix(color,mix(vec3f(0.094,0.26,0.267),zenith,night),min(0.93,fog*shafts));
  }
  let haze=0.41*smoothstep(33.,137.,depth)*(1.-smoothstep(0.24,0.9,-ray.y));
  let mist=smoothstep(148.,176.,depth);

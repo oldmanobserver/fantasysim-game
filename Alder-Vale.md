@@ -21,6 +21,8 @@ Hills remain after building. Roads and pedestrians follow their grade. Neighbori
 
 Surface families can develop underground and canopy homes on their own. Open Land to pause or resume family projects. Choose Mine or Canopy to visit the latest landing. A star marks a family site, including one that needs repairs. Check Land on that level for missing stairs, roads or lifts. Elves can use a planted tree, including a protected one. Your own construction tools remain available.
 
+Look for warm windows in the basalt along the Mine landing. The copper wheel marks the lift. In the Canopy, follow the plank walks to the round galleries around the trunks. Use Inspect to check who lives there.
+
 ## Opening
 
 Open Play.cmd. Alder Vale starts paused with 15,376 cells per level, zero residents and no buildings. No founding action or starting connection is required. The road can begin anywhere.

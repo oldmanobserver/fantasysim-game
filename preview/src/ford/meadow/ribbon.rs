@@ -1121,8 +1121,6 @@ impl Meadow {
             assert!(!self.city.world.finance.unlimited && self.city.organic_focus(level).is_some());
             self.selected = None;
             self.act(Button::Level(level));
-            self.camera.radius = 12.;
-            self.camera.pitch = 0.86;
         }
         if name == "vale_waterfront" {
             self.city = City::new_game(self.city.world.seed, self.city.capacity);

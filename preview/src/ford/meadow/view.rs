@@ -31,12 +31,15 @@ fn noise(i: u32) -> f32 {
 // beneath the pick plane so that the whole brush remains visible.
 fn relief(layer: u16) -> f32 {
     match layer {
-        1 => 0.085,
+        1 => 2.4,
         2 => 11.69,
         _ => 3.7,
     }
 }
 fn strata_ground(layer: u16) -> Mesh {
+    if layer == 1 {
+        return copperdeep::bedrock();
+    }
     let mut m = Mesh::default();
     let base = match layer {
         1 => [0.068, 0.056, 0.083],
@@ -50,25 +53,7 @@ fn strata_ground(layer: u16) -> Mesh {
         let seed = noise(id as u32);
         let wave = (p.x * 0.138 + p.z * 0.073).sin() + (p.z * 0.28).cos();
         let k = 1.05 + seed * 0.23 + wave * 0.12;
-        rect(&mut m, p, 1.989, 1.989, base.map(|v| v * k));
-        if layer == 1 && seed > 0.965 {
-            for j in 0..3 {
-                let v = noise(id as u32 + j + 72);
-                let q = p + V::new(0.19 * j as f32 - 0.22, 0., 0.36 * v - 0.14);
-                m.ring(
-                    q.to_array(),
-                    0.195,
-                    0.013,
-                    0.035 + v * 0.025,
-                    5,
-                    if seed > 0.987 {
-                        [0.025, 0.54, 0.48]
-                    } else {
-                        [0.36, 0.21, 0.6]
-                    },
-                );
-            }
-        }
+        rect(&mut m, p, 2., 2., base.map(|v| v * k));
     }
     m
 }
@@ -97,7 +82,7 @@ fn undercroft(g: &Meadow, m: &mut Mesh) {
             }
         } else {
             let seed = noise(i as u32);
-            if st.trees.contains(&i) {
+            if st.trees.contains(&i) && !(g.layer == 2 && st.supports.contains(&(i + 2 * PLANE))) {
                 m.ring(p.to_array(), 0.36, 0.21, 3.64 + rise, 8, WOOD);
                 let crown = p + V::Y * (2.16 + rise);
                 for j in 0..3 {
@@ -136,8 +121,10 @@ fn undercroft(g: &Meadow, m: &mut Mesh) {
     }
 }
 
+mod bough;
 mod canopy;
 mod copperdeep;
+mod delve;
 mod realms;
 fn infrastructure(g: &Meadow, m: &mut Mesh) {
     let st = &g.city.world.strata;
@@ -156,6 +143,7 @@ fn infrastructure(g: &Meadow, m: &mut Mesh) {
         let p = point(i);
         let q = p - V::Y * 0.033;
         if g.layer == 1 {
+            block(m, q - V::Y * 3., 2., 2.99, 2., [0.093, 0.11, 0.12]);
             rect(m, q, 2., 2., [0.344, 0.245, 0.165]);
             for n in adjacent(i).filter(|n| !st.terrain.contains(n)) {
                 let edge = (point(n) - p) * 0.5;
@@ -179,6 +167,15 @@ fn infrastructure(g: &Meadow, m: &mut Mesh) {
                 }
             }
         } else {
+            if g.layer == 2
+                && g.city
+                    .world
+                    .lots
+                    .get(&i)
+                    .is_some_and(|l| l.kind.road() || l.kind == Homes && l.built())
+            {
+                continue;
+            }
             heights_view::planks(m, q);
             if g.layer == 2 {
                 continue;
@@ -204,20 +201,6 @@ fn infrastructure(g: &Meadow, m: &mut Mesh) {
     }
     if g.layer == 1 {
         copperdeep::draw(g, m);
-        // Survey lines locate the roads above before the first shaft is cut.
-        for (&id, lot) in g.city.world.lots.range(..PLANE) {
-            let i = id + PLANE;
-            if st.terrain.contains(&i) {
-                continue;
-            }
-            let p = point(i) - V::Y * 0.019;
-            if lot.kind.road() {
-                rect(m, p, 1.91, 1.91, [0.19, 0.17, 0.22]);
-                rect(m, p + V::Y * 0.002, 0.17, 0.17, [0.52, 0.44, 0.29]);
-            } else if lot.built() || g.city.root(id) != id {
-                rect(m, p, 1.91, 1.91, [0.13, 0.098, 0.135]);
-            }
-        }
         for &id in &st.protected {
             let p = point(id);
             m.ring(p.to_array(), 0.57, 0.23, 0.33, 7, [0.31, 0.16, 0.068]);
@@ -264,7 +247,12 @@ fn infrastructure(g: &Meadow, m: &mut Mesh) {
                     offset(index / width, rows),
                 );
             let start = m.0.len();
-            heights_view::portal(m, p, lift, open);
+            match g.layer {
+                2 => realms::gate(m, p, lift, open),
+                1 if lift => continue, // Copperdeep already renders a working lift.
+                1 => realms::gate(m, p, lift, open),
+                _ => heights_view::portal(m, p, lift, open),
+            }
             for v in &mut m.0[start..] {
                 v[0] = p.x + (v[0] - p.x) * scale;
                 v[2] = p.z + (v[2] - p.z) * scale;
@@ -531,12 +519,20 @@ pub fn buildings(g: &Meadow) -> Mesh {
             }
             continue;
         }
+        if matches!(g.layer, 1 | 2) && l.kind.road() {
+            realms::lane(&mut m, g, id);
+            continue;
+        }
         if l.built()
             && !l.kind.road()
             && !l.kind.special()
             && g.detail_center
                 .is_some_and(|center| p.distance_squared(center) > 32. * 32.)
         {
+            if matches!(g.layer, 1 | 2) && l.kind == Homes {
+                realms::distant(&mut m, p, g.layer);
+                continue;
+            }
             // Preserve parcel scale, access direction and distinct roof palettes
             // while omitting individual fixtures beyond the detailed streets.
             let (walls, tiles, height) = match l.kind {
@@ -564,46 +560,21 @@ pub fn buildings(g: &Meadow) -> Mesh {
             block(&mut m, p, width, height, 1.48, walls);
             roof(&mut m, p + V::Y * height, width + 0.12, 1.62, 0.52, tiles);
         } else if matches!(g.layer, 1 | 2) && l.kind == Homes && l.built() {
-            let start = m.0.len();
-            realms::home(&mut m, p, id, w, d, g.layer == 2);
-            let lift = 0.90 + 0.34 * noise(id.into());
-            for v in &mut m.0[start..] {
-                v[1] = p.y + (v[1] - p.y) * lift;
+            if g.layer == 2 {
+                bough::home(&mut m, p, id, w, d);
+                if d >= 2. {
+                    canopy::garden_tree(&mut m, p - V::Z * 1.85, id.into());
+                }
+            } else {
+                delve::home(&mut m, p, id, w, d);
             }
-            if d >= 3. {
-                // The back of a deep property is visible across the gap between decks.
-                let base = p + V::new(0., 0.09, -2.48);
-                let canopy = g.layer == 2;
+            if g.layer == 2 && d >= 3. {
                 for side in [-1., 1.] {
-                    let bed = base + V::X * side * 0.49;
-                    block(
+                    canopy::flowers(
                         &mut m,
-                        bed,
-                        0.59,
-                        0.16,
-                        1.65,
-                        if canopy { WOOD } else { ROCK },
+                        p + V::new(side * 0.57, 0., -3.62),
+                        id as u32 + u32::from(side > 0.),
                     );
-                    for j in 0..4 {
-                        let seed = id as u32 * 4 + j;
-                        let at = bed + V::new(0., 0.16, j as f32 * 0.39 - 0.58);
-                        if canopy {
-                            canopy::flowers(&mut m, at, seed + u32::from(side > 0.) * 53);
-                        } else {
-                            block(
-                                &mut m,
-                                at,
-                                0.44,
-                                0.15 + noise(seed) * 0.38,
-                                0.32,
-                                if j % 2 == 0 {
-                                    [0.536, 0.174, 0.039]
-                                } else {
-                                    [0.086, 0.079, 0.092]
-                                },
-                            );
-                        }
-                    }
                 }
             }
         } else if squares.contains(&id) {
@@ -653,6 +624,23 @@ pub fn brush(g: &Meadow) -> Mesh {
 }
 fn flat_brush(g: &Meadow) -> Mesh {
     let mut m = Mesh::default();
+    let st = &g.city.world.strata;
+    if g.layer == 1 && (g.build.is_some() || st.terrain.range(PLANE..2 * PLANE).next().is_none()) {
+        // Survey lines locate the roads above before the first shaft is cut.
+        for (&id, lot) in g.city.world.lots.range(..PLANE) {
+            let i = id + PLANE;
+            if st.terrain.contains(&i) {
+                continue;
+            }
+            let p = point(i) - V::Y * 0.019;
+            if lot.kind.road() {
+                rect(&mut m, p, 1.91, 1.91, [0.19, 0.17, 0.22]);
+                rect(&mut m, p + V::Y * 0.002, 0.17, 0.17, [0.52, 0.44, 0.29]);
+            } else if lot.built() || g.city.root(id) != id {
+                rect(&mut m, p, 1.91, 1.91, [0.13, 0.098, 0.135]);
+            }
+        }
+    }
     if let Some(k) = g.facility {
         if let Some(id) = g.hover {
             let ok = g.city.service_preview(id, k).is_ok();
@@ -1352,6 +1340,17 @@ mod tests {
         g.capture("vale_faces");
         assert!(g.camera.radius < 2.);
         assert!(!people(&g).0.is_empty());
+    }
+    #[test]
+    fn visiting_a_family_landing_keeps_adjacent_homes_visible() {
+        let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
+        for name in ["vale_digs", "vale_grove"] {
+            let mut g = Meadow::new(&t);
+            g.capture(name);
+            let landing = g.city.organic_focus(g.layer).unwrap();
+            let hidden = occluders(&g);
+            assert!(adjacent(landing).all(|id| !hidden.contains(&id)));
+        }
     }
     #[test]
     fn distinct_neighborhoods_render_on_their_own_level() {

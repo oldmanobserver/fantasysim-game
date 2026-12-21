@@ -484,3 +484,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. 278 tests 
 First settlement keeps the normal toolbar, prices and icons visible. Only the outlined gameplay action and Skip are enabled. Roads and zones use the Free Build mouse handler, brush preview and actual endpoints. Hold the left button, drag and release inside the outline. Partial drags leave unfinished tiles marked. Overlap painted cells to finish a gap. A click or Enter cannot paint a road or zone. The clinic and inspection use a single target square.
 
 Verified with normal funds, strict Clippy and locked workspace tests. 279 tests passed, including short, reversed, overlapping, interrupted and out-of-bounds strokes and the funded 30-day continuation at three window sizes. See target/reviews/20261221-063312-883.zip and vale_farm_drag.png for step 8. The extracted package matched all 202 captures and passed SHA256 verification and the 11,376-resident replay. See target/packages/20261221-063432-394/candidate.json.
+
+## R29 Carved halls and living canopy galleries
+
+Mine homes have recessed arches, glowing windows and basalt chambers. Rock galleries follow the excavated edges. Canopy homes wrap lit galleries around living trees with plank walks to the landing. First settlement and Free Build share the landing view. Refresh the mine as projects grow and show survey marks during construction. Existing simulation rules and costs remain in effect.
+
+Verified with normal funds, strict Clippy and locked workspace tests. 281 tests passed including parcel bounds, landing visibility and funded 30-day continuation. See target/reviews/20261221-065809-617.zip and vale_digs.png and vale_grove.png. The extracted package matched all 202 captures and passed SHA256 verification and the 11,376-resident replay. See target/packages/20261221-065925-160/candidate.json.

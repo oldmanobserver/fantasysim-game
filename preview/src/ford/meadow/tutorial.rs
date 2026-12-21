@@ -203,12 +203,6 @@ impl Meadow {
                     self.selected = None;
                     if self.layer == 0 {
                         self.lesson_camera();
-                    } else {
-                        // Show both homes beside each other below the prompt.
-                        self.camera.yaw = 1.25;
-                        self.camera.pitch = 0.86;
-                        self.camera.radius = 14.;
-                        self.zoom = 14.;
                     }
                 }
                 self.advance();

@@ -223,27 +223,12 @@ fn gallery(m: &mut Mesh, p: V, id: Id) {
         }
         let roof = q + V::Y * h;
         block(m, roof, 1.85, 0.103, 1.02, GILT);
-        for sign in [-1., 1.] {
-            let a = roof + V::new(0.925 * sign, 0.09, 0.51);
-            let b = roof + V::new(0., 0.73, 0.51);
-            quad(m, [a, b, b - V::Z, a - V::Z], [18., 0.85, 0.]);
-            m.tri(
-                a.to_array(),
-                b.to_array(),
-                (roof + V::new(0., 0.09, 0.51)).to_array(),
-                BRONZE,
-            );
+        block(m, roof + V::Y * 0.103, 1.93, 0.19, 1.04, IRON);
+        for i in -2..=2 {
+            let h = 0.27 + noise(seed + (i + 2) as u32) * 0.57;
+            let a = roof + V::new(i as f32 * 0.35, 0.25, -0.04);
+            m.ring(a.to_array(), 0.31, 0.23, h, 6, [0.108, 0.14, 0.17]);
         }
-        let stack = roof + V::new(-0.49, 0.21, 0.12);
-        m.ring(stack.to_array(), 0.158, 0.119, 1.09, 8, COPPER);
-        m.ring(
-            (stack + V::Y * 1.27).to_array(),
-            0.174,
-            0.174,
-            0.116,
-            8,
-            GILT,
-        );
     }
     for x in [-0.84, 0., 0.84] {
         block(m, base + V::new(x, 0.14, 0.49), 0.09, 0.31, 0.09, BRONZE);
@@ -263,6 +248,33 @@ fn foundry_walk_stays_above_its_arch() {
     }
 }
 
+// Continuous fractured strata below the survey plane. Shared corners keep
+// the cavern seamless across tile boundaries.
+pub(super) fn bedrock() -> Mesh {
+    let mut m = Mesh::default();
+    rect(&mut m, V::Y * -2.52, 520., 520., [0.014, 0.058, 0.065]);
+    let corner = |x: u32, z: u32| {
+        let k = z * 1000 + x;
+        let a = x as f32 * 1.5 - 126.;
+        let b = z as f32 * 1.5 - 126.;
+        let h = 0.65 * (a * 0.54 + b * 0.12).sin()
+            + 0.48 * (b * 0.91 - a * 0.23).cos()
+            + noise(k) * 1.37;
+        V::new(a + noise(k + 54) * 0.9, -2.28 + h, b + noise(k + 98) * 0.9)
+    };
+    for z in 0..168 {
+        for x in 0..168 {
+            let a = corner(x, z);
+            let b = corner(x + 1, z);
+            let c = corner(x + 1, z + 1);
+            let d = corner(x, z + 1);
+            let tint = [0.087, 0.127, 0.14].map(|f| f * (0.88 + 0.32 * noise(z * 168 + x)));
+            m.tri(a.to_array(), d.to_array(), c.to_array(), tint);
+            m.tri(a.to_array(), c.to_array(), b.to_array(), tint);
+        }
+    }
+    m
+}
 fn rock(m: &mut Mesh, p: V, h: f32, seed: u32) {
     let axis = |i: usize| {
         let (s, c) = (TAU * i as f32 / 8. + 0.397).sin_cos();
@@ -282,7 +294,7 @@ fn rock(m: &mut Mesh, p: V, h: f32, seed: u32) {
         let c = edge(i + 1);
         let d = edge(i);
         let tint = 0.46 + 0.652 * noise(seed + i as u32);
-        let shade = [0.122 * tint, 0.101 * tint, 0.202 * tint];
+        let shade = [0.106 * tint, 0.145 * tint, 0.16 * tint];
         quad(m, [a, b, c, d], shade);
         m.tri(
             d.to_array(),
@@ -300,7 +312,14 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
     let st = &g.city.world.strata;
     let undug = |i: Id| !st.terrain.contains(&i);
     for &id in st.lifts.range(PLANE..2 * PLANE) {
+        let start = m.0.len();
         lift(m, point(id), !st.closed_lifts.contains(&id));
+        let p = point(id);
+        for v in &mut m.0[start..] {
+            v[0] = p.x + (v[0] - p.x) * 0.67;
+            v[1] = p.y + (v[1] - p.y) * 0.56;
+            v[2] = p.z + (v[2] - p.z) * 0.7;
+        }
     }
     // Grade the north cut in three steps. The south lip stays low so the
     // normal approach can see the floor all the way to the survey boundary.
@@ -310,7 +329,7 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
             let diff = point(n) - point(id);
             let rank = if diff.z < 0. {
                 3
-            } else if diff.z == 0. {
+            } else if diff.x < 0. {
                 2
             } else {
                 1
@@ -324,12 +343,37 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
     for (&id, &rank) in &shelves {
         let seed = id as u32 * 333;
         let p = point(id) - V::Y * 0.061;
-        if rank == 3 {
+        rock(m, p - V::Y * 3., 3.16, seed);
+        for k in 0..5 {
+            let angle = k as f32 * 2.4 + noise(seed);
+            let (x, z) = angle.sin_cos();
+            let a = p + V::new(x * 0.71, -2.86, z * 0.71);
+            m.ring(
+                a.to_array(),
+                0.64,
+                0.25,
+                2.68 + noise(seed + k) * 0.43,
+                6,
+                [0.112, 0.145, 0.16],
+            );
+        }
+        if rank >= 2 {
+            let start = m.0.len();
             arch(m, p, seed);
             rock(m, p - V::Z * 0.24, 2.31, seed);
             gallery(m, p, id);
+            // Turn the western gallery toward the landing.
+            if rank == 2 {
+                for v in &mut m.0[start..] {
+                    (v[0], v[2]) = (p.x + (v[2] - p.z), p.z - (v[0] - p.x));
+                }
+            }
             for step in 1..=3 {
-                let Some(b) = id.checked_sub(step * SIDE).filter(|&n| n >= PLANE) else {
+                if rank == 2 && id % SIDE < step {
+                    break;
+                }
+                let stride = if rank == 2 { 1 } else { SIDE };
+                let Some(b) = id.checked_sub(step * stride).filter(|&n| n >= PLANE) else {
                     break;
                 };
                 if !undug(b) || shelves.contains_key(&b) {
@@ -338,7 +382,7 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
                 let k = b as u32 * 423;
                 let q = point(b) - V::Y * 0.09;
                 let h = 3.7 + f32::from(step) * (1.04 + noise(k) * 2.45);
-                rock(m, q, h, k);
+                rock(m, q - V::Y * 3., h + 3., k);
                 if step == 1 && b.is_multiple_of(4) {
                     let col = q + V::Y * 2.732;
                     m.ring(col.to_array(), 0.946, 0.725, 6.5, 8, ASH);
@@ -348,26 +392,17 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
                 }
             }
         } else {
-            rock(
-                m,
-                p,
-                if rank == 2 {
-                    0.811 + noise(seed) * 1.361
-                } else {
-                    0.144 + noise(seed) * 0.231
-                },
-                seed,
-            );
+            rock(m, p, 0.086 + noise(seed) * 0.125, seed);
         }
         let q = if rank == 3 {
             V::new(-0.459, 2.372, 0.66)
         } else if rank == 2 {
-            V::new(0., 0.513, 0.66)
+            V::new(0.66, 2.372, 0.459)
         } else {
             V::new(0., 0.163, 0.)
         };
         if !id.is_multiple_of(3) {
-            geode(m, p + q, seed, if rank == 1 { 0.518 } else { 0.913 });
+            geode(m, p + q, seed, if rank == 1 { 0.35 } else { 0.913 });
         }
     }
 }
