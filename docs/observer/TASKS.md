@@ -4,8 +4,14 @@
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
 - **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v14 with FO-LANDE. Read Production.md for P6 through P66. Open P > Peoples for culture, magic, festivals, neighbors, seasons, crises and politics. O > Living goals tracks achievements. H defaults to Living for all systems. Ledger keeps the street clock held. P > Diplomacy includes Alliances and Frontier. War starts off. Open P > Households for Population, Families, Housing, Careers, Wealth and Justice. Try P > Journals and Hearings, then F > Economy for Production, Regional trade, Enterprises, Departments, Economic cycles and Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
-- **Evidence** Funded schooling, eligibility, multiple-seat prevention, treasury isolation, save and dismissal tests passed.
-- **Next** R22 river management. Preserve the empty start and normal treasury. Keep human acceptance separate. No pushes.
+- **Evidence** Tested full and gradual filling, a held manifest across reload, resumed navigation after release and rejection of invalid stored volumes.
+- **Next** R23 worker scheduling. Preserve the empty start and normal treasury. Keep human acceptance separate. No pushes.
+
+## 21 December 2026 | R22 River Lark reservoir and navigation
+
+Started on game 011eb6f and items 658eeda on main. P > Peoples > Neighbors manages River Lark storage for 160 crowns. Balance snowmelt, rain and drought against irrigation at Haven. Keep flow at five for cargo above four crates. Slow filling or release water to move a stranded ship. Short irrigation can cost Haven residents. The model covers one watershed.
+
+Tested full and gradual filling, a held manifest across reload, resumed navigation after release and rejection of invalid stored volumes.
 
 ## 21 December 2026 | R21 Resident council offices
 

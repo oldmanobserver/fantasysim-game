@@ -367,3 +367,7 @@ Open the exported history book and choose the miner, departure or return. Pause,
 ## R21 Resident council offices
 
 P > Households > Advisors lists skilled candidates from the selected home or workplace. City list widens the search. Appoint or replace working adults in agriculture, markets, workshops, health and education. Each officer reports local staffing, site gaps and change since appointment. These are unpaid advisory seats with no power to spend or change policy. Loss of a home vacates the office. Rehoused candidates keep their training.
+
+## R22 River Lark reservoir and navigation
+
+P > Peoples > Neighbors manages River Lark storage for 160 crowns. Balance snowmelt, rain and drought against irrigation at Haven. Keep flow at five for cargo above four crates. Slow filling or release water to move a stranded ship. Short irrigation can cost Haven residents. The model covers one watershed.

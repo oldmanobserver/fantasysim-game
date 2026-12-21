@@ -60,6 +60,7 @@ enum Button {
     Casting,
     Department(budgets::Action),
     SetGate,
+    River(i8),
     Circuit,
     Tray(u8),
     Access(access::Action),
@@ -632,6 +633,7 @@ impl Meadow {
                 self.follow = None;
                 self.resident_index = self.resident_index.wrapping_add(1);
             }
+            Button::River(setting) => self.message = self.city.river_gate(setting).into(),
             Button::Circuit => self.message = self.city.circuit_order().into(),
             Button::Tray(i) => {
                 if i == 8 {

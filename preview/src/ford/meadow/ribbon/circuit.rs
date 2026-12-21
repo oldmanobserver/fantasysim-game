@@ -80,34 +80,52 @@ pub(super) fn chart(c: &mut Canvas<Button>, g: &Meadow) {
         GOLD,
     );
     c.text(250., 366., 2, "HAVEN    /    River Lark", GOLD);
+    let river = &sea.river;
     let ship = sea.sailing(town.day());
     let status = ship.map_or_else(
         || "Docked".into(),
         |(days, n, shallow)| {
             format!(
                 "{n} crates   {days}d   {}",
-                if shallow { "Low water" } else { "Full depth" }
+                if sea.waiting() {
+                    "Waiting"
+                } else if shallow {
+                    "Light"
+                } else {
+                    "Sailing"
+                }
             )
         },
     );
     c.text(607., 369., 1, &status, WHITE);
-    c.rect([249., 404., 621., 44.], RIVER);
+    let depth = 12. + river.flow.min(8) as f32 * 4.;
+    c.rect([249., 404., 621., 44.], [0.37, 0.23, 0.12]);
+    c.rect([249., 448. - depth, 621., depth], RIVER);
     for i in 0..18 {
         let x = 255. + i as f32 * 33.;
         c.rect(
-            [x, 412. + ((i * 13 + town.day() % 23) % 23) as f32, 16., 2.],
+            [
+                x,
+                444. - ((i * 13 + town.day() % 23) % (depth as u64 - 5)) as f32,
+                16.,
+                2.,
+            ],
             [0.14, 0.42, 0.45],
         );
     }
     let x = ship.map_or(272., |(days, _, _)| 842. - 47.5 * days as f32);
-    c.rect([x - 12., 426., 25., 8.], WOOD_COLOR);
-    c.rect([x, 401., 2., 26.], GOLD);
-    c.rect([x + 2., 404., 10., 17.], WHITE);
+    let y = 444. - depth * 0.55;
+    c.rect([x - 12., y, 25., 8.], WOOD_COLOR);
+    c.rect([x, y - 25., 2., 26.], GOLD);
+    c.rect([x + 2., y - 22., 10., 17.], WHITE);
     c.text(
         250.,
         460.,
         0,
-        "Last four landfalls     /     Sale and relief crates",
+        &format!(
+            "Snow {}   In {}   Store {}/60   Farms {}/3   Flow {}   Heavy ships need 5",
+            river.snow, river.inflow, river.store, river.irrigation, river.flow
+        ),
         GOLD,
     );
     for (i, (day, sold, aid, shallow)) in sea.landfalls().enumerate() {
@@ -126,12 +144,21 @@ pub(super) fn chart(c: &mut Canvas<Button>, g: &Meadow) {
             WHITE,
         );
     }
-    c.text(
-        250.,
-        544.,
-        0,
-        "Gold    Alder Vale       Rust    Copperdeep       Teal    Haven",
-        GOLD,
-    );
+    if let Some(setting) = river.setting {
+        for (i, (label, value)) in [("Fill 5", 5), ("Fill 1", 1), ("Hold", 0), ("Release 4", -4)]
+            .into_iter()
+            .enumerate()
+        {
+            c.button(
+                [249. + i as f32 * 156., 537., 150., 32.],
+                label,
+                River(value),
+                setting == value,
+            );
+        }
+    } else {
+        c.button([249., 537., 237., 32.], "Reservoir 160 cr", River(0), false);
+        c.text(499., 545., 0, "Store wet season flow for drought", WHITE);
+    }
 }
 const WOOD_COLOR: [f32; 3] = [0.45, 0.15, 0.05];

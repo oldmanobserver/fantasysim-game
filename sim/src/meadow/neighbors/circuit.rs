@@ -50,6 +50,24 @@ pub struct Sector {
     pub haven: bool,
 }
 impl City {
+    pub fn river_gate(&mut self, setting: i8) -> &'static str {
+        if self.world.realms.founded.is_none() {
+            return "Wait for the first households.";
+        }
+        if !matches!(setting, -4 | 0 | 1 | 5) {
+            return "Invalid gate setting.";
+        }
+        let build = self.world.realms.river.setting.is_none();
+        if build && (setting != 0 || self.world.finance.available() < 160) {
+            return "A reservoir requires 160 crowns.";
+        }
+        self.checkpoint();
+        if build {
+            self.finance_charge(160);
+        }
+        self.world.realms.river.setting = Some(setting);
+        "Gate changes tomorrow. Large ships need 5 flow. Farms need 3."
+    }
     pub fn circuit_order(&mut self) -> &'static str {
         self.checkpoint();
         let r = &mut self.world.neighbors.circuit;
@@ -251,5 +269,40 @@ fn paid_wrapped_route_survives_closure_and_reload() -> Result<(), String> {
     assert!(c.world == copy.world);
     copy.restore(&c.encode()?)?;
     assert!(c.world == copy.world);
+    Ok(())
+}
+
+#[test]
+fn funded_reservoir_holds_and_releases_one_ship() -> Result<(), String> {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let a = tile(44, 46).unwrap();
+    c.author(creator::Action::Village, a, a)?;
+    c.edit(a - SIDE * 2, a - SIDE + 14, Homes);
+    while c.world.realms.founded.is_none() {
+        c.step();
+    }
+    let opening = c.world.finance.cash;
+    assert!(!c.world.finance.unlimited);
+    c.river_gate(0);
+    assert_eq!(c.world.finance.cash, opening - 160);
+    let mut slow = c.clone();
+    slow.river_gate(1);
+    c.river_gate(5);
+    let before = c.world.realms.sailing(c.day()).unwrap();
+    c.project(1, None);
+    slow.project(1, None);
+    assert!(c.world.realms.waiting() && !slow.world.realms.waiting());
+    assert_eq!(c.world.realms.sailing(c.day()).unwrap(), before);
+    assert_eq!(slow.world.realms.sailing(slow.day()).unwrap().0, 11);
+    c.restore(&c.encode()?)?;
+    c.river_gate(-4);
+    c.project(1, None);
+    assert_eq!(c.world.realms.river.store, 1);
+    assert!(!c.world.realms.waiting());
+    c.project(11, None);
+    assert_eq!(c.world.realms.delivered, before.1);
+    assert!(c.world.realms.valid(c.day()) && c.valid_finance());
+    c.world.realms.river.store += 1;
+    assert!(!c.world.realms.valid(c.day()));
     Ok(())
 }

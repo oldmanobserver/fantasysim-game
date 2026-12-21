@@ -32,15 +32,81 @@ pub struct Era {
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Voyage {
+    departed: u64,
     due: u64,
     revision: usize,
     crates: u64,
     shallow: bool,
 }
 
+/// One unit of flow is a day's discharge through the shallow reach.
+/// Rain and groundwater enter upstream, then storage, irrigation and outflow.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct River {
+    pub setting: Option<i8>,
+    pub store: u64,
+    pub snow: u64,
+    pub inflow: u64,
+    pub flow: u64,
+    pub irrigation: u64,
+    received: u64,
+    consumed: u64,
+    discharged: u64,
+}
+impl River {
+    fn advance(&mut self, (season, weather, _): (&str, &str, u64)) {
+        let input = match weather {
+            "Drought" => 5,
+            "Heavy rain" | "Storm" => 13,
+            "Snow" | "Hard frost" => 10,
+            _ => 9,
+        };
+        self.received += input;
+        let frozen = u64::from(season == "Winter") * 2;
+        let melt = if season == "Spring" {
+            self.snow.min(3)
+        } else {
+            0
+        };
+        self.snow = self.snow + frozen - melt;
+        self.inflow = input - frozen + melt;
+        let setting = self.setting.unwrap_or(0);
+        let capture = if setting > 0 {
+            (setting as u64).min(60 - self.store).min(self.inflow - 1)
+        } else {
+            0
+        };
+        let release = if setting < 0 { self.store.min(4) } else { 0 };
+        self.store = self.store + capture - release;
+        let water = self.inflow + release - capture;
+        self.irrigation = (water - 1).min(3);
+        self.flow = water - self.irrigation;
+        self.consumed += self.irrigation;
+        self.discharged += self.flow;
+    }
+    fn valid(&self, days: u64) -> bool {
+        matches!(self.setting, None | Some(-4 | 0 | 1 | 5))
+            && (self.setting.is_some() || self.store == 0)
+            && self.store <= 60
+            && self.snow <= 180
+            && (5..=16).contains(&self.inflow)
+            && (1..=17).contains(&self.flow)
+            && self.irrigation <= 3
+            && self.consumed <= days.saturating_mul(3)
+            && self.discharged >= days
+            && self.received <= days.saturating_mul(13)
+            && u128::from(self.received)
+                == u128::from(self.discharged)
+                    + u128::from(self.consumed)
+                    + u128::from(self.store + self.snow)
+    }
+}
+
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Realms {
+    pub river: River,
     pub eras: Vec<Era>,
     pub founded: Option<u64>,
     pub governors: Vec<Governor>,
@@ -141,6 +207,14 @@ impl Realms {
             self.negotiate(day);
         }
         let age = day - self.founded.unwrap();
+        self.river
+            .advance(super::seasons::climate(day, seed as u32));
+        if let Some(ship) = &mut self.fleet {
+            // Wait on the same reach without changing cargo or pact.
+            if ship.crates > 4 && self.river.flow < 5 {
+                ship.due += 1;
+            }
+        }
         for town in 0..2 {
             if day - self.governors[self.office[town] as usize - 1].day >= TERM {
                 self.install(day, town);
@@ -161,13 +235,18 @@ impl Realms {
         if age.is_multiple_of(30) && population > 0 && self.fleet.is_none() {
             // The shallow summer channel limits the load at departure, not
             // the agreed split. Existing cargo survives a change in weather.
-            let shallow = super::seasons::climate(day, seed as u32).1 == "Drought";
+            let shallow = self.river.flow < 5;
             self.fleet = Some(Voyage {
                 shallow,
+                departed: day,
                 due: day + 12,
                 revision: self.treaties.len() - 1,
                 crates: 2 + (population as u64 / 10).min(if shallow { 2 } else { 8 }),
             });
+        }
+        // A dry diversion can push a farm family away from Haven.
+        if self.river.irrigation < 3 && age.is_multiple_of(5) && self.haven_population > 24 {
+            self.haven_population -= 1;
         }
         if age > 0 && age.is_multiple_of(YEAR) {
             // Exhausted shafts send displaced households downriver to Haven.
@@ -201,6 +280,11 @@ impl Realms {
         }
     }
 
+    pub fn waiting(&self) -> bool {
+        self.fleet
+            .as_ref()
+            .is_some_and(|s| s.crates > 4 && self.river.flow < 5)
+    }
     pub fn sailing(&self, day: u64) -> Option<(u64, u64, bool)> {
         self.fleet
             .as_ref()
@@ -297,6 +381,7 @@ impl Realms {
         };
         if start > day
             || start == 0
+            || !self.river.valid(day - start + 1)
             || self.ore > 5
             || self.mine_population < self.ore * 16
             || (self.successor.is_none() && self.haven_population < 12)
@@ -348,8 +433,10 @@ impl Realms {
             };
             if !(2..=if v.shallow { 4 } else { 10 }).contains(&v.crates)
                 || v.due > day
-                || v.due.saturating_sub(12) < pact.day
-                || last.is_some_and(|prev| v.due.saturating_sub(prev) < 30)
+                || v.departed < pact.day
+                || !(v.departed - start).is_multiple_of(30)
+                || v.due.saturating_sub(v.departed) < 12
+                || last.is_some_and(|prev| v.departed < prev)
             {
                 return false;
             }
@@ -364,6 +451,11 @@ impl Realms {
         if let Some(f) = &self.fleet {
             if !(2..=if f.shallow { 4 } else { 10 }).contains(&f.crates)
                 || f.revision >= self.treaties.len()
+                || f.departed < self.treaties[f.revision].day
+                || f.departed > day
+                || !(f.departed - start).is_multiple_of(30)
+                || f.due.saturating_sub(f.departed) < 12
+                || last.is_some_and(|prev| f.departed < prev)
                 || f.due <= day
                 || f.due - day > 12
             {
