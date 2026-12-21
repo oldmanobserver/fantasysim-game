@@ -35,6 +35,7 @@ struct Voyage {
     due: u64,
     revision: usize,
     crates: u64,
+    shallow: bool,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
@@ -56,6 +57,8 @@ pub struct Realms {
     pub delivered: u64,
     pub relief: u64,
     fleet: Option<Voyage>,
+    // The same keel carries every Haven cargo. Keep its four latest landfalls.
+    arrivals: std::collections::VecDeque<Voyage>,
 }
 
 impl Realms {
@@ -147,15 +150,23 @@ impl Realms {
             let ship = self.fleet.take().unwrap();
             let aid = self.treaties[ship.revision].aid;
             let gift = if aid { ship.crates / 2 } else { 0 };
+            if self.arrivals.len() == 4 {
+                self.arrivals.pop_front();
+            }
+            self.arrivals.push_back(ship.clone());
             self.relief += gift;
             self.delivered += ship.crates - gift;
             self.haven_population = (self.haven_population + gift).min(600);
         }
         if age.is_multiple_of(30) && population > 0 && self.fleet.is_none() {
+            // The shallow summer channel limits the load at departure, not
+            // the agreed split. Existing cargo survives a change in weather.
+            let shallow = super::seasons::climate(day, seed as u32).1 == "Drought";
             self.fleet = Some(Voyage {
+                shallow,
                 due: day + 12,
                 revision: self.treaties.len() - 1,
-                crates: 2 + (population as u64 / 10).min(8),
+                crates: 2 + (population as u64 / 10).min(if shallow { 2 } else { 8 }),
             });
         }
         if age > 0 && age.is_multiple_of(YEAR) {
@@ -190,6 +201,21 @@ impl Realms {
         }
     }
 
+    pub fn sailing(&self, day: u64) -> Option<(u64, u64, bool)> {
+        self.fleet
+            .as_ref()
+            .map(|v| (v.due.saturating_sub(day), v.crates, v.shallow))
+    }
+    pub fn landfalls(&self) -> impl Iterator<Item = (u64, u64, u64, bool)> + '_ {
+        self.arrivals.iter().rev().map(|v| {
+            let aid = if self.treaties[v.revision].aid {
+                v.crates / 2
+            } else {
+                0
+            };
+            (v.due, v.crates - aid, aid, v.shallow)
+        })
+    }
     pub fn lines(&self) -> Vec<String> {
         let mut out = vec![self.eras.last().map_or_else(
             || "Prehistory: none".to_string(),
@@ -311,8 +337,32 @@ impl Realms {
                 }
             }
         }
+        if self.arrivals.len() > 4 {
+            return false;
+        }
+        let mut last = None;
+        let (mut sold, mut given) = (0, 0);
+        for v in &self.arrivals {
+            let Some(pact) = self.treaties.get(v.revision) else {
+                return false;
+            };
+            if !(2..=if v.shallow { 4 } else { 10 }).contains(&v.crates)
+                || v.due > day
+                || v.due.saturating_sub(12) < pact.day
+                || last.is_some_and(|prev| v.due.saturating_sub(prev) < 30)
+            {
+                return false;
+            }
+            last = Some(v.due);
+            let gift = if pact.aid { v.crates / 2 } else { 0 };
+            sold += v.crates - gift;
+            given += gift;
+        }
+        if sold > self.delivered || given > self.relief {
+            return false;
+        }
         if let Some(f) = &self.fleet {
-            if !(2..=10).contains(&f.crates)
+            if !(2..=if f.shallow { 4 } else { 10 }).contains(&f.crates)
                 || f.revision >= self.treaties.len()
                 || f.due <= day
                 || f.due - day > 12
@@ -402,4 +452,21 @@ mod tests {
         assert!(r.valid(360001));
         assert!(!r.valid(3));
     }
+}
+
+#[test]
+fn drought_limits_new_cargo() {
+    let mut r = Realms::default();
+    let seed = (0..200)
+        .find(|&n| super::seasons::climate(91, n).1 == "Drought")
+        .unwrap();
+    for day in 1..=91 {
+        r.day(day, u64::from(seed), 100);
+    }
+    assert_eq!(r.sailing(91), Some((12, 4, true)));
+    for day in 92..=103 {
+        r.day(day, u64::from(seed), 100);
+    }
+    let (_, sold, aid, shallow) = r.landfalls().next().unwrap();
+    assert!(shallow && sold + aid == 4);
 }

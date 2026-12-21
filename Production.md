@@ -400,3 +400,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. 257 tests,
 L > Street > Phase paving upgrades a straight dirt road every 12 ticks. Reserve one mined stone per tile plus a spare. Crew fees of three crowns per tile are final. Sell the spare once or recover it on completion. Cancellation returns unused stone and preserves finished tiles. Inspect a short-staffed forge for cut stair access.
 
 Verified with normal funds, strict Clippy and locked workspace tests. The first reload rejected a booked dirt road. Corrected the reservation check. Four concurrent copies of the funded trial match serial save bytes. Tested cancellation, completion and restored forge staffing.
+
+## R15 Regional merchant circuit and river voyages
+
+P > Peoples > Neighbors shows a moving regional chart of seeded terrain and growing towns. Set a trade gate and connect a staffed shop. Weekly orders pay it 12 crowns. Copperdeep sets aside 18 until delivery. The train crosses the wrap and waits out closures. River Lark records voyages with drought limits. Only the rolling chart unloads sectors. Foreign cities remain aggregate simulations.
+
+Verified with normal funds, strict Clippy and locked workspace tests. Checked wrap, border interruption, reload, payment and drought limits.

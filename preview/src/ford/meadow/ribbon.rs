@@ -2,6 +2,7 @@
 use super::super::ui::{Canvas, BG, GOLD, PANEL, WHITE};
 use super::*;
 use Button::*;
+mod circuit;
 pub(super) fn standard(g: &Meadow) -> bool {
     g.studio.page == 0 && g.history.page == 0 && g.breach.tab.is_none() && g.lantern.tab.is_none()
 }
@@ -385,11 +386,20 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         );
     }
     if g.tray == 30 {
+        circuit::chart(c, g);
         ledger(c, "Nearby realms", &city.neighbor_lines());
         actions(
             c,
             "Neighbors",
             &[
+                (
+                    if city.world.neighbors.circuit.enabled {
+                        "Stop next trip"
+                    } else {
+                        "Order weekly"
+                    },
+                    Circuit,
+                ),
                 ("Alliances", Tray(31)),
                 ("Diplomacy", Tray(11)),
                 ("Peoples", Tray(27)),

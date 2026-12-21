@@ -745,6 +745,7 @@ impl City {
         }
         self.utility_step();
         self.estate_step();
+        self.circuit_step();
         self.trade_step();
         self.expedition_step();
         self.defense_step();

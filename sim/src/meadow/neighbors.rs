@@ -1,6 +1,8 @@
 //! Haven shares the river ledger and migrant pool. Copperdeep trades by road.
 //! Weekly reserves are regional crowns, separate from the city treasury.
 use super::*;
+mod circuit;
+pub use circuit::*;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 enum Plan {
@@ -43,6 +45,7 @@ pub struct Neighbors {
     pub(super) states: [Polity; 2],
     pub(super) copper_population: u64,
     tick: u64,
+    pub circuit: Circuit,
 }
 impl Default for Neighbors {
     fn default() -> Self {
@@ -50,6 +53,7 @@ impl Default for Neighbors {
             states: Default::default(),
             copper_population: 84,
             tick: 0,
+            circuit: Default::default(),
         }
     }
 }
@@ -136,7 +140,8 @@ impl City {
     pub(super) fn valid_neighbors(&self) -> bool {
         let w = &self.world;
         let n = &w.neighbors;
-        (25..=600).contains(&n.copper_population)
+        n.circuit.valid(w.ticks)
+            && (25..=600).contains(&n.copper_population)
             && n.tick <= w.ticks
             && (n.tick == 0
                 || (n.tick % 720 == 480

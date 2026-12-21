@@ -54,6 +54,7 @@ enum Button {
     Casting,
     Department(budgets::Action),
     SetGate,
+    Circuit,
     Tray(u8),
     Access(access::Action),
     Studio(studio::Command),
@@ -597,6 +598,7 @@ impl Meadow {
                 self.follow = None;
                 self.resident_index = self.resident_index.wrapping_add(1);
             }
+            Button::Circuit => self.message = self.city.circuit_order().into(),
             Button::Tray(i) => {
                 if i == 8 {
                     self.load_scores(&directory());
