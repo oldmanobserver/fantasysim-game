@@ -149,7 +149,7 @@ fn directory() -> PathBuf {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("target"))
         .join("FantasyObserver")
-        .join("Meadow-v14")
+        .join("Meadow-v15")
 }
 fn point(id: Id) -> V {
     V::new(

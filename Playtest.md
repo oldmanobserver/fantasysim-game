@@ -1,4 +1,4 @@
-# Alder Vale · Windows candidate 0.2.0-rc.1
+# Alder Vale · Windows candidate 0.2.0-rc.2
 
 ## First session
 
@@ -16,3 +16,9 @@ Record the build, Windows version, graphics device, display scale, elapsed time 
 6. Have a second player import a permitted local world, start an independent copy, finish the ferry scenario and export a chronicle. Keep personal data out of the record.
 
 For a defect, record the nearest day, level, action, observed and expected outcomes, and whether it repeats after loading. Keep reports and saves local unless sharing is explicitly authorized.
+
+## Follow the new decisions after the unaided opening
+
+Keep a second save of the starting point. Sell the paving spare and cancel partway through. Account for every stone. Compare a canopy lease with a surface lease while only the canopy stair is closed. Try both reservoir filling speeds during an outbound shipment. Check the same manifest after a reload. Watch a trainee qualify for office, appoint them and compare staffing with their report. Check an expedition one tick either side of the revival deadline. Ask which consequences the player could predict from the interface.
+
+Use a separate disposable environment with a small disk quota for the storage trial. Keep the last verified save elsewhere. Record the error, the recovered day and the next successful save. Never fill the host system disk.

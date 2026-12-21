@@ -1217,6 +1217,12 @@ impl Meadow {
             while self.city.day() < if page == 2 { 6 } else { 32 } {
                 self.city.step();
             }
+            if page == 3 {
+                self.city.circuit_order();
+                for _ in 0..72 {
+                    self.city.step();
+                }
+            }
             if page == 5 {
                 for act in [
                     frontier::Action::Enable,

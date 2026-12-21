@@ -1,4 +1,15 @@
-# Alder Vale | Working Neighborhood
+# Alder Vale | Free Build
+
+## Windows evaluation build 0.2.0-rc.2
+
+Start fresh with the normal 20,000 crowns. The current slot is Meadow-v15 and the world format is FO-LANDF. Earlier build entries below are a development history.
+
+- Open L > Street for staged paving or L > Utilities for lift reserves.
+- Inspect a home and open F > Leases. Change floors to compare neighbors at the same address.
+- P > Households > Advisors shows candidates by trade. P > Peoples > Neighbors follows the merchant circuit and controls River Lark storage.
+- C > Expedition lets you name a household heir. Open the exported Chronicle to revisit recorded turning points.
+
+## Opening
 
 Open Play.cmd. Alder Vale starts paused with 9,216 editable cells, zero residents and no buildings. No founding action or starting connection is required. The road can begin anywhere.
 
@@ -95,7 +106,7 @@ Try a straight road 16 squares long. Paint green homes three squares deep on one
 
 ### Current saves
 
-F1 opens the guide. J opens [Creator](Creator.md) and H opens [Generations](Generations.md). F5 writes FO-LANDE and retains the last valid save as a backup. F9 validates the map, sites, residents and food ledger before replacing the city. Start fresh for this build.
+F1 opens the guide. J opens [Creator](Creator.md) and H opens [Generations](Generations.md). F5 writes FO-LANDF and retains the last valid save as a backup. F9 validates the map, sites, residents and food ledger before replacing the city. Start fresh for this build.
 
 ## Controls
 
@@ -116,7 +127,7 @@ F1 opens the guide. J opens [Creator](Creator.md) and H opens [Generations](Gene
 | F3 | Switch to East Ford or back |
 | F2 | Toggle the scenery preview |
 
-Undo pauses the game and restores the entire map and clock to just before the edit, including intervening construction. Redo restores the later state. Up to 64 edits are retained in memory. A new edit clears redo. Loading clears both histories. F5 replaces the single Alder Vale slot in %LOCALAPPDATA%\FantasyObserver\Meadow-v14. F3 then F9 opens an older East Ford save separately.
+Undo pauses the game and restores the entire map and clock to just before the edit, including intervening construction. Redo restores the later state. Up to 64 edits are retained in memory. A new edit clears redo. Loading clears both histories. F5 replaces the single Alder Vale slot in %LOCALAPPDATA%\FantasyObserver\Meadow-v15. F3 then F9 opens an older East Ford save separately.
 
 ## Trial rules
 
@@ -294,7 +305,7 @@ Seasons now charges three crowns per outdoor field on adverse days. Underground 
 
 ## R3 Windows playtest readiness
 
-Unzip the entire Windows playtest and run Play.cmd. Saves and world packages use FO-LANDE, with fresh local storage in Meadow-v14. Pinned history and the source timeline now use verified staged writes and separate previous-good backups. Recovery reports when a backup was used. Forking and returning clear the temporary rewind point.
+Unzip the entire Windows playtest and run Play.cmd. Saves and world packages use FO-LANDF, with fresh local storage in Meadow-v15. Pinned history and the source timeline now use verified staged writes and separate previous-good backups. Recovery reports when a backup was used. Forking and returning clear the temporary rewind point.
 
 ## R4 Design and release audit
 

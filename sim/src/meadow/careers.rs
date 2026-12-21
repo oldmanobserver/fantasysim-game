@@ -127,7 +127,7 @@ impl City {
                 (w.ticks - a.tick) / 720
             ));
             lines.push(format!(
-                "Sites needed {} to {}",
+                "Need at start {} / now {}",
                 a.need,
                 self.advisor_need(desk)
             ));

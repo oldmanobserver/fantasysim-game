@@ -8,11 +8,11 @@ For the art review run Verify.cmd and use the timestamp folder name with scripts
 
 ## Road to 1.0
 
-Read the current TASKS entry, docs/observer/Road-to-1.md and items Roadmap section 15. Run scripts/Beta.ps1 -Years 10 for funded endurance. For the RC comparison run scripts/Package.ps1 -Review followed by the timestamp from a full Verify.cmd run on this machine. It checks the extracted build against every capture and repeats the metropolis benchmark. Use the package only after verification completes.
+Read the current TASKS entry, docs/observer/Road-to-1.md and items Roadmap sections 15 and 16. Run scripts/Beta.ps1 -Years 10 for funded endurance. For the RC comparison run scripts/Package.ps1 -Review followed by the timestamp from a full Verify.cmd run on this machine. It checks the extracted build against every capture and repeats the metropolis benchmark. Use the package only after verification completes.
 
 ## Windows playtest builds
 
-Start fresh in Meadow-v14. Run Verify.cmd for replay, recovery, accessibility and captures. Then run scripts/Package.ps1 from Windows PowerShell with Cargo available. It builds the preview, packages the Valley fixture and guides, extracts the ZIP to a separate directory, compares every file and runs capture from the extracted binary. Only use a package after it prints Verified. The archive and SHA256 file stay in target/packages. No distribution or external sign-off is implied.
+Start fresh in Meadow-v15. Run Verify.cmd for replay, recovery, accessibility and captures. Then run scripts/Package.ps1 from Windows PowerShell with Cargo available. It builds the preview, packages the Valley fixture and guides, extracts the ZIP to a separate directory, compares every file and runs capture from the extracted binary. Only use a package after it prints Verified. The archive and SHA256 file stay in target/packages. No distribution or external sign-off is implied.
 
 ## First desktop session
 

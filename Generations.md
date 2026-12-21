@@ -1,5 +1,7 @@
 # Generations in Alder Vale
 
+In the exported Chronicle, choose a dated scene, scrub the timeline or switch between following a subject and the overview. The animated miner, evacuation and return are reconstructions. The retained record establishes who or how many and when. The animation supplies staging. Live family roots and training follow displaced residents to a new address. Ledger estimates do not age street workers into advisory positions.
+
 Open H at any time. Before the first tick, use the regional tab to add up to six earlier eras, one at a time. Each is an estimate. Pin the founding state to keep a playable start.
 
 1. Draw a road and homes and let households move in. In the mine, Dig can start an independent settlement. No stairs or surface road are required.

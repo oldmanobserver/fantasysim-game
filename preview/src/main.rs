@@ -45,7 +45,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut game = ford::Game::new(&terrain);
     let mut meadow = ford::meadow::Meadow::new(&terrain);
     let mut legacy = false;
-    const TITLE: &str = "Fantasy Observer   |   Alder Vale RC1   |   F4 Cycle levels   |   F3 East Ford   |   F2 Preview";
+    const TITLE: &str = "Fantasy Observer   |   Alder Vale RC2   |   F4 Cycle levels   |   F3 East Ford   |   F2 Preview";
     let mut studio = cottage::Studio::new(observer_content::cottage::Row::new(
         &terrain.cottage,
         &terrain.materials,

@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P66 extend the original five builds. Start fresh with FO-LANDE in Meadow-v14. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P66 extend the original five builds. Start fresh with FO-LANDF in Meadow-v15. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Gameplay priority
 
@@ -460,3 +460,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. Compared s
 Saving stops if an existing primary cannot be read for backup. Close the application holding the slot and retry. A readable corrupt primary can still be replaced while retaining a good backup.
 
 Verified with normal funds, strict Clippy and locked workspace tests. Held real Windows locks separately on the primary and backup and checked exact save bytes, staging cleanup and retry. Disk-full tests still use injected errors.
+
+## R25 Alder Vale Windows candidate 0.2.0-rc.2
+
+Extract the local ZIP and start Play.cmd. Start fresh with FO-LANDF in Meadow-v15. Review docs/observer/Road-to-1.md and items Roadmap section 16 for R14 through R25. The release remains on hold. Regional simulation covers a moving chart and one watershed. Three animated archive events are reconstructions. Counselors give advice only.
+
+Verified with normal funds, strict Clippy and locked workspace tests. 269 tests passed. See target/reviews/20261221-054849-610.zip and target/packages/20261221-055057-230/candidate.json. SHA256 verified. All 189 extracted captures matched byte for byte. The offscreen 11,699-resident trial matched headless play with p95 frames of 35.1 ms at 1x and 39.2 ms at 12x. See target/beta/20261221-054548-942 for four ten-year campaigns, 160 quarterly replays, zero missed meals and no arrears. Final label and capture adjustments passed full source verification.

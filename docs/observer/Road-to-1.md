@@ -2,6 +2,21 @@
 
 Compared GDD v0.2 sections 1–14, current Requirements section 2, the simulation validation scenarios and Roadmap sections 13–15 with the December 20 main build a559e9a. AV14–16 supersede manual castles. Fresh starts follow AV11. This audit distinguishes a working path from proof of every design detail.
 
+## Current audit after R14 through R25
+
+The December 20 comparison is retained below as the baseline. The follow-up covers normal-funded Free Build. Use Playtest.md to collect independent evidence. Keep 1.0 on hold.
+
+| Row | Repeatable checks in this build | Still open |
+| --- | --- | --- |
+| A | R14 street order, cancellation with a sold spare, stair diagnosis and four identical replays. R23 compares serial and parallel pedestrian and freight walks. | Unaided first ten minutes. Scheduling evidence covers the implemented two-way route split. |
+| B | R15 moving chart, wrapped paid circuit, voyage history and seeded terrain. R18 separately billed homes. R22 snow, storage, irrigation and navigation in the Haven watershed. | Seamless movement through physical regions, other generated playable terrain, broader catchments and ship traffic. The rolling chart regenerates visual sectors and retains aggregate towns. |
+| C | R16 eight gate interruptions, two remedies, emergency lift power and recovery. R25 repeats the offscreen city workload. | Human fault diagnosis, passenger animation and slower hardware. |
+| D | R17 real expiry, a named heir and a peaceful research reward. | Mid-encounter comprehension and relative enjoyment. One seam and party. |
+| E | R19 parental roots persist through moves. R20 animates three dated events in the book. R21 trained residents hold five advice-only offices. | Direct observation of long-term play, deeper advisor consent, governance and history, continuous neighboring settlement growth, additional ancestry and full in-world reconstruction. Projected years remain estimates. |
+| F | R24 locks save files on Windows and checks retry. R25 repeats source and extracted play. | Real low-storage quota, second recipient and clean PC, listening, accessibility and independent onboarding. Owner deferred exact visual parity. |
+
+## December 20 baseline
+
 | Design and review | What can be exercised | What still needs demonstration |
 | --- | --- | --- |
 | A · GDD 1, 3–6 · AV01–10 · V01,04,06 | Paused bare 96-square map, automatic parcels, inspectors, undo, sim/tests/independent.rs and preview review replay | Ten-minute unaided opening, cross-worker determinism, phased road refund after a stone sale, missing forge worker explained at the stair |

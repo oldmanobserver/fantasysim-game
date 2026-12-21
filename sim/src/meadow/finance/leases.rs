@@ -93,7 +93,7 @@ impl City {
             ];
         };
         let mut lines = vec![format!(
-            "Address {}, {}    {} leases in town",
+            "Address {}, {}    Town leases {}",
             site % SIDE,
             site % PLANE / SIDE,
             f.leases.len()

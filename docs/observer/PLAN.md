@@ -4,7 +4,7 @@ Read the current block in [TASKS.md](TASKS.md) for the active review and [START-
 
 ## Road to 1.0
 
-Use section 15 of the items Development Roadmap and [the design audit](Road-to-1.md). Record funded evidence at each step. R13 can produce a hold decision.
+Use section 15 of the items Development Roadmap and [the design audit](Road-to-1.md). Record funded evidence at each step. Section 16 follows the R13 hold with R14 through R25. See the current audit for residuals. Review all six rows before revisiting the hold.
 
 ## Release evaluation
 
