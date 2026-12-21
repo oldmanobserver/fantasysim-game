@@ -8,7 +8,7 @@ const LAMP: Color = [1., 0.52, 0.088];
 
 pub(super) fn lane(m: &mut Mesh, g: &Meadow, id: Id) {
     let p = point(id);
-    if g.layer == 1 {
+    if floor(id) == 1 {
         for i in 0..4 {
             for j in 0..4 {
                 let q = p + V::new(i as f32 * 0.5 - 0.75, -0.04, j as f32 * 0.5 - 0.75);

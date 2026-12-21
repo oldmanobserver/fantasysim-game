@@ -136,6 +136,9 @@ pub struct Meadow {
     ride: Option<riding::Ride>,
     detail_center: Option<V>,
     hidden: Vec<Id>,
+    treetop: Option<Id>,
+    center_tree: bool,
+    climb: f32,
     world: bool,
     mark: bool,
     hud: bool,
@@ -210,6 +213,9 @@ impl Meadow {
             ride: None,
             detail_center: None,
             hidden: vec![],
+            treetop: None,
+            center_tree: true,
+            climb: 0.,
             world: true,
             mark: true,
             hud: true,
@@ -245,15 +251,19 @@ impl Meadow {
         if !self.in_district && self.layer == 0 {
             let (s, r) = c.yaw.sin_cos();
             let (h, v) = c.pitch.sin_cos();
+            let ground_aim = c.target.y + self.relief.rise(c.target);
+            // Interpolate to an absolute deck altitude even from an elevated viewpoint.
+            c.target.y = ground_aim + self.climb * (view::HEIGHT + 1.25 - ground_aim);
             let eye = c.target + c.radius * V::new(v * s, h, v * r);
-            c.target.y += self
-                .relief
-                .rise(c.target)
-                .max((self.relief.rise(eye) + c.eye_floor() - eye.y).max(0.));
+            c.target.y += (self.relief.rise(eye) + c.eye_floor() - eye.y).max(0.);
         }
         c
     }
     fn hit(&self) -> Option<Id> {
+        let (eye, ray) = self.pointer_ray()?;
+        self.ground_hit(eye, ray)
+    }
+    fn pointer_ray(&self) -> Option<(V, V)> {
         let (x, y) = self.cursor;
         if self.button().is_some() {
             return None;
@@ -269,6 +279,9 @@ impl Meadow {
         let ray = V::new(-s * v, -h, -r * v)
             + V::new(r, 0., -s) * (x - 640.) * unit
             + V::new(-s * h, v, -r * h) * (360. - y) * unit;
+        Some((eye, ray))
+    }
+    fn ground_hit(&self, eye: V, ray: V) -> Option<Id> {
         if ray.y >= -0.001 {
             return None;
         }
@@ -292,6 +305,66 @@ impl Meadow {
                 id + self.layer * PLANE
             }
         })
+    }
+    // Intersect the visible deck and home volumes independently of ground editing.
+    fn landmark(&self) -> Option<Id> {
+        if self.in_district || self.layer != 0 || self.guided() {
+            return None;
+        }
+        let (eye, ray) = self.pointer_ray()?;
+        let st = &self.city.world.strata;
+        let mut nearest = f32::INFINITY;
+        let mut hit = None;
+        let mut test = |id: Id, base: f32, h: f32| {
+            let center = point(id) + V::Y * (base + h * 0.5);
+            let extent = V::new(1., h * 0.5, 1.);
+            let a = (center - extent - eye) / ray;
+            let b = (center + extent - eye) / ray;
+            let near = a.min(b).max_element().max(0.);
+            if near <= a.max(b).min_element() && near < nearest {
+                nearest = near;
+                hit = Some(id);
+            }
+        };
+        for &id in st.terrain.range(2 * PLANE..3 * PLANE) {
+            let house = self
+                .city
+                .world
+                .lots
+                .get(&id)
+                .is_some_and(|l| l.built() && !l.kind.road());
+            test(id, view::HEIGHT - 0.25, if house { 2.45 } else { 1. });
+        }
+        for &id in st.stairs.union(&st.lifts).filter(|&&id| floor(id) == 1) {
+            test(
+                id,
+                self.relief.rise(point(id)),
+                if st.lifts.contains(&id) { 3.8 } else { 2. },
+            );
+        }
+        hit
+    }
+    fn zoom_by(&mut self, n: f32) {
+        if n > 0.
+            && self.treetop.is_none()
+            && self.stroke.is_none()
+            && self.tool == Inspect
+            && self.build.is_none()
+        {
+            if let Some(id) = self.landmark().filter(|&i| floor(i) == 2) {
+                self.follow = None;
+                self.treetop = Some(id);
+                self.center_tree = true;
+                self.zoom = self.zoom.min(13.);
+            }
+        }
+        self.zoom = (self.zoom * (-n * 0.14).exp()).clamp(
+            if self.in_district { 4. } else { 1.05 },
+            if self.in_district { 36. } else { 108. },
+        );
+        if self.zoom >= 23. {
+            self.treetop = None;
+        }
     }
     fn button(&self) -> Option<Button> {
         let (x, y) = self.cursor;
@@ -350,6 +423,17 @@ impl Meadow {
         Ok(())
     }
     fn act(&mut self, b: Button) {
+        if matches!(
+            b,
+            Button::Level(_)
+                | Button::Reset
+                | Button::Load
+                | Button::Tool(_)
+                | Button::BuildTool(_)
+        ) {
+            self.treetop = None;
+            self.climb = 0.;
+        }
         self.stroke = None;
         self.naming = None;
         if !matches!(
@@ -907,6 +991,28 @@ impl Meadow {
                     self.act(b);
                 }
             } else {
+                if self.tool == Inspect
+                    && self.build.is_none()
+                    && self.estate.is_none()
+                    && self.facility.is_none()
+                    && self.tray == 0
+                {
+                    if let Some(id) = self.landmark() {
+                        if floor(id) == 1 {
+                            self.act(Button::Level(1));
+                            self.camera.target = point(id) + V::Y * 0.56;
+                            self.zoom = 11.8;
+                        } else {
+                            self.treetop = Some(id);
+                            self.center_tree = true;
+                            self.camera.yaw = 1.;
+                            self.camera.pitch = 0.42;
+                            self.follow = None;
+                            self.zoom = 8.;
+                        }
+                        return;
+                    }
+                }
                 self.stroke = self.hit().filter(|&id| self.lesson_allows(id));
             }
         } else if let (Some(a), Some(b)) = (self.stroke.take(), self.hit()) {
@@ -1075,6 +1181,7 @@ impl Meadow {
                 );
                 let (dx, dy) = (x - self.cursor.0, y - self.cursor.1);
                 if self.pan {
+                    self.center_tree = false;
                     let (s, c) = self.camera.yaw.sin_cos();
                     let z = dy / self.camera.pitch.sin().max(0.26);
                     let f = self.camera.radius * 0.00114;
@@ -1108,10 +1215,7 @@ impl Meadow {
                     MouseScrollDelta::LineDelta(_, n) => *n,
                     MouseScrollDelta::PixelDelta(p) => p.y as f32 / 100.,
                 };
-                self.zoom = (self.zoom * (-n * 0.14).exp()).clamp(
-                    if self.in_district { 4. } else { 1.05 },
-                    if self.in_district { 36. } else { 108. },
-                );
+                self.zoom_by(n);
             }
             WindowEvent::MouseInput { button, state, .. } => {
                 let down = state.is_pressed();
@@ -1143,7 +1247,25 @@ impl Meadow {
         }
     }
     pub fn tick(&mut self, dt: f32) {
-        if (self.camera.radius - self.zoom).abs() > 0.005 {
+        if self.layer != 0 || self.in_district || self.guided() || self.follow.is_some() {
+            self.treetop = None;
+            self.climb = 0.;
+        }
+        self.treetop = self
+            .treetop
+            .filter(|id| self.city.world.strata.terrain.contains(id));
+        let goal = self
+            .treetop
+            .map_or(0., |_| ((23. - self.zoom) / 10.).clamp(0., 1.));
+        let blend = 1. - (-10. * dt).exp();
+        let mut moving = (self.climb - goal).abs() > 0.001;
+        self.climb += (goal - self.climb) * blend;
+        if let Some(id) = self.treetop.filter(|_| self.center_tree && !self.pan) {
+            let d = (point(id) - self.camera.target) * V::new(1., 0., 1.);
+            moving |= d.length_squared() > 0.0001;
+            self.camera.target += d * blend;
+        }
+        if moving || (self.camera.radius - self.zoom).abs() > 0.005 {
             self.actors = true;
             self.camera.radius += (self.zoom - self.camera.radius) * (1. - (-18. * dt).exp());
             self.hover = self.hit();
@@ -1268,6 +1390,9 @@ impl Meadow {
         }
     }
     pub fn capture(&mut self, name: &str) {
+        self.climb = 0.;
+        self.treetop = None;
+        self.center_tree = true;
         self.ride = None;
         self.lantern = Default::default();
         self.breach = Default::default();
@@ -1285,6 +1410,7 @@ impl Meadow {
             "vale_clinic" => Some(14),
             "vale_wait" => Some(16),
             "vale_visit" => Some(19),
+            "vale_skyline" | "vale_treetop" | "vale_headframe" => Some(22),
             "vale_mine_lesson" => Some(20),
             "vale_canopy_lesson" => Some(21),
             "vale_budget" => Some(23),
@@ -1293,6 +1419,27 @@ impl Meadow {
         } {
             self.city = City::new_game(self.city.world.seed, self.city.capacity);
             self.walk_lesson(steps);
+            if matches!(name, "vale_skyline" | "vale_treetop" | "vale_headframe") {
+                self.lesson_action(Button::LeaveLesson);
+                self.camera.target = point(tile(46, 46).unwrap()) + V::Y * 3.3;
+                self.camera.yaw = 0.61;
+                self.camera.pitch = 0.49;
+                self.camera.radius = 26.;
+                self.zoom = 26.;
+                if name == "vale_treetop" {
+                    self.camera.yaw = 1.0;
+                    self.treetop = self.city.organic_focus(2);
+                    self.zoom = 11.;
+                    self.tick(2.);
+                }
+                if name == "vale_headframe" {
+                    self.camera.target = point(self.city.organic_focus(1).unwrap()) + V::Y;
+                    self.camera.yaw = 0.19;
+                    self.camera.pitch = 0.64;
+                    self.camera.radius = 10.;
+                    self.zoom = 10.;
+                }
+            }
             if name == "vale_farm_drag" {
                 self.preview_lesson_farm();
             }

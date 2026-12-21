@@ -108,7 +108,7 @@ const STEPS: &[(Task, &str, &str)] = &[
     (
         Choose(Level(1)),
         "Visit the Mine",
-        "Dwarf families dug below the road. A star marks a family site.",
+        "The copper wheel marks the entrance to the dwarf mine.",
     ),
     (
         Choose(Level(2)),
@@ -118,7 +118,7 @@ const STEPS: &[(Task, &str, &str)] = &[
     (
         Choose(Level(0)),
         "Return to the Surface",
-        "Land lets you pause new projects. Each pair costs two crowns.",
+        "In free play, zoom in over a tree home to visit from the street.",
     ),
     (
         Choose(Tray(6)),
@@ -162,6 +162,9 @@ impl Meadow {
     fn lesson_camera(&mut self) {
         self.camera = home();
         self.camera.target = point(tile(50, 47).unwrap());
+        if self.city.organic_focus(2).is_some() {
+            self.camera.target.z -= 3.9;
+        }
         self.camera.pitch = 1.03;
         self.camera.radius = 34.;
         self.zoom = self.camera.radius;
@@ -252,6 +255,7 @@ impl Meadow {
         {
             self.paused = true;
             self.speed = 1;
+            self.lesson_camera();
             self.advance();
         }
     }
@@ -578,4 +582,38 @@ fn guided_strokes_only_pay_for_dragged_tiles() {
     assert_eq!(farm.city.world.lots.len(), before + 16);
     assert_eq!(farm.lesson, Some(8));
     assert!(!farm.city.world.finance.unlimited);
+}
+
+#[test]
+fn wheel_reaches_real_tree_and_returns_to_ground() {
+    let mut g=Meadow::new(&serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap());
+    g.walk_lesson(22);
+    g.lesson_action(LeaveLesson);
+    panel::draw(&mut g);
+    g.relief = view::Relief::bake(&g);
+    let before = g.city.encode().unwrap();
+    // Aim at the near house. Its roof obscures the landing from this direction.
+    let deck = g.city.organic_focus(2).unwrap() + SIDE;
+    assert_eq!(g.city.world.lots[&deck].kind, Homes);
+    g.camera.target.y += 2.;
+    let p = point(deck);
+    g.cursor = project(&g, p + V::Y * (view::HEIGHT + 1.1 - g.relief.rise(p)));
+    assert_eq!(g.landmark(), Some(deck));
+    g.zoom_by(2.);
+    g.tick(1.);
+    assert_eq!(g.layer, 0);
+    assert!((g.surface_camera().target.y - view::HEIGHT - 1.25).abs() < 0.01);
+    g.zoom_by(-8.);
+    g.tick(1.);
+    assert!(g.climb < 0.01);
+    assert_eq!(g.treetop, None);
+    let mine = g.city.organic_focus(1).unwrap();
+    g.camera.target = point(mine);
+    g.cursor = project(&g, point(mine) + V::Y * 1.2);
+    assert_eq!(g.landmark(), Some(mine));
+    g.left_button(true);
+    g.left_button(false);
+    assert_eq!(g.layer, 1);
+    assert_eq!(g.camera.target.x, point(mine).x);
+    assert_eq!(before, g.city.encode().unwrap());
 }

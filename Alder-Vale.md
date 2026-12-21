@@ -21,7 +21,9 @@ Hills remain after building. Roads and pedestrians follow their grade. Neighbori
 
 Surface families can develop underground and canopy homes on their own. Open Land to pause or resume family projects. Choose Mine or Canopy to visit the latest landing. A star marks a family site, including one that needs repairs. Check Land on that level for missing stairs, roads or lifts. Elves can use a planted tree, including a protected one. Your own construction tools remain available.
 
-Look for warm windows in the basalt along the Mine landing. The copper wheel marks the lift. In the Canopy, follow the plank walks to the round galleries around the trunks. Use Inspect to check who lives there.
+From the Surface in free play, choose Inspect. Point at a tree home and scroll in to rise to the gallery, or click it to frame the village. Pan and orbit as usual. Scroll out to descend. Canopy remains available for building and inspecting elevated lots.
+
+Click the mine entrance under the copper wheel with Inspect to visit that shaft. Choose Surface to return. Look for warm windows in the basalt along the Mine landing. The copper wheel marks the lift. In the Canopy, follow the plank walks to the round galleries around the trunks. Use Inspect to check who lives there.
 
 ## Opening
 

@@ -10,7 +10,7 @@ const ASH: Color = [0.263, 0.223, 0.316];
 const LAMP: Color = [1., 0.52, 0.088];
 const AETHER: Color = [0.011, 0.99, 0.982];
 
-fn geode(m: &mut Mesh, p: V, k: u32, scale: f32) {
+pub(super) fn geode(m: &mut Mesh, p: V, k: u32, scale: f32) {
     for i in 0..5 {
         let (s, c) = (2.4 * i as f32 + noise(k) * PI).sin_cos();
         let axis = V::new(s, 0., c);
@@ -53,7 +53,7 @@ fn geode(m: &mut Mesh, p: V, k: u32, scale: f32) {
     }
 }
 
-fn lift(m: &mut Mesh, p: V, open: bool) {
+pub(super) fn lift(m: &mut Mesh, p: V, open: bool) {
     let lamp = if open { LAMP } else { BRICK };
     // Compass-oriented wheel, with upright clearance for the two independent gates.
     for s in [-1., 1.] {

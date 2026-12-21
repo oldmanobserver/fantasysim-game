@@ -792,8 +792,8 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             frame(c, [15., y, 271., 105.]);
             c.text(27., y + 10., 1, "Family projects", GOLD);
             c.text(27., y + 37., 0, &city.organic_status(g.layer), WHITE);
-            c.text(27., y + 60., 0, "Mine follows dwarf digs", SOFT);
-            c.text(27., y + 80., 0, "Canopy follows elf groves", SOFT);
+            c.text(27., y + 60., 0, "Inspect the mine wheel", SOFT);
+            c.text(27., y + 80., 0, "Zoom over tree homes", SOFT);
             "Land & policy"
         }
         5 => {

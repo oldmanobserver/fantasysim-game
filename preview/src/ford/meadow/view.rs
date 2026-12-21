@@ -136,7 +136,10 @@ fn infrastructure(g: &Meadow, m: &mut Mesh) {
     }
     if g.layer == 0 {
         for &i in &st.trees {
-            heights_view::tree(m, point(i), st.protected.contains(&i));
+            if !st.supports.contains(&(i + 2 * PLANE)) {
+                let p = point(i);
+                heights_view::tree(m, p + V::Y * g.relief.rise(p), st.protected.contains(&i));
+            }
         }
     }
     for &i in st.terrain.iter().filter(|&&i| floor(i) == g.layer) {
@@ -218,7 +221,8 @@ fn infrastructure(g: &Meadow, m: &mut Mesh) {
     let mut portals = std::collections::BTreeMap::<Id, Vec<(bool, bool)>>::new();
     for (lift, links) in [(false, &st.stairs), (true, &st.lifts)] {
         for &i in links {
-            if g.layer != 0 && floor(i) != g.layer {
+            if (g.layer != 0 && floor(i) != g.layer) || (g.layer == 0 && matches!(floor(i), 1 | 2))
+            {
                 continue;
             }
             let slot = if g.layer == 0 { i % PLANE } else { i };
@@ -274,7 +278,7 @@ mod institutions;
 use architecture::build;
 pub fn occluders(g: &Meadow) -> Vec<Id> {
     let cam = g.camera;
-    if cam.radius > 15. || cam.pitch > 0.62 {
+    if cam.radius > 15. || cam.pitch > 0.62 || g.climb > 0.45 {
         return vec![];
     }
     let (s, c) = cam.yaw.sin_cos();
@@ -487,11 +491,11 @@ fn terrace(g: &Meadow, m: &mut Mesh, start: usize, cells: &[Id], front: Option<I
         }
     }
 }
-pub fn buildings(g: &Meadow) -> Mesh {
+fn properties(g: &Meadow, layer: Id) -> Mesh {
     let squares = courts(g);
     let mut m = Mesh::default();
     for (&id, &l) in &g.city.world.lots {
-        if floor(id) != g.layer || g.city.root(id) != id {
+        if floor(id) != layer || g.city.root(id) != id {
             continue;
         }
         let plot = g.city.world.plots.get(&id);
@@ -506,20 +510,20 @@ pub fn buildings(g: &Meadow) -> Mesh {
             p = (point(cells[0]) + point(*cells.last().unwrap())) * 0.5 + front.unwrap() * (d - 1.);
         }
         let start = m.0.len();
-        if !squares.contains(&id) && g.hidden.binary_search(&id).is_ok() {
+        if layer == g.layer && !squares.contains(&id) && g.hidden.binary_search(&id).is_ok() {
             for cell in g.city.property(id) {
                 rect(&mut m, point(cell), 1.98, 1.98, [0.42, 0.38, 0.25]);
             }
             terrain_follow(g, &mut m.0[start..]);
             continue;
         }
-        if g.layer == 3 && l.built() && l.kind == Homes {
+        if layer == 3 && l.built() && l.kind == Homes {
             for i in g.city.property(id) {
                 heights_view::loft(&mut m, point(i));
             }
             continue;
         }
-        if matches!(g.layer, 1 | 2) && l.kind.road() {
+        if matches!(layer, 1 | 2) && l.kind.road() {
             realms::lane(&mut m, g, id);
             continue;
         }
@@ -529,8 +533,8 @@ pub fn buildings(g: &Meadow) -> Mesh {
             && g.detail_center
                 .is_some_and(|center| p.distance_squared(center) > 32. * 32.)
         {
-            if matches!(g.layer, 1 | 2) && l.kind == Homes {
-                realms::distant(&mut m, p, g.layer);
+            if matches!(layer, 1 | 2) && l.kind == Homes {
+                realms::distant(&mut m, p, layer);
                 continue;
             }
             // Preserve parcel scale, access direction and distinct roof palettes
@@ -559,8 +563,8 @@ pub fn buildings(g: &Meadow) -> Mesh {
             let width = (w * 1.58).min(3.0);
             block(&mut m, p, width, height, 1.48, walls);
             roof(&mut m, p + V::Y * height, width + 0.12, 1.62, 0.52, tiles);
-        } else if matches!(g.layer, 1 | 2) && l.kind == Homes && l.built() {
-            if g.layer == 2 {
+        } else if matches!(layer, 1 | 2) && l.kind == Homes && l.built() {
+            if layer == 2 {
                 bough::home(&mut m, p, id, w, d);
                 if d >= 2. {
                     canopy::garden_tree(&mut m, p - V::Z * 1.85, id.into());
@@ -568,7 +572,7 @@ pub fn buildings(g: &Meadow) -> Mesh {
             } else {
                 delve::home(&mut m, p, id, w, d);
             }
-            if g.layer == 2 && d >= 3. {
+            if layer == 2 && d >= 3. {
                 for side in [-1., 1.] {
                     canopy::flowers(
                         &mut m,
@@ -597,13 +601,22 @@ pub fn buildings(g: &Meadow) -> Mesh {
                 v[2] = p.z + z * front.z - x * front.x;
             }
         }
-        if g.layer == 0 {
+        if layer == 0 {
             if let Some(plot) = plot.filter(|_| l.built() && !l.kind.road()) {
                 terrace(g, &mut m, start, &plot.cells(id), Some(plot.front));
             } else {
                 terrain_follow(g, &mut m.0[start..]);
             }
         }
+    }
+    m
+}
+mod skyline;
+pub(super) use skyline::HEIGHT;
+pub fn buildings(g: &Meadow) -> Mesh {
+    let mut m = properties(g, g.layer);
+    if g.layer == 0 {
+        skyline::draw(g, &mut m);
     }
     harbor::moorings(g, &mut m);
     institutions::draw(g, &mut m);
@@ -944,8 +957,23 @@ mod harbor;
 mod mount;
 mod smooth;
 pub fn people(g: &Meadow) -> Mesh {
-    let mut m = crowd(g, None);
+    let mut m = crowd(g, None, g.layer);
     terrain_follow(g, &mut m.0);
+    if g.layer == 0
+        && g.city
+            .world
+            .strata
+            .terrain
+            .range(2 * PLANE..3 * PLANE)
+            .next()
+            .is_some()
+    {
+        let mut deck = crowd(g, None, 2);
+        for v in &mut deck.0 {
+            v[1] += HEIGHT;
+        }
+        m.0.append(&mut deck.0);
+    }
     m
 }
 
@@ -953,7 +981,7 @@ pub fn people(g: &Meadow) -> Mesh {
 // Only the visit command needs a list. Normal animation allocates none.
 pub(super) fn resident_view(g: &Meadow) -> Option<Camera> {
     let mut poses = Vec::new();
-    crowd(g, Some(&mut poses));
+    crowd(g, Some(&mut poses), g.layer);
     let target = g
         .hover
         .filter(|i| floor(*i) == g.layer)
@@ -1007,9 +1035,9 @@ pub(super) fn resident_view(g: &Meadow) -> Option<Camera> {
         .min_by(|a, b| a.0.total_cmp(&b.0))
         .map(|v| v.1)
 }
-fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>) -> Mesh {
+fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
     let mut m = Mesh::default();
-    if poses.is_none() {
+    if poses.is_none() && layer == g.layer {
         if let Some(ride) = g.ride {
             let (eye, forward) = ride.position();
             mount::draw(&mut m, eye, forward, ride.stride);
@@ -1033,7 +1061,12 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>) -> Mesh {
     let aspect = g.size.0 as f32 / g.size.1.max(1) as f32;
     let large = poses.is_none() && e.residents.len() > 1500;
     let outside = |p: V| {
-        let delta = p - eye;
+        let delta = p - eye
+            + if layer != g.layer {
+                V::Y * HEIGHT
+            } else {
+                V::ZERO
+            };
         let depth = forward.dot(delta);
         let half = depth.max(0.) * 0.39f32.tan();
         depth < -6.
@@ -1045,7 +1078,7 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>) -> Mesh {
         if poses.is_some() {
             break;
         }
-        if r.at >= SIZE || r.next >= SIZE || floor(r.at) != g.layer {
+        if r.at >= SIZE || r.next >= SIZE || floor(r.at) != layer {
             continue;
         }
         let p = point(r.at).lerp(point(r.next), g.clock) + V::Y * 0.018;
@@ -1083,7 +1116,7 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>) -> Mesh {
         if g.city.is_guard(id) {
             continue;
         }
-        if r.at >= SIZE || r.next >= SIZE || floor(r.at) != g.layer {
+        if r.at >= SIZE || r.next >= SIZE || floor(r.at) != layer {
             continue;
         }
         let a = point(r.at);
