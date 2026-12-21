@@ -15,6 +15,9 @@ pub struct Politics {
     revolts: u64,
     respite: u8,
     aid: u64,
+    // 0 manual, 1 automatic concessions, 2 permanent levy reform.
+    response: u8,
+    reforms: u64,
 }
 impl Politics {
     pub(super) fn rebellion(&self) -> bool {
@@ -88,9 +91,29 @@ impl City {
             -2
         };
         p.pressure = p.pressure.saturating_add_signed(delta).min(14);
+        if p.pressure >= 7 {
+            if p.response == 1 && f.cash >= 560 && f.arrears == 0 {
+                self.grant_concessions();
+                return;
+            }
+            if p.response == 2 && f.tax > 10 {
+                w.finance.tax = 10;
+                p.reforms += 1;
+            }
+        }
         if p.rebellion() && !active {
             p.revolts += 1;
             w.society.resolve(day, p);
+        }
+    }
+    pub fn protest_policy(&mut self) -> &'static str {
+        self.checkpoint();
+        let p = &mut self.world.politics;
+        p.response = (p.response + 1) % 3;
+        match p.response {
+            1 => "At pressure 7, share 60 crowns if 500 remain and no bills are late.",
+            2 => "At pressure 7, cut taxes to 10% until you change them.",
+            _ => "Manual response. Tax strikes can stop household revenue.",
         }
     }
     pub fn politics_action(&mut self) -> Result<&'static str, String> {
@@ -102,6 +125,10 @@ impl City {
             return Err("Clear arrears and reserve 60 crowns.".into());
         }
         self.checkpoint();
+        self.grant_concessions();
+        Ok("60 crowns shared. Tax protests pause for 14 days.")
+    }
+    fn grant_concessions(&mut self) {
         let w = &mut self.world;
         let f = &mut w.finance;
         let mut poorest = f
@@ -119,7 +146,6 @@ impl City {
         w.politics.aid += 60;
         w.politics.pressure = 0;
         w.politics.respite = 14;
-        Ok("60 crowns shared. Tax protests pause for 14 days.")
     }
     pub(super) fn valid_politics(&self) -> bool {
         let p = &self.world.politics;
@@ -131,6 +157,8 @@ impl City {
             && (p.chair.is_some() == (p.votes != [0, 0]))
             && p.former.is_none_or(|id| p.chair.is_some_and(|c| c != id))
             && p.votes.iter().map(|&n| u64::from(n)).sum::<u64>() <= u64::from(SIZE)
+            && p.response <= 2
+            && p.reforms <= reviews
             && p.pressure <= 14
             && p.respite <= 14
             && (p.respite == 0 || p.pressure == 0)
@@ -165,9 +193,19 @@ impl City {
                 }
             ),
             format!("Previous home {}", name(p.former)),
-            "Guild voters need 100 cr".into(),
-            "and 50 confidence".into(),
-            "Merchant charter favors guild".into(),
+            "Guild needs 100 cr + 50 trust".into(),
+            match p.response {
+                1 => "At 7 pay 60, keep 500".into(),
+                2 => format!("At 7 cut to 10%   Cuts {}", p.reforms),
+                _ => "Manual   act before 14".into(),
+            },
+            if p.response == 1 && (self.world.finance.cash < 560 || self.world.finance.arrears > 0)
+            {
+                "Auto aid blocked by budget"
+            } else {
+                "Change policy to cycle"
+            }
+            .into(),
             "25% tax or late bills   +1/day".into(),
             "30% tax   +2/day".into(),
             "Tax 10% calms even late bills".into(),
@@ -222,5 +260,38 @@ fn paid_concessions_end_a_tax_strike() -> Result<(), String> {
     assert_eq!(c.world, replay.world);
     c.world.politics.pressure = 15;
     assert!(!c.valid_politics());
+    Ok(())
+}
+
+#[test]
+fn protest_responses_have_distinct_costs() -> Result<(), String> {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let a = tile(44, 46).unwrap();
+    c.author(creator::Action::Village, a, a)?;
+    while c.day() < 8 {
+        c.step();
+    }
+    for _ in 0..4 {
+        c.finance_action(finance::Action::TaxUp)?;
+    }
+    let mut aid = c.clone();
+    aid.protest_policy();
+    let mut reform = aid.clone();
+    reform.protest_policy();
+    let mut copy = City::new(46, c.capacity);
+    copy.restore(&aid.encode()?)?;
+    for t in [&mut c, &mut aid, &mut reform, &mut copy] {
+        for _ in 0..10 * 720 {
+            t.step();
+        }
+        assert!(t.valid_finance() && !t.world.finance.unlimited);
+    }
+    assert!(c.world.politics.rebellion());
+    assert!(aid.world == copy.world);
+    assert_eq!(aid.world.politics.aid, 60);
+    assert!(aid.world.politics.respite > 0 && aid.world.finance.tax == 30);
+    assert_eq!(reform.world.finance.tax, 10);
+    assert_eq!(reform.world.politics.pressure, 0);
+    assert_eq!(reform.world.politics.aid, 0);
     Ok(())
 }

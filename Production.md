@@ -340,3 +340,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. Strict Cli
 Roadmap section 15 defines R4–R13. The design audit in docs/observer/Road-to-1.md maps every A–F review and V01–15 trial to existing controls, evidence and gaps. Standalone playtesting remains available while release gates are open.
 
 Verified with normal funds, strict Clippy and locked workspace tests. 250 tests and four funded growth runs passed. See target/pr4-test.log and target/paidr4.txt.
+
+## R5 Council response to tax pressure
+
+P > Peoples > Politics > Change policy cycles manual control, automatic aid and tax reform. At pressure 7 the council can share 60 crowns with the poorest homes while keeping 500 in reserve, or permanently lower high taxes to 10%. Aid buys 14 days. Late bills block automatic payments. A matched 30% tax trial produced a strike, a paid truce or a peaceful rate cut depending on the policy.
+
+Verified with normal funds, strict Clippy and locked workspace tests. 251 tests passed including funded policy comparison and restored replay. See target/pr5-test.log.

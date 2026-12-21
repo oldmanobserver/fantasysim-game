@@ -41,6 +41,7 @@ enum Button {
     Money(finance::Action),
     Textile(bool),
     BridgeAid,
+    ProtestPolicy,
     Concessions,
     Respond(crises::Action),
     FarmAid,
@@ -533,6 +534,7 @@ impl Meadow {
                     .map(str::to_owned)
                     .unwrap_or_else(|e| e)
             }
+            Button::ProtestPolicy => self.message = self.city.protest_policy().into(),
             Button::Concessions => {
                 self.message = self
                     .city

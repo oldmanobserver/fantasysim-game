@@ -432,6 +432,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             "Politics",
             &[
                 ("Concessions 60", Concessions),
+                ("Change policy", ProtestPolicy),
                 ("Vote", Council(society::Action::Vote)),
                 ("Change charter", Council(society::Action::Charter)),
                 ("Treasury", Tray(6)),

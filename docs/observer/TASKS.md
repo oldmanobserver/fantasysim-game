@@ -4,8 +4,14 @@
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
 - **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v13 with FO-LANDD. Read Production.md for P6 through P66. Open P > Peoples for culture, magic, festivals, neighbors, seasons, crises and politics. O > Living goals tracks achievements. H defaults to Living for all systems. Ledger keeps the street clock held. P > Diplomacy includes Alliances and Frontier. War starts off. Open P > Households for Population, Families, Housing, Careers, Wealth and Justice. Try P > Journals and Hearings, then F > Economy for Production, Regional trade, Enterprises, Departments, Economic cycles and Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
-- **Evidence** 250 tests and four funded growth runs passed. See target/pr4-test.log and target/paidr4.txt.
-- **Next** R5 management decisions. Preserve the empty start and normal treasury. Keep human acceptance separate. No pushes.
+- **Evidence** 251 tests passed including funded policy comparison and restored replay. See target/pr5-test.log.
+- **Next** R6 economic balance. Preserve the empty start and normal treasury. Keep human acceptance separate. No pushes.
+
+## 20 December 2026 | R5 Council response to tax pressure
+
+Started on game aa2a3b6 and items a1bae17 on main. P > Peoples > Politics > Change policy cycles manual control, automatic aid and tax reform. At pressure 7 the council can share 60 crowns with the poorest homes while keeping 500 in reserve, or permanently lower high taxes to 10%. Aid buys 14 days. Late bills block automatic payments. A matched 30% tax trial produced a strike, a paid truce or a peaceful rate cut depending on the policy.
+
+251 tests passed including funded policy comparison and restored replay. See target/pr5-test.log.
 
 ## 20 December 2026 | R4 Design and release audit
 
