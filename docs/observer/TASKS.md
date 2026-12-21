@@ -4,8 +4,14 @@
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
 - **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v14 with FO-LANDE. Read Production.md for P6 through P66. Open P > Peoples for culture, magic, festivals, neighbors, seasons, crises and politics. O > Living goals tracks achievements. H defaults to Living for all systems. Ledger keeps the street clock held. P > Diplomacy includes Alliances and Frontier. War starts off. Open P > Households for Population, Families, Housing, Careers, Wealth and Justice. Try P > Journals and Hearings, then F > Economy for Production, Regional trade, Enterprises, Departments, Economic cycles and Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
-- **Evidence** Compared serial and parallel route maps and serialized state after four changes to stairs and freight lifts. This check covers the two network walks only.
-- **Next** R24 save recovery. Preserve the empty start and normal treasury. Keep human acceptance separate. No pushes.
+- **Evidence** Held real Windows locks separately on the primary and backup and checked exact save bytes, staging cleanup and retry. Disk-full tests still use injected errors.
+- **Next** R25 full candidate verification. Preserve the empty start and normal treasury. Keep human acceptance separate. No pushes.
+
+## 21 December 2026 | R24 Protect saves during Windows file contention
+
+Started on game 8d9dd6f and items 3662b63 on main. Saving stops if an existing primary cannot be read for backup. Close the application holding the slot and retry. A readable corrupt primary can still be replaced while retaining a good backup.
+
+Held real Windows locks separately on the primary and backup and checked exact save bytes, staging cleanup and retry. Disk-full tests still use injected errors.
 
 ## 21 December 2026 | R23 Parallel road network rebuilds
 

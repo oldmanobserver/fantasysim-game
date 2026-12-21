@@ -454,3 +454,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. Tested ful
 When pedestrian and freight routes differ, cities with at least 2,048 lots can rebuild both networks concurrently. Each reads the same map and publishes its result after both walks finish. The city falls back to serial routing if the operating system cannot create the worker.
 
 Verified with normal funds, strict Clippy and locked workspace tests. Compared serial and parallel route maps and serialized state after four changes to stairs and freight lifts. This check covers the two network walks only.
+
+## R24 Protect saves during Windows file contention
+
+Saving stops if an existing primary cannot be read for backup. Close the application holding the slot and retry. A readable corrupt primary can still be replaced while retaining a good backup.
+
+Verified with normal funds, strict Clippy and locked workspace tests. Held real Windows locks separately on the primary and backup and checked exact save bytes, staging cleanup and retry. Disk-full tests still use injected errors.

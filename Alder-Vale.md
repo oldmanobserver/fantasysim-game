@@ -375,3 +375,7 @@ P > Peoples > Neighbors manages River Lark storage for 160 crowns. Balance snowm
 ## R23 Parallel road network rebuilds
 
 When pedestrian and freight routes differ, cities with at least 2,048 lots can rebuild both networks concurrently. Each reads the same map and publishes its result after both walks finish. The city falls back to serial routing if the operating system cannot create the worker.
+
+## R24 Protect saves during Windows file contention
+
+Saving stops if an existing primary cannot be read for backup. Close the application holding the slot and retry. A readable corrupt primary can still be replaced while retaining a good backup.

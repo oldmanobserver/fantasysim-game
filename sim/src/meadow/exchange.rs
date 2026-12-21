@@ -44,10 +44,12 @@ fn bundle(info: &Manifest, world: &[u8]) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 fn read_slot(dir: &Path, name: &str) -> Result<Vec<u8>, String> {
+    try_read_slot(dir, name).map_err(|e| format!("{name}: {e}"))
+}
+fn try_read_slot(dir: &Path, name: &str) -> io::Result<Vec<u8>> {
     let mut data = Vec::new();
     File::open(dir.join(name))
-        .and_then(|f| f.take(WORLD_LIMIT as u64 + 1).read_to_end(&mut data))
-        .map_err(|e| format!("{name}: {e}"))?;
+        .and_then(|f| f.take(WORLD_LIMIT as u64 + 1).read_to_end(&mut data))?;
     Ok(data)
 }
 fn unique() -> String {
@@ -210,10 +212,16 @@ impl City {
         let data = self.encode()?;
         let mut verifier = self.isolated_city();
         verifier.restore(&data)?;
-        if let Ok(previous) = read_slot(dir, primary) {
-            if verifier.restore(&previous).is_ok() {
+        match try_read_slot(dir, primary) {
+            Ok(previous) if verifier.restore(&previous).is_ok() => {
                 replace(dir, backup, &previous, Fault::None)?
             }
+            Err(e) if e.kind() != io::ErrorKind::NotFound => {
+                return Err(format!(
+                    "Cannot back up {primary}. Close other users of the save and retry. {e}"
+                ))
+            }
+            _ => {}
         }
         replace(dir, primary, &data, fault)
     }
@@ -325,6 +333,39 @@ mod tests {
         assert!(!c.world.finance.unlimited);
         for name in [PIN.0, PIN.1, SOURCE.0, SOURCE.1] {
             fs::remove_file(dir.join(name)).unwrap();
+        }
+        fs::remove_dir(dir).unwrap();
+        Ok(())
+    }
+    #[test]
+    #[cfg(windows)]
+    fn occupied_slot_keeps_verified_save() -> Result<(), String> {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = std::env::temp_dir().join(unique());
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        c.edit(100, 104, Road);
+        c.save_verified(&dir)?;
+        c.edit(110, 115, Stone);
+        c.save_verified(&dir)?;
+        let previous = c.encode()?;
+        c.edit(120, 128, Road);
+        for name in [PRIMARY, BACKUP] {
+            let held = fs::OpenOptions::new()
+                .read(true)
+                .share_mode(0)
+                .open(dir.join(name))
+                .unwrap();
+            let err = c.save_verified(&dir).unwrap_err();
+            assert!(err.contains(name));
+            drop(held);
+            assert_eq!(read_slot(&dir, PRIMARY)?, previous);
+            assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+        }
+        c.save_verified(&dir)?;
+        assert_eq!(read_slot(&dir, BACKUP)?, previous);
+        assert!(!c.world.finance.unlimited);
+        for slot in [PRIMARY, BACKUP] {
+            fs::remove_file(dir.join(slot)).unwrap();
         }
         fs::remove_dir(dir).unwrap();
         Ok(())
