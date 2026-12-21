@@ -11,7 +11,7 @@ Start fresh with the normal 20,000 crowns. The current slot is Meadow-v16 and th
 
 ## First settlement
 
-Follow the gold button or click a highlighted plot. Enter performs the current action. Esc skips the lesson and leaves the same town paused. During the lesson a single click fills the indicated footprint. Once the lesson ends, drag to paint your own roads and zones. Check Treasury for the cost of growth and Goals for research and living objectives.
+All controls stay visible. Select the gold-outlined button or press Enter to activate it. For roads, hold the left mouse button at one end and drag to the other. For zones, drag between opposite corners. Release inside the outline to paint the preview. Short drags leave the remaining tiles outlined. You can overlap painted tiles to finish a single gap. Click once on the marked square to place the clinic or inspect a home. Esc skips the lesson and leaves the same town paused. Check Treasury for the cost of growth and Goals for research and living objectives.
 
 After Resume, the clock runs at 12x for about twelve seconds. The game pauses for a home inspection, then highlights Mine, Canopy and Surface in turn. If switching windows paused the clock early, select Resume to finish the run. After Keep playing, press Space to continue at normal speed.
 

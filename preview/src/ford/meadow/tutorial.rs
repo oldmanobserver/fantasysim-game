@@ -22,8 +22,8 @@ const STEPS: &[(Task, &str, &str)] = &[
     ),
     (
         Paint(43, 46, 58, 46),
-        "Click the gold strip to lay a road",
-        "This lesson fills each outline. In free play, drag from end to end.",
+        "Drag along the gold road",
+        "Hold the left mouse button at one end. Drag to the other and release.",
     ),
     (
         Choose(Tray(2)),
@@ -37,7 +37,7 @@ const STEPS: &[(Task, &str, &str)] = &[
     ),
     (
         Paint(43, 47, 50, 48),
-        "Click the outlined housing plots",
+        "Drag across the housing plots",
         "Every household needs food. Grow it close to your first homes.",
     ),
     (
@@ -47,7 +47,7 @@ const STEPS: &[(Task, &str, &str)] = &[
     ),
     (
         Paint(51, 47, 54, 50),
-        "Click the outlined farmland",
+        "Drag across the farmland",
         "Broad plots give crops and animals room to grow.",
     ),
     (
@@ -57,7 +57,7 @@ const STEPS: &[(Task, &str, &str)] = &[
     ),
     (
         Paint(55, 47, 56, 48),
-        "Click the market site",
+        "Drag across the market site",
         "Keep homes and shops connected so people can walk to market.",
     ),
     (
@@ -67,7 +67,7 @@ const STEPS: &[(Task, &str, &str)] = &[
     ),
     (
         Paint(57, 47, 58, 48),
-        "Click the workshop site",
+        "Drag across the workshop site",
         "Leave both sides of the road accessible for future growth.",
     ),
     (
@@ -81,7 +81,7 @@ const STEPS: &[(Task, &str, &str)] = &[
         "Build a clinic for 300 crowns. A school trains skilled workers.",
     ),
     (
-        Paint(44, 45, 45, 44),
+        Paint(44, 45, 44, 45),
         "Click the clinic site",
         "In free play, place clinics and schools over unbuilt zones.",
     ),
@@ -148,6 +148,7 @@ impl Meadow {
     pub fn start_tutorial(&mut self) {
         self.city.world.organic.enabled = true;
         self.lesson = Some(0);
+        self.hover = None;
         self.tray = 0;
         self.layer = 0;
         self.selected = None;
@@ -216,26 +217,41 @@ impl Meadow {
             _ => {}
         }
     }
-    pub(super) fn lesson_place(&mut self, id: Id) {
+    pub(super) fn lesson_allows(&self, id: Id) -> bool {
+        let Some(i) = self.lesson else { return true };
+        let Paint(x, z, u, v) = STEPS[i].0 else {
+            return false;
+        };
+        let (cx, cz) = (i32::from(id % SIDE), i32::from(id / SIDE));
+        (x..=u).contains(&cx) && (z..=v).contains(&cz)
+    }
+    pub(super) fn finish_lesson_stroke(&mut self, a: Id, b: Id) {
         let Some(i) = self.lesson else { return };
-        if let Paint(x, z, u, v) = STEPS[i].0 {
-            let a = tile(x, z).unwrap();
-            let b = tile(u, v).unwrap();
-            if !area(a, b, Inspect).contains(&id) {
-                return;
-            }
-            self.commit(a, b);
-            if self.tool == Inspect && self.selected.is_some()
-                || self
-                    .city
-                    .world
-                    .lots
-                    .get(&a)
-                    .is_some_and(|l| l.kind == self.tool)
-            {
-                self.advance();
-            }
+        let Paint(x, z, u, v) = STEPS[i].0 else {
+            return;
+        };
+        // Endpoints inside a rectangular target keep the whole brush inside it.
+        if !self.lesson_allows(a) || !self.lesson_allows(b) || (a == b && (x != u || z != v)) {
+            return;
         }
+        self.commit(a, b);
+        let complete = if self.tool == Inspect {
+            self.selected == Some(self.city.root(b))
+        } else {
+            area(tile(x, z).unwrap(), tile(u, v).unwrap(), Inspect)
+                .into_iter()
+                .all(|id| self.painted(id))
+        };
+        if complete {
+            self.advance();
+        }
+    }
+    fn painted(&self, id: Id) -> bool {
+        self.city
+            .world
+            .lots
+            .get(&id)
+            .is_some_and(|lot| lot.kind == self.tool)
     }
     pub(super) fn lesson_tick(&mut self) {
         if self.lesson.is_some_and(|i| matches!(STEPS[i].0, Wait)) && (self.city.world.ticks >= 144)
@@ -243,13 +259,6 @@ impl Meadow {
             self.paused = true;
             self.speed = 1;
             self.advance();
-        }
-    }
-    fn lesson_click(&mut self) {
-        if let Some(b) = self.button() {
-            self.lesson_action(b)
-        } else if let Some(id) = self.hit() {
-            self.lesson_place(id)
         }
     }
     pub(super) fn lesson_event(&mut self, event: &WindowEvent) -> bool {
@@ -262,7 +271,7 @@ impl Meadow {
                     PhysicalKey::Code(KeyCode::Escape) => self.lesson_end(),
                     PhysicalKey::Code(KeyCode::Enter) => match STEPS[i].0 {
                         Choose(b) => self.lesson_action(b),
-                        Paint(x, z, ..) => self.lesson_place(tile(x, z).unwrap()),
+                        Paint(..) => {}
                         Wait => self.lesson_action(Play),
                     },
                     PhysicalKey::Code(KeyCode::Space) => self.lesson_action(Play),
@@ -271,10 +280,13 @@ impl Meadow {
             }
             WindowEvent::MouseInput {
                 button: MouseButton::Left,
-                state,
                 ..
-            } if state.is_pressed() => {
-                self.lesson_click();
+            } => return false,
+            WindowEvent::CursorLeft { .. } => {
+                self.stroke = None;
+                self.hover = None;
+                self.mark = true;
+                self.hud = true;
             }
             WindowEvent::Focused(_) | WindowEvent::CursorMoved { .. } => return false,
             WindowEvent::DroppedFile(_) => {
@@ -315,30 +327,22 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
         _ => None,
     };
     let mut rings = Vec::new();
-    let mut disabled = Vec::new();
+    // Preserve every icon, price and label. Disabled controls still intercept clicks.
     for (r, b) in &mut c.buttons {
         if Some(*b) == target {
             rings.push(*r);
-        } else if matches!(task, Wait) && matches!(*b, Level(1 | 2)) {
-            // Keep the stars visible as the two landings open.
-            *b = Ignore;
-        } else if *b != Ignore {
-            disabled.push(*r);
+        } else {
             *b = Ignore;
         }
-    }
-    for [x, y, w, h] in disabled {
-        c.rect([x + 1., y + 1., w - 2., h - 2.], [0.021, 0.032, 0.041]);
-        c.rect(
-            [x + w * 0.5 - 5., y + h * 0.5 - 1., 10., 2.],
-            [0.10, 0.14, 0.16],
-        );
     }
     for r in rings {
         outline(c, r);
     }
     if let Paint(x, z, u, v) = task {
         for id in area(tile(x, z).unwrap(), tile(u, v).unwrap(), Inspect) {
+            if g.painted(id) {
+                continue;
+            }
             let p = point(id);
             let (a, b) = project(g, p - V::new(0.81, 0., 0.81));
             let (e, f) = project(g, p + V::new(0.81, 0., 0.81));
@@ -375,7 +379,21 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
         c.button([516., 539., 248., 42.], "Keep playing", Graduate, true);
     }
     c.panel([458., 604., 364., 26.], BG);
-    let hint = if matches!(task, Wait) && !g.paused {
+    let hint = if let Paint(x, z, u, v) = task {
+        if x == u && z == v {
+            "Click the gold square"
+        } else if let Some(start) = g.stroke {
+            match g.hover {
+                Some(id) if !g.lesson_allows(id) => "Return inside the outline",
+                Some(id) if id != start => "Release to build",
+                _ => "Keep holding and drag",
+            }
+        } else if g.tool == Road {
+            "Left-drag from end to end"
+        } else {
+            "Left-drag corner to corner"
+        }
+    } else if matches!(task, Wait) && !g.paused {
         match g.city.world.ticks {
             0..60 => "Families are moving in",
             60..120 => "Look for the Mine star",
@@ -394,14 +412,14 @@ fn funded_tutorial_follows_enabled_buttons() {
         assert_eq!(g.lesson, Some(i));
         panel::draw(&mut g);
         g.lesson_action(Undo);
-        g.lesson_place(tile(2, 2).unwrap());
+        g.finish_lesson_stroke(tile(2, 2).unwrap(), tile(3, 2).unwrap());
         assert_eq!(g.lesson, Some(i));
         match *action {
             Choose(b) => {
                 assert!(g.buttons.iter().any(|(_, v)| *v == b), "step {i}");
                 g.lesson_action(b);
             }
-            Paint(x, z, ..) => g.lesson_place(tile(x, z).unwrap()),
+            Paint(x, z, u, v) => g.finish_lesson_stroke(tile(u, v).unwrap(), tile(x, z).unwrap()),
             Wait => {
                 for _ in 0..18 {
                     g.tick(1.);
@@ -416,6 +434,14 @@ fn funded_tutorial_follows_enabled_buttons() {
 }
 
 impl Meadow {
+    pub(super) fn preview_lesson_farm(&mut self) {
+        panel::draw(self);
+        self.cursor = project(self, point(tile(51, 47).unwrap()));
+        self.left_button(true);
+        self.cursor = project(self, point(tile(53, 49).unwrap()));
+        self.hover = self.hit();
+        assert!(self.stroke.is_some() && self.hover != self.stroke);
+    }
     pub(super) fn walk_lesson(&mut self, end: usize) {
         self.start_tutorial();
         for (i, (action, _, _)) in STEPS.iter().take(end).enumerate() {
@@ -432,6 +458,12 @@ impl Meadow {
                         self.cursor = project(self, point(id));
                         assert_eq!(self.hit(), Some(id), "blocked plot step {}", i + 1);
                     }
+                    self.cursor = project(self, point(tile(x, z).unwrap()));
+                    self.left_button(true);
+                    self.cursor = project(self, point(tile(u, v).unwrap()));
+                    self.hover = self.hit();
+                    self.left_button(false);
+                    continue;
                 }
                 Wait => {
                     for _ in 0..18 {
@@ -441,7 +473,8 @@ impl Meadow {
                     continue;
                 }
             }
-            self.lesson_click();
+            self.left_button(true);
+            self.left_button(false);
         }
     }
 }
@@ -496,4 +529,59 @@ fn interrupted_lesson_can_resume_or_skip() {
     g.lesson_action(LeaveLesson);
     assert!(!g.guided() && g.paused && g.speed == 1 && g.city.world.organic.enabled);
     assert_eq!(g.city.encode().unwrap(), saved);
+}
+
+#[test]
+fn guided_strokes_only_pay_for_dragged_tiles() {
+    let mut g=Meadow::new(&serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap());
+    g.walk_lesson(2);
+    panel::draw(&mut g);
+    assert!(g
+        .buttons
+        .iter()
+        .all(|(_, b)| matches!(b, Ignore | LeaveLesson)));
+    let road = tile(43, 46).unwrap();
+    let click = |g: &mut Meadow, id, down| {
+        g.cursor = project(g, point(id));
+        g.hover = g.hit();
+        g.left_button(down);
+    };
+    for (a, b) in [(road, road), (road - 1, road + 2), (road, road + 16)] {
+        click(&mut g, a, true);
+        click(&mut g, b, false);
+        assert_eq!(g.lesson, Some(2));
+        assert_eq!(g.city.world.finance.cash, 20000);
+        assert!(g.city.world.lots.is_empty());
+    }
+    click(&mut g, road, true);
+    g.event(&WindowEvent::Focused(false));
+    click(&mut g, road + 15, false);
+    assert!(g.city.world.lots.is_empty());
+    click(&mut g, road, true);
+    click(&mut g, road + 3, false);
+    assert_eq!(g.lesson, Some(2));
+    assert_eq!(g.city.world.lots.len(), 4);
+    assert_eq!(g.city.world.finance.cash, 19992);
+    click(&mut g, road + 15, true);
+    click(&mut g, road + 3, false);
+    assert_eq!(g.lesson, Some(3));
+    assert_eq!(g.city.world.finance.cash, 19968);
+    let mut farm=Meadow::new(&serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap());
+    farm.walk_lesson(7);
+    let start = tile(51, 47).unwrap();
+    let before = farm.city.world.lots.len();
+    panel::draw(&mut farm);
+    click(&mut farm, start, true);
+    click(&mut farm, start, false);
+    assert_eq!(farm.city.world.lots.len(), before);
+    farm.preview_lesson_farm();
+    assert_eq!(farm.city.world.lots.len(), before);
+    farm.left_button(false);
+    assert_eq!(farm.city.world.lots.len(), before + 9);
+    assert_eq!(farm.lesson, Some(7));
+    click(&mut farm, start + 3, true);
+    click(&mut farm, start + 3 * SIDE, false);
+    assert_eq!(farm.city.world.lots.len(), before + 16);
+    assert_eq!(farm.lesson, Some(8));
+    assert!(!farm.city.world.finance.unlimited);
 }

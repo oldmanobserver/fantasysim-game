@@ -891,6 +891,29 @@ impl Meadow {
         self.mark = true;
         self.hud = true;
     }
+    // Both the lesson and free play preview the same stroke and commit on release.
+    fn left_button(&mut self, down: bool) {
+        self.mark = true;
+        self.hud = true;
+        if down {
+            self.stroke = None;
+            if let Some(b) = self.button() {
+                if self.guided() {
+                    self.lesson_action(b);
+                } else {
+                    self.act(b);
+                }
+            } else {
+                self.stroke = self.hit().filter(|&id| self.lesson_allows(id));
+            }
+        } else if let (Some(a), Some(b)) = (self.stroke.take(), self.hit()) {
+            if self.guided() {
+                self.finish_lesson_stroke(a, b);
+            } else {
+                self.commit(a, b);
+            }
+        }
+    }
     pub fn event(&mut self, event: &WindowEvent) {
         use Button::*;
         use KeyCode::*;
@@ -1109,21 +1132,7 @@ impl Meadow {
                             self.orbit = false
                         }
                     }
-                    MouseButton::Left if down => {
-                        if let Some(b) = self.button() {
-                            self.act(b)
-                        } else {
-                            self.stroke = self.hit();
-                            self.mark = true
-                        }
-                    }
-                    MouseButton::Left => {
-                        self.hud = true;
-                        if let (Some(a), Some(b)) = (self.stroke.take(), self.hit()) {
-                            self.commit(a, b)
-                        }
-                        self.mark = true
-                    }
+                    MouseButton::Left => self.left_button(down),
                     _ => {}
                 }
             }
@@ -1269,6 +1278,7 @@ impl Meadow {
         if let Some(steps) = match name {
             "vale_tutorial" => Some(0),
             "vale_lesson" => Some(5),
+            "vale_farm_drag" => Some(7),
             "vale_clinic" => Some(14),
             "vale_wait" => Some(16),
             "vale_visit" => Some(19),
@@ -1280,6 +1290,9 @@ impl Meadow {
         } {
             self.city = City::new_game(self.city.world.seed, self.city.capacity);
             self.walk_lesson(steps);
+            if name == "vale_farm_drag" {
+                self.preview_lesson_farm();
+            }
             if name == "vale_wait" {
                 for _ in 0..11 {
                     self.tick(1.);

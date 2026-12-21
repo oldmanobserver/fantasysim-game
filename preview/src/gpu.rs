@@ -1040,6 +1040,7 @@ impl Gpu {
             "vale_careers",
             "vale_tutorial",
             "vale_lesson",
+            "vale_farm_drag",
             "vale_clinic",
             "vale_wait",
             "vale_visit",

@@ -700,7 +700,10 @@ fn flat_brush(g: &Meadow) -> Mesh {
     if g.lantern.tab == Some(lantern::Tab::Street) && !g.lantern.look {
         return m;
     }
-    if let Some(b) = g.hover.filter(|&i| floor(i) == g.layer) {
+    if let Some(b) = g
+        .hover
+        .filter(|&i| floor(i) == g.layer && g.lesson_allows(i))
+    {
         let a = g.stroke.unwrap_or(b);
         if let Some(tool) = g.build {
             match g.city.layer_preview(a, b, tool) {

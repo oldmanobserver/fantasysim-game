@@ -8,7 +8,7 @@ Record the build, Windows version, graphics device, display scale, elapsed time 
 
 ## New opening checks
 
-Use mouse clicks throughout one run. In a narrow window, try the leftmost clinic square. Switch windows while time advances, then return and resume. Can the player find both starred levels, explain how food arrives and get back to the surface? Try removing the stairs in free play. Check Land for a repair hint, rebuild the stairs, then save and reload.
+Use the mouse throughout one run. Check that the full toolbar remains readable but only the outlined action works. Try a click, then drag a short road and finish in reverse. Drag across part of the farm, then cover the remaining squares. In a narrow window, click the marked clinic square. Switch windows while time advances, then return and resume. Can the player find both starred levels, explain how food arrives and get back to the surface? Try removing the stairs in free play. Check Land for a repair hint, rebuild the stairs, then save and reload.
 
 Record the last guided step that needed explanation. Try skipping and continuing in the same town. Paint across the river between two bridges. Check for a clear channel, riverside piers and readable uphill entrances. Watch for dwarf and elf households. Visit the resulting levels and check the cost of the new road links.
 
