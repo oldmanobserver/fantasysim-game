@@ -4,8 +4,14 @@
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
 - **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v14 with FO-LANDE. Read Production.md for P6 through P66. Open P > Peoples for culture, magic, festivals, neighbors, seasons, crises and politics. O > Living goals tracks achievements. H defaults to Living for all systems. Ledger keeps the street clock held. P > Diplomacy includes Alliances and Frontier. War starts off. Open P > Households for Population, Families, Housing, Careers, Wealth and Justice. Try P > Journals and Hearings, then F > Economy for Production, Regional trade, Enterprises, Departments, Economic cycles and Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
-- **Evidence** Tested full and gradual filling, a held manifest across reload, resumed navigation after release and rejection of invalid stored volumes.
-- **Next** R23 worker scheduling. Preserve the empty start and normal treasury. Keep human acceptance separate. No pushes.
+- **Evidence** Compared serial and parallel route maps and serialized state after four changes to stairs and freight lifts. This check covers the two network walks only.
+- **Next** R24 save recovery. Preserve the empty start and normal treasury. Keep human acceptance separate. No pushes.
+
+## 21 December 2026 | R23 Parallel road network rebuilds
+
+Started on game 3202c7c and items d1f5d2c on main. When pedestrian and freight routes differ, cities with at least 2,048 lots can rebuild both networks concurrently. Each reads the same map and publishes its result after both walks finish. The city falls back to serial routing if the operating system cannot create the worker.
+
+Compared serial and parallel route maps and serialized state after four changes to stairs and freight lifts. This check covers the two network walks only.
 
 ## 21 December 2026 | R22 River Lark reservoir and navigation
 

@@ -529,13 +529,34 @@ impl City {
                 self.owners[i as usize] = id
             }
         }
-        self.reach(false);
+        self.rebuild_routes(self.world.lots.len() >= 2048);
+    }
+    fn rebuild_routes(&mut self, parallel: bool) {
         if self.lantern().is_none()
             && self.world.strata.stairs.is_empty()
             && self.world.strata.lifts.is_empty()
         {
+            self.reach(false);
             self.freight_net.clone_from(&self.network)
+        } else if parallel {
+            // Both walks read one immutable city. Publish only after the barrier.
+            let city = &*self;
+            let ((pedestrians, districts), freight) = std::thread::scope(|scope| {
+                let worker = std::thread::Builder::new()
+                    .name("freight".into())
+                    .spawn_scoped(scope, move || city.walk_roads(true).0);
+                let foot = city.walk_roads(false);
+                let carts = match worker {
+                    Ok(handle) => handle.join().expect("freight walk failed"),
+                    Err(_) => city.walk_roads(true).0,
+                };
+                (foot, carts)
+            });
+            self.network = pedestrians;
+            self.districts = districts;
+            self.freight_net = freight;
         } else {
+            self.reach(false);
             self.reach(true)
         }
     }
@@ -544,11 +565,9 @@ impl City {
             .map(|d| self.freight_net[d as usize])
             .filter(|&d| d != SIZE)
     }
-    fn reach(&mut self, freight: bool) {
+    fn walk_roads(&self, freight: bool) -> (Vec<Id>, BTreeMap<Id, District>) {
         let mut net = vec![SIZE; SIZE as usize];
-        if !freight {
-            self.districts.clear();
-        }
+        let mut districts = BTreeMap::new();
         for (&start, l) in &self.world.lots {
             if !l.kind.road()
                 || self.castle_blocked(start)
@@ -558,7 +577,7 @@ impl City {
                 continue;
             }
             if !freight {
-                self.districts.insert(start, District::default());
+                districts.insert(start, District::default());
             }
             net[start as usize] = start;
             let mut q = VecDeque::from([start]);
@@ -575,10 +594,15 @@ impl City {
                 }
             }
         }
+        (net, districts)
+    }
+    fn reach(&mut self, freight: bool) {
+        let (net, districts) = self.walk_roads(freight);
         if freight {
-            self.freight_net = net
+            self.freight_net = net;
         } else {
-            self.network = net
+            self.network = net;
+            self.districts = districts;
         }
     }
     fn census(&mut self) {
@@ -943,4 +967,32 @@ fn road_bill_is_atomic() {
     let empty = c.world.clone();
     assert_eq!(c.edit(10, 15, Road), 0);
     assert_eq!(c.world, empty);
+}
+
+#[test]
+fn funded_route_workers_match_at_each_disruption() -> Result<(), String> {
+    let mut serial = City::new(46, [36, 12, 16, 30, 24]);
+    let p = tile(40, 48).unwrap();
+    let m = p + PLANE;
+    serial.edit(p, p + 20, Road);
+    serial.edit(p + SIDE, p + SIDE + 17, Homes);
+    serial.build_layer(m, m, Build::Stairs)?;
+    serial.build_layer(m, m, Build::Lift)?;
+    serial.build_layer(m, m + 5, Build::Dig)?;
+    serial.edit(m, m + 5, Road);
+    let mut parallel = serial.clone();
+    for action in [Build::Stairs, Build::Lift, Build::Stairs, Build::Lift] {
+        for (city, workers) in [(&mut serial, false), (&mut parallel, true)] {
+            city.build_layer(m, m, action)?;
+            city.rebuild_routes(workers);
+            city.census();
+            for _ in 0..180 {
+                city.step();
+            }
+        }
+        assert!(serial.network == parallel.network && serial.freight_net == parallel.freight_net);
+        assert!(serial.encode()? == parallel.encode()? && !serial.world.finance.unlimited);
+    }
+    assert!(serial.total.people > 0 && serial.valid_finance());
+    Ok(())
 }

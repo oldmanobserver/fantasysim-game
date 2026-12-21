@@ -371,3 +371,7 @@ P > Households > Advisors lists skilled candidates from the selected home or wor
 ## R22 River Lark reservoir and navigation
 
 P > Peoples > Neighbors manages River Lark storage for 160 crowns. Balance snowmelt, rain and drought against irrigation at Haven. Keep flow at five for cargo above four crates. Slow filling or release water to move a stranded ship. Short irrigation can cost Haven residents. The model covers one watershed.
+
+## R23 Parallel road network rebuilds
+
+When pedestrian and freight routes differ, cities with at least 2,048 lots can rebuild both networks concurrently. Each reads the same map and publishes its result after both walks finish. The city falls back to serial routing if the operating system cannot create the worker.

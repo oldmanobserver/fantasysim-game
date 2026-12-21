@@ -448,3 +448,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. Funded sch
 P > Peoples > Neighbors manages River Lark storage for 160 crowns. Balance snowmelt, rain and drought against irrigation at Haven. Keep flow at five for cargo above four crates. Slow filling or release water to move a stranded ship. Short irrigation can cost Haven residents. The model covers one watershed.
 
 Verified with normal funds, strict Clippy and locked workspace tests. Tested full and gradual filling, a held manifest across reload, resumed navigation after release and rejection of invalid stored volumes.
+
+## R23 Parallel road network rebuilds
+
+When pedestrian and freight routes differ, cities with at least 2,048 lots can rebuild both networks concurrently. Each reads the same map and publishes its result after both walks finish. The city falls back to serial routing if the operating system cannot create the worker.
+
+Verified with normal funds, strict Clippy and locked workspace tests. Compared serial and parallel route maps and serialized state after four changes to stairs and freight lifts. This check covers the two network walks only.
