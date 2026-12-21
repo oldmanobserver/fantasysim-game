@@ -295,3 +295,7 @@ Seasons now charges three crowns per outdoor field on adverse days. Underground 
 ## R3 Windows playtest readiness
 
 Unzip the entire Windows playtest and run Play.cmd. Saves and world packages use FO-LANDD, with fresh local storage in Meadow-v13. Pinned history and the source timeline now use verified staged writes and separate previous-good backups. Recovery reports when a backup was used. Forking and returning clear the temporary rewind point.
+
+## R4 Design and release audit
+
+Roadmap section 15 defines R4–R13. The design audit in docs/observer/Road-to-1.md maps every A–F review and V01–15 trial to existing controls, evidence and gaps. Standalone playtesting remains available while release gates are open.

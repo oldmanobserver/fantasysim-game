@@ -334,3 +334,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. 249 tests 
 Unzip the entire Windows playtest and run Play.cmd. Saves and world packages use FO-LANDD, with fresh local storage in Meadow-v13. Pinned history and the source timeline now use verified staged writes and separate previous-good backups. Recovery reports when a backup was used. Forking and returning clear the temporary rewind point.
 
 Verified with normal funds, strict Clippy and locked workspace tests. Strict Clippy and 250 tests passed including keyboard grayscale startup, injected storage failures and history recovery. Day 89 restart and cycle isolation, replay and route checks passed. Four funded growth trials and the 360-day village had no missed growth or village meals. See target/paid69.txt, target/life69.txt and target/reviews/20261220-211104-817.zip. The extracted executable in target/packages/20261220-211232-699 reproduced all 187 PNGs byte for byte. ZIP checksum verified on this Windows host.
+
+## R4 Design and release audit
+
+Roadmap section 15 defines R4–R13. The design audit in docs/observer/Road-to-1.md maps every A–F review and V01–15 trial to existing controls, evidence and gaps. Standalone playtesting remains available while release gates are open.
+
+Verified with normal funds, strict Clippy and locked workspace tests. 250 tests and four funded growth runs passed. See target/pr4-test.log and target/paidr4.txt.

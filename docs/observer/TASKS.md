@@ -4,8 +4,14 @@
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
 - **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v13 with FO-LANDD. Read Production.md for P6 through P66. Open P > Peoples for culture, magic, festivals, neighbors, seasons, crises and politics. O > Living goals tracks achievements. H defaults to Living for all systems. Ledger keeps the street clock held. P > Diplomacy includes Alliances and Frontier. War starts off. Open P > Households for Population, Families, Housing, Careers, Wealth and Justice. Try P > Journals and Hearings, then F > Economy for Production, Regional trade, Enterprises, Departments, Economic cycles and Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
-- **Evidence** Strict Clippy and 250 tests passed including keyboard grayscale startup, injected storage failures and history recovery. Day 89 restart and cycle isolation, replay and route checks passed. Four funded growth trials and the 360-day village had no missed growth or village meals. See target/paid69.txt, target/life69.txt and target/reviews/20261220-211104-817.zip. The extracted executable in target/packages/20261220-211232-699 reproduced all 187 PNGs byte for byte. ZIP checksum verified on this Windows host.
-- **Next** Section 13 remains open for independent human play, clean-machine testing and larger scale trials including the 10,000-resident target. Revisit opening food shortages in extreme simultaneous builds. Keep both repos on main at D:/data/github/fantasysim-game and D:/data/github/fantasysim-items. Preserve the empty start and normal treasury. Keep human acceptance separate. No pushes.
+- **Evidence** 250 tests and four funded growth runs passed. See target/pr4-test.log and target/paidr4.txt.
+- **Next** R5 management decisions. Preserve the empty start and normal treasury. Keep human acceptance separate. No pushes.
+
+## 20 December 2026 | R4 Design and release audit
+
+Started on game a559e9a and items 3684653 on main. Roadmap section 15 defines R4–R13. The design audit in docs/observer/Road-to-1.md maps every A–F review and V01–15 trial to existing controls, evidence and gaps. Standalone playtesting remains available while release gates are open.
+
+250 tests and four funded growth runs passed. See target/pr4-test.log and target/paidr4.txt.
 
 ## 20 December 2026 | R3 Windows playtest readiness
 

@@ -2,6 +2,10 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Road to 1.0
+
+Use section 15 of the items Development Roadmap and [the design audit](Road-to-1.md). Record funded evidence at each step. R13 can produce a hold decision.
+
 ## Release evaluation
 
 R1 checks an independently designed disruption and recovery in an empty funded town. R2 compares five live years with and without interventions and verifies seasonal billing on all three levels. R3 exercises Windows packaging and current-build recovery. Keep section 13 human observation, clean-machine checks and representative scale trials open. An automated playthrough cannot assess enjoyment or discoverability.
