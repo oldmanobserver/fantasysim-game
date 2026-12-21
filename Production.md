@@ -358,3 +358,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. 252 tests 
 Shoppers already walking to market now reconsider when a cart arrives. They switch only for a shorter trip with sufficient unclaimed food. The same two rapid builds that missed 8 and 9 portions now missed zero across seven days with no extra starter food. Existing lift disruption and recovery checks passed.
 
 Verified with normal funds, strict Clippy and locked workspace tests. 253 tests passed. See target/pr7-test.log and target/scale-r7.txt.
+
+## R8 Metropolitan scale
+
+Work allocation checks age, duty and district once per resident. Run cargo run --locked --release -p observer-sim --example metro with 2 or 19 rows per level. The funded seven-day city reached 11,700 residents in 3,344 homes across 76 districts with 9,219 crowns minimum, no arrears, imports or missed portions. The final day replayed exactly. Headless median tick time was 5.34 ms versus 0.48 ms for 1,241 people. The weekly review took 22.17 ms. The 10 MB save restored in 46 ms. Peak process memory including two copies was 80.4 MB. Interactive performance at this size remains unverified.
+
+Verified with normal funds, strict Clippy and locked workspace tests. 253 tests passed. See target/pr8-test.log and target/r8-2.log and target/r8-19.log.

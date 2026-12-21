@@ -311,24 +311,28 @@ impl City {
         // Retain workers in existing jobs whenever their positions still fit
         // the local workforce, giving food production and trade first call.
         let mut active = BTreeSet::new();
+        // The resident roster stays fixed across all three allocation passes.
+        // Resolve age, duty and home network once, in stable resident order.
+        let mut districts = Vec::with_capacity(e.residents.len());
         for (&id, r) in &e.residents {
-            if !self.working_age(id) || self.on_duty(id) {
-                continue;
-            }
-            if let Some(job) = self.district(r.home).and_then(|d| jobs.get_mut(&d)?.pop()) {
+            let district = if self.working_age(id) && !self.on_duty(id) {
+                self.district(r.home)
+            } else {
+                None
+            };
+            districts.push(district);
+            if let Some(job) = district.and_then(|d| jobs.get_mut(&d)?.pop()) {
                 active.insert(job);
             }
         }
         let mut available = active.clone();
-        for (&id, r) in &mut e.residents {
-            if !self.working_age(id) || self.on_duty(id) {
+        for (r, &district) in e.residents.values_mut().zip(&districts) {
+            if district.is_none() {
                 r.job = None;
                 continue;
             }
             r.job = r.job.filter(|&j| {
-                active.contains(&j)
-                    && self.district(j) == self.district(r.home)
-                    && available.remove(&j)
+                active.contains(&j) && self.district(j) == district && available.remove(&j)
             });
         }
         jobs.clear();
@@ -337,11 +341,10 @@ impl City {
                 .or_default()
                 .push(job);
         }
-        for (&id, r) in &mut e.residents {
-            if !self.working_age(id) || r.job.is_some() || self.on_duty(id) {
-                continue;
+        for (r, district) in e.residents.values_mut().zip(districts) {
+            if r.job.is_none() {
+                r.job = district.and_then(|d| jobs.get_mut(&d)?.pop());
             }
-            r.job = self.district(r.home).and_then(|d| jobs.get_mut(&d)?.pop());
         }
         let mut markets = BTreeMap::<Id, Vec<Id>>::new();
         let mut farms = BTreeMap::<Id, Vec<Id>>::new();

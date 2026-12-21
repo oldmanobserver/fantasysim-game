@@ -4,8 +4,14 @@
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
 - **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v13 with FO-LANDD. Read Production.md for P6 through P66. Open P > Peoples for culture, magic, festivals, neighbors, seasons, crises and politics. O > Living goals tracks achievements. H defaults to Living for all systems. Ledger keeps the street clock held. P > Diplomacy includes Alliances and Frontier. War starts off. Open P > Households for Population, Families, Housing, Careers, Wealth and Justice. Try P > Journals and Hearings, then F > Economy for Production, Regional trade, Enterprises, Departments, Economic cycles and Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
-- **Evidence** 253 tests passed. See target/pr7-test.log and target/scale-r7.txt.
-- **Next** R8 population scaling. Preserve the empty start and normal treasury. Keep human acceptance separate. No pushes.
+- **Evidence** 253 tests passed. See target/pr8-test.log and target/r8-2.log and target/r8-19.log.
+- **Next** R9 cultural legacies. Preserve the empty start and normal treasury. Keep human acceptance separate. No pushes.
+
+## 20 December 2026 | R8 Metropolitan scale
+
+Started on game 671de4c and items 28af80a on main. Work allocation checks age, duty and district once per resident. Run cargo run --locked --release -p observer-sim --example metro with 2 or 19 rows per level. The funded seven-day city reached 11,700 residents in 3,344 homes across 76 districts with 9,219 crowns minimum, no arrears, imports or missed portions. The final day replayed exactly. Headless median tick time was 5.34 ms versus 0.48 ms for 1,241 people. The weekly review took 22.17 ms. The 10 MB save restored in 46 ms. Peak process memory including two copies was 80.4 MB. Interactive performance at this size remains unverified.
+
+253 tests passed. See target/pr8-test.log and target/r8-2.log and target/r8-19.log.
 
 ## 20 December 2026 | R7 Reroute market shoppers
 
