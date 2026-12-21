@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P66 extend the original five builds. Start fresh with FO-LANDC in Meadow-v12. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P66 extend the original five builds. Start fresh with FO-LANDD in Meadow-v13. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Gameplay priority
 
@@ -328,3 +328,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. 248 tests 
 Seasons now charges three crowns per outdoor field on adverse days. Underground farms already produce at full rate and are exempt. Four matched five-year live runs on seeds 46 and 91 compared autonomous villages with farm aid and automatic crews. No meals were missed, cash stayed at or above 19,946 and all 80 quarterly reload checks matched the following day. In the severe, frequent trial, 42 crew dispatches cost 2,520 crowns and prevented 5,304 crowns of household losses. Farm aid cost another 2,520 without changing missed meals in this well-supplied village. The previous large-city opening risk remains.
 
 Verified with normal funds, strict Clippy and locked workspace tests. 249 tests passed. See target/p68-test.log, endurance-final.txt and paid68.txt under target. Four growth replays had no missed growth meals. Run cargo run --release --locked -p observer-sim --example endurance -- 5.
+
+## R3 Windows playtest readiness
+
+Unzip the entire Windows playtest and run Play.cmd. Saves and world packages use FO-LANDD, with fresh local storage in Meadow-v13. Pinned history and the source timeline now use verified staged writes and separate previous-good backups. Recovery reports when a backup was used. Forking and returning clear the temporary rewind point.
+
+Verified with normal funds, strict Clippy and locked workspace tests. Strict Clippy and 250 tests passed including keyboard grayscale startup, injected storage failures and history recovery. Day 89 restart and cycle isolation, replay and route checks passed. Four funded growth trials and the 360-day village had no missed growth or village meals. See target/paid69.txt, target/life69.txt and target/reviews/20261220-211104-817.zip. The extracted executable in target/packages/20261220-211232-699 reproduced all 187 PNGs byte for byte. ZIP checksum verified on this Windows host.

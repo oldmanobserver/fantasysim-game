@@ -2,13 +2,17 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Release evaluation
+
+R1 checks an independently designed disruption and recovery in an empty funded town. R2 compares five live years with and without interventions and verifies seasonal billing on all three levels. R3 exercises Windows packaging and current-build recovery. Keep section 13 human observation, clean-machine checks and representative scale trials open. An automated playthrough cannot assess enjoyment or discoverability.
+
 ## Living civilization
 
 Review completed milestones in the [P43–P66 roadmap](../../../fantasysim-items/2026/Requirements/Fantasy_City_Builder_Development_Roadmap_v0.1.md) section 14. Use P43–48 for population, family, housing, work, wealth and public safety, P49–54 for economic management, P55–60 for fantasy societies and P61–66 for continuity and scale. Production.md records delivered scope.
 
 ## Simulation priority
 
-AV14–16 apply to all future milestones. Give the player a consequential choice such as a location, policy, service or risk. Residents and institutions handle routine decisions, resource use and recovery. Prefer observing a resident, explaining a shortage or tracing a consequence over adding more placement tools. Keep optional fine control separate from the default path. Check that progress continues away from the camera and survives save and load. Generations runs daily historical events independently of movement ticks. See [Generations](../../Generations.md) for projection limits. Keep measured small-settlement results separate from large-city estimates.
+AV14–16 apply to all future milestones. Give the player a consequential choice such as a location, policy, service or risk. Residents and institutions handle routine decisions, resource use and recovery. Prefer observing a resident, explaining a shortage or tracing a consequence over adding more placement tools. Keep optional fine control separate from the default path. Check that progress continues away from the camera and survives save and load. Generations defaults to Living. Ledger advances historical events independently of movement ticks. See [Generations](../../Generations.md) for projection limits. Keep measured small-settlement results separate from large-city estimates.
 
 ## Production review after A through F
 

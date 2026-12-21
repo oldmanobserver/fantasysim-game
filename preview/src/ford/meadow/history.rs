@@ -2,7 +2,6 @@
 use super::super::ui::{Canvas, BG, GOLD, SOFT, WHITE};
 use super::*;
 use lineage::Lineage;
-use std::io::{Read, Write};
 use Action::*;
 use Button::History;
 
@@ -49,45 +48,6 @@ fn property(g: &Meadow) -> Option<Id> {
         .find(|&&h| floor(h) == g.layer)
         .copied()
         .or_else(|| titles.keys().next().copied())
-}
-
-// Keep pinned history and the source timeline separate from normal quicksaves.
-fn snapshot(city: &City, slot: &str) -> Result<(), String> {
-    let data = city.encode()?;
-    let mut check = City::new(city.world.seed, city.capacity);
-    check.civic = city.civic;
-    check.restore(&data)?;
-    let dir = directory();
-    let stage = dir.join("history.part");
-    let write = || -> std::io::Result<()> {
-        fs::create_dir_all(&dir)?;
-        let mut f = fs::File::create(&stage)?;
-        f.write_all(&data)?;
-        f.sync_all()?;
-        drop(f);
-        if fs::read(&stage)? != data {
-            return Err(std::io::Error::other("Verification failed"));
-        }
-        fs::rename(stage, dir.join(slot))
-    };
-    write().map_err(|_| "Could not write history. Check disk space.".to_string())
-}
-fn load(city: &mut City, source: bool) -> Result<(), String> {
-    let file = directory().join(if source { "source.sav" } else { "pinned.sav" });
-    let mut data = Vec::new();
-    fs::File::open(file)
-        .and_then(|f| f.take(64_000_001).read_to_end(&mut data))
-        .map_err(|_| "No readable checkpoint in this slot")?;
-    let mut next = City::new(city.world.seed, city.capacity);
-    next.civic = city.civic;
-    if source {
-        next.restore(&data)?
-    } else {
-        next.fork(&data)?;
-        snapshot(city, "source.sav")?;
-    }
-    *city = next;
-    Ok(())
 }
 
 impl Meadow {
@@ -222,21 +182,27 @@ impl Meadow {
                 self.paused = true;
                 self.clock = 0.;
                 let result = if a == Pin {
-                    snapshot(&self.city, "pinned.sav")
+                    self.city.pin_history(&directory()).map(|()| false)
                 } else {
-                    load(&mut self.city, a == Return)
+                    self.city.restore_history(&directory(), a == Return)
                 };
                 self.message = match result {
                     Err(s) => s,
-                    Ok(()) if a == Pin => {
+                    Ok(_) if a == Pin => {
                         format!("Pinned day {} in the history slot.", self.city.day())
                     }
-                    Ok(()) => {
+                    Ok(recovered) => {
+                        self.history.restore_point = None;
+                        self.history.start = None;
                         self.selected = None;
                         self.history.offset = 0;
                         self.history.earlier = 0;
                         self.refresh();
-                        if a == Fork {
+                        if recovered && a == Fork {
+                            "Forked previous verified pin. Return restores source."
+                        } else if recovered {
+                            "Recovered previous verified source."
+                        } else if a == Fork {
                             "New branch. Return restores the source timeline."
                         } else {
                             "Source restored."

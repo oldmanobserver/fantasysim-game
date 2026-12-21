@@ -1,6 +1,7 @@
 // A free-building map. All edits are immediate. Only development consumes time.
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
+pub const SAVE_FORMAT: &str = "FO-LANDD";
 pub const SIDE: u16 = 96;
 pub const PLANE: Id = SIDE * SIDE;
 pub const SIZE: Id = 4 * PLANE;
@@ -756,7 +757,7 @@ impl City {
         if bytes.len() > 63_999_988 {
             return Err("Archive exceeds the 64 MB world limit".into());
         }
-        let mut out = b"FO-LANDC".to_vec();
+        let mut out = SAVE_FORMAT.as_bytes().to_vec();
         out.extend(crc32fast::hash(&bytes).to_le_bytes());
         out.extend(bytes);
         Ok(out)
@@ -764,7 +765,7 @@ impl City {
     pub fn restore(&mut self, data: &[u8]) -> Result<(), String> {
         if data.len() < 12
             || data.len() > 64_000_000
-            || &data[..8] != b"FO-LANDC"
+            || &data[..8] != SAVE_FORMAT.as_bytes()
             || data[8..12] != crc32fast::hash(&data[12..]).to_le_bytes()
         {
             return Err("Invalid meadow save".into());

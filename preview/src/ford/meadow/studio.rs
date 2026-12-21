@@ -33,7 +33,7 @@ const WORLD: &str = "AlderVale.foworld";
 const ACCOUNT: &str = "Chronicle.html";
 fn output(name: &str, data: &[u8]) -> Result<String, String> {
     exchange::publish_file(&directory(), name, data)?;
-    Ok(format!("Saved {name} in the Meadow-v12 folder."))
+    Ok(format!("Saved {name} in the Meadow-v13 folder."))
 }
 impl Meadow {
     pub(super) fn offer_package(&mut self, path: &std::path::Path) {
@@ -382,7 +382,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 false,
             );
         }
-        c.text(940., 560., 0, "Day jumps hold street time still.", SOFT);
+        c.text(940., 560., 0, "Ledger jumps hold streets still.", SOFT);
         c.text(940., 585., 0, "Resume to grow the two towns.", SOFT);
     } else {
         c.text(940., 100., 2, "LOCAL EXCHANGE", GOLD);
@@ -390,7 +390,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             "World   AlderVale.foworld",
             "Author   Local Alder Vale creator",
             "Rights   Independent local play",
-            "Valley v1   /   LANDA   /   Meadow v1",
+            &format!("Valley v1   /   {SAVE_FORMAT}"),
             "",
             "Drop a world here, then Open copy.",
             "Your previous map is backed up",
@@ -401,7 +401,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             "Each export replaces its own file.",
             "",
             "%LOCALAPPDATA%",
-            "FantasyObserver / Meadow-v12",
+            "FantasyObserver / Meadow-v13",
         ]
         .iter()
         .enumerate()

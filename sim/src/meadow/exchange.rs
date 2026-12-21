@@ -11,6 +11,8 @@ const MAGIC: &[u8; 8] = b"FO-PLAYA";
 const WORLD_LIMIT: usize = 64_000_000;
 const HEADER: usize = 16;
 const MANIFEST_LIMIT: usize = 8188;
+const PIN: (&str, &str) = ("pinned.sav", "pinned.bak");
+const SOURCE: (&str, &str) = ("source.sav", "source.bak");
 const PRIMARY: &str = "meadow.sav";
 const BACKUP: &str = "meadow.bak";
 
@@ -106,7 +108,7 @@ impl City {
         Manifest {
             author: "Local Alder Vale creator".into(),
             permission: "independent local play".into(),
-            required: "terrain.preview.valley@1 / Observer Engine LANDA".into(),
+            required: format!("terrain.preview.valley@1 / Observer Engine {SAVE_FORMAT}"),
             decoration: "bundled meadow kit@1".into(),
             seed: self.world.seed,
             capacity: self.capacity,
@@ -150,7 +152,9 @@ impl City {
             || info.capacity != local.capacity
             || info.civic != local.civic
         {
-            return Err("Requires matching Valley terrain v1 and rules LANDA".into());
+            return Err(format!(
+                "Requires matching Valley terrain v1 and {SAVE_FORMAT}"
+            ));
         }
         let mut branch = self.isolated_city();
         branch.fork(world)?;
@@ -169,16 +173,49 @@ impl City {
         self.save_checkpoint(dir, Fault::None)
     }
     fn save_checkpoint(&self, dir: &Path, fault: Fault) -> Result<(), String> {
+        self.save_pair(dir, (PRIMARY, BACKUP), fault)
+    }
+    pub fn pin_history(&self, dir: &Path) -> Result<(), String> {
+        self.save_pair(dir, PIN, Fault::None)
+    }
+    pub fn restore_history(&mut self, dir: &Path, source: bool) -> Result<bool, String> {
+        let (primary, backup) = if source { SOURCE } else { PIN };
+        for name in [primary, backup] {
+            let Ok(bytes) = read_slot(dir, name) else {
+                continue;
+            };
+            let mut next = self.isolated_city();
+            if source {
+                if next.restore(&bytes).is_err() {
+                    continue;
+                }
+            } else {
+                if next.fork(&bytes).is_err() {
+                    continue;
+                }
+                self.save_pair(dir, SOURCE, Fault::None)?;
+            }
+            *self = next;
+            return Ok(name == backup);
+        }
+        Err(format!("No valid {primary} or backup"))
+    }
+    fn save_pair(
+        &self,
+        dir: &Path,
+        (primary, backup): (&str, &str),
+        fault: Fault,
+    ) -> Result<(), String> {
         fs::create_dir_all(dir).map_err(|e| format!("Save folder: {e}"))?;
         let data = self.encode()?;
         let mut verifier = self.isolated_city();
         verifier.restore(&data)?;
-        if let Ok(previous) = read_slot(dir, PRIMARY) {
+        if let Ok(previous) = read_slot(dir, primary) {
             if verifier.restore(&previous).is_ok() {
-                replace(dir, BACKUP, &previous, Fault::None)?
+                replace(dir, backup, &previous, Fault::None)?
             }
         }
-        replace(dir, PRIMARY, &data, fault)
+        replace(dir, primary, &data, fault)
     }
     pub fn load_verified(&mut self, dir: &Path) -> Result<String, String> {
         for (slot, message) in [
@@ -214,6 +251,9 @@ fn check_slots(dir: &Path) -> Result<(), String> {
     let mut recipient = city.isolated_city();
     let original = recipient.encode()?;
     let mut manifest = city.manifest();
+    if !manifest.required.ends_with(SAVE_FORMAT) || !first.starts_with(SAVE_FORMAT.as_bytes()) {
+        return Err("Mismatched world format".into());
+    }
     manifest.required = "missing".into();
     if recipient
         .import_package(&bundle(&manifest, &first)?)
@@ -257,6 +297,38 @@ pub fn exchange_check() -> Result<serde_json::Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn funded_history_recovery() -> Result<(), String> {
+        let dir = std::env::temp_dir().join(unique());
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        c.edit(100, 104, Road);
+        c.pin_history(&dir)?;
+        let old = c.world.lots.clone();
+        c.edit(110, 115, Stone);
+        let source = c.encode()?;
+        for fault in [Fault::Interrupt, Fault::DiskFull] {
+            assert!(c.save_pair(&dir, PIN, fault).is_err());
+        }
+        c.pin_history(&dir)?;
+        fs::write(dir.join(PIN.0), b"broken").unwrap();
+        assert!(c.restore_history(&dir, false)?);
+        assert_eq!(c.world.lots, old);
+        assert!(!c.restore_history(&dir, true)?);
+        assert_eq!(c.encode()?, source);
+        assert!(c.restore_history(&dir, false)?);
+        fs::write(dir.join(SOURCE.0), b"broken").unwrap();
+        assert!(c.restore_history(&dir, true)?);
+        assert_eq!(c.encode()?, source);
+        fs::write(dir.join(PIN.1), b"broken").unwrap();
+        assert!(c.restore_history(&dir, false).is_err());
+        assert_eq!(c.encode()?, source);
+        assert!(!c.world.finance.unlimited);
+        for name in [PIN.0, PIN.1, SOURCE.0, SOURCE.1] {
+            fs::remove_file(dir.join(name)).unwrap();
+        }
+        fs::remove_dir(dir).unwrap();
+        Ok(())
+    }
     #[test]
     fn checkpoint_recovery() {
         exchange_check().unwrap();

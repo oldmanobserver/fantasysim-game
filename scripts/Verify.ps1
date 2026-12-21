@@ -87,7 +87,10 @@ try {
     $report.diplomacy=Get-Content (Join-Path $out 'diplomacy-check.json') -Raw | ConvertFrom-Json
     if (!($report.diplomacy.replay)) {throw "diplomacy check failed"}
     $report.creator=Get-Content (Join-Path $out 'creator-check.json') -Raw | ConvertFrom-Json
-    if (!$report.creator.exchange.recovery -or !$report.creator.ferry.cycle_isolated) {throw "Creator verification failed"}
+    $exchange=$report.creator.exchange
+    if (!$exchange.recovery -or !$exchange.dependency -or !$exchange.interruption -or !$exchange.disk_full) {throw "Save recovery check failed"}
+    if (!$report.creator.ferry.cycle_isolated -or $report.creator.ferry.checkpoint -ne 89) {throw "Ferry verification failed"}
+    if (!$portable -and !$HeadlessOnly -and !(Select-String -LiteralPath (Join-Path $out 'tests.log') -SimpleMatch 'silent_keyboard_opening ... ok' -Quiet)) {throw "Muted keyboard opening missing"}
     $report.generations=Get-Content (Join-Path $out 'generations-check.json') -Raw | ConvertFrom-Json
     if (!$report.generations.branch -or $report.generations.depth.Count -ne 3) {throw "Archive verification failed"}
     $report.breach=Get-Content (Join-Path $out 'breach-check.json') -Raw | ConvertFrom-Json

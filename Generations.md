@@ -6,7 +6,7 @@ Open H at any time. Before the first tick, use the regional tab to add up to six
 2. Open H and advance one day to register arrivals. Select a home, follow its deed and stop at its founder's wedding. Switch Mode to Ledger and try a century to see inheritance, adoption, advisors and surviving witnesses.
 3. Inspect the regional pact and supplies. Each intervention costs ten mandate. Changing terms affects new sailings. Tor can fail while Haven survives. A successor searches the ruins and reclaims the castle.
 4. In the museum, compare evidence before and after library loss. A missing owner remains unknown. Later testimony can restore knowledge of the lamp. Commemorate a known origin.
-5. Pin today before a consequential decision. Fork pinned opens a copy and records the timeline you left. Return to source replaces current play. Save the fork first with F5. There is one pinned slot, one return slot and one quicksave.
+5. Pin today before a consequential decision. Fork pinned opens a copy and records the timeline you left. Return to source replaces current play. Save the fork first with F5. The pin, return timeline and quicksave each keep a separate backup of their previous verified contents. If a slot is damaged, the game tries its backup. A successful fork or return clears the temporary rewind point.
 
 ## Living and Ledger
 

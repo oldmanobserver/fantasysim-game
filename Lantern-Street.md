@@ -2,7 +2,7 @@
 
 Open Play.cmd. The city starts empty at 08:00, paused. Build roads, homes, farms, shops and industry as usual. Press **L** or click **Lantern Street** beneath the layer controls. Choose Street, Trade or Utilities. Select a tool and click the map to apply it. Successful actions switch back to inspection. Press **L** or **Esc** for normal building.
 
-The same city keeps running across all four levels. Space pauses, T cycles speed and each tick advances two minutes. Undo rewinds the whole city to the edit. F5 and F9 use a fresh Meadow-v10 slot.
+The same city keeps running across all four levels. Space pauses, T cycles speed and each tick advances two minutes. Undo rewinds the whole city to the edit. F5 and F9 use a fresh Meadow-v13 slot.
 
 ## A market you can build
 

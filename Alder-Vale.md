@@ -6,7 +6,7 @@ Choose Keep (9), Refuge (0) or Citadel (K) from Civic on the surface. Click once
 
 ## Culture, magic and neighbors
 
-Use **P > Peoples** after the first live midnight. Select a home to compare local participation with the city totals. All new reports use the shared city and save. These systems update on the live street clock. H still projects history separately.
+Use **P > Peoples** after the first live midnight. Select a home to compare local participation with the city totals. All new reports use the shared city and save. These systems update on the live street clock. H runs these systems in Living mode. Ledger pauses them for faster estimates.
 
 - Open **Civic > More services** to place a guild hall, forge, grove or library. A library gives mixed neighborhoods a common place to exchange stories. Check the attendance numbers again after the next midnight.
 - Connect a hospital, grove or arcane academy and open **Peoples > Magic**. Personal casting works without a mana main. Cycle casting to direct power to one profession. Use L > Utilities to widen a constrained route. Staff still need personal reserves when the main falls short.
@@ -95,7 +95,7 @@ Try a straight road 16 squares long. Paint green homes three squares deep on one
 
 ### Current saves
 
-F1 opens the guide. J opens [Creator](Creator.md) and H opens [Generations](Generations.md). F5 writes FO-LANDC and retains the last valid save as a backup. F9 validates the map, sites, residents and food ledger before replacing the city. Start fresh for this build.
+F1 opens the guide. J opens [Creator](Creator.md) and H opens [Generations](Generations.md). F5 writes FO-LANDD and retains the last valid save as a backup. F9 validates the map, sites, residents and food ledger before replacing the city. Start fresh for this build.
 
 ## Controls
 
@@ -116,7 +116,7 @@ F1 opens the guide. J opens [Creator](Creator.md) and H opens [Generations](Gene
 | F3 | Switch to East Ford or back |
 | F2 | Toggle the scenery preview |
 
-Undo pauses the game and restores the entire map and clock to just before the edit, including intervening construction. Redo restores the later state. Up to 64 edits are retained in memory. A new edit clears redo. Loading clears both histories. F5 replaces the single Alder Vale slot in %LOCALAPPDATA%\FantasyObserver\Meadow-v12. F3 then F9 opens an older East Ford save separately.
+Undo pauses the game and restores the entire map and clock to just before the edit, including intervening construction. Redo restores the later state. Up to 64 edits are retained in memory. A new edit clears redo. Loading clears both histories. F5 replaces the single Alder Vale slot in %LOCALAPPDATA%\FantasyObserver\Meadow-v13. F3 then F9 opens an older East Ford save separately.
 
 ## Trial rules
 
@@ -291,3 +291,7 @@ L > Food > Last shortage cycles through affected addresses from the most recent 
 ## R2 Extended seasonal balance
 
 Seasons now charges three crowns per outdoor field on adverse days. Underground farms already produce at full rate and are exempt. Four matched five-year live runs on seeds 46 and 91 compared autonomous villages with farm aid and automatic crews. No meals were missed, cash stayed at or above 19,946 and all 80 quarterly reload checks matched the following day. In the severe, frequent trial, 42 crew dispatches cost 2,520 crowns and prevented 5,304 crowns of household losses. Farm aid cost another 2,520 without changing missed meals in this well-supplied village. The previous large-city opening risk remains.
+
+## R3 Windows playtest readiness
+
+Unzip the entire Windows playtest and run Play.cmd. Saves and world packages use FO-LANDD, with fresh local storage in Meadow-v13. Pinned history and the source timeline now use verified staged writes and separate previous-good backups. Recovery reports when a backup was used. Forking and returning clear the temporary rewind point.
