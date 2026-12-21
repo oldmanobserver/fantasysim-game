@@ -3,6 +3,7 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExpeditionAction {
     Survey,
+    Beneficiary,
     Sponsor,
     Study,
     Hold,
@@ -14,6 +15,7 @@ pub enum ExpeditionAction {
 use ExpeditionAction::*;
 pub const EXPEDITION_ACTIONS: &[(ExpeditionAction, &str)] = &[
     (Survey, "Survey stair"),
+    (Beneficiary, "Name heir home"),
     (Sponsor, "Sponsor party"),
     (Study, "Study healing"),
     (Hold, "Risk policy"),
@@ -33,7 +35,10 @@ enum Journey {
     Healing(u8),
 }
 use Journey::*;
-// Exactly one owner of the purse. The deadline is inclusive and the
+const WINDOW: u64 = 3 * 720;
+const PURSE: i64 = 40;
+const SUPPLIES: i64 = 20;
+// Exactly one owner of the purse. The deadline is exclusive and the
 // probate stage is persisted before transferring the purse to the heir.
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 enum Life {
@@ -70,6 +75,11 @@ pub struct Expedition {
     xp: u32,
     stranded: bool,
     rescued: bool,
+    // Bind to an individual, never a plot that can be sold and rebuilt.
+    heir: Option<u64>,
+    paid_home: Option<Id>,
+    expiry: Option<u64>,
+    published: bool,
 }
 fn seam(origin: Id, dir: (i32, i32)) -> Option<[Id; 7]> {
     if floor(origin) != 1 {
@@ -97,6 +107,9 @@ impl Expedition {
     }
     fn purse(&self) -> (u32, u32, u32) {
         // Balances of scout, frozen estate and named heir respectively.
+        if self.contracts == 0 {
+            return (0, 0, 0);
+        }
         match self.life {
             Alive => (40, 0, 0),
             Fallen(_) | Probate => (0, 40, 0),
@@ -128,7 +141,7 @@ impl Expedition {
             self.opened = Some(now);
         }
         self.life = match self.life {
-            Fallen(deadline) if now > deadline => Probate,
+            Fallen(deadline) if now >= deadline => Probate,
             Probate => Inherited,
             l => l,
         };
@@ -158,7 +171,8 @@ impl Expedition {
                         }
                     }
                     if n == 3 {
-                        self.life = Fallen(now + 36);
+                        self.expiry = Some(now + WINDOW);
+                        self.life = Fallen(now + WINDOW);
                         self.deaths += 1;
                         self.injured = false;
                     }
@@ -199,6 +213,14 @@ impl Expedition {
     }
 }
 impl City {
+    pub fn sponsorship_cost(&self) -> i64 {
+        SUPPLIES
+            + if self.world.expedition.contracts == 0 {
+                PURSE
+            } else {
+                0
+            }
+    }
     pub fn party_state(&self) -> &'static str {
         let e = &self.world.expedition;
         if e.stranded {
@@ -274,6 +296,27 @@ impl City {
                         .ok_or("No exposed vein nearby. Try another stair")?,
                 );
             }
+            Beneficiary => {
+                if e.journey != Home || e.life != Alive || e.relic {
+                    return Err("Choose an heir before sponsoring a party".into());
+                }
+                if id >= SIZE {
+                    return Err("Choose an occupied home".into());
+                }
+                let home = self.root(id);
+                let heir = self
+                    .world
+                    .economy
+                    .residents
+                    .iter()
+                    .find(|(_, r)| r.home == home)
+                    .map(|(&id, _)| id)
+                    .ok_or("Select a resident home")?;
+                if !self.world.finance.households.contains_key(&home) {
+                    return Err("Wait until the home joins the tax roll".into());
+                }
+                e.heir = (e.heir != Some(heir)).then_some(heir);
+            }
             Sponsor => {
                 if e.opened.is_none() || !e.connected(self) {
                     return Err("Dig from stairs to the survey mark and run time".into());
@@ -283,6 +326,14 @@ impl City {
                 }
                 if e.relic {
                     return Err("Survey complete. The guild has its relic".into());
+                }
+                if self.world.finance.available() < self.sponsorship_cost()
+                    || self.world.finance.arrears > 0
+                {
+                    return Err(format!(
+                        "Clear late bills and reserve {} crowns",
+                        self.sponsorship_cost()
+                    ));
                 }
                 e.journey = Outbound;
                 e.rations = 20 + e.fieldwork.len() as u8 / 4;
@@ -324,7 +375,7 @@ impl City {
                 e.rations = 20;
             }
             Revive => {
-                if !matches!(e.life,Fallen(deadline) if self.world.ticks<=deadline) {
+                if !matches!(e.life,Fallen(deadline) if self.world.ticks<deadline) {
                     return Err("No open revival window".into());
                 }
                 if e.at != 0 || e.journey != Home {
@@ -339,12 +390,33 @@ impl City {
             }
         }
         self.checkpoint();
+        if a == Sponsor && !self.world.finance.unlimited {
+            // Guild money leaves the municipal books. A local inheritance
+            // later returns exactly the purse as private household income.
+            let charge = self.sponsorship_cost();
+            self.world.finance.cash -= charge;
+            self.world.finance.outside += charge;
+        }
         self.world.expedition = e;
         Ok(())
     }
     pub fn expedition_step(&mut self) {
         let mut e = std::mem::take(&mut self.world.expedition);
+        let settling = e.life == Probate;
         e.advance(self);
+        if settling {
+            if let Some(r) = e.heir.and_then(|id| self.world.economy.residents.get(&id)) {
+                if let Some(account) = self.world.finance.households.get_mut(&r.home) {
+                    account.cash += PURSE;
+                    self.world.finance.outside -= PURSE;
+                    e.paid_home = Some(r.home);
+                }
+            }
+        }
+        if e.relic && !e.published && e.at == 0 && !e.active() {
+            self.world.services.research = self.world.services.research.saturating_add(8);
+            e.published = true;
+        }
         self.world.expedition = e;
     }
     pub fn valid_expedition(&self) -> bool {
@@ -356,11 +428,25 @@ impl City {
         let life = match e.life {
             Alive => e.deaths == e.revivals,
             Fallen(t) => {
-                e.deaths == 1 && e.revivals == 0 && t >= now && t <= now.saturating_add(36)
+                e.deaths == 1
+                    && e.revivals == 0
+                    && t > now
+                    && t <= now.saturating_add(WINDOW)
+                    && e.expiry == Some(t)
             }
-            Probate | Inherited => e.deaths == 1 && e.revivals == 0,
+            Probate => e.deaths == 1 && e.revivals == 0 && e.expiry == Some(now),
+            Inherited => e.deaths == 1 && e.revivals == 0 && e.expiry.is_some_and(|t| t < now),
         };
         site && life
+            && e.heir
+                .is_none_or(|id| id > 0 && id <= self.world.economy.next_id)
+            && e.paid_home
+                .is_none_or(|h| h < SIZE && e.life == Inherited && e.heir.is_some())
+            && e.published == (e.relic && e.at == 0 && !e.active())
+            && e.expiry.is_some() == (e.deaths == 1)
+            && e.expiry
+                .is_none_or(|t| t >= WINDOW && t <= now.saturating_add(WINDOW))
+            && (!e.relic || e.contracts > 0)
             && e.fieldwork.len() <= 12
             && e.fieldwork.iter().all(|&i| floor(i) == 1)
             && e.deaths <= 1
@@ -419,7 +505,18 @@ impl City {
                 e.fieldwork.len() / 4
             ),
             format!("Guild reports {} / {}", e.reports, e.contracts),
-            format!("Linn and Oren   /   {}", self.party_state()),
+            match e.journey {
+                Encounter(n) if !e.stranded => format!(
+                    "{}   Step {} / 4",
+                    if self.threats_enabled() {
+                        "Danger"
+                    } else {
+                        "Peaceful survey"
+                    },
+                    n + 1
+                ),
+                _ => format!("Linn and Oren   /   {}", self.party_state()),
+            },
             format!("Scout XP {}   /   Rations {}", e.xp, e.rations),
             format!(
                 "Morale {}   /   {}",
@@ -438,22 +535,45 @@ impl City {
             ),
         ];
         lines.push(match e.life {
-            Fallen(deadline) => format!(
-                "Revive in {} ticks   /   8 essence",
-                deadline.saturating_sub(self.world.ticks)
-            ),
+            Fallen(deadline) => format!("Revive before tick {deadline}"),
             Probate => "Estate pending   /   revival closed".into(),
-            Inherited => format!("Estate paid to Nia   /   {} crowns", e.purse().2),
+            Inherited => format!(
+                "Paid 40 cr to {}",
+                e.paid_home.map_or("Nia".into(), |h| format!("home {h}"))
+            ),
             Alive if e.revivals > 0 => format!("Linn revived   /   purse {}", e.purse().0),
             Alive if e.rescued => "Relief party supplied the return".into(),
             Alive => match e.journey {
                 Healing(n) => format!("Care at camp   /   {n} ticks"),
-                Home if !e.relic => "Sponsor volunteers after discovery".into(),
+                Home if !e.relic => format!("Sponsor for {} crowns", self.sponsorship_cost()),
                 _ => "Linn holds 40 crowns".into(),
             },
         });
-        if e.stranded {
-            lines.push("Restore stairs and tunnel to rescue".into());
+        lines.push(if e.stranded {
+            "Restore stairs and tunnel".into()
+        } else if matches!(e.life, Fallen(_)) && e.at != 0 {
+            format!("Camp in {} ticks   Need 8 essence", e.at)
+        } else if let Fallen(expiry) = e.life {
+            format!("{} ticks left   Need 8 essence", expiry - self.world.ticks)
+        } else if e.published {
+            "Report filed   Research +8".into()
+        } else if e.relic {
+            "Return for 8 research".into()
+        } else if self.threats_enabled() && e.hold {
+            "Holding risks scout death".into()
+        } else if self.threats_enabled() {
+            "Retreat on injury".into()
+        } else {
+            "Peaceful relic study   +8".into()
+        });
+        if e.life != Inherited {
+            lines.push(
+                e.heir
+                    .and_then(|id| self.world.economy.residents.get(&id))
+                    .map_or("Heir   Nia of the guild".into(), |r| {
+                        format!("Heir   home {}", r.home)
+                    }),
+            );
         }
         if e.deaths > 0 {
             lines.push(format!("Deaths {}   /   Revived {}", e.deaths, e.revivals));
@@ -496,7 +616,11 @@ pub fn expedition_check() -> Result<serde_json::Value, String> {
         c.step();
         loaded.step();
     }
-    if loaded.world != c.world || !c.world.expedition.relic || c.party_state() != "Home" {
+    if loaded.world != c.world
+        || c.world.services.research != 8
+        || !c.world.expedition.relic
+        || c.party_state() != "Home"
+    {
         return Err("Peaceful return failed".into());
     }
     let mut risk = expedition_fixture();
@@ -517,13 +641,16 @@ pub fn expedition_check() -> Result<serde_json::Value, String> {
     let Fallen(deadline) = risk.world.expedition.life else {
         return Err("Expected pending revival".into());
     };
-    while risk.world.ticks < deadline {
+    while risk.world.ticks + 1 < deadline {
         risk.step();
     }
     let mut revived = replay(&risk)?;
     revived.expedition_action(0, Revive)?;
     risk.step();
-    if risk.world.expedition.purse() != (0, 40, 0) {
+    if risk.expedition_action(0, Revive).is_ok()
+        || risk.world.expedition.life != Probate
+        || risk.world.expedition.purse() != (0, 40, 0)
+    {
         return Err("Estate not frozen".into());
     }
     let mut resumed = replay(&risk)?;
@@ -553,6 +680,72 @@ mod tests {
     #[test]
     fn estate_and_encounter() {
         expedition_check().unwrap();
+    }
+    #[test]
+    fn funded_heir_or_revived_scout_across_probate() -> Result<(), String> {
+        let mut c = City::new(73, [36, 12, 16, 30, 24]);
+        let start = tile(14, 16).unwrap();
+        c.author(creator::Action::Village, start, start)?;
+        for _ in 0..720 {
+            c.step();
+        }
+        let home = *c.world.finance.households.keys().next().unwrap();
+        c.expedition_action(home, Beneficiary)?;
+        c.expedition_action(0, Study)?;
+        c.expedition_action(0, Hold)?;
+        c.defense_action(0, DefenseAction::Threats)?;
+        let stair = PLANE + tile(48, 48).unwrap();
+        c.build_layer(stair, stair, Build::Stairs)?;
+        c.expedition_action(stair, Survey)?;
+        c.build_layer(stair, c.world.expedition.seam.unwrap()[3], Build::Dig)?;
+        c.step();
+        let before = c.world.finance.cash;
+        c.expedition_action(stair, Sponsor)?;
+        assert_eq!(c.world.finance.cash, before - 60);
+        for _ in 0..7 {
+            c.step();
+        }
+        assert_eq!(c.party_state(), "Encounter");
+        let mut away = replay(&c)?;
+        for _ in 0..3 {
+            assert!(c.expedition_info(0).iter().any(|s| s.contains("Danger")));
+            c.step();
+            away.step();
+        }
+        assert_eq!(away.world, c.world);
+        let expiry = c.world.ticks + 2160;
+        assert_eq!(c.world.expedition.life, Fallen(expiry));
+        assert!(c.expedition_action(home, Beneficiary).is_err());
+        for _ in 0..2159 {
+            c.step();
+        }
+        let mut saved = replay(&c)?;
+        saved.expedition_action(0, Revive)?;
+        c.step();
+        assert_eq!(c.world.expedition.life, Probate);
+        let mut copy = replay(&c)?;
+        let funds = c.world.finance.households[&home].cash;
+        for town in [&mut c, &mut copy] {
+            let snapshot = town.encode()?;
+            assert!(town.expedition_action(0, Revive).is_err());
+            assert_eq!(town.encode()?, snapshot);
+            for _ in 0..20 {
+                town.step();
+            }
+            assert_eq!(town.world.finance.households[&home].cash, funds + 40);
+            assert_eq!(town.world.expedition.paid_home, Some(home));
+            assert!(town.valid_finance() && !town.world.finance.unlimited);
+        }
+        assert_eq!(c.world, copy.world);
+        for _ in 0..21 {
+            saved.step();
+        }
+        assert_eq!(saved.world.finance.households[&home].cash, funds);
+        assert_eq!(saved.world.expedition.life, Alive);
+        assert_eq!(saved.world.economy.residents, c.world.economy.residents);
+        assert!(saved.valid_finance());
+        assert_eq!(replay(&c)?.world, c.world);
+        Ok(())
     }
     #[test]
     fn discovery_requires_excavation() {

@@ -68,7 +68,7 @@ impl Meadow {
             }
             Party(k) => {
                 m.party = k;
-                if k != ExpeditionAction::Survey {
+                if !matches!(k, ExpeditionAction::Survey | ExpeditionAction::Beneficiary) {
                     m.look = true;
                     if let Err(e) = self.city.expedition_action(self.selected.unwrap_or(0), k) {
                         self.message = e;
@@ -227,6 +227,13 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
     let (title, lines, tips) = match tab {
         Tab::Expedition => {
             for &(a, label) in EXPEDITION_ACTIONS {
+                let cost;
+                let label = if a == ExpeditionAction::Sponsor {
+                    cost = format!("Sponsor   {} cr", g.city.sponsorship_cost());
+                    &cost
+                } else {
+                    label
+                };
                 tool(label, Party(a), !m.look && a == m.party);
             }
             tool("Follow party", Watch, g.follow == Some(Focus::Party));
@@ -242,12 +249,28 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             (
                 "Expedition log",
                 g.city.expedition_info(id),
-                [
-                    "Build stairs on F7, then survey.",
-                    "Exit with C and dig to the mark.",
-                    "Resume time, then sponsor a party.",
-                    "Study healing to prepare revival.",
-                ],
+                if m.party == ExpeditionAction::Beneficiary && !m.look {
+                    [
+                        "Click an enrolled home to name",
+                        "a resident as heir. Click again",
+                        "to restore Nia. Choose before",
+                        "sending the party.",
+                    ]
+                } else if g.city.breach_at().is_none() {
+                    [
+                        "Build stairs on F7, then survey.",
+                        "Exit with C and dig to the mark.",
+                        "Resume time, then sponsor a party.",
+                        "Study healing to prepare revival.",
+                    ]
+                } else {
+                    [
+                        "20 supplies + 40 first purse.",
+                        "Study healing before danger.",
+                        "Revive at camp before expiry.",
+                        "Purse passes once to the heir.",
+                    ]
+                },
             )
         }
         Tab::Defense => {

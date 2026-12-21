@@ -23,9 +23,9 @@ Use **I** to inspect the site. The panel identifies access, assigned residents a
 3. In Expedition choose **Sponsor party**, then **Follow party**. Linn and Oren choose their own actions. Resume time to travel. Leave the panel, switch levels or keep building while they explore. Click their status beside the Expeditions button and choose Follow party to return.
 4. **Offer recall** asks them to return. If stranded, pause, restore the connection and select **Rescue party**. Four unique mine cells grant one extra ration per contract, up to three.
 
-Threats start **off**. The peaceful expedition can recover the relic. With threats on, the default order is retreat at 50 morale. **Risk policy** changes the standing order before sponsorship. Holding ground can kill the scout. Healing at camp takes 12 ticks or four with a connected, staffed and supplied clinic. **Field care** spends two rations for immediate care.
+Threats start **off**. The peaceful expedition can recover the relic. Returning with it publishes eight points of civic research once. Sponsorship costs 20 crowns for supplies plus a one-time 40-crown purse for Linn. Clear overdue bills before posting a contract. With threats on, the default order is retreat at 50 morale. **Risk policy** changes the standing order before sponsorship. Holding ground can kill the scout. Healing at camp takes 12 ticks or four with a connected, staffed and supplied clinic. **Field care** spends two rations for immediate care.
 
-**Study healing** trains a cleric and builds essence over 15 ticks. Revival needs eight essence and the body back at camp within 36 ticks of death, including the final tick. Otherwise the estate passes 40 crowns to Nia. A paid estate closes revival permanently. This build models one guild contract at a time and one surveyed seam per city.
+**Study healing** trains a cleric and builds essence over 15 ticks. Revival needs eight essence and the body back at camp before the displayed expiry tick, three live days (2,160 ticks) after death. The expiry tick itself opens probate. On the next tick the estate transfers 40 crowns once. Before sponsorship, choose **Name heir home** and click a home on the tax roll. This identifies a resident. Their current household receives the money. Select the same home again to restore the default guild heir, Nia. Nia also takes over if the named resident no longer has an enrolled home. A paid estate closes revival permanently. This build models one guild contract at a time and one surveyed seam per city.
 
 ## Run an evacuation
 
@@ -37,6 +37,6 @@ The refuge road provides eight basic places. Each staffed Refuge on its network 
 
 ## Review evidence
 
-Run scripts/Verify.ps1. In the latest target/reviews folder, inspect breach-check.json, report.json and the five breach_*.png images. The automated town is assembled through city edits. The game has no alternate castle start. The tests compare peaceful play and threats at the same site, reload during the encounter, keep building off camera, check the gate queue and exercise both outcomes at the revival deadline.
+Run scripts/Verify.ps1. In the latest target/reviews folder, inspect breach-check.json, report.json and the five breach_*.png images. The automated town is assembled through city edits. The game has no alternate castle start. The tests compare peaceful play and threats at the same site, reload during the encounter, keep building off camera, check the gate queue and exercise revival immediately before expiry and probate at the deadline.
 
 This milestone models a local response, a single cave habitat and a small guild. Defense uses an abstract pressure score and dedicated supplies. The castle types, staffing levels and control labels remain open for playtesting.

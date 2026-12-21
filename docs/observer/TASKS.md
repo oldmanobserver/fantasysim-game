@@ -4,8 +4,14 @@
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
 - **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v14 with FO-LANDE. Read Production.md for P6 through P66. Open P > Peoples for culture, magic, festivals, neighbors, seasons, crises and politics. O > Living goals tracks achievements. H defaults to Living for all systems. Ledger keeps the street clock held. P > Diplomacy includes Alliances and Frontier. War starts off. Open P > Households for Population, Families, Housing, Careers, Wealth and Justice. Try P > Journals and Hearings, then F > Economy for Production, Regional trade, Enterprises, Departments, Economic cycles and Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
-- **Evidence** Exercised eight gate fault branches, alternative buyers, both road remedies, empty treasury and loan recovery, single emergency descent and restoration. Freight safety is simulated without passenger animation.
-- **Next** R17 expedition inheritance and revival. Preserve the empty start and normal treasury. Keep human acceptance separate. No pushes.
+- **Evidence** Compared peaceful and risky play. Reloaded immediately before expiry and exercised revival and inheritance. One party and one seam per city remain the scope.
+- **Next** R18 layered property leases. Preserve the empty start and normal treasury. Keep human acceptance separate. No pushes.
+
+## 21 December 2026 | R17 Expedition heir and revival deadline
+
+Started on game 5c09ff0 and items 794e0ad on main. C > Expedition > Name heir home identifies a resident before sponsorship. Pay 60 crowns initially and 20 on repeat. Return the relic for eight research. Revival requires a recovered body and eight essence before the third day expires. Probate transfers the purse once to the chosen household or guild fallback. See The-Breach.md.
+
+Compared peaceful and risky play. Reloaded immediately before expiry and exercised revival and inheritance. One party and one seam per city remain the scope.
 
 ## 21 December 2026 | R16 Gate recovery and emergency lift reserve
 

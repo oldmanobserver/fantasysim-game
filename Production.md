@@ -412,3 +412,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. Checked wr
 Managed freight lifts charge five crowns to start and hold five mana for a safe descent separate from ten drive mana. After an outage check L > Utilities for the landing and rearm status. A closed market can be bypassed or repaired and allowed to pack down.
 
 Verified with normal funds, strict Clippy and locked workspace tests. Exercised eight gate fault branches, alternative buyers, both road remedies, empty treasury and loan recovery, single emergency descent and restoration. Freight safety is simulated without passenger animation.
+
+## R17 Expedition heir and revival deadline
+
+C > Expedition > Name heir home identifies a resident before sponsorship. Pay 60 crowns initially and 20 on repeat. Return the relic for eight research. Revival requires a recovered body and eight essence before the third day expires. Probate transfers the purse once to the chosen household or guild fallback. See The-Breach.md.
+
+Verified with normal funds, strict Clippy and locked workspace tests. Compared peaceful and risky play. Reloaded immediately before expiry and exercised revival and inheritance. One party and one seam per city remain the scope.
