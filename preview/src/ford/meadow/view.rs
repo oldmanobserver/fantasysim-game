@@ -453,7 +453,39 @@ pub fn buildings(g: &Meadow) -> Mesh {
             }
             continue;
         }
-        if matches!(g.layer, 1 | 2) && l.kind == Homes && l.built() {
+        if l.built()
+            && !l.kind.road()
+            && !l.kind.special()
+            && g.detail_center
+                .is_some_and(|center| p.distance_squared(center) > 32. * 32.)
+        {
+            // Preserve parcel scale, access direction and distinct roof palettes
+            // while omitting individual fixtures beyond the detailed streets.
+            let (walls, tiles, height) = match l.kind {
+                Farms => (WOOD, BRICK, 0.64),
+                Industry => (ROCK, SLATE, 1.18),
+                Commerce => (PLASTER, BRICK, 0.92),
+                _ => (
+                    PLASTER,
+                    if id.is_multiple_of(2) { SLATE } else { BRICK },
+                    0.77 + 0.23 * noise(id.into()),
+                ),
+            };
+            rect(
+                &mut m,
+                p + V::Z * (1. - d),
+                1.96 * w,
+                1.96 * d,
+                if l.kind == Farms {
+                    [0.51, 0.50, 0.13]
+                } else {
+                    [0.35, 0.37, 0.19]
+                },
+            );
+            let width = (w * 1.58).min(3.0);
+            block(&mut m, p, width, height, 1.48, walls);
+            roof(&mut m, p + V::Y * height, width + 0.12, 1.62, 0.52, tiles);
+        } else if matches!(g.layer, 1 | 2) && l.kind == Homes && l.built() {
             let start = m.0.len();
             realms::home(&mut m, p, id, w, d, g.layer == 2);
             let lift = 0.90 + 0.34 * noise(id.into());
@@ -908,6 +940,25 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>) -> Mesh {
         lantern::actors(g, &mut m);
     }
     let e = &g.city.world.economy;
+    // Cull only drawing work. Keep visit selection and simulation citywide.
+    let c = g.surface_camera();
+    let (s, r) = c.yaw.sin_cos();
+    let (h, v) = c.pitch.sin_cos();
+    let mut eye = c.target + c.radius * V::new(v * s, h, v * r);
+    eye.y = eye.y.max(c.eye_floor());
+    let forward = (c.target - eye).normalize();
+    let right = V::new(r, 0., -s);
+    let up = right.cross(forward);
+    let aspect = g.size.0 as f32 / g.size.1.max(1) as f32;
+    let large = poses.is_none() && e.residents.len() > 1500;
+    let outside = |p: V| {
+        let delta = p - eye;
+        let depth = forward.dot(delta);
+        let half = depth.max(0.) * 0.39f32.tan();
+        depth < -6.
+            || right.dot(delta).abs() > half * aspect + 6.
+            || up.dot(delta).abs() > half + 6.
+    };
     let mut occupied = std::collections::BTreeSet::new();
     for (&farm, r) in &e.deliveries {
         if poses.is_some() {
@@ -917,6 +968,9 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>) -> Mesh {
             continue;
         }
         let p = point(r.at).lerp(point(r.next), g.clock) + V::Y * 0.018;
+        if large && outside(p) && g.follow != Some(Focus::Freight(farm)) {
+            continue;
+        }
         let dir = point(r.next) - point(r.at);
         figures::cart(
             &mut m,
@@ -953,6 +1007,9 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>) -> Mesh {
         }
         let a = point(r.at);
         let delta = point(r.next) - a;
+        if large && outside(a + delta * g.clock) && g.follow != Some(Focus::Person(id)) {
+            continue;
+        }
         let dwarf = g.city.family(r.home).1 || g.city.mixed(r.home) && id.is_multiple_of(2);
         let mut pos = a + delta * g.clock + V::Y * 0.016;
         let idle = r.target.is_none() && !g.city.evacuating(id);

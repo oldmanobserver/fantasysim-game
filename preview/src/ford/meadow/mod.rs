@@ -119,6 +119,7 @@ pub struct Meadow {
     relief: view::Relief,
     follow: Option<Focus>,
     ride: Option<riding::Ride>,
+    detail_center: Option<V>,
     hidden: Vec<Id>,
     world: bool,
     mark: bool,
@@ -189,6 +190,7 @@ impl Meadow {
             relief: Default::default(),
             follow: None,
             ride: None,
+            detail_center: None,
             hidden: vec![],
             world: true,
             mark: true,
@@ -1133,6 +1135,7 @@ impl Meadow {
     pub fn render(&mut self, g: &mut Gpu, w: u32, h: u32) {
         if self.size != (w, h) {
             self.size = (w, h);
+            self.actors = true;
             self.hud = true
         }
         g.vale = true;
@@ -1160,7 +1163,12 @@ impl Meadow {
             self.vegetation = false;
         }
         let hidden = view::occluders(self);
-        if self.world || self.hidden != hidden {
+        let center = (self.city.world.plots.len() > 600).then(|| {
+            let v = self.camera.target;
+            V::new((v.x / 8.).round() * 8., 0., (v.z / 8.).round() * 8.)
+        });
+        if self.world || self.hidden != hidden || self.detail_center != center {
+            self.detail_center = center;
             self.hidden = hidden;
             g.layer(0, &view::buildings(self));
             self.world = false;

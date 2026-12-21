@@ -382,3 +382,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. 255 tests 
 F1 > Bell cues cycles off, soft and clear on Windows. Captions announce arrivals, market delivery, missed meals, recovery and achievements even when silent. Static captions removes the animated timer. The optional playback thread uses generated sounds and a bounded queue. Device trouble leaves visual cues available.
 
 Verified with normal funds, strict Clippy and locked workspace tests. 257 tests passed including funded silent play and waveform checks. A muted Windows media probe loaded the sound. Listening and device variation need human review. See target/pr11-test.log.
+
+## R12 Extended beta and large city rendering
+
+Four ten-year villages completed 160 quarterly replay checks. Both rapid cities had no missed portions across 30 live days. The 11,699-resident rendering trial caught a 512 MiB allocation exceeding the 256 MiB device limit. Dynamic meshes now split at triangle boundaries. Large cities simplify distant buildings and skip offscreen figures while keeping all residents active. The 1080p offscreen benchmark matched headless state at pause, 1x and 12x. At 12x the 95th percentile update plus frame took 50.7 ms on this PC. This excludes display latency.
+
+Verified with normal funds, strict Clippy and locked workspace tests. 257 tests passed. Run scripts/Beta.ps1 -Years 10 and observer-preview with terrain.json followed by --metro-check. See target/beta/20261220-213322-086 and target/metro-final.json. These are automated trials.

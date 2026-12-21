@@ -35,7 +35,7 @@ fn stream_vertices(
         *slot = Some((
             device.create_buffer(&BufferDescriptor {
                 label: Some("East Ford dynamic"),
-                size: bytes.len().next_power_of_two() as u64,
+                size: (bytes.len().next_power_of_two() as u64).min(device.limits().max_buffer_size),
                 usage: BufferUsages::VERTEX | BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             }),
@@ -136,7 +136,7 @@ pub struct Gpu {
     native_scene: bool,
     lamplight: Texture,
     pub grayscale: bool,
-    layers: [Option<Batch>; 5],
+    layers: [Vec<Batch>; 5],
     pub plants: crate::foliage::Foliage,
     pub plan: bool,
     pub prepare_ms: f64,
@@ -469,7 +469,17 @@ impl Gpu {
         if index <= 1 {
             self.lighting = None;
         }
-        stream_vertices(&self.device, &self.queue, &mut self.layers[index], &m.0)
+        // Keep complete triangles together. Split large neighborhoods before
+        // rounding allocation sizes, including on adapters with a 256 MiB cap.
+        let limit = self.device.limits().max_buffer_size.min(64 * 1024 * 1024) as usize;
+        let chunk = limit / (3 * std::mem::size_of::<[f32; 6]>()) * 3;
+        let layer = &mut self.layers[index];
+        let mut old = std::mem::take(layer).into_iter();
+        for vertices in m.0.chunks(chunk) {
+            let mut slot = old.next();
+            stream_vertices(&self.device, &self.queue, &mut slot, vertices);
+            layer.push(slot.expect("nonempty triangle batch"));
+        }
     }
     pub fn overlay(&mut self, vertices: &[[f32; 6]]) {
         stream_vertices(&self.device, &self.queue, &mut self.hud, vertices);

@@ -29,6 +29,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let seed = terrain.seed;
     let instance = wgpu::Instance::default();
     if let Some(flag) = args.next() {
+        if flag == "--metro-check" {
+            let mut meadow = ford::meadow::Meadow::new(&terrain);
+            let mut gpu = pollster::block_on(gpu::Gpu::new(&instance, None, terrain))?;
+            println!("{}", meadow.metro_check(&mut gpu)?);
+            return Ok(());
+        }
         if flag != "--capture" {
             return Err("expected --capture DIRECTORY".into());
         }

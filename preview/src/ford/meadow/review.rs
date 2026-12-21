@@ -105,6 +105,65 @@ impl Meadow {
         self.refresh();
     }
 
+    /// Repeatable 1080p input-to-GPU completion, excluding OS presentation.
+    pub fn metro_check(&mut self, g: &mut Gpu) -> Result<Value, String> {
+        self.city = observer_sim::meadow::metro(19)?;
+        for _ in 0..1440 {
+            self.city.step();
+        }
+        if self.city.total.people < 10000 || self.city.world.finance.unlimited {
+            return Err("Expected a funded metropolis".into());
+        }
+        let initial = self.city.clone();
+        let color = g.texture(1920, 1080, false);
+        let depth = g.texture(1920, 1080, true);
+        let mut runs = vec![];
+        for speed in [0, 1, 12] {
+            self.city = initial.clone();
+            self.paused = speed == 0;
+            self.speed = speed.max(1);
+            self.clock = 0.;
+            self.camera = home();
+            self.camera.target = point(tile(44, 42).unwrap());
+            self.camera.radius = 21.;
+            self.zoom = self.camera.radius;
+            self.refresh();
+            self.act(Button::Tool(Inspect));
+            let mut present = |m: &mut Self| {
+                m.render(g, color.width(), color.height());
+                g.draw(&color, &depth, &m.surface_camera(), 8., m.time());
+                g.device.poll(wgpu::Maintain::Wait);
+            };
+            present(self);
+            let mut input = vec![];
+            let mut frames = vec![];
+            let mut simulation = vec![];
+            for i in 0..24 {
+                let start = Instant::now();
+                self.tick(0.25);
+                simulation.push(start.elapsed().as_micros() as u64);
+                present(self);
+                frames.push(start.elapsed().as_micros() as u64);
+                let start = Instant::now();
+                self.cursor = (620. + 10. * (i % 5) as f32, 360.);
+                let h = self.hit().ok_or("Metro pick failed")?;
+                self.commit(h, h);
+                present(self);
+                input.push(start.elapsed().as_micros() as u64);
+            }
+            let mut reference = initial.clone();
+            for _ in 0..6 * speed {
+                reference.step();
+            }
+            if self.city.world != reference.world {
+                return Err(format!("Inspect changed simulation at speed {speed}"));
+            }
+            runs.push(json!({"speed":speed,"inspect_us":distribution(input),"update_us":distribution(simulation),"frame_us":distribution(frames)}));
+        }
+        Ok(
+            json!({"people":initial.total.people,"cash":initial.world.finance.cash,"unlimited":false,"runs":runs,"matched":true}),
+        )
+    }
     // Measure offscreen input through synchronized GPU completion, excluding OS presentation.
     pub fn benchmark(
         &mut self,
