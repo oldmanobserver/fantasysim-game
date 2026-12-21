@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([ValidatePattern('^[0-9]{8}-[0-9]{6}-[0-9]{3}$')][string]$Review)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 $items=Join-Path (Split-Path -Parent $root) 'fantasysim-items'
@@ -10,11 +10,11 @@ try {
     $run=Join-Path $root ('target/packages/'+(Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
     $stage=Join-Path $run 'Alder Vale'
     $check=Join-Path $run 'Extracted copy'
-    $zip="$stage.zip"
+    $zip=Join-Path $run "Alder-Vale-0.2.0-rc.1.zip"
     New-Item -ItemType Directory -Path $stage | Out-Null
     Copy-Item -LiteralPath 'target/release/observer-preview.exe' -Destination $stage
     Copy-Item -LiteralPath (Join-Path $items 'fixtures/observer/v1/terrain.json') -Destination $stage
-    foreach ($doc in 'Alder-Vale.md','Generations.md','Creator.md','Three-Neighborhoods.md','Lantern-Street.md','The-Breach.md') {
+    foreach ($doc in 'Playtest.md','Alder-Vale.md','Generations.md','Creator.md','Three-Neighborhoods.md','Lantern-Street.md','The-Breach.md') {
         Copy-Item -LiteralPath $doc -Destination $stage
     }
     @'
@@ -28,14 +28,16 @@ if errorlevel 1 (
 )
 '@ | Set-Content -LiteralPath (Join-Path $stage 'Play.cmd') -Encoding ASCII
     @'
-Fantasy Observer   /   Alder Vale   /   Windows playtest
+Fantasy Observer   /   Alder Vale   /   Windows playtest 0.2.0-rc.1
 
 Extract the whole ZIP and run Play.cmd. The game starts empty and paused.
 Press F1 for the guide, accessibility and a village start. Space runs time.
 Your treasury starts with 20,000 crowns. L opens supply and O opens goals.
 F5 saves and F9 reloads. H opens Generations. Pin before a large jump.
-This build starts fresh in %LOCALAPPDATA%\FantasyObserver\Meadow-v13.
-See Alder-Vale.md for the full guide. Use a graphics adapter supported by wgpu.
+This build starts fresh in %LOCALAPPDATA%\FantasyObserver\Meadow-v14.
+F1 also controls optional bells. Audio starts off. Use captions to play silently.
+This local candidate has not completed human or clean-machine acceptance.
+See Playtest.md for independent evaluation and Alder-Vale.md for the full guide. Use a graphics adapter supported by wgpu.
 '@ | Set-Content -LiteralPath (Join-Path $stage 'Read me.txt') -Encoding ASCII
     Compress-Archive -LiteralPath $stage -DestinationPath $zip
     Expand-Archive -LiteralPath $zip -DestinationPath $check
@@ -54,6 +56,23 @@ See Alder-Vale.md for the full guide. Use a graphics adapter supported by wgpu.
             if (!(Test-Path -LiteralPath (Join-Path $proof "$name.png"))) { throw "Missing $name" }
         }
     } finally { Pop-Location }
+    if ($Review) {
+        $reference=Join-Path $root "target/reviews/$Review"
+        $verified=Get-Content -LiteralPath (Join-Path $reference 'report.json') -Raw | ConvertFrom-Json
+        if ($verified.status -ne 'passed' -or $verified.prebuilt) {throw 'Full source verification required'}
+        $images=@(Get-ChildItem -LiteralPath $reference -Filter '*.png')
+        if ($images.Count -lt 187 -or $images.Count -ne @(Get-ChildItem -LiteralPath $proof -Filter '*.png').Count) {throw 'Incomplete image set'}
+        foreach ($image in $images) {
+            if ((Get-FileHash -LiteralPath $image.FullName).Hash -ne (Get-FileHash -LiteralPath (Join-Path $proof $image.Name)).Hash) {throw "Image mismatch $($image.Name)"}
+        }
+        $metro=Join-Path $run 'metro.json'
+        & (Join-Path $copy 'observer-preview.exe') (Join-Path $copy 'terrain.json') --metro-check > $metro
+        if ($LASTEXITCODE) {throw 'Extracted metropolitan check failed'}
+        $m=Get-Content -LiteralPath $metro -Raw | ConvertFrom-Json
+        if (!$m.matched -or $m.people -lt 10000 -or $m.unlimited -ne $false -or $m.runs.Count -ne 3) {throw 'Invalid metropolitan results'}
+        [ordered]@{version='0.2.0-rc.1';review=$Review;matching_images=$images.Count;people=$m.people;replay=$m.matched;public_release='hold';sha256=(Get-FileHash -LiteralPath $zip).Hash} |
+            ConvertTo-Json | Set-Content -LiteralPath (Join-Path $run 'candidate.json') -Encoding UTF8
+    }
     (Get-FileHash -LiteralPath $zip).Hash | Set-Content -LiteralPath "$zip.sha256" -Encoding ASCII
     Write-Host "Verified $zip"
 } finally { Pop-Location }

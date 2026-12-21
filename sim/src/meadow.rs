@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
 mod metro;
 pub use metro::metro;
-pub const SAVE_FORMAT: &str = "FO-LANDD";
+pub const SAVE_FORMAT: &str = "FO-LANDE";
 pub const SIDE: u16 = 96;
 pub const PLANE: Id = SIDE * SIDE;
 pub const SIZE: Id = 4 * PLANE;

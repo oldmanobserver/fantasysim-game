@@ -1,0 +1,18 @@
+# Alder Vale · Windows candidate 0.2.0-rc.1
+
+## First session
+
+Extract the whole folder on a Windows machine without a development checkout. Open Play.cmd. Keep the starting budget and avoid the unlimited option. Before opening the other documents, try to house a family and feed it from local supplies. Allow ten minutes of active play. The in-game help is available. An observer should record pauses, unclear terms, wrong turns and requests for help without coaching.
+
+Record the build, Windows version, graphics device, display scale, elapsed time and first point of confusion. Record whether the game starts, the first meal succeeds and the player can explain where it came from.
+
+## Follow-up sessions
+
+1. Interrupt a supply road and find the last affected address. Check the diagnosis before repairing the link. Reload the interruption and try another remedy.
+2. Give the underground and canopy different access routes. Close a connection and identify which residents and firms lose access. Follow one taxed shipment and explain the recipients.
+3. Compare two responses to protests. Find the budget tradeoff. During a longer session, note the last time a management choice changed the outcome and which routines felt repetitive.
+4. Try a peaceful expedition. Follow one family through a change of ownership. Pin, branch and return. Compare Living with Ledger.
+5. Repeat the opening in grayscale with bells off, using keyboard navigation. Check that shortage and recovery are understandable. If desired, compare the two bell settings and static captions.
+6. Have a second player import a permitted local world, start an independent copy, finish the ferry scenario and export a chronicle. Keep personal data out of the record.
+
+For a defect, record the nearest day, level, action, observed and expected outcomes, and whether it repeats after loading. Keep reports and saves local unless sharing is explicitly authorized.

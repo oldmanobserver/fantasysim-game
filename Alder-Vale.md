@@ -95,7 +95,7 @@ Try a straight road 16 squares long. Paint green homes three squares deep on one
 
 ### Current saves
 
-F1 opens the guide. J opens [Creator](Creator.md) and H opens [Generations](Generations.md). F5 writes FO-LANDD and retains the last valid save as a backup. F9 validates the map, sites, residents and food ledger before replacing the city. Start fresh for this build.
+F1 opens the guide. J opens [Creator](Creator.md) and H opens [Generations](Generations.md). F5 writes FO-LANDE and retains the last valid save as a backup. F9 validates the map, sites, residents and food ledger before replacing the city. Start fresh for this build.
 
 ## Controls
 
@@ -116,7 +116,7 @@ F1 opens the guide. J opens [Creator](Creator.md) and H opens [Generations](Gene
 | F3 | Switch to East Ford or back |
 | F2 | Toggle the scenery preview |
 
-Undo pauses the game and restores the entire map and clock to just before the edit, including intervening construction. Redo restores the later state. Up to 64 edits are retained in memory. A new edit clears redo. Loading clears both histories. F5 replaces the single Alder Vale slot in %LOCALAPPDATA%\FantasyObserver\Meadow-v13. F3 then F9 opens an older East Ford save separately.
+Undo pauses the game and restores the entire map and clock to just before the edit, including intervening construction. Redo restores the later state. Up to 64 edits are retained in memory. A new edit clears redo. Loading clears both histories. F5 replaces the single Alder Vale slot in %LOCALAPPDATA%\FantasyObserver\Meadow-v14. F3 then F9 opens an older East Ford save separately.
 
 ## Trial rules
 
@@ -294,7 +294,7 @@ Seasons now charges three crowns per outdoor field on adverse days. Underground 
 
 ## R3 Windows playtest readiness
 
-Unzip the entire Windows playtest and run Play.cmd. Saves and world packages use FO-LANDD, with fresh local storage in Meadow-v13. Pinned history and the source timeline now use verified staged writes and separate previous-good backups. Recovery reports when a backup was used. Forking and returning clear the temporary rewind point.
+Unzip the entire Windows playtest and run Play.cmd. Saves and world packages use FO-LANDE, with fresh local storage in Meadow-v14. Pinned history and the source timeline now use verified staged writes and separate previous-good backups. Recovery reports when a backup was used. Forking and returning clear the temporary rewind point.
 
 ## R4 Design and release audit
 
@@ -331,3 +331,7 @@ F1 > Bell cues cycles off, soft and clear on Windows. Captions announce arrivals
 ## R12 Extended beta and large city rendering
 
 Four ten-year villages completed 160 quarterly replay checks. Both rapid cities had no missed portions across 30 live days. The 11,699-resident rendering trial caught a 512 MiB allocation exceeding the 256 MiB device limit. Dynamic meshes now split at triangle boundaries. Large cities simplify distant buildings and skip offscreen figures while keeping all residents active. The 1080p offscreen benchmark matched headless state at pause, 1x and 12x. At 12x the 95th percentile update plus frame took 50.7 ms on this PC. This excludes display latency.
+
+## R13 Windows candidate 0.2.0-rc.1 and release hold
+
+Extract the complete Alder-Vale-0.2.0-rc.1.zip and launch Play.cmd. This candidate uses FO-LANDE and Meadow-v14 to isolate the new controls and saved state. Public 1.0 remains on hold. See Playtest.md for independent evaluation. Certification needs human onboarding, extended play, accessibility and audio feedback, a second recipient, clean installation and representative hardware. Review remaining design commitments in docs/observer/Road-to-1.md before a final release decision.

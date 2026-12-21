@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P66 extend the original five builds. Start fresh with FO-LANDD in Meadow-v13. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P66 extend the original five builds. Start fresh with FO-LANDE in Meadow-v14. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Gameplay priority
 
@@ -388,3 +388,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. 257 tests 
 Four ten-year villages completed 160 quarterly replay checks. Both rapid cities had no missed portions across 30 live days. The 11,699-resident rendering trial caught a 512 MiB allocation exceeding the 256 MiB device limit. Dynamic meshes now split at triangle boundaries. Large cities simplify distant buildings and skip offscreen figures while keeping all residents active. The 1080p offscreen benchmark matched headless state at pause, 1x and 12x. At 12x the 95th percentile update plus frame took 50.7 ms on this PC. This excludes display latency.
 
 Verified with normal funds, strict Clippy and locked workspace tests. 257 tests passed. Run scripts/Beta.ps1 -Years 10 and observer-preview with terrain.json followed by --metro-check. See target/beta/20261220-213322-086 and target/metro-final.json. These are automated trials.
+
+## R13 Windows candidate 0.2.0-rc.1 and release hold
+
+Extract the complete Alder-Vale-0.2.0-rc.1.zip and launch Play.cmd. This candidate uses FO-LANDE and Meadow-v14 to isolate the new controls and saved state. Public 1.0 remains on hold. See Playtest.md for independent evaluation. Certification needs human onboarding, extended play, accessibility and audio feedback, a second recipient, clean installation and representative hardware. Review remaining design commitments in docs/observer/Road-to-1.md before a final release decision.
+
+Verified with normal funds, strict Clippy and locked workspace tests. 257 tests, strict Clippy, replay, route targets, four funded growth runs and a live village year passed. See target/reviews/20261220-214027-312.zip and target/packages/20261220-214212-493/candidate.json. The extracted executable reproduced 187 PNGs byte for byte and matched headless play with 11,699 residents in the offscreen 1080p trial. Frame p95 including updates was 28.8 ms at 1x and 39.5 ms at 12x. SHA256 verified. The ten-year beta evidence is in target/beta/20261220-213322-086.

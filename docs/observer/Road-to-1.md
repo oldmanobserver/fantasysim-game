@@ -14,3 +14,9 @@ Compared GDD v0.2 sections 1–14, current Requirements section 2, the simulatio
 ## Decision rule
 
 A candidate may be exercised locally. Require independent evidence for human comprehension, extended enjoyment, clean installation and representative hardware before sign-off. Reconcile open design items with the owner before shrinking scope. Record fixes and residual risks in Production.md and the current TASKS handoff.
+
+## R13 decision · 0.2.0-rc.1
+
+Hold public 1.0. The local candidate is for evaluation. R5–R11 add autonomous responses, graduated costs, market rerouting, the 10k workload, patronage, contextual guidance and optional bells. R12 caught and repaired a large-city graphics allocation crash. See the current TASKS entry for exact build and package evidence.
+
+Run Playtest.md with an unaided newcomer and a second recipient. Retain the observations against the rows above. Repeat the extracted launch and metropolitan check on independent slower hardware. Compare input and simulation stalls, then set supported limits. Review the remaining original design commitments with the owner, including world continuity and long-term challenge. Keep fresh saves under AV11. A local pass does not constitute certification.

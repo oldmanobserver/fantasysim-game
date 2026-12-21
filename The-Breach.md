@@ -1,6 +1,6 @@
 # The Breach in Alder Vale
 
-Start Play.cmd. The map opens empty and paused. Place a complete castle from Civic on the surface. Press **C** for Expedition and Defense or **L** for Lantern Street. F5 and F9 share a fresh Meadow-v13 slot.
+Start Play.cmd. The map opens empty and paused. Place a complete castle from Civic on the surface. Press **C** for Expedition and Defense or **L** for Lantern Street. F5 and F9 share a fresh Meadow-v14 slot.
 
 ## Choose a castle
 

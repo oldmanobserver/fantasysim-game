@@ -6,9 +6,13 @@ Read [Production](Production.md) and the current tracker first. P1 through P66 h
 
 For the art review run Verify.cmd and use the timestamp folder name with scripts/Compare-Art.ps1 -Review <timestamp>. The script reads the original companion archive from the items repository. Open the resulting HTML in target/reviews to see pages 3 through 12 beside live captures. Optional -Baseline <earlier timestamp> adds matching older captures where available. All review output stays local. In Free Build try U by a resident, N on connected roads, M or Y near farms and Z near markets. See Alder-Vale.md for controls.
 
+## Road to 1.0
+
+Read the current TASKS entry, docs/observer/Road-to-1.md and items Roadmap section 15. Run scripts/Beta.ps1 -Years 10 for funded endurance. For the RC comparison run scripts/Package.ps1 -Review followed by the timestamp from a full Verify.cmd run on this machine. It checks the extracted build against every capture and repeats the metropolis benchmark. Use the package only after verification completes.
+
 ## Windows playtest builds
 
-Start fresh in Meadow-v13. Run Verify.cmd for replay, recovery, accessibility and captures. Then run scripts/Package.ps1 from Windows PowerShell with Cargo available. It builds the preview, packages the Valley fixture and guides, extracts the ZIP to a separate directory, compares every file and runs capture from the extracted binary. Only use a package after it prints Verified. The archive and SHA256 file stay in target/packages. No distribution or external sign-off is implied.
+Start fresh in Meadow-v14. Run Verify.cmd for replay, recovery, accessibility and captures. Then run scripts/Package.ps1 from Windows PowerShell with Cargo available. It builds the preview, packages the Valley fixture and guides, extracts the ZIP to a separate directory, compares every file and runs capture from the extracted binary. Only use a package after it prints Verified. The archive and SHA256 file stay in target/packages. No distribution or external sign-off is implied.
 
 ## First desktop session
 

@@ -13,10 +13,10 @@ You can also set banks by dragging between two populated road sites. Copy roads 
 
 ## Share and export
 
-Use **J > Share and export**. Files stay local under `%LOCALAPPDATA%\FantasyObserver\Meadow-v13`. Each output has one slot. Copy it elsewhere to retain another edition.
+Use **J > Share and export**. Files stay local under `%LOCALAPPDATA%\FantasyObserver\Meadow-v14`. Each output has one slot. Copy it elsewhere to retain another edition.
 
 - **Publish locally** writes AlderVale.foworld with the current world, scenario state, bundled content identifiers, a generic creator credit and independent play permission. Share only maps you have permission to share. The file includes player-named trees.
-- Drop a .foworld file on the game and choose **Open copy**. Without a drop, it opens the local published file. Required Valley v1 terrain, seed, capacities and FO-LANDD rules must match. A missing decorative kit uses local art. Choose Before import to return to the previous world. Save your current copy first if you want to keep its changes. The opened copy has its own timeline. Nothing writes back to the package.
+- Drop a .foworld file on the game and choose **Open copy**. Without a drop, it opens the local published file. Required Valley v1 terrain, seed, capacities and FO-LANDE rules must match. A missing decorative kit uses local art. Choose Before import to return to the previous world. Save your current copy first if you want to keep its changes. The opened copy has its own timeline. Nothing writes back to the package.
 - Select one year, ten years or the whole record for **Chronicle.html**. The book samples days and includes key dated events. Cancel before completion to keep the previous edition. Open the finished file in a browser for illustrated reconstructions, playback and printing. WebM recording depends on browser support.
 - F5 stages and verifies the current save before replacement. F9 falls back to meadow.bak if meadow.sav is unreadable. Historical pins and the source checkpoint are separate. Start fresh with this build.
 
