@@ -359,3 +359,7 @@ Inspect a settled home. F > Leases sets an optional municipal rent of one to thr
 ## R19 Inherited ancestry in living families
 
 Look in Population and Families for inherited human, dwarf and elf roots. Children retain both parents’ backgrounds after relocation. Mixed heritage supports story sharing at libraries. Neighborhood headcounts continue to track settlement origins. Projected history remains separate.
+
+## R20 Animated archive scenes
+
+Open the exported history book and choose the miner, departure or return. Pause, scrub and replay scenes. Switch between follow and overview. The book reconstructs dated events schematically. It cannot recover exact movement from an unrecorded past.

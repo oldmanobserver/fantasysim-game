@@ -430,3 +430,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. Compared s
 Look in Population and Families for inherited human, dwarf and elf roots. Children retain both parents’ backgrounds after relocation. Mixed heritage supports story sharing at libraries. Neighborhood headcounts continue to track settlement origins. Projected history remains separate.
 
 Verified with normal funds, strict Clippy and locked workspace tests. A live mixed loft family had a child. After eviction and reload both branches rehoused the child with inherited roots intact and matching finance.
+
+## R20 Animated archive scenes
+
+Open the exported history book and choose the miner, departure or return. Pause, scrub and replay scenes. Switch between follow and overview. The book reconstructs dated events schematically. It cannot recover exact movement from an unrecorded past.
+
+Verified with normal funds, strict Clippy and locked workspace tests. Funded 3,650-day archive and chronology tests passed. Headless Chrome exercised the three scenes and controls. Real-time WebM export of 111 pages produced 211 distinct decoded frames.
