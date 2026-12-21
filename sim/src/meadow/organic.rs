@@ -26,6 +26,16 @@ impl City {
         }
     }
 
+    // Permits are permanent. Keep a damaged site discoverable for repair
+    // while homes or a connection remain, but retire cleared sites from the UI.
+    fn family_site_present(&self, id: Id) -> bool {
+        let s = &self.world.strata;
+        s.terrain.contains(&id)
+            && (s.stairs.contains(&id)
+                || s.lifts.contains(&id)
+                || adjacent(id).any(|h| self.world.lots.get(&h).is_some_and(|l| l.kind == Homes)))
+    }
+
     pub fn organic_focus(&self, level: Id) -> Option<Id> {
         let sites = self
             .world
@@ -36,19 +46,44 @@ impl City {
             .iter()
             .rev()
             .copied()
-            .find(|i| self.world.strata.terrain.contains(i))
+            .find(|&i| self.family_site_present(i))
     }
 
     pub fn organic_status(&self, level: Id) -> String {
         let g = &self.world.organic;
+        if let Some(id) = self.organic_focus(level) {
+            let s = &self.world.strata;
+            let repair = if !s.stairs.contains(&id) {
+                "Rebuild stairs"
+            } else if s.closed_stairs.contains(&id) {
+                "Stairs closed"
+            } else if self.links(id, false).is_empty() {
+                "Restore roads"
+            } else if !s.lifts.contains(&id) {
+                "Rebuild lift"
+            } else if self.links(id, true).is_empty() {
+                "Lift offline"
+            } else {
+                ""
+            };
+            if !repair.is_empty() {
+                return format!("{} {},{}", repair, id % SIDE, id % PLANE / SIDE);
+            }
+        }
         if !g.enabled {
             return "Family growth paused".into();
         }
         if !matches!(level, 1 | 2) {
+            let count = |sites: &[Id]| {
+                sites
+                    .iter()
+                    .filter(|&&id| self.family_site_present(id))
+                    .count()
+            };
             return format!(
                 "Dwarf digs {} / Elf groves {}",
-                g.landings[0].len(),
-                g.landings[1].len()
+                count(&g.landings[0]),
+                count(&g.landings[1])
             );
         }
         let i = usize::from(level - 1);
@@ -66,6 +101,13 @@ impl City {
         }
         if let Some(id) = self.organic_focus(level) {
             return format!("Latest {} stairs {},{}", name, id % SIDE, id % PLANE / SIDE);
+        }
+        if !g.landings[i].is_empty() {
+            return if g.landings[i].len() == LIMIT {
+                "Family permits spent".into()
+            } else {
+                format!("Need {} {} homes", g.landings[i].len() * 8 + 1, name)
+            };
         }
         format!("Awaiting {} families", name)
     }
@@ -119,6 +161,7 @@ impl City {
                 && !self.world.lots.contains_key(&id)
                 && self.service_at(id).is_none()
                 && !self.castle_reserved(id)
+                && !self.street_reserved(id)
                 && (layer != 1 || !s.protected.contains(&(id % PLANE)))
         };
         if !free(base)
@@ -132,9 +175,10 @@ impl City {
         let a = cells().find(|&id| {
             layer == 1
                 || (!river_tile(id % PLANE)
-                    && self
-                        .layer_preview(id % PLANE, id % PLANE, Build::Tree)
-                        .is_ok())
+                    && (s.trees.contains(&(id % PLANE))
+                        || self
+                            .layer_preview(id % PLANE, id % PLANE, Build::Tree)
+                            .is_ok()))
         })?;
         let b = cells().find(|&id| id != a)?;
         Some([base, a, b])
@@ -282,6 +326,56 @@ mod tests {
             c.step();
         }
         assert!(c.world.organic == permits && c.links(landing, false).is_empty());
+        Ok(())
+    }
+    #[test]
+    fn manual_outages_and_removal_survive_reload() -> Result<(), String> {
+        let mut c = town();
+        for _ in 0..150 {
+            c.step();
+        }
+        let landing = c.organic_focus(2).unwrap();
+        for (tool, issue) in [
+            (Build::Lift, "Lift offline"),
+            (Build::Stairs, "Stairs closed"),
+        ] {
+            c.build_layer(landing, landing, tool)?;
+            c.restore(&c.encode()?)?;
+            assert_eq!(c.organic_focus(2), Some(landing));
+            assert!(c.organic_status(2).contains(issue));
+            c.build_layer(landing, landing, tool)?;
+        }
+        c.build_layer(landing, landing, Build::Remove)?;
+        c.restore(&c.encode()?)?;
+        assert!(c.organic_status(2).contains("Rebuild stairs"));
+        for id in adjacent(landing).chain([landing]) {
+            c.edit(id, id, Erase);
+        }
+        c.restore(&c.encode()?)?;
+        assert_eq!(c.organic_focus(2), None);
+        assert!(c.valid_finance() && !c.world.finance.unlimited);
+        Ok(())
+    }
+    #[test]
+    fn protected_roadside_trees_can_host_elves_without_excavation() -> Result<(), String> {
+        let mut c = town();
+        let p = tile(44, 46).unwrap();
+        for id in [p - 1, p + 22] {
+            c.build_layer(id, id, Build::Tree)?;
+            c.build_layer(id, id, Build::Protect)?;
+        }
+        for _ in 0..150 {
+            c.step();
+        }
+        let landing = c.organic_focus(2).expect("Roadside trees available");
+        assert!(
+            adjacent(landing).any(|i| c.world.strata.supports.contains(&i)
+                && c.world.strata.protected.contains(&(i % PLANE)))
+        );
+        assert_eq!(c.world.strata.trees.len(), 2);
+        assert_eq!(c.world.strata.protected.len(), 2);
+        assert!(c.valid_finance() && !c.world.finance.unlimited);
+        c.restore(&c.encode()?)?;
         Ok(())
     }
     #[test]

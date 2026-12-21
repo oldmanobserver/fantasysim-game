@@ -13,11 +13,13 @@ Start fresh with the normal 20,000 crowns. The current slot is Meadow-v16 and th
 
 Follow the gold button or click a highlighted plot. Enter performs the current action. Esc skips the lesson and leaves the same town paused. During the lesson a single click fills the indicated footprint. Once the lesson ends, drag to paint your own roads and zones. Check Treasury for the cost of growth and Goals for research and living objectives.
 
+After Resume, the clock runs at 12x for about twelve seconds. The game pauses for a home inspection, then highlights Mine, Canopy and Surface in turn. If switching windows paused the clock early, select Resume to finish the run. After Keep playing, press Space to continue at normal speed.
+
 The map spans 124 by 124 tiles on each of four levels. Roads bridge the river. Zoning stops at the water and resumes on the opposite bank. Place civic sites fully on dry land. Some homes and shops with clear river frontage gain a pier and a moored boat. These are scenic details. Freight still uses the existing transport simulation.
 
 Hills remain after building. Roads and pedestrians follow their grade. Neighboring lots can sit at different elevations on stone foundations with steps on the downhill side.
 
-Surface families can develop underground and canopy homes on their own. Open Land to pause or resume family projects. Choose Mine or Canopy to visit the latest landing. Your own construction tools remain available.
+Surface families can develop underground and canopy homes on their own. Open Land to pause or resume family projects. Choose Mine or Canopy to visit the latest landing. A star marks a family site, including one that needs repairs. Check Land on that level for missing stairs, roads or lifts. Elves can use a planted tree, including a protected one. Your own construction tools remain available.
 
 ## Opening
 

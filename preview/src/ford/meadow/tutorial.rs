@@ -21,7 +21,7 @@ const STEPS: &[(Task, &str, &str)] = &[
         "Dirt roads cost two crowns per tile. Water crossings form bridges.",
     ),
     (
-        Paint(44, 46, 58, 46),
+        Paint(43, 46, 58, 46),
         "Click the gold strip to lay a road",
         "This lesson fills each outline. In free play, drag from end to end.",
     ),
@@ -36,7 +36,7 @@ const STEPS: &[(Task, &str, &str)] = &[
         "Private homes need a road. Leave space nearby for jobs and food.",
     ),
     (
-        Paint(44, 47, 50, 48),
+        Paint(43, 47, 50, 48),
         "Click the outlined housing plots",
         "Every household needs food. Grow it close to your first homes.",
     ),
@@ -93,7 +93,7 @@ const STEPS: &[(Task, &str, &str)] = &[
     (
         Wait,
         "Watch your village take shape",
-        "Watch for market deliveries. Time pauses after this short run.",
+        "Watch families build. The clock pauses when both sites are ready.",
     ),
     (
         Choose(Tool(Inspect)),
@@ -104,6 +104,21 @@ const STEPS: &[(Task, &str, &str)] = &[
         Paint(44, 47, 44, 47),
         "Click the marked home",
         "Check its local services. Need shows how many more sites to plan.",
+    ),
+    (
+        Choose(Level(1)),
+        "Visit the Mine",
+        "Dwarf families dug below the road. A star marks a family site.",
+    ),
+    (
+        Choose(Level(2)),
+        "Visit the Canopy",
+        "Stairs carry people and lifts carry goods. Elves build in trees.",
+    ),
+    (
+        Choose(Level(0)),
+        "Return to the Surface",
+        "Land lets you pause new projects. Each pair costs two crowns.",
     ),
     (
         Choose(Tray(6)),
@@ -123,7 +138,7 @@ const STEPS: &[(Task, &str, &str)] = &[
     (
         Choose(Graduate),
         "Continue in your own town",
-        "Dwarves dig mines. Elves grow canopy homes. See Land to manage.",
+        "Resume to grow. Watch food and cash as you add more homes.",
     ),
 ];
 impl Meadow {
@@ -140,12 +155,15 @@ impl Meadow {
         self.paused = true;
         self.speed = 1;
         self.clock = 0.;
+        self.lesson_camera();
+        self.refresh();
+    }
+    fn lesson_camera(&mut self) {
         self.camera = home();
-        self.camera.target = point(tile(51, 47).unwrap());
+        self.camera.target = point(tile(50, 47).unwrap());
         self.camera.pitch = 1.03;
         self.camera.radius = 34.;
         self.zoom = self.camera.radius;
-        self.refresh();
     }
     fn lesson_end(&mut self) {
         self.lesson = None;
@@ -180,6 +198,18 @@ impl Meadow {
                     return;
                 }
                 self.act(b);
+                if matches!(b, Level(_)) {
+                    self.selected = None;
+                    if self.layer == 0 {
+                        self.lesson_camera();
+                    } else {
+                        // Show both homes beside each other below the prompt.
+                        self.camera.yaw = 1.25;
+                        self.camera.pitch = 0.86;
+                        self.camera.radius = 14.;
+                        self.zoom = 14.;
+                    }
+                }
                 self.advance();
             }
             Wait if b == Play && self.paused => self.act(Play),
@@ -208,12 +238,18 @@ impl Meadow {
         }
     }
     pub(super) fn lesson_tick(&mut self) {
-        if self.lesson.is_some_and(|i| matches!(STEPS[i].0, Wait))
-            && (self.city.world.economy.received > 0 || self.city.world.ticks >= 180)
+        if self.lesson.is_some_and(|i| matches!(STEPS[i].0, Wait)) && (self.city.world.ticks >= 144)
         {
             self.paused = true;
             self.speed = 1;
             self.advance();
+        }
+    }
+    fn lesson_click(&mut self) {
+        if let Some(b) = self.button() {
+            self.lesson_action(b)
+        } else if let Some(id) = self.hit() {
+            self.lesson_place(id)
         }
     }
     pub(super) fn lesson_event(&mut self, event: &WindowEvent) -> bool {
@@ -238,11 +274,7 @@ impl Meadow {
                 state,
                 ..
             } if state.is_pressed() => {
-                if let Some(b) = self.button() {
-                    self.lesson_action(b)
-                } else if let Some(id) = self.hit() {
-                    self.lesson_place(id)
-                }
+                self.lesson_click();
             }
             WindowEvent::Focused(_) | WindowEvent::CursorMoved { .. } => return false,
             WindowEvent::DroppedFile(_) => {
@@ -253,6 +285,19 @@ impl Meadow {
         }
         true
     }
+}
+fn project(g: &Meadow, mut p: V) -> (f32, f32) {
+    let cam = g.surface_camera();
+    let (h, r) = cam.pitch.sin_cos();
+    let vp = glam::Mat4::perspective_rh(0.78, g.size.0 as f32 / g.size.1 as f32, 0.08, 175.)
+        * glam::Mat4::look_at_rh(cam.target + cam.radius * V::new(0., h, r), cam.target, V::Y);
+
+    p.y += g.relief.rise(p);
+    let q = vp.project_point3(p);
+    (
+        640. + q.x * g.size.0 as f32 / (2. * g.scale()),
+        360. - q.y * g.size.1 as f32 / (2. * g.scale()),
+    )
 }
 fn outline(c: &mut Canvas<Button>, [x, y, w, h]: [f32; 4]) {
     for (d, t, color) in [(4., 4., BG), (3., 3., GOLD)] {
@@ -274,6 +319,9 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
     for (r, b) in &mut c.buttons {
         if Some(*b) == target {
             rings.push(*r);
+        } else if matches!(task, Wait) && matches!(*b, Level(1 | 2)) {
+            // Keep the stars visible as the two landings open.
+            *b = Ignore;
         } else if *b != Ignore {
             disabled.push(*r);
             *b = Ignore;
@@ -290,22 +338,10 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
         outline(c, r);
     }
     if let Paint(x, z, u, v) = task {
-        let cam = g.surface_camera();
-        let (h, r) = cam.pitch.sin_cos();
-        let vp = glam::Mat4::perspective_rh(0.78, g.size.0 as f32 / g.size.1 as f32, 0.08, 175.)
-            * glam::Mat4::look_at_rh(cam.target + cam.radius * V::new(0., h, r), cam.target, V::Y);
-        let project = |mut p: V| {
-            p.y += g.relief.rise(p);
-            let q = vp.project_point3(p);
-            (
-                640. + q.x * g.size.0 as f32 / (2. * g.scale()),
-                360. - q.y * g.size.1 as f32 / (2. * g.scale()),
-            )
-        };
         for id in area(tile(x, z).unwrap(), tile(u, v).unwrap(), Inspect) {
             let p = point(id);
-            let (a, b) = project(p - V::new(0.81, 0., 0.81));
-            let (e, f) = project(p + V::new(0.81, 0., 0.81));
+            let (a, b) = project(g, p - V::new(0.81, 0., 0.81));
+            let (e, f) = project(g, p + V::new(0.81, 0., 0.81));
             outline(c, [a, b, e - a, f - b]);
         }
     }
@@ -339,7 +375,16 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
         c.button([516., 539., 248., 42.], "Keep playing", Graduate, true);
     }
     c.panel([458., 604., 364., 26.], BG);
-    c.center(640., 609., 0, "Follow gold or press Enter", WHITE);
+    let hint = if matches!(task, Wait) && !g.paused {
+        match g.city.world.ticks {
+            0..60 => "Families are moving in",
+            60..120 => "Look for the Mine star",
+            _ => "Look for the Canopy star",
+        }
+    } else {
+        "Follow gold or press Enter"
+    };
+    c.center(640., 609., 0, hint, WHITE);
 }
 #[test]
 fn funded_tutorial_follows_enabled_buttons() {
@@ -368,4 +413,87 @@ fn funded_tutorial_follows_enabled_buttons() {
     assert!(
         g.lesson.is_none() && !g.city.world.finance.unlimited && g.city.world.finance.cash < 20000
     );
+}
+
+impl Meadow {
+    pub(super) fn walk_lesson(&mut self, end: usize) {
+        self.start_tutorial();
+        for (i, (action, _, _)) in STEPS.iter().take(end).enumerate() {
+            assert_eq!(self.lesson, Some(i));
+            panel::draw(self);
+            match *action {
+                Choose(b) => {
+                    let ([x, y, w, h], _) = self.buttons.iter().find(|(_, v)| *v == b).unwrap();
+                    self.cursor = (*x + *w / 2., *y + *h / 2.);
+                    assert!(self.button() == Some(b), "blocked control step {}", i + 1);
+                }
+                Paint(x, z, u, v) => {
+                    for id in area(tile(x, z).unwrap(), tile(u, v).unwrap(), Inspect) {
+                        self.cursor = project(self, point(id));
+                        assert_eq!(self.hit(), Some(id), "blocked plot step {}", i + 1);
+                    }
+                }
+                Wait => {
+                    for _ in 0..18 {
+                        self.tick(1.);
+                    }
+                    assert!(self.paused && self.city.world.economy.received > 0);
+                    continue;
+                }
+            }
+            self.lesson_click();
+        }
+    }
+}
+#[test]
+fn funded_mouse_graduation() {
+    for size in [(1280, 720), (3840, 2054), (1024, 768)] {
+        let mut g=Meadow::new(&serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap());
+        g.size = size;
+        g.walk_lesson(STEPS.len());
+        assert!(!g.guided() && g.paused);
+        let c = &mut g.city;
+        assert_eq!(g.layer, 0);
+        assert!(!c.world.finance.unlimited && c.world.finance.cash < 20_000);
+        for level in [1, 2] {
+            let door = c.organic_focus(level).unwrap();
+            assert_eq!(c.links(door, false), [door % PLANE]);
+            assert_eq!(c.links(door, true), [door % PLANE]);
+            assert!(c
+                .world
+                .economy
+                .residents
+                .values()
+                .any(|r| floor(r.home) == level && r.ancestry & (1 << level) != 0));
+        }
+        let save = c.encode().unwrap();
+        c.restore(&save).unwrap();
+        let start = c.day();
+        for _ in 0..30 * 720 {
+            c.step();
+            assert_eq!(c.world.finance.arrears, 0);
+            assert_eq!(c.world.economy.relief.shortage_tick, 0);
+        }
+        assert_eq!(c.day(), start + 30);
+        assert!(c.world.finance.cash > 500 && !c.world.finance.unlimited);
+        assert!(c.organic_focus(1).is_some() && c.organic_focus(2).is_some());
+    }
+}
+
+#[test]
+fn interrupted_lesson_can_resume_or_skip() {
+    let mut g=Meadow::new(&serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap());
+    g.walk_lesson(16);
+    g.tick(1.);
+    g.event(&WindowEvent::Focused(false));
+    let before = g.city.world.ticks;
+    g.tick(1.);
+    assert_eq!(g.city.world.ticks, before);
+    g.lesson_action(Play);
+    g.tick(1.);
+    assert!(g.city.world.ticks > before);
+    let saved = g.city.encode().unwrap();
+    g.lesson_action(LeaveLesson);
+    assert!(!g.guided() && g.paused && g.speed == 1 && g.city.world.organic.enabled);
+    assert_eq!(g.city.encode().unwrap(), saved);
 }

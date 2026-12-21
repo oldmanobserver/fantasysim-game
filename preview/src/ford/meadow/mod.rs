@@ -238,6 +238,10 @@ impl Meadow {
     }
     pub fn surface_camera(&self) -> Camera {
         let mut c = self.camera;
+        // Keep the lesson plots inside the central HUD area on narrow windows.
+        if self.guided() && self.layer == 0 {
+            c.radius *= (self.size.1 as f32 / (720. * self.scale())).clamp(1., 3.);
+        }
         if !self.in_district && self.layer == 0 {
             let (s, r) = c.yaw.sin_cos();
             let (h, v) = c.pitch.sin_cos();
@@ -1262,15 +1266,24 @@ impl Meadow {
         self.tray = 0;
         self.facility = None;
         self.lesson = None;
-        if matches!(name, "vale_tutorial" | "vale_lesson") {
-            self.city = City::new(self.city.world.seed, self.city.capacity);
-            self.start_tutorial();
-            if name == "vale_lesson" {
-                self.lesson_action(Button::Tray(1));
-                self.lesson_action(Button::Tool(Road));
-                self.lesson_place(tile(44, 46).unwrap());
-                self.lesson_action(Button::Tray(2));
-                self.lesson_action(Button::Tool(Homes));
+        if let Some(steps) = match name {
+            "vale_tutorial" => Some(0),
+            "vale_lesson" => Some(5),
+            "vale_clinic" => Some(14),
+            "vale_wait" => Some(16),
+            "vale_visit" => Some(19),
+            "vale_mine_lesson" => Some(20),
+            "vale_canopy_lesson" => Some(21),
+            "vale_budget" => Some(23),
+            "vale_graduate" => Some(25),
+            _ => None,
+        } {
+            self.city = City::new_game(self.city.world.seed, self.city.capacity);
+            self.walk_lesson(steps);
+            if name == "vale_wait" {
+                for _ in 0..11 {
+                    self.tick(1.);
+                }
             }
             return;
         }

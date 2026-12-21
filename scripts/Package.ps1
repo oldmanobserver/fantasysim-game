@@ -31,7 +31,8 @@ if errorlevel 1 (
 Fantasy Observer   /   Alder Vale   /   Windows playtest 0.2.0-rc.3
 
 Extract the whole ZIP and run Play.cmd. The game starts empty and paused.
-Press F1 for the guide, accessibility and a village start. Space runs time.
+Follow the gold prompts, press Enter or skip with Esc. After the lesson,
+press F1 for the guide, accessibility and a village start. Space runs time.
 Your treasury starts with 20,000 crowns. L opens supply and O opens goals.
 F5 saves and F9 reloads. H opens Generations. Pin before a large jump.
 This build starts fresh in %LOCALAPPDATA%\FantasyObserver\Meadow-v16.
@@ -61,7 +62,7 @@ See Playtest.md for independent evaluation and Alder-Vale.md for the full guide.
         $verified=Get-Content -LiteralPath (Join-Path $reference 'report.json') -Raw | ConvertFrom-Json
         if ($verified.status -ne 'passed' -or $verified.prebuilt) {throw 'Full source verification required'}
         $images=@(Get-ChildItem -LiteralPath $reference -Filter '*.png')
-        if ($images.Count -lt 194 -or $images.Count -ne @(Get-ChildItem -LiteralPath $proof -Filter '*.png').Count) {throw 'Incomplete image set'}
+        if ($images.Count -lt 201 -or $images.Count -ne @(Get-ChildItem -LiteralPath $proof -Filter '*.png').Count) {throw 'Incomplete image set'}
         foreach ($image in $images) {
             if ((Get-FileHash -LiteralPath $image.FullName).Hash -ne (Get-FileHash -LiteralPath (Join-Path $proof $image.Name)).Hash) {throw "Image mismatch $($image.Name)"}
         }
