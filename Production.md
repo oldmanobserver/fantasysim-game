@@ -514,3 +514,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. 287 tests 
 Home shows a preview village, Continue for the newest verified save, two new game choices and six local slots. Slot one keeps the original save. Confirm replacement and quit. Settings persist display, audio, gameplay and eight shortcut assignments. Steam Cloud remains deferred.
 
 Verified with normal funds, strict Clippy and locked workspace tests. 288 tests and the muted device check passed, including a new menu round trip with damaged primary recovery. See target/reviews/20261221-101320-908.zip. The extracted package matched 209 captures, passed SHA256 verification and replayed 11,376 residents. See target/packages/20261221-101451-269/candidate.json.
+
+## R34 Line developed riverbanks with stone retaining walls
+
+Homes and shops now get curved bridge masonry, a paved edge and coping where their private landings clear foliage. Other banks retain the natural treatment. No save format or simulation changes.
+
+Verified with normal funds, strict Clippy and locked workspace tests. 289 tests passed. See target/reviews/20261221-102551-006/vale_quay.png. The verified package matched 210 captures and passed SHA256 and the 11,376-resident replay. See target/packages/20261221-102747-575/candidate.json.

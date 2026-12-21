@@ -705,7 +705,7 @@ pub fn groves(g: &Meadow) -> Mesh {
             }
             continue;
         }
-        if dist < 3. && harbor::cleared_bank(&g.city, id) {
+        if dist < 3. && harbor::finish_bank(&g.city, id, &mut m) {
             continue;
         }
         let mut p = base + V::new(noise(i + 33) - 0.5, -0.047, noise(i + 21) - 0.5);

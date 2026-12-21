@@ -436,21 +436,178 @@ fn landing(city: &City, id: Id) -> Option<(V, f32)> {
     Some((V::new(bank, 0.526 - landscape::drop_at(p.z), p.z), sign))
 }
 
-pub(super) fn cleared_bank(city: &City, id: Id) -> bool {
+// The river mesh samples its banks every world unit, twice per plot row.
+// Match those vertices so even a sharp bend has no gap at the waterline.
+fn retaining_wall(m: &mut Mesh, z: f32, inward: f32) {
+    let edge = |z: f32| {
+        let (center, radius) = landscape::reach(z);
+        V::new(center - inward * radius, 0., z)
+    };
+    let out = V::X * inward;
+    let water = 0.526 - landscape::drop_at(z);
+    let lip = out * 0.046;
+    let back = -out * 1.21;
+    for i in [-1., 0.] {
+        let a = edge(z + i);
+        let b = edge(z + i + 1.);
+        // A darker submerged course, bridge ashlar and a recessed joint.
+        for (bottom, top, color) in [
+            (water - 0.08, water + 0.21, [0.32, 0.30, 0.29]),
+            (water + 0.21, 0.39, ROCK),
+            (0.39, 0.519, [0.17, 0.14, 0.12]),
+        ] {
+            let u = a + lip;
+            let v = b + lip;
+            quad(
+                m,
+                [
+                    u + V::Y * bottom,
+                    v + V::Y * bottom,
+                    v + V::Y * top,
+                    u + V::Y * top,
+                ],
+                color,
+            );
+        }
+        let paving = V::Y * 0.519;
+        quad(
+            m,
+            [
+                a + back + paving,
+                b + back + paving,
+                b + lip + paving,
+                a + lip + paving,
+            ],
+            [17., 0.88, 1.],
+        );
+        // Slightly proud coping stones, kept below the pier planks and brush.
+        for j in 0..2 {
+            let u = a.lerp(b, j as f32 * 0.5 + 0.006);
+            let v = a.lerp(b, j as f32 * 0.5 + 0.494);
+            let front = out * 0.09;
+            let rear = -out * 0.24;
+            let top = V::Y * 0.545;
+            let base = V::Y * 0.415;
+            let stone = [0.61, 0.51, 0.38];
+            quad(
+                m,
+                [
+                    u + front + base,
+                    v + front + base,
+                    v + front + top,
+                    u + front + top,
+                ],
+                stone,
+            );
+            quad(
+                m,
+                [
+                    u + front + top,
+                    v + front + top,
+                    v + rear + top,
+                    u + rear + top,
+                ],
+                stone,
+            );
+            quad(
+                m,
+                [
+                    u + rear + top,
+                    v + rear + top,
+                    v + rear + paving,
+                    u + rear + paving,
+                ],
+                ROCK,
+            );
+            for p in [u, v] {
+                quad(
+                    m,
+                    [
+                        p + front + top,
+                        p + rear + top,
+                        p + rear + base,
+                        p + front + base,
+                    ],
+                    ROCK,
+                );
+            }
+        }
+        // Return the masonry into the earth at each end of the row.
+        let p = if i < 0. { a } else { b };
+        quad(
+            m,
+            [
+                p + lip + V::Y * (water - 0.08),
+                p + back + V::Y * (water - 0.08),
+                p + back + paving,
+                p + lip + paving,
+            ],
+            ROCK,
+        );
+    }
+}
+
+pub(super) fn finish_bank(city: &City, id: Id, m: &mut Mesh) -> bool {
     let (center, _) = landscape::reach(point(id).z);
     let outward = (point(id).x - center).signum() as i16;
-    (1..=2).any(|n| {
-        id.checked_add_signed(n * outward).is_some_and(|site| {
-            site < PLANE
-                && site / SIDE == id / SIDE
-                && city
-                    .world
-                    .lots
-                    .get(&site)
-                    .is_some_and(|l| matches!(l.kind, Homes | Commerce))
-                && landing(city, site).is_some()
-        })
-    })
+    for n in 1..=2 {
+        let Some(site) = id.checked_add_signed(n * outward) else {
+            continue;
+        };
+        if site / SIDE != id / SIDE
+            || !city
+                .world
+                .lots
+                .get(&site)
+                .is_some_and(|l| matches!(l.kind, Homes | Commerce))
+        {
+            continue;
+        }
+        if let Some((water, sign)) = landing(city, site) {
+            // Both wet cells lose foliage, but only the first owns the wall.
+            if n == 1 {
+                retaining_wall(m, water.z, sign);
+            }
+            return true;
+        }
+    }
+    false
+}
+
+#[test]
+fn walls_follow_developed_banks_and_leave_the_channel_open() {
+    let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
+    let mut m = Mesh::default();
+    for (x, step, kind) in [(23, 1, Homes), (29, -1, Commerce)] {
+        let site = tile(x, 50).unwrap();
+        let wet = tile(x + step, 50).unwrap();
+        assert!(!finish_bank(&city, wet, &mut m));
+        city.edit(
+            tile(x.min(x - step), 49).unwrap(),
+            tile(x.max(x - step), 50).unwrap(),
+            kind,
+        );
+        assert!(finish_bank(&city, wet, &mut m));
+        assert!(!m.0.is_empty());
+        let count = m.0.len();
+        let next = tile(x + step * 2, 50).unwrap();
+        assert!(finish_bank(&city, next, &mut m));
+        assert_eq!(m.0.len(), count);
+        city.edit(site, site, Erase);
+        assert!(!finish_bank(&city, wet, &mut m));
+        m.0.clear();
+    }
+    for z in (-113..=113).step_by(2) {
+        let z = z as f32;
+        for sign in [-1., 1.] {
+            retaining_wall(&mut m, z, sign);
+            for &[x, y, t, ..] in &m.0 {
+                let (cx, w) = landscape::reach(t);
+                assert!((t - z).abs() <= 1. && y < 0.55 && (x - cx) * sign + w <= 0.11);
+            }
+            m.0.clear();
+        }
+    }
 }
 
 pub(super) fn moorings(g: &Meadow, m: &mut Mesh) {

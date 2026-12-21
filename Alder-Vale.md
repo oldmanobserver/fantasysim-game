@@ -19,6 +19,10 @@ In free play, **F5** opens six save slots. **F9** opens the load list. Check the
 
 **Settings** saves changes on this PC. Video controls fullscreen and grayscale. Audio controls master level, music, ambience and narration. Gameplay controls pulsing hints, magnification and starting speed in free play. Under Keys, select one of eight actions and press another listed key or W, A, S or D. Assigned keys swap. Esc cancels a pending change. The shortcuts in this guide are defaults.
 
+## Riverfronts
+
+Homes and shops with space for private landings get stone retaining walls along the water. The walls follow the river bend between docks. Removing the waterfront zoning restores the natural edge where no other site needs the bank. Existing towns pick up the change when loaded.
+
 ## First settlement
 
 The next button or unfinished tiles pulse in gold, even while paused. Press the backtick key to switch between pulsing and steady outlines. F12 turns the bundled English tutorial voice off or on. Turning it back on repeats the current instruction. Esc ends narration when you skip.
