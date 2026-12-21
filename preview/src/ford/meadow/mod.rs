@@ -1526,6 +1526,33 @@ impl Meadow {
             }
             return;
         }
+        if name == "vale_neighbors_walk" || name == "vale_neighbors_later" {
+            self.city = City::new_game(self.city.world.seed, self.city.capacity);
+            for (z, end, k) in [(60, 60, Road), (58, 59, Homes), (61, 62, Homes)] {
+                self.city
+                    .edit(tile(44, z).unwrap(), tile(63, end).unwrap(), k);
+            }
+            self.layer = 0;
+            self.tool = Inspect;
+            self.camera = Camera {
+                target: point(tile(52, 60).unwrap()),
+                yaw: 1.48,
+                pitch: 0.47,
+                radius: 9.,
+            };
+            self.zoom = self.camera.radius;
+            self.speed = 4;
+            self.paused = false;
+            self.clock = 0.;
+            for _ in 0..75 {
+                self.tick(0.25);
+            }
+            if name == "vale_neighbors_later" {
+                self.tick(0.18);
+            }
+            self.refresh();
+            return;
+        }
         if name == "vale_quay" {
             self.city = City::new_game(self.city.world.seed, self.city.capacity);
             for (x, z, u, w, k) in [

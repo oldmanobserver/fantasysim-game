@@ -19,6 +19,10 @@ In free play, **F5** opens six save slots. **F9** opens the load list. Check the
 
 **Settings** saves changes on this PC. Video controls fullscreen and grayscale. Audio controls master level, music, ambience and narration. Gameplay controls pulsing hints, magnification and starting speed in free play. Under Keys, select one of eight actions and press another listed key or W, A, S or D. Assigned keys swap. Esc cancels a pending change. The shortcuts in this guide are defaults.
 
+## Neighborhood visits
+
+During the day, residents without a job can walk along nearby streets to visit neighbors and then head home. The household shopper stays available for food runs. Inspect a resident to see their activity. Some residents will still stop to talk or stay at their workplace.
+
 ## Riverfronts
 
 Homes and shops with space for private landings get stone retaining walls along the water. The walls follow the river bend between docks. Removing the waterfront zoning restores the natural edge where no other site needs the bank. Existing towns pick up the change when loaded.

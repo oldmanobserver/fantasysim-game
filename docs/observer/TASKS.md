@@ -4,8 +4,14 @@
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
 - **Playable** Play.cmd opens Home. Choose New Game for First Settlement or Free Play. Both start empty and paused. Follow the gold controls or press Esc to skip into unrestricted play. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v16 with FO-LANDG. Read Production.md for P6 through P66. Open P > Peoples for culture, magic, festivals, neighbors, seasons, crises and politics. O > Living goals tracks achievements. H defaults to Living for all systems. Ledger keeps the street clock held. P > Diplomacy includes Alliances and Frontier. War starts off. Open P > Households for Population, Families, Housing, Careers, Wealth and Justice. Try P > Journals and Hearings, then F > Economy for Production, Regional trade, Enterprises, Departments, Economic cycles and Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
-- **Evidence** 289 tests passed. See target/reviews/20261221-102551-006/vale_quay.png. The verified package matched 210 captures and passed SHA256 and the 11,376-resident replay. See target/packages/20261221-102747-575/candidate.json.
-- **Next** Inspect bends at street height after zoning and erasing waterfront strips. Preserve the empty start and normal treasury. Keep human acceptance separate. No pushes.
+- **Evidence** 290 tests passed. Compare vale_neighbors_walk and vale_neighbors_later at 4x under target/reviews/20261221-104103-848. The package matched 212 captures and passed SHA256 and the 11,376-resident replay. See target/packages/20261221-104450-793/candidate.json.
+- **Next** Observe pedestrian spacing and pacing at normal and accelerated speeds in player towns. Preserve the empty start and normal treasury. Keep human acceptance separate. No pushes.
+
+## 21 December 2026 | R35 Give idle residents daytime visits along nearby streets
+
+Started on game bb9c7de and items bf926cc on main. Stagger neighbor visits between connected homes during daylight and rotate doorstep gatherings. Reserve household shoppers and staff. Use existing trip and save state. The 42-home morning test had 24 of 148 residents walking at 10:30.
+
+290 tests passed. Compare vale_neighbors_walk and vale_neighbors_later at 4x under target/reviews/20261221-104103-848. The package matched 212 captures and passed SHA256 and the 11,376-resident replay. See target/packages/20261221-104450-793/candidate.json.
 
 ## 21 December 2026 | R34 Line developed riverbanks with stone retaining walls
 

@@ -520,3 +520,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. 288 tests 
 Homes and shops now get curved bridge masonry, a paved edge and coping where their private landings clear foliage. Other banks retain the natural treatment. No save format or simulation changes.
 
 Verified with normal funds, strict Clippy and locked workspace tests. 289 tests passed. See target/reviews/20261221-102551-006/vale_quay.png. The verified package matched 210 captures and passed SHA256 and the 11,376-resident replay. See target/packages/20261221-102747-575/candidate.json.
+
+## R35 Give idle residents daytime visits along nearby streets
+
+Stagger neighbor visits between connected homes during daylight and rotate doorstep gatherings. Reserve household shoppers and staff. Use existing trip and save state. The 42-home morning test had 24 of 148 residents walking at 10:30.
+
+Verified with normal funds, strict Clippy and locked workspace tests. 290 tests passed. Compare vale_neighbors_walk and vale_neighbors_later at 4x under target/reviews/20261221-104103-848. The package matched 212 captures and passed SHA256 and the 11,376-resident replay. See target/packages/20261221-104450-793/candidate.json.

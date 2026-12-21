@@ -99,6 +99,15 @@ impl City {
             } else {
                 "To the square"
             }
+        } else if r
+            .target
+            .is_some_and(|t| self.world.lots.get(&t).is_some_and(|l| l.kind == Homes))
+        {
+            if r.at == r.next {
+                "Visiting neighbors"
+            } else {
+                "To a neighbor"
+            }
         } else if r.target.is_some() {
             if r.at == r.next {
                 "Working"
@@ -197,6 +206,45 @@ impl City {
             }
         }
         None
+    }
+
+    // Pick a nearby inhabited doorway along a connected street. Limit the
+    // search to a few local blocks even when the district spans the map.
+    fn neighbor_visit(&self, r: &Resident, seed: u64) -> Option<Id> {
+        let start = self.door(r.home)?;
+        if r.at != start {
+            return None;
+        }
+        let mut path = [SIZE; 8];
+        path[0] = start;
+        let mut destination = None;
+        for i in 1..=4 + (seed % 4) as usize {
+            let roads = || {
+                adjacent(path[i - 1])
+                    .filter(|&n| self.network[n as usize] != SIZE && !path[..i].contains(&n))
+            };
+            let count = roads().count();
+            if count == 0 {
+                break;
+            }
+            let next = roads().nth((seed.rotate_left(i as u32) as usize) % count)?;
+            path[i] = next;
+            for cell in adjacent(next) {
+                let site = self.root(cell);
+                if site != r.home
+                    && self
+                        .world
+                        .lots
+                        .get(&site)
+                        .is_some_and(|l| l.kind == Homes && l.built())
+                    && self.door(site) == Some(next)
+                {
+                    destination = Some(site);
+                    break;
+                }
+            }
+        }
+        destination
     }
 
     pub fn sync_economy(&mut self) {
@@ -478,6 +526,10 @@ impl City {
                 }
             }
         }
+        // Keep household shoppers available. Other unassigned residents can
+        // visit before the evening market opens, then head back for supper.
+        let evening = if e.short_shifts { 960 } else { 1080 };
+        let estate_staff = self.estate_workers();
         for (&id, r) in &mut e.residents {
             let home = r.home;
             if advance {
@@ -492,7 +544,20 @@ impl City {
                 }
                 continue;
             }
-            if r.target.is_some_and(|t| {
+            let visiting = r.target.filter(|&t| {
+                t != home && !r.shopping && !r.leisure && sites.get(&t) == Some(&Homes)
+            });
+            if let Some(t) = visiting {
+                if r.job.is_some()
+                    || self.district(home).is_none()
+                    || self.district(t) != self.district(home)
+                    || (advance
+                        && (self.minute() >= evening
+                            || (self.door(t) == Some(r.at) && self.world.ticks.is_multiple_of(3))))
+                {
+                    r.target = Some(home);
+                }
+            } else if r.target.is_some_and(|t| {
                 t != home
                     && (r.leisure || Some(t) != r.job)
                     && !((r.shopping || r.leisure)
@@ -506,7 +571,8 @@ impl City {
             if advance {
                 let minute = self.minute();
                 let working = r.job.is_some() && shift(id, e.short_shifts).contains(&minute);
-                if !r.shopping
+                if visiting.is_none()
+                    && !r.shopping
                     && r.target.is_some()
                     && r.target != Some(home)
                     && (if r.leisure {
@@ -612,7 +678,18 @@ impl City {
                     if r.target.is_none() {
                         if working {
                             r.target = r.job;
-                        } else if (if e.short_shifts { 960 } else { 1080 }..1200).contains(&minute)
+                        } else if (480..evening - 20).contains(&minute)
+                            && r.job.is_none()
+                            && heads[&home] != id
+                            && self.world.ticks % 48 == id.wrapping_mul(17) % 48
+                            && !estate_staff.contains(&id)
+                            && self.institution_job(id).is_none()
+                        {
+                            r.target = self.neighbor_visit(
+                                r,
+                                (id ^ (self.world.ticks / 48)).wrapping_mul(0x9e3779b97f4a7c15),
+                            );
+                        } else if (evening..1200).contains(&minute)
                             && r.leisure_day != self.day()
                             && e.stock[&home] >= self.family(home).0
                         {
@@ -842,6 +919,63 @@ impl City {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn residential_morning_has_real_foot_traffic() {
+        let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+        let pos = |x, z| tile(x, z).unwrap();
+        for (z, end, k) in [(60, 60, Road), (58, 59, Homes), (61, 62, Homes)] {
+            c.edit(pos(44, z), pos(63, end), k);
+        }
+        for _ in 0..75 {
+            c.step();
+        }
+        let moving = |c: &City| {
+            c.world
+                .economy
+                .residents
+                .values()
+                .filter(|r| r.at != r.next)
+                .count()
+        };
+        println!(
+            "10:30 homes {} people {} moving {}",
+            c.total.households,
+            c.total.people,
+            moving(&c)
+        );
+        assert_eq!(c.minute(), 630);
+        assert_eq!(c.total.households, 42);
+        assert!(moving(&c) > 0);
+        let mut loaded = City::new_game(46, c.capacity);
+        loaded.restore(&c.encode().unwrap()).unwrap();
+        for _ in 0..30 {
+            c.step();
+            loaded.step();
+            assert!(moving(&c) > 0);
+            for r in c
+                .world
+                .economy
+                .residents
+                .values()
+                .filter(|r| r.at != r.next)
+            {
+                assert!(adjacent(r.at).any(|i| i == r.next));
+                assert!(c.world.lots[&r.next].kind.road());
+            }
+        }
+        assert_eq!(loaded.world, c.world);
+        while c.minute() < 1300 {
+            c.step();
+        }
+        assert!(c
+            .world
+            .economy
+            .residents
+            .values()
+            .all(|r| r.target.is_none() && c.door(r.home) == Some(r.at)));
+        assert!(c.world.economy.conserved());
+    }
+
     fn town() -> City {
         let mut c = City::new(46, [36, 12, 16, 30, 24]);
         for (k, x, z, x2, z2) in [

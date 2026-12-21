@@ -1136,7 +1136,9 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
             && !followed
             && (!(390..1280).contains(&minute)
                 || range > 64.
-                || hash(seed).is_multiple_of(4)
+                // Rotate porch gatherings. A resident at home should not
+                // stand in the street for the entire daylight period.
+                || (g.city.world.ticks + u64::from(hash(seed))) % 48 >= 12
                 || workers.contains(&id)
                 || g.city.door(r.home) != Some(r.at)
                 || g.city.institution_job(id).is_some())

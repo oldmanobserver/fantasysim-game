@@ -6,6 +6,10 @@ Extract the whole folder on a Windows machine without a development checkout. Op
 
 Record the build, Windows version, graphics device, display scale, elapsed time and first point of confusion. Record whether the game starts, the first meal succeeds and the player can explain where it came from.
 
+## Neighborhood activity
+
+Build two strips of housing along a connected road. At 4x around 10:30 on day one, look for people walking between doors. Follow a visitor home. Check that Pause freezes travel and saving and loading mid-trip preserves the route. Check a separate town with farms and shops for normal shifts and deliveries.
+
 ## Riverfront check
 
 Zone homes and shops along a bend on both banks beside a bridge. Rotate to water level. Look for gaps between the masonry, bridge and docks. Check that boats stay clear and rocks and plants resume beyond the last site. Erase one waterfront zone, then undo it.
