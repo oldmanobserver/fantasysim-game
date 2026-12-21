@@ -352,6 +352,9 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
             let world = p + right * v[0] + V::Y * v[1] + front * v[2];
             v[..3].copy_from_slice(&world.to_array())
         }
+        if let Some(cells) = site.kind.cells(id) {
+            super::terrace(g, m, start, &cells, site.road);
+        }
     }
 }
 #[test]

@@ -1,13 +1,8 @@
-//! River and banks stay under the pick plane for automatic reclamation.
+//! River and banks stay under the pick plane for road crossings.
 use super::*;
-pub(super) fn reach(z: f32) -> (f32, f32) {
-    (
-        -21. + 6. * (z * 0.071).sin() + 2.7 * (z * 0.153).cos(),
-        3.7 + 0.73 * (z * 0.19).sin() + 0.62 * (z * 0.069).cos(),
-    )
-}
+pub(super) use observer_sim::meadow::river_reach as reach;
 fn elevation(x: f32, z: f32) -> f32 {
-    let edge = ((x.abs().max(z.abs()) - 96.) / 32.).clamp(0., 1.);
+    let edge = ((x.abs().max(z.abs()) - 124.) / 32.).clamp(0., 1.);
     let (c, w) = reach(z);
     let valley = (((x - c).abs() - w - 6.) / 26.).clamp(0., 1.);
     let folds = 12.
@@ -17,7 +12,7 @@ fn elevation(x: f32, z: f32) -> f32 {
     let ridge = (x * 0.039 + z * 0.034).cos() * 0.5 + 0.5;
     let peaks = ((edge - 0.5) * 2.).max(0.)
         * (ridge * 0.76 + (x * 0.083 + z * 0.039).sin().abs().powi(3) * 0.49);
-    let foothill = ((x.abs().max(z.abs()) - 96.) * 0.09).clamp(0., 1.)
+    let foothill = ((x.abs().max(z.abs()) - 124.) * 0.09).clamp(0., 1.)
         * (6. + 4. * (x * 0.12 + z * 0.09).sin())
         * valley;
     0.5 + foothill * 0.62 + edge * edge * valley * (folds * 0.38 + peaks * 6.)
@@ -25,7 +20,7 @@ fn elevation(x: f32, z: f32) -> f32 {
 fn backdrop(m: &mut Mesh) {
     for i in -48..48 {
         for j in -48..48 {
-            if (-24..24).contains(&i) && (-24..24).contains(&j) {
+            if (-31..31).contains(&i) && (-31..31).contains(&j) {
                 continue;
             }
             let p = |a: i32, b: i32| {
@@ -56,7 +51,7 @@ fn backdrop(m: &mut Mesh) {
     for i in 1..3800 {
         let x = (noise(i + 7800) - 0.5) * 303.;
         let z = (noise(i + 5678) - 0.5) * 303.;
-        if x.abs().max(z.abs()) < 98. || (x - reach(z).0).abs() < 8. {
+        if x.abs().max(z.abs()) < 126. || (x - reach(z).0).abs() < 8. {
             continue;
         }
         let p = V::new(x, elevation(x, z) - 0.7, z);
@@ -68,9 +63,9 @@ fn backdrop(m: &mut Mesh) {
     }
 }
 // The channel drops below the build plane and returns to the distant
-// river at the playable boundary. Reclaimed tiles carry their own plinths.
-fn drop_at(z: f32) -> f32 {
-    ((96. - z.abs()) * 0.22).clamp(0., 1.85)
+// river at the playable boundary. Roads can cross on arches.
+pub(super) fn drop_at(z: f32) -> f32 {
+    ((124. - z.abs()) * 0.22).clamp(0., 1.85)
 }
 fn river(m: &mut Mesh) {
     let cross = |z: f32| {
@@ -88,9 +83,9 @@ fn river(m: &mut Mesh) {
             let bank = |v: V| {
                 v + k * (0.55 + 0.22 * (v.z * 2.73).cos()) + V::Y * (drop_at(v.z) * 0.53 - 0.024)
             };
-            if (-96..96).contains(&i) {
+            if (-124..124).contains(&i) {
                 let lip = |v: V| V::new(v.x + side * 1.2, 0.5, v.z);
-                let far = |v: V| V::new(96. * side, 0.5, v.z);
+                let far = |v: V| V::new(124. * side, 0.5, v.z);
                 quad(m, [bank(p), bank(q), lip(q), lip(p)], [16., 1.14, 0.29]);
                 quad(m, [lip(p), lip(q), far(q), far(p)], [16., 1., 0.22]);
             }
@@ -101,7 +96,7 @@ fn river(m: &mut Mesh) {
     }
 }
 fn bridge(m: &mut Mesh) {
-    let p = V::new(reach(-102.).0, 0.49, -102.);
+    let p = V::new(reach(-130.).0, 0.49, -130.);
     let stone = [0.48, 0.397, 0.312];
     for x in [-6., -2., 2., 6.] {
         m.ring((p + V::X * x).to_array(), 0.74, 0.51, 1.25, 7, ROCK);
@@ -361,9 +356,12 @@ fn crossing(m: &mut Mesh, p: V, span: f32) {
 // Free land remains reclaimable by any player tool.
 fn gate_site(g: &Meadow, row: Id) -> Option<Id> {
     let (cx, r) = reach(point(row * SIDE).z);
-    let east = ((cx + r + 95.) * 0.5).floor() as Id + 1;
-    let west = ((cx - r + 95.) * 0.5).ceil() as Id;
-    let landing = row * SIDE + east;
+    let east = ((cx + r + 123.) * 0.5).floor() as Id + 1;
+    let west = ((cx - r + 123.) * 0.5).ceil() as Id;
+    let mut landing = row * SIDE + east;
+    while river_tile(landing) || river_tile(landing + SIDE) || river_tile(landing - SIDE) {
+        landing += 1;
+    }
     let free = |a: Id| {
         !g.city.world.lots.contains_key(&a)
             && g.city.service_at(a).is_none()
@@ -603,8 +601,8 @@ pub fn groves(g: &Meadow) -> Mesh {
         for z in lo..=hi {
             for x in -1..=1 {
                 if let Some(id) = tile(
-                    ((center.x + 95.) * 0.5) as i32 + x,
-                    ((center.z + 95.) * 0.5) as i32 + z,
+                    ((center.x + 123.) * 0.5) as i32 + x,
+                    ((center.z + 123.) * 0.5) as i32 + z,
                 ) {
                     towers.insert(id);
                 }
@@ -705,6 +703,9 @@ pub fn groves(g: &Meadow) -> Mesh {
                     parapet(&mut m, post, id.is_multiple_of(2));
                 }
             }
+            continue;
+        }
+        if dist < 3. && harbor::cleared_bank(&g.city, id) {
             continue;
         }
         let mut p = base + V::new(noise(i + 33) - 0.5, -0.047, noise(i + 21) - 0.5);
@@ -842,7 +843,7 @@ pub fn groves(g: &Meadow) -> Mesh {
         }
         let forest =
             (p.x * 0.212).sin() * (p.z * 0.16).cos() + (p.z * 0.24 + p.x * 0.132).sin() * 0.52;
-        if (p.x.abs() > 14. || p.z.abs() > 9.) && dist > 1.4 && forest > 0.41 && noise(i) > 0.52 {
+        if (p.x.abs() > 14. || p.z.abs() > 9.) && dist > 1.4 && forest > 0.41 && noise(i) > 0.73 {
             foliage::tree(&mut m, p, i);
             if noise(i + 323) > 0.54 {
                 crown(&mut m, p + V::Y * 0.17, 0.39, [0.143, 0.29, 0.032]);
@@ -855,7 +856,7 @@ pub fn groves(g: &Meadow) -> Mesh {
                 0.25 + 0.27 * noise(i + 91),
                 [0.356, 0.315, 0.218],
             );
-        } else if noise(i + 630) > 0.77 || dist < 1.6 {
+        } else if noise(i + 630) > 0.85 || dist < 1.6 {
             meadow(&mut m, p, i, dist < 1.6)
         }
     }
@@ -883,7 +884,7 @@ mod tests {
         let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
         let mut g = Meadow::new(&t);
         g.city
-            .edit(tile(30, 48).unwrap(), tile(45, 48).unwrap(), Stone);
+            .edit(tile(20, 48).unwrap(), tile(45, 48).unwrap(), Stone);
         let id = gate_site(&g, 48).unwrap();
         g.city.edit(id + SIDE, id + SIDE, Homes);
         assert!(gate_site(&g, 48).is_none());

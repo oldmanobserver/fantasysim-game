@@ -308,8 +308,8 @@ fn pastures_need_a_developed_farm() {
     assert!(!herd.0.is_empty());
     for v in herd.0 {
         let id = tile(
-            ((v[0] + 96.) / 2.).floor() as i32,
-            ((v[2] + 96.) / 2.).floor() as i32,
+            ((v[0] + 124.) / 2.).floor() as i32,
+            ((v[2] + 124.) / 2.).floor() as i32,
         )
         .unwrap();
         assert_eq!(g.city.world.lots[&g.city.root(id)].kind, Farms);

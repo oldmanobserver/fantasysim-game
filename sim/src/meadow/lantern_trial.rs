@@ -41,6 +41,9 @@ fn populate(c: &mut City, target: usize) -> Result<(), String> {
                 if remaining == 0 {
                     break;
                 }
+                if river_tile(id) {
+                    continue;
+                }
                 let kind = if x % 4 == 0 && id / SIDE == z as u16 - 1 {
                     Industry
                 } else {

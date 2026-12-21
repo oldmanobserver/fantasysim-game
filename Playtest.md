@@ -1,10 +1,14 @@
-# Alder Vale · Windows candidate 0.2.0-rc.2
+# Alder Vale · Windows candidate 0.2.0-rc.3
 
 ## First session
 
 Extract the whole folder on a Windows machine without a development checkout. Open Play.cmd. Keep the starting budget and avoid the unlimited option. Before opening the other documents, try to house a family and feed it from local supplies. Allow ten minutes of active play. The in-game help is available. An observer should record pauses, unclear terms, wrong turns and requests for help without coaching.
 
 Record the build, Windows version, graphics device, display scale, elapsed time and first point of confusion. Record whether the game starts, the first meal succeeds and the player can explain where it came from.
+
+## New opening checks
+
+Record the last guided step that needed explanation. Try skipping and continuing in the same town. Paint across the river between two bridges. Check for a clear channel, riverside piers and readable uphill entrances. Watch for dwarf and elf households. Visit the resulting levels and check the cost of the new road links.
 
 ## Follow-up sessions
 

@@ -7,7 +7,13 @@ fn family_town() -> City {
         (Farms, 39, 3, 42, 6),
         (Commerce, 43, 5, 44, 6),
     ] {
-        assert!(c.edit(tile(x, z).unwrap(), tile(u, v).unwrap(), k) > 0);
+        assert!(
+            c.edit(
+                tile(x + 24, z - 2).unwrap(),
+                tile(u + 24, v - 2).unwrap(),
+                k
+            ) > 0
+        );
     }
     c
 }
@@ -18,7 +24,7 @@ fn a_funded_birth_feeds_a_new_resident() {
     while c.day() < 202 {
         c.step();
     }
-    let home = tile(46, 8).unwrap();
+    let home = tile(70, 6).unwrap();
     let before = c.total.people;
     let mut replay = c.clone();
     replay.restore(&c.encode().unwrap()).unwrap();

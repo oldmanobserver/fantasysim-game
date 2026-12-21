@@ -156,18 +156,18 @@ mod tests {
         for (kind, size) in [(Clinic, 4), (School, 6)] {
             let mut c = city();
             c.edit(0, 8, Road);
-            c.edit(96, 200, Homes);
-            c.edit(97, 97, Commerce);
-            c.edit(192, 192, Industry);
-            c.edit(193, 193, Farms);
+            c.edit(124, 256, Homes);
+            c.edit(125, 125, Commerce);
+            c.edit(248, 248, Industry);
+            c.edit(249, 249, Farms);
             let before = c.world.clone();
-            let plot = c.placement(96, kind).unwrap();
+            let plot = c.placement(124, kind).unwrap();
             assert_eq!(plot.front, 0);
-            assert_eq!(c.edit(96, 200, kind), size);
-            assert_eq!(c.property(96), plot.cells(96));
-            assert_eq!(c.world.lots[&104].kind, Homes);
+            assert_eq!(c.edit(124, 256, kind), size);
+            assert_eq!(c.property(124), plot.cells(124));
+            assert_eq!(c.world.lots[&132].kind, Homes);
             let after = c.world.clone();
-            assert_eq!(c.edit(193, 193, School), 0);
+            assert_eq!(c.edit(249, 249, School), 0);
             assert_eq!(c.edit(0, 0, Clinic), 0);
             assert_eq!(c.world, after);
             assert!(c.undo(false));
@@ -177,42 +177,43 @@ mod tests {
             for _ in 0..8 {
                 c.step();
             }
-            assert!(c.world.lots[&96].built());
-            assert_eq!(c.edit(193, 193, Clinic), 0);
+            assert!(c.world.lots[&124].built());
+            assert_eq!(c.edit(249, 249, Clinic), 0);
         }
     }
     #[test]
     fn civic_plan_waits_for_its_gate() {
         let mut c = city();
-        c.edit(200, 600, Homes);
-        let gate = c.placement(400, School).unwrap().front;
-        assert_eq!(c.edit(400, 400, School), 6);
+        let school = tile(48, 48).unwrap();
+        c.edit(school - SIDE, school + 3 * SIDE + 4, Homes);
+        let gate = c.placement(school, School).unwrap().front;
+        assert_eq!(c.edit(school, school, School), 6);
         for _ in 0..10 {
             c.step();
         }
-        assert_eq!(c.world.lots[&400].progress, 1);
+        assert_eq!(c.world.lots[&school].progress, 1);
         c.restore(&c.encode().unwrap()).unwrap();
         c.edit(gate, gate, Road);
         for _ in 0..6 {
             c.step();
         }
-        assert!(c.world.lots[&400].built());
+        assert!(c.world.lots[&school].built());
     }
     #[test]
     fn garden_is_part_of_home() {
         let mut c = city();
         c.edit(0, 5, Road);
-        c.edit(96, 288, Homes);
+        c.edit(124, 372, Homes);
         c.step();
-        assert_eq!(c.edit(288, 288, Industry), 0);
+        assert_eq!(c.edit(372, 372, Industry), 0);
         for _ in 0..6 {
             c.step();
         }
         assert_eq!(c.total.households, 1);
-        assert_eq!(c.edit(288, 288, Erase), 3);
+        assert_eq!(c.edit(372, 372, Erase), 3);
         assert_eq!(c.total.households, 0);
         assert!(c.undo(false));
-        assert_eq!(c.root(288), 96);
+        assert_eq!(c.root(372), 124);
         assert_eq!(c.total.households, 1);
         assert!(c.undo(true));
         assert_eq!(c.total.households, 0);
@@ -220,37 +221,38 @@ mod tests {
     #[test]
     fn compact_farm_and_civic_limits() {
         let mut c = city();
-        c.edit(85, 95, Road);
-        c.edit(181, 181, Homes);
-        c.edit(182, 183, Farms);
+        let edge = SIDE - 1;
+        c.edit(85, edge, Road);
+        c.edit(209, 209, Homes);
+        c.edit(210, 211, Farms);
         for _ in 0..19 {
             c.step();
         }
         assert_eq!(c.total.open[0], 0);
-        c.edit(278, 375, Farms);
-        assert_eq!(c.edit(191, 181, School), 6);
-        assert_eq!(c.edit(190, 190, Clinic), 0);
-        assert_eq!(c.edit(400, 400, School), 6);
+        c.edit(334, 459, Farms);
+        assert_eq!(c.edit(edge + SIDE, edge + SIDE, School), 6);
+        assert_eq!(c.edit(edge + SIDE - 1, edge + SIDE - 1, Clinic), 0);
+        assert_eq!(c.edit(420, 420, School), 6);
         assert!(c.undo(false));
         for _ in 0..10 {
             c.step();
         }
         assert_eq!(c.total.open, [1, 0, 0, 0, 1]);
-        assert_eq!(c.property(375).len(), 6);
-        c.edit(95, 95, Erase);
+        assert_eq!(c.property(459).len(), 6);
+        c.edit(edge, edge, Erase);
         assert_eq!(c.total.open[4], 0);
-        c.edit(95, 95, Stone);
+        c.edit(edge, edge, Stone);
         assert_eq!(c.total.open[4], 1);
         let mut broken = c.clone();
-        broken.world.lots.remove(&375);
+        broken.world.lots.remove(&459);
         assert!(c.restore(&broken.encode().unwrap()).is_err());
-        assert_eq!(c.property(375).len(), 6);
+        assert_eq!(c.property(459).len(), 6);
     }
     #[test]
     fn reject_without_mutation() {
         let mut c = city();
         c.edit(0, 2, Road);
-        c.edit(96, 96, Homes);
+        c.edit(124, 124, Homes);
         c.step();
         let bytes = c.encode().unwrap();
         for i in [0, 7, 9, 12, bytes.len() - 1] {

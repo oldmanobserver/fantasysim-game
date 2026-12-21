@@ -20,6 +20,7 @@ mod ribbon;
 mod riding;
 mod street_view;
 mod studio;
+mod tutorial;
 mod view;
 use super::{
     Camera, Gpu, KeyCode, Mesh, MouseButton, MouseScrollDelta, PhysicalKey, Terrain, WindowEvent, V,
@@ -29,6 +30,8 @@ use std::{fs, path::PathBuf};
 use Use::*;
 #[derive(Clone, Copy, PartialEq)]
 enum Button {
+    Graduate,
+    LeaveLesson,
     Foreign(diplomacy::Action),
     NextResident,
     Hours,
@@ -74,6 +77,7 @@ enum Button {
     NameTree(Id),
     BuildTool(Build),
     Policy,
+    Organic,
     Undo,
     Redo,
     Play,
@@ -88,6 +92,7 @@ enum Button {
 }
 type CityScore = (u64, u32, u64, usize, u32, u32);
 pub struct Meadow {
+    lesson: Option<usize>,
     desk: usize,
     nominee: usize,
     tray: u8,
@@ -149,18 +154,19 @@ fn directory() -> PathBuf {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("target"))
         .join("FantasyObserver")
-        .join("Meadow-v15")
+        .join("Meadow-v16")
 }
 fn point(id: Id) -> V {
     V::new(
-        (id % SIDE) as f32 * 2. - 95.,
+        (id % SIDE) as f32 * 2. + 1. - SIDE as f32,
         0.55,
-        (id % PLANE / SIDE) as f32 * 2. - 95.,
+        (id % PLANE / SIDE) as f32 * 2. + 1. - SIDE as f32,
     )
 }
 impl Meadow {
     pub fn new(t: &Terrain) -> Self {
         Self {
+            lesson: None,
             camera: home(),
             district: None,
             in_district: false,
@@ -269,11 +275,11 @@ impl Meadow {
         };
         tile(
             if self.in_district {
-                (((p.x + 96.) / 2.).floor() as i32).rem_euclid(96)
+                (((p.x + SIDE as f32) / 2.).floor() as i32).rem_euclid(i32::from(SIDE))
             } else {
-                ((p.x + 96.) / 2.).floor() as i32
+                ((p.x + SIDE as f32) / 2.).floor() as i32
             },
-            ((p.z + 96.) / 2.).floor() as i32,
+            ((p.z + SIDE as f32) / 2.).floor() as i32,
         )
         .map(|id| {
             if self.in_district {
@@ -670,6 +676,12 @@ impl Meadow {
             Button::Level(level) => {
                 self.tray = 4;
                 self.layer = level;
+                if let Some(landing) = self.city.organic_focus(level) {
+                    self.camera = home();
+                    self.camera.target = point(landing);
+                    self.camera.radius = 18.;
+                    self.zoom = self.camera.radius;
+                }
                 self.build = None;
                 self.tool = Inspect;
                 self.follow = None;
@@ -686,6 +698,11 @@ impl Meadow {
                 self.paused = true;
                 self.naming = Some((id, String::new()));
                 self.message = "Type a name and press Enter. Esc cancels.".into();
+            }
+            Button::Organic => {
+                self.message = self.city.toggle_growth().into();
+                self.build = None;
+                self.tool = Inspect;
             }
             Button::Policy => {
                 self.city.cycle_policy(self.layer);
@@ -769,7 +786,7 @@ impl Meadow {
                     Err(e) => e,
                 }
             }
-            Button::Ignore => {}
+            Button::Ignore | Button::Graduate | Button::LeaveLesson => {}
         }
         self.hover = self.hit();
         self.actors = true;
@@ -873,6 +890,9 @@ impl Meadow {
     pub fn event(&mut self, event: &WindowEvent) {
         use Button::*;
         use KeyCode::*;
+        if self.lesson.is_some() && self.lesson_event(event) {
+            return;
+        }
         if self.ride_event(event) {
             return;
         }
@@ -1028,10 +1048,10 @@ impl Meadow {
                     let (s, c) = self.camera.yaw.sin_cos();
                     let z = dy / self.camera.pitch.sin().max(0.26);
                     let f = self.camera.radius * 0.00114;
-                    self.camera.target.x =
-                        (self.camera.target.x + (dx * c + z * s) * f).clamp(-96., 96.);
-                    self.camera.target.z =
-                        (self.camera.target.z + (-dx * s + z * c) * f).clamp(-96., 96.);
+                    self.camera.target.x = (self.camera.target.x + (dx * c + z * s) * f)
+                        .clamp(-(SIDE as f32), SIDE as f32);
+                    self.camera.target.z = (self.camera.target.z + (-dx * s + z * c) * f)
+                        .clamp(-(SIDE as f32), SIDE as f32);
                 }
                 if self.orbit {
                     self.camera.yaw += dx * 0.007;
@@ -1128,7 +1148,9 @@ impl Meadow {
                 let before = self.city.world.legacy.wonder_count();
                 let day = self.city.day();
                 let sound_before = bells::State::from(&self.city);
+                let trees = self.city.world.strata.trees.len();
                 let changed = self.city.step();
+                self.vegetation |= trees != self.city.world.strata.trees.len();
                 self.access.bells.compare(sound_before, &self.city);
                 self.world |= self.city.day() != day;
                 self.world |= before != self.city.world.legacy.wonder_count();
@@ -1138,7 +1160,11 @@ impl Meadow {
                     || self.lantern.tab.is_some()
                     || self.breach.tab.is_some();
                 self.vegetation |= changed && self.layer >= 2;
-                self.hud = true
+                self.hud = true;
+                self.lesson_tick();
+                if self.paused {
+                    break;
+                }
             }
             self.actors = true;
         }
@@ -1235,6 +1261,19 @@ impl Meadow {
         self.access = Default::default();
         self.tray = 0;
         self.facility = None;
+        self.lesson = None;
+        if matches!(name, "vale_tutorial" | "vale_lesson") {
+            self.city = City::new(self.city.world.seed, self.city.capacity);
+            self.start_tutorial();
+            if name == "vale_lesson" {
+                self.lesson_action(Button::Tray(1));
+                self.lesson_action(Button::Tool(Road));
+                self.lesson_place(tile(44, 46).unwrap());
+                self.lesson_action(Button::Tray(2));
+                self.lesson_action(Button::Tool(Homes));
+            }
+            return;
+        }
         if name.starts_with("vale_") {
             self.capture_vale(name);
             return;

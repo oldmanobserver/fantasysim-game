@@ -848,7 +848,7 @@ mod tests {
             (Road, 1, 5, 45, 5),
             (Homes, 1, 6, 12, 8),
             (Farms, 1, 1, 4, 4),
-            (Commerce, 30, 3, 31, 4),
+            (Commerce, 18, 3, 19, 4),
             (Industry, 36, 3, 37, 4),
             (Clinic, 40, 4, 40, 4),
             (School, 43, 4, 43, 4),
@@ -951,7 +951,7 @@ mod tests {
         c.step();
         c.step();
         assert!(!c.cancel_delivery(farm));
-        let cut = tile(20, 5).unwrap();
+        let cut = tile(14, 5).unwrap();
         c.edit(cut, cut, Erase);
         let d = c.world.economy.deliveries[&farm].clone();
         assert!(d.picked && d.blocked);

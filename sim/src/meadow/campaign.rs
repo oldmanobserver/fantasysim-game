@@ -11,7 +11,8 @@ fn snapshot(c: &City) -> Value {
     json!({"day":c.day(),"street_ticks":w.ticks,"cash":f.cash,"arrears":f.arrears,"debt":f.debt,"tax":f.tax,"funding":f.funding,"net30":f.monthly_net(),"households":f.households.len(),"hardship":f.hardship,"honors":w.legacy.honors().collect::<Vec<_>>(),"stage":c.age_lines()[0],"missed_at_last_live_meal":w.economy.relief.missed})
 }
 fn at(x: i32, z: i32) -> Id {
-    tile(x, z).unwrap()
+    // Keep the full road and food chain on the eastern floodplain.
+    tile(x + 36, z).unwrap()
 }
 
 fn expand(c: &mut City, staged: bool) -> Result<(), String> {

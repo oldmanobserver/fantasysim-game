@@ -1,5 +1,5 @@
 //! Compact planning controls. Keep the map clear between the header and tool belt.
-use super::super::ui::{Canvas, BG, GOLD, PANEL, WHITE};
+use super::super::ui::{Canvas, BG, GOLD, PANEL, SOFT, WHITE};
 use super::*;
 use Button::*;
 mod circuit;
@@ -780,6 +780,20 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             }
             choices.push(("Remove", BuildTool(Build::Remove)));
             choices.push((city.policy(g.layer), Policy));
+            choices.push((
+                if city.world.organic.enabled {
+                    "Pause growth"
+                } else {
+                    "Allow growth"
+                },
+                Organic,
+            ));
+            let y = 119. + choices.len() as f32 * 38.;
+            frame(c, [15., y, 271., 105.]);
+            c.text(27., y + 10., 1, "Family projects", GOLD);
+            c.text(27., y + 37., 0, &city.organic_status(g.layer), WHITE);
+            c.text(27., y + 60., 0, "Mine follows dwarf digs", SOFT);
+            c.text(27., y + 80., 0, "Canopy follows elf groves", SOFT);
             "Land & policy"
         }
         5 => {
@@ -847,7 +861,11 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                 100.,
                 24.,
             ],
-            label,
+            match i {
+                1 if city.organic_focus(1).is_some() => "Mine *",
+                2 if city.organic_focus(2).is_some() => "Canopy *",
+                _ => label,
+            },
             Level(i as u16),
             g.layer == i as u16,
         );
@@ -909,15 +927,15 @@ impl Meadow {
         self.city = City::new(self.city.world.seed, self.city.capacity);
         let pos = |x, z| tile(x, z).unwrap();
         for (x, z, u, v, k) in [
-            (22, 48, 61, 48, Stone),
+            (14, 48, 61, 48, Stone),
             (46, 37, 46, 52, Stone),
             (55, 38, 55, 52, Road),
             (46, 42, 55, 42, Stone),
-            (31, 41, 31, 53, Road),
-            (23, 45, 30, 47, Farms),
-            (23, 49, 30, 51, Homes),
-            (32, 44, 33, 47, Homes),
-            (32, 49, 33, 51, Homes),
+            (23, 41, 23, 53, Road),
+            (15, 45, 22, 47, Farms),
+            (15, 49, 22, 51, Homes),
+            (31, 44, 35, 47, Homes),
+            (29, 49, 35, 51, Homes),
             (43, 45, 45, 47, Homes),
             (47, 46, 54, 47, Commerce),
             (47, 43, 54, 45, Homes),
@@ -933,7 +951,7 @@ impl Meadow {
             .place_estate(pos(44, 40), CastleKind::Keep)
             .unwrap();
         self.city
-            .place_estate(pos(28, 42), CastleKind::Refuge)
+            .place_estate(pos(20, 42), CastleKind::Refuge)
             .unwrap();
         if matches!(name, "vale_capital" | "vale_spires" | "vale_moonbridge") {
             for (x, z, u, v, k) in [
@@ -1060,7 +1078,7 @@ impl Meadow {
             self.tray = 8;
             self.goals = 5;
             self.city = legacy::legacy_trial().unwrap();
-            self.camera.target = point(pos(30, 11));
+            self.camera.target = point(pos(66, 11));
             self.camera.radius = 25.;
             self.camera.pitch = 0.55;
             self.camera.yaw = -0.23;
@@ -1088,6 +1106,45 @@ impl Meadow {
                 }
             }
             assert!(!self.city.world.finance.unlimited);
+        }
+        if matches!(name, "vale_digs" | "vale_grove") {
+            self.city = City::new_game(self.city.world.seed, self.city.capacity);
+            let p = pos(44, 46);
+            self.city.edit(p, p + 21, Road);
+            self.city.edit(p + SIDE, p + SIDE + 21, Homes);
+            self.city.edit(p - SIDE, p - 4 * SIDE + 11, Farms);
+            self.city.edit(p - SIDE + 12, p - 3 * SIDE + 21, Commerce);
+            for _ in 0..270 {
+                self.city.step();
+            }
+            let level = if name == "vale_digs" { 1 } else { 2 };
+            assert!(!self.city.world.finance.unlimited && self.city.organic_focus(level).is_some());
+            self.selected = None;
+            self.act(Button::Level(level));
+            self.camera.radius = 12.;
+            self.camera.pitch = 0.86;
+        }
+        if name == "vale_waterfront" {
+            self.city = City::new_game(self.city.world.seed, self.city.capacity);
+            for (z, b, k) in [
+                (59, 59, Road),
+                (65, 65, Road),
+                (60, 64, Homes),
+                (56, 58, Farms),
+                (66, 67, Commerce),
+            ] {
+                self.city.edit(pos(22, z), pos(41, b), k);
+            }
+            for _ in 0..180 {
+                self.city.step();
+            }
+            assert!(!self.city.world.finance.unlimited);
+            self.camera.target = point(pos(31, 62));
+            self.camera.radius = 20.;
+            self.camera.pitch = 0.78;
+            self.camera.yaw = 0.;
+            self.tray = 0;
+            self.selected = None;
         }
         if name == "vale_diplomacy" {
             self.tray = 11;
@@ -1309,7 +1366,7 @@ impl Meadow {
             }
             self.tray = 8;
             self.goals = 5;
-            self.camera.target = point(pos(55, 46));
+            self.camera.target = point(pos(91, 46));
             self.camera.radius = 27.;
         }
         if name == "vale_ages" {
@@ -1327,7 +1384,7 @@ impl Meadow {
         }
         if name == "vale_wonders" {
             self.city = legacy::legacy_trial().unwrap();
-            self.camera.target = point(pos(30, 11));
+            self.camera.target = point(pos(66, 11));
             self.camera.radius = 22.;
             self.camera.pitch = 0.49;
             self.camera.yaw = -0.16;
@@ -1362,13 +1419,13 @@ impl Meadow {
             self.camera.pitch = 0.226;
         }
         if matches!(name, "vale_capital" | "vale_moonbridge") {
-            self.camera.target = V::new(-9., 1.6, -3.5);
+            self.camera.target = point(pos(40, 46)) + V::new(0., 1.05, -0.5);
             self.camera.radius = 27.;
             self.camera.yaw = -0.8;
             self.camera.pitch = 0.278;
         }
         if name == "vale_banks" {
-            self.camera.target = V::new(-18., 1.25, 0.);
+            self.camera.target = point(pos(28, 48)) + V::Y * 0.7;
             self.camera.radius = 17.;
             self.camera.yaw = -0.47;
             self.camera.pitch = 0.23;
@@ -1436,7 +1493,7 @@ impl Meadow {
             let road = point(site.front);
             if name == "vale_hill" {
                 self.camera = Camera {
-                    target: V::new(-33., 1.14, -0.3),
+                    target: point(pos(29, 48)) + V::Y * 0.59,
                     yaw: -0.66,
                     pitch: 0.478,
                     radius: 28.5,
@@ -1449,7 +1506,7 @@ impl Meadow {
                 };
                 let progress = t * (2. - t);
                 let eye = V::new(
-                    -18. + (x + 21.83) * progress,
+                    x - 12. + 8.17 * progress,
                     1.62,
                     road.z - 0.12 - 0.55 * progress,
                 );
@@ -1520,6 +1577,13 @@ fn court_view_uses_built_properties() {
     assert!(view::mill_view(&g).is_none());
     g.capture("vale_capital");
     assert!(view::mill_view(&g).is_some());
+    assert!(g
+        .city
+        .world
+        .lots
+        .iter()
+        .all(|(&id, l)| !river_tile(id) || matches!(l.kind, Road | Stone)));
+    assert!((14..=61).any(|x| river_tile(tile(x, 48).unwrap())));
     g.capture("vale_court");
     g.hidden = view::occluders(&g);
     assert!(view::buildings(&g).0.iter().any(|v| v[3] == 21.));

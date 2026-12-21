@@ -4,7 +4,7 @@ The original GDD, simulation and interface requirements and Art Direction PDF go
 
 ## Current build
 
-P6 through P66 extend the original five builds. Start fresh with FO-LANDF in Meadow-v15. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
+P6 through P66 extend the original five builds. Start fresh with FO-LANDG in Meadow-v16. [Alder Vale](Alder-Vale.md) covers the controls. Older sections below record what each build introduced. See the current [handoff](docs/observer/TASKS.md) for the latest verification folder. Measurements apply to the recorded test hardware and town.
 
 ## Gameplay priority
 
@@ -466,3 +466,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. Held real 
 Extract the local ZIP and start Play.cmd. Start fresh with FO-LANDF in Meadow-v15. Review docs/observer/Road-to-1.md and items Roadmap section 16 for R14 through R25. The release remains on hold. Regional simulation covers a moving chart and one watershed. Three animated archive events are reconstructions. Counselors give advice only.
 
 Verified with normal funds, strict Clippy and locked workspace tests. 269 tests passed. See target/reviews/20261221-054849-610.zip and target/packages/20261221-055057-230/candidate.json. SHA256 verified. All 189 extracted captures matched byte for byte. The offscreen 11,699-resident trial matched headless play with p95 frames of 35.1 ms at 1x and 39.2 ms at 12x. See target/beta/20261221-054548-942 for four ten-year campaigns, 160 quarterly replays, zero missed meals and no arrears. Final label and capture adjustments passed full source verification.
+
+## R26 First settlement and landscape
+
+Start Play.cmd on 0.2.0-rc.3 with a fresh 124 by 124 valley. Follow 23 gold prompts or skip with Esc. Zoning leaves the river open between bridges. Clear waterfront homes and shops can gain scenic piers and boats. Hills keep their grade beneath roads, walkers and stepped lots. Dwarf and elf households develop the mine and canopy automatically. Select a starred level to visit or pause growth under Land. Manual tools remain available.
+
+Verified with normal funds, strict Clippy and locked workspace tests. 274 tests passed. See target/reviews/20261221-061353-927.zip and target/packages/20261221-061536-238/candidate.json. SHA256 verified and all 194 extracted captures matched byte for byte. The 11,376-resident replay passed with p95 frames of 30.8 ms at 1x and 41.9 ms at 12x. See target/beta/20261221-061122-251 for four funded three-year campaigns, 48 quarterly replays, zero missed meals and no arrears.

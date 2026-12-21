@@ -144,7 +144,7 @@ fn round_trip_each_transfer_and_restore_developed_home() {
         assert_eq!(copy.encode().unwrap(), bytes);
         city.step();
     }
-    let yard = at(25, 51);
+    let yard = at(45, 51);
     let snapshot = city.encode().unwrap();
     assert_eq!(city.edit(yard, yard, Erase), 3);
     city.step();

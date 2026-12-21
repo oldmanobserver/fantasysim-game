@@ -57,7 +57,7 @@ const ORE: &[Stop] = &[
     (M, 46),
     (M, 47),
 ];
-const ROW: u16 = 48 * 96;
+const ROW: u16 = 48 * 124;
 const LOAD: u32 = 4;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -116,11 +116,11 @@ impl Traveler {
     }
 }
 
-// Two 16-tile road cells in the current local frame. The departed cell
+// Two 31-tile road cells in the current local frame. The departed cell
 // is evicted on a boundary; neither admission nor identity lives in a cell.
 fn stream(origin: i32) -> Vec<u16> {
-    (0..32)
-        .map(|offset| 49 * 96 + ((origin + offset) % 96) as u16)
+    (0..62)
+        .map(|offset| 49 * 124 + ((origin + offset) % 124) as u16)
         .collect()
 }
 
@@ -149,18 +149,18 @@ impl Default for Travel {
             riding: false,
             worker: Traveler::new("Mira", U, STACK),
             cart: Traveler::new("Ore cart", M, STACK),
-            wagon: Traveler::new("Tarin", S, 49 * 96 + 94),
-            origin: 80,
+            wagon: Traveler::new("Tarin", S, 49 * 124 + 122),
+            origin: 93,
             fees: 1,
             cargo: LOAD,
             received: 0,
-            cells: stream(80),
+            cells: stream(93),
         }
     }
 }
 impl Travel {
     pub fn wagon_x(&self) -> i32 {
-        self.origin + i32::from(self.wagon.at % 16)
+        self.origin + i32::from(self.wagon.at % 31)
     }
     pub fn step(&mut self, land: &mut Land) {
         // A resident owns this round trip. A missing tenant cannot generate traffic.
@@ -192,13 +192,13 @@ impl Travel {
                 _ => {}
             }
         }
-        let offset = (self.wagon.at % 16 + 1) as usize;
+        let offset = (self.wagon.at % 31 + 1) as usize;
         let next = self.cells[offset];
-        if offset == 16 {
-            self.origin += 16;
+        if offset == 31 {
+            self.origin += 31;
             self.cells = stream(self.origin);
         }
-        if next.is_multiple_of(96) {
+        if next.is_multiple_of(124) {
             self.wagon.journeys += 1;
         }
         self.wagon.at = next;
@@ -212,15 +212,15 @@ impl Travel {
             && self.cargo == if self.cart.index < 5 { LOAD } else { 0 }
             && self.received
                 == (self.cart.journeys + u64::from(self.cart.index >= 5)) * u64::from(LOAD)
-            && (80..i32::MAX - 64).contains(&self.origin)
-            && self.origin % 16 == 0
+            && (93..i32::MAX - 64).contains(&self.origin)
+            && self.origin % 31 == 0
             && self.cells == stream(self.origin)
             && self.fees == 1
             && self.wagon.layer == S
             && self.wagon.index == 0
             && !self.wagon.blocked
-            && self.wagon.at == self.cells[(self.wagon.at % 16) as usize]
-            && self.wagon.journeys == (self.wagon_x() / 96) as u64
+            && self.wagon.at == self.cells[(self.wagon.at % 31) as usize]
+            && self.wagon.journeys == (self.wagon_x() / 124) as u64
     }
 }
 
@@ -231,13 +231,13 @@ pub fn travel_check() -> Result<serde_json::Value, String> {
     let mut t = Travel::default();
     let departure = t.wagon.at;
     let identity = t.wagon.name.clone();
-    for x in 95..=96 {
+    for x in 123..=124 {
         t.step(&mut land);
         if !t.valid() || t.wagon_x() != x || t.wagon.name != identity || t.fees != 1 {
             return Err("V02 admission or position discontinuity".into());
         }
     }
-    if t.origin != 96 || t.cells.contains(&departure) || t.wagon.journeys != 1 {
+    if t.origin != 124 || t.cells.contains(&departure) || t.wagon.journeys != 1 {
         return Err("V02 old cell retained".into());
     }
     t.canopy = false;
@@ -263,7 +263,7 @@ pub fn travel_check() -> Result<serde_json::Value, String> {
     }
     t.stairs = true;
     t.riding = true;
-    // Tick 80 starts the next loaded trip. Keep freight at the transfer.
+    // Tick 93 starts the next loaded trip. Keep freight at the transfer.
     t.step(&mut land);
     t.step(&mut land);
     t.lift = false;

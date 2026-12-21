@@ -555,7 +555,7 @@ impl City {
 // different services. Surface households use the forge and canopy elves the grove.
 fn district_trial() -> Result<serde_json::Value, String> {
     let mut city = City::new(46, [36, 12, 16, 30, 24]);
-    let x = tile(6, 24).unwrap();
+    let x = tile(42, 24).unwrap();
     city.edit(x, x + 9 * SIDE, Road);
     for j in 0..4 {
         let start = x + 3 * j * SIDE;
@@ -639,7 +639,7 @@ fn district_trial() -> Result<serde_json::Value, String> {
 
 pub fn services_check() -> Result<serde_json::Value, String> {
     let mut c = City::new(46, [36, 12, 16, 30, 24]);
-    let root = tile(12, 46).unwrap();
+    let root = tile(48, 46).unwrap();
     let start = c.world.finance.available();
     c.edit(root, root + SIDE + 1, Homes);
     c.place_service(root, Library)?;

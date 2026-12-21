@@ -314,14 +314,14 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
     }
     // Use a sparse, seeded grid. A generous clear ring around any landing
     // or deck lowers the crowns underneath the playable plane.
-    for row in 0..18 {
-        for col in 0..18 {
-            let seed = hash(g.city.world.seed.wrapping_add(row * 18 + col)) % 100000;
+    for row in 0..23 {
+        for col in 0..23 {
+            let seed = hash(g.city.world.seed.wrapping_add(row * 23 + col)) % 100000;
             let x = col * 6 + seed % 3;
             let z = row * 6 + seed / 7 % 3;
             let px = x as i32 - 4;
             let pz = z as i32 - 4;
-            let center = V::new(px as f32 * 2. - 95., FLOOR, pz as f32 * 2. - 95.);
+            let center = V::new(px as f32 * 2. - 123., FLOOR, pz as f32 * 2. - 123.);
             let mut clear = true;
             for dz in -6..=6 {
                 if (-6..=6).any(|dx| {

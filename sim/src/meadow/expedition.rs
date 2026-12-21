@@ -684,7 +684,7 @@ mod tests {
     #[test]
     fn funded_heir_or_revived_scout_across_probate() -> Result<(), String> {
         let mut c = City::new(73, [36, 12, 16, 30, 24]);
-        let start = tile(14, 16).unwrap();
+        let start = tile(50, 16).unwrap();
         c.author(creator::Action::Village, start, start)?;
         for _ in 0..720 {
             c.step();

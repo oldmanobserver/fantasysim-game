@@ -10,7 +10,7 @@ try {
     $run=Join-Path $root ('target/packages/'+(Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
     $stage=Join-Path $run 'Alder Vale'
     $check=Join-Path $run 'Extracted copy'
-    $zip=Join-Path $run "Alder-Vale-0.2.0-rc.2.zip"
+    $zip=Join-Path $run "Alder-Vale-0.2.0-rc.3.zip"
     New-Item -ItemType Directory -Path $stage | Out-Null
     Copy-Item -LiteralPath 'target/release/observer-preview.exe' -Destination $stage
     Copy-Item -LiteralPath (Join-Path $items 'fixtures/observer/v1/terrain.json') -Destination $stage
@@ -28,13 +28,13 @@ if errorlevel 1 (
 )
 '@ | Set-Content -LiteralPath (Join-Path $stage 'Play.cmd') -Encoding ASCII
     @'
-Fantasy Observer   /   Alder Vale   /   Windows playtest 0.2.0-rc.2
+Fantasy Observer   /   Alder Vale   /   Windows playtest 0.2.0-rc.3
 
 Extract the whole ZIP and run Play.cmd. The game starts empty and paused.
 Press F1 for the guide, accessibility and a village start. Space runs time.
 Your treasury starts with 20,000 crowns. L opens supply and O opens goals.
 F5 saves and F9 reloads. H opens Generations. Pin before a large jump.
-This build starts fresh in %LOCALAPPDATA%\FantasyObserver\Meadow-v15.
+This build starts fresh in %LOCALAPPDATA%\FantasyObserver\Meadow-v16.
 F1 also controls optional bells. Audio starts off. Use captions to play silently.
 This local candidate has not completed human or clean-machine acceptance.
 See Playtest.md for independent evaluation and Alder-Vale.md for the full guide. Use a graphics adapter supported by wgpu.
@@ -61,7 +61,7 @@ See Playtest.md for independent evaluation and Alder-Vale.md for the full guide.
         $verified=Get-Content -LiteralPath (Join-Path $reference 'report.json') -Raw | ConvertFrom-Json
         if ($verified.status -ne 'passed' -or $verified.prebuilt) {throw 'Full source verification required'}
         $images=@(Get-ChildItem -LiteralPath $reference -Filter '*.png')
-        if ($images.Count -lt 189 -or $images.Count -ne @(Get-ChildItem -LiteralPath $proof -Filter '*.png').Count) {throw 'Incomplete image set'}
+        if ($images.Count -lt 194 -or $images.Count -ne @(Get-ChildItem -LiteralPath $proof -Filter '*.png').Count) {throw 'Incomplete image set'}
         foreach ($image in $images) {
             if ((Get-FileHash -LiteralPath $image.FullName).Hash -ne (Get-FileHash -LiteralPath (Join-Path $proof $image.Name)).Hash) {throw "Image mismatch $($image.Name)"}
         }
@@ -70,7 +70,7 @@ See Playtest.md for independent evaluation and Alder-Vale.md for the full guide.
         if ($LASTEXITCODE) {throw 'Extracted metropolitan check failed'}
         $m=Get-Content -LiteralPath $metro -Raw | ConvertFrom-Json
         if (!$m.matched -or $m.people -lt 10000 -or $m.unlimited -ne $false -or $m.runs.Count -ne 3) {throw 'Invalid metropolitan results'}
-        [ordered]@{version='0.2.0-rc.2';review=$Review;matching_images=$images.Count;people=$m.people;replay=$m.matched;public_release='hold';sha256=(Get-FileHash -LiteralPath $zip).Hash} |
+        [ordered]@{version='0.2.0-rc.3';review=$Review;matching_images=$images.Count;people=$m.people;replay=$m.matched;public_release='hold';sha256=(Get-FileHash -LiteralPath $zip).Hash} |
             ConvertTo-Json | Set-Content -LiteralPath (Join-Path $run 'candidate.json') -Encoding UTF8
     }
     (Get-FileHash -LiteralPath $zip).Hash | Set-Content -LiteralPath "$zip.sha256" -Encoding ASCII

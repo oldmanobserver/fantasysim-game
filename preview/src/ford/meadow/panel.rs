@@ -520,6 +520,11 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
             }
         }
     }
+    if let Some(step) = g.lesson {
+        tutorial::draw(g, &mut c, step);
+        g.buttons = c.buttons;
+        return c.mesh;
+    }
     let hint = if !g.message.is_empty() {
         g.message.as_str()
     } else if ribbon::standard(g) && g.tray == 13 {

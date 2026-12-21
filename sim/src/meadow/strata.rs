@@ -43,7 +43,7 @@ impl Strata {
         let test = |n| n != except && self.supports.contains(&n);
         test(id) || adjacent(id).any(|n| test(n) || adjacent(n).any(test))
     }
-    fn insert(&mut self, id: Id, plant: bool) {
+    pub(super) fn insert(&mut self, id: Id, plant: bool) {
         if !self.terrain.insert(id) {
             return;
         }
@@ -100,7 +100,8 @@ impl City {
         if matches!(k, Erase | Inspect) {
             return true;
         }
-        if !self.ready(id)
+        if (!k.road() && river_tile(id))
+            || !self.ready(id)
             || self.service_at(id).is_some()
             || (k != Road && self.pending_paving(id))
             || self.street_reserved(id)
@@ -170,6 +171,9 @@ impl City {
         }
         let s = &self.world.strata;
         let under = a % PLANE;
+        if matches!(tool, Tree | Stairs | Lift) && river_tile(under) {
+            return Err("Keep the channel open. Choose a dry bank.".into());
+        }
         if self.service_at(a).is_some()
             || matches!(tool, Stairs | Lift | Tree) && self.service_at(under).is_some()
         {
@@ -379,6 +383,7 @@ impl City {
                 == 4 * s.mined.len() as u64
             && s.trees.iter().all(|&id| {
                 id < PLANE
+                    && !river_tile(id)
                     && !self.world.lots.contains_key(&id)
                     && !(1..4).any(|i| s.landing(i * PLANE + id))
             })
@@ -462,7 +467,7 @@ mod tests {
     fn upstairs_keeps_its_foundation() {
         let mut c = city();
         c.edit(300, 304, Road);
-        c.edit(396, 592, Homes);
+        c.edit(300 + SIDE, 304 + 3 * SIDE, Homes);
         let stairs = 3 * PLANE + 300;
         c.build_layer(stairs, stairs, Stairs).unwrap();
         assert!(c.build_layer(stairs, stairs + SIDE, Loft).is_err());
@@ -471,14 +476,14 @@ mod tests {
         }
         c.build_layer(stairs, stairs + 3 * SIDE, Loft).unwrap();
         assert_eq!(c.edit(stairs + SIDE, stairs + 3 * SIDE, Homes), 3);
-        assert_eq!(c.edit(588, 588, Erase), 0);
+        assert_eq!(c.edit(300 + 3 * SIDE, 300 + 3 * SIDE, Erase), 0);
         for _ in 0..12 {
             c.step();
         }
         let bytes = c.encode().unwrap();
         c.restore(&bytes).unwrap();
         assert_eq!(c.edit(stairs + SIDE, stairs + SIDE, Erase), 3);
-        assert_eq!(c.edit(588, 588, Erase), 3);
+        assert_eq!(c.edit(300 + 3 * SIDE, 300 + 3 * SIDE, Erase), 3);
     }
     #[test]
     fn bad_strata_cannot_replace_live_world() {

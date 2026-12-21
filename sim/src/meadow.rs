@@ -2,9 +2,10 @@
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
 mod metro;
+pub mod organic;
 pub use metro::metro;
-pub const SAVE_FORMAT: &str = "FO-LANDF";
-pub const SIDE: u16 = 96;
+pub const SAVE_FORMAT: &str = "FO-LANDG";
+pub const SIDE: u16 = 124;
 pub const PLANE: Id = SIDE * SIDE;
 pub const SIZE: Id = 4 * PLANE;
 pub fn floor(id: Id) -> u16 {
@@ -12,7 +13,23 @@ pub fn floor(id: Id) -> u16 {
 }
 pub type Id = u16;
 pub fn tile(x: i32, z: i32) -> Option<Id> {
-    ((0..96).contains(&x) && (0..96).contains(&z)).then(|| z as Id * SIDE + x as Id)
+    ((0..i32::from(SIDE)).contains(&x) && (0..i32::from(SIDE)).contains(&z))
+        .then(|| z as Id * SIDE + x as Id)
+}
+/// World coordinates in metres. Surface roads bridge the protected channel.
+pub fn river_reach(z: f32) -> (f32, f32) {
+    (
+        -63. + 6. * (z * 0.071).sin() + 2.7 * (z * 0.153).cos(),
+        3.7 + 0.73 * (z * 0.19).sin() + 0.62 * (z * 0.069).cos(),
+    )
+}
+pub fn river_tile(id: Id) -> bool {
+    if id >= PLANE {
+        return false;
+    }
+    let coord = |n: Id| f32::from(n) * 2. + 1. - f32::from(SIDE);
+    let (center, width) = river_reach(coord(id / SIDE));
+    (coord(id % SIDE) - center).abs() < width + 1.
 }
 pub fn adjacent(id: Id) -> impl Iterator<Item = Id> {
     let (x, z) = ((id % SIDE) as i32, (id % PLANE / SIDE) as i32);
@@ -166,6 +183,7 @@ pub struct District {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct World {
+    pub organic: organic::Growth,
     pub objectives: objectives::Objectives,
     pub politics: politics::Politics,
     pub crises: crises::Crises,
@@ -228,6 +246,7 @@ impl City {
     pub fn new(seed: u32, capacity: [u32; 5]) -> Self {
         Self {
             world: World {
+                organic: Default::default(),
                 objectives: Default::default(),
                 politics: Default::default(),
                 crises: Default::default(),
@@ -284,6 +303,11 @@ impl City {
             redo: vec![],
         }
     }
+    pub fn new_game(seed: u32, capacity: [u32; 5]) -> Self {
+        let mut city = Self::new(seed, capacity);
+        city.world.organic.enabled = true;
+        city
+    }
     pub fn from_terrain(t: &observer_content::Terrain) -> Self {
         let mut c = Self::new(t.seed, t.service_capacity);
         c.civic = t.specialties.each_ref().map(|s| (s.frontage, s.depth));
@@ -324,6 +348,7 @@ impl City {
         } else {
             u8::from(self.family(id).1)
         };
+        let pick = self.organic_origin(id, pick);
         self.world.origins.insert(id, pick);
     }
     fn valid_origins(&self) -> bool {
@@ -778,7 +803,7 @@ impl City {
         self.census();
         self.service_staff();
         self.record_day();
-        changing || developed || castle_changed
+        self.organic_step() || changing || developed || castle_changed
     }
     pub fn encode(&self) -> Result<Vec<u8>, String> {
         let bytes = serde_json::to_vec(&self.world).map_err(|e| e.to_string())?;
@@ -815,7 +840,8 @@ impl City {
         candidate.civic = self.civic;
         candidate.world = w;
         candidate.connect();
-        if !candidate.valid_creator()
+        if !candidate.valid_organic()
+            || !candidate.valid_creator()
             || !candidate.valid_diplomacy()
             || !candidate.valid_journals()
             || !candidate.valid_legacy()
@@ -862,7 +888,7 @@ impl City {
 }
 pub fn verify(seed: u32, capacity: [u32; 5]) -> Result<serde_json::Value, String> {
     let mut c = City::new(seed, capacity);
-    let at = |x, z| tile(x, z).unwrap();
+    let at = |x, z| tile(x + 40, z).unwrap();
     c.edit(at(5, 25), at(40, 25), Homes);
     for _ in 0..10 {
         c.step();
@@ -932,24 +958,24 @@ mod tests {
     }
     #[test]
     fn separate_networks() {
-        let mut c = City::new(46, [18, 12, 16, 30, 24]);
-        c.edit(30, 36, Road);
-        c.edit(40, 44, Road);
-        c.edit(126, 132, Homes);
-        c.edit(136, 137, Commerce);
+        let mut c = City::new(46, [18, 12, 16, 60, 24]);
+        c.edit(60, 66, Road);
+        c.edit(70, 74, Road);
+        c.edit(184, 190, Homes);
+        c.edit(194, 195, Commerce);
         for _ in 0..15 {
             c.step();
         }
         assert_eq!(c.total.open[1], 0);
-        c.edit(37, 39, Road);
+        c.edit(67, 69, Road);
         for _ in 0..10 {
             c.step();
         }
         assert!(c.total.open[1] > 0);
         let links = c.destinations(Commerce);
-        assert_eq!(links[30], 31);
-        c.edit(38, 38, Erase);
-        assert_eq!(c.destinations(Commerce)[30], SIZE);
+        assert_eq!(links[60], 61);
+        c.edit(68, 68, Erase);
+        assert_eq!(c.destinations(Commerce)[60], SIZE);
     }
 }
 
@@ -994,5 +1020,36 @@ fn funded_route_workers_match_at_each_disruption() -> Result<(), String> {
         assert!(serial.encode()? == parallel.encode()? && !serial.world.finance.unlimited);
     }
     assert!(serial.total.people > 0 && serial.valid_finance());
+    Ok(())
+}
+
+#[test]
+fn river_keeps_its_channel_between_bridges() -> Result<(), String> {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    let p = |x, z| tile(x, z).unwrap();
+    for z in [59, 65] {
+        assert_eq!(c.edit(p(22, z), p(41, z), Road), 20);
+    }
+    c.edit(p(22, 60), p(41, 64), Homes);
+    let wet = (22..=41)
+        .map(|x| p(x, 62))
+        .find(|&i| river_tile(i))
+        .unwrap();
+    assert_eq!(c.edit(wet, wet, School), 0);
+    assert!(c.build_layer(wet, wet, Build::Tree).is_err());
+    for _ in 0..190 {
+        c.step();
+    }
+    assert!(c.total.people > 0 && c.valid_finance() && !c.world.finance.unlimited);
+    for (&id, l) in &c.world.lots {
+        assert!(!river_tile(id) || l.kind.road());
+    }
+    assert_eq!(c.edit(p(102, 117), p(123, 117), Stone), 22);
+    assert!(c.edit(p(105, 118), p(123, 121), Homes) > 0);
+    for _ in 0..20 {
+        c.step();
+    }
+    assert!(c.world.plots.keys().any(|&id| id < PLANE && id / SIDE > 96));
+    c.restore(&c.encode()?)?;
     Ok(())
 }

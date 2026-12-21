@@ -536,7 +536,7 @@ impl City {
 pub fn legacy_trial() -> Result<City, String> {
     use self::Action::*;
     let mut c = City::new(46, [36, 12, 16, 30, 24]);
-    let at = |x, z| tile(x, z).unwrap();
+    let at = |x, z| tile(x + 36, z).unwrap();
     c.edit(at(5, 12), at(60, 12), Road);
     c.edit(at(5, 13), at(54, 15), Homes);
     c.edit(at(6, 8), at(9, 11), Farms);

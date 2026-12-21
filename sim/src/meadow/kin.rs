@@ -190,7 +190,7 @@ fn child_inherits_shared_savings() {
 #[test]
 fn mixed_loft_child_keeps_both_roots_when_rehoused() -> Result<(), String> {
     let mut c = City::new(46, [36, 12, 16, 30, 24]);
-    let a = tile(22, 8).unwrap();
+    let a = tile(90, 25).unwrap();
     let h = a + 3 * PLANE;
     c.edit(a - SIDE - 8, a - SIDE + 7, Road);
     c.edit(a, a + 2 * SIDE, Homes);

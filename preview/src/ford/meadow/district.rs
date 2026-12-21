@@ -278,8 +278,8 @@ impl Meadow {
         }
         let p = self.camera.target;
         let center = tile(
-            ((p.x + 96.) / 2.).floor().clamp(0., 95.) as i32,
-            ((p.z + 96.) / 2.).floor().clamp(0., 95.) as i32,
+            ((p.x + 124.) / 2.).floor().clamp(0., 123.) as i32,
+            ((p.z + 124.) / 2.).floor().clamp(0., 123.) as i32,
         )
         .unwrap();
         g.layer(
@@ -605,7 +605,7 @@ impl Meadow {
         1=>"Mira travels from the loft to the mine and canopy. Try closing the stairs while the lift runs.",
         2 if t.cart.blocked=>"The lift is closed. The cart keeps its ore until the lift reopens.",
         2=>"Ore travels from the mine via the freight lift to the forge. Watch the delivered total.",
-        3=>"Tarin crosses from 95 to 0. The origin shifts while the caravan keeps its single admission.",
+        3=>"Tarin crosses from 123 to 0. The origin shifts while the caravan keeps its single admission.",
         _=>match lab.layer{
  Mine=>"Support 45,48 then excavate 45,47. Protected roots block the cut at 44,47.",
  Surface=>"Select a tile. Try the tree at 52,47 or pave the worn shortcut at 47,48 after Mira walks it.",

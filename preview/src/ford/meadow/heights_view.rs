@@ -15,7 +15,7 @@ const RUST: Dye = [0.72, 0.105, 0.031];
 const IRON: Dye = [0.073, 0.082, 0.12];
 
 fn local(id: Id, center: Id) -> V {
-    let dx = (i32::from(id % SIDE) - i32::from(center % SIDE) + 48).rem_euclid(96) - 48;
+    let dx = (i32::from(id % SIDE) - i32::from(center % SIDE) + 62).rem_euclid(124) - 62;
     let mut p = point(id);
     p.x = point(center).x + 2. * dx as f32;
     p
@@ -325,7 +325,7 @@ pub fn scene(t: &Heights, layer: Layer, selected: Id, center: Id) -> Mesh {
     for dz in -24..=24 {
         for dx in -24..=24 {
             let Some(id) = tile(
-                (i32::from(center % SIDE) + dx).rem_euclid(96),
+                (i32::from(center % SIDE) + dx).rem_euclid(124),
                 i32::from(center / SIDE) + dz,
             ) else {
                 continue;

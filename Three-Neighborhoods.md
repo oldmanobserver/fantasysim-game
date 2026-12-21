@@ -1,5 +1,12 @@
 # Alder Vale | Build across levels
 
+## Family projects
+
+Leave growth on in Land. An open surface district can welcome elves alongside human and dwarf families. Each people can sponsor a pair of homes after the first qualifying household and each eight additional households, up to eight projects per level. The town pays two crowns for the road, keeps at least 500 crowns and must have no arrears. Projects need clear sites and a reachable road. Residents provide the stairs and freight lift, dig rock or establish a supporting tree. Construction and household meals still run normally.
+
+An asterisk beside Mine or Canopy signals a family landing. Click to visit. Land explains delays and can pause further projects without removing existing homes. Manual construction remains available. Demolished projects still count toward the limit.
+
+
 Start **Play.cmd**. You have one empty, paused city. The four tabs keep the camera over the same address. Press **F4** to cycle, or use **F6 Surface**, **F7 Mine**, **F8 Canopy** and **F10 Loft**. The top bar counts everyone. The selected level shows how many live there.
 
 ## Build your first underground street
@@ -20,6 +27,6 @@ For a Loft, build the street and properties below first. Place stairs over the s
 - Click a stair or lift again with its own tool to close or reopen it. Inspect either end to check the connection. For a route between mine and canopy, connect the two surface landings by road. Freight needs lifts at both ends.
 - X erases zones, roads and whole properties on the selected level. Remove clears a landing's links or unused terrain. Remove upper uses before clearing their foundation. Restore a missing road to reactivate a landing.
 - Policy applies to future household sites. Preferred favors dwarves underground and elves in the canopy. Strict reserves new homes for the level's preferred species, human on Surface and Loft. Open lofts can welcome mixed households.
-- Undo and redo rewind the entire city together. F5 and F9 use a new Meadow-v15 slot with all levels, residents, trees, cargo and links. Start fresh.
+- Undo and redo rewind the entire city together. F5 and F9 use a new Meadow-v16 slot with all levels, residents, trees, cargo and links. Start fresh.
 
 The former prepared district is retained for automated testing. Its fixed caravan, riding tour, shortcut trial and population switch are separate from Free Build. Verify.cmd captures the player-built town in free_surface, free_mine, free_canopy and free_loft and records layers-check.json.

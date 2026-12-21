@@ -583,7 +583,7 @@ mod tests {
         c.edit(0, 3, Road);
         c.author(CopyRoad, 0, 3).unwrap();
         let initial = c.encode().unwrap();
-        assert!(c.author(Stamp, 94, 94).is_err());
+        assert!(c.author(Stamp, SIDE - 2, SIDE - 2).is_err());
         assert_eq!(c.encode().unwrap(), initial);
         c.author(Stamp, 100, 100).unwrap();
         assert_eq!(c.world.lots.len(), 8);

@@ -44,8 +44,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let mut game = ford::Game::new(&terrain);
     let mut meadow = ford::meadow::Meadow::new(&terrain);
+    meadow.start_tutorial();
     let mut legacy = false;
-    const TITLE: &str = "Fantasy Observer   |   Alder Vale RC2   |   F4 Cycle levels   |   F3 East Ford   |   F2 Preview";
+    const TITLE: &str = "Fantasy Observer   |   Alder Vale RC3   |   F4 Cycle levels   |   F3 East Ford   |   F2 Preview";
     let mut studio = cottage::Studio::new(observer_content::cottage::Row::new(
         &terrain.cottage,
         &terrain.materials,
@@ -88,6 +89,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             return;
         };
         if let WindowEvent::KeyboardInput { event: ref key, .. } = event {
+            if meadow.guided()
+                && matches!(
+                    key.physical_key,
+                    PhysicalKey::Code(KeyCode::F2 | KeyCode::F3)
+                )
+            {
+                return;
+            }
             if key.physical_key == PhysicalKey::Code(KeyCode::F3)
                 && game.active
                 && key.state.is_pressed()

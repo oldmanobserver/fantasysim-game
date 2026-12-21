@@ -2,6 +2,8 @@
 
 Open a local coding session with both existing folders accessible. A chat with only an attachment can work on that copy. Confirm the actual workspace before editing. The two repositories stay independent.
 
+R26 opens a 23-step guided first settlement on the 124 by 124 map. Esc skips it. Keep the surface river open, maintain slope-aware picking and verify automatic neighborhoods with normal funding.
+
 Read [Production](Production.md) and the current tracker first. P1 through P66 have individual local main commits. Start with the latest review in docs/observer/TASKS.md. The owner considers the current art sufficient. Prioritize simulation and management in Alder Vale. Open F > Economy to follow production, trade, firms, departmental budgets and credit cycles. Open P > Peoples for traditions, mana, festivals, regional growth, seasons, crises and politics. O > Living goals tracks six achievements. H runs all street activity in Living mode or makes fast projections in Ledger mode. P > Diplomacy includes local alliances and optional frontier campaigns. Use P > Households to explore six Town life reports. These update in live play. Try L > Food during a shortage. Read the gameplay sections in Alder-Vale.md for work schedules, household needs, business competition, civic decisions and civilization progression. Use fresh worlds. The funded campaign in Alder-Vale.md uses the standard 20,000 crowns. Verify.cmd checks its replay and captures the wonder budget.
 
 For the art review run Verify.cmd and use the timestamp folder name with scripts/Compare-Art.ps1 -Review <timestamp>. The script reads the original companion archive from the items repository. Open the resulting HTML in target/reviews to see pages 3 through 12 beside live captures. Optional -Baseline <earlier timestamp> adds matching older captures where available. All review output stays local. In Free Build try U by a resident, N on connected roads, M or Y near farms and Z near markets. See Alder-Vale.md for controls.
@@ -12,7 +14,7 @@ Read the current TASKS entry, docs/observer/Road-to-1.md and items Roadmap secti
 
 ## Windows playtest builds
 
-Start fresh in Meadow-v15. Run Verify.cmd for replay, recovery, accessibility and captures. Then run scripts/Package.ps1 from Windows PowerShell with Cargo available. It builds the preview, packages the Valley fixture and guides, extracts the ZIP to a separate directory, compares every file and runs capture from the extracted binary. Only use a package after it prints Verified. The archive and SHA256 file stay in target/packages. No distribution or external sign-off is implied.
+Start fresh in Meadow-v16. Run Verify.cmd for replay, recovery, accessibility and captures. Then run scripts/Package.ps1 from Windows PowerShell with Cargo available. It builds the preview, packages the Valley fixture and guides, extracts the ZIP to a separate directory, compares every file and runs capture from the extracted binary. Only use a package after it prints Verified. The archive and SHA256 file stay in target/packages. No distribution or external sign-off is implied.
 
 ## First desktop session
 

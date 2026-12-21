@@ -16,6 +16,7 @@ fn town(seed: u32, stone: bool) -> Result<City, String> {
             (42, z - 2, 51, z - 1, Commerce),
             (52, z - 4, 67, z - 1, Farms),
         ] {
+            let (x, u) = (x + 36, u + 36);
             if c.edit(tile(x, y).unwrap(), tile(u, v).unwrap(), kind) == 0 {
                 return Err(format!("Seed {seed}: empty {kind:?} edit at {x},{y}"));
             }

@@ -366,6 +366,7 @@ pub(super) fn garden_home(g: &Meadow) -> Id {
             let roof = hash(id as u32 + 172) % 7;
             (lot.kind == Homes
                 && lot.built()
+                && id.is_multiple_of(3)
                 && matches!(roof, 0 | 1 | 3 | 5)
                 && id / SIDE == 49
                 && id % SIDE < 34
@@ -422,6 +423,82 @@ pub(super) fn market_view(g: &Meadow) -> Option<Camera> {
         radius: 4.05,
     })
 }
+// A plinth belongs to one parcel. The untouched ground remains visible below
+// the downhill edge and the next house may sit on a different course.
+fn terrain_follow(g: &Meadow, vertices: &mut [[f32; 6]]) {
+    if g.layer == 0 {
+        for v in vertices {
+            v[1] += g.relief.rise(V::new(v[0], 0., v[2]));
+        }
+    }
+}
+fn terrace(g: &Meadow, m: &mut Mesh, start: usize, cells: &[Id], front: Option<Id>) {
+    if g.layer != 0 || cells.is_empty() {
+        return;
+    }
+    let mut lo = point(cells[0]);
+    let mut hi = lo;
+    let mut level = 0_f32;
+    let mut low = f32::MAX;
+    for &id in cells {
+        let p = point(id);
+        lo = lo.min(p);
+        hi = hi.max(p);
+        for d in [V::X + V::Z, V::X - V::Z, -V::X + V::Z, -V::X - V::Z] {
+            let h = g.relief.rise(p + d);
+            level = level.max(h);
+            low = low.min(h);
+        }
+    }
+    for v in &mut m.0[start..] {
+        v[1] += level;
+    }
+    if level - low < 0.025 {
+        return;
+    }
+    let c = (lo + hi) * 0.5;
+    let extent = hi - lo + V::splat(1.985);
+    let base = c + V::Y * (low - 0.09);
+    block(
+        m,
+        base,
+        extent.x,
+        level - low + 0.055,
+        extent.z,
+        [0.32, 0.265, 0.21],
+    );
+    block(
+        m,
+        c + V::Y * (level - 0.038),
+        extent.x + 0.01,
+        0.035,
+        extent.z,
+        [0.52, 0.44, 0.33],
+    );
+    if let Some(road) = front {
+        let q = point(road);
+        let edge = q.clamp(lo, hi);
+        let out = (q - edge).normalize_or_zero();
+        let threshold = edge + out;
+        let gap = level - g.relief.rise(threshold + out * 0.46);
+        if gap > 0.075 {
+            let steps = (gap / 0.115).ceil().clamp(1., 6.) as usize;
+            for n in 0..steps {
+                let run = 0.54 / steps as f32;
+                let h = gap * (1. - (n + 1) as f32 / (steps + 1) as f32);
+                let p = threshold + out * (run * (n as f32 + 0.5)) + V::Y * (level - gap - 0.1);
+                block(
+                    m,
+                    p,
+                    if out.x == 0. { 0.77 } else { run },
+                    h + 0.1,
+                    if out.z == 0. { 0.77 } else { run },
+                    [0.52, 0.44, 0.33],
+                );
+            }
+        }
+    }
+}
 pub fn buildings(g: &Meadow) -> Mesh {
     let squares = courts(g);
     let mut m = Mesh::default();
@@ -445,6 +522,7 @@ pub fn buildings(g: &Meadow) -> Mesh {
             for cell in g.city.property(id) {
                 rect(&mut m, point(cell), 1.98, 1.98, [0.42, 0.38, 0.25]);
             }
+            terrain_follow(g, &mut m.0[start..]);
             continue;
         }
         if g.layer == 3 && l.built() && l.kind == Homes {
@@ -548,10 +626,20 @@ pub fn buildings(g: &Meadow) -> Mesh {
                 v[2] = p.z + z * front.z - x * front.x;
             }
         }
+        if g.layer == 0 {
+            if let Some(plot) = plot.filter(|_| l.built() && !l.kind.road()) {
+                terrace(g, &mut m, start, &plot.cells(id), Some(plot.front));
+            } else {
+                terrain_follow(g, &mut m.0[start..]);
+            }
+        }
     }
+    harbor::moorings(g, &mut m);
     institutions::draw(g, &mut m);
+    let start = m.0.len();
     keep_view::draw(g, &mut m);
     street_view::draw(g, &mut m);
+    terrain_follow(g, &mut m.0[start..]);
     m
 }
 pub fn brush(g: &Meadow) -> Mesh {
@@ -865,7 +953,9 @@ mod harbor;
 mod mount;
 mod smooth;
 pub fn people(g: &Meadow) -> Mesh {
-    crowd(g, None)
+    let mut m = crowd(g, None);
+    terrain_follow(g, &mut m.0);
+    m
 }
 
 // Reuse the actual street positions, including collision offsets and facing.
@@ -894,8 +984,8 @@ pub(super) fn resident_view(g: &Meadow) -> Option<Camera> {
                 let look = forward * c + right * s;
                 let eye = focus + look * 1.16;
                 let Some(local) = tile(
-                    ((eye.x + 96.) * 0.5).floor() as i32,
-                    ((eye.z + 96.) * 0.5).floor() as i32,
+                    ((eye.x + 124.) * 0.5).floor() as i32,
+                    ((eye.z + 124.) * 0.5).floor() as i32,
                 ) else {
                     continue;
                 };

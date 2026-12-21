@@ -407,3 +407,268 @@ fn ferry_stays_inside_each_available_channel() {
         }
     }
 }
+
+// The channel is always longitudinal. Each berth occupies one row and
+// less than half the narrowest reach, leaving room for the opposite bank.
+fn landing(city: &City, id: Id) -> Option<(V, f32)> {
+    let p = point(id);
+    let (center, width) = landscape::reach(p.z);
+    let sign = (center - p.x).signum();
+    let bank = center - sign * width;
+    let distance = (bank - p.x) * sign;
+    if !(1.0..=3.01).contains(&distance) || landscape::drop_at(p.z.abs() + 1.) < 1.84 {
+        return None;
+    }
+    let first = id.checked_add_signed(sign as i16)?;
+    if !observer_sim::meadow::river_tile(first) {
+        return None;
+    }
+    for i in 1..=2 {
+        let wet = id.checked_add_signed(sign as i16 * i)?;
+        if city.world.lots.contains_key(&wet)
+            || city.service_at(wet).is_some()
+            || city.castle_reserved(wet)
+            || city.world.strata.trees.contains(&wet)
+        {
+            return None;
+        }
+    }
+    Some((V::new(bank, 0.526 - landscape::drop_at(p.z), p.z), sign))
+}
+
+pub(super) fn cleared_bank(city: &City, id: Id) -> bool {
+    let (center, _) = landscape::reach(point(id).z);
+    let outward = (point(id).x - center).signum() as i16;
+    (1..=2).any(|n| {
+        id.checked_add_signed(n * outward).is_some_and(|site| {
+            site < PLANE
+                && site / SIDE == id / SIDE
+                && city
+                    .world
+                    .lots
+                    .get(&site)
+                    .is_some_and(|l| matches!(l.kind, Homes | Commerce))
+                && landing(city, site).is_some()
+        })
+    })
+}
+
+pub(super) fn moorings(g: &Meadow, m: &mut Mesh) {
+    if g.layer != 0 {
+        return;
+    }
+    let ferry = channel(g);
+    for (&id, plot) in &g.city.world.plots {
+        if id >= PLANE
+            || !g
+                .city
+                .world
+                .lots
+                .get(&id)
+                .is_some_and(|l| l.built() && matches!(l.kind, Homes | Commerce))
+        {
+            continue;
+        }
+        let center = point(id);
+        if (center.x - landscape::reach(center.z).0).abs() > 18. {
+            continue;
+        }
+        for cell in plot.cells(id) {
+            let Some((water, sign)) = landing(&g.city, cell) else {
+                continue;
+            };
+            if ferry.is_some_and(|(at, lo, hi)| {
+                (at.x - water.x).abs() < 6.
+                    && (lo as f32 * 2. - 1. ..=hi as f32 * 2. + 1.).contains(&(water.z - at.z))
+            }) {
+                continue;
+            }
+            pier(
+                m,
+                water,
+                point(cell),
+                sign,
+                g.city.world.lots[&id].kind == Commerce,
+            );
+            break;
+        }
+    }
+}
+
+fn pier(m: &mut Mesh, water: V, home: V, sign: f32, shop: bool) {
+    let x = V::X * sign;
+    let dye = if shop { BRICK } else { BLUE };
+    let start = home + x * 0.97;
+    let end = water + x * 0.91;
+    let length = (end - start).dot(x);
+    let top = start + V::Y * 0.085;
+    let count = (length / 0.218).ceil() as u32;
+    let step = length / count as f32;
+    for j in 0..count {
+        let shade = 0.76 + noise(j + 17) * 0.24;
+        block(
+            m,
+            start + x * (step * (j as f32 + 0.5)),
+            step * 0.946,
+            0.085,
+            1.18,
+            ROPE.map(|c| c * shade),
+        );
+    }
+    let edge = top + x * length;
+    for side in [-1., 1.] {
+        let rail = V::Z * side * 0.49;
+        block(
+            m,
+            start + rail + x * length * 0.5 - V::Y * 0.135,
+            length,
+            0.136,
+            0.107,
+            WOOD,
+        );
+        for t in [0.18, length - 0.085] {
+            let cap = top + rail + x * t + V::Y * 0.26;
+            spar(m, cap, cap - V::Y * (cap.y - water.y + 0.15), 0.063, WOOD);
+            m.ring(cap.to_array(), 0.071, 0.071, 0.049, 7, ROPE);
+        }
+        line(
+            m,
+            top + rail + x * 0.18 + V::Y * 0.21,
+            edge + rail - x * 0.085 + V::Y * 0.21,
+            0.022,
+            ROPE,
+        );
+        let base = edge - x * 0.12 + rail;
+        spar(
+            m,
+            base - x * 0.56 - V::Y * 0.19,
+            base - V::Y * 0.83,
+            0.042,
+            OAK,
+        );
+    }
+    // Ladder recessed between the fenders.
+    for dz in [-0.18, 0.18] {
+        let a = end + V::Z * dz;
+        spar(m, a, a + V::Y * (edge.y - water.y + 0.11), 0.024, WOOD);
+    }
+    for j in 1..=7 {
+        let a = end + V::Y * (0.25 * j as f32);
+        spar(m, a - V::Z * 0.2, a + V::Z * 0.2, 0.021, ROPE);
+    }
+    let post = edge - x * 0.086 - V::Z * 0.49;
+    spar(m, post, post + V::Y * 0.86, 0.038, WOOD);
+    block(m, post + V::Y * 0.73, 0.155, 0.21, 0.155, SUN);
+    m.ring((post + V::Y * 0.94).to_array(), 0.172, 0., 0.139, 4, SLATE);
+    if shop {
+        crate_box(m, edge - x * 0.32 + V::Z * 0.25, 0.154);
+    } else {
+        cask(m, edge - x * 0.34 + V::Z * 0.25);
+    }
+    let berth = water + x * 1.49;
+    skiff(m, berth, dye, shop);
+    line(
+        m,
+        berth + V::Z * 0.68 + V::Y * 0.28,
+        end - x * 0.087 + V::Z * 0.49 + V::Y * 0.49,
+        0.014,
+        ROPE,
+    );
+}
+
+fn skiff(m: &mut Mesh, p: V, dye: Color, shop: bool) {
+    let section = |i: usize, side: f32| {
+        let z = i as f32 * 0.2 - 0.8;
+        let w = 0.339 - 0.451 * z * z;
+        let high = p + V::new(side * w, 0.21 + 0.17 * z * z, z);
+        let low = p + V::new(side * w * 0.71, -0.059, z);
+        [
+            low,
+            low.lerp(high, 0.57),
+            low.lerp(high, 0.84),
+            high,
+            high - V::Y * 0.114,
+        ]
+    };
+    for i in 0..8 {
+        for side in [-1., 1.] {
+            let a = section(i, side);
+            let b = section(i + 1, side);
+            for (j, color) in [OAK, dye, PLASTER, WOOD].into_iter().enumerate() {
+                quad(m, [a[j], a[j + 1], b[j + 1], b[j]], color);
+            }
+        }
+        quad(
+            m,
+            [
+                section(i, -1.)[4],
+                section(i, 1.)[4],
+                section(i + 1, 1.)[4],
+                section(i + 1, -1.)[4],
+            ],
+            INK,
+        );
+    }
+    for j in [0, 8] {
+        let a = section(j, -1.);
+        let b = section(j, 1.);
+        quad(m, [a[0], a[3], b[3], b[0]], WOOD);
+    }
+    for z in [-0.34, 0., 0.34] {
+        block(m, p + V::new(0., 0.162, z), 0.63 - z * z, 0.038, 0.12, ROPE);
+    }
+    if shop {
+        let mast = p + V::new(0., 0.17, -0.34);
+        spar(m, mast, mast + V::Y * 1.21, 0.024, WOOD);
+        let peak = mast + V::Y * 1.1;
+        let tack = mast + V::Y * 0.21;
+        let clew = tack + V::Z * 0.88;
+        for (a, b, c) in [
+            (peak, tack, PLASTER),
+            (tack, clew, PLASTER),
+            (clew, peak, BRICK),
+        ] {
+            m.tri(
+                a.to_array(),
+                b.to_array(),
+                (tack + V::new(0.14, 0.28, 0.27)).to_array(),
+                c,
+            );
+        }
+    } else {
+        for s in [-1., 1.] {
+            let a = p + V::new(-0.11 * s, 0.25, -0.45);
+            let b = p + V::new(0.11 * s, 0.245, 0.49);
+            spar(m, a, b, 0.016, PLASTER);
+            block(m, b, 0.081, 0.032, 0.186, OAK);
+        }
+    }
+}
+
+#[test]
+fn private_berths_stay_in_their_half_channel_and_row() {
+    for z in -120..120 {
+        let (center, width) = landscape::reach(z as f32);
+        for sign in [-1., 1.] {
+            let water = V::new(center - sign * width, -1.324, z as f32);
+            for distance in [1., 2., 3.] {
+                let mut m = Mesh::default();
+                pier(
+                    &mut m,
+                    water,
+                    V::new(water.x - sign * distance, 0.55, water.z),
+                    sign,
+                    z % 2 == 0,
+                );
+                assert!(
+                    !m.0.is_empty()
+                        && m.0.iter().all(|v| {
+                            (v[2] - water.z).abs() < 1.
+                                && (center - v[0]) * sign > 0.
+                                && v[1].is_finite()
+                        })
+                );
+            }
+        }
+    }
+}
