@@ -31,3 +31,7 @@ A well generates 100 mana but the conduit carries 30. A clinic needs 12, an open
 ## Verification
 
 Run scripts/Verify.ps1 and inspect lantern-check.json and the four lantern_*.png files in the new target/reviews directory. The source of the populated captures is sim/src/meadow/lantern_trial.rs. Timing covers 96 simulation ticks at 256, 1,000 and 10,000 residents. Added streets use completed plots and local job markets. The same cross-border order runs at each size. The test checks detour, return, recipients, fees, food conservation and equality after reloading at payment. It excludes setup, rendering and save time. The separate restore time includes validation and network reconstruction. These measurements do not establish a supported city size.
+
+## R16 emergency service
+
+Managed freight lifts charge five crowns to start and hold five mana for a safe descent separate from ten drive mana. After an outage check L > Utilities for the landing and rearm status. A closed market can be bypassed or repaired and allowed to pack down.

@@ -529,9 +529,9 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 city.utility_info(id),
                 [
                     "Click a road to change its services.",
-                    "Connect the source to a clinic.",
-                    "Check the limit at each conduit.",
-                    "Inspect after changing the load.",
+                    "Lift reserve costs 5 cr per start.",
+                    "Oil sheds lamp load. Widen adds 30.",
+                    "Inspect the main after a storm.",
                 ],
             )
         }

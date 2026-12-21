@@ -721,8 +721,116 @@ fn replay(live: &City) -> Result<(), String> {
     Ok(())
 }
 
+// Exercise the same freight at each hand-off. Once admitted, a border
+// closure must permit unloading but prevent the empty cart from leaving.
+fn interrupted_trade(live: &City) -> Result<(), String> {
+    for border in [true, false] {
+        let mut c = live.clone();
+        let entry = &live.world.trade.entries[0];
+        if border {
+            c.trade_action(0, TradeAction::Border)?;
+        } else if c.edit(entry.shop, entry.shop, Erase) == 0 {
+            return Err("Shop fault was not applied".into());
+        }
+        for _ in 0..60 {
+            c.step();
+        }
+        let e = &c.world.trade.entries[0];
+        let expected = match (border, entry.phase) {
+            (true, Assessed | Paid) => entry.phase,
+            (true, _) => Returning,
+            (false, HalfSold) => HalfSold,
+            (false, _) => Porters,
+        };
+        if e.phase != expected
+            || !c.valid_trade()
+            || c.world.finance.unlimited
+            || e.custody().iter().sum::<u32>() != 12
+        {
+            return Err(format!(
+                "Custody after {:?} expected {expected:?}, got {e:?}",
+                entry.phase
+            ));
+        }
+        c.restore(&c.encode()?)?;
+        if border {
+            c.trade_action(0, TradeAction::Border)?;
+        } else {
+            let other = c
+                .world
+                .plots
+                .keys()
+                .copied()
+                .find(|&id| id != entry.shop && c.workplace(id, Commerce) && c.staffed(id))
+                .ok_or("No replacement buyer")?;
+            c.trade_action(other, TradeAction::Shop)?;
+        }
+        for _ in 0..60 {
+            c.step();
+        }
+        let final_entry = &c.world.trade.entries[0];
+        if !final_entry.settled()
+            || final_entry.custody() != [0, 0, 4, 0, 0, 8]
+            || (entry.phase == HalfSold && final_entry.first_buyer != entry.first_buyer)
+        {
+            return Err("Trade failed to recover or lost first buyer".into());
+        }
+        let a = c.world.trade.accounts();
+        if a.treasury != 9 || a.guild != 2 || c.world.trade.entries.len() != 1 {
+            return Err("Interrupted sale changed assessment".into());
+        }
+    }
+    Ok(())
+}
+
+fn market_remedies() -> Result<(), String> {
+    let mut c = trade_fixture();
+    let a = tile(46, 48).unwrap();
+    let b = tile(48, 48).unwrap();
+    c.street_action(a, b, StreetAction::Designate)?;
+    while c.minute() < 550 {
+        c.step();
+    }
+    c.trade_action(0, TradeAction::Dispatch)?;
+    for _ in 0..8 {
+        c.step();
+    }
+    if c.world.trade.entries[0].phase != Paid || c.cart_open(a) {
+        return Err("Market failed to hold cart".into());
+    }
+    let checkpoint = c.encode()?;
+    for bypass in [false, true] {
+        c.restore(&checkpoint)?;
+        if bypass {
+            c.edit(a - 1 - SIDE, b + 1 - SIDE, Road);
+        } else {
+            c.street_action(a, b, StreetAction::Repair)?;
+            while c.minute() < 1080 {
+                c.step();
+            }
+        }
+        for _ in 0..96 {
+            c.step();
+        }
+        let e = &c.world.trade.entries[0];
+        let accounts = c.world.trade.accounts();
+        if !e.settled()
+            || e.detour != bypass
+            || e.custody() != [0, 0, 4, 0, 0, 8]
+            || accounts.treasury != 9
+            || accounts.guild != 2
+            || c.world.finance.unlimited
+            || !c.valid_finance()
+        {
+            return Err(format!("Market remedy bypass={bypass} failed: {e:?}"));
+        }
+    }
+    Ok(())
+}
+
 pub fn trade_check() -> Result<serde_json::Value, String> {
     let mut c = trade_fixture();
+    market_remedies()?;
     // A parallel lane keeps the depot reachable during the street market.
     let a = tile(46, 48).unwrap();
     let b = tile(48, 48).unwrap();
@@ -744,6 +852,7 @@ pub fn trade_check() -> Result<serde_json::Value, String> {
         match e.phase {
             Assessed | Paid | Unloaded | HalfSold => {
                 replay(&c)?;
+                interrupted_trade(&c)?;
                 checks += 1;
                 if e.phase == Paid {
                     c.trade_action(0, TradeAction::Treaty)?;
@@ -796,7 +905,7 @@ pub fn trade_check() -> Result<serde_json::Value, String> {
         }
     }
     Ok(
-        serde_json::json!({"reload_boundaries":checks,"entry":e,"shop":8,"stored":4,"fees":11,"accounts":a,"forge":t.forge}),
+        serde_json::json!({"reload_boundaries":checks,"fault_branches":checks*2,"market_remedies":2,"entry":e,"shop":8,"stored":4,"fees":11,"accounts":a,"forge":t.forge}),
     )
 }
 

@@ -406,3 +406,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. The first 
 P > Peoples > Neighbors shows a moving regional chart of seeded terrain and growing towns. Set a trade gate and connect a staffed shop. Weekly orders pay it 12 crowns. Copperdeep sets aside 18 until delivery. The train crosses the wrap and waits out closures. River Lark records voyages with drought limits. Only the rolling chart unloads sectors. Foreign cities remain aggregate simulations.
 
 Verified with normal funds, strict Clippy and locked workspace tests. Checked wrap, border interruption, reload, payment and drought limits.
+
+## R16 Gate recovery and emergency lift reserve
+
+Managed freight lifts charge five crowns to start and hold five mana for a safe descent separate from ten drive mana. After an outage check L > Utilities for the landing and rearm status. A closed market can be bypassed or repaired and allowed to pack down.
+
+Verified with normal funds, strict Clippy and locked workspace tests. Exercised eight gate fault branches, alternative buyers, both road remedies, empty treasury and loan recovery, single emergency descent and restoration. Freight safety is simulated without passenger animation.
