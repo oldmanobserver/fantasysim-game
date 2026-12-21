@@ -412,6 +412,7 @@ impl City {
                 }
             }
         }
+        let received = e.received;
         self.freight(&mut e, &sites, &active, &depots, advance, &needs);
         if meal {
             self.order_food(&mut e, &heads, &markets);
@@ -518,35 +519,53 @@ impl City {
                 }
                 // Stop on the way back from a distant shift or an outing.
                 // Do not walk past the market just to start a new round trip.
-                if !r.shopping && r.basket == 0 {
+                // When a new load arrives, a shopper walking across town
+                // may now have a quicker route to a fully stocked stall.
+                if r.basket == 0 && (!r.shopping || received != e.received) {
                     if heads[&home] == id
                         && e.stock[&home] < self.family(home).0 + u32::from(e.relief.ordered == 0)
                     {
                         let want = allowance(home, &e.stock);
+                        let previous = r.target.filter(|&t| r.shopping && t != home);
+                        let trip = |m: Id| {
+                            let door = self.world.plots[&m].front;
+                            let distance = |from: Id| {
+                                (door % SIDE).abs_diff(from % SIDE)
+                                    + (door % PLANE / SIDE).abs_diff(from % PLANE / SIDE)
+                                    + 12 * floor(door).abs_diff(floor(from))
+                            };
+                            let back = distance(self.world.plots[&home].front);
+                            (distance(r.at) + back, back)
+                        };
                         let shop = self.district(home).filter(|_| want > 0).and_then(|d| {
                             markets
                                 .get(&d)?
                                 .iter()
                                 .copied()
-                                .filter(|m| {
-                                    e.stock.get(m).is_some_and(|n| {
-                                        *n > expected.get(m).copied().unwrap_or_default()
-                                    })
+                                .filter_map(|m| {
+                                    let spare = e.stock.get(&m)?.saturating_sub(
+                                        expected.get(&m).copied().unwrap_or_default(),
+                                    );
+                                    if spare == 0 {
+                                        return None;
+                                    }
+                                    let (length, back) = trip(m);
+                                    // Keep the current queue position unless the
+                                    // alternative is strictly shorter and covers the order.
+                                    if previous
+                                        .is_some_and(|old| spare < want || length >= trip(old).0)
+                                    {
+                                        return None;
+                                    }
+                                    Some(((spare < want, length, back), m))
                                 })
-                                .min_by_key(|&m| {
-                                    let door = self.world.plots[&m].front;
-                                    let distance = |from: Id| {
-                                        (door % SIDE).abs_diff(from % SIDE)
-                                            + (door % PLANE / SIDE).abs_diff(from % PLANE / SIDE)
-                                            + 12 * floor(door).abs_diff(floor(from))
-                                    };
-                                    let back = distance(self.world.plots[&home].front);
-                                    let spare =
-                                        e.stock[&m] - expected.get(&m).copied().unwrap_or_default();
-                                    (spare < want, distance(r.at) + back, back)
-                                })
+                                .min_by_key(|(rank, _)| *rank)
+                                .map(|(_, m)| m)
                         });
                         if let Some(dest) = shop {
+                            if let Some(queued) = previous.and_then(|m| expected.get_mut(&m)) {
+                                *queued = queued.saturating_sub(want);
+                            }
                             *expected.entry(dest).or_default() += want;
                             r.shopping = true;
                             r.leisure = false;

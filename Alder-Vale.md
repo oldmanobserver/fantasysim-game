@@ -307,3 +307,7 @@ P > Peoples > Politics > Change policy cycles manual control, automatic aid and 
 ## R6 Graduated city administration
 
 F > Economy > Departments shows daily administration. Each home beyond 64 adds one crown per day. Each beyond 160 adds another. Difficulty toggles Demanding for two additional crowns per home daily. Returning to Standard stops the surcharge on the next bill without canceling debt. Two matched Ledger years verified the exact cash difference and live recovery after restoring normal difficulty.
+
+## R7 Reroute market shoppers
+
+Shoppers already walking to market now reconsider when a cart arrives. They switch only for a shorter trip with sufficient unclaimed food. The same two rapid builds that missed 8 and 9 portions now missed zero across seven days with no extra starter food. Existing lift disruption and recovery checks passed.
