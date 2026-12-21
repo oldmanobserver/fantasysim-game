@@ -4,8 +4,14 @@
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
 - **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v13 with FO-LANDD. Read Production.md for P6 through P66. Open P > Peoples for culture, magic, festivals, neighbors, seasons, crises and politics. O > Living goals tracks achievements. H defaults to Living for all systems. Ledger keeps the street clock held. P > Diplomacy includes Alliances and Frontier. War starts off. Open P > Households for Population, Families, Housing, Careers, Wealth and Justice. Try P > Journals and Hearings, then F > Economy for Production, Regional trade, Enterprises, Departments, Economic cycles and Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
-- **Evidence** 253 tests passed. See target/pr8-test.log and target/r8-2.log and target/r8-19.log.
-- **Next** R9 cultural legacies. Preserve the empty start and normal treasury. Keep human acceptance separate. No pushes.
+- **Evidence** 254 tests passed. A funded 95-day mixed town rejected early spending, compared export income with the Forge alternative, switched sponsors and replayed after reload. See target/pr9-test.log.
+- **Next** R10 onboarding. Preserve the empty start and normal treasury. Keep human acceptance separate. No pushes.
+
+## 20 December 2026 | R9 Cultural patronage
+
+Started on game a8fd243 and items 37e1107 on main. P > Peoples tracks each tradition through 90 live days of actual attendance. Pay 300 crowns to back one tradition. Guild fairs add one crown per export job, Forge craft recovers two more portions per successful repair and Grove tending raises the minimum outdoor harvest to 85%. Attendance must continue for the benefit to apply. Changing sponsors costs another 300.
+
+254 tests passed. A funded 95-day mixed town rejected early spending, compared export income with the Forge alternative, switched sponsors and replayed after reload. See target/pr9-test.log.
 
 ## 20 December 2026 | R8 Metropolitan scale
 

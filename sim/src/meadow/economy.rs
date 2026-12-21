@@ -384,6 +384,7 @@ impl City {
                     let farm = local[(e.repairs % local.len() as u64) as usize];
                     let stock = e.stock.get_mut(&farm).unwrap();
                     let yield_bonus = 3
+                        + 2 * u32::from(self.world.cultures.benefit(1))
                         + u32::from(self.world.ambitions.metallurgy())
                         + u32::from(self.world.ambitions.wonder());
                     if *stock <= 144 - yield_bonus {

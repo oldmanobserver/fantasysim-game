@@ -480,7 +480,10 @@ impl City {
             };
             let paid = if let Some(firm) = f.firms.get_mut(&j) {
                 let sale = if f.exports && !w.society.embargo() {
-                    (13 + 2 * skill + w.enterprises.industry_bonus(j)) * days
+                    (13 + 2 * skill
+                        + w.enterprises.industry_bonus(j)
+                        + i64::from(w.cultures.benefit(0)))
+                        * days
                 } else {
                     0
                 };

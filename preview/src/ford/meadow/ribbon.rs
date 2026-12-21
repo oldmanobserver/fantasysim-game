@@ -463,6 +463,9 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             c,
             "Community",
             &[
+                ("Fund Guild 300", Patron(0)),
+                ("Fund Forge 300", Patron(1)),
+                ("Fund Grove 300", Patron(2)),
                 ("Magic", Tray(28)),
                 ("Festivals", Tray(29)),
                 ("Neighbors", Tray(30)),

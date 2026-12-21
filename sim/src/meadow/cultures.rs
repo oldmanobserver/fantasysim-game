@@ -4,12 +4,17 @@ use services::Kind::{Forge, Grove, Guild, Library};
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Cultures {
+    seasons: [u8; 3],
+    patron: Option<usize>,
     population: [u32; 3],
     served: [u32; 3],
     pub(super) exchange: u32,
     homes: BTreeMap<Id, ([u32; 3], u32, u32)>,
 }
 impl Cultures {
+    pub(super) fn benefit(&self, i: usize) -> bool {
+        self.patron == Some(i) && self.seasons[i] == 90 && self.served[i] > 0
+    }
     pub(super) fn joy(&self, id: Id) -> u32 {
         self.homes.get(&id).map_or(0, |(p, h, s)| {
             (6 * h + 4 * s) / p.iter().sum::<u32>().max(1)
@@ -17,6 +22,30 @@ impl Cultures {
     }
 }
 impl City {
+    pub fn endow(&mut self, i: usize) -> Result<&'static str, String> {
+        let c = &self.world.cultures;
+        if i >= 3 || c.seasons[i] < 90 || c.served[i] == 0 {
+            return Err("Need 90 days of attendance and an active tradition.".into());
+        }
+        if c.patron == Some(i) {
+            return Err("Already sponsored.".into());
+        }
+        if self.world.finance.available() < 300 {
+            return Err("Reserve 300 crowns to endow a tradition.".into());
+        }
+        self.checkpoint();
+        let f = &mut self.world.finance;
+        if !f.unlimited {
+            f.cash -= 300;
+            f.outside += 300;
+        }
+        self.world.cultures.patron = Some(i);
+        Ok([
+            "Guild fairs add one crown per export job.",
+            "Forge craft recovers two more meals per repair.",
+            "Grove tending protects crops to 85%.",
+        ][i])
+    }
     pub(super) fn cultures_day(&mut self) {
         let mut review = Cultures::default();
         for (&id, r) in &self.world.economy.residents {
@@ -62,6 +91,11 @@ impl City {
                 review.exchange += *shared;
             }
         }
+        let old = &self.world.cultures;
+        review.patron = old.patron;
+        for i in 0..3 {
+            review.seasons[i] = (old.seasons[i] + u8::from(review.served[i] > 0)).min(90);
+        }
         self.world.cultures = review;
     }
     pub(super) fn valid_cultures(&self) -> bool {
@@ -83,7 +117,11 @@ impl City {
             local += l;
             shared += s;
         }
-        pop == c.population
+        c.seasons
+            .iter()
+            .all(|&d| d <= 90 && u64::from(d) <= self.world.ticks.saturating_add(240) / 720)
+            && c.patron.is_none_or(|i| i < 3 && c.seasons[i] == 90)
+            && pop == c.population
             && (0..3).all(|i| c.served[i] <= pop[i])
             && c.served.iter().sum::<u32>() == local
             && c.exchange == shared
@@ -124,6 +162,20 @@ impl City {
         } else {
             v.push("Select a home for attendance".into());
         }
+        v.push("One patronage   300 to switch".into());
+        for (i, title) in ["Guild +1 export", "Forge +2 repair", "Grove 85% yield"]
+            .into_iter()
+            .enumerate()
+        {
+            let state = if c.benefit(i) {
+                "On"
+            } else if c.patron == Some(i) {
+                "Idle"
+            } else {
+                ""
+            };
+            v.push(format!("{title}  {}/90 {state}", c.seasons[i]));
+        }
         v
     }
 }
@@ -161,5 +213,54 @@ fn mixed_district_loses_and_recovers_shared_stories() -> Result<(), String> {
             && !c.world.finance.unlimited
             && c.world.finance.cash > 0
     );
+    Ok(())
+}
+
+#[test]
+fn seasonal_customs_require_actual_participation() -> Result<(), String> {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let a = tile(12, 44).unwrap();
+    c.edit(a, a + 44, Road);
+    c.edit(a + SIDE, a + SIDE + 25, Homes);
+    for (i, k) in [Guild, Forge].into_iter().enumerate() {
+        c.place_service(a + 4 * i as Id - k.size() * SIDE, k)?;
+    }
+    c.edit(a + 10 - 2 * SIDE, a + 15 - SIDE, Commerce);
+    c.edit(a + 17 - SIDE, a + 21 - SIDE, Industry);
+    c.edit(a + 23 - 4 * SIDE, a + 34 - SIDE, Farms);
+    assert!(c.endow(0).is_err());
+    for _ in 0..95 * 720 {
+        c.step();
+    }
+    let mut craft = c.clone();
+    let before = c.world.finance.cash;
+    c.endow(0)?;
+    craft.endow(1)?;
+    assert_eq!(c.world.finance.cash, before - 300);
+    assert!(c.endow(2).is_err());
+    let mut copy = City::new(46, c.capacity);
+    copy.restore(&c.encode()?)?;
+    for town in [&mut c, &mut craft, &mut copy] {
+        for _ in 0..720 {
+            town.step();
+        }
+        assert!(
+            town.valid_finance() && !town.world.finance.unlimited && town.world.economy.conserved()
+        );
+    }
+    assert!(c.world == copy.world);
+    assert!(c.world.cultures.benefit(0) && craft.world.cultures.benefit(1));
+    assert!(
+        c.world.finance.firms.values().map(|a| a.sales).sum::<i64>()
+            > craft
+                .world
+                .finance
+                .firms
+                .values()
+                .map(|a| a.sales)
+                .sum::<i64>()
+    );
+    c.endow(1)?;
+    assert!(!c.world.cultures.benefit(0));
     Ok(())
 }

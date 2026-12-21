@@ -364,3 +364,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. 253 tests 
 Work allocation checks age, duty and district once per resident. Run cargo run --locked --release -p observer-sim --example metro with 2 or 19 rows per level. The funded seven-day city reached 11,700 residents in 3,344 homes across 76 districts with 9,219 crowns minimum, no arrears, imports or missed portions. The final day replayed exactly. Headless median tick time was 5.34 ms versus 0.48 ms for 1,241 people. The weekly review took 22.17 ms. The 10 MB save restored in 46 ms. Peak process memory including two copies was 80.4 MB. Interactive performance at this size remains unverified.
 
 Verified with normal funds, strict Clippy and locked workspace tests. 253 tests passed. See target/pr8-test.log and target/r8-2.log and target/r8-19.log.
+
+## R9 Cultural patronage
+
+P > Peoples tracks each tradition through 90 live days of actual attendance. Pay 300 crowns to back one tradition. Guild fairs add one crown per export job, Forge craft recovers two more portions per successful repair and Grove tending raises the minimum outdoor harvest to 85%. Attendance must continue for the benefit to apply. Changing sponsors costs another 300.
+
+Verified with normal funds, strict Clippy and locked workspace tests. 254 tests passed. A funded 95-day mixed town rejected early spending, compared export income with the Forge alternative, switched sponsors and replayed after reload. See target/pr9-test.log.

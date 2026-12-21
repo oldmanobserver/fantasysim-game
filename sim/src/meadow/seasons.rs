@@ -65,6 +65,8 @@ impl City {
         let rate = climate(self.day(), self.world.seed).2;
         if self.world.seasons.funded {
             rate.max(95)
+        } else if self.world.cultures.benefit(2) {
+            rate.max(85)
         } else {
             rate
         }
