@@ -84,6 +84,30 @@ pub(super) fn spray(m: &mut Mesh, p: V, r: f32, hue: f32, light: f32, seed: u32)
 pub(super) fn tree(m: &mut Mesh, p: V, i: u32) {
     let i = i % 100000;
     let h = 2.28 + noise(i + 3) * 2.19;
+    tree_at_height(m, p, i, h);
+}
+
+pub(super) fn planted(m: &mut Mesh, p: V, id: Id, garden: bool, protected: bool) {
+    let i = hash(id.into()) % 100000;
+    let h = if garden {
+        1.72 + noise(i + 3) * 0.66
+    } else {
+        2.08 + noise(i + 3) * 1.06
+    };
+    tree_at_height(m, p, i, h);
+    if protected {
+        m.ring(
+            (p + V::Y * 0.34).to_array(),
+            0.205,
+            0.20,
+            0.105,
+            8,
+            [1., 0.68, 0.12],
+        );
+    }
+}
+
+fn tree_at_height(m: &mut Mesh, p: V, i: u32, h: f32) {
     let leaf = noise(i + 72);
     if leaf < 0.265 {
         m.ring(p.to_array(), h * 0.045, h * 0.019, h * 0.58, 6, WOOD);

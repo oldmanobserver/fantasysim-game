@@ -1073,6 +1073,7 @@ impl Gpu {
             "vale_festival",
             "vale_neighbors_walk",
             "vale_neighbors_later",
+            "vale_planting",
             "vale_quay",
             "vale_banks",
             "vale_capital",

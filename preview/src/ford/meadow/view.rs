@@ -136,9 +136,15 @@ fn infrastructure(g: &Meadow, m: &mut Mesh) {
     }
     if g.layer == 0 {
         for &i in &st.trees {
-            if !st.supports.contains(&(i + 2 * PLANE)) {
+            if g.city.root(i) == i && !st.supports.contains(&(i + 2 * PLANE)) {
                 let p = point(i);
-                heights_view::tree(m, p + V::Y * g.relief.rise(p), st.protected.contains(&i));
+                foliage::planted(
+                    m,
+                    p + V::Y * g.relief.rise(p),
+                    i,
+                    false,
+                    st.protected.contains(&i),
+                );
             }
         }
     }
@@ -603,7 +609,20 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
         }
         if layer == 0 {
             if let Some(plot) = plot.filter(|_| l.built() && !l.kind.road()) {
-                terrace(g, &mut m, start, &plot.cells(id), Some(plot.front));
+                let cells = plot.cells(id);
+                // Plant at the finished garden level, including on raised riverfront lots.
+                for &cell in &cells {
+                    if cell != id && g.city.world.strata.trees.contains(&cell) {
+                        foliage::planted(
+                            &mut m,
+                            point(cell),
+                            cell,
+                            true,
+                            g.city.world.strata.protected.contains(&cell),
+                        );
+                    }
+                }
+                terrace(g, &mut m, start, &cells, Some(plot.front));
             } else {
                 terrain_follow(g, &mut m.0[start..]);
             }

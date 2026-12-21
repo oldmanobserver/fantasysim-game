@@ -526,3 +526,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. 289 tests 
 Stagger neighbor visits between connected homes during daylight and rotate doorstep gatherings. Reserve household shoppers and staff. Use existing trip and save state. The 42-home morning test had 24 of 148 residents walking at 10:30.
 
 Verified with normal funds, strict Clippy and locked workspace tests. 290 tests passed. Compare vale_neighbors_walk and vale_neighbors_later at 4x under target/reviews/20261221-104103-848. The package matched 212 captures and passed SHA256 and the 11,376-resident replay. See target/packages/20261221-104450-793/candidate.json.
+
+## R36 Plant trees across vacant zones and residential gardens
+
+Plant trees by click or drag on open land, vacant zones and finished home gardens. Skip blocked tiles, preserve underlying paint and allow construction after removal. Use varied woodland models and fit garden trees to the raised plot surface.
+
+Verified with normal funds, strict Clippy and locked workspace tests. 291 tests passed. See vale_planting under target/reviews/20261221-105849-148. The package matched 213 captures and passed SHA256 and the 11,376-resident replay. See target/packages/20261221-110058-748/candidate.json.

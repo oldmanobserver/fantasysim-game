@@ -580,7 +580,9 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
             }
             Build::Lift => "Connect freight to the surface. Residents also need stairs.",
             Build::Support => "Reinforce an excavated tile for two stone.",
-            Build::Tree => "Plant a tree on the surface.",
+            Build::Tree => {
+                "Click or drag on open land, vacant zones or back gardens. Remove trees to build."
+            }
             Build::Protect => "Click a tree to protect it. Click again to release protection.",
             Build::Remove if g.layer == 0 => {
                 "Remove an unprotected tree. Use X to erase zoning or properties."

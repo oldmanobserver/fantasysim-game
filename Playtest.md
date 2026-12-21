@@ -6,6 +6,10 @@ Extract the whole folder on a Windows machine without a development checkout. Op
 
 Record the build, Windows version, graphics device, display scale, elapsed time and first point of confusion. Record whether the game starts, the first meal succeeds and the player can explain where it came from.
 
+## Planting on zoned land
+
+Pause with a road and empty Homes tiles. Drag Plant tree across both. Check that only eligible land gets trees and one Undo clears the stroke. Redo, resume and check for homes next door. Plant behind a finished home, save and reload. Remove a tree on an unbuilt roadside tile and watch the preserved zone develop when demand allows.
+
 ## Neighborhood activity
 
 Build two strips of housing along a connected road. At 4x around 10:30 on day one, look for people walking between doors. Follow a visitor home. Check that Pause freezes travel and saving and loading mid-trip preserves the route. Check a separate town with farms and shops for normal shifts and deliveries.

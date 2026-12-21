@@ -94,6 +94,10 @@ impl City {
             })
     }
     pub fn can_zone(&self, id: Id, k: Use) -> bool {
+        self.zone_allowed(id, k, false)
+    }
+    // Existing paint and back gardens can share a tree. New construction cannot.
+    fn zone_allowed(&self, id: Id, k: Use, existing: bool) -> bool {
         if id >= SIZE {
             return false;
         }
@@ -101,7 +105,7 @@ impl City {
             return true;
         }
         if (!k.road() && river_tile(id))
-            || !self.ready(id)
+            || !(self.ready(id) || existing && floor(id) == 0 && self.tree_space(id))
             || self.service_at(id).is_some()
             || (k != Road && self.pending_paving(id))
             || self.street_reserved(id)
@@ -165,9 +169,33 @@ impl City {
         }
     }
 
+    fn tree_space(&self, id: Id) -> bool {
+        self.world.lots.get(&id).is_none_or(|lot| {
+            let root = self.root(id);
+            if root != id {
+                return lot.kind == Homes && self.world.lots[&root].built();
+            }
+            !lot.kind.road()
+                && !lot.kind.special()
+                && lot.progress == 0
+                && !self.world.plots.contains_key(&id)
+        })
+    }
+
     pub fn layer_preview(&self, a: Id, b: Id, tool: Build) -> Result<Vec<Id>, String> {
         if a >= SIZE || b >= SIZE || floor(a) != floor(b) {
             return Err("Choose a single level".into());
+        }
+        if tool == Tree && a != b {
+            let ids: Vec<_> = area(a, b, Inspect)
+                .into_iter()
+                .filter(|&id| self.layer_preview(id, id, Tree).is_ok())
+                .collect();
+            return if ids.is_empty() {
+                Err("No open ground or back gardens here".into())
+            } else {
+                Ok(ids)
+            };
         }
         let s = &self.world.strata;
         let under = a % PLANE;
@@ -256,10 +284,10 @@ impl City {
             Tree => {
                 if a >= PLANE
                     || s.trees.contains(&a)
-                    || self.world.lots.contains_key(&a)
+                    || !self.tree_space(a)
                     || (1..4).any(|i| s.landing(i * PLANE + a))
                 {
-                    return Err("Choose empty surface land".into());
+                    return Err("Choose open ground, a vacant zone or a back garden".into());
                 }
             }
             Protect => {
@@ -337,7 +365,7 @@ impl City {
                 s.stone -= 2;
             }
             Tree => {
-                s.trees.insert(a);
+                s.trees.extend(ids.iter().copied());
             }
             Protect => {
                 if !s.protected.insert(a) {
@@ -384,7 +412,7 @@ impl City {
             && s.trees.iter().all(|&id| {
                 id < PLANE
                     && !river_tile(id)
-                    && !self.world.lots.contains_key(&id)
+                    && self.tree_space(id)
                     && !(1..4).any(|i| s.landing(i * PLANE + id))
             })
             && s.names
@@ -402,7 +430,7 @@ impl City {
                 .world
                 .lots
                 .iter()
-                .all(|(&id, l)| self.can_zone(id, l.kind))
+                .all(|(&id, l)| self.zone_allowed(id, l.kind, true))
     }
 }
 #[cfg(test)]
@@ -411,6 +439,37 @@ mod tests {
     fn city() -> City {
         City::new(46, [36, 12, 16, 30, 24])
     }
+    #[test]
+    fn planting_keeps_zones_and_gardens() {
+        let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+        let road = tile(52, 60).unwrap();
+        let front = road + SIDE;
+        let yard = front + SIDE;
+        c.edit(road, road + 1, Road);
+        c.edit(front, yard + 1, Homes);
+        assert_eq!(c.layer_preview(road, front, Tree).unwrap(), [front]);
+        assert_eq!(c.build_layer(road, front, Tree).unwrap(), 1);
+        assert!(c.undo(false) && c.world.strata.trees.is_empty());
+        assert!(c.undo(true));
+        for _ in 0..12 {
+            c.step();
+        }
+        assert_eq!(c.world.lots[&front].progress, 0);
+        assert!(c.world.lots[&(front + 1)].built());
+        assert!(c.build_layer(front + 1, front + 1, Tree).is_err());
+        assert_eq!(c.build_layer(yard, yard + 1, Tree).unwrap(), 2);
+        c.build_layer(yard + 1, yard + 1, Protect).unwrap();
+        let mut loaded = city();
+        loaded.restore(&c.encode().unwrap()).unwrap();
+        assert_eq!(loaded.world, c.world);
+        loaded.build_layer(front, front, Remove).unwrap();
+        for _ in 0..12 {
+            loaded.step();
+        }
+        assert!(loaded.world.lots[&front].built());
+        assert!(loaded.valid_strata());
+    }
+
     #[test]
     fn access_is_independent_and_round_trips() {
         let mut c = city();

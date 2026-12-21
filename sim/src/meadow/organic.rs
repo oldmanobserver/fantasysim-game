@@ -174,7 +174,8 @@ impl City {
         let cells = || adjacent(base).filter(|&id| free(id));
         let a = cells().find(|&id| {
             layer == 1
-                || (!river_tile(id % PLANE)
+                || (!self.world.lots.contains_key(&(id % PLANE))
+                    && !river_tile(id % PLANE)
                     && (s.trees.contains(&(id % PLANE))
                         || self
                             .layer_preview(id % PLANE, id % PLANE, Build::Tree)

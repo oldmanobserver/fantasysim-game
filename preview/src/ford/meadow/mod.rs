@@ -1553,6 +1553,36 @@ impl Meadow {
             self.refresh();
             return;
         }
+        if name == "vale_planting" {
+            self.city = City::new_game(self.city.world.seed, self.city.capacity);
+            let at = |x, z| tile(x, z).unwrap();
+            self.city.edit(at(44, 60), at(63, 60), Road);
+            self.city.edit(at(44, 57), at(63, 59), Homes);
+            self.city
+                .build_layer(at(51, 59), at(53, 59), Build::Tree)
+                .unwrap();
+            for _ in 0..16 {
+                self.city.step();
+            }
+            self.city
+                .build_layer(at(49, 57), at(55, 57), Build::Tree)
+                .unwrap();
+            self.layer = 0;
+            self.tool = Inspect;
+            self.build = Some(Build::Tree);
+            self.camera = Camera {
+                target: point(at(52, 59)),
+                yaw: 0.24,
+                pitch: 0.72,
+                radius: 16.,
+            };
+            self.zoom = self.camera.radius;
+            self.speed = 1;
+            self.paused = true;
+            self.clock = 0.;
+            self.refresh();
+            return;
+        }
         if name == "vale_quay" {
             self.city = City::new_game(self.city.world.seed, self.city.capacity);
             for (x, z, u, w, k) in [
