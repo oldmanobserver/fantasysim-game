@@ -1,6 +1,20 @@
-//! Optional bell motifs with captions. The game never waits for the audio device.
+//! Interactive soundscape, spoken directions and captioned events. Playback stays off the game thread.
+use super::score::Sound;
 use super::City;
-use std::sync::mpsc::{SyncSender, TrySendError};
+use std::sync::mpsc::Sender;
+type Line = Option<(&'static str, &'static str)>;
+#[derive(Clone, Copy, PartialEq)]
+struct Mix {
+    level: u8,
+    place: Sound,
+    guide: bool,
+}
+#[cfg_attr(not(windows), allow(dead_code))]
+enum Message {
+    State(Mix),
+    Effect(Sound),
+    Bell(Cue),
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Cue {
@@ -65,93 +79,260 @@ impl Cue {
 
 #[cfg(windows)]
 mod device {
-    use super::Cue;
+    use super::super::score;
+    use super::{Line, Message, Sound};
+    use std::sync::mpsc::Receiver;
     use windows::{
         core::Result,
-        Media::{Core::MediaSource, Playback::MediaPlayer},
+        Media::{Core::MediaSource, Playback::MediaPlayer, SpeechSynthesis::SpeechSynthesizer},
         Storage::Streams::{DataWriter, InMemoryRandomAccessStream},
     };
-
-    fn source(cue: Cue) -> Result<MediaSource> {
+    fn source(bytes: &[u8]) -> Result<MediaSource> {
         let stream = InMemoryRandomAccessStream::new()?;
         let writer = DataWriter::CreateDataWriter(&stream)?;
-        writer.WriteBytes(&cue.wave())?;
+        writer.WriteBytes(bytes)?;
         writer.StoreAsync()?.get()?;
         writer.DetachStream()?;
         stream.Seek(0)?;
         MediaSource::CreateFromStream(&stream, &"audio/wav".into())
     }
-
-    pub(super) fn play(rx: std::sync::mpsc::Receiver<(Cue, f64)>) -> Result<()> {
+    fn spoken(synth: &SpeechSynthesizer, title: &str, detail: &str) -> Result<MediaSource> {
+        let text = format!("{}. {}", title.trim_end_matches('.'), detail);
+        let stream = synth.SynthesizeTextToStreamAsync(&text.into())?.get()?;
+        MediaSource::CreateFromStream(&stream, &stream.ContentType()?)
+    }
+    pub(super) fn narrate(rx: Receiver<Line>) -> Result<()> {
         let player = MediaPlayer::new()?;
-        while let Ok((cue, volume)) = rx.recv() {
-            player.SetVolume(volume)?;
-            player.SetSource(&source(cue)?)?;
-            player.Play()?;
+        let synth = SpeechSynthesizer::new()?;
+        #[cfg(test)]
+        player.SetIsMuted(true)?;
+        player.SetVolume(0.82)?;
+        while let Ok(line) = rx.recv() {
+            let mut current = rx.try_iter().last().unwrap_or(line);
+            player.Pause()?;
+            while let Some((title, detail)) = current {
+                let clip = spoken(&synth, title, detail)?;
+                // A quick learner may already have advanced while Windows was speaking.
+                if let Some(next) = rx.try_iter().last() {
+                    current = next;
+                    continue;
+                }
+                player.SetSource(&clip)?;
+                player.Play()?;
+                break;
+            }
         }
         player.Close()
+    }
+    pub(super) fn play(rx: Receiver<Message>) -> Result<()> {
+        let music = MediaPlayer::new()?;
+        let town = MediaPlayer::new()?;
+        let effects = MediaPlayer::new()?;
+        let bells = MediaPlayer::new()?;
+        #[cfg(test)]
+        for p in [&music, &town, &effects, &bells] {
+            p.SetIsMuted(true)?;
+        }
+        music.SetIsLoopingEnabled(true)?;
+        town.SetIsLoopingEnabled(true)?;
+        music.SetSource(&source(&score::wave(Sound::Music))?)?;
+        let mut place = None;
+        let mut level = 0;
+        while let Ok(msg) = rx.recv() {
+            match msg {
+                Message::State(state) => {
+                    level = state.level;
+                    if level == 0 {
+                        for p in [&music, &town, &effects, &bells] {
+                            p.Pause()?;
+                        }
+                        continue;
+                    }
+                    if place != Some(state.place) {
+                        town.SetSource(&source(&score::wave(state.place))?)?;
+                        place = Some(state.place);
+                    }
+                    let gain = if level == 1 { 0.55 } else { 1. };
+                    let bed = gain * if state.guide { 0.42 } else { 1. };
+                    music.SetVolume(0.19 * bed)?;
+                    town.SetVolume(0.56 * bed)?;
+                    effects.SetVolume(0.65 * gain)?;
+                    bells.SetVolume(0.44 * gain)?;
+                    music.Play()?;
+                    town.Play()?;
+                }
+                Message::Effect(sound) if level > 0 => {
+                    effects.SetSource(&source(&score::wave(sound))?)?;
+                    effects.Play()?;
+                }
+                Message::Bell(cue) if level > 0 => {
+                    bells.SetSource(&source(&cue.wave())?)?;
+                    bells.Play()?;
+                }
+                _ => {}
+            }
+        }
+        for p in [music, town, effects, bells] {
+            p.Close()?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires Windows media playback and an installed voice"]
+    fn muted_device_check() -> Result<()> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        for level in [1, 0, 2] {
+            tx.send(Message::State(super::Mix {
+                level,
+                place: Sound::Mine,
+                guide: false,
+            }))
+            .unwrap();
+        }
+        tx.send(Message::Effect(Sound::Select)).unwrap();
+        drop(tx);
+        play(rx)?;
+        let (tx, rx) = std::sync::mpsc::channel();
+        tx.send(Some(("Open Road", "Select the highlighted button.")))
+            .unwrap();
+        drop(tx);
+        narrate(rx)?;
+        let synth = SpeechSynthesizer::new()?;
+        for src in [
+            source(&score::wave(Sound::Music))?,
+            source(&score::wave(Sound::Town))?,
+            source(&score::wave(Sound::Build))?,
+            spoken(&synth, "Choose Homes", "Private homes need a road.")?,
+        ] {
+            let player = MediaPlayer::new()?;
+            player.SetVolume(0.)?;
+            player.SetSource(&src)?;
+            player.Play()?;
+            for _ in 0..100 {
+                std::thread::sleep(std::time::Duration::from_millis(25));
+                if player.PlaybackSession()?.Position()?.Duration > 0 {
+                    break;
+                }
+            }
+            assert!(player.PlaybackSession()?.Position()?.Duration > 0);
+            player.Close()?;
+        }
+        Ok(())
     }
 }
 
 #[derive(Default)]
 pub(super) struct Bells {
-    worker: Option<std::thread::JoinHandle<()>>,
-    tx: Option<SyncSender<(Cue, f64)>>,
+    tx: Option<Sender<Message>>,
+    speech: Option<Sender<Line>>,
+    last: Option<Mix>,
+    line: Line,
+    pub(super) voice_off: bool,
     pub(super) level: u8,
     pub(super) unavailable: bool,
     recent: Option<Cue>,
     pub(super) remaining: f32,
 }
 impl Bells {
+    pub(super) fn initial() -> Self {
+        Self {
+            level: u8::from(cfg!(windows)),
+            ..Self::default()
+        }
+    }
     pub(super) fn caption(&self) -> Option<&'static str> {
         self.recent.map(Cue::caption)
     }
+    pub(super) fn label(&self) -> &'static str {
+        if self.unavailable {
+            "N/A"
+        } else {
+            ["Off", "Soft", "On"][self.level as usize]
+        }
+    }
     pub(super) fn cycle(&mut self) {
         self.level = (self.level + 1) % 3;
-        self.unavailable = false;
-        if self.level == 0 {
-            self.tx = None;
-            self.worker = None;
-            return;
-        }
-        #[cfg(windows)]
-        if self.tx.is_none() {
-            let (tx, rx) = std::sync::mpsc::sync_channel(2);
-            if let Ok(worker) =
-                std::thread::Builder::new()
-                    .name("Vale bells".into())
-                    .spawn(move || {
-                        let _ = device::play(rx);
-                    })
-            {
-                self.worker = Some(worker);
-                self.tx = Some(tx);
-            }
-        }
-        self.sound(Cue::Welcome)
     }
-    fn sound(&mut self, cue: Cue) {
-        if self.level == 0 {
-            return;
+    fn send(&mut self, msg: Message) {
+        if self.tx.as_ref().is_some_and(|tx| tx.send(msg).is_err()) {
+            self.tx = None;
+            self.unavailable = true;
         }
-        if let Some(tx) = &self.tx {
-            match tx.try_send((cue, if self.level == 1 { 0.22 } else { 0.55 })) {
-                Ok(()) | Err(TrySendError::Full(_)) => return,
-                Err(TrySendError::Disconnected(_)) => {}
+    }
+    pub(super) fn select(&mut self) {
+        self.send(Message::Effect(Sound::Select));
+    }
+    pub(super) fn place(&mut self, zone: bool) {
+        self.send(Message::Effect(if zone {
+            Sound::Zone
+        } else {
+            Sound::Build
+        }));
+    }
+    // Only the interactive window starts playback. Captures and simulations stay silent.
+    pub(super) fn update(
+        &mut self,
+        active: bool,
+        layer: u16,
+        up: bool,
+        populated: bool,
+        line: Line,
+    ) {
+        if self.last.is_none() {
+            if !active {
+                return;
+            }
+            #[cfg(windows)]
+            {
+                let (tx, rx) = std::sync::mpsc::channel();
+                std::thread::spawn(move || {
+                    let _ = device::play(rx);
+                });
+                self.tx = Some(tx);
+                let (tx, rx) = std::sync::mpsc::channel();
+                std::thread::spawn(move || {
+                    let _ = device::narrate(rx);
+                });
+                self.speech = Some(tx);
+            }
+            #[cfg(not(windows))]
+            {
+                self.unavailable = true;
+                self.voice_off = true;
             }
         }
-        self.level = 0;
-        self.tx = None;
-        self.unavailable = true;
+        let place = if layer == 1 {
+            Sound::Mine
+        } else if layer == 2 || up || !populated {
+            Sound::Forest
+        } else {
+            Sound::Town
+        };
+        let level = if active { self.level } else { 0 };
+        let line = line.filter(|_| level > 0 && !self.voice_off);
+        let state = Mix {
+            level,
+            place,
+            guide: line.is_some(),
+        };
+        if self.last != Some(state) {
+            self.send(Message::State(state));
+            self.last = Some(state);
+        }
+        if self.line != line {
+            if self
+                .speech
+                .as_ref()
+                .is_some_and(|tx| tx.send(line).is_err())
+            {
+                self.speech = None;
+                self.voice_off = true;
+            }
+            self.line = line;
+        }
     }
     pub(super) fn elapse(&mut self, dt: f32) -> bool {
-        if self.worker.as_ref().is_some_and(|h| h.is_finished()) {
-            self.worker = None;
-            self.tx = None;
-            self.level = 0;
-            self.unavailable = true;
-            return true;
-        }
         if self.remaining <= 0. {
             return false;
         }
@@ -180,7 +361,7 @@ impl Bells {
         };
         self.recent = Some(cue);
         self.remaining = 4.;
-        self.sound(cue);
+        self.send(Message::Bell(cue));
     }
 }
 
@@ -237,4 +418,37 @@ fn funded_captions_without_a_device() {
     assert!(!town.world.finance.unlimited && town.world.finance.cash > 0);
     assert!(bells.tx.is_none());
     assert!(bells.elapse(4.) && bells.caption().is_none());
+}
+
+#[test]
+fn directions_only_change_with_the_lesson_and_focus() {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut audio = Bells {
+        level: 1,
+        speech: Some(tx),
+        last: Some(Mix {
+            level: 0,
+            place: Sound::Forest,
+            guide: false,
+        }),
+        ..Default::default()
+    };
+    let line = Some(("Choose Homes", "Leave space for food."));
+    for _ in 0..30 {
+        audio.update(true, 0, false, false, line);
+    }
+    assert_eq!(rx.try_iter().collect::<Vec<_>>(), [line]);
+    audio.update(false, 0, false, false, line);
+    assert_eq!(rx.try_recv(), Ok(None));
+    audio.update(true, 1, false, true, line);
+    assert_eq!(rx.try_recv(), Ok(line));
+    assert_eq!(audio.last.unwrap().place, Sound::Mine);
+    audio.voice_off = true;
+    audio.update(true, 0, true, true, line);
+    assert_eq!(rx.try_recv(), Ok(None));
+    assert_eq!(audio.last.unwrap().place, Sound::Forest);
+    audio.voice_off = false;
+    audio.update(true, 0, false, true, None);
+    assert_eq!(audio.last.unwrap().place, Sound::Town);
+    assert!(rx.try_recv().is_err());
 }

@@ -18,6 +18,8 @@ mod medallions;
 mod panel;
 mod ribbon;
 mod riding;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod score;
 mod street_view;
 mod studio;
 mod tutorial;
@@ -93,6 +95,7 @@ enum Button {
 type CityScore = (u64, u32, u64, usize, u32, u32);
 pub struct Meadow {
     lesson: Option<usize>,
+    pulse: f32,
     desk: usize,
     nominee: usize,
     tray: u8,
@@ -170,6 +173,7 @@ impl Meadow {
     pub fn new(t: &Terrain) -> Self {
         Self {
             lesson: None,
+            pulse: 0.,
             camera: home(),
             district: None,
             in_district: false,
@@ -182,7 +186,7 @@ impl Meadow {
             facility: None,
             city: City::from_terrain(t),
             lantern: Default::default(),
-            access: Default::default(),
+            access: access::Menu::initial(),
             studio: Default::default(),
             history: Default::default(),
             breach: Default::default(),
@@ -423,6 +427,16 @@ impl Meadow {
         Ok(())
     }
     fn act(&mut self, b: Button) {
+        if matches!(
+            b,
+            Button::Tool(_)
+                | Button::Tray(_)
+                | Button::Level(_)
+                | Button::Play
+                | Button::BuildTool(_)
+        ) {
+            self.access.bells.select();
+        }
         if matches!(
             b,
             Button::Level(_)
@@ -935,6 +949,7 @@ impl Meadow {
         } else if let Some(tool) = self.build {
             match self.city.build_layer(a, b, tool) {
                 Ok(_) => {
+                    self.access.bells.place(false);
                     self.refresh();
                     self.selected = Some(a);
                 }
@@ -949,6 +964,9 @@ impl Meadow {
                 self.selected = None;
             }
             if n > 0 {
+                self.access
+                    .bells
+                    .place(matches!(self.tool, Homes | Commerce | Industry | Farms));
                 self.world = true;
                 self.vegetation = true;
                 self.actors = true;
@@ -1024,6 +1042,24 @@ impl Meadow {
         }
     }
     pub fn event(&mut self, event: &WindowEvent) {
+        use KeyCode::*;
+        if let WindowEvent::KeyboardInput { event: key, .. } = event {
+            if key.state.is_pressed() && !key.repeat {
+                match key.physical_key {
+                    PhysicalKey::Code(F11) => self.access.bells.cycle(),
+                    PhysicalKey::Code(F12) if self.guided() => self.access.bells.voice_off ^= true,
+                    PhysicalKey::Code(KeyCode::Backquote) if self.guided() => {
+                        self.access.still ^= true
+                    }
+                    _ => return self.play_event(event),
+                }
+                self.hud = true;
+                return;
+            }
+        }
+        self.play_event(event)
+    }
+    fn play_event(&mut self, event: &WindowEvent) {
         use Button::*;
         use KeyCode::*;
         if self.lesson.is_some() && self.lesson_event(event) {
@@ -1246,7 +1282,21 @@ impl Meadow {
             _ => {}
         }
     }
+    pub fn live_audio(&mut self, active: bool) {
+        let line = self.lesson.map(|i| tutorial::line(i, self.paused));
+        self.access.bells.update(
+            active,
+            self.layer,
+            self.climb > 0.45,
+            self.city.total.people > 0,
+            line,
+        );
+    }
     pub fn tick(&mut self, dt: f32) {
+        if self.guided() && !self.access.still {
+            self.pulse = (self.pulse + dt * 0.93).fract();
+            self.hud = true;
+        }
         if self.layer != 0 || self.in_district || self.guided() || self.follow.is_some() {
             self.treetop = None;
             self.climb = 0.;
@@ -1399,12 +1449,13 @@ impl Meadow {
         self.estate = None;
         self.history = Default::default();
         self.studio = Default::default();
-        self.access = Default::default();
+        self.access = access::Menu::initial();
         self.tray = 0;
         self.facility = None;
         self.lesson = None;
         if let Some(steps) = match name {
             "vale_tutorial" => Some(0),
+            "vale_homes_bright" | "vale_homes_dim" => Some(4),
             "vale_lesson" => Some(5),
             "vale_farm_drag" => Some(7),
             "vale_clinic" => Some(14),
@@ -1419,6 +1470,9 @@ impl Meadow {
         } {
             self.city = City::new_game(self.city.world.seed, self.city.capacity);
             self.walk_lesson(steps);
+            if name == "vale_homes_dim" {
+                self.tick(0.5 / 0.93);
+            }
             if matches!(name, "vale_skyline" | "vale_treetop" | "vale_headframe") {
                 self.lesson_action(Button::LeaveLesson);
                 self.camera.target = point(tile(46, 46).unwrap()) + V::Y * 3.3;

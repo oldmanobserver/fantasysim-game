@@ -20,6 +20,9 @@ pub(super) fn distance(g: &Meadow, p: V) -> f32 {
     (g.camera.target + g.camera.radius * V::new(r * s, h, r * c)).distance(p)
 }
 
+const GOWN_LENGTH: f32 = 1.139;
+const GOWN_RADIUS: f32 = 0.447;
+const HEM_SWAY: f32 = 0.043;
 const LINEN: Color = [0.96, 0.77, 0.51];
 const RUSSET: Color = [0.28, 0.089, 0.027];
 const INK: Color = [0.025, 0.009, 0.012];
@@ -399,8 +402,8 @@ impl Costume {
             linen,
         );
         smooth::round(m, first, waist + V::Y * 0.19, V::new(w, 0.49, w));
-        let hem = shoulder - if gown { 1.201 } else { 0.71 };
-        let radius = if gown { 0.404 } else { width * 1.35 };
+        let hem = shoulder - if gown { GOWN_LENGTH } else { 0.71 };
+        let radius = if gown { GOWN_RADIUS } else { width * 1.35 };
         let folds = if close { 20 } else { 8 };
         let rim = |i: usize, r: f32, y: f32| {
             let (s, c) = (TAU * i as f32 / folds as f32).sin_cos();
@@ -415,7 +418,7 @@ impl Costume {
             rim(
                 i,
                 r,
-                hem + 0.043 * (phase * TAU).cos() * (TAU * i as f32 / folds as f32).cos(),
+                hem + HEM_SWAY * (phase * TAU).cos() * (TAU * i as f32 / folds as f32).cos(),
             )
         };
         for i in 0..folds {
@@ -512,6 +515,109 @@ impl Costume {
     }
 }
 
+fn step_ankle(f: f32, side: f32, z: f32, walking: bool, dwarf: bool, gown: bool) -> V {
+    // Cubic return step and a planted stance, with each knee bending forward.
+    let u = if walking { (2. * f - 1.).max(0.) } else { 0. };
+    let x = if !walking {
+        side * 0.046
+    } else if f < 0.5 {
+        0.25 - f
+    } else {
+        0.5 * u * u * (3. - 2. * u) - 0.25
+    };
+    V::new(
+        x * if dwarf { 0.92 } else { 1.16 },
+        0.09 + (if gown { 0.061 } else { 0.133 }) * (TAU * 0.5 * u).sin(),
+        z,
+    )
+}
+
+fn boot(m: &mut Mesh, ankle: V, shoulder: f32, gown: bool, dwarf: bool, close: bool) {
+    if gown {
+        // The skirt covers the knees for the whole stride. Tuck the boot
+        // shaft inside the narrowest pleat, leaving the shoe free below it.
+        let cuff = V::new(ankle.x * 0.48, shoulder - GOWN_LENGTH + 0.079, ankle.z);
+        rod(m, cuff, ankle, 0.072, 0.067, LEATHER);
+    } else {
+        let hip = V::new(0., shoulder - 0.52, ankle.z);
+        let d = ankle - hip;
+        let len: f32 = if dwarf { 0.308 } else { 0.442 };
+        let knee = (hip + ankle) * 0.5
+            + V::new(-d.y, d.x, 0.).normalize_or_zero()
+                * (len * len - 0.25 * d.length_squared()).max(0.).sqrt();
+        rod(
+            m,
+            hip,
+            knee,
+            0.123,
+            0.088,
+            if dwarf { INK } else { [0.156, 0.089, 0.071] },
+        );
+        rod(m, knee, ankle, 0.094, 0.067, LEATHER);
+        if close {
+            rod(
+                m,
+                knee.lerp(ankle, 0.07),
+                knee.lerp(ankle, 0.244),
+                0.116,
+                0.101,
+                RUSSET,
+            );
+        }
+    }
+    lobe(
+        m,
+        ankle + V::new(0.051, -0.009, 0.),
+        V::new(0.161, 0.081, 0.108),
+        LEATHER,
+    );
+    if close {
+        lobe(
+            m,
+            ankle + V::new(0.051, -0.06, 0.),
+            V::new(0.171, 0.029, 0.109),
+            INK,
+        );
+    }
+}
+
+#[test]
+fn gown_boot_stays_inside_the_pleats_through_each_step() {
+    for step in 0..128 {
+        let phase = step as f32 / 128.;
+        let shoulder = 1.434 + 0.025 * (phase * TAU * 2.).cos();
+        let hem = shoulder - GOWN_LENGTH - HEM_SWAY;
+        for side in [-1.0_f32, 1.] {
+            let mut m = Mesh::default();
+            let ankle = step_ankle(phase, side, side * 0.192 * 0.53, true, false, true);
+            boot(&mut m, ankle, shoulder, true, false, true);
+            let mut tucked = false;
+            for tri in m.0.as_chunks::<3>().0 {
+                for i in 0..3 {
+                    let xyz = |j: usize| V::from_slice(&tri[j]);
+                    let mut v = xyz(i);
+                    let next = xyz((i + 1) % 3);
+                    // Clip each crossing edge at the lowest possible hem.
+                    if v.y < hem {
+                        if next.y < hem {
+                            continue;
+                        }
+                        v = v.lerp(next, (hem - v.y) / (next.y - v.y));
+                    }
+                    tucked = true;
+                    let t = (v.y - hem) / (GOWN_LENGTH + HEM_SWAY - 0.42);
+                    // Bound the inscribed ellipse using the deepest fold
+                    // and account for the chord between adjacent pleats.
+                    let radius =
+                        (GOWN_RADIUS * 0.887 * (1. - t) + 0.192 * 1.05 * t) * (TAU / 40.).cos();
+                    assert!((v.x / 0.89).hypot(v.z) < radius, "{step} {v:?}");
+                }
+            }
+            assert!(tucked);
+        }
+    }
+}
+
 pub(super) fn walker(
     m: &mut Mesh,
     phase: f32,
@@ -566,57 +672,8 @@ pub(super) fn walker(
     for side in [-1.0_f32, 1.] {
         let f = (phase + side.max(0.) * 0.5).rem_euclid(1.);
         let z = width * 0.53 * side;
-        // Cubic return step and a planted stance, with each knee bending forward.
-        let u = if walking { (2. * f - 1.).max(0.) } else { 0. };
-        let x = if !walking {
-            side * 0.046
-        } else if f < 0.5 {
-            0.25 - f
-        } else {
-            0.5 * u * u * (3. - 2. * u) - 0.25
-        };
-        let ankle = V::new(
-            x * if dwarf { 0.92 } else { 1.16 },
-            0.09 + 0.133 * (TAU * 0.5 * u).sin(),
-            z,
-        );
-        let hip = V::new(0., shoulder - 0.52, z);
-        let d = ankle - hip;
-        let len: f32 = if dwarf { 0.308 } else { 0.442 };
-        let knee = (hip + ankle) * 0.5
-            + V::new(-d.y, d.x, 0.).normalize_or_zero()
-                * (len * len - 0.25 * d.length_squared()).max(0.).sqrt();
-        rod(
-            m,
-            hip,
-            knee,
-            0.123,
-            0.088,
-            if dwarf { INK } else { [0.156, 0.089, 0.071] },
-        );
-        rod(m, knee, ankle, 0.094, 0.067, LEATHER);
-        lobe(
-            m,
-            ankle + V::new(0.051, -0.009, 0.),
-            V::new(0.161, 0.081, 0.108),
-            LEATHER,
-        );
-        if close {
-            rod(
-                m,
-                knee.lerp(ankle, 0.07),
-                knee.lerp(ankle, 0.244),
-                0.116,
-                0.101,
-                RUSSET,
-            );
-            lobe(
-                m,
-                ankle + V::new(0.051, -0.06, 0.),
-                V::new(0.171, 0.029, 0.109),
-                INK,
-            );
-        }
+        let ankle = step_ankle(f, side, z, walking, dwarf, gown);
+        boot(m, ankle, shoulder, gown, dwarf, close);
         let arm = V::new(0., shoulder - 0.065, side * width * 1.1);
         let gesture = if !walking && side > 0. && dye & 4 != 0 {
             0.46 + 0.38 * (TAU * phase).sin()

@@ -12,7 +12,7 @@ pub(super) struct Menu {
     pub(super) immersive: bool,
     german: bool,
     pub(super) bells: bells::Bells,
-    still: bool,
+    pub(super) still: bool,
     focus: Option<Button>,
 }
 #[derive(Clone, Copy, PartialEq)]
@@ -27,6 +27,14 @@ pub(super) enum Action {
     Still,
 }
 
+impl Menu {
+    pub(super) fn initial() -> Self {
+        Self {
+            bells: bells::Bells::initial(),
+            ..Self::default()
+        }
+    }
+}
 impl Meadow {
     pub(super) fn access_action(&mut self, a: Action) {
         self.hud = true;
@@ -175,7 +183,7 @@ const ACTIONS: [(&str, &str, Action); 8] = [
     ("B   Magnifier", "B   Lupe", Lens),
     ("V   Hide HUD", "V   Ansicht", Hide),
     ("Guide in German", "Anleitung auf Englisch", Language),
-    ("Bell cues", "Glocken", Sound),
+    ("F11 Audio", "F11 Ton", Sound),
     ("Static captions", "Feste Hinweise", Still),
     ("F1   Close", "F1   Schliessen", Guide),
 ];

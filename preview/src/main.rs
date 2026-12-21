@@ -88,6 +88,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let Event::WindowEvent { event, .. } = event else {
             return;
         };
+        match &event {
+            WindowEvent::Focused(false) | WindowEvent::CloseRequested => meadow.live_audio(false),
+            WindowEvent::RedrawRequested => meadow.live_audio(
+                game.active
+                    && !legacy
+                    && window.has_focus()
+                    && window.inner_size().width > 0
+                    && window.inner_size().height > 0,
+            ),
+            _ => {}
+        }
         if let WindowEvent::KeyboardInput { event: ref key, .. } = event {
             if meadow.guided()
                 && matches!(

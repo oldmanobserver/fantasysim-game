@@ -148,6 +148,7 @@ impl Meadow {
     pub fn start_tutorial(&mut self) {
         self.city.world.organic.enabled = true;
         self.lesson = Some(0);
+        self.pulse = 0.;
         self.hover = None;
         self.tray = 0;
         self.layer = 0;
@@ -181,6 +182,7 @@ impl Meadow {
     fn advance(&mut self) {
         if let Some(i) = self.lesson {
             self.lesson = Some(i + 1);
+            self.pulse = 0.;
             if matches!(STEPS[i + 1].0, Wait) {
                 self.speed = 12;
             }
@@ -309,8 +311,20 @@ fn project(g: &Meadow, mut p: V) -> (f32, f32) {
         360. - q.y * g.size.1 as f32 / (2. * g.scale()),
     )
 }
-fn outline(c: &mut Canvas<Button>, [x, y, w, h]: [f32; 4]) {
-    for (d, t, color) in [(4., 4., BG), (3., 3., GOLD)] {
+pub(super) fn line(i: usize, paused: bool) -> (&'static str, &'static str) {
+    let (task, title, detail) = STEPS[i];
+    match task {
+        Wait if paused=>("Press Resume to continue.",""),
+        Paint(x,z,u,v) if x!=u && z!=v => (title,"Hold the left mouse button and drag from one gold corner to the opposite corner. Then release."),
+        Choose(Graduate)=>("Select Keep playing to continue in your own town.",detail),
+        _=>(title,detail)
+    }
+}
+
+fn outline(c: &mut Canvas<Button>, [x, y, w, h]: [f32; 4], pulse: f32) {
+    let thick = 2.6 + 3.1 * pulse;
+    let glow = [0.96, 0.41 + 0.54 * pulse, 0.05 + 0.53 * pulse];
+    for (d, t, color) in [(thick + 1.4, thick + 2.6, BG), (thick, thick, glow)] {
         c.rect([x - d, y - d, w + 2. * d, t], color);
         c.rect([x - d, y + h, w + 2. * d, t], color);
         c.rect([x - d, y - d, t, h + 2. * d], color);
@@ -324,6 +338,11 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
         Wait if g.paused => Some(Play),
         _ => None,
     };
+    let pulse = if g.access.still {
+        0.65
+    } else {
+        0.5 + 0.5 * (g.pulse * std::f32::consts::TAU).cos()
+    };
     let mut rings = Vec::new();
     // Preserve every icon, price and label. Disabled controls still intercept clicks.
     for (r, b) in &mut c.buttons {
@@ -334,7 +353,7 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
         }
     }
     for r in rings {
-        outline(c, r);
+        outline(c, r, pulse);
     }
     if let Paint(x, z, u, v) = task {
         for id in area(tile(x, z).unwrap(), tile(u, v).unwrap(), Inspect) {
@@ -344,7 +363,7 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
             let p = point(id);
             let (a, b) = project(g, p - V::new(0.81, 0., 0.81));
             let (e, f) = project(g, p + V::new(0.81, 0., 0.81));
-            outline(c, [a, b, e - a, f - b]);
+            outline(c, [a, b, e - a, f - b], pulse);
         }
     }
     c.panel([232., 64., 658., 113.], BG);
@@ -371,10 +390,28 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
         WHITE,
     );
     c.text(250., 142., 0, detail, SOFT);
+    let sound = &g.access.bells;
+    c.text(
+        505.,
+        79.,
+        0,
+        &format!(
+            "F11 {}   F12 {}",
+            sound.label(),
+            if sound.voice_off || sound.level == 0 {
+                "Voice off"
+            } else {
+                "Voice on"
+            }
+        ),
+        SOFT,
+    );
     c.buttons.push(([232., 64., 658., 113.], Ignore));
     c.button([748., 73., 130., 28.], "Skip   Esc", LeaveLesson, false);
     if target == Some(Graduate) {
-        c.button([516., 539., 248., 42.], "Keep playing", Graduate, true);
+        let done = [516., 539., 248., 42.];
+        c.button(done, "Keep playing", Graduate, true);
+        outline(c, done, pulse);
     }
     c.panel([458., 604., 364., 26.], BG);
     let hint = if let Paint(x, z, u, v) = task {
@@ -616,4 +653,23 @@ fn wheel_reaches_real_tree_and_returns_to_ground() {
     assert_eq!(g.layer, 1);
     assert_eq!(g.camera.target.x, point(mine).x);
     assert_eq!(before, g.city.encode().unwrap());
+}
+
+#[test]
+fn paused_targets_pulse_without_changing_the_hit_boxes() {
+    for i in [4, 5, 25] {
+        let mut g=Meadow::new(&serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap());
+        g.walk_lesson(i);
+        let first = panel::draw(&mut g);
+        let buttons = g.buttons.clone();
+        let ticks = g.city.world.ticks;
+        g.tick(0.5 / 0.93);
+        assert!(first != panel::draw(&mut g));
+        assert!(buttons == g.buttons);
+        assert_eq!(ticks, g.city.world.ticks);
+        g.access.still = true;
+        let steady = panel::draw(&mut g);
+        g.tick(0.3);
+        assert!(steady == panel::draw(&mut g));
+    }
 }

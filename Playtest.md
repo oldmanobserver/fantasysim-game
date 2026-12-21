@@ -20,7 +20,7 @@ Record the last guided step that needed explanation. Try skipping and continuing
 2. Give the underground and canopy different access routes. Close a connection and identify which residents and firms lose access. Follow one taxed shipment and explain the recipients.
 3. Compare two responses to protests. Find the budget tradeoff. During a longer session, note the last time a management choice changed the outcome and which routines felt repetitive.
 4. Try a peaceful expedition. Follow one family through a change of ownership. Pin, branch and return. Compare Living with Ledger.
-5. Repeat the opening in grayscale with bells off, using keyboard navigation. Check that shortage and recovery are understandable. If desired, compare the two bell settings and static captions.
+5. Repeat the opening with F11 audio off. Check that the instructions and meal alerts are understandable. Try the backtick key for steady outlines. Enable sound again. Advance quickly and check that the narrator follows the latest instruction. Toggle F12, skip the lesson and switch windows. Listen for late speech and abrupt changes. Check the mix in a busy town, the mine and the canopy. Inspect walking residents at street height for boots or knees showing through skirts.
 6. Have a second player import a permitted local world, start an independent copy, finish the ferry scenario and export a chronicle. Keep personal data out of the record.
 
 For a defect, record the nearest day, level, action, observed and expected outcomes, and whether it repeats after loading. Keep reports and saves local unless sharing is explicitly authorized.

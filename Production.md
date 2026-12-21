@@ -496,3 +496,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. 281 tests 
 Surface shows the real elven homes, walks and residents above the street. With Inspect active, scroll over a tree home or click it to rise to the gallery. Pan and orbit there or scroll out to descend. Canopy remains available for editing. Click a mine entrance to visit its underground landing. Each lift adds a copper wheel.
 
 Verified with normal funds, strict Clippy and locked workspace tests. 282 tests passed including funded graduation, treetop zoom from a raised camera, descent and direct mine entry with unchanged city state. See target/reviews/20261221-071623-914.zip and vale_skyline.png, vale_treetop.png and vale_headframe.png. The extracted package matched all 205 captures and passed SHA256 verification and the 11,376-resident replay. See target/packages/20261221-071743-224/candidate.json.
+
+## R31 Pulse lesson targets, narrate steps and score the town
+
+Tutorial controls and remaining tiles pulse while paused. Backtick toggles steady outlines. F11 cycles audio levels and F12 toggles Windows tutorial narration. An original instrumental loop accompanies forest, town and mine ambience. Selection and placement have distinct sounds. Covered knees stay inside gowns with tucked boots and a shorter lift.
+
+Verified with normal funds, strict Clippy and locked workspace tests. 286 automated tests passed including funded graduation, steady and pulsing hit targets, audio transitions and gown clearance across 128 phases. The separate muted Windows device test passed. See target/reviews/20261221-091005-924.zip. The extracted package matched 207 captures and passed SHA256 verification and the 11,376-resident replay. See target/packages/20261221-091122-873/candidate.json.

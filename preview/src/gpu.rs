@@ -1039,6 +1039,8 @@ impl Gpu {
             "vale_housing",
             "vale_careers",
             "vale_tutorial",
+            "vale_homes_bright",
+            "vale_homes_dim",
             "vale_lesson",
             "vale_farm_drag",
             "vale_clinic",
