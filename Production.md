@@ -502,3 +502,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. 282 tests 
 Tutorial controls and remaining tiles pulse while paused. Backtick toggles steady outlines. F11 cycles audio levels and F12 toggles Windows tutorial narration. An original instrumental loop accompanies forest, town and mine ambience. Selection and placement have distinct sounds. Covered knees stay inside gowns with tucked boots and a shorter lift.
 
 Verified with normal funds, strict Clippy and locked workspace tests. 286 automated tests passed including funded graduation, steady and pulsing hit targets, audio transitions and gown clearance across 128 phases. The separate muted Windows device test passed. See target/reviews/20261221-091005-924.zip. The extracted package matched 207 captures and passed SHA256 verification and the 11,376-resident replay. See target/packages/20261221-091122-873/candidate.json.
+
+## R32 Bundle neural tutorial narration and remove ambient hiss
+
+Ship 27 offline English tutorial clips rendered with Kokoro v1.0 af_heart. Use scripts/Render-Voice.py for regeneration. Preserve F12 replay and cancellation. Remove continuous filtered noise from town, forest and mine loops while retaining individual events and the original music.
+
+Verified with normal funds, strict Clippy and locked workspace tests. 287 tests and a separate muted Windows playback check passed. All 27 MP3s decoded. Above 5 kHz ambient energy fell by 46 to 57 dB across the three loops. See target/reviews/20261221-095459-480.zip. The extracted package matched 207 captures and passed SHA256 verification and the 11,376-resident replay. See target/packages/20261221-095614-495/candidate.json.

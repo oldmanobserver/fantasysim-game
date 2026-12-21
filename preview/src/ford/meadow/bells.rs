@@ -2,7 +2,7 @@
 use super::score::Sound;
 use super::City;
 use std::sync::mpsc::Sender;
-type Line = Option<(&'static str, &'static str)>;
+type Line = Option<usize>;
 #[derive(Clone, Copy, PartialEq)]
 struct Mix {
     level: u8,
@@ -84,42 +84,34 @@ mod device {
     use std::sync::mpsc::Receiver;
     use windows::{
         core::Result,
-        Media::{Core::MediaSource, Playback::MediaPlayer, SpeechSynthesis::SpeechSynthesizer},
+        Media::{Core::MediaSource, Playback::MediaPlayer},
         Storage::Streams::{DataWriter, InMemoryRandomAccessStream},
     };
     fn source(bytes: &[u8]) -> Result<MediaSource> {
+        media(bytes, "audio/wav")
+    }
+    fn media(bytes: &[u8], mime: &str) -> Result<MediaSource> {
         let stream = InMemoryRandomAccessStream::new()?;
         let writer = DataWriter::CreateDataWriter(&stream)?;
         writer.WriteBytes(bytes)?;
         writer.StoreAsync()?.get()?;
         writer.DetachStream()?;
         stream.Seek(0)?;
-        MediaSource::CreateFromStream(&stream, &"audio/wav".into())
+        MediaSource::CreateFromStream(&stream, &mime.into())
     }
-    fn spoken(synth: &SpeechSynthesizer, title: &str, detail: &str) -> Result<MediaSource> {
-        let text = format!("{}. {}", title.trim_end_matches('.'), detail);
-        let stream = synth.SynthesizeTextToStreamAsync(&text.into())?.get()?;
-        MediaSource::CreateFromStream(&stream, &stream.ContentType()?)
+    fn spoken(i: usize) -> Result<MediaSource> {
+        media(super::super::tutorial::CLIPS[i], "audio/mpeg")
     }
     pub(super) fn narrate(rx: Receiver<Line>) -> Result<()> {
         let player = MediaPlayer::new()?;
-        let synth = SpeechSynthesizer::new()?;
         #[cfg(test)]
         player.SetIsMuted(true)?;
         player.SetVolume(0.82)?;
         while let Ok(line) = rx.recv() {
-            let mut current = rx.try_iter().last().unwrap_or(line);
             player.Pause()?;
-            while let Some((title, detail)) = current {
-                let clip = spoken(&synth, title, detail)?;
-                // A quick learner may already have advanced while Windows was speaking.
-                if let Some(next) = rx.try_iter().last() {
-                    current = next;
-                    continue;
-                }
-                player.SetSource(&clip)?;
+            if let Some(i) = rx.try_iter().last().unwrap_or(line) {
+                player.SetSource(&spoken(i)?)?;
                 player.Play()?;
-                break;
             }
         }
         player.Close()
@@ -179,7 +171,7 @@ mod device {
     }
 
     #[test]
-    #[ignore = "requires Windows media playback and an installed voice"]
+    #[ignore = "requires Windows media playback"]
     fn muted_device_check() -> Result<()> {
         let (tx, rx) = std::sync::mpsc::channel();
         for level in [1, 0, 2] {
@@ -194,16 +186,14 @@ mod device {
         drop(tx);
         play(rx)?;
         let (tx, rx) = std::sync::mpsc::channel();
-        tx.send(Some(("Open Road", "Select the highlighted button.")))
-            .unwrap();
+        tx.send(Some(0)).unwrap();
         drop(tx);
         narrate(rx)?;
-        let synth = SpeechSynthesizer::new()?;
         for src in [
             source(&score::wave(Sound::Music))?,
             source(&score::wave(Sound::Town))?,
             source(&score::wave(Sound::Build))?,
-            spoken(&synth, "Choose Homes", "Private homes need a road.")?,
+            spoken(4)?,
         ] {
             let player = MediaPlayer::new()?;
             player.SetVolume(0.)?;
@@ -433,7 +423,7 @@ fn directions_only_change_with_the_lesson_and_focus() {
         }),
         ..Default::default()
     };
-    let line = Some(("Choose Homes", "Leave space for food."));
+    let line = Some(4);
     for _ in 0..30 {
         audio.update(true, 0, false, false, line);
     }

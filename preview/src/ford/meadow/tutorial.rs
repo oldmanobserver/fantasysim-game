@@ -311,14 +311,53 @@ fn project(g: &Meadow, mut p: V) -> (f32, f32) {
         360. - q.y * g.size.1 as f32 / (2. * g.scale()),
     )
 }
-pub(super) fn line(i: usize, paused: bool) -> (&'static str, &'static str) {
-    let (task, title, detail) = STEPS[i];
-    match task {
-        Wait if paused=>("Press Resume to continue.",""),
-        Paint(x,z,u,v) if x!=u && z!=v => (title,"Hold the left mouse button and drag from one gold corner to the opposite corner. Then release."),
-        Choose(Graduate)=>("Select Keep playing to continue in your own town.",detail),
-        _=>(title,detail)
+#[cfg(any(windows, test))]
+pub(super) const CLIPS: &[&[u8]] = &[
+    include_bytes!("voice/00.mp3"),
+    include_bytes!("voice/01.mp3"),
+    include_bytes!("voice/02.mp3"),
+    include_bytes!("voice/03.mp3"),
+    include_bytes!("voice/04.mp3"),
+    include_bytes!("voice/05.mp3"),
+    include_bytes!("voice/06.mp3"),
+    include_bytes!("voice/07.mp3"),
+    include_bytes!("voice/08.mp3"),
+    include_bytes!("voice/09.mp3"),
+    include_bytes!("voice/10.mp3"),
+    include_bytes!("voice/11.mp3"),
+    include_bytes!("voice/12.mp3"),
+    include_bytes!("voice/13.mp3"),
+    include_bytes!("voice/14.mp3"),
+    include_bytes!("voice/15.mp3"),
+    include_bytes!("voice/16.mp3"),
+    include_bytes!("voice/17.mp3"),
+    include_bytes!("voice/18.mp3"),
+    include_bytes!("voice/19.mp3"),
+    include_bytes!("voice/20.mp3"),
+    include_bytes!("voice/21.mp3"),
+    include_bytes!("voice/22.mp3"),
+    include_bytes!("voice/23.mp3"),
+    include_bytes!("voice/24.mp3"),
+    include_bytes!("voice/25.mp3"),
+    include_bytes!("voice/26.mp3"),
+];
+
+pub(super) fn line(i: usize, paused: bool) -> usize {
+    if paused && matches!(STEPS[i].0, Wait) {
+        STEPS.len()
+    } else {
+        i
     }
+}
+
+#[test]
+fn every_instruction_has_offline_audio() {
+    assert_eq!(CLIPS.len(), STEPS.len() + 1);
+    for (i, step) in STEPS.iter().enumerate() {
+        assert_eq!(line(i, false), i);
+        assert_eq!(line(i, true) != i, matches!(step.0, Wait));
+    }
+    assert!(CLIPS.iter().all(|clip| clip.len() > 1000));
 }
 
 fn outline(c: &mut Canvas<Button>, [x, y, w, h]: [f32; 4], pulse: f32) {

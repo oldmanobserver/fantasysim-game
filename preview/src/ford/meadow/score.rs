@@ -172,21 +172,12 @@ impl Track {
     }
 
     fn ambience(&mut self, sound: Sound) {
-        // Low-pass wind, rustling leaves and distant street rumble.
+        // Vary pitch and timing only. Leave quiet gaps between events.
         let mut seed = 4783u32;
         let mut rand = || {
             seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
             seed as f32 / u32::MAX as f32
         };
-        let (mut low, mut high) = (0., 0.);
-        self.mix(0., 22., |t| {
-            let noise = rand() * 2. - 1.;
-            low += 0.021 * (noise - low);
-            high += 0.23 * (noise - high);
-            let breeze = 0.79 + 0.14 * (1.17 * t).sin() + 0.07 * (3.42 * t).sin();
-            let rustle = if sound == Sound::Forest { 0.053 } else { 0.018 };
-            (t * 3.).min(1.) * ((22. - t) * 3.).min(1.) * breeze * (0.19 * low + rustle * high)
-        });
         match sound {
             Sound::Mine => {
                 for at in [0.7, 1.29, 4.12, 9.6, 10.17, 10.83, 18.21] {
@@ -224,7 +215,7 @@ impl Track {
                         let hz = pitch * (1. + 0.19 * rand());
                         self.mix(at + j as f32 * 0.207, 0.155, |t| {
                             let phase = TAU * t * (hz + 1470. * t) + 1.3 * (TAU * t * 13.).sin();
-                            0.045 * (t * TAU / 0.31).sin().powi(2) * phase.sin()
+                            0.05 * (t * TAU / 0.31).sin().powi(2) * phase.sin()
                         });
                     }
                 }
@@ -289,6 +280,16 @@ fn original_tracks_have_headroom_and_no_hard_loop_edge() {
             u32::from_le_bytes(bytes[40..44].try_into().unwrap()) as usize,
             bytes.len() - 44
         );
+        if matches!(sound, Forest | Town | Mine) {
+            assert!(
+                bytes[44..]
+                    .as_chunks::<{ RATE / 5 }>()
+                    .0
+                    .iter()
+                    .any(|block| block.iter().all(|&b| b == 0)),
+                "{sound:?} has no silent interval"
+            );
+        }
         let mut frames = bytes[44..]
             .as_chunks::<2>()
             .0

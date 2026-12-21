@@ -11,9 +11,9 @@ Start fresh with the normal 20,000 crowns. The current slot is Meadow-v16 and th
 
 ## First settlement
 
-The next button or unfinished tiles pulse in gold, even while paused. Press the backtick key to switch between pulsing and steady outlines. F12 turns the Windows tutorial voice off or on. Turning it back on repeats the current instruction. Esc ends narration when you skip.
+The next button or unfinished tiles pulse in gold, even while paused. Press the backtick key to switch between pulsing and steady outlines. F12 turns the bundled English tutorial voice off or on. Turning it back on repeats the current instruction. Esc ends narration when you skip.
 
-F11 cycles through soft, clear and muted audio, including speech. You can also use F1 > Audio after the lesson. The score plays quietly under spoken guidance. Listen for birds in the canopy, carts in town and echoing tools in the mine. Switching away silences playback. Audio settings last for the session.
+F11 cycles through soft, clear and muted audio, including speech. You can also use F1 > Audio after the lesson. The score plays quietly under spoken guidance. The guide uses pre-rendered neural narration and works offline. Listen for birds in the canopy, carts in town and echoing tools in the mine. Switching away silences playback. Audio settings last for the session.
 
 All controls stay visible. Select the gold-outlined button or press Enter to activate it. For roads, hold the left mouse button at one end and drag to the other. For zones, drag between opposite corners. Release inside the outline to paint the preview. Short drags leave the remaining tiles outlined. You can overlap painted tiles to finish a single gap. Click once on the marked square to place the clinic or inspect a home. Esc skips the lesson and leaves the same town paused. Check Treasury for the cost of growth and Goals for research and living objectives.
 
