@@ -370,3 +370,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. 253 tests 
 P > Peoples tracks each tradition through 90 live days of actual attendance. Pay 300 crowns to back one tradition. Guild fairs add one crown per export job, Forge craft recovers two more portions per successful repair and Grove tending raises the minimum outdoor harvest to 85%. Attendance must continue for the benefit to apply. Changing sponsors costs another 300.
 
 Verified with normal funds, strict Clippy and locked workspace tests. 254 tests passed. A funded 95-day mixed town rejected early spending, compared export income with the Forge alternative, switched sponsors and replayed after reload. See target/pr9-test.log.
+
+## R10 Contextual first steps
+
+F1 now changes its English or German advice as the city develops. It shows the next step from first housing to staffed farms and shops, incoming food, treasury arrears and goals. Missing meals take priority and lead directly to the Last shortage control. The guide updates after repairs.
+
+Verified with normal funds, strict Clippy and locked workspace tests. 255 tests passed including the funded disruption guide, localized widths and keyboard grayscale opening. Independent human observation remains open. See target/pr10-test.log.

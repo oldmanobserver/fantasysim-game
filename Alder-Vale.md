@@ -319,3 +319,7 @@ Work allocation checks age, duty and district once per resident. Run cargo run -
 ## R9 Cultural patronage
 
 P > Peoples tracks each tradition through 90 live days of actual attendance. Pay 300 crowns to back one tradition. Guild fairs add one crown per export job, Forge craft recovers two more portions per successful repair and Grove tending raises the minimum outdoor harvest to 85%. Attendance must continue for the benefit to apply. Changing sponsors costs another 300.
+
+## R10 Contextual first steps
+
+F1 now changes its English or German advice as the city develops. It shows the next step from first housing to staffed farms and shops, incoming food, treasury arrears and goals. Missing meals take priority and lead directly to the Last shortage control. The guide updates after repairs.

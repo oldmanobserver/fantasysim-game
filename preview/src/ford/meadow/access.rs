@@ -171,7 +171,60 @@ const ACTIONS: [(&str, &str, Action); 6] = [
     ("Guide in German", "Anleitung auf Englisch", Language),
     ("F1   Close", "F1   Schliessen", Guide),
 ];
-fn guide(c: &mut Canvas<Button>, m: &Menu) {
+const TIPS: [(&str, &str); 7] = [
+    (
+        "1 Road, 3 Homes beside it. Space starts construction.",
+        "1 Strasse, 3 Wohnraum daneben. Leertaste startet den Bau.",
+    ),
+    (
+        "Connect a 4 by 4 farm with 6. Allow road frontage.",
+        "Mit 6 einen Hof 4 mal 4 direkt an der Strasse anlegen.",
+    ),
+    (
+        "Use 4 for roadside shops. Connect homes to markets.",
+        "Mit 4 Laeden an der Strasse mit Wohnraum verbinden.",
+    ),
+    (
+        "L > Food > Last shortage shows who missed dinner.",
+        "L > Food > Last shortage zeigt betroffene Haushalte.",
+    ),
+    (
+        "Deliveries underway. L > Food tracks the next meal.",
+        "Lieferung unterwegs. L > Food zeigt die Mahlzeit.",
+    ),
+    (
+        "Food arrived. O opens goals. Try a clinic near homes.",
+        "Essen geliefert. O zeigt Ziele. Klinik nahe am Wohnraum.",
+    ),
+    (
+        "F opens the treasury. Clear late bills before expanding.",
+        "F zeigt die Kasse. Erst offene Rechnungen zahlen.",
+    ),
+];
+fn advice(city: &City) -> usize {
+    let e = &city.world.economy;
+    if city.total.people == 0 {
+        return 0;
+    }
+    if e.relief.missed > 0 {
+        return 3;
+    }
+    if city.world.finance.arrears > 0 {
+        return 6;
+    }
+    if city.total.staffed[Farms.service().unwrap()] == 0 && e.relief.imported == 0 {
+        return 1;
+    }
+    if city.total.staffed[Commerce.service().unwrap()] == 0 {
+        return 2;
+    }
+    if e.received == 0 && e.relief.imported == 0 {
+        return 4;
+    }
+    5
+}
+fn guide(c: &mut Canvas<Button>, g: &Meadow) {
+    let m = &g.access;
     c.buttons.clear();
     c.buttons
         .push(([-4096., -4096., 8192., 8192.], Button::Ignore));
@@ -188,7 +241,15 @@ fn guide(c: &mut Canvas<Button>, m: &Menu) {
         },
         GOLD,
     );
-    for (i, (en, de)) in GUIDE.iter().enumerate() {
+    let mut lines = GUIDE;
+    lines[1] = TIPS[advice(&g.city)];
+    if g.city.total.people > 0 {
+        lines[0] = (
+            "Your settlement    /    Suggested next step",
+            "Deine Siedlung    /    Naechster Schritt",
+        );
+    }
+    for (i, (en, de)) in lines.iter().enumerate() {
         c.text(
             287.,
             190. + i as f32 * 34.,
@@ -283,7 +344,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
         );
     } else if m.help {
         c.mesh.clear();
-        guide(c, m)
+        guide(c, g)
     }
     let mut xy = g.cursor;
     if let Some((r, _)) = c.buttons.iter().find(|(_, b)| Some(*b) == m.focus).copied() {
@@ -310,7 +371,7 @@ fn localized_guide_fits() {
         c.text(640., 360., font, text, WHITE);
         c.mesh.iter().map(|p| p[0]).fold(0., f32::max)
     }
-    for (en, de) in GUIDE {
+    for (en, de) in GUIDE.into_iter().chain(TIPS) {
         for s in [en, de] {
             assert!(width(2, s) <= 706., "{s}")
         }
@@ -353,4 +414,35 @@ fn silent_keyboard_opening() {
     assert!(!g.access.immersive);
     assert!(g.access_key(KeyCode::F1));
     assert!(g.access.help);
+}
+
+#[test]
+fn first_steps_track_food_and_repair() {
+    let mut c = City::new(73, [36, 12, 16, 30, 24]);
+    assert_eq!(advice(&c), 0);
+    for (k, x, z, u, v) in [
+        (Road, 34, 48, 61, 48),
+        (Homes, 35, 49, 41, 50),
+        (Commerce, 36, 46, 39, 47),
+        (Industry, 42, 47, 44, 47),
+        (Farms, 55, 44, 60, 47),
+    ] {
+        c.edit(tile(x, z).unwrap(), tile(u, v).unwrap(), k);
+    }
+    for _ in 0..1152 {
+        c.step();
+    }
+    assert_eq!(advice(&c), 5);
+    let cut = tile(49, 48).unwrap();
+    c.edit(cut, cut, Erase);
+    for _ in 0..1536 {
+        c.step();
+    }
+    assert_eq!(advice(&c), 3);
+    c.edit(cut, cut, Road);
+    for _ in 0..768 {
+        c.step();
+    }
+    assert_eq!(advice(&c), 5);
+    assert!(!c.world.finance.unlimited);
 }
