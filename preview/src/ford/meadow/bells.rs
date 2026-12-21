@@ -5,6 +5,8 @@ use std::sync::mpsc::Sender;
 type Line = Option<usize>;
 #[derive(Clone, Copy, PartialEq)]
 struct Mix {
+    music: bool,
+    ambience: bool,
     level: u8,
     place: Sound,
     guide: bool,
@@ -146,8 +148,8 @@ mod device {
                     }
                     let gain = if level == 1 { 0.55 } else { 1. };
                     let bed = gain * if state.guide { 0.42 } else { 1. };
-                    music.SetVolume(0.19 * bed)?;
-                    town.SetVolume(0.56 * bed)?;
+                    music.SetVolume(if state.music { 0.19 * bed } else { 0. })?;
+                    town.SetVolume(if state.ambience { 0.56 * bed } else { 0. })?;
                     effects.SetVolume(0.65 * gain)?;
                     bells.SetVolume(0.44 * gain)?;
                     music.Play()?;
@@ -176,6 +178,8 @@ mod device {
         let (tx, rx) = std::sync::mpsc::channel();
         for level in [1, 0, 2] {
             tx.send(Message::State(super::Mix {
+                music: true,
+                ambience: true,
                 level,
                 place: Sound::Mine,
                 guide: false,
@@ -218,6 +222,8 @@ pub(super) struct Bells {
     speech: Option<Sender<Line>>,
     last: Option<Mix>,
     line: Line,
+    pub(super) music_off: bool,
+    pub(super) ambience_off: bool,
     pub(super) voice_off: bool,
     pub(super) level: u8,
     pub(super) unavailable: bool,
@@ -302,6 +308,8 @@ impl Bells {
         let level = if active { self.level } else { 0 };
         let line = line.filter(|_| level > 0 && !self.voice_off);
         let state = Mix {
+            music: !self.music_off,
+            ambience: !self.ambience_off,
             level,
             place,
             guide: line.is_some(),
@@ -417,6 +425,8 @@ fn directions_only_change_with_the_lesson_and_focus() {
         level: 1,
         speech: Some(tx),
         last: Some(Mix {
+            music: true,
+            ambience: true,
             level: 0,
             place: Sound::Forest,
             guide: false,

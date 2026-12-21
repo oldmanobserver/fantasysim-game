@@ -192,6 +192,10 @@ impl Meadow {
         }
     }
     pub(super) fn lesson_action(&mut self, b: Button) {
+        if b == Button::Menu {
+            self.open_menu();
+            return;
+        }
         if b == LeaveLesson {
             self.lesson_end();
             return;
@@ -387,7 +391,7 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
     for (r, b) in &mut c.buttons {
         if Some(*b) == target {
             rings.push(*r);
-        } else {
+        } else if *b != Button::Menu {
             *b = Ignore;
         }
     }
@@ -613,7 +617,7 @@ fn guided_strokes_only_pay_for_dragged_tiles() {
     assert!(g
         .buttons
         .iter()
-        .all(|(_, b)| matches!(b, Ignore | LeaveLesson)));
+        .all(|(_, b)| matches!(b, Ignore | LeaveLesson | Button::Menu)));
     let road = tile(43, 46).unwrap();
     let click = |g: &mut Meadow, id, down| {
         g.cursor = project(g, point(id));

@@ -44,7 +44,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let mut game = ford::Game::new(&terrain);
     let mut meadow = ford::meadow::Meadow::new(&terrain);
-    meadow.start_tutorial();
+    meadow.start_home();
     let mut legacy = false;
     const TITLE: &str = "Fantasy Observer   |   Alder Vale RC3   |   F4 Cycle levels   |   F3 East Ford   |   F2 Preview";
     let mut studio = cottage::Studio::new(observer_content::cottage::Row::new(
@@ -100,7 +100,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             _ => {}
         }
         if let WindowEvent::KeyboardInput { event: ref key, .. } = event {
-            if meadow.guided()
+            if (meadow.guided() || meadow.menu_open())
                 && matches!(
                     key.physical_key,
                     PhysicalKey::Code(KeyCode::F2 | KeyCode::F3)
@@ -162,7 +162,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if legacy {
                 game.event(&event)
             } else {
-                meadow.event(&event)
+                meadow.event(&event);
+                if meadow.quitting() {
+                    el.exit();
+                    return;
+                }
+                if matches!(event, WindowEvent::CloseRequested) {
+                    return;
+                }
+                if meadow.fullscreen() != window.fullscreen().is_some() {
+                    window.set_fullscreen(
+                        meadow
+                            .fullscreen()
+                            .then_some(winit::window::Fullscreen::Borderless(None)),
+                    );
+                }
             }
             match event {
                 WindowEvent::RedrawRequested => {

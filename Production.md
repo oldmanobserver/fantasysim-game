@@ -508,3 +508,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. 286 automa
 Ship 27 offline English tutorial clips rendered with Kokoro v1.0 af_heart. Use scripts/Render-Voice.py for regeneration. Preserve F12 replay and cancellation. Remove continuous filtered noise from town, forest and mine loops while retaining individual events and the original music.
 
 Verified with normal funds, strict Clippy and locked workspace tests. 287 tests and a separate muted Windows playback check passed. All 27 MP3s decoded. Above 5 kHz ambient energy fell by 46 to 57 dB across the three loops. See target/reviews/20261221-095459-480.zip. The extracted package matched 207 captures and passed SHA256 verification and the 11,376-resident replay. See target/packages/20261221-095614-495/candidate.json.
+
+## R33 Open Alder Vale on Home with local save slots and settings
+
+Home shows a preview village, Continue for the newest verified save, two new game choices and six local slots. Slot one keeps the original save. Confirm replacement and quit. Settings persist display, audio, gameplay and eight shortcut assignments. Steam Cloud remains deferred.
+
+Verified with normal funds, strict Clippy and locked workspace tests. 288 tests and the muted device check passed, including a new menu round trip with damaged primary recovery. See target/reviews/20261221-101320-908.zip. The extracted package matched 209 captures, passed SHA256 verification and replayed 11,376 residents. See target/packages/20261221-101451-269/candidate.json.

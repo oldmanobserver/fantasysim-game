@@ -2,18 +2,28 @@
 
 ## Windows evaluation build 0.2.0-rc.3
 
-Start fresh with the normal 20,000 crowns. The current slot is Meadow-v16 and the world format is FO-LANDG. Earlier build entries below are a development history.
+Start fresh with the normal 20,000 crowns. The save folder is Meadow-v16 and the world format is FO-LANDG. Earlier build entries below are a development history.
 
 - Open L > Street for staged paving or L > Utilities for lift reserves.
 - Inspect a home and open F > Leases. Change floors to compare neighbors at the same address.
 - P > Households > Advisors shows candidates by trade. P > Peoples > Neighbors follows the merchant circuit and controls River Lark storage.
 - C > Expedition lets you name a household heir. Open the exported Chronicle to revisit recorded turning points.
 
+## Home and local saves
+
+Choose **New Game** for a guided First Settlement or empty Free Play. Both start paused. The village behind the title is a preview. **Continue** opens the latest verified local town. Use the mouse or arrow keys and Enter. Esc goes back.
+
+In town, click **Menu** or press **Home** to hold the simulation, change settings or return to play. **Quit** and closing the Alder Vale window ask for confirmation. Save before quitting or switching towns. The game does not autosave.
+
+In free play, **F5** opens six save slots. **F9** opens the load list. Check the day, time and population before choosing. Replacing an occupied slot requires confirmation. Slot 1 keeps your original save. Slots 2 through 6 each have their own folder and previous verified backup. A Backup label means the game can recover that copy. Loading starts paused. Steam Cloud is not connected.
+
+**Settings** saves changes on this PC. Video controls fullscreen and grayscale. Audio controls master level, music, ambience and narration. Gameplay controls pulsing hints, magnification and starting speed in free play. Under Keys, select one of eight actions and press another listed key or W, A, S or D. Assigned keys swap. Esc cancels a pending change. The shortcuts in this guide are defaults.
+
 ## First settlement
 
 The next button or unfinished tiles pulse in gold, even while paused. Press the backtick key to switch between pulsing and steady outlines. F12 turns the bundled English tutorial voice off or on. Turning it back on repeats the current instruction. Esc ends narration when you skip.
 
-F11 cycles through soft, clear and muted audio, including speech. You can also use F1 > Audio after the lesson. The score plays quietly under spoken guidance. The guide uses pre-rendered neural narration and works offline. Listen for birds in the canopy, carts in town and echoing tools in the mine. Switching away silences playback. Audio settings last for the session.
+F11 cycles through soft, clear and muted audio, including speech. You can also use F1 > Audio after the lesson. The score plays quietly under spoken guidance. The guide uses pre-rendered neural narration and works offline. Listen for birds in the canopy, carts in town and echoing tools in the mine. Switching away silences playback. Use Settings on the home screen to save preferences for future sessions.
 
 All controls stay visible. Select the gold-outlined button or press Enter to activate it. For roads, hold the left mouse button at one end and drag to the other. For zones, drag between opposite corners. Release inside the outline to paint the preview. Short drags leave the remaining tiles outlined. You can overlap painted tiles to finish a single gap. Click once on the marked square to place the clinic or inspect a home. Esc skips the lesson and leaves the same town paused. Check Treasury for the cost of growth and Goals for research and living objectives.
 
@@ -126,7 +136,7 @@ Try a straight road 16 squares long. Paint green homes three squares deep on one
 
 ### Current saves
 
-F1 opens the guide. J opens [Creator](Creator.md) and H opens [Generations](Generations.md). F5 writes FO-LANDG and retains the last valid save as a backup. F9 validates the map, sites, residents and food ledger before replacing the city. Start fresh for this build.
+F1 opens the guide. J opens [Creator](Creator.md) and H opens [Generations](Generations.md). F5 lets you choose where to write FO-LANDG and retains the last valid save as a backup. F9 validates the map, sites, residents and food ledger before replacing the city. Start fresh for this build.
 
 ## Controls
 
@@ -147,7 +157,7 @@ F1 opens the guide. J opens [Creator](Creator.md) and H opens [Generations](Gene
 | F3 | Switch to East Ford or back |
 | F2 | Toggle the scenery preview |
 
-Undo pauses the game and restores the entire map and clock to just before the edit, including intervening construction. Redo restores the later state. Up to 64 edits are retained in memory. A new edit clears redo. Loading clears both histories. F5 replaces the single Alder Vale slot in %LOCALAPPDATA%\FantasyObserver\Meadow-v16. F3 then F9 opens an older East Ford save separately.
+Undo pauses the game and restores the entire map and clock to just before the edit, including intervening construction. Redo restores the later state. Up to 64 edits are retained in memory. A new edit clears redo. Loading clears both histories. F5 opens the local save slots in %LOCALAPPDATA%\FantasyObserver\Meadow-v16. F3 then F9 opens an older East Ford save separately.
 
 ## Trial rules
 

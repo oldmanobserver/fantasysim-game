@@ -1038,6 +1038,8 @@ impl Gpu {
             "vale_families",
             "vale_housing",
             "vale_careers",
+            "vale_home",
+            "vale_keys",
             "vale_tutorial",
             "vale_homes_bright",
             "vale_homes_dim",

@@ -117,12 +117,13 @@ pub(super) fn top(c: &mut Canvas<Button>, g: &Meadow) {
         ("Save", Save),
         ("Load", Load),
         ("F1 Guide", Access(access::Action::Guide)),
+        ("Menu", Button::Menu),
     ]
     .into_iter()
     .enumerate()
     {
         c.button(
-            [682. + 83. * i as f32, 9., 80., 29.],
+            [682. + 72. * i as f32, 9., 70., 29.],
             text,
             b,
             b == Play && g.paused,

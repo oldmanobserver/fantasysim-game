@@ -12,6 +12,7 @@ mod access;
 mod bells;
 mod breach;
 mod history;
+mod home;
 mod keep_view;
 mod lantern;
 mod medallions;
@@ -32,6 +33,7 @@ use std::{fs, path::PathBuf};
 use Use::*;
 #[derive(Clone, Copy, PartialEq)]
 enum Button {
+    Menu,
     Graduate,
     LeaveLesson,
     Foreign(diplomacy::Action),
@@ -94,6 +96,7 @@ enum Button {
 }
 type CityScore = (u64, u32, u64, usize, u32, u32);
 pub struct Meadow {
+    menu: home::Menu,
     lesson: Option<usize>,
     pulse: f32,
     desk: usize,
@@ -171,7 +174,11 @@ fn point(id: Id) -> V {
 }
 impl Meadow {
     pub fn new(t: &Terrain) -> Self {
+        Self::from_city(City::from_terrain(t))
+    }
+    fn from_city(city: City) -> Self {
         Self {
+            menu: Default::default(),
             lesson: None,
             pulse: 0.,
             camera: home(),
@@ -184,7 +191,7 @@ impl Meadow {
             resident_index: 0,
             previous: Vec::new(),
             facility: None,
-            city: City::from_terrain(t),
+            city,
             lantern: Default::default(),
             access: access::Menu::initial(),
             studio: Default::default(),
@@ -377,9 +384,6 @@ impl Meadow {
             .rev()
             .find(|([a, b, w, h], _)| x >= *a && x < a + w && y >= *b && y < b + h)
             .map(|e| e.1)
-    }
-    fn save(&self) -> Result<(), String> {
-        self.city.save_verified(&directory())
     }
     fn load_scores(&mut self, dir: &std::path::Path) {
         self.previous = Self::scores(dir).unwrap_or_default();
@@ -873,24 +877,9 @@ impl Meadow {
                     self.message = "No more edits in this direction".into()
                 }
             }
-            Button::Save => {
-                self.message = match self.save() {
-                    Ok(()) => "Meadow saved   /   F9 to restore".into(),
-                    Err(e) => format!("Save failed   {e}"),
-                }
-            }
-            Button::Load => {
-                self.message = match self.city.load_verified(&directory()) {
-                    Ok(msg) => {
-                        self.paused = true;
-                        self.clock = 0.;
-                        self.refresh();
-                        self.selected = None;
-                        msg
-                    }
-                    Err(e) => e,
-                }
-            }
+            Button::Menu => self.open_menu(),
+            Button::Save => self.slots(true),
+            Button::Load => self.slots(false),
             Button::Ignore | Button::Graduate | Button::LeaveLesson => {}
         }
         self.hover = self.hit();
@@ -1042,6 +1031,9 @@ impl Meadow {
         }
     }
     pub fn event(&mut self, event: &WindowEvent) {
+        if self.home_event(event) {
+            return;
+        }
         use KeyCode::*;
         if let WindowEvent::KeyboardInput { event: key, .. } = event {
             if key.state.is_pressed() && !key.repeat {
@@ -1128,6 +1120,14 @@ impl Meadow {
                     if self.access_key(k) {
                         return;
                     }
+                    let k = if self.control || self.in_district {
+                        k
+                    } else {
+                        let Some(mapped) = self.menu.translate(k) else {
+                            return;
+                        };
+                        mapped
+                    };
                     let b = match k {
                         KeyF => Tray(6),
                         KeyO => Tray(8),
@@ -1283,7 +1283,10 @@ impl Meadow {
         }
     }
     pub fn live_audio(&mut self, active: bool) {
-        let line = self.lesson.map(|i| tutorial::line(i, self.paused));
+        let line = self
+            .lesson
+            .filter(|_| !self.menu_open())
+            .map(|i| tutorial::line(i, self.paused));
         self.access.bells.update(
             active,
             self.layer,
@@ -1293,6 +1296,9 @@ impl Meadow {
         );
     }
     pub fn tick(&mut self, dt: f32) {
+        if self.menu_open() {
+            return;
+        }
         if self.guided() && !self.access.still {
             self.pulse = (self.pulse + dt * 0.93).fract();
             self.hud = true;
@@ -1395,6 +1401,9 @@ impl Meadow {
         g.grayscale = self.access.gray;
         if self.in_district {
             self.render_district(g);
+            if self.menu_open() {
+                g.overlay(&self.home_draw());
+            }
             return;
         }
         if self.vegetation || self.base {
@@ -1435,11 +1444,24 @@ impl Meadow {
             self.actors = false
         }
         if self.hud {
-            g.overlay(&panel::draw(self));
+            if self.menu_open() {
+                g.overlay(&self.home_draw());
+            } else {
+                g.overlay(&panel::draw(self));
+            }
             self.hud = false
         }
     }
     pub fn capture(&mut self, name: &str) {
+        self.menu = Default::default();
+        if name == "vale_keys" {
+            self.capture_options();
+            return;
+        }
+        if name == "vale_home" {
+            self.title_scene();
+            return;
+        }
         self.climb = 0.;
         self.treetop = None;
         self.center_tree = true;

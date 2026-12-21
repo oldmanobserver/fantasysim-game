@@ -8,7 +8,9 @@ Record the build, Windows version, graphics device, display scale, elapsed time 
 
 ## New opening checks
 
-Use the mouse throughout one run. Check that the full toolbar remains readable but only the outlined action works. Try a click, then drag a short road and finish in reverse. Drag across part of the farm, then cover the remaining squares. In a narrow window, click the marked clinic square. Switch windows while time advances, then return and resume. Can the player find both starred levels, explain how food arrives and get back to the surface? Try removing the stairs in free play. Check Land for a repair hint, rebuild the stairs, then save and reload.
+Try both New Game choices. In Free Play save two different towns to empty slots, cancel an overwrite, relaunch and compare Continue with Load Game. Check Home, return to play and cancel both Quit and the window close button. Change a key and an audio switch, relaunch, verify both, then restore the defaults.
+
+Choose First Settlement. Use the mouse throughout one run. Check that the full toolbar remains readable and Menu, Skip and the outlined action work. Try a click, then drag a short road and finish in reverse. Drag across part of the farm, then cover the remaining squares. In a narrow window, click the marked clinic square. Switch windows while time advances, then return and resume. Can the player find both starred levels, explain how food arrives and get back to the surface? Try removing the stairs in free play. Check Land for a repair hint, rebuild the stairs, then save and reload.
 
 After the guide, stay on Surface and find both family projects by sight. With Inspect active, scroll over an elevated home. Pan, orbit, zoom out and click the copper wheel. Confirm the right shaft opens. Visit both starred landings again after the guide. Can the player distinguish the homes from the lift and stairs? Rotate the camera and check the stone arches, tree trunks and walkways for gaps. Watch a second family settle while staying on that level.
 
