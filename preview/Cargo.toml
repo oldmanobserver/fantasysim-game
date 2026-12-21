@@ -13,3 +13,6 @@ glam = "0.27"
 bytemuck = "1"
 png = "0.17"
 serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.52", features = ["Foundation", "Media_Playback", "Media_Core", "Storage_Streams"] }

@@ -376,3 +376,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. 254 tests 
 F1 now changes its English or German advice as the city develops. It shows the next step from first housing to staffed farms and shops, incoming food, treasury arrears and goals. Missing meals take priority and lead directly to the Last shortage control. The guide updates after repairs.
 
 Verified with normal funds, strict Clippy and locked workspace tests. 255 tests passed including the funded disruption guide, localized widths and keyboard grayscale opening. Independent human observation remains open. See target/pr10-test.log.
+
+## R11 Optional bells and captions
+
+F1 > Bell cues cycles off, soft and clear on Windows. Captions announce arrivals, market delivery, missed meals, recovery and achievements even when silent. Static captions removes the animated timer. The optional playback thread uses generated sounds and a bounded queue. Device trouble leaves visual cues available.
+
+Verified with normal funds, strict Clippy and locked workspace tests. 257 tests passed including funded silent play and waveform checks. A muted Windows media probe loaded the sound. Listening and device variation need human review. See target/pr11-test.log.

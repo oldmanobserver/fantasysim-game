@@ -4,8 +4,14 @@
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
 - **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v13 with FO-LANDD. Read Production.md for P6 through P66. Open P > Peoples for culture, magic, festivals, neighbors, seasons, crises and politics. O > Living goals tracks achievements. H defaults to Living for all systems. Ledger keeps the street clock held. P > Diplomacy includes Alliances and Frontier. War starts off. Open P > Households for Population, Families, Housing, Careers, Wealth and Justice. Try P > Journals and Hearings, then F > Economy for Production, Regional trade, Enterprises, Departments, Economic cycles and Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
-- **Evidence** 255 tests passed including the funded disruption guide, localized widths and keyboard grayscale opening. Independent human observation remains open. See target/pr10-test.log.
-- **Next** R11 presentation and sound. Preserve the empty start and normal treasury. Keep human acceptance separate. No pushes.
+- **Evidence** 257 tests passed including funded silent play and waveform checks. A muted Windows media probe loaded the sound. Listening and device variation need human review. See target/pr11-test.log.
+- **Next** R12 extended beta. Preserve the empty start and normal treasury. Keep human acceptance separate. No pushes.
+
+## 20 December 2026 | R11 Optional bells and captions
+
+Started on game f146568 and items f62cf9e on main. F1 > Bell cues cycles off, soft and clear on Windows. Captions announce arrivals, market delivery, missed meals, recovery and achievements even when silent. Static captions removes the animated timer. The optional playback thread uses generated sounds and a bounded queue. Device trouble leaves visual cues available.
+
+257 tests passed including funded silent play and waveform checks. A muted Windows media probe loaded the sound. Listening and device variation need human review. See target/pr11-test.log.
 
 ## 20 December 2026 | R10 Contextual first steps
 

@@ -11,6 +11,8 @@ pub(super) struct Menu {
     pub(super) large: bool,
     pub(super) immersive: bool,
     german: bool,
+    pub(super) bells: bells::Bells,
+    still: bool,
     focus: Option<Button>,
 }
 #[derive(Clone, Copy, PartialEq)]
@@ -21,6 +23,8 @@ pub(super) enum Action {
     Hide,
     Starter,
     Language,
+    Sound,
+    Still,
 }
 
 impl Meadow {
@@ -39,6 +43,8 @@ impl Meadow {
                 self.access.help = false;
                 self.access.focus = None;
             }
+            Sound => self.access.bells.cycle(),
+            Still => self.access.still = !self.access.still,
             Mono => self.access.gray = !self.access.gray,
             Lens => self.access.large = !self.access.large,
             Language => self.access.german = !self.access.german,
@@ -163,12 +169,14 @@ const GUIDE: [(&str, &str); 6] = [
         "Tab oder Pfeile navigieren. Enter waehlt. Esc zurueck.",
     ),
 ];
-const ACTIONS: [(&str, &str, Action); 6] = [
+const ACTIONS: [(&str, &str, Action); 8] = [
     ("Start village", "Dorf anlegen", Starter),
     ("G   Grayscale", "G   Graustufen", Mono),
     ("B   Magnifier", "B   Lupe", Lens),
     ("V   Hide HUD", "V   Ansicht", Hide),
     ("Guide in German", "Anleitung auf Englisch", Language),
+    ("Bell cues", "Glocken", Sound),
+    ("Static captions", "Feste Hinweise", Still),
     ("F1   Close", "F1   Schliessen", Guide),
 ];
 const TIPS: [(&str, &str); 7] = [
@@ -259,9 +267,24 @@ fn guide(c: &mut Canvas<Button>, g: &Meadow) {
         );
     }
     for (i, (en, de, a)) in ACTIONS.iter().enumerate() {
-        let on = matches!(a, Mono) && m.gray || matches!(a, Lens) && m.large;
+        let on = matches!(a, Mono) && m.gray
+            || matches!(a, Lens) && m.large
+            || matches!(a, Sound) && m.bells.level > 0
+            || matches!(a, Still) && m.still;
         let name = if m.german { *de } else { *en };
-        let label = if on {
+        let label = if *a == Sound {
+            let level = if m.bells.unavailable {
+                if m.german {
+                    "Fehler"
+                } else {
+                    "unavailable"
+                }
+            } else {
+                [["off", "soft", "clear"], ["aus", "leise", "klar"]][usize::from(m.german)]
+                    [m.bells.level as usize]
+            };
+            format!("{name}   {level}")
+        } else if on {
             format!("{name}   +")
         } else {
             name.to_owned()
@@ -269,7 +292,7 @@ fn guide(c: &mut Canvas<Button>, g: &Meadow) {
         c.button(
             [
                 287. + (i % 2) as f32 * 361.,
-                412. + (i / 2) as f32 * 55.,
+                388. + (i / 2) as f32 * 52.,
                 345.,
                 46.,
             ],
@@ -323,6 +346,17 @@ fn magnify(c: &mut Canvas<Button>, g: &Meadow, (x, y): (f32, f32)) {
 }
 pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
     let m = &g.access;
+    if !m.help && !m.immersive && ribbon::standard(g) {
+        if let Some(text) = m.bells.caption() {
+            let width = super::super::ui::width(0, text) + 40.;
+            let left = 640. - width * 0.5;
+            c.panel([left, 574., width, 31.], BG);
+            c.center(640., 580., 0, text, WHITE);
+            if !m.still {
+                c.rect([left, 602., width * m.bells.remaining / 4., 3.], GOLD);
+            }
+        }
+    }
     if m.immersive {
         c.buttons.clear();
         c.mesh.clear();

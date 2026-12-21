@@ -9,6 +9,7 @@ enum Focus {
     Party,
 }
 mod access;
+mod bells;
 mod breach;
 mod history;
 mod keep_view;
@@ -1076,6 +1077,7 @@ impl Meadow {
             self.tick_district(dt);
             return;
         }
+        self.hud |= self.access.bells.elapse(dt);
         self.ride_tick(dt);
         self.studio_tick();
         self.history_tick();
@@ -1085,7 +1087,9 @@ impl Meadow {
                 self.clock -= 1.;
                 let before = self.city.world.legacy.wonder_count();
                 let day = self.city.day();
+                let sound_before = bells::State::from(&self.city);
                 let changed = self.city.step();
+                self.access.bells.compare(sound_before, &self.city);
                 self.world |= self.city.day() != day;
                 self.world |= before != self.city.world.legacy.wonder_count();
                 self.world |=

@@ -323,3 +323,7 @@ P > Peoples tracks each tradition through 90 live days of actual attendance. Pay
 ## R10 Contextual first steps
 
 F1 now changes its English or German advice as the city develops. It shows the next step from first housing to staffed farms and shops, incoming food, treasury arrears and goals. Missing meals take priority and lead directly to the Last shortage control. The guide updates after repairs.
+
+## R11 Optional bells and captions
+
+F1 > Bell cues cycles off, soft and clear on Windows. Captions announce arrivals, market delivery, missed meals, recovery and achievements even when silent. Static captions removes the animated timer. The optional playback thread uses generated sounds and a bounded queue. Device trouble leaves visual cues available.
