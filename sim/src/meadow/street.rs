@@ -5,6 +5,7 @@ use super::*;
 pub enum StreetAction {
     #[default]
     Designate,
+    Pave,
     Remove,
     Lock,
     Unlock,
@@ -28,11 +29,17 @@ pub const STREET_ACTIONS: &[(StreetAction, &str)] = {
         (Procession, "Founding Day"),
         (Emergency, "Emergency"),
         (Resume, "End override"),
+        (Pave, "Phase paving"),
     ]
 };
 #[derive(Default, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Street {
+    paving: Vec<Id>,
+    spare: bool,
+    used: u32,
+    sold: u32,
+    phase: u8,
     stations: BTreeMap<Id, Station>,
     wagon: Option<Id>,
     repair: u16,
@@ -128,7 +135,8 @@ impl City {
     }
     pub fn street_protected(&self, id: Id) -> bool {
         let st = &self.world.street;
-        st.stations.contains_key(&id)
+        st.paving.contains(&id)
+            || st.stations.contains_key(&id)
             || st.wagon == Some(id)
             || self
                 .world
@@ -215,7 +223,32 @@ impl City {
             return Err("Choose one straight surface road".into());
         }
         let road = |id: &Id| self.world.lots.get(id).is_some_and(|l| l.kind.road());
+        if action == Pave {
+            let tiles = area(a, b, Road);
+            if !st.paving.is_empty() {
+                return Err("Finish or cancel current paving first".into());
+            }
+            if tiles.iter().any(|i| {
+                !self.world.lots.get(i).is_some_and(|l| l.kind == Road)
+                    || st.stations.get(i).is_some_and(|s| s.locked)
+            }) {
+                return Err("Drag across unlocked dirt roads only".into());
+            }
+            if self.world.strata.stone < tiles.len() as u32 + 1 {
+                return Err("Dig one stone per tile plus one spare".into());
+            }
+            if self.world.finance.available() < 3 * tiles.len() as i64 {
+                return Err("Need 3 crowns per tile".into());
+            }
+            st.paving = tiles;
+            st.paving.reverse();
+            st.spare = true;
+            return Ok(st);
+        }
         for id in area(a, b, Road) {
+            if action == Lock && st.paving.contains(&id) {
+                return Err("Finish paving before locking".into());
+            }
             if !road(&id) {
                 return Err(format!("Road missing at {}, {}", id % SIDE, id / SIDE));
             }
@@ -296,6 +329,10 @@ impl City {
             return Err("Street already set".into());
         }
         self.checkpoint();
+        if action == StreetAction::Pave {
+            self.world.strata.stone -= st.paving.len() as u32 + 1;
+            self.finance_charge(3 * st.paving.len() as i64);
+        }
         self.world.street = st;
         self.rebuild();
         Ok(())
@@ -337,10 +374,72 @@ impl City {
         self.world.street.flour = 4;
         self.world.street.wagon = None;
     }
+    pub fn pending_paving(&self, id: Id) -> bool {
+        self.world.street.paving.contains(&id)
+    }
+    pub fn paving_report(&self) -> String {
+        let s = &self.world.street;
+        if s.paving.is_empty() {
+            return "Pave 3 cr + stone each, 1 spare".into();
+        }
+        format!(
+            "{} left   {} / 12   Spare {}",
+            s.paving.len(),
+            s.phase,
+            if s.spare { "held" } else { "sold" }
+        )
+    }
+    pub(super) fn committed_stone(&self) -> u64 {
+        let s = &self.world.street;
+        u64::from(s.used) + u64::from(s.sold) + s.paving.len() as u64 + u64::from(s.spare)
+    }
+    pub fn paving_order(&mut self, sell: bool) -> Result<String, String> {
+        let s = &self.world.street;
+        if s.paving.is_empty() {
+            return Err("No active paving".into());
+        }
+        if sell && !s.spare {
+            return Err("Spare already sold".into());
+        }
+        self.checkpoint();
+        let s = &mut self.world.street;
+        let f = &mut self.world.finance;
+        if sell {
+            s.spare = false;
+            s.sold += 1;
+            f.cash += 2;
+            f.outside -= 2;
+            return Ok("Sold the spare stone for 2 crowns.".into());
+        }
+        let n = s.paving.len() as u32;
+        let stone = n + u32::from(s.spare);
+        self.world.strata.stone += stone;
+        s.paving.clear();
+        s.phase = 0;
+        s.spare = false;
+        Ok(format!(
+            "Returned {stone} stone. Completed paving stays. Crew fees are final."
+        ))
+    }
     pub(super) fn street_step(&mut self) -> bool {
         let now = self.minute();
         let ticks = self.world.ticks;
         let st = &mut self.world.street;
+        let mut paved = false;
+        if !st.paving.is_empty() {
+            st.phase += 1;
+            if st.phase == 12 {
+                let id = st.paving.pop().unwrap();
+                self.world.lots.get_mut(&id).unwrap().kind = Stone;
+                st.used += 1;
+                st.phase = 0;
+                paved = true;
+                if st.paving.is_empty() && st.spare {
+                    self.world.strata.stone += 1;
+                    st.spare = false;
+                }
+            }
+        }
         let first = st.stations.keys().next().copied();
         let mut reconnect = false;
         if now == 538 && st.wagon.is_none() && st.flour == 0 {
@@ -391,12 +490,31 @@ impl City {
             }
         }
         self.porter();
-        reconnect
+        paved || reconnect
     }
     pub(super) fn valid_street(&self) -> bool {
         let st = &self.world.street;
         let mut verges = std::collections::BTreeSet::new();
         let road = |id: Id| id < PLANE && self.world.lots.get(&id).is_some_and(|l| l.kind.road());
+        if st.phase >= 12
+            || st.paving.len() > SIDE as usize
+            || st.paving.is_empty() && (st.phase != 0 || st.spare)
+            || st.paving.iter().any(|&id| {
+                id >= PLANE
+                    || !self.world.lots.get(&id).is_some_and(|l| l.kind == Road)
+                    || st.stations.get(&id).is_some_and(|s| s.locked)
+            })
+            || st
+                .paving
+                .first()
+                .zip(st.paving.last())
+                .is_some_and(|(&a, &b)| {
+                    (a % SIDE != b % SIDE && a / SIDE != b / SIDE)
+                        || !area(a, b, Road).iter().rev().eq(&st.paving)
+                })
+        {
+            return false;
+        }
         st.wagon.is_none_or(|id| {
             id < SIZE && self.world.lots.get(&id).is_some_and(|l| l.kind.road()) && st.flour == 0
         }) && matches!(st.flour, 0 | 4)

@@ -335,3 +335,7 @@ Four ten-year villages completed 160 quarterly replay checks. Both rapid cities 
 ## R13 Windows candidate 0.2.0-rc.1 and release hold
 
 Extract the complete Alder-Vale-0.2.0-rc.1.zip and launch Play.cmd. This candidate uses FO-LANDE and Meadow-v14 to isolate the new controls and saved state. Public 1.0 remains on hold. See Playtest.md for independent evaluation. Certification needs human onboarding, extended play, accessibility and audio feedback, a second recipient, clean installation and representative hardware. Review remaining design commitments in docs/observer/Road-to-1.md before a final release decision.
+
+## R14 Street works and forge access
+
+L > Street > Phase paving upgrades a straight dirt road every 12 ticks. Reserve one mined stone per tile plus a spare. Crew fees of three crowns per tile are final. Sell the spare once or recover it on completion. Cancellation returns unused stone and preserves finished tiles. Inspect a short-staffed forge for cut stair access.

@@ -102,6 +102,7 @@ impl City {
         }
         if !self.ready(id)
             || self.service_at(id).is_some()
+            || (k != Road && self.pending_paving(id))
             || self.street_reserved(id)
             || self.castle_reserved(id) && !(k.road() && self.has_road(id))
         {
@@ -371,7 +372,10 @@ impl City {
             && s.masonry.is_subset(&s.supports)
             && s.masonry.is_subset(&s.mined)
             && s.mined.iter().all(|&id| floor(id) == 1)
-            && u64::from(s.stone) + self.castle_stone() + 2 * s.masonry.len() as u64
+            && u64::from(s.stone)
+                + self.committed_stone()
+                + self.castle_stone()
+                + 2 * s.masonry.len() as u64
                 == 4 * s.mined.len() as u64
             && s.trees.iter().all(|&id| {
                 id < PLANE

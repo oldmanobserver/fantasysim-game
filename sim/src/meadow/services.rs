@@ -357,7 +357,19 @@ impl City {
             "Add a road beside the site".into()
         });
         if s.progress == 6 && self.service_road(root).is_some() {
-            if s.demand == 0 {
+            if s.kind == Forge
+                && s.staff < s.kind.required()
+                && s.road.is_some_and(|r| {
+                    self.world.strata.closed_stairs.iter().any(|&a| {
+                        self.network[r as usize] != SIZE
+                            && (self.network[a as usize] == self.network[r as usize]
+                                || self.network[(a % PLANE) as usize] == self.network[r as usize])
+                    })
+                })
+            {
+                lines.push("Forge short of workers".into());
+                lines.push("Reopen district stairs".into());
+            } else if s.demand == 0 {
                 lines.push("No unmet local demand".into())
             } else if s.staff == 0 {
                 lines.push("Needs local workers".into())

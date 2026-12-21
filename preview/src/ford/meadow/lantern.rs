@@ -23,6 +23,7 @@ pub(super) enum Command {
     Locate,
     ReliefOrder(FoodPolicy),
     FindHome,
+    Paving(bool),
     FindMiss,
     Search,
 }
@@ -124,6 +125,10 @@ impl Meadow {
             ReliefOrder(policy) => {
                 self.city.world.economy.relief.policy = policy;
                 self.message = "Food policy updated for the next meal.".into();
+            }
+            Paving(sell) => {
+                menu.look = true;
+                self.message = self.city.paving_order(sell).unwrap_or_else(|e| e);
             }
             FindMiss => {
                 let r = &self.city.world.economy.relief;
@@ -407,7 +412,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             }
             let m = menu.phase.unwrap_or_else(|| city.minute());
             let s = city.street_status(id, m);
-            let lines = if s.designated {
+            let mut lines = if s.designated {
                 vec![
                     format!("{}   /   {}", clock(m), s.phase),
                     format!(
@@ -433,6 +438,19 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                     "Inspect a section to see its schedule.".into(),
                 ]
             };
+            lines.push(city.paving_report());
+            c.button(
+                [942., 460., 149., 29.],
+                "Sell spare 2",
+                Lantern(Paving(true)),
+                false,
+            );
+            c.button(
+                [1097., 460., 149., 29.],
+                "Cancel works",
+                Lantern(Paving(false)),
+                false,
+            );
             c.text(942., 353., 1, "COMPARE HOURS", GOLD);
             for (i, m) in [None, Some(480), Some(600), Some(1200)]
                 .into_iter()

@@ -394,3 +394,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. 257 tests 
 Extract the complete Alder-Vale-0.2.0-rc.1.zip and launch Play.cmd. This candidate uses FO-LANDE and Meadow-v14 to isolate the new controls and saved state. Public 1.0 remains on hold. See Playtest.md for independent evaluation. Certification needs human onboarding, extended play, accessibility and audio feedback, a second recipient, clean installation and representative hardware. Review remaining design commitments in docs/observer/Road-to-1.md before a final release decision.
 
 Verified with normal funds, strict Clippy and locked workspace tests. 257 tests, strict Clippy, replay, route targets, four funded growth runs and a live village year passed. See target/reviews/20261220-214027-312.zip and target/packages/20261220-214212-493/candidate.json. The extracted executable reproduced 187 PNGs byte for byte and matched headless play with 11,699 residents in the offscreen 1080p trial. Frame p95 including updates was 28.8 ms at 1x and 39.5 ms at 12x. SHA256 verified. The ten-year beta evidence is in target/beta/20261220-213322-086.
+
+## R14 Street works and forge access
+
+L > Street > Phase paving upgrades a straight dirt road every 12 ticks. Reserve one mined stone per tile plus a spare. Crew fees of three crowns per tile are final. Sell the spare once or recover it on completion. Cancellation returns unused stone and preserves finished tiles. Inspect a short-staffed forge for cut stair access.
+
+Verified with normal funds, strict Clippy and locked workspace tests. The first reload rejected a booked dirt road. Corrected the reservation check. Four concurrent copies of the funded trial match serial save bytes. Tested cancellation, completion and restored forge staffing.
