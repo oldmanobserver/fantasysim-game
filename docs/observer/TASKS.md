@@ -4,8 +4,14 @@
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
 - **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v12 with FO-LANDC. Read Production.md for P6 through P66. Open P > Peoples for culture, magic, festivals, neighbors, seasons, crises and politics. O > Living goals tracks achievements. H defaults to Living for all systems. Ledger keeps the street clock held. P > Diplomacy includes Alliances and Frontier. War starts off. Open P > Households for Population, Families, Housing, Careers, Wealth and Justice. Try P > Journals and Hearings, then F > Economy for Production, Regional trade, Enterprises, Departments, Economic cycles and Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
-- **Evidence** target/reviews/20261220-185746-756.zip and matching directory. See Production.md for controls, implementation scope and open reviews.
-- **Next** P66 closes section 14 of the items roadmap. Keep human review open. Revisit the release and independent observation gates in section 13 and longer funded trials. Check cargo test --locked -p observer-sim --test life and --test supply plus the funded growth example. Preserve the existing settlement and serve all levels. The owner requested tested milestone commits on main. No pushes.
+- **Evidence** 248 tests passed in target/p67-test.log. See sim/tests/independent.rs.
+- **Next** R2 extended funded balance and R3 Windows readiness. Preserve the empty start and normal treasury. Keep human acceptance separate. No pushes.
+
+## 20 December 2026 | R1 Independent food supply review
+
+Started on game 7651ffe and items de2d8dd on main. L > Food > Last shortage cycles through affected addresses from the most recent missed meal, even after a delivery or reload. Next short home checks current stock. The report now identifies incoming carts and disconnected farms after workers lose access. In an independent automated start on seed 73, cutting the road left seven homes short. Restoring one road tile restarted local delivery without imports and replayed identically from a save.
+
+248 tests passed in target/p67-test.log. See sim/tests/independent.rs.
 
 ## 20 December 2026 | P66 Scale and balance
 

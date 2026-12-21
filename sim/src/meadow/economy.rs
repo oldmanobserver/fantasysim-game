@@ -288,7 +288,14 @@ impl City {
                     let n = e.stock.get_mut(&id).unwrap();
                     let meals = (*n).min(count);
                     *n -= meals;
-                    e.relief.missed += count - meals;
+                    if count > meals {
+                        if e.relief.missed == 0 {
+                            e.relief.last_shortage.clear();
+                            e.relief.shortage_tick = self.world.ticks;
+                        }
+                        e.relief.last_shortage.insert(id, count - meals);
+                        e.relief.missed += count - meals;
+                    }
                     self.world.society.note_meal(id, count, meals);
                     e.consumed += u64::from(meals);
                 }

@@ -283,3 +283,7 @@ H defaults to Living. Advance a day, month, year, decade or to a wedding. Each j
 Give each new neighborhood a nearby market and farm before opening hundreds of homes at once. Carts prioritize district shortages, then stock including deliveries in transit. Equally supplied stalls favor shorter estimated trips. A new town can miss its second meal while deliveries are still moving. Check L > Food before expanding again.
 
 For a repeatable stress test run `cargo run --release --locked -p observer-sim --example scale66 -- 60 25`. The arguments are live days and Ledger years. Each town starts with normal funds. The report includes opening misses, timings, process memory where available, save sizes and a replay check. Ledger can accumulate large surpluses by extending current tax and staffing conditions. Use Living to follow changes in households and local supply.
+
+## R1 Independent food supply review
+
+L > Food > Last shortage cycles through affected addresses from the most recent missed meal, even after a delivery or reload. Next short home checks current stock. The report now identifies incoming carts and disconnected farms after workers lose access. In an independent automated start on seed 73, cutting the road left seven homes short. Restoring one road tile restarted local delivery without imports and replayed identically from a save.

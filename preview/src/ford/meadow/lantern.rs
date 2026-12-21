@@ -23,6 +23,7 @@ pub(super) enum Command {
     Locate,
     ReliefOrder(FoodPolicy),
     FindHome,
+    FindMiss,
     Search,
 }
 use Command::*;
@@ -123,6 +124,22 @@ impl Meadow {
             ReliefOrder(policy) => {
                 self.city.world.economy.relief.policy = policy;
                 self.message = "Food policy updated for the next meal.".into();
+            }
+            FindMiss => {
+                let r = &self.city.world.economy.relief;
+                if let Some((&h, n)) = r
+                    .last_shortage
+                    .iter()
+                    .find(|&(&h, _)| self.selected.is_none_or(|s| h > s))
+                    .or_else(|| r.last_shortage.first_key_value())
+                {
+                    self.layer = floor(h);
+                    self.camera.target = point(h);
+                    self.selected = Some(h);
+                    self.message = format!("Last shortage at site {h}   {n} missed portions");
+                } else {
+                    self.message = "No missed meals recorded.".into();
+                }
             }
             FindHome => {
                 let homes = self.city.short_homes();
@@ -314,6 +331,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 tool(label, ReliefOrder(policy), policy == r.policy);
             }
             tool("Next short home", FindHome, false);
+            tool("Last shortage", FindMiss, false);
             let home = city.root(id);
             let mut lines = vec![
                 format!("Homes short now   {}", city.short_homes().len()),
@@ -334,7 +352,21 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 } else {
                     format!("Treasury   {} crowns", city.world.finance.cash)
                 },
-                String::new(),
+                if r.last_shortage.is_empty() {
+                    "No past shortages".into()
+                } else {
+                    format!("Last shortage   {} sites", r.last_shortage.len())
+                },
+                if let Some(n) = r.last_shortage.get(&id) {
+                    format!("Site {id}   {n} missed")
+                } else if r.shortage_tick > 0 {
+                    format!(
+                        "{} min ago   Cycle sites",
+                        2 * (city.world.ticks - r.shortage_tick)
+                    )
+                } else {
+                    String::new()
+                },
             ];
             if city
                 .world
@@ -599,6 +631,27 @@ mod tests {
         assert_eq!(g.city.world.economy.relief.policy, FoodPolicy::Emergency);
         assert!(g.city.hungry(g.selected.unwrap()));
         assert_eq!(g.city.world.ticks, 96);
+    }
+    #[test]
+    fn revisit_shortage_after_the_meal() {
+        let mut g = start();
+        g.capture_lantern("lantern_food");
+        for _ in 0..MEAL_INTERVAL * 10 {
+            g.city.step();
+            if g.city.world.economy.relief.missed > 0 {
+                break;
+            }
+        }
+        assert!(!g.city.world.finance.unlimited);
+        let sites = g.city.world.economy.relief.last_shortage.clone();
+        assert!(!sites.is_empty());
+        g.selected = None;
+        for &h in sites.keys() {
+            g.act(Lantern(FindMiss));
+            assert_eq!(g.selected, Some(h));
+        }
+        g.act(Lantern(FindMiss));
+        assert_eq!(g.selected, sites.keys().next().copied());
     }
     #[test]
     fn street_is_a_normal_free_build_edit() {

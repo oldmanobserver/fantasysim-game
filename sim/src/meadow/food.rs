@@ -27,6 +27,9 @@ impl FoodPolicy {
 pub struct Relief {
     pub policy: FoodPolicy,
     pub missed: u32,
+    // Keep addresses even after restocking or demolition, until a new shortage.
+    pub last_shortage: BTreeMap<Id, u32>,
+    pub shortage_tick: u64,
     pub ordered: u32,
     pub imported: u64,
     pub paid: i64,
@@ -34,7 +37,23 @@ pub struct Relief {
 }
 impl Relief {
     pub(super) fn valid(&self, ticks: u64) -> bool {
-        self.missed <= u32::from(SIZE) * 6
+        let total = self
+            .last_shortage
+            .values()
+            .map(|&n| u64::from(n))
+            .sum::<u64>();
+        self.shortage_tick <= ticks
+            && self.shortage_tick.is_multiple_of(MEAL_INTERVAL)
+            && (self.shortage_tick == 0) == self.last_shortage.is_empty()
+            && self.last_shortage.iter().all(|(&h, &n)| h < SIZE && n > 0)
+            && total <= u64::from(SIZE) * 6
+            && u64::from(self.missed)
+                == if self.shortage_tick == ticks / MEAL_INTERVAL * MEAL_INTERVAL {
+                    total
+                } else {
+                    0
+                }
+            && self.missed <= u32::from(SIZE) * 6
             && self.ordered <= 96
             && u64::from(self.ordered) <= self.imported
             && self.imported <= (ticks / MEAL_INTERVAL).saturating_mul(96)
@@ -144,6 +163,17 @@ impl City {
             }
         }
         if market {
+            let inbound: u32 = e
+                .deliveries
+                .values()
+                .filter(|d| {
+                    !d.blocked && self.district(d.market) == Some(net) && self.staffed(d.market)
+                })
+                .map(|d| d.cargo)
+                .sum();
+            if inbound > 0 {
+                return format!("Market carts due   {inbound} meals");
+            }
             for job in e.residents.values().filter_map(|r| r.job) {
                 if self.world.lots[&job].kind == Farms {
                     farm = true;
@@ -152,6 +182,19 @@ impl City {
                         .is_some_and(|d| freight.contains(&d))
                     {
                         return "Market empty - check farms".into();
+                    }
+                }
+            }
+            // Losing the route can also remove the last worker. Check built
+            // farms independently so the hint survives that loss of staffing.
+            for (&id, lot) in &self.world.lots {
+                if lot.kind == Farms && lot.built() {
+                    farm = true;
+                    if self
+                        .freight_district(id)
+                        .is_some_and(|d| freight.contains(&d))
+                    {
+                        return "Check farm staff and roads".into();
                     }
                 }
             }

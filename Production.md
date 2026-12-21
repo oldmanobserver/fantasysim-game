@@ -316,3 +316,9 @@ The simulation now skips redundant registry cleanup on live ticks, checks unfini
 Run cargo run --release --locked -p observer-sim --example scale66 -- 60 25. Each city ran 60 live days, 25 Ledger years and a live day after restore. Seeds 46 and 91 peaked at 1,193 and 1,197 residents with 19,184 and 17,984 crown floors and no further misses during those 60 days. Both matched after replay. Archived saves were under 1.12 MB, restores under 8 ms and peak process working set under 16 MB for the headless example. Ledger extrapolated 6.42 and 9.41 million crowns with street conditions held. Treat those surpluses as projections. Longer live trials and human review remain open.
 
 The full 360-day village run held at least 19,946 crowns with 12 reloads and no missed meals. Four growth campaigns replayed with no missed growth meals and a projected floor of 11,301 crowns. Unlimited funds stayed off. See target/scale-gaps.txt, scale-after.txt, scale-long.txt, paid66.txt and life66.txt in target. Capture coverage adds Seasons, Crises, Politics and Living goals. Inspected these four captures and history_family. Route targets passed. Seasonal weather affects agriculture while terrain art remains unchanged.
+
+## R1 Independent food supply review
+
+L > Food > Last shortage cycles through affected addresses from the most recent missed meal, even after a delivery or reload. Next short home checks current stock. The report now identifies incoming carts and disconnected farms after workers lose access. In an independent automated start on seed 73, cutting the road left seven homes short. Restoring one road tile restarted local delivery without imports and replayed identically from a save.
+
+Verified with normal funds, strict Clippy and locked workspace tests. 248 tests passed in target/p67-test.log. See sim/tests/independent.rs.
