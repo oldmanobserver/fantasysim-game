@@ -55,6 +55,7 @@ impl City {
         w.economy.residents.insert(
             id,
             Resident {
+                ancestry: Resident::founder(w.origins.get(&home), id),
                 home,
                 at,
                 next: at,
@@ -154,7 +155,11 @@ impl City {
                 && s.needs.get(&home).is_some_and(Needs::willing)
                 && parents.is_some()
             {
+                let [a, b] = parents.unwrap_or_default();
+                let residents = &self.world.economy.residents;
+                let roots = residents[&a].ancestry | residents[&b].ancestry;
                 let id = self.settle(home, 0);
+                self.world.economy.residents.get_mut(&id).unwrap().ancestry = roots;
                 members.push(id);
                 self.world
                     .society
@@ -188,7 +193,12 @@ impl City {
     }
     pub(super) fn valid_population(&self) -> bool {
         let p = &self.world.society.population;
-        self.valid_housing()
+        self.world
+            .economy
+            .residents
+            .values()
+            .all(|r| (1..=7).contains(&r.ancestry))
+            && self.valid_housing()
             && self.valid_families()
             && p.sizes.iter().all(|(&h, &n)| {
                 (1..=6).contains(&n)
@@ -215,10 +225,18 @@ impl City {
             format!("Births {}   Deaths {}", p.births, p.deaths),
             format!("New guardians / settlers {}", p.settlers),
             "Ages update at live midnight".into(),
-            "Choose a home for ages".into(),
+            format!(
+                "Mixed ancestry   {}",
+                self.world
+                    .economy
+                    .residents
+                    .values()
+                    .filter(|r| r.ancestry.count_ones() > 1)
+                    .count()
+            ),
         ];
         if let Some(h) = selected.map(|h| self.root(h)) {
-            for (&id, _) in self
+            for (&id, resident) in self
                 .world
                 .economy
                 .residents
@@ -229,7 +247,7 @@ impl City {
                     .ages
                     .get(&id)
                     .map_or("Arriving".into(), |a| format!("{} years", a / YEAR));
-                lines.push(format!("Resident {id}   {age}"));
+                lines.push(format!("#{id}   {age}   {}", resident.heritage()));
             }
         }
         lines

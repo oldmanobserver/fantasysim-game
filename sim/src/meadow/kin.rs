@@ -106,7 +106,13 @@ impl City {
                 && f.partner
                     .is_none_or(|(i, d)| i != f.head && live(i) && d <= now && !f.kin(f.head, i))
                 && f.parents.iter().all(|(&i, &[a, b])| {
-                    known(i) && known(a) && known(b) && a != b && a < i && b < i
+                    known(i) && known(a) && known(b) && a != b && a < i && b < i && {
+                        let r = &w.economy.residents;
+                        match (r.get(&i), r.get(&a), r.get(&b)) {
+                            (Some(c), Some(x), Some(y)) => c.ancestry == (x.ancestry | y.ancestry),
+                            _ => true,
+                        }
+                    }
                 })
                 && f.inheritance
                     .is_none_or(|(i, d, n)| known(i) && d <= now && n >= 0)
@@ -135,6 +141,9 @@ impl City {
         }
         for (id, [a, b]) in f.parents.iter().rev().take(7) {
             lines.push(format!("Child {id}   Parents {a}, {b}"));
+            if let Some(r) = self.world.economy.residents.get(id) {
+                lines.push(format!("Roots   {}", r.heritage()));
+            }
         }
         lines.push("Adult child inherits first".into());
         lines
@@ -176,4 +185,52 @@ fn child_inherits_shared_savings() {
     );
     assert!(!c.world.finance.unlimited);
     c.restore(&c.encode().unwrap()).unwrap();
+}
+
+#[test]
+fn mixed_loft_child_keeps_both_roots_when_rehoused() -> Result<(), String> {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let a = tile(22, 8).unwrap();
+    let h = a + 3 * PLANE;
+    c.edit(a - SIDE - 8, a - SIDE + 7, Road);
+    c.edit(a, a + 2 * SIDE, Homes);
+    c.edit(a - 5 * SIDE - 7, a - 2 * SIDE - 4, Farms);
+    c.edit(a - 3 * SIDE - 3, a - 2 * SIDE - 2, Commerce);
+    for _ in 0..30 {
+        c.step();
+    }
+    c.build_layer(h - SIDE, h - SIDE, Build::Stairs)?;
+    c.build_layer(h - SIDE, h + 2 * SIDE, Build::Loft)?;
+    c.edit(h - SIDE, h - SIDE, Road);
+    c.edit(h, h + 2 * SIDE, Homes);
+    while c.day() < 36 {
+        c.step();
+    }
+    let f = &c.world.society.population.families[&h];
+    let (&child, &[x, y]) = f
+        .parents
+        .iter()
+        .next()
+        .unwrap_or_else(|| panic!("no birth {f:?} {:?}", c.population_lines(Some(h))));
+    let residents = &c.world.economy.residents;
+    assert_ne!(residents[&x].ancestry, residents[&y].ancestry);
+    assert_eq!(residents[&child].heritage(), "Human/Dwarf");
+    assert!(c.edit(h, h, Erase) > 0);
+    let mut restored = c.clone();
+    restored.restore(&c.encode()?)?;
+    for city in [&mut c, &mut restored] {
+        let new = a + 3;
+        city.edit(new, new + 2 * SIDE, Homes);
+        for _ in 0..60 {
+            city.step();
+        }
+        assert!(city
+            .population_lines(Some(new))
+            .iter()
+            .any(|l| l.contains("Human/Dwarf")));
+        assert!(city.valid_finance() && !city.world.finance.unlimited);
+        city.restore(&city.encode()?)?;
+    }
+    assert!(c.world == restored.world);
+    Ok(())
 }

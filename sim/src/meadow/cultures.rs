@@ -48,12 +48,18 @@ impl City {
     }
     pub(super) fn cultures_day(&mut self) {
         let mut review = Cultures::default();
+        let mut storytellers = std::collections::BTreeSet::new();
         for (&id, r) in &self.world.economy.residents {
             let i = if self.elves(r.home) {
                 2
             } else {
                 usize::from(self.family(r.home).1 || self.mixed(r.home) && id.is_multiple_of(2))
             };
+            // A family carrying multiple traditions can share stories even
+            // after moving to a district with only one local custom.
+            if r.ancestry.count_ones() > 1 {
+                storytellers.insert(r.home);
+            }
             review.population[i] += 1;
             review.homes.entry(r.home).or_default().0[i] += 1;
         }
@@ -81,10 +87,10 @@ impl City {
                 review.served[i] += take;
                 *local += take;
             }
-            if self
-                .districts
-                .get(&net)
-                .is_some_and(|d| d.dwarves.max(d.elves) > 0 && d.dwarves.max(d.elves) < d.people)
+            if storytellers.contains(&home)
+                || self.districts.get(&net).is_some_and(|d| {
+                    d.dwarves.max(d.elves) > 0 && d.dwarves.max(d.elves) < d.people
+                })
             {
                 *shared = left[3].min(people.iter().sum());
                 left[3] -= *shared;
@@ -146,7 +152,7 @@ impl City {
             ));
         }
         v.extend([
-            "Libraries in mixed districts".into(),
+            "Mixed districts or ancestry".into(),
             format!("Shared stories   {}", c.exchange),
             "Local custom +6   Stories +4".into(),
             "Joy scales with participation".into(),

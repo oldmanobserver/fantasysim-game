@@ -413,6 +413,7 @@ mod tests {
         economy.residents.insert(
             1,
             Resident {
+                ancestry: 2,
                 home: PLANE,
                 job: None,
                 at: PLANE + 1,

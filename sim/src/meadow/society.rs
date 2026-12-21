@@ -367,6 +367,7 @@ impl City {
         w.economy.residents.insert(
             rid,
             Resident {
+                ancestry: Resident::founder(w.origins.get(&home), rid),
                 home,
                 job: None,
                 at,

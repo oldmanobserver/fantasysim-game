@@ -26,6 +26,8 @@ pub struct Economy {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Resident {
+    /// Biological roots (human, dwarf, elf). Address and culture can change independently.
+    pub ancestry: u8,
     pub home: Id,
     pub job: Option<Id>,
     pub at: Id,
@@ -49,6 +51,29 @@ pub struct Delivery {
     pub cargo: u32,
     pub blocked: bool,
     pub picked: bool,
+}
+
+impl Resident {
+    pub(super) fn founder(origin: Option<&u8>, id: u64) -> u8 {
+        match origin {
+            Some(1) => 2,
+            Some(2) => 4,
+            Some(3) if id.is_multiple_of(2) => 2,
+            _ => 1,
+        }
+    }
+    pub fn heritage(&self) -> &'static str {
+        match self.ancestry {
+            1 => "Human",
+            2 => "Dwarf",
+            3 => "Human/Dwarf",
+            4 => "Elf",
+            5 => "Human/Elf",
+            6 => "Dwarf/Elf",
+            7 => "Human/Dwarf/Elf",
+            _ => "Unknown",
+        }
+    }
 }
 
 pub fn shift(id: u64, short: bool) -> std::ops::Range<u16> {
@@ -243,11 +268,12 @@ impl City {
         // Allocate new resident slots in the same order as normal enrollment.
         let mut first = e.next_id + 1;
         let mut slots = BTreeMap::new();
+        let mut roots = BTreeMap::new();
         for &h in &openings {
             if !self.world.society.awaiting() {
                 break;
             }
-            self.world.society.resettle(h, first);
+            self.world.society.resettle(h, first, &mut roots);
             slots.insert(h, first);
             first += u64::from(self.family(h).0);
         }
@@ -270,6 +296,9 @@ impl City {
                             rid,
                             Resident {
                                 home: id,
+                                ancestry: roots.remove(&rid).unwrap_or_else(|| {
+                                    Resident::founder(self.world.origins.get(&id), rid)
+                                }),
                                 at,
                                 next: at,
                                 job: None,

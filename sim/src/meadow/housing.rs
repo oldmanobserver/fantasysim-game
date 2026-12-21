@@ -11,6 +11,7 @@ pub(super) struct Housing {
 struct Displaced {
     home: Id,
     members: Vec<(u64, u32)>,
+    roots: Vec<u8>,
     family: Option<kin::Family>,
 }
 impl Society {
@@ -28,6 +29,10 @@ impl Society {
         for (home, members) in displaced {
             p.housing.waiting.push_back(Displaced {
                 home,
+                roots: members
+                    .iter()
+                    .map(|(i, _)| e.residents[i].ancestry)
+                    .collect(),
                 members,
                 family: p.families.remove(&home),
             });
@@ -36,7 +41,12 @@ impl Society {
     pub(in crate::meadow) fn awaiting(&self) -> bool {
         !self.population.housing.waiting.is_empty()
     }
-    pub(in crate::meadow) fn resettle(&mut self, home: Id, first: u64) {
+    pub(in crate::meadow) fn resettle(
+        &mut self,
+        home: Id,
+        first: u64,
+        roots: &mut BTreeMap<u64, u8>,
+    ) {
         let p = &mut self.population;
         let Some(group) = p.housing.waiting.pop_front() else {
             return;
@@ -46,6 +56,7 @@ impl Society {
         for (i, (old, age)) in group.members.into_iter().enumerate() {
             let id = first + i as u64;
             map.insert(old, id);
+            roots.insert(id, group.roots[i]);
             p.ages.insert(id, age);
         }
         if let Some(mut f) = group.family {
@@ -86,6 +97,8 @@ impl City {
             .all(|g| {
                 g.home < SIZE
                     && (1..=6).contains(&g.members.len())
+                    && g.members.len() == g.roots.len()
+                    && g.roots.iter().all(|r| (1..=7).contains(r))
                     && g.members.iter().all(|&(id, a)| {
                         id > 0
                             && id <= e.next_id
