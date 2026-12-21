@@ -18,6 +18,7 @@ pub struct Budgets {
     backlog: i64,
     normal: i64,
     spent: i64,
+    demanding: bool,
 }
 impl Default for Budgets {
     fn default() -> Self {
@@ -26,11 +27,17 @@ impl Default for Budgets {
             backlog: 0,
             normal: 0,
             spent: 0,
+            demanding: false,
         }
     }
 }
 
 impl Budgets {
+    // Marginal charges, so admitting the next family never reprices older homes.
+    pub(super) fn administration(&self, homes: usize) -> i64 {
+        (homes.saturating_sub(64) + homes.saturating_sub(160)) as i64
+            + if self.demanding { 2 * homes as i64 } else { 0 }
+    }
     pub(super) fn civic(&self, k: Use) -> u32 {
         match k {
             Clinic => self.shares[1],
@@ -85,6 +92,16 @@ impl Budgets {
 }
 
 impl City {
+    pub fn change_difficulty(&mut self) -> &'static str {
+        self.checkpoint();
+        let b = &mut self.world.budgets;
+        b.demanding = !b.demanding;
+        if b.demanding {
+            "Demanding. Two extra crowns per home each day."
+        } else {
+            "Standard. Only larger towns pay administration."
+        }
+    }
     pub fn budget_action(&mut self, a: Action) -> Result<&'static str, String> {
         self.checkpoint();
         let v = &mut self.world.budgets.shares[a as usize];
@@ -136,7 +153,13 @@ impl City {
             "Care covers health and relief".into(),
             "Schools include research".into(),
             "Safety funds watch and fire".into(),
-            "Wages follow city funding".into(),
+            format!(
+                "{}   Admin {} cr/day",
+                if b.demanding { "Demanding" } else { "Standard" },
+                b.administration(self.world.finance.households.len())
+            ),
+            "1 above 64, extra 1 above 160".into(),
+            "Demanding adds 2 per home".into(),
         ]);
         lines
     }
@@ -234,4 +257,40 @@ mod tests {
         assert!(!c.valid_budgets());
         Ok(())
     }
+}
+
+#[test]
+fn graduated_bills_and_funded_recovery() -> Result<(), String> {
+    let b = Budgets::default();
+    assert_eq!(
+        [64, 65, 160, 161].map(|h| b.administration(h)),
+        [0, 1, 96, 98]
+    );
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let a = tile(44, 46).unwrap();
+    c.author(creator::Action::Village, a, a)?;
+    for _ in 0..7200 {
+        c.step();
+    }
+    let mut hard = c.clone();
+    hard.change_difficulty();
+    let mut copy = City::new(46, hard.capacity);
+    copy.restore(&hard.encode()?)?;
+    for town in [&mut c, &mut hard, &mut copy] {
+        town.project(720, None);
+        assert!(town.valid_finance() && !town.world.finance.unlimited);
+    }
+    assert!(hard.world == copy.world);
+    assert_eq!(
+        c.world.finance.cash - hard.world.finance.cash,
+        2 * 720 * c.world.finance.households.len() as i64
+    );
+    hard.change_difficulty();
+    for town in [&mut c, &mut hard] {
+        for _ in 0..720 {
+            town.step();
+        }
+    }
+    assert_eq!(hard.world.finance.spending, c.world.finance.spending);
+    Ok(())
 }

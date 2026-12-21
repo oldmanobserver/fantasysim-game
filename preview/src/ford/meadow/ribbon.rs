@@ -219,6 +219,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                 ("Care", Department(D::Care)),
                 ("Schools", Department(D::Schools)),
                 ("Safety", Department(D::Safety)),
+                ("Difficulty", Difficulty),
                 ("Economy", Tray(22)),
                 ("Treasury", Tray(6)),
             ],

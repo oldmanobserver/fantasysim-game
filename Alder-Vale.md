@@ -303,3 +303,7 @@ Roadmap section 15 defines R4–R13. The design audit in docs/observer/Road-to-1
 ## R5 Council response to tax pressure
 
 P > Peoples > Politics > Change policy cycles manual control, automatic aid and tax reform. At pressure 7 the council can share 60 crowns with the poorest homes while keeping 500 in reserve, or permanently lower high taxes to 10%. Aid buys 14 days. Late bills block automatic payments. A matched 30% tax trial produced a strike, a paid truce or a peaceful rate cut depending on the policy.
+
+## R6 Graduated city administration
+
+F > Economy > Departments shows daily administration. Each home beyond 64 adds one crown per day. Each beyond 160 adds another. Difficulty toggles Demanding for two additional crowns per home daily. Returning to Standard stops the surcharge on the next bill without canceling debt. Two matched Ledger years verified the exact cash difference and live recovery after restoring normal difficulty.

@@ -564,7 +564,12 @@ impl City {
         f.customs = customs;
         f.interest = (f.debt - f.bonds) / 500 * if bank { 1 } else { 2 } + f.bonds / 500;
         let adjustment = w.budgets.roads(plan.roads, budget);
-        let bills = (plan.upkeep * budget / 10000 + adjustment + institutions + f.interest) * days;
+        let bills = (plan.upkeep * budget / 10000
+            + adjustment
+            + institutions
+            + f.interest
+            + w.budgets.administration(f.households.len()))
+            * days;
         f.wages = wages / days;
         // Market imports were paid at dispatch. Include them once in the daily statement.
         let imports = std::mem::take(&mut w.economy.relief.unposted);
