@@ -7,7 +7,7 @@ const RANKS: [&str; 3] = ["Apprentice", "Skilled", "Master"];
 
 #[derive(Default, Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Record {
+pub(super) struct Record {
     lessons: u8,
     practice: [u8; 5],
 }
@@ -29,11 +29,184 @@ impl Record {
 #[serde(deny_unknown_fields)]
 pub struct Careers {
     last_tick: u64,
-    records: BTreeMap<u64, Record>,
+    pub(super) records: BTreeMap<u64, Record>,
+    officers: [Option<Appointment>; 5],
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Appointment {
+    id: u64,
+    tick: u64,
+    need: u32,
+}
+const DESKS: [&str; 5] = ["Agriculture", "Markets", "Workshops", "Health", "Education"];
+impl City {
+    pub fn nominees(&self, site: Option<Id>, desk: usize) -> Vec<u64> {
+        if desk >= 5 {
+            return vec![];
+        }
+        let root = site.map(|h| self.root(h));
+        let w = &self.world;
+        let mut ids: Vec<_> = w
+            .careers
+            .records
+            .iter()
+            .filter_map(|(&id, r)| {
+                let p = w.economy.residents.get(&id)?;
+                (r.grade(desk) > 0
+                    && self.working_age(id)
+                    && root.is_none_or(|h| p.home == h || p.job == Some(h)))
+                .then_some(id)
+            })
+            .collect();
+        ids.sort_by_key(|id| std::cmp::Reverse(w.careers.records[id].practice[desk]));
+        ids
+    }
+    fn advisor_need(&self, desk: usize) -> u32 {
+        self.districts.values().map(|d| d.needs[desk]).sum()
+    }
+    fn eligible_advisor(&self, id: u64) -> Result<(), String> {
+        if self
+            .world
+            .careers
+            .officers
+            .iter()
+            .flatten()
+            .any(|a| a.id == id)
+        {
+            return Err("Already serving. Release first.".into());
+        }
+        let r = &self.world.economy.residents[&id];
+        if self.on_duty(id) || r.blocked {
+            return Err("Unavailable while on duty or cut off".into());
+        }
+        Ok(())
+    }
+    pub fn appoint(&mut self, desk: usize, nominee: Option<u64>) -> Result<String, String> {
+        if desk >= 5 {
+            return Err("Unknown office".into());
+        }
+        if let Some(id) = nominee {
+            if !self.nominees(None, desk).contains(&id) {
+                return Err("Needs a skilled adult".into());
+            }
+            self.eligible_advisor(id)?;
+        }
+        self.checkpoint();
+        self.world.careers.officers[desk] = nominee.map(|id| Appointment {
+            id,
+            tick: self.world.ticks,
+            need: self.advisor_need(desk),
+        });
+        Ok(if nominee.is_some() {
+            "Appointed. Advice only."
+        } else {
+            "Seat vacant."
+        }
+        .into())
+    }
+    pub fn advisor_lines(
+        &self,
+        desk: usize,
+        selected: Option<Id>,
+        cursor: usize,
+    ) -> (Vec<String>, Option<u64>) {
+        let candidates = self.nominees(selected, desk);
+        let index = cursor % candidates.len().max(1);
+        let nominee = candidates.get(index).copied();
+        let w = &self.world;
+        let mut lines = vec![
+            format!("{} / advice only", DESKS[desk]),
+            "Skilled adults may serve".into(),
+        ];
+        if let Some(a) = w.careers.officers[desk] {
+            lines.push(format!(
+                "Officer {} / {} days",
+                a.id,
+                (w.ticks - a.tick) / 720
+            ));
+            lines.push(format!(
+                "Sites needed {} to {}",
+                a.need,
+                self.advisor_need(desk)
+            ));
+            let focus = self
+                .districts
+                .iter()
+                .max_by_key(|(_, d)| (d.needs[desk], d.open[desk].saturating_sub(d.staffed[desk])));
+            if let Some((&net, d)) = focus {
+                lines.push(format!("Network {net} / {} people", d.people));
+                lines.push(format!("Staffed {} of {}", d.staffed[desk], d.open[desk]));
+                lines.push(
+                    if d.staffed[desk] < d.open[desk] {
+                        "Check jobs and road links"
+                    } else if d.needs[desk] > 0 {
+                        [
+                            "Zone farms for food",
+                            "Zone shops for deliveries",
+                            "Zone industry for jobs",
+                            "Clinic 300 cr for care",
+                            "School 450 cr for skills",
+                        ][desk]
+                    } else if d.pending[desk] > 0 {
+                        "Wait for building crews"
+                    } else {
+                        "Hold spending. No site gap"
+                    }
+                    .into(),
+                );
+            }
+        } else {
+            lines.push("Vacant. No delegated powers".into());
+        }
+        lines.push(
+            if selected.is_some() {
+                "Local candidates"
+            } else {
+                "City candidates"
+            }
+            .into(),
+        );
+        if let Some(id) = nominee {
+            let r = &w.careers.records[&id];
+            let p = &w.economy.residents[&id];
+            lines.extend([
+                format!("{} of {} / ID {id}", index + 1, candidates.len()),
+                format!("{} {}", RANKS[r.grade(desk)], SUBJECTS[desk]),
+                format!("Practice {} / study {}", r.practice[desk], r.lessons),
+                format!(
+                    "Home {} / job {}",
+                    p.home,
+                    p.job.map_or("-".into(), |j| j.to_string())
+                ),
+                self.eligible_advisor(id)
+                    .err()
+                    .unwrap_or_else(|| "Available for appointment".into()),
+            ]);
+        } else {
+            lines.push("No skilled nominee here".into());
+        }
+        lines.push("Appoint replaces incumbent".into());
+        lines.push("No salary or spending power".into());
+        (lines, nominee)
+    }
+}
 impl Careers {
+    pub(super) fn valid_study(&self, r: &Record) -> bool {
+        let reviews = self.last_tick / 720 + 1;
+        self.last_tick != 0
+            && r.lessons <= 35
+            && u64::from(r.lessons) <= reviews
+            && r.practice.iter().all(|&d| d <= 70)
+            && r.practice.iter().copied().map(u64::from).sum::<u64>() <= reviews
+    }
     pub(super) fn retain(&mut self, e: &Economy) {
+        for office in &mut self.officers {
+            if office.is_some_and(|a| !e.residents.contains_key(&a.id)) {
+                *office = None;
+            }
+        }
         self.records.retain(|id, _| e.residents.contains_key(id));
     }
 
@@ -100,17 +273,20 @@ impl City {
 
     pub(super) fn valid_careers(&self) -> bool {
         let c = &self.world.careers;
-        let reviews = (c.last_tick / 720) + 1;
-        c.last_tick <= self.world.ticks
+
+        c.officers.iter().enumerate().all(|(i, o)| {
+            o.is_none_or(|a| {
+                a.tick <= self.world.ticks
+                    && self.working_age(a.id)
+                    && c.records.get(&a.id).is_some_and(|r| r.grade(i) > 0)
+                    && c.officers[..i].iter().flatten().all(|b| b.id != a.id)
+            })
+        }) && c.last_tick <= self.world.ticks
             && (c.last_tick == 0 || c.last_tick % 720 == 480)
             && (c.last_tick != 0 || c.records.is_empty())
-            && c.records.iter().all(|(id, r)| {
-                self.world.economy.residents.contains_key(id)
-                    && r.lessons <= 35
-                    && u64::from(r.lessons) <= reviews
-                    && r.practice.iter().all(|&n| n <= 70)
-                    && r.practice.iter().copied().map(u64::from).sum::<u64>() <= reviews
-            })
+            && c.records
+                .iter()
+                .all(|(id, r)| self.world.economy.residents.contains_key(id) && c.valid_study(r))
     }
 
     pub fn career_lines(&self, selected: Option<Id>) -> Vec<String> {
@@ -175,6 +351,49 @@ impl City {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_skilled_resident_can_advise_without_spending() -> Result<(), String> {
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        let x = tile(44, 46).unwrap();
+        c.author(creator::Action::Village, x, x)?;
+        assert!(c.appoint(0, Some(7)).is_err());
+        let school = tile(44, 45).unwrap();
+        c.edit(school, school, School);
+        while c.day() < 39 {
+            c.step();
+        }
+        let id = c.nominees(None, 0)[0];
+        let h = c.world.economy.residents[&id].home;
+        let before = c.world.finance.clone();
+        c.appoint(0, Some(id))?;
+        assert!(c.appoint(0, Some(id)).is_err());
+        c.restore(&c.encode()?)?;
+        let (lines, p) = c.advisor_lines(0, Some(h), 0);
+        assert!(p.is_some() && lines.iter().any(|l| l.contains("Officer")));
+        assert!(before == c.world.finance && !before.unlimited);
+        c.appoint(0, None)?;
+        c.appoint(0, Some(id))?;
+        let studied = c.world.careers.records[&id].clone();
+        let count = c.world.economy.next_id;
+        let cells = c.property(h);
+        assert!(c.edit(h, h, Erase) > 0);
+        assert!(c.world.careers.officers[0].is_none());
+        c.restore(&c.encode()?)?;
+        for cell in cells {
+            c.edit(cell, cell, Homes);
+        }
+        for _ in 0..95 {
+            c.step();
+        }
+        assert!(c
+            .world
+            .careers
+            .records
+            .iter()
+            .any(|(&i, r)| i > count && r == &studied));
+        assert!(c.world.careers.officers[0].is_none());
+        Ok(())
+    }
     #[test]
     fn a_local_school_advances_employed_residents_and_exports() -> Result<(), String> {
         let mut town = City::new(46, [36, 12, 16, 30, 24]);

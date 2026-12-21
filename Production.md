@@ -436,3 +436,9 @@ Verified with normal funds, strict Clippy and locked workspace tests. A live mix
 Open the exported history book and choose the miner, departure or return. Pause, scrub and replay scenes. Switch between follow and overview. The book reconstructs dated events schematically. It cannot recover exact movement from an unrecorded past.
 
 Verified with normal funds, strict Clippy and locked workspace tests. Funded 3,650-day archive and chronology tests passed. Headless Chrome exercised the three scenes and controls. Real-time WebM export of 111 pages produced 211 distinct decoded frames.
+
+## R21 Resident council offices
+
+P > Households > Advisors lists skilled candidates from the selected home or workplace. City list widens the search. Appoint or replace working adults in agriculture, markets, workshops, health and education. Each officer reports local staffing, site gaps and change since appointment. These are unpaid advisory seats with no power to spend or change policy. Loss of a home vacates the office. Rehoused candidates keep their training.
+
+Verified with normal funds, strict Clippy and locked workspace tests. Funded schooling, eligibility, multiple-seat prevention, treasury isolation, save and dismissal tests passed.

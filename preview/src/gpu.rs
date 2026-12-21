@@ -1038,6 +1038,8 @@ impl Gpu {
             "vale_families",
             "vale_housing",
             "vale_careers",
+            "vale_advisors",
+            "vale_leases",
             "vale_wealth",
             "vale_justice",
             "vale_competition",

@@ -4,8 +4,14 @@
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
 - **Playable** Play.cmd starts empty and paused. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v14 with FO-LANDE. Read Production.md for P6 through P66. Open P > Peoples for culture, magic, festivals, neighbors, seasons, crises and politics. O > Living goals tracks achievements. H defaults to Living for all systems. Ledger keeps the street clock held. P > Diplomacy includes Alliances and Frontier. War starts off. Open P > Households for Population, Families, Housing, Careers, Wealth and Justice. Try P > Journals and Hearings, then F > Economy for Production, Regional trade, Enterprises, Departments, Economic cycles and Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.
-- **Evidence** Funded 3,650-day archive and chronology tests passed. Headless Chrome exercised the three scenes and controls. Real-time WebM export of 111 pages produced 211 distinct decoded frames.
-- **Next** R21 resident council offices. Preserve the empty start and normal treasury. Keep human acceptance separate. No pushes.
+- **Evidence** Funded schooling, eligibility, multiple-seat prevention, treasury isolation, save and dismissal tests passed.
+- **Next** R22 river management. Preserve the empty start and normal treasury. Keep human acceptance separate. No pushes.
+
+## 21 December 2026 | R21 Resident council offices
+
+Started on game 513735f and items 1afb205 on main. P > Households > Advisors lists skilled candidates from the selected home or workplace. City list widens the search. Appoint or replace working adults in agriculture, markets, workshops, health and education. Each officer reports local staffing, site gaps and change since appointment. These are unpaid advisory seats with no power to spend or change policy. Loss of a home vacates the office. Rehoused candidates keep their training.
+
+Funded schooling, eligibility, multiple-seat prevention, treasury isolation, save and dismissal tests passed.
 
 ## 21 December 2026 | R20 Animated archive scenes
 

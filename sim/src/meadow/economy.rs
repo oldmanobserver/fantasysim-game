@@ -217,7 +217,9 @@ impl City {
         if !advance {
             // Only edits remove sites. New lots and demographic changes are handled
             // below or by their explicit rebuild, not by rescanning every registry each tick.
-            self.world.society.displaced(&e, &sites);
+            self.world
+                .society
+                .displaced(&self.world.careers, &e, &sites);
             self.world.textiles.cleanup(&sites);
             self.world.rites.retain_sites(&sites);
             self.world.enterprises.retain_sites(&sites);
@@ -273,7 +275,9 @@ impl City {
             if !self.world.society.awaiting() {
                 break;
             }
-            self.world.society.resettle(h, first, &mut roots);
+            self.world
+                .society
+                .resettle(h, first, &mut roots, &mut self.world.careers);
             slots.insert(h, first);
             first += u64::from(self.family(h).0);
         }

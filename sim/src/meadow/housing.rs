@@ -12,10 +12,16 @@ struct Displaced {
     home: Id,
     members: Vec<(u64, u32)>,
     roots: Vec<u8>,
+    training: Vec<Option<careers::Record>>,
     family: Option<kin::Family>,
 }
 impl Society {
-    pub(in crate::meadow) fn displaced(&mut self, e: &Economy, sites: &BTreeMap<Id, Use>) {
+    pub(in crate::meadow) fn displaced(
+        &mut self,
+        training: &careers::Careers,
+        e: &Economy,
+        sites: &BTreeMap<Id, Use>,
+    ) {
         let p = &mut self.population;
         let mut displaced = BTreeMap::<Id, Vec<_>>::new();
         for (&id, r) in &e.residents {
@@ -29,6 +35,10 @@ impl Society {
         for (home, members) in displaced {
             p.housing.waiting.push_back(Displaced {
                 home,
+                training: members
+                    .iter()
+                    .map(|(i, _)| training.records.get(i).cloned())
+                    .collect(),
                 roots: members
                     .iter()
                     .map(|(i, _)| e.residents[i].ancestry)
@@ -46,6 +56,7 @@ impl Society {
         home: Id,
         first: u64,
         roots: &mut BTreeMap<u64, u8>,
+        training: &mut careers::Careers,
     ) {
         let p = &mut self.population;
         let Some(group) = p.housing.waiting.pop_front() else {
@@ -57,6 +68,9 @@ impl Society {
             let id = first + i as u64;
             map.insert(old, id);
             roots.insert(id, group.roots[i]);
+            if let Some(r) = &group.training[i] {
+                training.records.insert(id, r.clone());
+            }
             p.ages.insert(id, age);
         }
         if let Some(mut f) = group.family {
@@ -98,6 +112,11 @@ impl City {
                 g.home < SIZE
                     && (1..=6).contains(&g.members.len())
                     && g.members.len() == g.roots.len()
+                    && g.training.len() == g.members.len()
+                    && g.training
+                        .iter()
+                        .flatten()
+                        .all(|r| self.world.careers.valid_study(r))
                     && g.roots.iter().all(|r| (1..=7).contains(r))
                     && g.members.iter().all(|&(id, a)| {
                         id > 0

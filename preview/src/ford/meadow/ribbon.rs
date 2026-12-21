@@ -168,6 +168,29 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ],
         );
     }
+    if g.tray == 40 {
+        let (lines, id) = city.advisor_lines(g.desk, g.selected, g.nominee);
+        ledger(c, "Council advisors", &lines);
+        let mut list = vec![
+            ("Agriculture", Desk(0)),
+            ("Markets", Desk(1)),
+            ("Workshops", Desk(2)),
+            ("Health", Desk(3)),
+            ("Education", Desk(4)),
+            ("City list", AllNominees),
+            ("Next nominee", NextNominee),
+        ];
+        if let Some(id) = id {
+            list.push(("Appoint", Appoint(Some(id))));
+        }
+        list.extend([
+            ("Vacate office", Appoint(None)),
+            ("Careers", Tray(19)),
+            ("Families", Tray(17)),
+            ("Council", Tray(9)),
+        ]);
+        actions(c, "Advisors", &list);
+    }
     if g.tray == 13 || (16..=21).contains(&g.tray) {
         let (title, lines) = match g.tray {
             16 => ("Population", city.population_lines(g.selected)),
@@ -188,6 +211,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                 ("Families", Tray(17)),
                 ("Housing", Tray(18)),
                 ("Careers", Tray(19)),
+                ("Advisors", Tray(40)),
                 ("Wealth", Tray(20)),
                 ("Justice", Tray(21)),
                 ("Host grants", Council(society::Action::Welcome)),
@@ -1040,6 +1064,30 @@ impl Meadow {
             self.camera.radius = 25.;
             self.camera.pitch = 0.55;
             self.camera.yaw = -0.23;
+        }
+        if matches!(name, "vale_advisors" | "vale_leases") {
+            self.city = City::new(self.city.world.seed, self.city.capacity);
+            let a = pos(44, 46);
+            self.city.author(creator::Action::Village, a, a).unwrap();
+            self.city.edit(a - SIDE, a - SIDE, School);
+            while self.city.day() < 39 {
+                self.city.step();
+            }
+            let id = self.city.nominees(None, 0)[0];
+            self.selected = Some(self.city.world.economy.residents[&id].home);
+            if name == "vale_advisors" {
+                self.tray = 40;
+                self.desk = 0;
+                self.nominee = 0;
+                self.city.appoint(0, Some(id)).unwrap();
+            } else {
+                self.tray = 39;
+                self.city.lease_rate(self.selected, 2);
+                for _ in 0..720 {
+                    self.city.step();
+                }
+            }
+            assert!(!self.city.world.finance.unlimited);
         }
         if name == "vale_diplomacy" {
             self.tray = 11;

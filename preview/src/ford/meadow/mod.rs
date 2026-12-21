@@ -43,6 +43,10 @@ enum Button {
     Lease(i64),
     Unit(Id),
     Textile(bool),
+    Desk(usize),
+    NextNominee,
+    AllNominees,
+    Appoint(Option<u64>),
     BridgeAid,
     Patron(usize),
     Difficulty,
@@ -83,6 +87,8 @@ enum Button {
 }
 type CityScore = (u64, u32, u64, usize, u32, u32);
 pub struct Meadow {
+    desk: usize,
+    nominee: usize,
     tray: u8,
     goals: u8,
     resident_index: usize,
@@ -157,6 +163,8 @@ impl Meadow {
             camera: home(),
             district: None,
             in_district: false,
+            desk: 0,
+            nominee: 0,
             tray: 1,
             goals: 0,
             resident_index: 0,
@@ -566,6 +574,18 @@ impl Meadow {
                     .map(str::to_owned)
                     .unwrap_or_else(|e| e)
             }
+            Button::Desk(i) => {
+                self.desk = i;
+                self.nominee = 0;
+            }
+            Button::NextNominee => self.nominee = self.nominee.wrapping_add(1),
+            Button::AllNominees => {
+                self.selected = None;
+                self.nominee = 0;
+            }
+            Button::Appoint(id) => {
+                self.message = self.city.appoint(self.desk, id).unwrap_or_else(|e| e)
+            }
             Button::BridgeAid => {
                 self.message = self
                     .city
@@ -618,7 +638,7 @@ impl Meadow {
                     self.load_scores(&directory());
                 }
                 self.tray = if self.tray == i { 0 } else { i };
-                if !matches!(i, 6 | 9 | 10 | 12 | 13 | 14 | 16..=36 | 39) {
+                if !matches!(i, 6 | 9 | 10 | 12 | 13 | 14 | 16..=36 | 39 | 40) {
                     self.selected = None;
                 }
                 self.tool = Inspect;
