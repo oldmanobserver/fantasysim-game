@@ -71,13 +71,24 @@ lines = [
 ]
 
 # Keep the chapter narration synchronized with the on-screen instructions.
-for chapter in ("foundations", "advanced"):
-    source = Path("preview/src/ford/meadow/tutorial", chapter + ".rs").read_text(encoding="utf8")
-    for title, detail in re.findall(r'"([^"\n]+)"\s*,\s*"([^"\n]+)"',source):
-        lines.append((detail + " " + title + ".").replace("+", "plus ").replace("%", " percent"))
-
-# Preserve the IDs of all 123 original chapter recordings.
-lines.append(lines.pop(119))
+# Each chapter has its own stable recording range so edits cannot shift later lessons.
+root = Path("preview/src/ford/meadow/tutorial")
+tracks = []
+clips = dict(enumerate(lines))
+n = 0
+for chapter in ("foundations", "advanced", "field"):
+    source = (root / (chapter + ".rs")).read_text(encoding="utf8")
+    for group in re.findall(r"pub\(super\) const [A-Z]+:.*?=\s*&\[(.*?)\];", source, re.S):
+        n += 1
+        pairs = re.findall(r'"([^"\n]+)"\s*,\s*"([^"\n]+)"', group)
+        assert 0 < len(pairs) < 50
+        for j,(title,detail) in enumerate(pairs):
+            i = 56 + len(tracks) if n <= 5 else 180 + 50 * (n - 6) + j
+            spoken = detail if title.startswith(("Open ", "Find ", "Choose ", "Reopen ", "Check ")) or j == len(pairs)-1 else detail+" "+title+"."
+            clips[i] = spoken.replace("+", "plus ").replace("%", " percent")
+            tracks.append(f'    include_bytes!("../voice/{i:02}.mp3"),')
+assert n==11
+(root / "narration.rs").write_text("pub(super) const TRACKS: &[&[u8]] = &[\n"+"\n".join(tracks)+"\n];\n", encoding="utf8")
 out = Path("preview/src/ford/meadow/voice")
 out.mkdir(exist_ok=True)
 import onnxruntime as ort
@@ -86,7 +97,7 @@ options.intra_op_num_threads = 3
 model = Kokoro.from_session(ort.InferenceSession("target/kokoro-v1.0.onnx", sess_options=options, providers=["CPUExecutionProvider"]), "target/voices-v1.0.bin")
 # Keep original clip IDs stable when inserting steps in tutorial.rs.
 selected = set(map(int, sys.argv[1:]))
-for i, line in enumerate(lines):
+for i, line in clips.items():
     if selected and i not in selected:
         continue
     audio, rate = model.create(line, voice="af_heart", speed=1.0, lang="en-us")

@@ -8,6 +8,7 @@ pub(crate) enum Coach {
     Answer(u8),
     Next,
     Assist,
+    Hint,
 }
 use Coach::*;
 
@@ -18,7 +19,7 @@ struct Check {
     correct: u8,
     why: &'static str,
 }
-const CHECKS: [Check; 8] = [
+const CHECKS: [Check; 11] = [
     Check {
         summary: "You connected homes, jobs and a food supply.",
         prompt: "Where would you add homes for another family?",
@@ -55,7 +56,7 @@ const CHECKS: [Check; 8] = [
         why: "Human schools add seats. Dwarven schools favor technical skills.",
     },
     Check {
-        summary: "You backed a forge and sent a caravan to Copperdeep.",
+        summary: "You funded a project and sent a caravan to Copperdeep.",
         prompt: "A trip cost 12 crowns and sold goods for 18. What did it earn?",
         choices: ["6 crowns", "18 crowns", "30 crowns"],
         correct: 0,
@@ -75,6 +76,27 @@ const CHECKS: [Check; 8] = [
         correct: 2,
         why: "Living advances street life. Ledger projects the long family history.",
     },
+    Check {
+        summary: "The harvest reached our market.",
+        prompt: "Which tool can check if a household still lacks meals?",
+        choices: ["Petitions", "Last shortage", "Trade orders"],
+        correct: 1,
+        why: "Last shortage locates the homes that missed a meal.",
+    },
+    Check {
+        summary: "You used credit and checked daily accounts.",
+        prompt: "Pay down 500 of the remaining debt without new borrowing.",
+        choices: ["Lower funding", "Issue bonds", "Repay 500"],
+        correct: 2,
+        why: "Repay draws on reserves to retire debt.",
+    },
+    Check {
+        summary: "You appointed a citizen and negotiated terms.",
+        prompt: "Which record shows the remaining treaty term?",
+        choices: ["Diplomacy", "Advisors", "Civic services"],
+        correct: 0,
+        why: "Diplomacy records signed terms and their duration.",
+    },
 ];
 impl Meadow {
     pub(super) fn coach_action(&mut self, cmd: Coach) {
@@ -84,6 +106,7 @@ impl Meadow {
                 .lesson
                 .is_some_and(|i| matches!(self.steps()[i].0, Choose(Graduate)));
         match cmd {
+            Hint => self.training.hint = true,
             Replay => {
                 if self.access.bells.level > 0 {
                     self.access.bells.voice_off = false;
@@ -96,13 +119,19 @@ impl Meadow {
                 let ok = choice == CHECKS[n as usize - 1].correct;
                 self.training.answered = Some(ok);
                 if ok {
-                    self.training.progress.mastered = true;
-                    self.training.progress.applied = true;
-                    self.apply_challenge(n);
-                    self.checkpoint();
+                    if self.field_plot().is_some() {
+                        self.training.practical = true;
+                        self.tray = 0;
+                        self.selected = None;
+                        self.tool = Inspect;
+                        self.lesson_camera();
+                        self.refresh();
+                    } else {
+                        self.master();
+                    }
                 }
             }
-            Next if final_step && n < 8 => {
+            Next if final_step && n < 11 => {
                 self.exit_chapter(true, false);
                 self.launch_chapter(n + 1, true);
             }
@@ -121,7 +150,18 @@ impl Meadow {
         self.hud = true;
     }
     pub(super) fn apply_challenge(&mut self, n: u8) {
-        if n == 1 {
+        if n == 10 {
+            self.act(Money(finance::Action::Repay));
+        } else if n == 11 {
+            self.act(Tray(11));
+        } else if n == 7 {
+            self.act(History(history::Action::Locate));
+        } else if n == 8 {
+            self.act(Tray(36));
+        } else if n == 9 {
+            self.act(Lantern(lantern::Command::Page(lantern::Tab::Food)));
+            self.act(Lantern(lantern::Command::FindMiss));
+        } else if n == 1 {
             self.city.edit_zone(
                 tile(45, 43).unwrap(),
                 tile(47, 45).unwrap(),
@@ -167,6 +207,11 @@ impl Meadow {
 pub(super) fn summary(g: &Meadow, c: &mut Canvas<Button>) {
     let n = g.training.number;
     let q = &CHECKS[n as usize - 1];
+    if g.training.practical {
+        field::placement(g, c);
+        finish(c, n, 535.);
+        return;
+    }
     if g.training.answered == Some(true) {
         ribbon::frame(c, [296., 440., 688., 145.]);
         c.text(315., 454., 1, "MASTERED", GOLD);
@@ -212,7 +257,7 @@ pub(super) fn summary(g: &Meadow, c: &mut Canvas<Button>) {
 }
 fn finish(c: &mut Canvas<Button>, n: u8, y: f32) {
     c.button([320., y, 302., 43.], "Finish chapter", Graduate, true);
-    if n < 8 {
+    if n < 11 {
         c.button(
             [640., y, 315., 43.],
             "Finish and go to next",
@@ -228,7 +273,7 @@ pub(super) fn audio(g: &Meadow, c: &mut Canvas<Button>, x: f32, dy: f32) {
     let (volume, rate) = label.split_once(' ').unwrap_or((&label, "1x"));
     let muted = sound.voice_off || sound.level == 0;
     c.button(
-        [x + 214., y, 106., 28.],
+        [x + 195., y, 112., 28.],
         if sound.level == 0 {
             "F11 muted"
         } else if muted {
@@ -239,8 +284,18 @@ pub(super) fn audio(g: &Meadow, c: &mut Canvas<Button>, x: f32, dy: f32) {
         Mentor(Replay),
         false,
     );
-    c.button([x + 324., y, 86., 28.], volume, Mentor(Volume), false);
-    c.button([x + 414., y, 65., 28.], rate, Mentor(Rate), false);
+    c.button(
+        [x + 311., y, 112., 28.],
+        &format!("Voice {volume}"),
+        Mentor(Volume),
+        false,
+    );
+    c.button(
+        [x + 427., y, 86., 28.],
+        &format!("Pace {rate}"),
+        Mentor(Rate),
+        false,
+    );
     if !muted {
         c.rect([x + 214., y + 29., 265. * sound.voice_fraction(), 2.], GOLD);
     }
@@ -248,7 +303,7 @@ pub(super) fn audio(g: &Meadow, c: &mut Canvas<Button>, x: f32, dy: f32) {
 pub(super) fn stage(n: u8, i: usize) -> String {
     let part = match (n, i) {
         (2, 0..=6) => "Homes",
-        (2, 7..=18) => "Owners",
+        (2, 7..=16) => "Owners",
         (2, _) => "Heights",
         _ => "",
     };
@@ -273,23 +328,29 @@ pub(super) fn status(g: &Meadow, id: u8) -> String {
             |(f, m, k, _)| format!("Farm {f} to market {m}    /    {k} food"),
         ),
         5 => "Staff are moving into the clinic".into(),
+        51 => "Waiting for the weekly staff swap".into(),
         60 => "Waiting for the caravan at the gate".into(),
         61 => "Following the caravan to Copperdeep".into(),
         70 => "A company is taking the contract".into(),
         71 => "Watch Risk in the Frontier journal".into(),
         72 => "Searching the ruin for a relic".into(),
+        90 => "Waiting for a local delivery".into(),
+        100 => "Settling accounts at midnight".into(),
         _ => "Carrying the relic home".into(),
     }
 }
 
 impl Meadow {
-    pub(super) fn lesson_road(&mut self, a: Id, b: Id, k: Vec<[i32; 2]>) {
+    pub(super) fn lesson_road(&mut self, mut a: Id, b: Id, mut k: Vec<[i32; 2]>) {
         let Some(i) = self.lesson else { return };
         let Paint(x, z, u, v) = self.steps()[i].0 else {
             return;
         };
         let start = tile(x, z).unwrap();
         let end = tile(u, v).unwrap();
+        if foundations::segment(self, &mut a, b, &mut k) {
+            return;
+        }
         let plan = self.city.road_plan(&k, self.tool);
         self.path.clear();
         let why = if !((a == start && b == end) || (b == start && a == end)) {
@@ -323,7 +384,7 @@ pub(super) fn route(g: &Meadow, c: &mut Canvas<Button>, pulse: f32) {
         .iter()
         .map(|&(a, b)| project(g, point(tile(a, b).unwrap())))
         .collect();
-    for w in dots.windows(2) {
+    for (leg, w) in dots.windows(2).enumerate() {
         for j in 1..15 {
             let f = j as f32 / 15.;
             c.rect(
@@ -333,7 +394,11 @@ pub(super) fn route(g: &Meadow, c: &mut Canvas<Button>, pulse: f32) {
                     4.,
                     4.,
                 ],
-                GOLD,
+                if leg == 0 && g.training.bend.is_some() && points.len() == 3 {
+                    [0.2, 1., 0.5]
+                } else {
+                    GOLD
+                },
             );
         }
     }
@@ -357,6 +422,14 @@ pub(super) fn route(g: &Meadow, c: &mut Canvas<Button>, pulse: f32) {
     }
 }
 pub(super) fn context(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
+    if (6..=8).contains(&g.training.number) {
+        advanced::context(g, c, i);
+        return;
+    }
+    if g.training.number >= 9 {
+        field::outcome(g, c, i);
+        return;
+    }
     match (g.training.number, i) {
         (1, 13) => note(
             c,
@@ -388,7 +461,8 @@ pub(super) fn context(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
                 );
             }
         }
-        (5, 7) => {
+        (4, 6) => foundations::bill(g, c),
+        (5, 7 | 8) => {
             let lines = g.city.bonus_lines(tile(44, 45).unwrap());
             if let Some(rate) = lines.first() {
                 note(
@@ -398,12 +472,7 @@ pub(super) fn context(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
                 );
             }
         }
-        (8, 12) => note(
-            c,
-            "150 years after the founding",
-            "Choose what to build toward next. A realm needs more than relics.",
-        ),
-        (5, 2 | 3) => {
+        (5, 2 | 3 | 10) => {
             ribbon::frame(c, [299., 185., 553., 108.]);
             for (j, style) in ["Human", "Dwarven", "Elven"].iter().enumerate() {
                 let y = 196. + 31. * j as f32;
@@ -412,7 +481,12 @@ pub(super) fn context(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
                     484.,
                     y,
                     1,
-                    &g.city.bonus_preview(j as u8 + 1, Clinic, None, None),
+                    &g.city.bonus_preview(
+                        j as u8 + 1,
+                        if i == 10 { School } else { Clinic },
+                        None,
+                        None,
+                    ),
                     GOLD,
                 );
             }
@@ -433,21 +507,6 @@ pub(super) fn context(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
                 }
             }
         }
-        (6, 14) => note(
-            c,
-            "Copperdeep   /   Sale 18 cr    Cargo 12 cr",
-            "Net gain +6 cr. The forge supports local production.",
-        ),
-        (7, 8) => note(
-            c,
-            "Patrols off    /    Guards 2 > 0",
-            "Risk rose while the company searched the ruin.",
-        ),
-        (8, 5) => note(
-            c,
-            "Ledger    /    Family history advances",
-            "Living also runs jobs, supplies and events.",
-        ),
         _ => {}
     }
 }
@@ -470,7 +529,7 @@ mod tests {
     }
     #[test]
     fn apply_each_lesson() {
-        for n in 1..=8 {
+        for n in 1..=11 {
             let mut g = Meadow::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
             assert!(g.begin_chapter(n, Default::default(), false));
             click(&mut g, Mentor(Volume));
@@ -505,6 +564,10 @@ mod tests {
             click(&mut g, Mentor(Answer((answer + 1) % 3)));
             assert!(!g.training.progress.mastered);
             click(&mut g, Mentor(Answer(answer)));
+            if let Some((a, b, _)) = g.field_plot() {
+                assert!(g.training.practical);
+                g.finish_lesson_stroke(a, b);
+            }
             assert!(g.training.progress.mastered);
             if n == 2 {
                 assert_eq!(g.city.world.lots[&tile(53, 45).unwrap()].kind, Commerce);

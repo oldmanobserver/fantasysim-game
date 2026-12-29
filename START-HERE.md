@@ -2,7 +2,7 @@
 
 Open a local coding session with both existing folders accessible. A chat with only an attachment can work on that copy. Confirm the actual workspace before editing. The two repositories stay independent.
 
-Open **Tutorial chapters** to practice any of eight lessons independently or choose **Continue learning** to pick up a lesson. Press F6 to repeat narration. Each chapter ends with an optional challenge. F1 also offers the chapter list and Advisor and history. See [Alder Vale](Alder-Vale.md#tutorial-chapters) for checkpoint behavior and the three advisor settings.
+Open **Tutorial chapters** to practice any of eight core lessons or three optional advanced lessons independently or choose **Continue learning** to pick up a lesson. Press F6 to repeat narration. Each chapter ends with an optional challenge. F1 also offers the chapter list and Advisor and history. See [Alder Vale](Alder-Vale.md#tutorial-chapters) for checkpoint behavior and the three advisor settings.
 
 R33 opens on the home screen. Use New Game for First Settlement or Free Play. Home returns to ground level. Use Menu for the home screen. F5 and F9 open six local slots. R32 bundles offline neural narration and drops the continuous noise from all three ambient loops. R31 introduced pulsing tutorial targets, speech, music, ambient loops and action sounds. Check F11, F12 and the backtick key. R30 puts tree villages and mine entrances in the surface town. Check the wheel zoom and Inspect shortcuts with normal funds. First settlement guides players through 55 steps on the 124 by 124 map. Preserve the visible interface and real road and zone drags. Esc skips it. Keep the surface river open, maintain slope-aware picking and verify automatic neighborhoods with normal funding.
 

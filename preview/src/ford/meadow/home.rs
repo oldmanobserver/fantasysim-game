@@ -66,7 +66,7 @@ pub(super) struct Menu {
     prefs: Prefs,
     binding: Option<usize>,
     pub(super) root: PathBuf,
-    progress: [tutorial::Progress; 8],
+    progress: [tutorial::Progress; 11],
     seed: u32,
 }
 fn slot_path(base: &Path, index: usize) -> PathBuf {

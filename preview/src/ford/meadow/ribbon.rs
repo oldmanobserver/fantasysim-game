@@ -132,7 +132,12 @@ pub(super) fn top(c: &mut Canvas<Button>, g: &Meadow) {
 }
 pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
     let city = &g.city;
-    if g.tray < 5 && g.selected.is_none() && g.follow.is_none() {
+    if g.tray < 5
+        && g.selected.is_none()
+        && g.follow.is_none()
+        && !g.guided()
+        && !g.advisor_visible()
+    {
         if let Some(s) = city.event_prompt() {
             c.button(
                 [

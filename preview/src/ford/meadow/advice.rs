@@ -10,6 +10,7 @@ pub enum Command {
     Open,
     Back,
     Mode(u8),
+    Snooze(u16),
     Show(usize),
     Mute(usize),
     Later,
@@ -27,9 +28,13 @@ pub(super) struct Advisor {
     resolved: u32,
     page: usize,
     poll: f32,
+    snooze: f32,
+    severity: [u64; COUNT],
+    idle: f32,
+    cursor: (f32, f32),
     active: u32,
-    age: [f32; 24],
-    retry: [f32; 24],
+    age: [f32; COUNT],
+    retry: [f32; COUNT],
     cooldown: f32,
     households: u32,
     settled_for: f32,
@@ -41,154 +46,10 @@ pub(super) struct Advisor {
     reminded: u32,
 }
 
-// Append only. Indices are saved as individual bits, independent of display order.
-const TOPICS: [(&str, &str, &str, &str); 24] = [
-    (
-        "Missed meals",
-        "Hunger",
-        "Trace missed meals before importing food at 2 cr each.",
-        "Pruefe Ausfaelle vor Importen fuer 2 cr pro Mahlzeit.",
-    ),
-    (
-        "Arrears",
-        "Schulden",
-        "Check unpaid bills before funding another service.",
-        "Pruefe offene Rechnungen vor dem naechsten Bau.",
-    ),
-    (
-        "Local food",
-        "Ernte",
-        "Farm idle? Check road access and local workers.",
-        "Hof unbesetzt? Pruefe Strassen und Arbeitskraefte.",
-    ),
-    (
-        "Markets",
-        "Markt",
-        "Homes need shops. Check the route from farm to market.",
-        "Haushalte brauchen Laeden. Pruefe den Weg zum Markt.",
-    ),
-    (
-        "Dwarven halls",
-        "Zwergenhalle",
-        "Visit a hall below its plot. Press Home to return.",
-        "Besuche eine Halle unter der Erde. Pos1 fuehrt nach oben.",
-    ),
-    (
-        "Treehouses",
-        "Baumhaus",
-        "Visit the treetops. Hold F to descend to the street.",
-        "Besuche die Baumkronen. F senkt die Kamera zur Strasse.",
-    ),
-    (
-        "Civic bonuses",
-        "Boni",
-        "Compare civic styles and local bonuses before building.",
-        "Vergleiche Baustile und lokale Boni vor dem Bau.",
-    ),
-    (
-        "Family journals",
-        "Tagebuecher",
-        "Follow a resident to see how work shapes family life.",
-        "Folge einem Bewohner durch Arbeit und Familienleben.",
-    ),
-    (
-        "Frontier",
-        "Grenze",
-        "Check ruins and patrols before sending a party.",
-        "Pruefe Ruinen und Patrouillen vor einer Expedition.",
-    ),
-    (
-        "Appointments",
-        "Aemter",
-        "Compare careers before appointing a council advisor.",
-        "Pruefe Laufbahnen vor der Ernennung zum Berater.",
-    ),
-    (
-        "Caravans",
-        "Karawanen",
-        "Follow a trade trip to check goods sold across the border.",
-        "Pruefe die Verkaeufe deiner Karawane im Nachbarland.",
-    ),
-    (
-        "Vacant homes",
-        "Wohnland",
-        "Check frontage and plot depth before adding more homes.",
-        "Pruefe Strassenzugang und Tiefe der Wohngrundstuecke.",
-    ),
-    (
-        "Zone rules",
-        "Zonenregeln",
-        "Check who can build here. Open admits all communities.",
-        "Pruefe Baurechte. Offen erlaubt alle Gruppen.",
-    ),
-    (
-        "Missing road",
-        "Strassenanschluss",
-        "Reconnect the entrance. Dirt costs 2 cr per tile.",
-        "Eingang verbinden. Erdwege kosten 2 cr je Feld.",
-    ),
-    (
-        "Jobs and staff",
-        "Arbeitsmarkt",
-        "Compare job openings with adults seeking work.",
-        "Vergleiche freie Stellen und Arbeitssuchende.",
-    ),
-    (
-        "Civic staffing",
-        "Personal",
-        "Check access and staffing before adding another site.",
-        "Pruefe Zugang und Personal vor dem naechsten Bau.",
-    ),
-    (
-        "Bonus potential",
-        "Mehr Bonus",
-        "Check local conditions and staff mix in Inspect.",
-        "Pruefe die Umgebung und das Team in der Ansicht.",
-    ),
-    (
-        "Trade balance",
-        "Handelsbilanz",
-        "Flax costs exceed coat receipts. Check local demand.",
-        "Flachs kostet mehr als Exporte einbringen. Pruefe Bedarf.",
-    ),
-    (
-        "Full inventory",
-        "Lager voll",
-        "A textile store is full. Check the next buyer and route.",
-        "Textillager voll. Pruefe Abnehmer und Lieferweg.",
-    ),
-    (
-        "Housing",
-        "Wohnungsnot",
-        "Families need space. Zone homes near connected jobs.",
-        "Familien brauchen Platz. Plane Wohnungen nahe der Arbeit.",
-    ),
-    (
-        "Succession",
-        "Erbfolge",
-        "Follow the deed to see how a family passed on a home.",
-        "Folge der Urkunde und pruefe den Erbgang der Familie.",
-    ),
-    (
-        "Research",
-        "Forschung",
-        "Check research and culture for signature buildings.",
-        "Pruefe Forschung und Kultur fuer besondere Bauten.",
-    ),
-    (
-        "Living goals",
-        "Stadtziele",
-        "Five homes unlock a living goal. Check your progress.",
-        "Fuenf Haushalte schalten ein Ziel frei. Pruefe den Stand.",
-    ),
-    (
-        "Danger",
-        "Gefahr",
-        "Check threats and guards before your company retreats.",
-        "Pruefe Gefahr und Wachen vor dem Rueckzug.",
-    ),
-];
-const DANGER: usize = 23;
+#[path = "advice/topics.rs"]
+mod topics;
+use topics::*;
+
 fn location(city: &City, i: usize) -> Option<Id> {
     let w = &city.world;
     match i {
@@ -220,12 +81,37 @@ fn location(city: &City, i: usize) -> Option<Id> {
         _ => None,
     }
 }
+// Warn only for a missing link. A farm or shop that has already been
+// zoned gets time to develop before the separate staffing checks fire.
+fn missing_food_site(city: &City) -> bool {
+    let mut home = city.total.people > 0;
+    let mut farm = city.total.open[0] + city.total.pending[0] > 0;
+    let mut shop = city.total.open[1] + city.total.pending[1] > 0;
+    for lot in city.world.lots.values() {
+        match lot.kind {
+            Homes if lot.progress > 0 => home = true,
+            Commerce => shop = true,
+            Farms => farm = true,
+            _ => {}
+        }
+        if farm && shop {
+            return false;
+        }
+    }
+    home && (!shop || !farm && city.world.economy.relief.policy.cap() == 0)
+}
+
 fn relevant(city: &City, i: usize) -> bool {
     let w = &city.world;
     let t = &city.total;
     match i {
         0 => w.economy.relief.missed > 0,
         1 => w.finance.arrears > 0,
+        FOOD_PLAN => w.economy.relief.missed == 0 && missing_food_site(city),
+        LOW_RESERVES => {
+            let f = &w.finance;
+            !f.unlimited && f.arrears == 0 && f.net < 0 && f.cash <= f.net.saturating_mul(-7)
+        }
         DANGER => {
             w.defense.active
                 || city.threats_enabled()
@@ -264,8 +150,9 @@ fn relevant(city: &City, i: usize) -> bool {
 }
 fn target(i: usize) -> Button {
     match i {
+        FOOD_PLAN => Button::Tray(2),
         0 | 2 | 3 => Button::Lantern(lantern::Command::Page(lantern::Tab::Food)),
-        1 => Button::Tray(6),
+        1 | LOW_RESERVES => Button::Tray(6),
         4 | 5 => Button::Visit((i - 3) as Id),
         6 => Button::Tray(3),
         7 => Button::Tray(12),
@@ -287,7 +174,7 @@ fn target(i: usize) -> Button {
 fn priority(i: usize) -> u8 {
     match i {
         0 | 1 | DANGER => 0,
-        2 | 3 | 11..=15 | 17..=19 => 1,
+        FOOD_PLAN | LOW_RESERVES | 2 | 3 | 11..=15 | 17..=19 => 1,
         _ => 2,
     }
 }
@@ -299,9 +186,31 @@ fn interval(priority: u8, speed: u32) -> f32 {
         (1, 12..) => 30.,
         (1, 4..) => 36.,
         (1, _) => 45.,
-        (_, 12..) => 60.,
-        (_, 4..) => 75.,
-        _ => 90.,
+        (_, 12..) => 90.,
+        (_, 4..) => 105.,
+        _ => 120.,
+    }
+}
+fn severity(city: &City, i: usize) -> u64 {
+    let w = &city.world;
+    match i {
+        0 => u64::from(w.economy.relief.missed),
+        1 => w.finance.arrears.unsigned_abs(),
+        DANGER => {
+            if w.defense.active {
+                2
+            } else {
+                1
+            }
+        }
+        LOW_RESERVES => {
+            if w.finance.cash <= w.finance.net.saturating_neg() {
+                2
+            } else {
+                1
+            }
+        }
+        _ => 0,
     }
 }
 impl Advisor {
@@ -322,6 +231,9 @@ impl Advisor {
             .is_err();
     }
     fn candidate(&self, speed: u32) -> Option<usize> {
+        if self.snooze > 0. {
+            return None;
+        }
         (0..TOPICS.len())
             .filter(|&i| {
                 let p = priority(i);
@@ -333,20 +245,28 @@ impl Advisor {
                     && self.retry[i] <= 0.
                     && (!matches!(i, 11 | 12) || self.settled_for >= 20.)
                     && (self.muted | self.acknowledged | self.reminded) & bit == 0
+                    && (p != 2 || self.idle >= 4.)
                     && self.age[i]
-                        >= if p == 0 {
-                            interval
-                        } else if p == 1 {
-                            8.
-                        } else {
-                            15.
+                        >= match i {
+                            DANGER | FOOD_PLAN | LOW_RESERVES => 0.,
+                            0 | 1 => interval,
+                            _ if p == 1 => 20.,
+                            _ => 15.,
                         }
-                    && (p == 0 || self.cooldown >= interval)
+                    && (p == 0
+                        || matches!(i, FOOD_PLAN | LOW_RESERVES)
+                        || self.cooldown >= interval)
             })
-            .min_by_key(|&i| (priority(i), i))
+            .min_by_key(|&i| {
+                (
+                    priority(i),
+                    !matches!(i, DANGER | FOOD_PLAN | LOW_RESERVES),
+                    i,
+                )
+            })
     }
     // Time in menus or while dragging does not consume the reading window.
-    fn advance(&mut self, city: &City, speed: u32, dt: f32) -> bool {
+    fn advance(&mut self, city: &City, speed: u32, dt: f32, running: bool) -> bool {
         self.cooldown += dt;
         self.poll -= dt;
         self.wait -= dt;
@@ -356,14 +276,22 @@ impl Advisor {
         let elapsed = 0.5 - self.poll;
         self.poll = 0.5;
         // Let newly zoned plots fill before diagnosing a vacancy or a restrictive rule.
-        if city.total.households > self.households {
+        if city.total.households == 0
+            || city.total.households > self.households
+            || city
+                .world
+                .lots
+                .values()
+                .any(|l| l.kind == Homes && (1..6).contains(&l.progress))
+        {
             self.settled_for = 0.;
-        } else {
+        } else if running {
             self.settled_for += elapsed;
         }
         self.households = city.total.households;
         let old = self.current;
         let previous = (self.seen, self.resolved, self.acknowledged);
+        let food_plan = self.mode == 0 && relevant(city, FOOD_PLAN);
         for i in 0..TOPICS.len() {
             self.retry[i] -= elapsed;
             let bit = 1 << i;
@@ -376,9 +304,30 @@ impl Advisor {
                 self.active &= !bit;
                 continue;
             }
-            if relevant(city, i) {
+            let present = if i == FOOD_PLAN {
+                food_plan
+            } else {
+                relevant(city, i)
+            };
+            if present
+                && (!matches!(i, 11 | 12) || self.settled_for >= 20.)
+                && (!matches!(i, 2 | 3) || !food_plan && city.world.economy.relief.missed == 0)
+            {
                 self.active |= bit;
-                self.age[i] += elapsed;
+                if running || priority(i) == 0 {
+                    self.age[i] += elapsed;
+                }
+                let level = severity(city, i);
+                // An acknowledged alert can return only after a new incident
+                // or a substantial deterioration, never on a timer alone.
+                if self.severity[i] > 0
+                    && level >= self.severity[i].saturating_mul(2)
+                    && self.acknowledged & bit != 0
+                {
+                    self.acknowledged &= !bit;
+                    self.reminded &= !bit;
+                    self.retry[i] = 0.;
+                }
                 if self.resolved & bit != 0 && priority(i) != 2 {
                     self.acknowledged &= !bit;
                     self.reminded &= !bit;
@@ -398,14 +347,16 @@ impl Advisor {
             self.cooldown = 0.;
         }
         if let Some(i) = self.candidate(speed) {
-            if self
-                .current
-                .is_none_or(|j| priority(j) > 0 && priority(i) == 0)
-            {
+            if self.current.is_none_or(|j| {
+                (priority(j) > 0 && priority(i) == 0)
+                    || (i == DANGER && j != DANGER)
+                    || (matches!(i, FOOD_PLAN | LOW_RESERVES) && priority(j) == 2)
+            }) {
                 let bit = 1 << i;
                 if self.seen & bit != 0 && self.resolved & bit == 0 && priority(i) != 0 {
                     self.reminded |= bit;
                 }
+                self.severity[i] = severity(city, i);
                 self.seen |= bit;
                 self.current = Some(i);
                 self.wait = 16.;
@@ -462,17 +413,35 @@ impl Meadow {
             muted,
             acknowledged,
             resolved,
-            cooldown: 90.,
+            cooldown: 0.,
             poll: 0.5,
             ..Default::default()
         };
     }
     pub(in crate::ford::meadow) fn advisor_tick(&mut self, dt: f32) {
-        if self.access.advisor.file.is_none() || !eligible(self) {
+        if self.access.advisor.file.is_none() || self.guided() {
+            return;
+        }
+        let a = &mut self.access.advisor;
+        if a.snooze > 0. {
+            let before = a.snooze.ceil();
+            a.snooze = (a.snooze - dt).max(0.);
+            self.hud |= a.open && before != a.snooze.ceil();
+        }
+        if self.stroke.is_some() || self.pan || self.cursor != a.cursor {
+            a.idle = 0.;
+            a.cursor = self.cursor;
+        } else {
+            a.idle += dt;
+        }
+        if !eligible(self) {
             return;
         }
         let speed = if self.paused { 1 } else { self.speed };
-        self.hud |= self.access.advisor.advance(&self.city, speed, dt);
+        self.hud |= self
+            .access
+            .advisor
+            .advance(&self.city, speed, dt, !self.paused);
     }
     pub(super) fn advisor_action(&mut self, cmd: Command) {
         self.access.focus = None;
@@ -483,7 +452,7 @@ impl Meadow {
         }
         match cmd {
             Open => {
-                a.page = old.map_or(0, |i| ORDER.iter().position(|&j| j == i).unwrap() / 8);
+                a.page = old.map_or(0, |i| ORDER.iter().position(|&j| j == i).unwrap() / 9);
                 a.open = true;
                 self.access.help = true;
                 return;
@@ -496,14 +465,21 @@ impl Meadow {
                 a.page = page.min(2);
                 return;
             }
-            Mode(m) if m <= 2 => a.mode = m,
+            Mode(m) if m <= 2 => {
+                a.mode = m;
+                a.snooze = 0.;
+            }
+            Snooze(minutes @ (0 | 5 | 15)) => {
+                a.snooze = f32::from(minutes) * 60.;
+                return;
+            }
             Reset => {
                 a.seen = 0;
                 a.reminded = 0;
                 a.resolved = 0;
                 a.acknowledged = 0;
                 a.retry.fill(0.);
-                a.cooldown = 90.;
+                a.cooldown = 0.;
             }
             Later => {
                 if let Some(i) = old {
@@ -528,6 +504,16 @@ impl Meadow {
                         return;
                     }
                 }
+                if i == FOOD_PLAN {
+                    self.act(Button::Tool(
+                        if self.city.world.lots.values().any(|l| l.kind == Commerce) {
+                            Farms
+                        } else {
+                            Commerce
+                        },
+                    ));
+                    return;
+                }
                 let button = if i == DANGER && self.city.world.defense.active {
                     Button::Breach(breach::Command::Page(breach::Tab::Defense))
                 } else {
@@ -547,25 +533,76 @@ impl Meadow {
     }
 }
 
-const ORDER: [usize; 24] = [
-    0, 1, DANGER, 2, 3, 13, 15, 19, 11, 12, 14, 16, 17, 18, 10, 6, 4, 5, 7, 8, 9, 20, 21, 22,
+const ORDER: [usize; COUNT] = [
+    0,
+    1,
+    DANGER,
+    FOOD_PLAN,
+    2,
+    3,
+    13,
+    15,
+    19,
+    LOW_RESERVES,
+    11,
+    12,
+    14,
+    16,
+    17,
+    18,
+    10,
+    6,
+    4,
+    5,
+    7,
+    8,
+    9,
+    20,
+    21,
+    22,
 ];
+fn topics(page: usize) -> &'static [usize] {
+    &ORDER[page * 9..((page + 1) * 9).min(COUNT)]
+}
 pub(super) fn review(c: &mut Canvas<Button>, g: &Meadow) {
     let a = &g.access.advisor;
     let de = g.access.german;
     let tr = |en, ger| if de { ger } else { en };
     c.panel([164., 36., 952., 648.], BG);
     c.rect([164., 36., 952., 3.], GOLD);
-    c.text(
-        192.,
-        58.,
-        2,
-        tr(
-            "ADVISOR    /    FIRST ENCOUNTERS",
-            "BERATER    /    ERSTE HINWEISE",
-        ),
-        GOLD,
-    );
+    c.text(192., 58., 2, tr("ADVISOR", "BERATER"), GOLD);
+    if a.mode != 2 {
+        if a.snooze > 0. {
+            let seconds = a.snooze.ceil() as u32;
+            c.text(
+                505.,
+                58.,
+                2,
+                &format!(
+                    "{}  {}:{:02}",
+                    tr("Tips paused", "Tipps pausiert"),
+                    seconds / 60,
+                    seconds % 60
+                ),
+                GOLD,
+            );
+            c.button(
+                [807., 48., 281., 38.],
+                tr("Resume tips", "Tipps fortsetzen"),
+                Access(Advice(Snooze(0))),
+                false,
+            );
+        } else {
+            for (x, m) in [(573., 5), (835., 15)] {
+                c.button(
+                    [x, 48., 252., 38.],
+                    &format!("{} {m} min", tr("Snooze", "Pause")),
+                    Access(Advice(Snooze(m))),
+                    false,
+                );
+            }
+        }
+    }
     for (i, label) in [
         tr("Contextual", "Kontext"),
         tr("Experienced", "Erfahren"),
@@ -592,11 +629,11 @@ pub(super) fn review(c: &mut Canvas<Button>, g: &Meadow) {
         0,
         match a.mode {
             0 => tr(
-                "Urgent alerts first. Dismissed problems return if they recur.",
+                "Urgent alerts first. Dismissed issues can return if worse or back.",
                 "Dringende Hinweise zuerst. Wiederkehrende Probleme werden erneut gemeldet.",
             ),
             1 => tr(
-                "Only missed meals, arrears and danger.",
+                "Only missed meals, unpaid bills and danger.",
                 "Nur Hunger, Schulden und Gefahr.",
             ),
             _ => tr(
@@ -621,9 +658,9 @@ pub(super) fn review(c: &mut Canvas<Button>, g: &Meadow) {
             a.page == n,
         );
     }
-    for (row, &i) in ORDER[a.page * 8..a.page * 8 + 8].iter().enumerate() {
+    for (row, &i) in topics(a.page).iter().enumerate() {
         let (en, ger, text, hint) = TOPICS[i];
-        let y = 225. + row as f32 * 43.;
+        let y = 220. + row as f32 * 39.;
         let bit = 1 << i;
         let muted = a.muted & bit != 0;
         let (status, color) = if a.resolved & bit != 0 {
@@ -686,15 +723,25 @@ pub(super) fn review(c: &mut Canvas<Button>, g: &Meadow) {
         false,
     );
 }
+impl Meadow {
+    pub(in crate::ford::meadow) fn advisor_visible(&self) -> bool {
+        self.access.advisor.current.is_some() && eligible(self)
+    }
+}
 pub(super) fn toast(c: &mut Canvas<Button>, g: &Meadow) {
     let Some(i) = g.access.advisor.current.filter(|_| eligible(g)) else {
         return;
     };
     let (en, ger, text, hint) = TOPICS[i];
     let de = g.access.german;
-    ribbon::frame(c, [306., 100., 608., 116.]);
+    ribbon::frame(c, [306., 62., 608., 116.]);
     let title = if de { ger } else { en };
     let heading = match i {
+        LOW_RESERVES => format!(
+            "{title}    /    {} {}",
+            g.city.world.finance.cash.max(0) / g.city.world.finance.net.saturating_neg().max(1),
+            if de { "Tage" } else { "days" }
+        ),
         17 => format!("{title}    /    -{} cr", g.city.textile_trade_deficit()),
         0 => format!("{title}    /    {}", g.city.world.economy.relief.missed),
         1 => format!("{title}    /    {} cr", g.city.world.finance.arrears),
@@ -702,7 +749,7 @@ pub(super) fn toast(c: &mut Canvas<Button>, g: &Meadow) {
     };
     c.text(
         745.,
-        112.,
+        74.,
         0,
         match (priority(i), de) {
             (0, false) => "URGENT",
@@ -714,8 +761,16 @@ pub(super) fn toast(c: &mut Canvas<Button>, g: &Meadow) {
         },
         GOLD,
     );
-    c.text(322., 111., 2, &heading, GOLD);
-    c.text(322., 141., 0, if de { hint } else { text }, WHITE);
+    c.text(322., 73., 2, &heading, GOLD);
+    let body = match (i, de) {
+        (FOOD_PLAN, false) if !g.city.world.lots.values().any(|l| l.kind == Commerce) => {
+            "Before dinner, zone a market on the road to a farm."
+        }
+        (FOOD_PLAN, false) => "A market needs a farm. Zone one on the same road.",
+        _ if de => hint,
+        _ => text,
+    };
+    c.text(322., 103., 0, body, WHITE);
     for (j, (name, label, cmd)) in [
         ("Show me", "Ansehen", Show(i)),
         ("Dismiss", "Schliessen", Later),
@@ -725,7 +780,7 @@ pub(super) fn toast(c: &mut Canvas<Button>, g: &Meadow) {
     .enumerate()
     {
         c.button(
-            [322. + 194. * j as f32, 171., 187., 34.],
+            [322. + 194. * j as f32, 133., 187., 34.],
             if de { label } else { name },
             Access(Advice(cmd)),
             false,
@@ -733,142 +788,6 @@ pub(super) fn toast(c: &mut Canvas<Button>, g: &Meadow) {
     }
 }
 
-#[test]
-fn profile_and_non_interrupting_tips() {
-    let root = std::env::temp_dir().join(format!(
-        "vale-advice-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    let mut g = Meadow::from_city(City::new(73, [36, 12, 16, 30, 24]));
-    g.load_advice(&root);
-    g.city.total.people = 1;
-    g.city.world.finance.arrears = 40;
-    g.access_action(Advice(Mode(2)));
-    g.advisor_tick(60.);
-    assert!(g.access.advisor.current.is_none());
-    g.access_action(Advice(Mode(1)));
-    let before = (g.paused, g.tray, g.city.day());
-    g.advisor_tick(60.);
-    assert_eq!(g.access.advisor.current, Some(1));
-    assert_eq!(before, (g.paused, g.tray, g.city.day()));
-    g.access_action(Advice(Later));
-    g.load_advice(&root);
-    assert_eq!(g.access.advisor.mode, 1);
-    assert_eq!(g.access.advisor.seen, 2);
-    g.advisor_tick(60.);
-    assert_eq!(g.access.advisor.current, None);
-    g.access_action(Advice(Reset));
-    g.advisor_tick(60.);
-    assert_eq!(g.access.advisor.current, Some(1));
-    g.access_action(Advice(Mute(1)));
-    g.load_advice(&root);
-    g.advisor_tick(60.);
-    assert_eq!(g.access.advisor.current, None);
-    g.access_action(Advice(Open));
-    panel::draw(&mut g);
-    assert!(g.buttons.iter().any(|(_, b)| *b == Access(Advice(Show(1)))));
-    g.access_action(Advice(Show(1)));
-    assert_eq!(g.tray, 6);
-    assert!(!g.access.help);
-    fs::remove_file(root.join("advice.json")).unwrap();
-    fs::remove_dir(root).unwrap();
-}
-
-#[test]
-fn localized_tips_fit() {
-    for (_, _, en, de) in TOPICS {
-        for s in [en, de] {
-            assert!(crate::ford::ui::width(0, s) < 535., "{s}");
-        }
-    }
-}
-
-#[test]
-fn vacancy_hints_wait_for_move_ins_to_settle() {
-    let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
-    let mut a = Advisor {
-        cooldown: 90.,
-        poll: 0.5,
-        ..Default::default()
-    };
-    for (homes, seconds, ready) in [
-        (1, 1., false),
-        (1, 15., false),
-        (2, 6., false),
-        (2, 19., false),
-        (2, 1., true),
-    ] {
-        city.total.households = homes;
-        a.advance(&city, 12, seconds);
-        for i in [11, 12] {
-            a.active = 1 << i;
-            a.age[i] = 30.;
-            assert_eq!(a.candidate(12), ready.then_some(i));
-        }
-    }
-}
-#[test]
-fn urgent_alerts_interrupt_tips_and_rearm_after_recovery() {
-    for (speed, delay) in [(1, 5.), (4, 4.), (12, 3.)] {
-        let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
-        city.total.people = 1;
-        let mut a = Advisor {
-            cooldown: 90.,
-            poll: 0.5,
-            ..Default::default()
-        };
-        a.advance(&city, speed, 9.);
-        assert_eq!(a.current, Some(2));
-        city.world.finance.arrears = 10;
-        a.advance(&city, speed, delay - 0.5);
-        assert_eq!(a.current, Some(2));
-        a.advance(&city, speed, 0.5);
-        assert_eq!(a.current, Some(1));
-        assert_eq!(a.acknowledged, 0);
-        a.advance(&city, speed, 16.);
-        assert_eq!(a.current, None);
-        assert_eq!(a.acknowledged, 0);
-        a.advance(&city, speed, 44.);
-        assert_eq!(a.current, Some(1));
-        a.acknowledged |= 2;
-        city.world.finance.arrears = 0;
-        a.advance(&city, speed, 0.5);
-        assert_eq!(a.resolved & 2, 2);
-        city.world.finance.arrears = 5;
-        a.advance(&city, speed, delay);
-        assert_eq!(a.current, Some(1));
-        assert_eq!(a.resolved & 2, 0);
-        assert_eq!(a.acknowledged & 2, 0);
-    }
-}
-#[test]
-fn advisor_topics_have_controls_and_destinations() {
-    let mut g = Meadow::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
-    for german in [false, true] {
-        g.access.german = german;
-        g.access_action(Advice(Open));
-        let mut mask = 0;
-        for page in 0..3 {
-            g.access_action(Advice(Page(page)));
-            panel::draw(&mut g);
-            for &i in &ORDER[page * 8..page * 8 + 8] {
-                mask |= 1 << i;
-                assert!(target(i) != Button::Ignore);
-                for cmd in [Show(i), Mute(i)] {
-                    let ([x, y, w, h], b) = g
-                        .buttons
-                        .iter()
-                        .find(|(_, b)| *b == Access(Advice(cmd)))
-                        .unwrap();
-                    g.cursor = (*x + *w / 2., *y + *h / 2.);
-                    assert!(g.button() == Some(*b));
-                }
-            }
-        }
-        assert_eq!(mask, (1 << TOPICS.len()) - 1);
-    }
-}
+#[cfg(test)]
+#[path = "advice/tests.rs"]
+mod tests;

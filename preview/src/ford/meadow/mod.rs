@@ -1182,6 +1182,21 @@ impl Meadow {
         use KeyCode::*;
         if let WindowEvent::KeyboardInput { event: key, .. } = event {
             if key.state.is_pressed() && !key.repeat {
+                // Windows can send Home as a logical navigation key with a keypad scan code.
+                if key.logical_key == winit::keyboard::Key::Named(winit::keyboard::NamedKey::Home)
+                    && !self.in_district
+                    && self.naming.is_none()
+                    && self.zone.naming.is_none()
+                    && !self.access.help
+                    && self.ride.is_none()
+                {
+                    if self.guided() {
+                        self.lesson_action(Button::Elevate(0));
+                    } else {
+                        self.act(Button::Elevate(0));
+                    }
+                    return;
+                }
                 match key.physical_key {
                     PhysicalKey::Code(F11) => self.access.bells.cycle(),
                     PhysicalKey::Code(F12) if self.guided() => self.access.bells.voice_off ^= true,
@@ -1671,13 +1686,13 @@ impl Meadow {
         }
         if let Some((n, steps)) = match name {
             "vale_practice" => Some((4, 3)),
-            "vale_relics" => Some((8, 9)),
+            "vale_relics" => Some((8, 10)),
             "vale_recap" => Some((1, 16)),
             "vale_owners" => Some((2, 7)),
             "vale_swaps" => Some((3, 4)),
             "vale_delivery" => Some((4, 8)),
             "vale_compare" => Some((5, 3)),
-            "vale_profit" => Some((6, 14)),
+            "vale_profit" => Some((6, 11)),
             "vale_patrols" => Some((7, 8)),
             _ => None,
         } {

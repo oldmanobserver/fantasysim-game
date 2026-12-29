@@ -2,28 +2,31 @@
 
 ## Tutorial chapters
 
-Choose **Tutorial chapters** from the main menu, New Game or the F1 guide. All eight chapters are unlocked from the start. If you already have a town open, it waits in memory while you practice. Return through **Back > Return to Town**. Save your regular town before quitting the application.
+Choose **Tutorial chapters** from the main menu, New Game or the F1 guide. All eleven chapters are unlocked from the start. If you already have a town open, it waits in memory while you practice. Return through **Back > Return to Town**. Save your regular town before quitting the application.
 
 | Chapter | What to try |
 | --- | --- |
 | 1. First settlement | Connect homes and jobs to a street. Check occupied homes, food deliveries, income and goals. |
 | 2. Three communities | Compare open plots with reserved plots and check who owns each site. Visit a dwarven hall and an elven treehouse. |
 | 3. People and families | Follow Rowan and Sage through a midnight job exchange. Check age, traits and household needs. |
-| 4. Roads and trade | Follow the numbered road markers and watch a cart deliver 36 portions. After three misses you can ask for help building the route. |
+| 4. Roads and trade | Reconnect the isolated farm with one bend or two drags. Check the bill and follow the first cart. After three misses you can ask for help building the route. |
 | 5. Civic buildings | Compare all three clinics. Place an elven clinic and inspect staff, trees and the bonus cap. |
-| 6. Neighbors and diplomacy | Visit Haven, fund a forge and compare the caravan sale with the price paid for its cargo in a trade with Copperdeep. |
-| 7. Frontier defense | Scout a ruin, compare guards and risk during a patrol and check the returning expedition’s research. |
-| 8. Generations | Trace the Birch family across generations, compare Living and Ledger, and follow a relic back to its site. |
+| 6. Neighbors and diplomacy | Visit Haven, fund a mill or forge and compare the caravan sale with the price paid for its cargo in a trade with Copperdeep. |
+| 7. Frontier defense | Scout a ruin, send guards, recall the expedition or risk a retreat. |
+| 8. Generations | Trace the Birch family across generations, compare Living and Ledger, and choose a pledge. |
+| 9. Surviving a crisis (optional) | Protect food reserves, reconnect the farm and check the delivery. |
+| 10. Managing the treasury (optional) | Adjust taxes and funding, issue bonds and repay debt after settlement. |
+| 11. Governing a realm (optional) | Appoint a resident, sponsor culture, negotiate a pact and check signature requirements. |
 
-Follow the gold outlines. Enter activates the highlighted button. Draw or click on the map for construction and inspection. Press F6 to hear the current line again. Adjust voice volume and speed in the lesson or toggle the English voice with F12. Captions stay visible. Automatic steps wait for narration. You can move ahead manually.
+Follow the gold outlines. Enter activates the highlighted button. As guidance fades, press Enter once to reveal a hint. Draw or click on the map for construction and inspection. Press F6 to hear the current line again. Adjust voice volume and speed in the lesson or toggle the English voice with F12. Captions stay visible. Automatic steps wait for narration. You can move ahead manually.
 
-**Continue learning** picks up an active chapter first. The chapter list shows difficulty and estimated time. Each recap offers an optional challenge. Click an answer or press 1, 2 or 3. A correct answer earns **Mastered**. You can finish without answering and revisit the challenge later. Continuing to the next chapter picks up its saved progress.
+**Continue learning** picks up an active chapter first. The chapter list shows difficulty and estimated time. Each recap offers an optional challenge. Click an answer or press 1, 2 or 3. In chapters 1, 2 and 5, finish the map task after answering. Completing the challenge earns **Mastered**. You can finish without answering and revisit the challenge later. Continuing to the next chapter picks up its saved progress.
 
  **Save and exit** returns to the list. **Skip** or Esc marks the chapter skipped while keeping your place. **Resume** reopens the last saved step. For a timed step, press Resume in the top bar to continue the clock. **Replay** starts that chapter over and asks before replacing an unfinished attempt. A completed chapter keeps its completion credit during replay. Each practice town has its own checkpoint outside the six town slots. The separate **New Game > First Settlement** walkthrough still lets you keep playing the town you build.
 
 ## Optional advisor
 
-Open **F1 > Advisor and history** to browse 24 topics or mute individual subjects. **Contextual** offers advice as issues arise. **Experienced** limits alerts to missed meals, arrears and danger. **Off** keeps the reference list available. Urgent warnings take priority. Vacancy and zone rule hints wait for move-ins to settle.
+Open **F1 > Advisor and history** to browse 26 topics or mute individual subjects. **Contextual** offers advice as issues arise. **Experienced** limits alerts to missed meals, arrears and danger. **Off** keeps the reference list available. Urgent warnings take priority. Watch for food planning and low reserves before a crisis. Vacancy and zone rule hints wait for move-ins to settle. Snooze pauses tips for 5 or 15 minutes in this session.
 
 **Shown** means a tip appeared. **Show me** and **Dismiss** mark it read. An issue can become **Resolved** and return if it happens again. Tips leave the clock and camera alone until you choose **Show me**. Resetting history keeps your muted topics. Preferences and history are shared across towns on this profile.
 

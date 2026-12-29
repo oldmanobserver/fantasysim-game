@@ -1,11 +1,13 @@
 //! A fresh practice valley for each of the five introductory chapters.
 use super::*;
+mod field;
+pub(super) use field::{after, bill, segment};
 
 pub(super) const ONE: &[(Task, &str, &str)] = &[
     (
         Choose(Tray(1)),
         "Open Road",
-        "Our first families need a way to reach work and food.",
+        "Welcome to Alder Vale. As steward, I help families reach food and jobs.",
     ),
     (
         Choose(Tool(Road)),
@@ -65,22 +67,22 @@ pub(super) const ONE: &[(Task, &str, &str)] = &[
     (
         Run(1),
         "Press Resume to watch construction",
-        "Watch for your first family, shop and food delivery.",
+        "Watch the street come alive. We will pause after the first delivery.",
     ),
     (
         Choose(Tray(6)),
         "Open Treasury",
-        "Every street costs money. Check income against upkeep.",
+        "Our street costs two crowns a day. Watch the treasury as taxes begin.",
     ),
     (
         Choose(Tray(8)),
         "Open Goals",
-        "You've given the village a start. What comes next?",
+        "Savings cover this small deficit. Check again after the first tax day.",
     ),
     (
         Choose(Tray(36)),
         "Open Living goals",
-        "Check what the village needs to reach its next milestone.",
+        "Goals update at day end. Check our household target.",
     ),
     (
         Choose(Graduate),
@@ -101,9 +103,9 @@ pub(super) const TWO: &[(Task, &str, &str)] = &[
         "Choose who can move in before marking each block.",
     ),
     (
-        Choose(Zone(zoning::Action::NextGroup)),
-        "Click Everyone to select Human",
-        "Gold shows who can settle here. Start with cottages.",
+        Choose(Zone(zoning::Action::Only(1))),
+        "Choose Human only",
+        "Restricted means only the groups in gold may settle here.",
     ),
     (
         Paint(43, 47, 44, 49),
@@ -113,7 +115,7 @@ pub(super) const TWO: &[(Task, &str, &str)] = &[
     (
         Choose(Zone(zoning::Action::Mode(0))),
         "Choose Open",
-        "The brush can change without changing older plots.",
+        "Open accepts everyone here. Preferred gives priority without exclusion.",
     ),
     (
         Choose(Zone(zoning::Action::Race(1))),
@@ -146,14 +148,9 @@ pub(super) const TWO: &[(Task, &str, &str)] = &[
         "An elven market serves shoppers from every community.",
     ),
     (
-        Choose(Zone(zoning::Action::Race(1))),
-        "Turn off Human",
-        "The farm keeps its open policy.",
-    ),
-    (
-        Choose(Zone(zoning::Action::Race(2))),
-        "Turn off Dwarf",
-        "Only Elf should remain in gold.",
+        Choose(Zone(zoning::Action::Only(4))),
+        "Choose Elf only",
+        "An elf can own this stall. Anyone may work or shop here.",
     ),
     (
         Paint(55, 47, 56, 48),
@@ -166,14 +163,9 @@ pub(super) const TWO: &[(Task, &str, &str)] = &[
         "A dwarven forge makes tools. A hall houses a family.",
     ),
     (
-        Choose(Zone(zoning::Action::Race(2))),
-        "Add Dwarf",
-        "Add the new owner before removing the previous choice.",
-    ),
-    (
-        Choose(Zone(zoning::Action::Race(4))),
-        "Turn off Elf",
-        "Only Dwarf should remain in gold.",
+        Choose(Zone(zoning::Action::Only(2))),
+        "Choose Dwarf only",
+        "The new setting leaves the elven market untouched.",
     ),
     (
         Paint(57, 47, 58, 48),
@@ -201,29 +193,39 @@ pub(super) const TWO: &[(Task, &str, &str)] = &[
         "H means human, D means dwarf and E means elf.",
     ),
     (
+        Paint(55, 47, 55, 47),
+        "Inspect the elven market",
+        "Look for the Elf rule. The stalls sell food to all our families.",
+    ),
+    (
+        Paint(57, 47, 57, 47),
+        "Inspect the dwarven forge",
+        "Tools come from this workshop. Where does the smith sleep?",
+    ),
+    (
         Choose(Elevate(-1)),
         "Lower the camera",
-        "Look for the shared D and E rule. Press F to descend.",
+        "Press F to descend below our street.",
     ),
     (
         Choose(Visit(1)),
         "Visit the Dwarf Hall",
-        "A hearth below the street marks a home, not a mine.",
+        "Find our smith's hearth beneath the homes.",
     ),
     (
         Choose(Elevate(1)),
         "Raise the camera",
-        "Click Raise or press R to climb toward the treetops.",
+        "Look around the hall. Press R when ready to rise to street level.",
     ),
     (
         Choose(Visit(2)),
         "Visit the Treehouse",
-        "Look for living quarters above the roots, beyond the stalls.",
+        "The merchant sleeps among the branches above the roots.",
     ),
     (
         Choose(Elevate(0)),
         "Return to the Surface",
-        "Use Home to bring the camera back to street level.",
+        "Enjoy the view. When ready, click Surface or press Home.",
     ),
     (
         Choose(Graduate),
@@ -266,27 +268,27 @@ pub(super) const THREE: &[(Task, &str, &str)] = &[
     (
         Choose(Tray(9)),
         "Return to Council",
-        "See how individual choices shape a whole household.",
+        "Rowan and Sage share a home. Their earnings feed the same family.",
     ),
     (
         Choose(Tray(13)),
         "Open Households",
-        "A worker's income helps buy meals for the whole family.",
+        "Look for missed meals and savings in Rowan's household.",
     ),
     (
         Choose(Tray(17)),
         "Open Families",
-        "A child can inherit traits from both sides of the family.",
+        "Check the heir. An adult child gets the first claim on a home.",
     ),
     (
         Choose(Tray(19)),
         "Open Careers",
-        "Check how well the village matches skills to jobs.",
+        "A new trade takes practice. Watch the apprentice count.",
     ),
     (
         Choose(Graduate),
         "Life in the village",
-        "Return to Journals to follow another resident at any time.",
+        "The journal links a worker's ambitions to a real post and a home.",
     ),
 ];
 
@@ -294,12 +296,12 @@ pub(super) const FOUR: &[(Task, &str, &str)] = &[
     (
         Choose(Tray(1)),
         "Open Road",
-        "Build a new route and connect it to the village market.",
+        "Sage has a harvest. Rowan's stall is cut off across the valley.",
     ),
     (
         Choose(Tool(Road)),
         "Choose Dirt",
-        "Try two ways to draw a road across open land.",
+        "Two separate roads leave the market empty. Join them for two crowns per tile.",
     ),
     (
         Choose(RoadShape(2)),
@@ -309,7 +311,7 @@ pub(super) const FOUR: &[(Task, &str, &str)] = &[
     (
         Paint(48, 40, 54, 43),
         "Draw a bend",
-        "Drag from one to three, passing through two.",
+        "Drag from 1 to 2, then 2 to 3. A single bend also works.",
     ),
     (
         Choose(RoadShape(1)),
@@ -324,32 +326,17 @@ pub(super) const FOUR: &[(Task, &str, &str)] = &[
     (
         Choose(RoadShape(0)),
         "Restore Snap to grid",
-        "Your route now reaches the shops. Check its cost next.",
+        "Check the new road bill. Each eight dirt tiles add a crown per day.",
     ),
     (
         Run(4),
         "Resume to follow a food cart",
-        "A working road turns a harvest into meals at market.",
+        "Follow the first harvest across the road you just built.",
     ),
     (
         Choose(Tray(6)),
         "Open Treasury",
-        "Food carts need roads and each tile adds upkeep.",
-    ),
-    (
-        Choose(Tray(22)),
-        "Open Economy",
-        "Trace food from the farm to the market before it sells.",
-    ),
-    (
-        Choose(Tray(24)),
-        "Open Enterprises",
-        "A shop without stock may be missing a delivery.",
-    ),
-    (
-        Choose(Tray(14)),
-        "Open Competition",
-        "Check local prices before changing market rules.",
+        "Our first cart arrived. Compare public works with daily bills.",
     ),
     (
         Choose(Graduate),
@@ -362,7 +349,7 @@ pub(super) const FIVE: &[(Task, &str, &str)] = &[
     (
         Choose(Tray(3)),
         "Open Civic",
-        "The right service depends on what your neighbors need.",
+        "Our healers need a clinic. The trees near the road can help.",
     ),
     (
         Choose(Tool(Clinic)),
@@ -377,7 +364,7 @@ pub(super) const FIVE: &[(Task, &str, &str)] = &[
     (
         Paint(44, 45, 44, 45),
         "Place the clinic",
-        "Start with +20% healing. Trees can add +10% here.",
+        "Elven design improves healing by twenty percent. Trees add ten more.",
     ),
     (
         Run(5),
@@ -395,14 +382,24 @@ pub(super) const FIVE: &[(Task, &str, &str)] = &[
         "Check the trees and staff against the +35% healing cap.",
     ),
     (
+        Run(51),
+        "Resume for the midnight exchange",
+        "An elven farm worker wants to heal. Let the two workers swap posts.",
+    ),
+    (
         Choose(Tray(3)),
         "Return to Civic",
-        "You can choose a different style for the next service.",
+        "Our new healer adds five points. We reached the healing cap!",
+    ),
+    (
+        Choose(Tool(School)),
+        "Compare school designs",
+        "More children need seats. Look for the design that adds capacity.",
     ),
     (
         Choose(Tray(7)),
         "Open More services",
-        "Look for other services that can support this neighborhood.",
+        "Human schools add seats. Dwarven schools favor technical skills.",
     ),
     (
         Choose(Civic(civic::Action::Catalogue(true))),
@@ -421,7 +418,8 @@ pub(super) fn ready(g: &Meadow, id: u8) -> bool {
     match id {
         1 | 2 => ticks >= 144,
         3 => ticks >= 480,
-        5 => ticks >= 288,
+        5 => ticks >= 388,
+        51 => ticks >= 480,
         _ => false,
     }
 }
@@ -429,8 +427,8 @@ pub(super) fn ready(g: &Meadow, id: u8) -> bool {
 pub(super) fn prepare(g: &mut Meadow, chapter: u8) {
     // Seed 46 gives the first two workers reciprocal interests. Putting
     // the farm last puts Rowan there until the first weekly job exchange.
-    if chapter == 3 {
-        g.city = City::new_game(46, [36, 12, 16, 30, 24]);
+    if chapter >= 3 {
+        g.city = City::new_game(if chapter == 5 { 26 } else { 46 }, [36, 12, 16, 30, 24]);
         g.resident_index = 0;
     }
     g.city.world.organic.enabled = true;
@@ -439,15 +437,29 @@ pub(super) fn prepare(g: &mut Meadow, chapter: u8) {
             .edit(tile(43, 46).unwrap(), tile(58, 46).unwrap(), Road);
     }
     if chapter >= 3 {
-        village(&mut g.city);
-        let start = if chapter == 3 { 400 } else { 144 };
+        let start = match chapter {
+            3 => {
+                village(&mut g.city);
+                400
+            }
+            4 => {
+                field::cut_off(&mut g.city);
+                75
+            }
+            _ => {
+                field::healers(&mut g.city);
+                144
+            }
+        };
         for _ in 0..start {
             g.city.step();
         }
     }
     g.lesson_camera();
     if chapter == 4 {
-        g.camera.target = point(tile(51, 44).unwrap());
+        g.camera.target = point(tile(51, 43).unwrap());
+        g.camera.radius = 56.;
+        g.zoom = 56.;
     }
     g.refresh();
 }

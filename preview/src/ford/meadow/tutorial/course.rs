@@ -2,10 +2,11 @@
 //! No town slots, regular undo history or world saves are involved.
 use super::*;
 use advanced::*;
+use field::*;
 use foundations::*;
 use std::path::Path;
 
-pub(crate) const TITLES: [(&str, &str); 8] = [
+pub(crate) const TITLES: [(&str, &str); 11] = [
     ("First settlement", "Roads, homes and the first market"),
     ("Three communities", "Plot ownership, halls and treetops"),
     (
@@ -26,9 +27,20 @@ pub(crate) const TITLES: [(&str, &str); 8] = [
         "Generations",
         "Read deeds, explore the museum and set goals",
     ),
+    ("Surviving a crisis", "Feed families and reconnect the farm"),
+    (
+        "Managing the treasury",
+        "Test funding, credit and debt recovery",
+    ),
+    (
+        "Governing a realm",
+        "Appoint a citizen and negotiate a pact",
+    ),
 ];
 type Step = (Task, &'static str, &'static str);
-pub(super) const COURSE: [&[Step]; 8] = [ONE, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT];
+pub(super) const COURSE: [&[Step]; 11] = [
+    ONE, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE, TEN, ELEVEN,
+];
 type Drag = (usize, Id, Id, Vec<[i32; 2]>);
 #[derive(Default, Clone)]
 pub(crate) struct Progress {
@@ -37,6 +49,7 @@ pub(crate) struct Progress {
     pub(crate) mastered: bool,
     pub(super) applied: bool,
     pub(crate) skipped: bool,
+    pub(super) branch: u8,
     strokes: Vec<Drag>,
     tick: u64,
 }
@@ -51,6 +64,11 @@ impl Progress {
         }
         let mut data: serde_json::Value = serde_json::from_slice(&fs::read(file).ok()?).ok()?;
         let fields = data.as_array_mut()?;
+        let branch = if fields.len() == 9 {
+            u8::try_from(fields.pop()?.as_u64()?).ok()?
+        } else {
+            0
+        };
         let applied = if fields.len() == 8 {
             fields.pop()?.as_bool()?
         } else {
@@ -61,7 +79,7 @@ impl Progress {
         } else {
             false
         };
-        let (version, mut step, completed, skipped, strokes, tick): (
+        let (version, step, completed, skipped, strokes, tick): (
             u8,
             Option<usize>,
             bool,
@@ -69,11 +87,17 @@ impl Progress {
             Vec<Drag>,
             u64,
         ) = serde_json::from_value(data).ok()?;
-        if !(1..=2).contains(&version) {
+        if !(1..=3).contains(&version) {
             return None;
         }
-        if version == 1 && n == 4 && step.is_some_and(|s| s >= 7) {
-            step = Some(7);
+        if version < 3 && step.is_some() && (2..=8).contains(&n) {
+            // Revised scripts cannot replay strokes against obsolete tasks.
+            return Some(Self {
+                completed,
+                mastered,
+                skipped,
+                ..Default::default()
+            });
         }
         let script = COURSE[n as usize - 1];
         if step.is_some_and(|i| i >= script.len())
@@ -98,6 +122,7 @@ impl Progress {
             completed,
             mastered,
             applied,
+            branch,
             skipped,
             strokes,
             tick,
@@ -113,7 +138,7 @@ impl Progress {
         fs::write(
             &tmp,
             serde_json::to_vec(&(
-                2,
+                3,
                 self.step,
                 self.completed,
                 self.skipped,
@@ -121,6 +146,7 @@ impl Progress {
                 self.tick,
                 self.mastered,
                 self.applied,
+                self.branch,
             ))?,
         )?;
         fs::rename(tmp, path.join(format!("{n}.json")))
@@ -136,6 +162,9 @@ pub(crate) struct Training {
     pub(super) answered: Option<bool>,
     pub(super) shipment: Option<(Id, Id, u32, u64)>,
     pub(super) start_tick: u64,
+    pub(super) bend: Option<Vec<[i32; 2]>>,
+    pub(super) hint: bool,
+    pub(super) practical: bool,
     restoring: bool,
     pub(crate) failed: bool,
 }
@@ -200,12 +229,15 @@ impl Meadow {
         self.start_tutorial();
         if n <= 5 {
             foundations::prepare(self, n);
-        } else {
+        } else if n <= 8 {
             advanced::prepare(self, n);
+        } else {
+            field::prepare(self, n);
         }
         self.lesson = Some(0);
         self.training.number = n;
         self.training.restoring = true;
+        self.training.progress.branch = p.branch;
         self.paused = true;
         self.refresh();
         let end = p.step.unwrap_or(0);
@@ -231,7 +263,7 @@ impl Meadow {
                     }
                 }
                 Choose(b) if i < end => {
-                    self.lesson_action(b);
+                    self.lesson_action(field::resolve(self, b));
                     self.tick(1.);
                 }
                 Run(id) if i < end || p.tick > self.city.world.ticks => {
@@ -286,6 +318,7 @@ impl Meadow {
         match task {
             Choose(_) | Run(_) => {
                 let b = if let Choose(b) = task { b } else { Play };
+                let b = field::resolve(self, b);
                 let ([x, y, w, h], _) = self
                     .buttons
                     .iter()

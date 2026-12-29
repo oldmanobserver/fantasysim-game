@@ -8,7 +8,7 @@ use Button::History;
 #[derive(Default)]
 pub(super) struct Menu {
     pub(super) page: u8,
-    remaining: u64,
+    pub(super) remaining: u64,
     ledger_only: bool,
     restore_point: Option<Vec<u8>>,
     start: Option<(u64, u32, i64)>,
@@ -481,13 +481,12 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                     let deeds = &l.titles[&id];
                     lines.clear();
                     lines.push(format!("Birch family   /   {} deeds", deeds.len()));
-                    if let Some(owner) = l.owner(id) {
-                        lines.push(format!(
-                            "Today   {}   Year {}",
-                            Lineage::label(owner),
-                            day / 360
-                        ));
-                    }
+                    let household = ["Rowan", "Ash", "Ivy", "Fern", "Hazel", "Reed"];
+                    lines.push(format!(
+                        "Today   {}   Year {}",
+                        household[deeds.len().saturating_sub(1).min(5)],
+                        day / 360
+                    ));
                     let earlier = h.offset != 0;
                     lines.push(if earlier {
                         "First generations".into()
@@ -509,11 +508,15 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                             "Inherited"
                         };
                         let year = person.acquired.unwrap_or(person.since) / 360;
-                        lines.push(format!("Year {year}   {}   {role}", Lineage::label(p)));
+                        lines.push(format!(
+                            "Year {year}   {}   {role}",
+                            household[index.min(5)]
+                        ));
                     }
                     lines.push(format!(
-                        "{} transfers in 150 years",
-                        deeds.len().saturating_sub(1)
+                        "{} transfers in {} years",
+                        deeds.len().saturating_sub(1),
+                        day / 360
                     ));
                     if h.ledger_only {
                         lines.push("Ledger projects the register.".into());

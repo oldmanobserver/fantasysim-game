@@ -113,7 +113,7 @@ fn independent_chapters() {
     g.city.step();
     let original = g.city.encode().unwrap();
     g.open_chapters();
-    for n in (1..=8).rev() {
+    for n in (1..=11).rev() {
         g.size = if n % 2 == 0 {
             (1024, 768)
         } else {
@@ -160,7 +160,7 @@ fn independent_chapters() {
         g.lesson_action(Button::Chapters);
         assert!(original == g.city.encode().unwrap());
     }
-    for n in 1..=8 {
+    for n in 1..=11 {
         g.choose_home(Launch(n, true));
         assert_eq!(g.lesson, Some(1));
         g.lesson_action(Button::Chapters);
@@ -204,6 +204,8 @@ fn continue_learning_preserves_other_lessons() {
         g.exercise_step();
     }
     g.lesson_action(Button::Mentor(Coach::Answer(1)));
+    assert!(!g.menu.progress[0].mastered);
+    g.finish_lesson_stroke(tile(45, 43).unwrap(), tile(47, 45).unwrap());
     let expanded = g.city.encode().unwrap();
     g.lesson_action(Button::Chapters);
     g.choose_home(Launch(1, true));

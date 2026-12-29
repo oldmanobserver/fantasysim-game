@@ -16,6 +16,7 @@ pub(super) enum Action {
     Extract,
     Mode(u8),
     Race(u8),
+    Only(u8),
     NextGroup,
     Name,
     Habitat,
@@ -93,6 +94,10 @@ impl Meadow {
                 if r.mode == 0 {
                     r.mode = 2;
                 }
+            }
+            Only(bit) => {
+                r.mode = 2;
+                r.mask = bit;
             }
             NextGroup => {
                 r.mask = r.mask % 7 + 1;
@@ -415,6 +420,18 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             },
             SOFT,
         );
+        if matches!(g.tool, Homes | Industry | Farms | Commerce) && r.habitat < 2 {
+            for (i, label) in ["Human only", "Dwarf only", "Elf only"].iter().enumerate() {
+                let bit = 1 << i;
+                c.button(
+                    [26. + i as f32 * 88., 554., 84., 30.],
+                    label,
+                    Zone(Only(bit)),
+                    r.mode == 2 && r.mask == bit,
+                );
+            }
+            return;
+        }
         let tip = if g.tool == Inspect {
             "Choose land use, then drag."
         } else if r.habitat >= 2 && g.layer == 0 {
