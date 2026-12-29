@@ -8,8 +8,17 @@ impl Use {
             Clinic => &civic[..1],
             School => &civic[1..],
             Farms => &[(4, 4), (4, 3), (3, 4), (3, 3), (3, 2), (2, 3)],
-            Homes => &[(1, 3), (1, 2), (1, 1)],
-            Commerce | Industry => &[(2, 3), (2, 2), (1, 2), (2, 1), (1, 1)],
+            Homes => &[(4, 4), (3, 3), (2, 3), (2, 2), (1, 3), (1, 2), (1, 1)],
+            Commerce | Industry => &[
+                (5, 5),
+                (4, 4),
+                (3, 3),
+                (2, 3),
+                (2, 2),
+                (1, 2),
+                (2, 1),
+                (1, 1),
+            ],
             _ => &[],
         }
     }
@@ -20,7 +29,7 @@ pub struct Plot {
     pub front: Id,
     pub width: u8,
     pub depth: u8,
-    reverse: bool,
+    pub(super) reverse: bool,
 }
 impl Plot {
     pub fn cells(self, id: Id) -> Vec<Id> {
@@ -71,7 +80,28 @@ impl City {
             return None;
         }
         let mut future = None;
+        let rule = self.zone_rule(id);
         for &(width, depth) in k.sizes(&self.civic) {
+            let tier = rule.density.max(1);
+            let limit = match (k, floor(id), rule.vertical) {
+                (Homes, 1, 0) => (tier + 1, tier + 1),
+                (Homes, 2, 0) => (tier + 1, (tier + 1).max(3)),
+                (Homes, _, _) => match rule.density {
+                    0 => (1, 3),
+                    1 => (1, 2),
+                    2 => (2, 2),
+                    _ => (2, 3),
+                },
+                (Commerce, _, _) if self.operator(id) == 2 => (tier + 1, tier + 1),
+                (Industry, _, _) if self.operator(id) == 1 => (tier + 2, tier + 2),
+                (Commerce | Industry, _, _) => (2, (4 - tier).min(3)),
+                (Farms, _, _) => (4, 5 - tier),
+                _ => (width, depth),
+            };
+            if width > limit.0 || depth > limit.1 || (rule.density == 3 && k == Farms && width < 3)
+            {
+                continue;
+            }
             for front in adjacent(id) {
                 let connected = self.network[front as usize] != SIZE;
                 if !connected
@@ -90,11 +120,21 @@ impl City {
                     };
                     let cells = p.cells(id);
                     if !cells.is_empty()
-                        && cells.iter().all(|&i| self.can_zone(i, k))
+                        && cells.iter().all(|&i| {
+                            self.can_zone(i, k) && (!k.special() || self.vertical_clear(i))
+                        })
                         && cells.iter().all(|&i| match self.world.lots.get(&i) {
                             None => k.special(),
                             Some(l) => {
-                                (k.special() || l.kind == k)
+                                (k.special()
+                                    || l.kind == k
+                                        && (self.zone_rule(i) == rule
+                                            || (!self.custom_rule(i)
+                                                && !self.custom_rule(id)
+                                                && self.door(i).is_none()
+                                                && self.zone_rule(i).density == rule.density
+                                                && self.zone_rule(i).habitat == rule.habitat
+                                                && self.extraction(i) == rule.extraction)))
                                     && l.progress == 0
                                     && self.root(i) == i
                                     && !self.world.plots.contains_key(&i)

@@ -623,7 +623,8 @@ pub fn groves(g: &Meadow) -> Mesh {
         let (center, w) = reach(base.z);
         let dist = (base.x - center).abs() - w;
         let lot = g.city.world.lots.get(&id);
-        let reserved = g.city.service_at(id).is_some()
+        let reserved = g.city.surface_owner(id).is_some()
+            || g.city.service_at(id).is_some()
             || g.city.castle_reserved(id)
             || g.city.world.strata.trees.contains(&id);
         if dist < 3. && (reserved || lot.is_some()) {
@@ -841,9 +842,7 @@ pub fn groves(g: &Meadow) -> Mesh {
         if dist < 0.25 {
             continue;
         }
-        let forest =
-            (p.x * 0.212).sin() * (p.z * 0.16).cos() + (p.z * 0.24 + p.x * 0.132).sin() * 0.52;
-        if (p.x.abs() > 14. || p.z.abs() > 9.) && dist > 1.4 && forest > 0.41 && noise(i) > 0.73 {
+        if g.city.wild_tree(id) {
             foliage::tree(&mut m, p, i);
             if noise(i + 323) > 0.54 {
                 crown(&mut m, p + V::Y * 0.17, 0.39, [0.143, 0.29, 0.032]);

@@ -116,8 +116,16 @@ mod free_trial;
 pub use free_trial::*;
 mod strata;
 pub use strata::*;
+mod bonuses;
+mod civic;
+mod heritage;
 mod parcel;
+mod specialties;
+mod vertical;
+mod zoning;
+pub use civic::{CivicPlan, CivicSites};
 pub use economy::*;
+pub use zoning::{ZonePlan, ZoneRule};
 mod trial;
 pub use parcel::*;
 pub use trial::*;
@@ -179,10 +187,19 @@ pub struct District {
     pub open: [u32; 5],
     pub pending: [u32; 5],
     pub needs: [u32; 5],
+    extractors: u32,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct World {
+    #[serde(default)]
+    pub civics: CivicSites,
+    #[serde(default)]
+    pub heritage: heritage::Heritage,
+    // Only the pre-exclusive save format omits this field. These exceptions
+    // preserve occupied addresses on load, never grant new building rights.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    legacy_overlap: Option<std::collections::BTreeSet<Id>>,
     pub organic: organic::Growth,
     pub objectives: objectives::Objectives,
     pub politics: politics::Politics,
@@ -221,6 +238,8 @@ pub struct World {
     pub trade: Trade,
     pub utilities: Utilities,
     pub strata: Strata,
+    #[serde(default)]
+    zoning: zoning::Zoning,
     policies: [u8; 4],
     origins: BTreeMap<Id, u8>,
     pub seed: u32,
@@ -246,6 +265,9 @@ impl City {
     pub fn new(seed: u32, capacity: [u32; 5]) -> Self {
         Self {
             world: World {
+                civics: Default::default(),
+                heritage: Default::default(),
+                legacy_overlap: Some(Default::default()),
                 organic: Default::default(),
                 objectives: Default::default(),
                 politics: Default::default(),
@@ -286,6 +308,7 @@ impl City {
                 strata: Strata::default(),
                 seed,
                 policies: [0, 1, 1, 0],
+                zoning: Default::default(),
                 origins: BTreeMap::new(),
                 ticks: 0,
                 economy: Economy::default(),
@@ -349,7 +372,9 @@ impl City {
             u8::from(self.family(id).1)
         };
         let pick = self.organic_origin(id, pick);
-        self.world.origins.insert(id, pick);
+        self.world
+            .origins
+            .insert(id, self.select_operator(id, pick));
     }
     fn valid_origins(&self) -> bool {
         self.world.policies.iter().all(|p| *p <= 2)
@@ -417,6 +442,9 @@ impl City {
                 .count() as i64
     }
     pub fn edit(&mut self, a: Id, b: Id, k: Use) -> usize {
+        self.paint(a, b, k, None)
+    }
+    fn paint(&mut self, a: Id, b: Id, k: Use, rule: Option<ZoneRule>) -> usize {
         if a >= SIZE || b >= SIZE || floor(a) != floor(b) || k == Inspect {
             return 0;
         }
@@ -442,12 +470,16 @@ impl City {
         } else {
             area(a, b, k)
                 .into_iter()
-                .filter(|&i| self.root(i) == i && self.can_zone(i, k))
+                .filter(|&i| {
+                    self.root(i) == i
+                        && self.can_zone(i, k)
+                        && (k.road() || self.permits_vertical(i, rule.unwrap_or_default()))
+                })
                 .filter(|id| match self.world.lots.get(id) {
                     None => k != Erase,
                     Some(l) => {
                         k == Erase
-                            || l.kind != k
+                            || (l.kind != k || rule.is_some_and(|r| self.zone_rule(*id) != r))
                                 && (if l.kind.road() {
                                     k.road()
                                 } else {
@@ -457,6 +489,28 @@ impl City {
                 })
                 .collect()
         };
+        // Repainting the same use updates a whole claimed parcel without
+        // replacing its occupants, business inventory or construction progress.
+        let mut update = std::collections::BTreeSet::new();
+        if let Some(r) = rule {
+            for id in area(a, b, k) {
+                let root = self.root(id);
+                if self
+                    .world
+                    .lots
+                    .get(&root)
+                    .is_some_and(|l| l.kind == k && l.progress > 0)
+                    && self.extraction(root) == r.extraction
+                    && self.zone_rule(root) != r
+                    && self
+                        .property(root)
+                        .into_iter()
+                        .all(|i| self.permits_vertical(i, r))
+                {
+                    update.insert(root);
+                }
+            }
+        }
         // A drag removes entire castles and ordinary parcels in one undo step.
         let mut estates = std::collections::BTreeSet::new();
         if k == Erase && !self.world.castle.estates.is_empty() {
@@ -470,7 +524,7 @@ impl City {
                     .filter_map(|id| self.service_at(id)),
             );
         }
-        if ids.is_empty() && estates.is_empty() && sites.is_empty() {
+        if ids.is_empty() && estates.is_empty() && sites.is_empty() && update.is_empty() {
             return 0;
         }
         let bill = finance::cost(k) * if k.road() { ids.len() as i64 } else { 1 };
@@ -479,7 +533,18 @@ impl City {
         }
         self.checkpoint();
         self.finance_charge(bill);
+        let mut repainted = 0;
+        if let Some(rule) = rule {
+            for root in update {
+                for id in self.property(root) {
+                    self.world.zoning.clear_paint(id);
+                    self.world.zoning.paint(id, rule);
+                    repainted += 1;
+                }
+            }
+        }
         for root in &sites {
+            self.world.civics.remove(*root);
             self.world.services.sites.remove(root);
         }
         for &root in &estates {
@@ -487,7 +552,17 @@ impl City {
         }
 
         for &id in &ids {
+            if !k.road() || !self.world.lots.get(&id).is_some_and(|l| l.kind.road()) {
+                self.world.zoning.remove(id);
+            }
+            if let Some(r) = rule {
+                self.world.zoning.paint(id, r);
+            }
             if k == Erase {
+                if let Some(old) = &mut self.world.legacy_overlap {
+                    old.remove(&id);
+                }
+                self.world.civics.remove(id);
                 self.world.lots.remove(&id);
                 self.world.plots.remove(&id);
                 self.world.origins.remove(&id);
@@ -510,7 +585,7 @@ impl City {
             self.claim(a, p)
         }
         self.rebuild();
-        ids.len() + estates.len() + sites.len()
+        ids.len() + estates.len() + sites.len() + repainted
     }
     fn checkpoint(&mut self) {
         if self.undo.len() >= 64 {
@@ -655,6 +730,7 @@ impl City {
             let staffed = l.kind.service().is_some()
                 && occupied[id as usize]
                 && (l.kind != Clinic || self.utility_clinic(id));
+            let extraction = l.kind == Industry && self.extraction(id);
             let d = self.districts.entry(key).or_default();
             if l.kind == Homes && l.built() {
                 d.people += size;
@@ -666,6 +742,8 @@ impl City {
                 } else if dwarf {
                     d.dwarves += size
                 }
+            } else if extraction {
+                d.extractors += 1;
             } else if let Some(i) = l.kind.service() {
                 if key != SIZE {
                     if l.built() {
@@ -730,6 +808,9 @@ impl City {
             self.connect();
             self.census();
         }
+        let plans = self.family_plans();
+        let reserved: std::collections::BTreeSet<_> =
+            plans.iter().flat_map(|s| s.cells.iter().copied()).collect();
         let mut changes = vec![];
         let mut starts = 0;
         // Built properties dominate a mature city. Avoid a second tree walk for them.
@@ -755,7 +836,11 @@ impl City {
                     continue;
                 }
                 let d = &self.districts[&key];
-                if let Some(i) = l.kind.service() {
+                if self.extraction(id) {
+                    if d.people.div_ceil(self.effective_capacity(2).max(1)) <= d.extractors {
+                        continue;
+                    }
+                } else if let Some(i) = l.kind.service() {
                     if d.needs[i] == 0 {
                         continue;
                     }
@@ -769,8 +854,17 @@ impl City {
                 let Some(p) = self.placement(id, l.kind) else {
                     continue;
                 };
+                if !reserved.is_empty()
+                    && id < PLANE
+                    && l.kind == Homes
+                    && p.cells(id).iter().any(|i| reserved.contains(i))
+                {
+                    continue;
+                }
                 let key = self.network[p.front as usize];
-                if let Some(i) = l.kind.service() {
+                if self.extraction(id) {
+                    self.districts.get_mut(&key).unwrap().extractors += 1;
+                } else if let Some(i) = l.kind.service() {
                     let n = &mut self.districts.get_mut(&key).unwrap().needs[i];
                     if *n == 0 {
                         continue;
@@ -779,6 +873,16 @@ impl City {
                 }
                 if l.kind == Homes {
                     self.admit(id);
+                } else if matches!(l.kind, Commerce | Industry | Farms) {
+                    let owner = self.select_operator(
+                        id,
+                        match floor(id) {
+                            1 => 1,
+                            2 => 2,
+                            _ => 0,
+                        },
+                    );
+                    self.world.zoning.operators.insert(id, owner);
                 }
                 self.claim(id, p);
                 starts += 1;
@@ -803,7 +907,7 @@ impl City {
         self.census();
         self.service_staff();
         self.record_day();
-        self.organic_step() || changing || developed || castle_changed
+        self.organic_step(plans) || changing || developed || castle_changed
     }
     pub fn encode(&self) -> Result<Vec<u8>, String> {
         let bytes = serde_json::to_vec(&self.world).map_err(|e| e.to_string())?;
@@ -840,7 +944,27 @@ impl City {
         candidate.civic = self.civic;
         candidate.world = w;
         candidate.connect();
-        if !candidate.valid_organic()
+        if candidate.world.legacy_overlap.is_none() {
+            candidate.world.legacy_overlap = Some(
+                candidate
+                    .world
+                    .lots
+                    .iter()
+                    .filter_map(|(&i, l)| {
+                        (!l.kind.road() && !candidate.vertical_clear(i)).then_some(i)
+                    })
+                    .collect(),
+            );
+        }
+        if candidate.world.heritage.stone > 1_000_000
+            || candidate.world.heritage.morale > 13
+            || candidate
+                .world
+                .heritage
+                .injuries
+                .iter()
+                .any(|(&i, &n)| i >= SIZE || n > 600)
+            || !candidate.valid_organic()
             || !candidate.valid_creator()
             || !candidate.valid_diplomacy()
             || !candidate.valid_journals()
@@ -875,6 +999,9 @@ impl City {
             || !candidate.valid_trade()
             || !candidate.valid_utilities()
             || !candidate.valid_origins()
+            || !candidate.valid_zoning()
+            || !candidate.valid_civics()
+            || !candidate.valid_vertical()
             || !candidate.valid_strata()
             || !candidate.validate_economy()
         {

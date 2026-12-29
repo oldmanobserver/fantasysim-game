@@ -54,13 +54,20 @@ impl Society {
     pub(in crate::meadow) fn resettle(
         &mut self,
         home: Id,
+        rule: ZoneRule,
         first: u64,
         roots: &mut BTreeMap<u64, u8>,
         training: &mut careers::Careers,
-    ) {
+    ) -> bool {
         let p = &mut self.population;
-        let Some(group) = p.housing.waiting.pop_front() else {
-            return;
+        let matches = |g: &Displaced| g.roots.iter().any(|root| root & rule.mask != 0);
+        let index = match rule.mode {
+            2 => p.housing.waiting.iter().position(matches),
+            1 => Some(p.housing.waiting.iter().position(matches).unwrap_or(0)),
+            _ => Some(0),
+        };
+        let Some(group) = index.and_then(|i| p.housing.waiting.remove(i)) else {
+            return false;
         };
         p.sizes.insert(home, group.members.len() as u32);
         let mut map = BTreeMap::new();
@@ -78,6 +85,7 @@ impl Society {
             p.families.insert(home, f);
         }
         p.housing.rehoused += 1;
+        true
     }
 }
 impl City {
@@ -85,7 +93,7 @@ impl City {
         self.world
             .plots
             .get(&h)
-            .map_or(0, |p| (2 + u32::from(p.depth)).min(6))
+            .map_or(0, |p| (1 + u32::from(p.depth) + u32::from(p.width)).min(6))
     }
     pub(in crate::meadow) fn appeal(&self, h: Id) -> u32 {
         let Some(d) = self.district(h).and_then(|id| self.districts.get(&id)) else {

@@ -148,6 +148,8 @@ impl City {
         }
         self.hearing_day(day);
         let household_joy = self.household_happiness();
+        let joy_bonus = self.service_effect(services::Kind::Temple, 3);
+        let trust = self.service_effect(services::Kind::TownHall, 3);
         let d = &self.total;
         let places = std::array::from_fn::<_, 5, _>(|i| self.effective_capacity(i));
         let w = &mut self.world;
@@ -189,6 +191,20 @@ impl City {
         // Carry the latest completed household review through projections.
         if let Some(score) = household_joy {
             a.happiness = (a.happiness * 3 + score) / 4;
+        }
+        let participation = |k| {
+            s.sites
+                .values()
+                .filter(|site| site.kind == k)
+                .map(|site| site.served)
+                .sum::<u32>()
+                .min(d.people)
+        };
+        let uplift = |k, pct| participation(k) * pct / d.people;
+        a.happiness = (a.happiness + uplift(services::Kind::Temple, joy_bonus)).min(100);
+        if day.is_multiple_of(30) && w.lineage.leader().is_some() {
+            w.lineage.mandate =
+                (w.lineage.mandate + uplift(services::Kind::TownHall, trust)).min(100);
         }
         let (joy, wealth) = a.hearings.effects(day);
         a.happiness = a.happiness.saturating_add_signed(joy).min(100);
@@ -232,7 +248,12 @@ impl City {
                 0
             };
             a.sources[i] += u32::from(research > 0);
-            let organic = a.sources[i];
+            let organic = a.sources[i]
+                + if i == 1 {
+                    s.specialties.engineering_today
+                } else {
+                    0
+                };
             a.directed[i] = directed;
             *score = (*score + directed + organic).min(STUDY)
         }

@@ -11,6 +11,7 @@ enum Focus {
 mod access;
 mod bells;
 mod breach;
+mod civic;
 mod history;
 mod home;
 mod keep_view;
@@ -25,6 +26,7 @@ mod street_view;
 mod studio;
 mod tutorial;
 mod view;
+mod zoning;
 use super::{
     Camera, Gpu, KeyCode, Mesh, MouseButton, MouseScrollDelta, PhysicalKey, Terrain, WindowEvent, V,
 };
@@ -81,6 +83,8 @@ enum Button {
     NameTree(Id),
     BuildTool(Build),
     Policy,
+    Zone(zoning::Action),
+    Civic(civic::Action),
     Organic,
     Undo,
     Redo,
@@ -102,6 +106,9 @@ pub struct Meadow {
     desk: usize,
     nominee: usize,
     tray: u8,
+    zone: zoning::Menu,
+    civic: CivicPlan,
+    signatures: bool,
     goals: u8,
     resident_index: usize,
     previous: Vec<CityScore>,
@@ -187,6 +194,9 @@ impl Meadow {
             desk: 0,
             nominee: 0,
             tray: 1,
+            zone: Default::default(),
+            civic: Default::default(),
+            signatures: false,
             goals: 0,
             resident_index: 0,
             previous: Vec::new(),
@@ -334,7 +344,7 @@ impl Meadow {
             let near = a.min(b).max_element().max(0.);
             if near <= a.max(b).min_element() && near < nearest {
                 nearest = near;
-                hit = Some(id);
+                hit = Some(self.city.root(id));
             }
         };
         for &id in st.terrain.range(2 * PLANE..3 * PLANE) {
@@ -342,9 +352,22 @@ impl Meadow {
                 .city
                 .world
                 .lots
-                .get(&id)
+                .get(&self.city.root(id))
                 .is_some_and(|l| l.built() && !l.kind.road());
-            test(id, view::HEIGHT - 0.25, if house { 2.45 } else { 1. });
+            test(id, view::HEIGHT - 0.25, if house { 3.4 } else { 1. });
+        }
+        for &id in st.terrain.range(PLANE..2 * PLANE) {
+            let root = self.city.root(id);
+            if self
+                .city
+                .world
+                .lots
+                .get(&root)
+                .is_some_and(|l| l.built() && l.kind == Homes)
+                && self.city.vertical_clear(id)
+            {
+                test(id, self.relief.rise(point(id)), 3.1);
+            }
         }
         for &id in st.stairs.union(&st.lifts).filter(|&&id| floor(id) == 1) {
             test(
@@ -454,6 +477,22 @@ impl Meadow {
         }
         self.stroke = None;
         self.naming = None;
+        self.zone.naming = None;
+        if let Button::Civic(a) = b {
+            self.civic_action(a);
+            return;
+        }
+        if matches!(
+            b,
+            Button::Tool(_)
+                | Button::Level(_)
+                | Button::Undo
+                | Button::Redo
+                | Button::Load
+                | Button::Tray(_)
+        ) {
+            self.zone.pending = None;
+        }
         if !matches!(
             b,
             Button::Ignore
@@ -748,6 +787,9 @@ impl Meadow {
             Button::River(setting) => self.message = self.city.river_gate(setting).into(),
             Button::Circuit => self.message = self.city.circuit_order().into(),
             Button::Tray(i) => {
+                if i == 7 {
+                    self.signatures = false;
+                }
                 if i == 8 {
                     self.load_scores(&directory());
                 }
@@ -770,7 +812,7 @@ impl Meadow {
                 self.breach = Default::default();
                 self.lantern_command(cmd)
             }
-            Button::District(_) => unreachable!(),
+            Button::Civic(_) | Button::District(_) => unreachable!(),
             Button::Follow(f) => {
                 self.actors = true;
                 self.follow = if self.follow == Some(f) {
@@ -782,6 +824,7 @@ impl Meadow {
             Button::Level(level) => {
                 self.tray = 4;
                 self.layer = level;
+                self.zone.brush.habitat = 0;
                 if let Some(landing) = self.city.organic_focus(level) {
                     self.camera = home();
                     self.camera.target = point(landing) + V::Y * 0.56;
@@ -789,6 +832,16 @@ impl Meadow {
                     self.camera.yaw = 1.0;
                     self.camera.pitch = 0.42;
                     self.camera.radius = 11.8;
+                    if let Some((&house, plot)) = self.city.world.plots.iter().find(|(id, p)| {
+                        p.front == landing && self.city.world.lots[id].kind == Homes
+                    }) {
+                        let cells = plot.cells(house);
+                        let center =
+                            cells.iter().map(|&id| point(id)).sum::<V>() / cells.len() as f32;
+                        self.camera.target = point(landing).lerp(center, 0.85) + V::Y * 0.56;
+                        self.camera.radius = 10. + 2. * f32::from(plot.depth.max(plot.width));
+                        self.camera.pitch = 0.57;
+                    }
                     self.zoom = self.camera.radius;
                 }
                 self.build = None;
@@ -813,6 +866,7 @@ impl Meadow {
                 self.build = None;
                 self.tool = Inspect;
             }
+            Button::Zone(action) => self.zone_action(action),
             Button::Policy => {
                 self.city.cycle_policy(self.layer);
                 self.message = format!(
@@ -833,6 +887,7 @@ impl Meadow {
                 self.follow = None;
             }
             Button::Tool(k) => {
+                self.zone.brush.extraction = false;
                 self.tray = match k {
                     Road | Stone => 1,
                     Homes | Commerce | Industry | Farms => 2,
@@ -891,7 +946,7 @@ impl Meadow {
         }
         if let Some(kind) = self.facility {
             self.hud = true;
-            match self.city.place_service(a, kind) {
+            match self.city.place_service_with(a, kind, self.civic) {
                 Ok(()) => {
                     self.facility = None;
                     self.tray = 0;
@@ -914,6 +969,8 @@ impl Meadow {
         self.follow = None;
         self.message.clear();
         self.naming = None;
+        self.zone.pending = None;
+        self.zone.naming = None;
         if self.history.page != 0 {
             self.selected = Some(b);
             self.hud = true;
@@ -928,7 +985,7 @@ impl Meadow {
             return;
         }
         if let Some(kind) = self.estate {
-            match self.city.place_estate(a, kind) {
+            match self.city.place_estate_with(a, kind, self.civic) {
                 Ok(()) => {
                     self.refresh();
                     self.selected = Some(a);
@@ -948,7 +1005,14 @@ impl Meadow {
             self.resident_index = 0;
             self.selected = Some(self.city.root(b))
         } else {
-            let n = self.city.edit(a, b, self.tool);
+            let zoning = matches!(self.tool, Homes | Farms | Industry | Commerce);
+            let n = if zoning {
+                self.city.edit_zone(a, b, self.tool, self.zone.brush)
+            } else if self.tool.special() {
+                self.city.place_civic(a, self.tool, self.civic)
+            } else {
+                self.city.edit(a, b, self.tool)
+            };
             if n > 0 && self.tool == Erase {
                 self.selected = None;
             }
@@ -960,6 +1024,17 @@ impl Meadow {
                 self.vegetation = true;
                 self.actors = true;
                 self.message.clear();
+                if zoning && self.layer == 0 && self.zone.brush.habitat >= 2 {
+                    self.message = format!(
+                        "Zoned {n} tiles on {}. Switch levels to inspect.",
+                        if self.zone.brush.habitat == 2 {
+                            "Mine"
+                        } else {
+                            "Canopy"
+                        }
+                    );
+                    self.refresh();
+                }
                 if self.tool.special() && self.city.door(a).is_none() {
                     self.selected = Some(a);
                     self.message =
@@ -974,6 +1049,9 @@ impl Meadow {
                     "Start with stairs, then extend the ground before painting."
                 }
                 .into()
+            } else if zoning && self.layer == 0 && self.zone.brush.habitat >= 2 {
+                self.message =
+                    "Choose clear land along a road for the new landing and plots.".into()
             } else if self.tool.special() {
                 self.message =
                     "Choose unbuilt land with room for the site and gate. Keep roads clear.".into()
@@ -1004,9 +1082,22 @@ impl Meadow {
                     && self.facility.is_none()
                     && self.tray == 0
                 {
-                    if let Some(id) = self.landmark() {
+                    if let Some(id) = self
+                        .landmark()
+                        .or_else(|| self.hit().and_then(|i| self.city.surface_owner(i)))
+                    {
                         if floor(id) == 1 {
                             self.act(Button::Level(1));
+                            if self
+                                .city
+                                .world
+                                .lots
+                                .get(&id)
+                                .is_some_and(|l| !l.kind.road())
+                            {
+                                self.selected = Some(self.city.root(id));
+                                self.tray = 0;
+                            }
                             self.camera.target = point(id) + V::Y * 0.56;
                             self.zoom = 11.8;
                         } else {
@@ -1080,6 +1171,9 @@ impl Meadow {
                 if event.state.is_pressed() && !event.repeat =>
             {
                 if let PhysicalKey::Code(k) = event.physical_key {
+                    if self.zone_name_key(k, event.text.as_deref()) {
+                        return;
+                    }
                     if self.ledger_key(k, event.text.as_deref()) {
                         return;
                     }
@@ -1145,11 +1239,27 @@ impl Meadow {
                                 && ribbon::standard(self)
                                 && self.stroke.is_none() =>
                         {
-                            let (focus,label,missing)=match k{
-                                KeyU=>(view::resident_view(self),"Street view","No residents in view. Try a busy street in daylight."),
-                                KeyM=>(view::mill_view(self),"Windmill","Grow broad farm plots to find a windmill on this level."),
-                                KeyY=>(view::pasture_view(self),"Pasture","Grow a surface farm at least 3 by 3 to visit a pasture."),
-                                _=>(view::market_view(self),"Market square","Market square needs two connected commercial sites of at least 2x2."),
+                            let (focus, label, missing) = match k {
+                                KeyU => (
+                                    view::resident_view(self),
+                                    "Street view",
+                                    "No residents in view. Try a busy street in daylight.",
+                                ),
+                                KeyM => (
+                                    view::mill_view(self),
+                                    "Windmill",
+                                    "Grow broad farm plots to find a windmill on this level.",
+                                ),
+                                KeyY => (
+                                    view::pasture_view(self),
+                                    "Pasture",
+                                    "Grow a surface farm at least 3 by 3 to visit a pasture.",
+                                ),
+                                _ => (
+                                    view::market_view(self),
+                                    "Market square",
+                                    "Market square needs two connected commercial sites of at least 2x2.",
+                                ),
                             };
                             if let Some(cam) = focus {
                                 self.act(Tool(Inspect));
@@ -1237,6 +1347,7 @@ impl Meadow {
                     }
                 }
                 if self.pan || self.orbit {
+                    self.hud |= self.zone.overlay && self.zone_active();
                     self.actors = true;
                 }
                 let h = self.hit();
@@ -1435,6 +1546,8 @@ impl Meadow {
             self.world = false;
             self.mark = true;
         }
+        self.hud |=
+            self.zone.overlay && (self.mark || self.pan || self.orbit) && self.zone_active();
         if self.mark {
             g.layer(2, &view::brush(self));
             self.mark = false
@@ -1475,23 +1588,35 @@ impl Meadow {
         self.tray = 0;
         self.facility = None;
         self.lesson = None;
+        self.signatures = false;
         if let Some(steps) = match name {
             "vale_tutorial" => Some(0),
             "vale_homes_bright" | "vale_homes_dim" => Some(4),
-            "vale_lesson" => Some(5),
-            "vale_farm_drag" => Some(7),
-            "vale_clinic" => Some(14),
-            "vale_wait" => Some(16),
-            "vale_visit" => Some(19),
-            "vale_skyline" | "vale_treetop" | "vale_headframe" => Some(22),
-            "vale_mine_lesson" => Some(20),
-            "vale_canopy_lesson" => Some(21),
-            "vale_budget" => Some(23),
-            "vale_graduate" => Some(25),
+            "vale_choose_races" => Some(8),
+            "vale_lesson" => Some(9),
+            "vale_elf_market" => Some(16),
+            "vale_dwarf_forge" => Some(20),
+            "vale_farm_drag" => Some(12),
+            "vale_civic_style" => Some(23),
+            "vale_clinic" => Some(24),
+            "vale_wait" => Some(26),
+            "vale_signatures" | "vale_clinic_bonus" => Some(29),
+            "vale_visit" => Some(31),
+            "vale_skyline" | "vale_treetop" | "vale_headframe" => Some(34),
+            "vale_mine_lesson" => Some(32),
+            "vale_canopy_lesson" => Some(33),
+            "vale_budget" => Some(35),
+            "vale_graduate" => Some(37),
             _ => None,
         } {
             self.city = City::new_game(self.city.world.seed, self.city.capacity);
             self.walk_lesson(steps);
+            if name == "vale_signatures" {
+                self.lesson_action(Button::LeaveLesson);
+                self.act(Button::Tray(7));
+                self.act(Button::Civic(civic::Action::Catalogue(true)));
+                self.act(Button::Facility(services::Kind::LifeTree));
+            }
             if name == "vale_homes_dim" {
                 self.tick(0.5 / 0.93);
             }
@@ -1550,6 +1675,54 @@ impl Meadow {
             if name == "vale_neighbors_later" {
                 self.tick(0.18);
             }
+            self.refresh();
+            return;
+        }
+        if matches!(
+            name,
+            "vale_community" | "vale_stoneworks" | "vale_woodcraft"
+        ) {
+            *self = Self::from_city(City::new(self.city.world.seed, self.city.capacity));
+            let a = tile(44, 46).unwrap();
+            let layer = if name == "vale_woodcraft" { 2 } else { 1 };
+            let r = ZoneRule {
+                mode: 2,
+                mask: 1 << layer,
+                habitat: layer as u8 + 1,
+                ..Default::default()
+            };
+            self.city.edit(a, a + 22, Road);
+            for (x, width, d, k, extraction) in [
+                (0, 9, 1, Homes, false),
+                (10, 1, 1, Industry, true),
+                (11, 1, 1, Industry, false),
+                (12, 1, 1, Commerce, false),
+                (13, 3, 2, Farms, false),
+            ] {
+                let p = a + x - SIDE;
+                self.city.edit_zone(
+                    p,
+                    p + width - 1 - SIDE * (d - 1),
+                    k,
+                    ZoneRule { extraction, ..r },
+                );
+            }
+            for _ in 0..120 {
+                self.city.step();
+            }
+            self.layer = if name == "vale_community" { 0 } else { layer };
+            self.tray = if self.layer == 0 { 2 } else { 0 };
+            self.zone.brush = r;
+            self.tool = if self.layer == 0 { Homes } else { Inspect };
+            self.selected = (name == "vale_woodcraft").then_some(a - SIDE + 11 + layer * PLANE);
+            self.camera = Camera {
+                target: point(a - SIDE + 10),
+                yaw: 0.15,
+                pitch: 0.88,
+                radius: 19.,
+            };
+            self.zoom = self.camera.radius;
+            self.paused = true;
             self.refresh();
             return;
         }
@@ -1766,6 +1939,10 @@ mod tests {
             g.commit(a, a + 6);
             g.act(Button::Policy);
             g.act(Button::Tool(Homes));
+            if level == 1 {
+                g.act(Button::Zone(zoning::Action::Vertical));
+                g.act(Button::Zone(zoning::Action::Vertical));
+            }
             g.commit(a + SIDE, a + 6 + 2 * SIDE);
         }
         g.act(Button::Level(0));

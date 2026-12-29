@@ -197,7 +197,7 @@ impl Careers {
         let reviews = self.last_tick / 720 + 1;
         self.last_tick != 0
             && r.lessons <= 35
-            && u64::from(r.lessons) <= reviews
+            && u64::from(r.lessons) <= 2 * reviews
             && r.practice.iter().all(|&d| d <= 70)
             && r.practice.iter().copied().map(u64::from).sum::<u64>() <= reviews
     }
@@ -224,13 +224,9 @@ impl City {
         if tick % 720 != 480 || tick <= self.world.careers.last_tick {
             return;
         }
-        let mut seats = BTreeMap::<Id, u32>::new();
-        for (&net, district) in &self.districts {
-            if district.staffed[4] > 0 {
-                seats.insert(net, district.staffed[4] * self.effective_capacity(4));
-            }
-        }
-        for site in self.world.services.sites.values() {
+        let mut seats = self.public_places(School);
+        let schools = self.school_or_clinic(School);
+        for (&site_id, site) in &self.world.services.sites {
             use services::Kind::*;
             if matches!(site.kind, University | Guild | Library | Academy) && site.served > 0 {
                 if let Some(net) = site
@@ -238,7 +234,10 @@ impl City {
                     .map(|road| self.network[road as usize])
                     .filter(|&d| d != SIZE)
                 {
-                    *seats.entry(net).or_default() += site.served;
+                    seats
+                        .entry(net)
+                        .or_default()
+                        .add(self.world.civics.get(site_id), site.served);
                 }
             }
         }
@@ -254,21 +253,48 @@ impl City {
             }
             if let Some(d) = district.filter(|d| seats.contains_key(d)) {
                 if record.lessons < 35 {
-                    learners.push((record.lessons, id, d));
+                    learners.push((record.lessons, id, d, person.ancestry));
                 }
             }
         }
         // Give scarce seats to the least educated, including new arrivals.
         learners.sort_unstable();
-        let careers = &mut self.world.careers;
-        for (_, id, net) in learners {
+        for (_, id, net, roots) in learners {
             let n = seats.get_mut(&net).unwrap();
-            if *n > 0 {
-                *n -= 1;
-                careers.records.get_mut(&id).unwrap().lessons += 1;
+            if n.take(roots, 1) > 0 {
+                let mut rates = [0; 3];
+                for (plan, rate) in schools.get(&net).into_iter().flatten() {
+                    if plan.permits(roots) && plan.style >= 2 {
+                        let i = usize::from(plan.style - 2);
+                        rates[i] = rates[i].max(*rate);
+                    }
+                }
+                let education = self.local_service(net, roots, services::Kind::Library, 1);
+                let earns =
+                    |rate: u32| ((tick / 720) * u64::from(rate) + id % 100) % 100 < u64::from(rate);
+                let record = self.world.careers.records.get_mut(&id).unwrap();
+                record.lessons = (record.lessons + 1 + u8::from(earns(education))).min(35);
+                let w = &mut self.world;
+                if earns(rates[0]) {
+                    w.heritage.technical = w.heritage.technical.saturating_add(1);
+                    let l = &mut w.services.specialties;
+                    l.engineering = l.engineering.saturating_add(1);
+                    w.services.research = w.services.research.saturating_add(1);
+                }
+                if earns(rates[1]) {
+                    w.heritage.arcane = w.heritage.arcane.saturating_add(1);
+                    let l = &mut w.services.specialties;
+                    l.magic = l.magic.saturating_add(1);
+                    w.services.research = w.services.research.saturating_add(1);
+                    w.services.culture = (w.services.culture + 1).min(100);
+                }
+                if earns(rates[2]) {
+                    w.heritage.integration = w.heritage.integration.saturating_add(1);
+                    w.services.culture = (w.services.culture + 1).min(100);
+                }
             }
         }
-        careers.last_tick = tick;
+        self.world.careers.last_tick = tick;
     }
 
     pub(super) fn valid_careers(&self) -> bool {

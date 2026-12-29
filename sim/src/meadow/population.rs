@@ -134,6 +134,9 @@ impl City {
             }
             // A vacant deed gets a new adult settler. A minor cannot head a home alone.
             if !members.iter().any(|&id| self.working_age(id)) {
+                if members.is_empty() {
+                    self.admit(home);
+                }
                 members.push(self.settle(home, 28 * YEAR));
                 self.world.society.population.settlers += 1;
             }

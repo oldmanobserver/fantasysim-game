@@ -19,13 +19,52 @@ pub enum Kind {
     Fire,
     Kitchen,
     Shelter,
+    Exchange,
+    Mint,
+    Engineering,
+    Merchants,
+    Cathedral,
+    GreatForge,
+    Runes,
+    Vault,
+    Masons,
+    Ancestors,
+    SacredGrove,
+    Moonwell,
+    Archive,
+    Druids,
+    LifeTree,
 }
 use Kind::*;
 pub const ALL: [Kind; 15] = [
     TownHall, Bank, Granary, Hospital, University, Guild, Temple, Library, Academy, Forge, Grove,
     Watch, Fire, Kitchen, Shelter,
 ];
+pub const SIGNATURES: [Kind; 15] = [
+    Exchange,
+    Mint,
+    Engineering,
+    Merchants,
+    Cathedral,
+    GreatForge,
+    Runes,
+    Vault,
+    Masons,
+    Ancestors,
+    SacredGrove,
+    Moonwell,
+    Archive,
+    Druids,
+    LifeTree,
+];
 impl Kind {
+    pub fn signature(self) -> Option<u8> {
+        SIGNATURES
+            .iter()
+            .position(|&k| k == self)
+            .map(|n| 1 + n as u8 / 5)
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             TownHall => "Town Hall",
@@ -43,6 +82,21 @@ impl Kind {
             Fire => "Fire station",
             Kitchen => "Soup kitchen",
             Shelter => "Night shelter",
+            Exchange => "Grand Exchange",
+            Mint => "Royal Mint",
+            Engineering => "Engineering College",
+            Merchants => "Merchant's Council",
+            Cathedral => "Grand Cathedral",
+            GreatForge => "Great Forge",
+            Runes => "Rune Workshop",
+            Vault => "Deep Vault",
+            Masons => "Stonemason's Hall",
+            Ancestors => "Hall of Ancestors",
+            SacredGrove => "Sacred Grove",
+            Moonwell => "Moonwell",
+            Archive => "Ancient Archive",
+            Druids => "Circle of Druids",
+            LifeTree => "Tree of Life",
         }
     }
     pub fn benefit(self) -> &'static str {
@@ -62,15 +116,36 @@ impl Kind {
             Fire => "Fire prevention and safety",
             Kitchen => "Farm meals for hungry homes",
             Shelter => "Beds ease local crowding",
+            Exchange => "Trade prosperity",
+            Mint => "Mint tax receipts",
+            Engineering => "Engineering research",
+            Merchants => "Market prosperity",
+            Cathedral => "Faith and civic trust",
+            GreatForge => "Craft prosperity",
+            Runes => "Enchantment research",
+            Vault => "Treasury interest",
+            Masons => "Quarried stone",
+            Ancestors => "Culture and morale",
+            SacredGrove => "Healing and culture",
+            Moonwell => "Mana research",
+            Archive => "General research",
+            Druids => "Health and culture",
+            LifeTree => "Health and morale",
         }
     }
     pub fn size(self) -> Id {
+        if self.signature().is_some() {
+            return 3;
+        }
         match self {
             TownHall | Hospital | University | Academy | Forge | Grove => 3,
             _ => 2,
         }
     }
     pub fn required(self) -> u8 {
+        if self.signature().is_some() {
+            return 4;
+        }
         match self {
             University | Hospital | Academy => 4,
             TownHall | Forge | Grove | Guild => 3,
@@ -94,6 +169,21 @@ impl Kind {
             Fire => 350,
             Kitchen => 240,
             Shelter => 290,
+            Exchange => 900,
+            Mint => 1100,
+            Engineering => 1300,
+            Merchants => 1500,
+            Cathedral => 1700,
+            GreatForge => 900,
+            Runes => 1100,
+            Vault => 1300,
+            Masons => 1500,
+            Ancestors => 1700,
+            SacredGrove => 900,
+            Moonwell => 1100,
+            Archive => 1300,
+            Druids => 1500,
+            LifeTree => 1700,
         }
     }
     pub fn upkeep(self) -> u32 {
@@ -123,6 +213,8 @@ pub struct Site {
     pub staff: u8,
     pub served: u32,
     pub demand: u32,
+    #[serde(default)]
+    pub bonus: u32,
     pub total: u64,
     pub road: Option<Id>,
     pub(super) workers: Vec<u64>,
@@ -139,6 +231,8 @@ pub struct Services {
     pub relief: u64,
     pub kitchen_meals: u64,
     pub beds_used: u32,
+    #[serde(default)]
+    pub specialties: specialties::Ledger,
 }
 fn street(city: &City, id: Id, kind: Kind) -> Option<Id> {
     kind.cells(id)?
@@ -164,11 +258,15 @@ impl City {
             })
     }
     pub fn service_preview(&self, id: Id, kind: Kind) -> Result<Vec<Id>, String> {
+        if let Some(msg) = self.signature_lock(kind) {
+            return Err(msg);
+        }
         let cells = kind
             .cells(id)
             .ok_or("Fit the entire property on this level.")?;
         if cells.iter().any(|&i| {
-            !self.can_zone(i, Homes)
+            !self.vertical_clear(i)
+                || !self.can_zone(i, Homes)
                 || (i < PLANE && self.world.strata.terrain.contains(&(i + 3 * PLANE)))
                 || self.service_at(i).is_some()
                 || self.root(i) != i
@@ -187,7 +285,25 @@ impl City {
         Ok(cells)
     }
     pub fn place_service(&mut self, id: Id, kind: Kind) -> Result<(), String> {
+        self.place_service_with(id, kind, CivicPlan::default())
+    }
+    pub fn place_service_with(
+        &mut self,
+        id: Id,
+        kind: Kind,
+        plan: CivicPlan,
+    ) -> Result<(), String> {
+        if !plan.valid() {
+            return Err("Invalid civic plan".into());
+        }
         let cells = self.service_preview(id, kind)?;
+        let plan = self.civic_design(
+            id,
+            CivicPlan {
+                style: kind.signature().unwrap_or(plan.style),
+                ..plan
+            },
+        );
         let road = street(self, id, kind);
         self.checkpoint();
         if !self.finance_charge(i64::from(kind.cost())) {
@@ -195,7 +311,9 @@ impl City {
         }
         for i in cells {
             self.world.lots.remove(&i);
+            self.world.zoning.remove(i);
         }
+        self.world.civics.insert(id, plan);
         self.world.services.sites.insert(
             id,
             Site {
@@ -204,6 +322,7 @@ impl City {
                 staff: 0,
                 served: 0,
                 demand: 0,
+                bonus: 0,
                 total: 0,
                 road,
                 workers: vec![],
@@ -273,21 +392,35 @@ impl City {
         }
         let mut pool = BTreeMap::<Id, Vec<u64>>::new();
         let guards = self.estate_workers();
+        let mut counts = BTreeMap::<Id, [u32; 8]>::new();
         for (&id, p) in &self.world.economy.residents {
-            if self.working_age(id) && p.job.is_none() && !self.on_duty(id) && !guards.contains(&id)
-            {
-                if let Some(net) = self.district(p.home) {
+            if let Some(net) = self.district(p.home) {
+                counts.entry(net).or_default()[(p.ancestry & 7) as usize] += 1;
+                if self.working_age(id)
+                    && p.job.is_none()
+                    && !self.on_duty(id)
+                    && !guards.contains(&id)
+                {
                     pool.entry(net).or_default().push(id)
                 }
             }
         }
         let funding = self.finance_budget() + 15 * u32::from(self.world.ambitions.medicine());
         let mut remaining = BTreeMap::new();
-        for s in self.world.services.sites.values_mut() {
+        let ids = self
+            .world
+            .services
+            .sites
+            .keys()
+            .copied()
+            .collect::<Vec<_>>();
+        for id in ids {
+            let s = self.world.services.sites.get_mut(&id).unwrap();
             s.workers.clear();
             s.staff = 0;
             s.served = 0;
             s.demand = 0;
+            s.bonus = 0;
             let Some(net) = s
                 .road
                 .map(|id| self.network[id as usize])
@@ -295,17 +428,26 @@ impl City {
             else {
                 continue;
             };
-            let Some(d) = self.districts.get(&net) else {
+            let Some(population) = counts.get(&net) else {
                 continue;
             };
-            let demand = remaining
-                .entry((net, s.kind))
-                .or_insert_with(|| match s.kind {
-                    Forge => d.dwarves,
-                    Grove => d.elves,
-                    _ => d.people,
-                });
-            s.demand = *demand;
+            let plan = self.world.civics.get(id);
+            let kind = s.kind;
+            let eligible = |roots: u8| {
+                plan.permits(roots)
+                    && match kind {
+                        Forge => roots & 2 != 0,
+                        Grove => roots & 4 != 0,
+                        _ => true,
+                    }
+            };
+            let demand = remaining.entry((net, s.kind)).or_insert(*population);
+            s.demand = demand
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| eligible(*i as u8))
+                .map(|(_, n)| *n)
+                .sum();
             if s.progress != 6 || s.demand == 0 {
                 continue;
             }
@@ -314,14 +456,34 @@ impl City {
             s.staff = workers.len().min(usize::from(required)) as u8;
             s.workers
                 .extend(workers.drain(workers.len() - usize::from(s.staff)..));
+            let s = &self.world.services.sites[&id];
+            let active =
+                s.staff == required && funding > 0 && self.world.budgets.service(s.kind) > 0;
+            let bonus = if active {
+                self.service_bonus(id, &s.workers)
+            } else {
+                0
+            };
+            let s = self.world.services.sites.get_mut(&id).unwrap();
+            s.bonus = bonus;
             s.served = s.demand.min(
-                s.kind.capacity()
+                s.capacity(plan.style)
                     * u32::from(s.staff)
                     * funding
                     * self.world.budgets.service(s.kind)
                     / (10000 * u32::from(required)),
             );
-            *demand -= s.served;
+            if s.served == 0 {
+                s.bonus = 0;
+            }
+            let mut supplied = s.served;
+            for (mask, left) in demand.iter_mut().enumerate() {
+                if eligible(mask as u8) {
+                    let take = supplied.min(*left);
+                    *left -= take;
+                    supplied -= take;
+                }
+            }
         }
     }
     pub fn service_lines(&self, id: Id) -> Vec<String> {
@@ -380,10 +542,11 @@ impl City {
 
     // Transfer from market reserves or farms with no cart consignment. Every ration keeps its
     // original production record, including on demolition and recovery.
-    fn ration_day(&mut self, mut reserves: BTreeMap<Id, u32>, source: Use) {
+    fn ration_day(&mut self, mut reserves: BTreeMap<Id, civic::Allocation>, source: Use) {
         if reserves.is_empty() {
             return;
         }
+        let roots = self.roots_by_home();
         let mut stores = BTreeMap::<Id, Vec<Id>>::new();
         let mut needy = vec![];
         for &id in self.world.economy.stock.keys() {
@@ -410,10 +573,12 @@ impl City {
                 continue;
             };
             let left = reserves.get_mut(&net).unwrap();
-            while *left > 0 && stock[&id] < need {
+            while stock[&id] < need {
                 let Some(&shop) = from.last() else { break };
-                let take = (*left).min(need - stock[&id]).min(stock[&shop]);
-                *left -= take;
+                let take = left.take(roots[&id], (need - stock[&id]).min(stock[&shop]));
+                if take == 0 {
+                    break;
+                }
                 *stock.get_mut(&shop).unwrap() -= take;
                 *stock.get_mut(&id).unwrap() += take;
                 if stock[&shop] == 0 {
@@ -432,20 +597,23 @@ impl City {
         }
     }
     pub fn services_day(&mut self) {
-        let mut food = BTreeMap::new();
-        let mut kitchen = BTreeMap::new();
+        let mut food = BTreeMap::<Id, civic::Allocation>::new();
+        let mut kitchen = BTreeMap::<Id, civic::Allocation>::new();
         let mut pts = [0u64; 4];
         let mut learning = 0u64;
         let mut mandate = false;
-        for s in self
+        let day = self.day();
+        let mut special = specialties::Daily::default();
+        for (&id, s) in self
             .world
             .services
             .sites
-            .values_mut()
-            .filter(|s| s.served != 0)
+            .iter_mut()
+            .filter(|(_, s)| s.served != 0)
         {
-            let n = u64::from(s.served);
-            s.total = s.total.saturating_add(n);
+            let style = self.world.civics.get(id).style;
+            let n = special.contribute(s, style, day, &mut pts);
+            s.total = s.total.saturating_add(u64::from(s.served));
             match s.kind {
                 TownHall => {
                     mandate = true;
@@ -454,13 +622,23 @@ impl City {
                 Bank => pts[3] += n,
                 Kitchen => {
                     if let Some(road) = s.road {
-                        *kitchen.entry(self.network[road as usize]).or_default() += s.served;
+                        kitchen.entry(self.network[road as usize]).or_default().add(
+                            self.world.civics.get(id),
+                            s.served
+                                + if style == 2 && self.world.finance.hardship > 0 {
+                                    s.served * s.bonus / 100
+                                } else {
+                                    0
+                                },
+                        );
                     }
                 }
                 Shelter => {} // Beds are allocated during household review.
                 Granary => {
                     if let Some(road) = s.road {
-                        *food.entry(self.network[road as usize]).or_default() += s.served
+                        food.entry(self.network[road as usize])
+                            .or_default()
+                            .add(self.world.civics.get(id), s.served)
                     }
                 }
                 Hospital => pts[0] += 2 * n,
@@ -490,8 +668,10 @@ impl City {
                     pts[2] += n
                 }
                 Fire | Watch => pts[1] += 2 * n,
+                _ => {} // Signatures are settled in signature_day.
             }
         }
+        special.settle(&mut self.world.services, &mut learning);
         self.ration_day(food, Commerce);
         self.ration_day(kitchen, Farms);
         if mandate && self.world.lineage.leader().is_some() && self.day().is_multiple_of(30) {
@@ -502,6 +682,7 @@ impl City {
         let population = u64::from(self.total.people.max(1));
         let rating = |n: u64| (n * 25 / population).min(100) as u32;
         [city.health, city.safety, city.culture, city.prosperity] = pts.map(rating);
+        self.signature_day();
     }
     pub fn valid_services(&self) -> bool {
         let mut occupied = BTreeSet::new();
@@ -515,12 +696,18 @@ impl City {
         ]
         .iter()
         .all(|&r| r <= 100)
+            && services.specialties.valid()
             && services.sites.iter().all(|(&id, s)| {
                 let Some(cells) = s.kind.cells(id) else {
                     return false;
                 };
-                s.progress <= 6
+                s.kind
+                    .signature()
+                    .is_none_or(|style| self.world.civics.get(id).style == style)
+                    && s.progress <= 6
                     && (s.progress == 0 || s.road.is_some())
+                    && s.bonus <= 35
+                    && (s.bonus == 0 || (s.served > 0 && s.staff == s.kind.required()))
                     && s.staff <= s.kind.required()
                     && s.workers.len() == usize::from(s.staff)
                     && (s.staff == 0 || s.progress == 6)
@@ -576,7 +763,8 @@ fn district_trial() -> Result<serde_json::Value, String> {
         } else {
             x + 4 + 4 * i as Id - k.size() * SIDE
         };
-        city.place_service(site, k)?;
+        city.place_service(site, k)
+            .map_err(|e| format!("{} at {site} failed. {e}", k.label()))?;
         if k == Library {
             library = site
         }
@@ -594,10 +782,13 @@ fn district_trial() -> Result<serde_json::Value, String> {
         ));
     }
     let mut records = vec![];
-    for site in city.world.services.sites.values() {
+    for (&id, site) in &city.world.services.sites {
         let k = site.kind;
         if site.staff != k.required()
-            || site.served != k.capacity().min(site.demand)
+            || site.served
+                != site
+                    .capacity(city.world.civics.get(id).style)
+                    .min(site.demand)
             || site.served == 0
         {
             return Err(format!(
@@ -760,7 +951,9 @@ fn neighbourhood_relief() -> Result<(), String> {
     for _ in 0..1460 {
         c.step();
     }
-    assert!(c.world.services.beds_used > 0 && c.world.services.beds_used <= 12);
+    let shelter = &c.world.services.sites[&(r + 3)];
+    assert_eq!(shelter.served, 12 * (100 + shelter.bonus) / 100);
+    assert!(c.world.services.beds_used > 12 && c.world.services.beds_used <= shelter.served);
     assert!(c.world.services.kitchen_meals > 0 && c.world.economy.conserved());
     let n = c.world.services.kitchen_meals;
     c.edit(road, road + 1, Erase);

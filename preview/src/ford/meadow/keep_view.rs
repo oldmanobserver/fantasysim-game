@@ -793,6 +793,56 @@ fn citadel_terrace_leaves_moat_and_entrance_clear() {
     }
 }
 
+// Retain the same walls, gate clearances and room layouts for every charter.
+fn charter(m: &mut Mesh, start: usize, p: V, style: u8, tower: bool, seed: u32) {
+    let (wall, base, trim, roof) = match style {
+        1 => (
+            [0.215, 0.244, 0.312],
+            [0.08, 0.091, 0.131],
+            [0.864, 0.435, 0.078],
+            COPPER,
+        ),
+        2 => (
+            [0.862, 0.754, 0.502],
+            [0.289, 0.138, 0.054],
+            [0.983, 0.832, 0.395],
+            PATINA,
+        ),
+        3 => ([0.391, 0.407, 0.485], [0.13, 0.154, 0.191], GOLD, PATINA),
+        _ => return,
+    };
+    for v in &mut m.0[start..] {
+        let old = &v[3..];
+        let tint = if old == WALL {
+            wall
+        } else if old == BASE {
+            base
+        } else if old == TRIM {
+            trim
+        } else if old == SAPPHIRE || old == PATINA || old == COPPER {
+            roof
+        } else if old == BLUE && style == 2 {
+            JADE
+        } else {
+            continue;
+        };
+        v[3..].copy_from_slice(&tint);
+    }
+    if tower {
+        for (k, (x, z)) in [(-1., -1.), (1., -1.), (-1., 1.), (1., 1.)]
+            .into_iter()
+            .enumerate()
+        {
+            let q = p + V::new(x * 0.72, 0., z * 0.72);
+            if style == 2 || style == 3 && x == z {
+                view::public_sites::arbor(m, q, 2.31, seed + k as u32);
+            } else {
+                view::public_sites::stele(m, q, 2.5);
+            }
+        }
+    }
+}
+
 pub fn draw(g: &Meadow, m: &mut Mesh) {
     let parts = &g.city.world.castle.parts;
     for (&id, piece) in parts {
@@ -829,6 +879,14 @@ pub fn draw(g: &Meadow, m: &mut Mesh) {
                 }
             }
         }
+        let start = m.0.len();
+        let style = if piece.built && g.layer == 0 {
+            g.city
+                .estate_at(id)
+                .map_or(0, |root| g.city.civic_style(root))
+        } else {
+            0
+        };
         if g.layer == 0 && matches!(piece.kind, Hall | Store | Floor | Stair) && piece.built {
             let upper = id + PLANE * 3;
             if let Some(second) = parts.get(&upper) {
@@ -843,10 +901,12 @@ pub fn draw(g: &Meadow, m: &mut Mesh) {
                         }
                     }
                 }
+                charter(m, start, p, style, false, u32::from(id));
                 continue;
             }
         }
         part(g, m, id, p, piece, false);
+        charter(m, start, p, style, piece.kind == Tower, u32::from(id));
     }
     let evidence = g.city.explored();
     let vertical = evidence

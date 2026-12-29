@@ -231,7 +231,7 @@ fn fields(g: &Meadow) -> impl Iterator<Item = Field> + '_ {
             return None;
         }
         let lot = g.city.world.lots.get(&id)?;
-        if lot.kind != Farms || !lot.built() {
+        if lot.kind != Farms || !lot.built() || matches!(g.city.operator(id), 1 | 2) {
             return None;
         }
         let out = (point(plot.front) - point(id)) * 0.5;

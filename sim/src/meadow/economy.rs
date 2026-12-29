@@ -323,9 +323,17 @@ impl City {
             if !self.world.society.awaiting() {
                 break;
             }
-            self.world
+            let rule = self.zone_rule(h);
+            if !self
+                .world
                 .society
-                .resettle(h, first, &mut roots, &mut self.world.careers);
+                .resettle(h, rule, first, &mut roots, &mut self.world.careers)
+            {
+                continue;
+            }
+            if let Some(&root) = roots.get(&first) {
+                self.world.origins.insert(h, root.trailing_zeros() as u8);
+            }
             slots.insert(h, first);
             first += u64::from(self.family(h).0);
         }
@@ -436,8 +444,9 @@ impl City {
                 Farms => {
                     farms.entry(district).or_default().push(id);
                     let n = e.stock.entry(id).or_default();
-                    if advance && *n < 144 {
-                        let rate = if floor(id) == 1 {
+                    let limit = self.storage_limit(district);
+                    if advance && *n < limit {
+                        let rate = if self.operator(id) == 1 || floor(id) == 1 {
                             100
                         } else {
                             self.crop_rate()
@@ -446,7 +455,7 @@ impl City {
                         let yield_units = rate / 100 + u64::from(phase < rate % 100);
                         let harvest = (yield_units as u32
                             * (1 + u32::from(self.world.ambitions.agriculture())))
-                        .min(144 - *n);
+                        .min(limit - *n);
                         *n += harvest;
                         e.produced += u64::from(harvest)
                     }
@@ -455,24 +464,35 @@ impl City {
             }
         }
         if advance && self.world.ticks.is_multiple_of(24) {
+            self.materials(&active);
             for &id in &active {
-                if sites[&id] != Industry {
+                if sites[&id] != Industry || self.extraction(id) {
                     continue;
                 }
                 if let Some(local) = farms.get(&self.district(id).unwrap()) {
                     // A workshop commissions one repair kit every 24 ticks. A repaired
                     // harvester recovers three additional meals, subject to storage space.
-                    let farm = local[(e.repairs % local.len() as u64) as usize];
-                    let stock = e.stock.get_mut(&farm).unwrap();
-                    let yield_bonus = 3
-                        + 2 * u32::from(self.world.cultures.benefit(1))
-                        + u32::from(self.world.ambitions.metallurgy())
-                        + u32::from(self.world.ambitions.wonder());
-                    if *stock <= 144 - yield_bonus {
-                        e.tools += 1;
-                        e.repairs += 1;
-                        *stock += yield_bonus;
-                        e.produced += u64::from(yield_bonus);
+                    let craft =
+                        self.district_effect(self.district(id).unwrap(), services::Kind::Guild, 2);
+                    let kits = 1 + specialties::distributed(
+                        1,
+                        u64::from(craft),
+                        self.world.ticks / 24 + u64::from(id),
+                    );
+                    for _ in 0..kits {
+                        let farm = local[(e.repairs % local.len() as u64) as usize];
+                        let stock = e.stock.get_mut(&farm).unwrap();
+                        let yield_bonus = 3
+                            + 2 * u32::from(self.world.cultures.benefit(1))
+                            + u32::from(self.world.ambitions.metallurgy())
+                            + u32::from(self.world.ambitions.wonder());
+                        if *stock <= self.storage_limit(self.district(farm).unwrap()) - yield_bonus
+                        {
+                            e.tools += 1;
+                            e.repairs += 1;
+                            *stock += yield_bonus;
+                            e.produced += u64::from(yield_bonus);
+                        }
                     }
                 }
             }
@@ -599,7 +619,7 @@ impl City {
                         } else if !r.shopping {
                             if sites[&t] == Farms && self.world.ticks.is_multiple_of(4) {
                                 let stock = e.stock.entry(t).or_default();
-                                if *stock < 144 {
+                                if *stock < self.storage_limit(self.district(t).unwrap_or(SIZE)) {
                                     *stock += 1;
                                     e.produced += 1;
                                     e.shift_harvest += 1;
@@ -944,7 +964,9 @@ mod tests {
             moving(&c)
         );
         assert_eq!(c.minute(), 630);
-        assert_eq!(c.total.households, 42);
+        // Two frontages now form one exclusive hall on this two-deep strip.
+        assert_eq!(c.total.households, 39);
+        assert!(c.organic_focus(1).is_some());
         assert!(moving(&c) > 0);
         let mut loaded = City::new_game(46, c.capacity);
         loaded.restore(&c.encode().unwrap()).unwrap();

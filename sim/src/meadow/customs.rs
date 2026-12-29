@@ -198,6 +198,7 @@ impl City {
             .get(&id)
             .is_some_and(|l| l.kind == kind && l.built())
             && self.world.plots.contains_key(&id)
+            && !self.extraction(id)
     }
     pub fn trade_action(&mut self, id: Id, a: TradeAction) -> Result<(), String> {
         use TradeAction::*;

@@ -1,0 +1,697 @@
+//! A use reserves land. Community controls applications, never travel or employment.
+use super::*;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZoneRule {
+    /// Human = 1, dwarf = 2, elf = 4.
+    pub mask: u8,
+    /// Open, preferred, restricted.
+    pub mode: u8,
+    /// Auto, surface, underground, canopy.
+    pub habitat: u8,
+    pub density: u8,
+    /// Exclusive, same community, shared.
+    #[serde(default)]
+    pub vertical: u8,
+    pub extraction: bool,
+}
+impl Default for ZoneRule {
+    fn default() -> Self {
+        Self {
+            mask: 7,
+            mode: 0,
+            habitat: 0,
+            density: 0,
+            vertical: 0,
+            extraction: false,
+        }
+    }
+}
+impl ZoneRule {
+    fn valid(self) -> bool {
+        (1..=7).contains(&self.mask)
+            && self.mode <= 2
+            && self.habitat <= 3
+            && self.density <= 3
+            && self.vertical <= 2
+    }
+    fn compatible(self, id: Id, k: Use) -> bool {
+        self.valid()
+            && (self.habitat == 0 || Id::from(self.habitat) == floor(id) + 1)
+            && (!self.extraction || k == Industry)
+    }
+    fn community(self) -> Self {
+        Self {
+            mask: self.mask,
+            mode: self.mode,
+            ..Self::default()
+        }
+    }
+    pub(super) fn eligible(self, roots: u8) -> bool {
+        self.mode != 2 || self.mask & roots != 0
+    }
+}
+#[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Zoning {
+    rules: BTreeMap<Id, ZoneRule>,
+    inherited: std::collections::BTreeSet<Id>,
+    // Anchor the district rule to its roads so both halves retain it after a split.
+    roads: BTreeMap<Id, ZoneRule>,
+    groups: BTreeMap<u8, String>,
+    pub(super) operators: BTreeMap<Id, u8>,
+    stock: BTreeMap<Id, u16>,
+}
+impl Zoning {
+    pub(super) fn remove(&mut self, id: Id) {
+        self.clear_paint(id);
+        self.operators.remove(&id);
+        self.stock.remove(&id);
+        self.roads.remove(&id);
+    }
+    pub(super) fn clear_paint(&mut self, id: Id) {
+        self.rules.remove(&id);
+        self.inherited.remove(&id);
+    }
+    pub(super) fn paint(&mut self, id: Id, r: ZoneRule) {
+        if r != ZoneRule::default() {
+            self.rules.insert(id, r);
+        }
+    }
+}
+fn private(k: Use) -> bool {
+    matches!(k, Homes | Commerce | Industry | Farms)
+}
+fn valid_name(name: &str) -> bool {
+    !name.trim().is_empty()
+        && name.len() <= 18
+        && name.bytes().all(|c| c.is_ascii_graphic() || c == b' ')
+}
+impl City {
+    pub fn group_name(&self, mask: u8) -> Option<&str> {
+        self.world.zoning.groups.get(&mask).map(String::as_str)
+    }
+    pub fn name_group(&mut self, mask: u8, name: &str) -> bool {
+        let name = name.trim();
+        if !(1..=7).contains(&mask) || !valid_name(name) {
+            return false;
+        }
+        self.checkpoint();
+        self.world.zoning.groups.insert(mask, name.into());
+        true
+    }
+    pub fn custom_rule(&self, id: Id) -> bool {
+        self.world.zoning.rules.contains_key(&id) && !self.world.zoning.inherited.contains(&id)
+    }
+    pub fn rule_source(&self, id: Id) -> &'static str {
+        if self.custom_rule(id) {
+            "Parcel"
+        } else if self.district_rule(id).is_some() {
+            "District"
+        } else {
+            "Default"
+        }
+    }
+    fn district_rule(&self, id: Id) -> Option<ZoneRule> {
+        let roads = &self.world.zoning.roads;
+        if roads.is_empty() || id >= SIZE {
+            return None;
+        }
+        let key = self.district(id)?;
+        roads
+            .get(&key)
+            .or_else(|| {
+                roads
+                    .iter()
+                    .find(|(r, _)| self.network[**r as usize] == key)
+                    .map(|(_, v)| v)
+            })
+            .copied()
+    }
+    pub fn zone_rule(&self, id: Id) -> ZoneRule {
+        let id = if id < SIZE {
+            self.root(id)
+        } else {
+            return ZoneRule::default();
+        };
+        let z = &self.world.zoning;
+        let mut r = z.rules.get(&id).copied().unwrap_or_default();
+        if !self.custom_rule(id) {
+            if let Some(default) = self.district_rule(id) {
+                r.mask = default.mask;
+                r.mode = default.mode;
+            }
+        }
+        r
+    }
+    pub fn set_district_rule(&mut self, id: Id, rule: ZoneRule) -> usize {
+        if id >= SIZE || !rule.valid() {
+            return 0;
+        }
+        let Some(key) = self.district(id) else {
+            return 0;
+        };
+        let roads: Vec<_> = self
+            .world
+            .lots
+            .iter()
+            .filter_map(|(&i, l)| (l.kind.road() && self.network[i as usize] == key).then_some(i))
+            .collect();
+        self.checkpoint();
+        for &i in &roads {
+            self.world.zoning.roads.insert(i, rule.community());
+        }
+        roads.len()
+    }
+    pub fn set_rule(&mut self, id: Id, rule: ZoneRule) -> bool {
+        let Some(l) = self.world.lots.get(&id) else {
+            return false;
+        };
+        if !private(l.kind)
+            || !rule.compatible(id, l.kind)
+            || !self
+                .property(id)
+                .into_iter()
+                .all(|i| self.permits_vertical(i, rule))
+            || (self.world.lots[&self.root(id)].progress > 0
+                && rule.extraction != self.extraction(id))
+        {
+            return false;
+        }
+        self.checkpoint();
+        for cell in self.property(id) {
+            self.world.zoning.inherited.remove(&cell);
+            self.world.zoning.rules.insert(cell, rule);
+        }
+        true
+    }
+    pub fn clear_rule(&mut self, id: Id) -> bool {
+        if !self.custom_rule(id)
+            || !self.property(id).into_iter().all(|i| {
+                self.permits_vertical(
+                    i,
+                    ZoneRule {
+                        mode: 0,
+                        ..self.zone_rule(id)
+                    },
+                )
+            })
+        {
+            return false;
+        }
+        self.checkpoint();
+        for cell in self.property(id) {
+            self.world.zoning.inherited.insert(cell);
+        }
+        true
+    }
+    pub fn allows(&self, id: Id, species: u8) -> bool {
+        species < 3 && self.zone_rule(id).eligible(1 << species)
+    }
+    pub fn habitat(&self, id: Id) -> u8 {
+        self.zone_rule(id).habitat
+    }
+    pub fn extraction(&self, id: Id) -> bool {
+        self.zone_rule(id).extraction
+    }
+    pub fn operator(&self, id: Id) -> u8 {
+        if id >= SIZE {
+            return 0;
+        }
+        let id = self.root(id);
+        self.world
+            .origins
+            .get(&id)
+            .or_else(|| self.world.zoning.operators.get(&id))
+            .copied()
+            .unwrap_or_else(|| {
+                self.select_operator(
+                    id,
+                    match floor(id) {
+                        1 => 1,
+                        2 => 2,
+                        _ => 0,
+                    },
+                )
+            })
+            % 3
+    }
+    pub(super) fn select_operator(&self, id: Id, pick: u8) -> u8 {
+        let r = self.zone_rule(id);
+        if r.mode == 0 || (r.mode == 1 && (u32::from(id) ^ self.world.seed).is_multiple_of(4)) {
+            return pick;
+        }
+        if r.mask & (if pick == 3 { 3 } else { 1 << pick }) != 0 {
+            return pick;
+        }
+        let offset = (u32::from(id) + self.world.seed % 3) % 3;
+        (0..3)
+            .map(|i| ((i + offset) % 3) as u8)
+            .find(|i| r.mask & (1 << i) != 0)
+            .unwrap_or(0)
+    }
+    pub fn site_label(&self, id: Id) -> &'static str {
+        let Some(l) = self.world.lots.get(&id) else {
+            return "Vacant";
+        };
+        let race = match (self.operator(id), floor(id)) {
+            (0, 1) => 1,
+            (0, 2) => 2,
+            (s, _) => s,
+        } as usize;
+        match l.kind {
+            Homes => match floor(id) {
+                1 => "Stone hall",
+                2 => "Treehouse",
+                _ => ["Cottage", "Stone cottage", "Elven cottage"][race],
+            },
+            Industry if self.extraction(id) => ["Quarry", "Ore mine", "Resin grove"][race],
+            Industry => ["Workshop", "Forge", "Woodcraft studio"][race],
+            Commerce => ["Shop", "Gem exchange", "Canopy market"][race],
+            Farms => ["Farm", "Mushroom farm", "Orchard"][race],
+            _ => l.kind.label(),
+        }
+    }
+    pub(super) fn valid_zoning(&self) -> bool {
+        let z = &self.world.zoning;
+        let lots = &self.world.lots;
+        z.inherited.iter().all(|i| z.rules.contains_key(i))
+            && z.rules.iter().all(|(&i, &r)| {
+                lots.get(&i)
+                    .is_some_and(|l| private(l.kind) && r.compatible(i, l.kind))
+            })
+            && z.roads.iter().all(|(i, r)| {
+                r.valid() && *r == r.community() && lots.get(i).is_some_and(|l| l.kind.road())
+            })
+            && z.groups
+                .iter()
+                .all(|(m, n)| (1..=7).contains(m) && valid_name(n))
+            && z.operators.iter().all(|(i, &s)| {
+                s < 3
+                    && lots.get(i).is_some_and(|l| {
+                        matches!(l.kind, Industry | Commerce | Farms) && l.progress > 0
+                    })
+            })
+            && z.stock.iter().all(|(&i, &n)| {
+                n <= 96
+                    && lots
+                        .get(&i)
+                        .is_some_and(|l| l.built() && matches!(l.kind, Industry | Commerce))
+            })
+    }
+}
+
+#[derive(Default)]
+pub struct ZonePlan {
+    pub cells: std::collections::BTreeSet<Id>,
+    pub roads: std::collections::BTreeSet<Id>,
+    pub bill: i64,
+    landings: Vec<Id>,
+}
+impl City {
+    pub fn edit_zone(&mut self, a: Id, b: Id, k: Use, r: ZoneRule) -> usize {
+        if a >= SIZE
+            || b >= SIZE
+            || floor(a) != floor(b)
+            || !private(k)
+            || !r.valid()
+            || r.extraction && k != Industry
+        {
+            return 0;
+        }
+        if floor(a) == 0 && r.habitat >= 2 {
+            return self.project_zone(a, b, k, r);
+        }
+        if !r.compatible(a, k) {
+            return 0;
+        }
+        self.paint(a, b, k, Some(r))
+    }
+    // A surface brush targeting another level buys the parallel road and
+    // installs one shared landing. The footprint follows the same sharing rules as manual paint.
+    pub fn zone_plan(&self, a: Id, b: Id, k: Use, r: ZoneRule) -> ZonePlan {
+        if a >= PLANE
+            || b >= PLANE
+            || !private(k)
+            || !r.valid()
+            || r.habitat < 2
+            || (r.extraction && k != Industry)
+        {
+            return ZonePlan::default();
+        }
+        use std::collections::BTreeSet;
+        let offset = Id::from(r.habitat - 1) * PLANE;
+        let free = |i: Id| {
+            !river_tile(i)
+                && !self.castle_reserved(i)
+                && !self.street_reserved(i)
+                && self.service_at(i).is_none()
+                && !self.world.lots.contains_key(&i)
+                && !(floor(i) == 1 && self.world.strata.protected.contains(&(i % PLANE)))
+                && !self.world.strata.stairs.contains(&i)
+                && !self.world.strata.lifts.contains(&i)
+        };
+        let cells: BTreeSet<_> = area(a, b, k)
+            .into_iter()
+            .map(|i| i + offset)
+            .filter(|&i| free(i) && self.permits_vertical(i, r))
+            .collect();
+        let mut roads = BTreeSet::new();
+        for &i in &cells {
+            for j in adjacent(i) {
+                if !cells.contains(&j)
+                    && self
+                        .world
+                        .lots
+                        .get(&(j % PLANE))
+                        .is_some_and(|l| l.kind.road())
+                    && (free(j) || self.world.lots.get(&j).is_some_and(|l| l.kind.road()))
+                    && self.layer_preview(j, j, Build::Stairs).is_ok()
+                    && !(1..=3).any(|level| {
+                        let n = j % PLANE + level * PLANE;
+                        n != j
+                            && (self.world.strata.stairs.contains(&n)
+                                || self.world.strata.lifts.contains(&n))
+                    })
+                {
+                    roads.insert(j);
+                }
+            }
+        }
+        if roads.is_empty() {
+            return ZonePlan::default();
+        }
+        let mut remaining = roads.clone();
+        let mut landings = Vec::new();
+        while let Some(first) = remaining.pop_first() {
+            let mut queue = vec![first];
+            let mut linked = false;
+            while let Some(i) = queue.pop() {
+                // A neighboring road already attached to this same street
+                // provides the next parcel with shared passenger and goods access.
+                linked |= std::iter::once(i).chain(adjacent(i)).any(|j| {
+                    self.world.lots.get(&j).is_some_and(|l| l.kind.road())
+                        && self.network[j as usize] != SIZE
+                        && self.network[j as usize] == self.network[(i % PLANE) as usize]
+                        && self.freight_net[j as usize] != SIZE
+                        && self.freight_net[j as usize] == self.freight_net[(i % PLANE) as usize]
+                });
+                queue.extend(adjacent(i).filter(|n| remaining.remove(n)));
+            }
+            if !linked {
+                landings.push(first)
+            }
+        }
+        let mut reachable = BTreeSet::new();
+        let mut queue: Vec<_> = roads.iter().copied().collect();
+        while let Some(i) = queue.pop() {
+            queue.extend(adjacent(i).filter(|n| cells.contains(n) && reachable.insert(*n)));
+        }
+        let bill = finance::cost(Road)
+            * roads
+                .iter()
+                .filter(|i| !self.world.lots.contains_key(i))
+                .count() as i64;
+        ZonePlan {
+            cells: reachable,
+            roads,
+            bill,
+            landings,
+        }
+    }
+    fn project_zone(&mut self, a: Id, b: Id, k: Use, r: ZoneRule) -> usize {
+        let ZonePlan {
+            cells: reachable,
+            roads,
+            bill,
+            landings,
+        } = self.zone_plan(a, b, k, r);
+        if self.world.finance.available() < bill || reachable.is_empty() {
+            return 0;
+        }
+        self.checkpoint();
+        self.finance_charge(bill);
+        let w = &mut self.world;
+        for i in roads {
+            w.strata.insert(i, false);
+            w.lots.entry(i).or_insert(Lot {
+                kind: Road,
+                progress: 6,
+            });
+        }
+        for i in landings {
+            w.strata.stairs.insert(i);
+            w.strata.lifts.insert(i);
+        }
+        for &i in &reachable {
+            w.strata.insert(i, false);
+            w.lots.insert(
+                i,
+                Lot {
+                    kind: k,
+                    progress: 0,
+                },
+            );
+            w.zoning.paint(i, r);
+        }
+        self.rebuild();
+        reachable.len()
+    }
+}
+
+// Extraction, fabrication and sale run in separate batches on shared freight networks.
+// Stock at a workshop is finished goods. At a market it is merchandise awaiting sale.
+impl City {
+    fn craft(&self, id: Id) -> usize {
+        match (self.operator(id), floor(id)) {
+            (0, 1) => 1,
+            (0, 2) => 2,
+            (s, _) => s as usize,
+        }
+    }
+    pub fn output_line(&self, id: Id) -> String {
+        let id = self.root(id);
+        let Some(l) = self.world.lots.get(&id) else {
+            return String::new();
+        };
+        let s = self.craft(id);
+        let qty = self
+            .world
+            .zoning
+            .stock
+            .get(&id)
+            .copied()
+            .unwrap_or_default();
+        let good = match l.kind {
+            Farms => {
+                return format!(
+                    "{}  {}",
+                    ["Grain", "Mushrooms", "Fruit"][s],
+                    self.world
+                        .economy
+                        .stock
+                        .get(&id)
+                        .copied()
+                        .unwrap_or_default()
+                )
+            }
+            Industry if self.extraction(id) => ["Stone", "Ore", "Resin"][s],
+            Industry => ["Tools", "Metalwork", "Woodcraft"][s],
+            Commerce => "Trade goods",
+            _ => return String::new(),
+        };
+        format!("{good}  {qty}/96")
+    }
+    pub(super) fn materials(&mut self, active: &std::collections::BTreeSet<Id>) {
+        if self.world.zoning.stock.is_empty() && !active.iter().any(|&i| self.extraction(i)) {
+            return;
+        }
+        let mut sources = BTreeMap::<(Id, usize), Vec<Id>>::new();
+        let mut makers = BTreeMap::<Id, Vec<Id>>::new();
+        let mut shops = Vec::new();
+        for &i in active {
+            let Some(net) = self.freight_district(i) else {
+                continue;
+            };
+            match self.world.lots[&i].kind {
+                Industry if self.extraction(i) => {
+                    sources.entry((net, self.craft(i))).or_default().push(i)
+                }
+                Industry => makers.entry(net).or_default().push(i),
+                Commerce => shops.push((net, i)),
+                _ => {}
+            }
+        }
+        let exports = self.world.finance.exports && !self.world.society.embargo();
+        for (net, i) in shops {
+            let z = &mut self.world.zoning;
+            if exports {
+                if let Some(n) = z.stock.get_mut(&i).filter(|n| **n > 0) {
+                    if let Some(account) = self.world.finance.firms.get_mut(&i) {
+                        *n -= 1;
+                        account.cash += 3;
+                        account.sales += 3;
+                        self.world.finance.outside -= 3;
+                    }
+                }
+            }
+            if z.stock.get(&i).copied().unwrap_or_default() >= 96 {
+                continue;
+            }
+            if let Some(&src) = makers
+                .get(&net)
+                .and_then(|v| v.iter().find(|j| z.stock.get(j).is_some_and(|&n| n > 0)))
+            {
+                *z.stock.get_mut(&src).unwrap() -= 1;
+                *z.stock.entry(i).or_default() += 1;
+            }
+        }
+        for (net, ids) in makers {
+            for i in ids {
+                let craft = self.craft(i);
+                let z = &mut self.world.zoning;
+                if z.stock.get(&i).copied().unwrap_or_default() >= 96 {
+                    continue;
+                }
+                if let Some(&src) = sources
+                    .get(&(net, craft))
+                    .and_then(|v| v.iter().find(|j| z.stock.get(j).is_some_and(|&n| n > 0)))
+                {
+                    *z.stock.get_mut(&src).unwrap() -= 1;
+                    *z.stock.entry(i).or_default() += 1;
+                }
+            }
+        }
+        for i in sources.into_values().flatten() {
+            let n = self.world.zoning.stock.entry(i).or_default();
+            *n = (*n + 1).min(96);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn town() -> (City, Id) {
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        let p = tile(44, 46).unwrap();
+        assert_eq!(c.edit(p, p + 22, Road), 23);
+        (c, p)
+    }
+    fn restricted(mask: u8) -> ZoneRule {
+        ZoneRule {
+            mask,
+            mode: 2,
+            ..Default::default()
+        }
+    }
+    #[test]
+    fn district_overrides_rehousing_and_save() {
+        let (mut c, p) = town();
+        let a = p + SIDE;
+        c.edit(a, a + SIDE + 3, Homes);
+        assert!(c.set_district_rule(a, restricted(2)) > 0);
+        assert!(c.set_rule(a + 1, restricted(4)));
+        assert!(c.set_rule(a + 1 + SIDE, restricted(4)));
+        assert!(c.name_group(6, "Deep and Green"));
+        for _ in 0..10 {
+            c.step();
+        }
+        assert_eq!(c.property(a).len(), 2);
+        assert_eq!(c.operator(a), 1);
+        assert_eq!(c.operator(a + 1), 2);
+        assert!(c.clear_rule(a + 1));
+        assert_eq!(c.zone_rule(a + 1).mask, 2);
+        assert_eq!(c.operator(a + 1), 2);
+        c.edit(a + 1, a + 1, Erase);
+        assert!(c.world.society.awaiting());
+        c.edit_zone(a + 5, a + 5, Homes, restricted(1));
+        for _ in 0..10 {
+            c.step();
+        }
+        assert!(c.world.society.awaiting());
+        c.edit_zone(a + 6, a + 6, Homes, restricted(6));
+        for _ in 0..10 {
+            c.step();
+        }
+        assert!(!c.world.society.awaiting());
+        assert_eq!(c.operator(a + 6), 2);
+        assert_eq!(c.edit_zone(a + SIDE, a + SIDE, Homes, restricted(4)), 2);
+        assert_eq!(c.zone_rule(a).mask, 4);
+        assert_eq!(c.operator(a), 1);
+        assert!(c.undo(false));
+        assert_eq!(c.zone_rule(a).mask, 2);
+        c.restore(&c.encode().unwrap()).unwrap();
+        assert_eq!(c.group_name(6), Some("Deep and Green"));
+    }
+    #[test]
+    fn projected_districts_and_workplace_pipeline() {
+        for (species, labels) in [
+            (
+                1,
+                [
+                    "Stone hall",
+                    "Ore mine",
+                    "Forge",
+                    "Gem exchange",
+                    "Mushroom farm",
+                ],
+            ),
+            (
+                2,
+                [
+                    "Treehouse",
+                    "Resin grove",
+                    "Woodcraft studio",
+                    "Canopy market",
+                    "Orchard",
+                ],
+            ),
+        ] {
+            let (mut c, p) = town();
+            let rule = ZoneRule {
+                habitat: species + 1,
+                ..restricted(1 << species)
+            };
+            let a = p + SIDE;
+            let floor = a + Id::from(species) * PLANE;
+            for (j, (x, w, d, k)) in [
+                (0, 9, 1, Homes),
+                (10, 1, 1, Industry),
+                (11, 1, 1, Industry),
+                (12, 1, 1, Commerce),
+                (13, 3, 2, Farms),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let r = ZoneRule {
+                    extraction: j == 1,
+                    ..rule
+                };
+                assert_eq!(
+                    c.edit_zone(a + x, a + x + w - 1 + SIDE * (d - 1), k, r),
+                    usize::from(w * d)
+                );
+                assert_eq!(c.site_label(floor + x), labels[j]);
+            }
+            assert!(c.undo(false));
+            assert!(!c.world.lots.contains_key(&(floor + 13)));
+            assert!(c.undo(true));
+            for _ in 0..120 {
+                c.step();
+            }
+            for x in [0, 10, 11, 12, 13] {
+                assert_eq!(c.operator(floor + x), species);
+                assert!(c.world.lots[&(floor + x)].built(), "{x}");
+            }
+            assert!(c.world.zoning.stock.contains_key(&(floor + 12)));
+            assert_eq!(c.world.strata.stairs.len(), 2);
+            assert_eq!(c.world.strata.lifts.len(), 2);
+            assert!(c.clear_rule(floor + 10));
+            assert!(c.extraction(floor + 10));
+            c.restore(&c.encode().unwrap()).unwrap();
+        }
+    }
+}

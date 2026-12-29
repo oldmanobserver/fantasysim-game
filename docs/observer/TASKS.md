@@ -1,6 +1,30 @@
 # Fantasy Observer | Session tracker
 
-## Current handoff | 21 December 2026
+## Civic specialties, surroundings and signature institutions
+
+Civic designs now affect staffing benefits, local service, research, food reserves, emergency response and castle operations. Inspect a site for design, majority, environment, rate and staffing status. Service bonuses need a staffed and connected site. See [Alder Vale](../../Alder-Vale.md) for thresholds and rates and [The Breach](../../The-Breach.md) for castles. The signature catalogue has 15 sites with fixed designs and separate access settings. First Settlement now runs 38 steps with 39 offline clips including the reminder. The clinic inspection precedes the home inspection.
+
+Verified with 310 workspace tests plus the muted audio test, strict Clippy and release captures. All 15 signatures have funded construction, road closure, reconnection and reload tests. See vale_clinic_bonus and vale_signatures under target/reviews/civic-bonuses-final. The new balances await human play acceptance. The sibling fantasysim-items content and requirements were consulted and remain unchanged. No existing player saves were modified.
+
+## Previous exclusive properties and civic architecture
+
+New properties reserve their footprint across the three main levels. Both parcels must opt into vertical sharing. Existing overlaps from earlier saves can remain until cleared. Automatic residential projects use vacant frontage for a furnished dwarven hall or a rooted elven great tree. Larger homes still use one household account. See [Alder Vale](../../Alder-Vale.md) for footprints and exceptions.
+
+Civic placement includes automatic, human, dwarven, elven and multicultural designs. Access defaults to everyone. Castles keep surface placement and use the crew control. Architecture adds no numerical bonuses. First Settlement now has 37 steps and 38 offline clips including the reminder. The lesson shows adjacent homes, the elven public clinic, a market and a forge.
+
+Workspace tests, Clippy with warnings denied and the separate muted device check passed. The save compatibility check uses a synthetic older town. Review vale_civic_style, vale_visit, vale_skyline, vale_mine_lesson and vale_canopy_lesson under target/reviews/plots-r38-final. Human play acceptance remains open.
+
+## Previous First Settlement community lesson
+
+First Settlement now runs 33 steps with the Free Play zoning controls, normal zoning commits and 34 offline voice clips including the paused reminder. The player paints shared dwarf and elf homes, an open farm, an elven market and a dwarven forge. Inspect shows community tags before the visit to the two housing levels. The funded mouse replay checks ownership, home eligibility, access and 30 more days at three window sizes. Review vale_choose_races, vale_lesson, vale_elf_market, vale_dwarf_forge and vale_visit in target/reviews/tutorial-zoning-final.
+
+## Community zoning and specialized sites
+
+Local changes in the game repository implement P05 and the community and habitat controls from the sibling items repository. The requirements remain unchanged. See [Alder Vale](../../Alder-Vale.md) for use and examples. Active peoples are human, dwarf and elf. Group names identify the seven possible nonempty memberships. District defaults follow the connected road network. Changing permission does not evict families or owners. Extraction has independent site demand and shares industrial accounting. Merchandise moves in batches over freight networks. No existing player saves were edited.
+
+Verification covers relocation, repainting, mixed eligibility, district inheritance, construction limits, save replay, active freight chains, UI selection and geometry. Review the community, stoneworks and woodcraft captures in the local zone-review-37-final set. Human play acceptance remains open.
+
+## Previous handoff | 21 December 2026
 
 - **Owner priority** Put simulation ahead of construction detail throughout normal play. Let people and institutions handle routine work. Give the player sites, priorities, observation and meaningful intervention. See AV07 and AV14–16 in the live requirements. This supersedes the earlier modular editor direction.
 - **Playable** Play.cmd opens Home. Choose New Game for First Settlement or Free Play. Both start empty and paused. Follow the gold controls or press Esc to skip into unrestricted play. F1 offers a village start and accessibility settings. J opens [Creator](../../Creator.md), H opens [Generations](../../Generations.md), C defense, L street and F4 levels. Use L > Food for market relief. Press F for Treasury, O for Goals and P for Council. Use Civic > More services for institutions. Start fresh in Meadow-v16 with FO-LANDG. Read Production.md for P6 through P66. Open P > Peoples for culture, magic, festivals, neighbors, seasons, crises and politics. O > Living goals tracks achievements. H defaults to Living for all systems. Ledger keeps the street clock held. P > Diplomacy includes Alliances and Frontier. War starts off. Open P > Households for Population, Families, Housing, Careers, Wealth and Justice. Try P > Journals and Hearings, then F > Economy for Production, Regional trade, Enterprises, Departments, Economic cycles and Competition and O > Civilization. Use F1 for a quick start. See Alder-Vale.md for the funded campaign and how promotions work. P37 supersedes 30-day finance batching. P38 supersedes flat wonder costs.

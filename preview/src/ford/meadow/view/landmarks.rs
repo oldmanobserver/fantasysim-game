@@ -24,7 +24,7 @@ fn beam(m: &mut Mesh, a: V, b: V, r: f32, c: Color) {
     }
 }
 
-fn halo(m: &mut Mesh, p: V, r: f32, axis: V, c: Color) {
+pub(super) fn halo(m: &mut Mesh, p: V, r: f32, axis: V, c: Color) {
     let rim = |i: i32| {
         let (s, t) = (i as f32 * std::f32::consts::TAU / 18.).sin_cos();
         p + (axis * s + V::Y * t) * r
@@ -34,7 +34,7 @@ fn halo(m: &mut Mesh, p: V, r: f32, axis: V, c: Color) {
     }
 }
 
-fn flag(m: &mut Mesh, q: V, c: Color) {
+pub(super) fn flag(m: &mut Mesh, q: V, c: Color) {
     block(m, q, 0.051, 1.05, 0.051, WOOD);
     let tip = q + V::Y;
     let corner = tip + V::new(0.4, -0.075, 0.084);
@@ -48,7 +48,7 @@ fn flag(m: &mut Mesh, q: V, c: Color) {
     m.ring((tip + V::Y * 0.05).to_array(), 0.082, 0., 0.16, 6, GILT);
 }
 
-fn dome(m: &mut Mesh, p: V, r: f32, c: Color) {
+pub(super) fn dome(m: &mut Mesh, p: V, r: f32, c: Color) {
     for i in 0..5 {
         let arc = |j: i32| (std::f32::consts::FRAC_PI_2 * j as f32 / 5.).sin_cos();
         let (y, w) = arc(i);
@@ -67,6 +67,8 @@ fn dome(m: &mut Mesh, p: V, r: f32, c: Color) {
 
 pub(super) fn crown(m: &mut Mesh, k: Kind, p: V) {
     match k {
+        Exchange | Mint | Engineering | Merchants | Cathedral | GreatForge | Runes | Vault
+        | Masons | Ancestors | SacredGrove | Moonwell | Archive | Druids | LifeTree => {}
         TownHall => {
             flag(m, p + V::new(0., 4.67, 0.38), OXIDE);
             for x in [-1.56, 1.56] {

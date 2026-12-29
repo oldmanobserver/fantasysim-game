@@ -35,24 +35,44 @@ impl City {
         for r in self.world.economy.residents.values() {
             *visits.entry(r.home).or_default() += u64::from(r.leisure_visits);
         }
-        let mut beds = BTreeMap::<Id, u32>::new();
-        for site in self
+        let mut beds = BTreeMap::<Id, civic::Allocation>::new();
+        let care = self.school_or_clinic(Clinic);
+        let mut study = self.school_or_clinic(School);
+        for (&id, s) in &self.world.services.sites {
+            if let Some(road) = s.road.filter(|_| s.bonus > 0 && s.served > 0) {
+                study
+                    .entry(self.network[road as usize])
+                    .or_default()
+                    .push((self.world.civics.get(id), s.bonus));
+            }
+        }
+        self.injury_review(day, &care);
+        let clinics = self.public_places(Clinic);
+        let schools = self.public_places(School);
+        let roots = self.roots_by_home();
+        for (&id, site) in self
             .world
             .services
             .sites
-            .values()
-            .filter(|s| s.kind == services::Kind::Shelter && s.served > 0)
+            .iter()
+            .filter(|(_, s)| s.kind == services::Kind::Shelter && s.served > 0)
         {
             if let Some(r) = site.road {
-                *beds.entry(self.network[r as usize]).or_default() += site.served;
+                beds.entry(self.network[r as usize])
+                    .or_default()
+                    .add(self.world.civics.get(id), site.served);
             }
         }
         self.world.services.beds_used = 0;
         for (home, total) in visits {
-            let district = self.district(home).and_then(|i| self.districts.get(&i));
+            let district = self.district(home);
             let linked = district.is_some();
-            let clinic = district.is_some_and(|d| d.staffed[3] > 0);
-            let school = district.is_some_and(|d| d.staffed[4] > 0);
+            let clinic = district
+                .and_then(|d| clinics.get(&d))
+                .is_some_and(|seats| seats.accepts(roots[&home]));
+            let school = district
+                .and_then(|d| schools.get(&d))
+                .is_some_and(|seats| seats.accepts(roots[&home]));
             let secure = self
                 .world
                 .finance
@@ -62,12 +82,34 @@ impl City {
             let mut crowded = self.family(home).0.saturating_sub(self.room(home));
             if crowded > 0 {
                 if let Some(left) = self.district(home).and_then(|net| beds.get_mut(&net)) {
-                    let used = crowded.min(*left);
-                    *left -= used;
+                    let used = left.take(roots[&home], crowded);
                     crowded -= used;
                     self.world.services.beds_used += used;
                 }
             }
+            let mut affinity = 0;
+            let mut nutrition = 0;
+            let mut relief = 0;
+            if let Some(net) = district {
+                let mask = roots[&home];
+                for (p, rate) in care.get(&net).into_iter().chain(study.get(&net)).flatten() {
+                    if p.permits(mask)
+                        && (p.style == 4 || p.style > 0 && mask & (1 << (p.style - 1)) != 0)
+                    {
+                        affinity = 5;
+                        if p.style == 4 {
+                            relief = relief.max(*rate / 10);
+                        }
+                    }
+                }
+                nutrition = self.local_service(net, mask, services::Kind::Kitchen, 3);
+                relief = relief.max(self.local_service(net, mask, services::Kind::Shelter, 3) / 5);
+            }
+            let injury = if self.world.heritage.injuries.contains_key(&home) {
+                8
+            } else {
+                0
+            };
             let n = self.world.society.needs.entry(home).or_default();
             n.leisure = total > n.visits;
             n.visits = total;
@@ -86,7 +128,15 @@ impl City {
                 + 10 * u32::from(clinic)
                 + 10 * u32::from(school)
                 + 10 * u32::from(n.leisure);
-            n.joy = (n.joy.saturating_sub(crowded * 5)
+            n.joy = (n.joy.saturating_sub(crowded * 5 + injury)
+                + affinity
+                + self.world.heritage.morale
+                + food * nutrition / 100
+                + if n.strain > 0 || crowded > 0 {
+                    relief
+                } else {
+                    0
+                }
                 + self.world.cultures.joy(home)
                 + self.world.rites.joy(home)
                 + 5 * u32::from(self.world.textiles.clothed(home, self.world.ticks)))
@@ -177,7 +227,17 @@ impl City {
             format!("Road access   {}", yn(n.linked)),
             format!("Clinic {}    School {}", yn(n.clinic), yn(n.school)),
             format!("Leisure visit   {}", yn(n.leisure)),
-            format!("Days below 45%   {}", n.strain),
+            format!(
+                "Strain {}d   Injury {}d",
+                n.strain,
+                self.world
+                    .heritage
+                    .injuries
+                    .get(id)
+                    .copied()
+                    .unwrap_or(0)
+                    .div_ceil(100)
+            ),
             if s.arrivals.contains_key(id) {
                 if n.strain >= 3 {
                     "Jobless guest may leave"

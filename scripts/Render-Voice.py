@@ -1,10 +1,11 @@
 """Offline authoring only. Run from repo root with kokoro-onnx 0.6.1 and ffmpeg.
 Place kokoro-v1.0.onnx and voices-v1.0.bin in target/ from
 https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0
-Only the rendered MP3s ship. Order follows tutorial.rs, then the paused wait.
+Only the rendered MP3s ship. IDs 00-25 are the original lesson, 26 is resume, 27 onward cover zoning and civic architecture.
 """
 from pathlib import Path
 import subprocess
+import sys
 
 import numpy as np
 from kokoro_onnx import Kokoro
@@ -24,25 +25,41 @@ lines = [
     "Drag from corner to corner to mark out the workshop.",
     "Open Civic on the bottom bar.",
     "Choose Clinic. This one's three hundred crowns.",
-    "Click the gold square to build your clinic.",
-    "Press Resume, and let's see who moves in.",
+    "Build on the gold square. Nearby trees can add ten percent to healing.",
+    "Press Resume. A majority of elven staff can add another five percent.",
     "Watch the village take shape. I'll pause the clock for you when we're ready.",
-    "Choose Inspect. Let's meet one of your new families.",
-    "Click the highlighted home to see who lives there.",
-    "Select Mine to head underground. Look for the copper wheel at the entrance.",
-    "Now choose Canopy. Let's take a look at the homes up in the trees.",
+    "Choose Inspect. We can check the clinic bonuses now.",
+    "Check the healing bonus. It tops out at thirty five percent. Now click the human cottage.",
+    "Choose Mine to visit a dwarven hall. Its stone entrance and rooms share one property.",
+    "Now choose Canopy. The great tree grows on its own plot, beside the other homes.",
     "Select Surface to head back down.",
     "Open Treasury. How does your income compare with upkeep?",
-    "Next, open Goals.",
+    "Open Goals. Population, research and culture unlock signature buildings.",
     "Choose Living Goals to see how your town's doing.",
     "The town's yours! Select Keep Playing, then press Resume when you're ready.",
     "Press Resume to let the families finish building.",
+    "Turn off Human for the next block. Dwarves and elves can settle side by side, each on their own plot.",
+    "Choose Open. Anyone can run the farm, even though the housing is restricted.",
+    "Turn off Human for the market. This rule applies to the owner. Everyone can still shop here.",
+    "Turn off Dwarf as well. Only Elf should be gold. An elf will open a canopy market.",
+    "Select Dwarf to add dwarven owners. Both dwarves and elves are allowed now.",
+    "Turn off Elf to plan a dwarven forge. Workers of any race can still take jobs there.",
+    "Select Community overlay. H, D and E stand for human, dwarf and elf. An exclamation mark means restricted.",
+    "Click Everyone to cycle to the human group. Gold shows which communities can move in.",
+    "Drag across the first plots to reserve land for human cottages.",
+    "Choose Open to reset the brush. Your human cottages will keep their own rules.",
+    "Choose the elven clinic. Its healers get a twenty percent bonus, and everyone can visit.",
+    "Click the clinic. Cultural affinity gives elven residents five extra satisfaction points.",
 ]
 
 out = Path("preview/src/ford/meadow/voice")
 out.mkdir(exist_ok=True)
 model = Kokoro("target/kokoro-v1.0.onnx", "target/voices-v1.0.bin")
+# Keep original clip IDs stable when inserting steps in tutorial.rs.
+selected = set(map(int, sys.argv[1:]))
 for i, line in enumerate(lines):
+    if selected and i not in selected:
+        continue
     audio, rate = model.create(line, voice="af_heart", speed=1.0, lang="en-us")
     active = np.flatnonzero(np.abs(audio) > 0.001)
     audio = np.pad(audio[active[0]:active[-1]+1], rate // 12)

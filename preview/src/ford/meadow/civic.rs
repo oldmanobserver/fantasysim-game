@@ -1,0 +1,197 @@
+//! Choose a design separately from the residents a service can reach.
+use super::super::ui::{Canvas, GOLD, SOFT};
+use super::*;
+use Button::Civic;
+
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Action {
+    Style(u8),
+    Access,
+    Site,
+    Catalogue(bool),
+}
+
+impl Meadow {
+    pub(super) fn civic_action(&mut self, a: Action) {
+        self.message.clear();
+        self.mark = true;
+        self.hud = true;
+        match a {
+            Action::Catalogue(signatures) => {
+                if self.signatures != signatures {
+                    self.facility = None;
+                    self.signatures = signatures;
+                }
+            }
+            Action::Style(n) => self.civic.style = n,
+            Action::Access => self.civic.access = (self.civic.access + 1) % 4,
+            Action::Site => {
+                if self.estate.is_some() {
+                    self.message = "Castles need a surface site and an upper floor.".into();
+                    return;
+                }
+                let layer = if self.layer >= 2 { 0 } else { self.layer + 1 };
+                let tool = self.tool;
+                let facility = self.facility;
+                let tray = self.tray;
+                self.act(Button::Level(layer));
+                self.tool = tool;
+                self.facility = facility;
+                self.tray = tray;
+                self.selected = None;
+                self.message = match layer {
+                    1 => "Place on excavated ground near a tunnel road.",
+                    2 => "Place on a prepared deck beside a canopy road.",
+                    _ => "Choose a surface site beside a street.",
+                }
+                .into();
+            }
+        }
+    }
+}
+
+pub(super) fn options(c: &mut Canvas<Button>, g: &Meadow) {
+    let (x, y) = if g.tray == 3 {
+        (15., 357.)
+    } else {
+        (916., 282.)
+    };
+    let signature = g.facility.and_then(|k| k.signature());
+    let style = signature.unwrap_or(g.civic.style);
+    ribbon::frame(c, [x, y, 267., 262.]);
+    c.text(x + 10., y + 11., 1, "Architecture", GOLD);
+    if let Some(s) = signature {
+        c.text(
+            x + 10.,
+            y + 43.,
+            2,
+            ["Human", "Dwarven", "Elven"][usize::from(s - 1)],
+            GOLD,
+        );
+        c.text(x + 10., y + 77., 0, "Signature building", SOFT);
+        c.text(x + 10., y + 101., 0, "Design is fixed for this site.", SOFT);
+    } else {
+        for (i, label) in ["Auto", "Human", "Dwarven", "Elven", "Multicultural"]
+            .iter()
+            .enumerate()
+        {
+            let w = if i == 4 { 247. } else { 121. };
+            c.button(
+                [
+                    x + 10. + (i % 2) as f32 * 126.,
+                    y + 39. + (i / 2) as f32 * 32.,
+                    w,
+                    29.,
+                ],
+                label,
+                Civic(Action::Style(i as u8)),
+                g.civic.style == i as u8,
+            );
+        }
+    }
+    c.button(
+        [x + 10., y + 139., 247., 29.],
+        &format!(
+            "Site   {}",
+            ["Surface", "Mine", "Canopy", "Loft"][g.layer as usize]
+        ),
+        Civic(Action::Site),
+        false,
+    );
+    let (topic, who) = if g.estate.is_some() {
+        ("Crew", g.civic.public())
+    } else {
+        ("Serves", g.civic.public())
+    };
+    c.button(
+        [x + 10., y + 171., 247., 29.],
+        &format!("{topic}   {who}"),
+        Civic(Action::Access),
+        g.civic.access > 0,
+    );
+    let hint = if g.estate.is_some() {
+        "Castles use the surface."
+    } else if style == 0 {
+        "Auto follows neighbors."
+    } else {
+        "Style and access differ."
+    };
+    c.text(x + 10., y + 208., 0, hint, SOFT);
+    let preview = if g.facility.is_none() && g.estate.is_none() && !g.tool.special() {
+        "Select a civic site.".into()
+    } else if style == 0 {
+        "Choose a design for details.".into()
+    } else {
+        g.city.bonus_preview(style, g.tool, g.facility, g.estate)
+    };
+    c.text(x + 10., y + 232., 0, &preview, GOLD);
+}
+
+#[test]
+fn civic_options_preserve_active_placement() {
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    g.act(Button::Tool(Clinic));
+    for a in [Action::Style(3), Action::Access, Action::Site] {
+        panel::draw(&mut g);
+        let ([x, y, w, h], _) = g.buttons.iter().find(|(_, v)| *v == Civic(a)).unwrap();
+        g.cursor = (*x + *w / 2., *y + *h / 2.);
+        assert!(g.button() == Some(Civic(a)));
+        g.act(Civic(a));
+    }
+    assert_eq!(
+        g.civic,
+        CivicPlan {
+            style: 3,
+            access: 1
+        }
+    );
+    assert_eq!(g.layer, 1);
+    assert_eq!(g.tool, Clinic);
+    g.act(Button::Tray(7));
+    g.act(Button::Facility(services::Kind::Library));
+    g.act(Civic(Action::Style(2)));
+    assert_eq!(g.facility, Some(services::Kind::Library));
+    assert_eq!(g.civic.style, 2);
+    g.act(Civic(Action::Site));
+    assert_eq!(g.layer, 2);
+    assert_eq!(g.facility, Some(services::Kind::Library));
+}
+
+#[test]
+fn signature_catalogue_exposes_every_design_and_preserves_access() {
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    g.act(Button::Tray(7));
+    g.act(Civic(Action::Catalogue(true)));
+    g.act(Civic(Action::Access));
+    panel::draw(&mut g);
+    for k in services::SIGNATURES {
+        let ([x, y, w, h], _) = g
+            .buttons
+            .iter()
+            .find(|(_, action)| *action == Button::Facility(k))
+            .unwrap();
+        assert!(*y + *h <= 620.);
+        assert!(super::super::ui::width(0, &format!("{}   Locked", k.label())) <= *w - 6.);
+        g.cursor = (*x + *w / 2., *y + *h / 2.);
+        assert!(g.button() == Some(Button::Facility(k)));
+        g.act(Button::Facility(k));
+        panel::draw(&mut g);
+        assert!(!g
+            .buttons
+            .iter()
+            .any(|(_, b)| matches!(b, Civic(Action::Style(_)))));
+        assert_eq!(g.civic.access, 1);
+        let lock = g.city.signature_lock(k).unwrap();
+        assert!(super::super::ui::width(0, &lock) <= 328.);
+        assert!(
+            super::super::ui::width(0, &g.city.bonus_preview(0, Inspect, Some(k), None)) <= 247.
+        );
+    }
+    g.act(Civic(Action::Catalogue(false)));
+    assert!(g.facility.is_none());
+    panel::draw(&mut g);
+    assert!(g
+        .buttons
+        .iter()
+        .any(|(_, b)| *b == Button::Facility(services::Kind::Library)));
+}

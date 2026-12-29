@@ -324,6 +324,17 @@ impl City {
         }
         let days = (day - f.through) as i64;
         let (institutions, bank) = self.institution_costs();
+        use services::Kind::{Bank, Guild, TownHall};
+        let effect = |kind, style| u64::from(self.service_effect(kind, style));
+        let [admin, maintenance, credit, investment, business, artisan] = [
+            effect(TownHall, 1),
+            effect(TownHall, 2),
+            effect(Bank, 1),
+            effect(Bank, 3),
+            effect(Guild, 1),
+            effect(Guild, 3),
+        ];
+        let extra = |base: i64, pct| specialties::distributed(base.max(0) as u64, pct, day) as i64;
         let budget = i64::from(self.finance_budget());
         let guards = plan.budget.is_none().then(|| {
             let mut guards = self.estate_workers();
@@ -483,10 +494,16 @@ impl City {
             };
             let paid = if let Some(firm) = f.firms.get_mut(&j) {
                 let sale = if f.exports && !w.society.embargo() {
-                    (13 + 2 * skill
+                    let base = 13
+                        + 2 * skill
                         + w.enterprises.industry_bonus(j)
-                        + i64::from(w.cultures.benefit(0)))
-                        * days
+                        + i64::from(w.cultures.benefit(0));
+                    let rate = if w.lots[&j].kind == Industry {
+                        artisan
+                    } else {
+                        business
+                    };
+                    (base + extra(base, rate) + extra((base - 11).max(0), investment)) * days
                 } else {
                     0
                 };
@@ -572,12 +589,16 @@ impl City {
         let duty = customs - f.customs;
         f.customs = customs;
         f.interest = (f.debt - f.bonds) / 500 * if bank { 1 } else { 2 } + f.bonds / 500;
+        f.interest -= extra(f.interest, credit);
+        let administration = w.budgets.administration(f.households.len());
+        let upkeep = plan.upkeep * budget / 10000;
         let adjustment = w.budgets.roads(plan.roads, budget);
-        let bills = (plan.upkeep * budget / 10000
+        let bills = (upkeep - extra(upkeep, maintenance)
             + adjustment
             + institutions
             + f.interest
-            + w.budgets.administration(f.households.len()))
+            + administration
+            - extra(administration, admin))
             * days;
         f.wages = wages / days;
         // Market imports were paid at dispatch. Include them once in the daily statement.

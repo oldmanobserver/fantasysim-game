@@ -29,7 +29,7 @@ impl CastleKind {
             Citadel => 7,
         }
     }
-    fn required(self) -> u8 {
+    pub(super) fn required(self) -> u8 {
         (self.size() / 2) as u8
     }
 }
@@ -39,11 +39,14 @@ pub struct Estate {
     pub kind: CastleKind,
     pub gate: Id,
     pub staff: u8,
-    workers: Vec<u64>,
+    pub(super) workers: Vec<u64>,
     pub visits: u32,
     pub patrol: Option<Id>,
     pub next: Option<Id>,
     pub stock: u8,
+    // Carry partial patrol steps and crate progress through staffing changes and saves.
+    #[serde(default)]
+    progress: u16,
 }
 fn footprint(id: Id, k: CastleKind) -> Option<Vec<Id>> {
     let r = k.size() / 2;
@@ -189,7 +192,8 @@ impl City {
         }
         let cells = footprint(id, k).ok_or("Center the castle on the surface within the map")?;
         if cells.iter().any(|&i| {
-            !self.can_zone(i, Homes)
+            !self.vertical_clear(i)
+                || !self.can_zone(i, Homes)
                 || self.castle_reserved(i)
                 || self.world.lots.get(&i).is_some_and(|p| {
                     p.kind.road()
@@ -205,12 +209,26 @@ impl City {
         Ok(cells)
     }
     pub fn place_estate(&mut self, id: Id, k: CastleKind) -> Result<(), String> {
+        self.place_estate_with(id, k, CivicPlan::default())
+    }
+    pub fn place_estate_with(
+        &mut self,
+        id: Id,
+        k: CastleKind,
+        plan: CivicPlan,
+    ) -> Result<(), String> {
+        if !plan.valid() {
+            return Err("Invalid civic plan".into());
+        }
         let cells = self.estate_preview(id, k)?;
+        let plan = self.civic_design(id, plan);
         let gate = self.estate_entrance(id, k);
         self.checkpoint();
         self.finance_charge(k.price());
+        self.world.civics.insert(id, plan);
         for i in cells {
             self.world.lots.remove(&i);
+            self.world.zoning.remove(i);
         }
         for (i, kind, vertical) in layout(id, k, gate) {
             let recovered = self.world.strata.stone.min(kind.cost());
@@ -231,6 +249,7 @@ impl City {
                 patrol: None,
                 next: None,
                 stock: 0,
+                progress: 0,
             },
         );
         self.rebuild();
@@ -238,6 +257,7 @@ impl City {
     }
     pub(super) fn remove_estate(&mut self, root: Id) {
         if let Some(e) = self.world.castle.estates.remove(&root) {
+            self.world.civics.remove(root);
             for (i, _, _) in layout(root, e.kind, e.gate) {
                 if let Some(p) = self.world.castle.parts.remove(&i) {
                     self.world.strata.stone += p.recovered;
@@ -298,14 +318,22 @@ impl City {
             let road = self.frontage(id, e);
             let key = road.map_or(SIZE, |n| self.network[n as usize]);
             let pool = pool.entry(key).or_default();
-            e.staff = if self.world.castle.parts[&id].built {
-                pool.len().min(usize::from(e.kind.required())) as u8
-            } else {
-                0
-            };
+            let plan = self.world.civics.get(id);
+            let required = usize::from(e.kind.required());
             e.workers.clear();
-            e.workers
-                .extend(pool.drain(pool.len() - usize::from(e.staff)..));
+            if self.world.castle.parts[&id].built {
+                while e.workers.len() < required {
+                    let Some(i) = pool
+                        .iter()
+                        .rposition(|r| plan.permits(self.world.economy.residents[r].ancestry))
+                    else {
+                        break;
+                    };
+                    e.workers.push(pool.remove(i));
+                }
+                e.workers.reverse();
+            }
+            e.staff = e.workers.len() as u8;
             if e.staff == 0 || e.kind != Keep {
                 e.patrol = None;
                 e.next = None;
@@ -318,31 +346,81 @@ impl City {
         }
         self.world.castle.estates = estates;
     }
+    fn store_limit(&self, id: Id) -> u8 {
+        if self.world.civics.get(id).style == 2 {
+            (6 + 6 * self.castle_bonus(id) / 100) as u8
+        } else {
+            6
+        }
+    }
+    fn refuge_places(&self, id: Id) -> u32 {
+        if matches!(self.world.civics.get(id).style, 1 | 4) {
+            24 + 24 * self.castle_bonus(id) / 100
+        } else {
+            24
+        }
+    }
     pub fn estate_step(&mut self) {
         self.estate_staff();
-        for e in self
+        if self.world.castle.estates.is_empty() {
+            return;
+        }
+        let active: Vec<_> = self
             .world
             .castle
             .estates
-            .values_mut()
-            .filter(|e| e.staff > 0)
-        {
-            if let (Some(old), Some(at)) = (e.patrol, e.next) {
-                e.patrol = Some(at);
-                let mut roads =
-                    adjacent(at).filter(|&n| self.network[n as usize] != SIZE && n != old);
-                e.next = Some(roads.next().unwrap_or(old));
-            }
-            if self.world.ticks.is_multiple_of(8) && e.staff == e.kind.required() {
-                if e.kind == Citadel {
-                    if e.stock == 6 {
-                        continue;
-                    }
-                    e.stock += 1;
+            .iter()
+            .filter_map(|(&id, e)| (e.staff > 0).then_some(id))
+            .collect();
+        for id in active {
+            let style = self.world.civics.get(id).style;
+            let bonus = self.castle_bonus(id) as u16;
+            let cap = self.store_limit(id);
+            let e = self.world.castle.estates.get_mut(&id).unwrap();
+            if e.kind == Keep {
+                if style == 1 {
+                    e.progress += bonus;
                 }
+                let steps = 1 + e.progress / 100;
+                e.progress %= 100;
+                for _ in 0..steps {
+                    if let (Some(old), Some(at)) = (e.patrol, e.next) {
+                        e.patrol = Some(at);
+                        let mut roads =
+                            adjacent(at).filter(|&n| self.network[n as usize] != SIZE && n != old);
+                        e.next = Some(roads.next().unwrap_or(old));
+                    }
+                }
+            }
+            if e.staff != e.kind.required() {
+                continue;
+            }
+            if e.kind == Citadel {
+                if e.stock >= cap {
+                    continue;
+                }
+                e.progress += 100 + if matches!(style, 1 | 4) { bonus } else { 0 };
+                if e.progress < 800 {
+                    continue;
+                }
+                e.progress -= 800;
+                e.stock += 1;
+                e.visits = e.visits.saturating_add(1);
+            } else if self.world.ticks.is_multiple_of(8) {
                 e.visits = e.visits.saturating_add(1);
             }
         }
+    }
+    // Only the strongest connected castle of a given specialty contributes.
+    pub(super) fn estate_bonus_for(&self, district: Id, k: CastleKind, style: u8) -> u32 {
+        if district == SIZE {
+            return 0;
+        }
+        self.connected_estates(district, k)
+            .filter(|&id| self.world.civics.get(id).style == style)
+            .map(|id| self.castle_bonus(id))
+            .max()
+            .unwrap_or_default()
     }
     fn connected_estates(&self, d: Id, k: CastleKind) -> impl Iterator<Item = Id> + '_ {
         self.world
@@ -386,8 +464,8 @@ impl City {
                         .frontage(id, e)
                         .is_some_and(|n| d.is_none_or(|d| self.network[n as usize] == d))
             })
-            .count() as u32
-            * 24
+            .map(|(&id, _)| self.refuge_places(id))
+            .sum()
     }
     pub fn estate_info(&self, id: Id) -> Vec<String> {
         let Some(root) = self.estate_at(id) else {
@@ -421,15 +499,18 @@ impl City {
             ],
             Refuge => [
                 if e.staff == goal {
-                    "Relief   +24 shelter places"
+                    format!("Relief   +{} shelter places", self.refuge_places(root))
                 } else {
-                    "Relief   waiting for staff"
-                }
-                .into(),
+                    "Relief   waiting for staff".into()
+                },
                 format!("Relief shifts   {}", e.visits),
             ],
             Citadel => [
-                format!("Guard supplies   {} / 6", e.stock),
+                format!(
+                    "Guard supplies   {} / {}",
+                    e.stock,
+                    self.store_limit(root).max(e.stock)
+                ),
                 format!(
                     "Packed {}   /   Used {}",
                     e.visits,
@@ -479,7 +560,18 @@ impl City {
                             .get(i)
                             .is_some_and(|r| r.job.is_none())
                 })
-                && e.stock <= 6
+                && e.stock
+                    <= if self.world.civics.get(id).style == 2 {
+                        8
+                    } else {
+                        6
+                    }
+                && e.progress
+                    < match e.kind {
+                        Keep => 100,
+                        Refuge => 1,
+                        Citadel => 800,
+                    }
                 && (e.kind == Citadel || e.stock == 0)
                 && [e.patrol, e.next].into_iter().flatten().all(|i| i < PLANE)
                 && layout(id, e.kind, e.gate)
@@ -526,7 +618,7 @@ pub fn estate_check() -> Result<serde_json::Value, String> {
     if c.estate_workers().len() != 6
         || !c.valid_estates()
         || c.estate_watch(road) != 2
-        || c.estate_beds(None) != 24
+        || c.estate_beds(None) < 30
         || !c.estate_supply(road)
     {
         return Err(format!(
@@ -543,6 +635,7 @@ pub fn estate_check() -> Result<serde_json::Value, String> {
     if c.world != other.world {
         return Err("Castle replay diverged".into());
     }
+    let beds = c.estate_beds(None);
     let visits: Vec<_> = roots
         .iter()
         .map(|id| c.world.castle.estates[id].visits)
@@ -554,7 +647,7 @@ pub fn estate_check() -> Result<serde_json::Value, String> {
         return Err("Castle drag erase failed".into());
     }
     Ok(
-        serde_json::json!({"types":3,"shifts":visits,"replay":true,"staff":6,"shelter":24,"defense":2}),
+        serde_json::json!({"types":3,"shifts":visits,"replay":true,"staff":6,"shelter":beds,"defense":2}),
     )
 }
 #[test]
@@ -641,4 +734,61 @@ fn castle_service_returns_without_rebuilding() {
     }
     assert_eq!(c.estate_watch(road), 2);
     assert_eq!(c.world.castle.estates[&keep].visits, shifts + 1);
+}
+
+#[test]
+fn staffed_castle_variants_keep_local_capacity_and_replay() {
+    for style in 1..=4 {
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        let road = tile(40, 45).unwrap();
+        c.edit(road, road + 20, Road);
+        c.edit(road + SIDE, road + SIDE + 12, Homes);
+        let roots = [
+            road + 2 - 2 * SIDE,
+            road + 8 - 3 * SIDE,
+            road + 16 - 4 * SIDE,
+        ];
+        for (&i, &(kind, _)) in roots.iter().zip(CASTLES) {
+            c.place_estate_with(
+                i,
+                kind,
+                CivicPlan {
+                    style,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            assert_eq!(c.castle_bonus(i), 0);
+        }
+        for _ in 0..96 {
+            c.step();
+        }
+        let net = c.network[road as usize];
+        for (&i, &(kind, _)) in roots.iter().zip(CASTLES) {
+            assert!(c.castle_bonus(i) > 0);
+            assert_eq!(c.estate_bonus_for(net, kind, style), c.castle_bonus(i));
+            assert_eq!(c.estate_bonus_for(SIZE, kind, style), 0);
+        }
+        let beds = c.estate_beds(Some(net));
+        match style {
+            1 => assert!(beds >= 30),
+            4 => assert!(beds > 24),
+            _ => assert_eq!(beds, 24),
+        }
+        let stock = c.world.castle.estates[&roots[2]].stock;
+        if style == 2 {
+            assert!(stock > 6)
+        } else {
+            assert_eq!(stock, 6)
+        }
+        c.restore(&c.encode().unwrap()).unwrap();
+        let mut other = c.clone();
+        for _ in 0..8 {
+            c.estate_supply(road);
+            other.estate_supply(road);
+            c.step();
+            other.step();
+        }
+        assert_eq!(c.world, other.world);
+    }
 }

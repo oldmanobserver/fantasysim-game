@@ -122,10 +122,25 @@ fn undercroft(g: &Meadow, m: &mut Mesh) {
 }
 
 mod bough;
+mod homestead;
+fn dedicated(g: &Meadow, id: Id) -> bool {
+    let root = g.city.root(id);
+    g.city
+        .world
+        .lots
+        .get(&root)
+        .is_some_and(|l| l.kind == Homes)
+        && g.city.world.plots.get(&root).is_some_and(|plot| {
+            plot.cells(root)
+                .into_iter()
+                .all(|cell| g.city.surface_owner(cell % PLANE) == Some(root))
+        })
+}
 mod canopy;
 mod copperdeep;
 mod delve;
 mod realms;
+mod trades;
 fn infrastructure(g: &Meadow, m: &mut Mesh) {
     let st = &g.city.world.strata;
     if g.layer >= 2 {
@@ -136,7 +151,10 @@ fn infrastructure(g: &Meadow, m: &mut Mesh) {
     }
     if g.layer == 0 {
         for &i in &st.trees {
-            if g.city.root(i) == i && !st.supports.contains(&(i + 2 * PLANE)) {
+            if g.city.root(i) == i
+                && !st.supports.contains(&(i + 2 * PLANE))
+                && g.city.surface_owner(i).is_none()
+            {
                 let p = point(i);
                 foliage::planted(
                     m,
@@ -167,7 +185,7 @@ fn infrastructure(g: &Meadow, m: &mut Mesh) {
                     [0.19, 0.15, 0.205],
                 );
             }
-            if st.supports.contains(&i) {
+            if st.supports.contains(&i) && !dedicated(g, i) {
                 for x in [-0.85, 0.85] {
                     let post = p + V::new(x, 0., -0.85);
                     block(m, post, 0.13, 0.76, 0.13, WOOD);
@@ -176,6 +194,9 @@ fn infrastructure(g: &Meadow, m: &mut Mesh) {
                 }
             }
         } else {
+            if g.layer == 2 && dedicated(g, i) {
+                continue;
+            }
             if g.layer == 2
                 && g.city
                     .world
@@ -259,7 +280,13 @@ fn infrastructure(g: &Meadow, m: &mut Mesh) {
             let start = m.0.len();
             match g.layer {
                 2 => realms::gate(m, p, lift, open),
-                1 if lift => continue, // Copperdeep already renders a working lift.
+                1 if lift
+                    && !adjacent(id)
+                        .any(|i| g.city.world.lots.get(&i).is_some_and(|l| l.kind == Homes)) =>
+                {
+                    continue
+                } // Industrial hoist drawn in Copperdeep.
+                1 if lift => realms::gate(m, p, true, open),
                 1 => realms::gate(m, p, lift, open),
                 _ => heights_view::portal(m, p, lift, open),
             }
@@ -281,6 +308,7 @@ mod garlands;
 #[path = "grounds.rs"]
 mod grounds;
 mod institutions;
+pub(super) mod public_sites;
 use architecture::build;
 pub fn occluders(g: &Meadow) -> Vec<Id> {
     let cam = g.camera;
@@ -303,10 +331,25 @@ pub fn occluders(g: &Meadow) -> Vec<Id> {
             {
                 return None;
             }
-            // A camera aimed inside a field must keep that property visible.
-            // Only a different property between the eye and focus can occlude it.
+            // A deep home can cross the cutaway ray behind its own door.
+            // Keep it visible while the camera is focused on its landing.
+            if matches!(g.layer, 1 | 2)
+                && l.kind == Homes
+                && g.city
+                    .world
+                    .plots
+                    .get(&g.city.root(id))
+                    .is_some_and(|plot| {
+                        let off = point(plot.front) - cam.target;
+                        off.x.abs() <= 1. && off.z.abs() <= 1.
+                    })
+            {
+                return None;
+            }
+            // A click inside a field or a multi-level home must leave
+            // the focused property visible, including its rear cells.
             let cells = g.city.property(id);
-            if l.kind == Farms
+            if (l.kind == Farms || matches!(g.layer, 1 | 2) && l.kind == Homes)
                 && cells.iter().any(|&cell| {
                     let offset = point(cell) - cam.target;
                     offset.x.abs() <= 1. && offset.z.abs() <= 1.
@@ -533,9 +576,18 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
             realms::lane(&mut m, g, id);
             continue;
         }
+        let private = matches!(l.kind, Homes | Commerce | Industry | Farms) && l.built();
+        let operator = if private { g.city.operator(id) } else { 0 };
+        let style = match operator {
+            1 | 2 => operator,
+            _ if matches!(layer, 1 | 2) => layer as u8,
+            _ => 0,
+        };
+        let extract = l.kind == Industry && l.built() && g.city.extraction(id);
         if l.built()
             && !l.kind.road()
             && !l.kind.special()
+            && !(layer == 2 && dedicated(g, id))
             && g.detail_center
                 .is_some_and(|center| p.distance_squared(center) > 32. * 32.)
         {
@@ -546,6 +598,14 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
             // Preserve parcel scale, access direction and distinct roof palettes
             // while omitting individual fixtures beyond the detailed streets.
             let (walls, tiles, height) = match l.kind {
+                Industry if extract => (WOOD, ROCK, 1.52),
+                Farms if style == 1 => (ROCK, [0.59, 0.25, 0.2], 0.31),
+                Farms if style == 2 => (WOOD, [0.18, 0.43, 0.08], 0.61),
+                Commerce if style == 1 => (ROCK, [0.49, 0.04, 0.14], 0.92),
+                Commerce if style == 2 => (WOOD, [0.02, 0.39, 0.34], 0.92),
+                Industry if style == 2 => (WOOD, [0.12, 0.3, 0.15], 1.18),
+                Homes if style == 1 => (ROCK, SLATE, 0.81),
+                Homes if style == 2 => (PLASTER, [0.03, 0.31, 0.24], 1.19),
                 Farms => (WOOD, BRICK, 0.64),
                 Industry => (ROCK, SLATE, 1.18),
                 Commerce => (PLASTER, BRICK, 0.92),
@@ -570,7 +630,9 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
             block(&mut m, p, width, height, 1.48, walls);
             roof(&mut m, p + V::Y * height, width + 0.12, 1.62, 0.52, tiles);
         } else if matches!(layer, 1 | 2) && l.kind == Homes && l.built() {
-            if layer == 2 {
+            if layer == 2 && dedicated(g, id) {
+                bough::complex(&mut m, p, id, w, d);
+            } else if layer == 2 {
                 bough::home(&mut m, p, id, w, d);
                 if d >= 2. {
                     canopy::garden_tree(&mut m, p - V::Z * 1.85, id.into());
@@ -578,7 +640,7 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
             } else {
                 delve::home(&mut m, p, id, w, d);
             }
-            if layer == 2 && d >= 3. {
+            if layer == 2 && d >= 3. && !dedicated(g, id) {
                 for side in [-1., 1.] {
                     canopy::flowers(
                         &mut m,
@@ -587,10 +649,27 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
                     );
                 }
             }
+        } else if l.built() && l.kind.special() && g.city.civic_style(id) != 0 {
+            public_sites::local(&mut m, p, l.kind, id, (w, d), g.city.civic_style(id));
+        } else if private && l.kind != Homes && (extract || style != 0) {
+            trades::workplace(&mut m, p, (w, d), id, l.kind, style, extract);
         } else if squares.contains(&id) {
             grounds::square(&mut m, p, id, w, d);
         } else {
             build(&mut m, p, l, id, (w, d), &g.city);
+            if private && l.kind == Homes && style != 0 {
+                // Keep surface gardens and raised foundations. Only change
+                // the cottage's roof material and upper-storey proportions.
+                let sill = p.y + 0.4;
+                for v in &mut m.0[start..] {
+                    if v[3] == 18. {
+                        v[5] = style as f32;
+                    }
+                    if v[1] > sill {
+                        v[1] = sill + (v[1] - sill) * if style == 1 { 0.76 } else { 1.12 };
+                    }
+                }
+            }
         }
         if let Some(front) = front.filter(|_| !l.kind.road()) {
             let side = V::new(front.z, 0., -front.x);
@@ -675,7 +754,10 @@ fn flat_brush(g: &Meadow) -> Mesh {
     }
     if let Some(k) = g.facility {
         if let Some(id) = g.hover {
-            let ok = g.city.service_preview(id, k).is_ok();
+            let ok = g.city.signature_lock(k).is_none()
+                && g.city.service_preview(id, k).is_ok()
+                && k.cells(id)
+                    .is_some_and(|cells| cells.into_iter().all(|i| g.city.vertical_clear(i)));
             for cell in k.cells(id).unwrap_or_else(|| vec![id]) {
                 outline(&mut m, cell, if ok { [0.25, 0.95, 0.55] } else { BRICK });
             }
@@ -864,15 +946,59 @@ fn flat_brush(g: &Meadow) -> Mesh {
             }
             return m;
         }
+        if g.layer == 0
+            && g.zone.brush.habitat >= 2
+            && matches!(g.tool, Homes | Industry | Commerce | Farms)
+            && !g.guided()
+        {
+            let plan = g.city.zone_plan(a, b, g.tool, g.zone.brush);
+            let affordable = g.city.world.finance.available() >= plan.bill;
+            for i in area(a, b, g.tool) {
+                if affordable
+                    && plan
+                        .cells
+                        .contains(&(i + Id::from(g.zone.brush.habitat - 1) * PLANE))
+                {
+                    rect(&mut m, point(i) + V::Y * 0.046, 1.94, 1.94, color(g.tool));
+                    outline(&mut m, i, PLASTER);
+                } else {
+                    outline(&mut m, i, BRICK)
+                }
+            }
+            for i in plan.roads {
+                outline(&mut m, i % PLANE, [1., 0.67, 0.09])
+            }
+            return m;
+        }
         for id in area(a, b, g.tool) {
             if matches!(g.tool, Inspect | Erase) {
-                for i in g.city.property(id) {
+                let parcel = if g.layer == 0 {
+                    g.city.surface_owner(id).unwrap_or(id)
+                } else {
+                    id
+                };
+                for i in g.city.property(parcel) {
                     outline(&mut m, i, color(g.tool))
                 }
                 continue;
             }
             let c = color(g.tool);
+            let root = g.city.root(id);
+            if !g.guided()
+                && g.city
+                    .world
+                    .lots
+                    .get(&root)
+                    .is_some_and(|l| l.kind == g.tool && l.progress > 0)
+                && g.city.extraction(root) == g.zone.brush.extraction
+                && g.city.zone_rule(root) != g.zone.brush
+                && g.city.permits_vertical(id, g.zone.brush)
+            {
+                outline(&mut m, id, c);
+                continue;
+            }
             let occupied = !g.city.can_zone(id, g.tool)
+                || !g.city.permits_vertical(id, g.zone.brush)
                 || g.city.root(id) != id
                 || g.city.world.lots.get(&id).is_some_and(|l| {
                     if l.kind.road() {
@@ -1404,6 +1530,11 @@ mod tests {
             let landing = g.city.organic_focus(g.layer).unwrap();
             let hidden = occluders(&g);
             assert!(adjacent(landing).all(|id| !hidden.contains(&id)));
+            let home = adjacent(landing).find(|&i| dedicated(&g, i)).unwrap();
+            for cell in g.city.property(home) {
+                g.camera.target = point(cell);
+                assert!(!occluders(&g).contains(&g.city.root(home)));
+            }
         }
     }
     #[test]

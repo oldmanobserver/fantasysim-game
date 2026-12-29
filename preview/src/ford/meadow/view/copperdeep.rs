@@ -312,6 +312,9 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
     let st = &g.city.world.strata;
     let undug = |i: Id| !st.terrain.contains(&i);
     for &id in st.lifts.range(PLANE..2 * PLANE) {
+        if adjacent(id).any(|i| g.city.world.lots.get(&i).is_some_and(|l| l.kind == Homes)) {
+            continue;
+        }
         let start = m.0.len();
         lift(m, point(id), !st.closed_lifts.contains(&id));
         let p = point(id);

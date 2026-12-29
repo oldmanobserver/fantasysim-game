@@ -155,7 +155,18 @@ fn paid_leases_isolate_cut_canopy() -> Result<(), String> {
         } else {
             c.edit(stair, stair, Road);
         }
-        assert_eq!(c.edit(stair + SIDE, stair + SIDE, Homes), 1);
+        assert_eq!(
+            c.edit_zone(
+                stair + SIDE,
+                stair + SIDE,
+                Homes,
+                ZoneRule {
+                    vertical: 2,
+                    ..Default::default()
+                }
+            ),
+            1
+        );
     }
     let advance = |town: &mut City| {
         let day = town.day();

@@ -101,6 +101,20 @@ impl City {
         if id >= SIZE {
             return false;
         }
+        if !existing
+            && k.road()
+            && floor(id) < 3
+            && (0..3).any(|level| {
+                let other = id % PLANE + level * PLANE;
+                other != id
+                    && (self.world.lots.get(&other).is_some_and(|l| !l.kind.road())
+                        || self.service_at(other).is_some()
+                        || self.castle_reserved(other)
+                        || self.street_reserved(other))
+            })
+        {
+            return false;
+        }
         if matches!(k, Erase | Inspect) {
             return true;
         }
@@ -258,6 +272,16 @@ impl City {
                 if floor(a) == 0 {
                     return Err("Place from the destination level".into());
                 }
+                if (1..3).any(|level| {
+                    let other = under + level * PLANE;
+                    other != a
+                        && (self.world.lots.get(&other).is_some_and(|l| !l.kind.road())
+                            || self.service_at(other).is_some()
+                            || self.castle_reserved(other)
+                            || self.street_reserved(other))
+                }) {
+                    return Err("Another property reserves this landing".into());
+                }
                 for id in [a, under] {
                     if self
                         .world
@@ -285,6 +309,7 @@ impl City {
                 if a >= PLANE
                     || s.trees.contains(&a)
                     || !self.tree_space(a)
+                    || self.surface_owner(a).is_some()
                     || (1..4).any(|i| s.landing(i * PLANE + a))
                 {
                     return Err("Choose open ground, a vacant zone or a back garden".into());
@@ -348,6 +373,7 @@ impl City {
                 s.insert(a, false);
                 for id in [a, a % PLANE] {
                     if !self.world.lots.get(&id).is_some_and(|l| l.kind.road()) {
+                        self.world.zoning.remove(id);
                         self.world.lots.insert(
                             id,
                             Lot {
@@ -408,7 +434,7 @@ impl City {
                 + self.committed_stone()
                 + self.castle_stone()
                 + 2 * s.masonry.len() as u64
-                == 4 * s.mined.len() as u64
+                == 4 * s.mined.len() as u64 + u64::from(self.world.heritage.stone)
             && s.trees.iter().all(|&id| {
                 id < PLANE
                     && !river_tile(id)

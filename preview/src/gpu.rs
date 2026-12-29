@@ -1043,10 +1043,16 @@ impl Gpu {
             "vale_tutorial",
             "vale_homes_bright",
             "vale_homes_dim",
+            "vale_choose_races",
             "vale_lesson",
+            "vale_elf_market",
+            "vale_dwarf_forge",
             "vale_farm_drag",
+            "vale_civic_style",
             "vale_clinic",
             "vale_wait",
+            "vale_signatures",
+            "vale_clinic_bonus",
             "vale_visit",
             "vale_skyline",
             "vale_treetop",
@@ -1125,6 +1131,9 @@ impl Gpu {
             "tier_canopy",
             "tier_seam",
             "tier_crowd",
+            "vale_community",
+            "vale_stoneworks",
+            "vale_woodcraft",
         ];
         for name in first_names.into_iter().chain(meadow_names) {
             frames.push((

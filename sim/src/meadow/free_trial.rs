@@ -7,7 +7,17 @@ fn at(level: Id, x: i32, z: i32) -> Id {
 
 pub fn layered_town(seed: u32, capacity: [u32; 5]) -> Result<City, String> {
     let mut c = City::new(seed, capacity);
-    let mut paint = |level, x, z, u, v, k| c.edit(at(level, x, z), at(level, u, v), k);
+    let shared = ZoneRule {
+        vertical: 2,
+        ..Default::default()
+    };
+    let mut paint = |level, x, z, u, v, k| {
+        if matches!(k, Homes | Commerce) {
+            c.edit_zone(at(level, x, z), at(level, u, v), k, shared)
+        } else {
+            c.edit(at(level, x, z), at(level, u, v), k)
+        }
+    };
     paint(0, 40, 48, 56, 48, Road);
     paint(0, 43, 49, 52, 50, Homes);
     paint(0, 50, 46, 53, 47, Commerce);
@@ -18,10 +28,10 @@ pub fn layered_town(seed: u32, capacity: [u32; 5]) -> Result<City, String> {
         c.build_layer(gate, gate, Lift)?;
         c.build_layer(at(level, 40, 44), at(level, 56, 51), tool)?;
         c.edit(at(level, 40, 48), at(level, 56, 48), Stone);
-        c.edit(at(level, 43, 49), at(level, 52, 51), Homes);
+        c.edit_zone(at(level, 43, 49), at(level, 52, 51), Homes, shared);
     }
-    c.edit(at(1, 42, 44), at(1, 45, 47), Farms);
-    c.edit(at(1, 50, 45), at(1, 53, 47), Industry);
+    c.edit(at(1, 40, 44), at(1, 43, 47), Farms);
+    c.edit_zone(at(1, 50, 45), at(1, 53, 47), Industry, shared);
     c.edit(at(2, 46, 47), at(2, 46, 47), School);
     if c.world.ticks != 0 {
         return Err("Construction advanced while planning".into());

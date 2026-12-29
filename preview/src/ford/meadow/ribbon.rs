@@ -6,7 +6,7 @@ mod circuit;
 pub(super) fn standard(g: &Meadow) -> bool {
     g.studio.page == 0 && g.history.page == 0 && g.breach.tab.is_none() && g.lantern.tab.is_none()
 }
-fn frame(c: &mut Canvas<Button>, [x, y, w, h]: [f32; 4]) {
+pub(super) fn frame(c: &mut Canvas<Button>, [x, y, w, h]: [f32; 4]) {
     c.buttons.push(([x, y, w, h], Ignore));
     c.rect([x - 2., y - 2., w + 4., h + 4.], [0.055, 0.037, 0.022]);
     c.rect([x - 1., y - 1., w + 2., h + 2.], [0.49, 0.29, 0.085]);
@@ -134,7 +134,17 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
     let city = &g.city;
     if g.tray < 5 && g.selected.is_none() && g.follow.is_none() {
         if let Some(s) = city.event_prompt() {
-            c.button([278., 58., 320., 32.], &s, Tray(15), true);
+            c.button(
+                [
+                    if g.tray == 2 { 304. } else { 278. },
+                    58.,
+                    if g.tray == 2 { 300. } else { 320. },
+                    32.,
+                ],
+                &s,
+                Tray(15),
+                true,
+            );
         }
         let missed = city.world.economy.relief.missed;
         if missed > 0 {
@@ -615,28 +625,68 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         actions(c, "City goals", &commands)
     }
     if g.tray == 7 {
-        frame(c, [14., 63., 238., 548.]);
-        c.text(26., 76., 2, "Public services", GOLD);
-        for (i, k) in services::ALL.into_iter().enumerate() {
+        frame(c, [14., 63., 269., 557.]);
+        for (i, title) in ["Services", "Signatures"].into_iter().enumerate() {
             c.button(
-                [23., 107. + i as f32 * 33., 220., 30.],
-                &format!("{}   {}", k.label(), k.cost()),
+                [23. + 127. * i as f32, 74., 124., 31.],
+                title,
+                Civic(civic::Action::Catalogue(i == 1)),
+                g.signatures == (i == 1),
+            );
+        }
+        let kinds = if g.signatures {
+            services::SIGNATURES
+        } else {
+            services::ALL
+        };
+        for (i, k) in kinds.into_iter().enumerate() {
+            let y = if g.signatures {
+                let top = 109. + (i / 5) as f32 * 168.;
+                if i % 5 == 0 {
+                    c.text(27., top, 0, ["Human", "Dwarven", "Elven"][i / 5], GOLD);
+                }
+                top + 21. + (i % 5) as f32 * 29.
+            } else {
+                113. + i as f32 * 33.
+            };
+            let cost = if g.signatures && city.signature_lock(k).is_some() {
+                "Locked".into()
+            } else {
+                k.cost().to_string()
+            };
+            c.button(
+                [23., y, 251., if g.signatures { 27. } else { 30. }],
+                &format!("{}   {cost}", k.label()),
                 Facility(k),
                 g.facility == Some(k),
             )
         }
         let s = &city.world.services;
         if let Some(k) = g.facility {
-            ledger(
-                c,
-                k.label(),
-                &[
-                    k.benefit().into(),
-                    format!("{} x {}    {} crowns", k.size(), k.size(), k.cost()),
-                    format!("{} staff    {} upkeep per day", k.required(), k.upkeep()),
-                    "Build beside a road.".into(),
-                ],
-            );
+            let mut lines = vec![
+                k.benefit().into(),
+                format!("{} x {}    {} crowns", k.size(), k.size(), k.cost()),
+                format!("{} staff    {} upkeep per day", k.required(), k.upkeep()),
+            ];
+            if k.signature().is_some() {
+                lines.push(
+                    city.signature_lock(k)
+                        .unwrap_or_else(|| "Unlocked / Build beside a road.".into()),
+                );
+                lines.push(format!(
+                    "Now   {} pop    {} study",
+                    city.total.people, s.research
+                ));
+                lines.push(format!(
+                    "Culture {}    {} staffed",
+                    s.culture,
+                    city.staffed_count(k)
+                ));
+            } else {
+                lines.push("Build beside a road.".into());
+            }
+            ledger(c, k.label(), &lines);
+            civic::options(c, g);
         } else {
             let mut lines = vec![
                 format!("Health {}    Safety {}", s.health, s.safety),
@@ -644,10 +694,17 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                 format!("Research {}", s.research),
             ];
             lines.extend(
-                services::ALL
-                    .map(|k| format!("{}    {} staffed", k.label(), city.staffed_count(k))),
+                kinds.map(|k| format!("{}    {} staffed", k.label(), city.staffed_count(k))),
             );
-            ledger(c, "Public services", &lines)
+            ledger(
+                c,
+                if g.signatures {
+                    "Signature buildings"
+                } else {
+                    "Public services"
+                },
+                &lines,
+            )
         }
     }
     if g.tray == 10 {
@@ -723,23 +780,18 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ],
         );
     }
+    if g.zone_active() {
+        zoning::controls(c, g);
+    }
     let mut choices = vec![];
     let title = match g.tray {
+        2 => "",
         1 => {
             choices.extend([
                 ("1   Dirt    2 / tile", Tool(Road)),
                 ("2   Stone  5 / tile", Tool(Stone)),
             ]);
             "Roads"
-        }
-        2 => {
-            choices.extend([
-                ("3   Homes", Tool(Homes)),
-                ("4   Commerce", Tool(Commerce)),
-                ("5   Industry", Tool(Industry)),
-                ("6   Farms", Tool(Farms)),
-            ]);
-            "Zoning"
         }
         3 => {
             choices.extend([
@@ -793,7 +845,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             frame(c, [15., y, 271., 105.]);
             c.text(27., y + 10., 1, "Family projects", GOLD);
             c.text(27., y + 37., 0, &city.organic_status(g.layer), WHITE);
-            c.text(27., y + 60., 0, "Inspect the mine wheel", SOFT);
+            c.text(27., y + 60., 0, "Inspect a stone doorway", SOFT);
             c.text(27., y + 80., 0, "Zoom over tree homes", SOFT);
             "Land & policy"
         }
@@ -849,6 +901,9 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                 c.rect([25., y + 3., 4., 27.], view::color(t))
             }
         }
+    }
+    if g.tray == 3 {
+        civic::options(c, g);
     }
     frame(c, [12., 646., 218., 61.]);
     for (i, label) in ["Surface", "Mine", "Canopy", "Loft"]
@@ -1112,7 +1167,7 @@ impl Meadow {
             self.city = City::new_game(self.city.world.seed, self.city.capacity);
             let p = pos(44, 46);
             self.city.edit(p, p + 21, Road);
-            self.city.edit(p + SIDE, p + SIDE + 21, Homes);
+            self.city.edit(p + SIDE, p + 3 * SIDE + 21, Homes);
             self.city.edit(p - SIDE, p - 4 * SIDE + 11, Farms);
             self.city.edit(p - SIDE + 12, p - 3 * SIDE + 21, Commerce);
             for _ in 0..270 {

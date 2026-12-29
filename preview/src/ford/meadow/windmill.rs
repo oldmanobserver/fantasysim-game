@@ -210,7 +210,13 @@ fn mills(g: &Meadow) -> impl Iterator<Item = (Id, V, V)> + '_ {
     g.city.world.plots.iter().filter_map(|(&id, plot)| {
         let lot = g.city.world.lots.get(&id)?;
         let w = plot.width as f32;
-        if floor(id) != g.layer || lot.kind != Farms || !lot.built() || !hosts(id, w) {
+        if floor(id) != g.layer
+            || lot.kind != Farms
+            || !lot.built()
+            || !hosts(id, w)
+            || matches!(floor(id), 1 | 2)
+            || matches!(g.city.operator(id), 1 | 2)
+        {
             return None;
         }
         let out = (point(plot.front) - point(id)) * 0.5;

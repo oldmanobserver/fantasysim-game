@@ -1,5 +1,84 @@
 # Alder Vale | Free Build
 
+## Civic buildings
+
+Choose a service in **Civic** and pick Human, Dwarven, Elven or Multicultural architecture. Auto chooses a style at placement using nearby residents. **Serves** defaults to Everyone and can reserve access for one people independently of the design. **Site** switches between the surface, a prepared tunnel and a canopy deck. Castles stay on the surface and use **Crew** to select eligible staff.
+
+### Reading the bonus card
+
+Use **Inspect** on the building or any tile of its property. **Local bonuses** shows the active rate, the architectural contribution, the staff and surroundings contributions, and the staffing requirement. An inactive site shows its potential and the reason it is offline. A partially staffed service can still provide ordinary service. The specialty needs a full crew, funding, a road and eligible local demand.
+
+The rate is the sum of the design, staff and surroundings, capped at **35%**. A matching staff majority adds 5 percentage points. A multicultural crew needs at least two ancestries for that bonus. The nearby environment adds another 10 points once, within five tiles in each direction of the property entrance or anchor.
+
+| Design | Nearby feature | Main specialties |
+| --- | --- | --- |
+| Human | Completed market | Capacity, trade, administration and logistics |
+| Dwarven | Underground location or excavated ground | Recovery, storage, production and resilience |
+| Elven | Trees, canopy housing, a canopy location or the river | Healing, prevention, culture and magic |
+| Multicultural | Households representing two or more ancestries | Cooperation and integration |
+
+Matching households with access to a local service receive up to five extra joy points at the household review. Multicultural services offer that benefit to everyone eligible. Multiple qualifying services give the same five points. Workers and visitors need not share the design's ancestry.
+
+### Standard services
+
+These are the base bonuses before staff and surroundings. Whole places round down. Percentages apply to the indicated activity, so a healing bonus does not increase the bed count. Check the relevant service, household or treasury report to see outcomes.
+
+| Building | Human | Dwarven | Elven |
+| --- | --- | --- | --- |
+| Clinic | 20% more places | 25% faster injury recovery | 20% more healing |
+| School | 20% more seats | 20% technical study | 20% arcane study |
+| Hospital | 20% more beds | 30% emergency treatment | 25% disease resistance |
+| University | 20% research | 25% engineering | 25% magic research |
+| Library | 20% education | 20% preservation | 25% culture |
+| Arcane academy | 15% research | 25% enchantment | 30% mana research |
+| Town hall | 15% administration savings | 15% upkeep savings | 15% trust |
+| Bank | 20% interest savings | 25% wealth protection | 15% export margins |
+| Guild hall | 20% business growth | 25% repair kits | 20% artisan value |
+| Granary | 20% distribution | 30% storage | 30% less spoilage |
+| Temple | 20% participation | 20% crisis resilience | 25% happiness |
+| Watch house | 20% patrol coverage | 25% crime suppression | 25% threat detection |
+| Fire station | 20% response | 30% fire resistance | 25% prevention |
+| Soup kitchen | 25% meal delivery | 20% emergency rations | 20% nutrition |
+| Night shelter | 25% occupancy | 30% protection | 20% recovery |
+
+The original Dwarven Forge and Elven Grove have a 15% specialty in craft and healing services. Multicultural clinics start at 10% capacity, schools at 20% integration and town halls at 20% cooperation. Other multicultural public services start at 15%. See [The Breach](The-Breach.md) for Keep, Refuge and Citadel effects.
+
+Live industrial shifts can leave a household recovering from injury. An injury costs eight joy while it lasts. The household report shows remaining recovery days. Clinics and hospitals also help with illness and emergency recovery. Technical and magical studies contribute to city research. Archived knowledge can keep research going on a day without teaching. Farm stock above 36 meals is exposed to spoilage and occasional fire. Goods assigned to an active delivery are protected.
+
+### Signature institutions
+
+Open **Civic → More services → Signatures**. Select a locked entry to compare requirements with your current city. Each site requires a 3×3 plot and four workers. Its design is fixed, and you can still select public access. Each has a base output bonus of 20%. If you build several of one kind, only the highest output of that kind counts for the day. Loss of access or staff suspends the bonus. Eligibility thresholds apply at placement.
+
+| People | Research | Culture | Crowns | Human | Dwarven | Elven |
+| ---: | ---: | ---: | ---: | --- | --- | --- |
+| 25 | 0 | 0 | 900 | Grand Exchange | Great Forge | Sacred Grove |
+| 50 | 5 | 0 | 1100 | Royal Mint | Rune Workshop | Moonwell |
+| 75 | 15 | 5 | 1300 | Engineering College | Deep Vault | Ancient Archive |
+| 100 | 30 | 10 | 1500 | Merchant's Council | Stonemason's Hall | Circle of Druids |
+| 150 | 60 | 15 | 1700 | Grand Cathedral | Hall of Ancestors | Tree of Life |
+
+The Royal Mint needs tax receipts and the Deep Vault needs available treasury reserves to return crowns. The Stonemason's Hall produces stone. The Engineering College, Rune Workshop, Moonwell and Ancient Archive produce research. The other sites contribute to prosperity, safety, civic trust, health, culture or household morale.
+
+## Community zoning
+
+In Free Play, open **Zone**, choose a land use and toggle Human, Dwarf and Elf. Gold buttons show the selected peoples. Removing a people switches the brush to Restricted. Preferred favors those applicants while allowing others. Open admits everyone. The group button cycles through all seven combinations. Name saves a label for that combination in this city.
+
+Drag beside a street. **Plots · Exclusive** reserves the whole footprint across Surface, Mine and Canopy. A mixed neighborhood can have human cottages, dwarven halls and elven great trees on adjacent lots. To stack properties deliberately, choose **Shared layers** on both parcels. **Same community** requires both parcels to allow sharing and restrict settlement to the same single race. Lofts remain additions to surface buildings.
+
+With **Site Auto** and family growth enabled, leave a vacant residential block beside a street. A hall needs two tiles along the street and two deep. A great tree needs two along the street and three deep. Medium projects need 3×3 and High projects need 4×4. A smaller lot can become a cottage. Each home houses one household. Choose **Site Surface** to keep the homes at ground level. From Surface, **Site Mine** or **Site Canopy** places the zone on that level and adds access at 2 crowns per new road tile. The preview shows the cost. Switch levels to inspect the lots.
+
+Choose **Inspect** and select a property. Apply to parcel saves its override. Set district community updates the connected street district. Inherit district removes the community override while preserving site, density and extraction. Repainting the same use can update several properties together. Existing occupants stay. The rule applies to incoming households and new operators, including displaced households with at least one qualifying member. Workers and customers can cross community boundaries. The community overlay marks preferences with * and restrictions with !. H, D and E identify the eligible peoples.
+
+| Land use | Dwarf | Elf |
+| --- | --- | --- |
+| Homes | Stone cottage or underground hall | Elven cottage or canopy treehouse |
+| Commerce | Gem exchange | Canopy market |
+| Industry | Forge | Woodcraft studio |
+| Farms | Mushroom beds | Orchard |
+| Extraction | Ore mine | Resin grove |
+
+For a working supply chain, place Extraction, Industry and Commerce on one freight network. Staffed quarries supply stone to workshops, mines supply ore to forges and groves supply resin to woodcraft studios. Commercial operators receive finished goods for export. Inspect a workplace to see its stock. Shared stairways carry residents, and lifts provide freight access. Farm harvests enter the existing food network.
+
 ## Windows evaluation build 0.2.0-rc.3
 
 Start fresh with the normal 20,000 crowns. The save folder is Meadow-v16 and the world format is FO-LANDG. Earlier build entries below are a development history.
@@ -35,6 +114,10 @@ Homes and shops with space for private landings get stone retaining walls along 
 
 ## First settlement
 
+The 38-step lesson uses the same controls as Free Play. Cycle Everyone to Human and reserve the first plots for cottages. Choose Open, then turn off Human for the next block. Dwarves and elves can settle side by side, each on a separate plot. Open the farm to everyone, select only Elf for the market and only Dwarf for the workshop. Choose elven architecture for the clinic across the road. Everyone can use it. Inspect the clinic to see the healing rate and which staff and location bonuses apply.
+
+After the town grows, inspect a human cottage and turn on Community overlay. Look for !H at the cottages, !DE over the neighboring block, !E at the market and !D at the forge. Visit Mine to see the furnished hall and Canopy to see a treehouse. Finishing or skipping resets the brush and keeps the rules you painted.
+
 The next button or unfinished tiles pulse in gold, even while paused. Press the backtick key to switch between pulsing and steady outlines. F12 turns the bundled English tutorial voice off or on. Turning it back on repeats the current instruction. Esc ends narration when you skip.
 
 F11 cycles through soft, clear and muted audio, including speech. You can also use F1 > Audio after the lesson. The score plays quietly under spoken guidance. The guide uses pre-rendered neural narration and works offline. Listen for birds in the canopy, carts in town and echoing tools in the mine. Switching away silences playback. Use Settings on the home screen to save preferences for future sessions.
@@ -47,11 +130,11 @@ The map spans 124 by 124 tiles on each of four levels. Roads bridge the river. Z
 
 Hills remain after building. Roads and pedestrians follow their grade. Neighboring lots can sit at different elevations on stone foundations with steps on the downhill side.
 
-Surface families can develop underground and canopy homes on their own. Open Land to pause or resume family projects. Choose Mine or Canopy to visit the latest landing. A star marks a family site, including one that needs repairs. Check Land on that level for missing stairs, roads or lifts. Elves can use a planted tree, including a protected one. Your own construction tools remain available.
+Surface families can develop underground and canopy homes on their own. Open Land to pause or resume family projects. Choose Mine or Canopy to visit the latest landing. A star marks a family site, including one that needs repairs. Check Land on that level for missing stairs, roads or lifts. Elven projects need permitted residential frontage. Unzoned trees alone cannot attract homes. Your own construction tools remain available.
 
 From the Surface in free play, choose Inspect. Point at a tree home and scroll in to rise to the gallery, or click it to frame the village. Pan and orbit as usual. Scroll out to descend. Canopy remains available for building and inspecting elevated lots.
 
-Click the mine entrance under the copper wheel with Inspect to visit that shaft. Choose Surface to return. Look for warm windows in the basalt along the Mine landing. The copper wheel marks the lift. In the Canopy, follow the plank walks to the round galleries around the trunks. Use Inspect to check who lives there.
+Click a stone doorway or mine entrance with Inspect to visit its landing. Choose Surface to return. Look for warm windows in the basalt along the Mine landing. Industrial lifts have copper wheels. Residential halls have furnished rooms and small landings. In the Canopy, follow the plank walks to the round galleries around the trunks. Use Inspect to check who lives there.
 
 ## Opening
 
@@ -177,7 +260,7 @@ Undo pauses the game and restores the entire map and clock to just before the ed
 
 Each resident arrives with one meal. Every 96 ticks each home eats up to one meal per person. One household member shops for up to two meals per person. A staffed farm produces one meal per tick up to 144. Every 24 ticks a staffed workshop can make a repair kit for a local harvester, adding three meals when there is space. A shipment reserves 12–36 meals until pickup. Cutting a road holds the cargo on the cart. Rebuild the same tile if it was under the cart. Demolishing an endpoint writes off loaded cargo. Undo restores the snapshot.
 
-Each connected staffed clinic covers 30 residents and each school covers 24. Staffing uses one job per business or civic site with farms and shops taking priority. Coverage is local and does not model patient queues or school attendance. The economy uses assigned workers, with trips visible separately. The East Ford treasury and approvals stay in F3.
+Base coverage is 30 residents for a connected staffed clinic and 24 for a school. Funding and architectural bonuses can change these totals. Staffing uses one job per business or civic site with farms and shops taking priority. Coverage is local and does not model patient queues or school attendance. The economy uses assigned workers, with trips visible separately. The East Ford treasury and approvals stay in F3.
 
 Verify.cmd writes working-check.json, alder-interaction.json and six neighborhood images alongside the earlier trials in target/reviews. Timings include GPU completion and exclude desktop presentation.
 

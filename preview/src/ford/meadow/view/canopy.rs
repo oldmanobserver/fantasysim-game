@@ -299,6 +299,14 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
     let detailed = count < 640;
     for &id in st.terrain.range(deck) {
         let p = point(id) - V::Y * 0.033;
+        if dedicated(g, id) {
+            if g.city.root(id) == id {
+                let cells = g.city.property(id);
+                let center = (point(cells[0]) + point(*cells.last().unwrap())) * 0.5;
+                support(m, center, id.into(), count < 1600);
+            }
+            continue;
+        }
         let occupied = g.city.world.lots.get(&id);
         let home = occupied.is_some_and(|l| l.kind == Homes && l.built());
         if st.supports.contains(&id) || home {

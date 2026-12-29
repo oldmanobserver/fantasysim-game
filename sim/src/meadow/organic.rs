@@ -14,13 +14,20 @@ pub struct Growth {
     waiting: [bool; 2],
 }
 
+pub(super) struct FamilySite {
+    landing: Id,
+    plot: Plot,
+    id: Id,
+    rule: ZoneRule,
+    pub(super) cells: Vec<Id>,
+}
 impl City {
     pub fn toggle_growth(&mut self) -> &'static str {
         self.checkpoint();
         let g = &mut self.world.organic;
         g.enabled = !g.enabled;
         if g.enabled {
-            "Families may expand for 2 cr per pair."
+            "Family access costs 2 cr per road tile."
         } else {
             "New family projects paused. Existing homes remain."
         }
@@ -89,13 +96,13 @@ impl City {
         let i = usize::from(level - 1);
         let name = if level == 1 { "dwarf" } else { "elf" };
         if g.waiting[i] {
-            if !self.can_fund_pair() {
+            if !self.can_fund_access() {
                 return "Need 502 cr and no arrears".into();
             }
             return if level == 1 {
-                "Need clear rock under road"
+                "Need 2x2 dwarf frontage"
             } else {
-                "Need open roadside for tree"
+                "Need 2x3 elf frontage"
             }
             .into();
         }
@@ -106,7 +113,7 @@ impl City {
             return if g.landings[i].len() == LIMIT {
                 "Family permits spent".into()
             } else {
-                format!("Need {} {} homes", g.landings[i].len() * 8 + 1, name)
+                format!("Need {} {} residents", g.landings[i].len() * 32, name)
             };
         }
         format!("Awaiting {} families", name)
@@ -117,8 +124,11 @@ impl City {
         let layer = floor(id);
         if matches!(layer, 1 | 2)
             && adjacent(id).any(|n| {
-                g.landings[usize::from(layer - 1)].contains(&n)
-                    && self.world.strata.stairs.contains(&n)
+                self.world.lots.get(&n).is_some_and(|l| l.kind.road())
+                    && g.landings[usize::from(layer - 1)].iter().any(|&landing| {
+                        self.world.strata.stairs.contains(&landing)
+                            && (n == landing || adjacent(n).any(|road| road == landing))
+                    })
             })
         {
             return layer as u8;
@@ -148,128 +158,194 @@ impl City {
             })
     }
 
-    fn can_fund_pair(&self) -> bool {
+    fn can_fund_access(&self) -> bool {
         self.world.finance.arrears == 0 && self.world.finance.cash >= RESERVE + finance::cost(Road)
     }
 
-    /// The two home plots share a landing, with one real tree supporting the deck.
-    fn family_site(&self, road: Id, layer: Id) -> Option<[Id; 3]> {
-        let base = road + layer * PLANE;
-        let s = &self.world.strata;
-        let free = |id: Id| {
-            !s.terrain.contains(&id)
-                && !self.world.lots.contains_key(&id)
-                && self.service_at(id).is_none()
-                && !self.castle_reserved(id)
-                && !self.street_reserved(id)
-                && (layer != 1 || !s.protected.contains(&(id % PLANE)))
-        };
-        if !free(base)
-            || river_tile(road)
-            || self.world.organic.landings[usize::from(layer - 1)].contains(&base)
-            || self.layer_preview(base, base, Build::Stairs).is_err()
-        {
-            return None;
+    // Reserve whole vacant lots before surface developers choose their yards.
+    // Compute from current paint, so cancel, rezone and undo need no stale queue.
+    pub(super) fn family_plans(&self) -> Vec<FamilySite> {
+        let mut plans = Vec::new();
+        if !self.world.organic.enabled {
+            return plans;
         }
-        let cells = || adjacent(base).filter(|&id| free(id));
-        let a = cells().find(|&id| {
-            layer == 1
-                || (!self.world.lots.contains_key(&(id % PLANE))
-                    && !river_tile(id % PLANE)
-                    && (s.trees.contains(&(id % PLANE))
-                        || self
-                            .layer_preview(id % PLANE, id % PLANE, Build::Tree)
-                            .is_ok()))
-        })?;
-        let b = cells().find(|&id| id != a)?;
-        Some([base, a, b])
-    }
-
-    fn branch_site(&self, doors: BTreeSet<Id>, layer: Id) -> Option<[Id; 3]> {
-        // Search outward from actual residents' doors, keeping to their street network.
-        let mut queue: VecDeque<_> = doors.iter().map(|&r| (r, 0)).collect();
-        let mut seen = doors;
-        while let Some((road, distance)) = queue.pop_front() {
-            if let Some(site) = self.family_site(road, layer) {
-                return Some(site);
+        let mut reserved = BTreeSet::new();
+        let mut networks = BTreeSet::new();
+        for layer in [1, 2] {
+            let grants = &self.world.organic.landings[usize::from(layer - 1)];
+            let offset = layer * PLANE;
+            if grants.len() >= LIMIT {
+                continue;
             }
-            if distance < 16 {
-                for n in adjacent(road) {
-                    if self.network[n as usize] == self.network[road as usize] && seen.insert(n) {
-                        queue.push_back((n, distance + 1));
+            let mut available = LIMIT - grants.len();
+            for (&id, l) in self.world.lots.range(..PLANE) {
+                if l.kind != Homes
+                    || l.progress != 0
+                    || self.root(id) != id
+                    || reserved.contains(&id)
+                {
+                    continue;
+                }
+                let Some(road) = self.door(id) else { continue };
+                let net = self.network[road as usize];
+
+                let rule = self.zone_rule(id);
+                if rule.habitat != 0 || !self.allows(id, layer as u8) {
+                    continue;
+                }
+                let strict = rule.mode == 2 && rule.mask == 1 << layer;
+                if !strict && networks.contains(&(layer, net)) {
+                    continue;
+                }
+                let count = grants
+                    .iter()
+                    .filter(|&&r| self.network[(r % PLANE) as usize] == net)
+                    .count();
+                if !strict && count > 0 {
+                    let local = &self.districts[&net];
+                    let families = if layer == 1 {
+                        local.dwarves
+                    } else {
+                        local.elves
+                    };
+                    if families < count as u32 * 32
+                        || grants.last().is_some_and(|&r| r % PLANE == road)
+                    {
+                        continue;
                     }
+                }
+                let landing = road + offset;
+                let st = &self.world.strata;
+                if grants.contains(&landing)
+                    || st.terrain.contains(&landing)
+                    || self.layer_preview(landing, landing, Build::Stairs).is_err()
+                    || (1..4).any(|n| {
+                        st.stairs.contains(&(road + n * PLANE))
+                            || st.lifts.contains(&(road + n * PLANE))
+                    })
+                    || reserved.contains(&road)
+                    || self.street_reserved(landing)
+                {
+                    continue;
+                }
+                let (width, depth) = match (layer, rule.density) {
+                    (_, 3) => (4, 4),
+                    (1, 2) => (3, 3),
+                    (2, 2) => (3, 3),
+                    (1, _) => (2, 2),
+                    _ => (2, 3),
+                };
+                let plot = Plot {
+                    front: road,
+                    width,
+                    depth,
+                    reverse: false,
+                };
+                let cells = plot.cells(id);
+                if cells.is_empty()
+                    || !cells.iter().all(|&i| {
+                        let dest = i + offset;
+                        let local = self.zone_rule(i);
+                        !reserved.contains(&i)
+                            && self.root(i) == i
+                            && self
+                                .world
+                                .lots
+                                .get(&i)
+                                .is_some_and(|l| l.kind == Homes && l.progress == 0)
+                            && (local == rule
+                                || (!self.custom_rule(id)
+                                    && !self.custom_rule(i)
+                                    && self.door(i).is_none()
+                                    && local.habitat == 0))
+                            && !st.terrain.contains(&dest)
+                            && self.vertical_clear(i)
+                            && !st.trees.contains(&i)
+                            && !river_tile(i)
+                            && !self.castle_reserved(dest)
+                            && !self.street_reserved(dest)
+                    })
+                {
+                    continue;
+                }
+                reserved.extend(cells.iter().copied());
+                reserved.insert(road);
+                networks.insert((layer, net));
+                plans.push(FamilySite {
+                    landing,
+                    plot,
+                    id,
+                    cells,
+                    rule,
+                });
+                available -= 1;
+                if available == 0 {
+                    break;
                 }
             }
         }
-        None
+        plans
     }
 
-    pub(super) fn organic_step(&mut self) -> bool {
+    pub(super) fn organic_step(&mut self, plans: Vec<FamilySite>) -> bool {
         if !self.world.organic.enabled || !self.world.ticks.is_multiple_of(60) {
             return false;
         }
-        let i = usize::from((self.world.ticks / 60).is_multiple_of(2));
-        let layer = i as Id + 1;
-        let granted = self.world.organic.landings[i].len();
-        if granted >= LIMIT {
-            return false;
-        }
-        let mut families = BTreeSet::new();
-        for r in self.world.economy.residents.values() {
-            if r.home < PLANE && r.ancestry & (1 << layer) != 0 {
-                families.insert(r.home);
-            }
-        }
-        let doors: BTreeSet<_> = families.iter().filter_map(|&id| self.door(id)).collect();
-        self.world.organic.waiting[i] = false;
-        if families.len() <= granted * 8 || doors.is_empty() {
-            return false;
-        }
-        self.world.organic.waiting[i] = true;
-        if !self.can_fund_pair() {
-            return false;
-        }
-        let Some([base, a, b]) = self.branch_site(doors, layer) else {
+        let index = usize::from((self.world.ticks / 60).is_multiple_of(2));
+        let layer = index as Id + 1;
+        let offset = PLANE * layer;
+        let Some(site) = plans.into_iter().find(|p| floor(p.landing) == layer) else {
+            self.world.organic.waiting[index] = self.world.organic.landings[index].is_empty()
+                && self
+                    .world
+                    .economy
+                    .residents
+                    .values()
+                    .any(|r| r.ancestry & (1 << layer) != 0);
             return false;
         };
-        // One simulation event, no player undo entries. Keep the normal six-tick
-        // construction process, housing queue, migration and freight simulation.
-        if !self.finance_charge(finance::cost(Road)) {
+        self.world.organic.waiting[index] = true;
+        if !self.can_fund_access() || !self.finance_charge(finance::cost(Road)) {
             return false;
         }
+        let root = site.id + offset;
+        let mut plot = site.plot;
+        plot.front = site.landing;
         let w = &mut self.world;
-        w.organic.landings[i].push(base);
-        w.organic.waiting[i] = false;
-        w.strata.insert(a, layer == 2);
-        if layer == 2 {
-            w.strata.trees.insert(a % PLANE);
-            w.strata.supports.insert(a);
+        w.organic.landings[index].push(site.landing);
+        w.organic.waiting[index] = false;
+        // Transfer the deed, including all garden cells, rather than adding
+        // a second dwelling at an occupied address.
+        for surface in site.cells {
+            let i = surface + offset;
+            w.lots.remove(&surface);
+            w.zoning.remove(surface);
+            w.zoning.paint(i, site.rule);
+            w.strata.insert(i, false);
+            w.lots.insert(
+                i,
+                Lot {
+                    kind: Homes,
+                    progress: u8::from(i == root),
+                },
+            );
         }
-        w.strata.insert(base, false);
-        w.strata.insert(b, false);
-        w.strata.stairs.insert(base);
-        w.strata.lifts.insert(base);
+        w.strata.insert(site.landing, false);
         w.lots.insert(
-            base,
+            site.landing,
             Lot {
                 kind: Road,
                 progress: 6,
             },
         );
-        for home in [a, b] {
-            w.lots.insert(
-                home,
-                Lot {
-                    kind: Homes,
-                    progress: 0,
-                },
-            );
-        }
+        w.strata.stairs.insert(site.landing);
+        w.strata.lifts.insert(site.landing);
+        w.origins.insert(root, layer as u8);
+        self.claim(root, plot);
         self.rebuild();
         true
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -278,7 +354,7 @@ mod tests {
         c.world.organic.enabled = true;
         let p = tile(44, 46).unwrap();
         assert_eq!(c.edit(p, p + 21, Road), 22);
-        c.edit(p + SIDE, p + SIDE + 21, Homes);
+        c.edit(p + SIDE, p + 3 * SIDE + 21, Homes);
         c.edit(p - SIDE, p - 4 * SIDE + 11, Farms);
         c.edit(p - SIDE + 12, p - 3 * SIDE + 21, Commerce);
         c
@@ -299,16 +375,20 @@ mod tests {
         }
         assert!(c.world == other.world);
         assert_eq!(edits, c.undo.len());
-        assert!(!c.world.strata.trees.is_empty() && c.world.strata.stone >= 12);
+        assert!(
+            c.world.strata.supports.iter().any(|&i| floor(i) == 2) && c.world.strata.stone >= 12
+        );
         for layer in [1, 2] {
             let landing = c.organic_focus(layer).unwrap();
             assert_eq!(c.links(landing, false), [landing % PLANE]);
             assert_eq!(c.links(landing, true), [landing % PLANE]);
             assert_eq!(
-                adjacent(landing)
-                    .filter(|&h| c.world.origins.get(&h) == Some(&(layer as u8)))
+                c.world
+                    .origins
+                    .iter()
+                    .filter(|&(&h, &origin)| floor(h) == layer && origin == layer as u8)
                     .count(),
-                2
+                1
             );
             assert!(c
                 .world
@@ -358,7 +438,7 @@ mod tests {
         Ok(())
     }
     #[test]
-    fn protected_roadside_trees_can_host_elves_without_excavation() -> Result<(), String> {
+    fn unzoned_protected_trees_do_not_attract_elven_homes() -> Result<(), String> {
         let mut c = town();
         let p = tile(44, 46).unwrap();
         for id in [p - 1, p + 22] {
@@ -369,13 +449,66 @@ mod tests {
             c.step();
         }
         let landing = c.organic_focus(2).expect("Roadside trees available");
-        assert!(
-            adjacent(landing).any(|i| c.world.strata.supports.contains(&i)
-                && c.world.strata.protected.contains(&(i % PLANE)))
-        );
+        let root = landing + SIDE;
+        assert_eq!(c.surface_owner(root % PLANE), Some(root));
+        assert_eq!(c.property(root).len(), 6);
+        for &id in &c.world.strata.protected {
+            assert!(!c.world.strata.terrain.contains(&(id + 2 * PLANE)));
+        }
         assert_eq!(c.world.strata.trees.len(), 2);
         assert_eq!(c.world.strata.protected.len(), 2);
         assert!(c.valid_finance() && !c.world.finance.unlimited);
+        c.restore(&c.encode()?)?;
+        Ok(())
+    }
+    #[test]
+    fn narrow_frontage_cannot_stack_on_a_cottage() {
+        let mut c = town();
+        let p = tile(44, 46).unwrap();
+        c.edit(p + SIDE + 1, p + SIDE + 21, Industry);
+        assert!(c.family_plans().is_empty());
+        for _ in 0..150 {
+            c.step();
+        }
+        assert!(c.organic_focus(1).is_none() && c.organic_focus(2).is_none());
+        assert!(c.world.lots[&(p + SIDE)].built());
+    }
+
+    #[test]
+    fn automatic_frontages_respect_and_inherit_neighboring_zone_rules() -> Result<(), String> {
+        let mut c = town();
+        let start = tile(44, 47).unwrap();
+        let strict = |mask| ZoneRule {
+            mask,
+            mode: 2,
+            ..Default::default()
+        };
+        c.edit_zone(start, start + 2 * SIDE + 21, Homes, strict(1));
+        c.edit_zone(start + 2, start + 3 + SIDE, Homes, strict(2));
+        c.edit_zone(start + 4, start + 5 + 2 * SIDE, Homes, strict(4));
+        c.edit_zone(
+            start + 6,
+            start + 8 + 2 * SIDE,
+            Homes,
+            ZoneRule {
+                habitat: 1,
+                ..Default::default()
+            },
+        );
+        for _ in 0..150 {
+            c.step();
+        }
+        for layer in [1, 2] {
+            let home = start + 2 * layer + layer * PLANE;
+            assert_eq!(c.world.origins.get(&home), Some(&(layer as u8)));
+            assert_eq!(c.property(home).len(), if layer == 1 { 4 } else { 6 });
+            for cell in c.property(home) {
+                assert!(!c.world.lots.contains_key(&(cell % PLANE)));
+                assert_eq!(c.surface_owner(cell % PLANE), Some(home));
+                assert!(c.allows(cell, layer as u8) && !c.allows(cell, 0));
+                assert_eq!(c.edit(cell % PLANE, cell % PLANE, Homes), 0);
+            }
+        }
         c.restore(&c.encode()?)?;
         Ok(())
     }

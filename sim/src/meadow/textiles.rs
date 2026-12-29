@@ -53,7 +53,7 @@ impl City {
         for &id in &jobs {
             let stage = match self.world.lots[&id].kind {
                 Farms => 0,
-                Industry => 1,
+                Industry if !self.extraction(id) => 1,
                 Commerce => 2,
                 _ => continue,
             };

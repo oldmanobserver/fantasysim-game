@@ -19,7 +19,20 @@ fn city(seed: u32, farm: Id, big: Id) -> Result<City, String> {
             (Homes, 41, 49, if l == big { 55 } else { 43 }, 51),
             (Commerce, 50, 46, 51, 47),
         ] {
-            assert!(c.edit(at(l, x, z), at(l, u, v), k) > 0);
+            let n = if k.road() {
+                c.edit(at(l, x, z), at(l, u, v), k)
+            } else {
+                c.edit_zone(
+                    at(l, x, z),
+                    at(l, u, v),
+                    k,
+                    ZoneRule {
+                        vertical: 2,
+                        ..Default::default()
+                    },
+                )
+            };
+            assert!(n > 0);
         }
     }
     assert!(c.edit(at(farm, 40, 44), at(farm, 43, 47), Farms) > 0);

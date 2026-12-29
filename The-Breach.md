@@ -7,14 +7,27 @@ Start Play.cmd. The map opens empty and paused. Place a complete castle from Civ
 | Key | Building | What happens when staffed |
 |---|---|---|
 | 9 | Keep, 3×3 | One local worker patrols the roads and provides +2 defense. Inspect the Keep and choose Follow patrol. |
-| 0 | Refuge, 5×5 | Two local workers open 24 extra shelter places for the connected district. |
-| K | Citadel, 7×7 | Three local workers pack one supply crate every eight ticks, up to six. Defenders use local crates before their reserves. |
+| 0 | Refuge, 5×5 | Two local workers open at least 24 extra shelter places for the connected district. |
+| K | Citadel, 7×7 | Three local workers normally pack one supply crate every eight ticks, up to six. Defenders use local crates before their reserves. |
 
 Click the **centre** of the site. Green shows a valid footprint, red marks a conflict and gold shows the entrance. You can place a castle over a mix of undeveloped zones. Roads, started projects, protected land and occupied properties stay intact. Each gesture places one castle.
 
 Connect an ordinary road along an edge and run time. Construction takes four ticks with access. The city uses recovered stone first and fills any shortfall from local Free Build supplies. Walls, rooms and upper floors are automatic. F10 shows upper rooms and F6 returns to the exterior.
 
 Use **I** to inspect the site. The panel identifies access, assigned residents and current service. Households must be connected. Existing civilian jobs take priority. Disconnect the road and watch the staff disperse, then reconnect it to restore service. **X** removes the entire castle and returns its recovered stone. Undo restores the previous map and clock.
+
+## Castle specialties
+
+Architecture changes how a fully staffed castle serves its connected road district. Inspect the building to see its current bonus. Losing staff pauses the specialty. Stored crates and partial progress survive a staffing interruption.
+
+| Architecture | Keep | Refuge | Citadel |
+|---|---|---|---|
+| Human | Faster patrols | At least 30 shelter places | Faster crate production |
+| Dwarven | Stronger defense | Less initial pressure in disaster drills | Larger supply store |
+| Elven | Early warning reduces initial pressure | Faster recovery during drills | Magical wards strengthen barricades |
+| Multicultural | Coordinated defense | More shelter places | Faster packing |
+
+When multiple castles offer the same response bonus, the strongest connected one applies. Defense and specialist improvements together contribute at most 35% extra effort. Each Refuge supplies its own beds and each Citadel stores its own crates.
 
 ## Discover a cavern
 
@@ -33,7 +46,7 @@ With a staffed castle, a connected road network and at least two additional resi
 
 You can also mark your own rally and refuge roads before starting, then choose **Evacuate**. For a separate supply cart, set a post on a different road from the rally and use **Send cart**. The cart carries six supplies and yields to evacuees. The commander organizes movement, escort and retreat. **Stand down** releases the roster for civilian life.
 
-The refuge road provides eight basic places. Each staffed Refuge on its network adds 24. A response consumes one supply every four ticks. A Citadel can replenish those supplies while the city runs. Capacity and blocked routes affect the queue. Use **Threats** to choose an armed response before starting. The same switch affects expeditions.
+The refuge road provides eight basic places. Each fully staffed Refuge on its network adds at least 24. A response consumes one supply every four ticks. A Citadel can replenish those supplies while the city runs. Capacity and blocked routes affect the queue. Use **Threats** to choose an armed response before starting. The same switch affects expeditions.
 
 ## Review evidence
 

@@ -33,6 +33,7 @@ struct Case {
 }
 impl City {
     pub(super) fn justice_day(&mut self) {
+        self.store_risks();
         // Actual coverage includes staff, available funding, service
         // capacity and stair/road closures, independently by district.
         let mut coverage = BTreeMap::<Id, [u32; 2]>::new();
@@ -68,6 +69,10 @@ impl City {
                     Some(((100 * watch / pop).min(100), hall > 0, pop / 50))
                 })
                 .unwrap_or((0, false, 3));
+            let net = self.district(home).unwrap_or(SIZE);
+            let guard = self.district_effect(net, Watch, 2);
+            let detect = self.district_effect(net, Watch, 3);
+            let vault = self.district_effect(net, services::Kind::Bank, 2);
             let f = &mut self.world.finance;
             let Some(account) = f.households.get_mut(&home) else {
                 continue;
@@ -83,7 +88,7 @@ impl City {
             if let Some(case) = &mut file.case {
                 case.age += 1;
                 if case.evidence < 150 {
-                    case.evidence += patrol;
+                    case.evidence = (case.evidence + patrol * (100 + detect) / 100).min(249);
                 } else {
                     // Council hears cases locally in one day. A travelling
                     // magistrate can also hear a case over three days.
@@ -108,7 +113,13 @@ impl City {
             }
             // Traffic raises exposure. Fully staffed patrols reduce it to
             // one point per day. A burglary requires six available crowns.
-            file.exposure += 1 + (4 + crowd.min(5)) * (100 - patrol) / 100;
+            let exposure = 1 + (4 + crowd.min(5)) * (100 - patrol) / 100;
+            let risk = (100 - guard) * (100 - vault) / 100;
+            file.exposure += specialties::distributed(
+                u64::from(exposure),
+                u64::from(risk),
+                j.days + u64::from(home),
+            ) as u32;
             if file.exposure >= 100 {
                 file.exposure -= 100;
                 if account.cash >= LOSS {

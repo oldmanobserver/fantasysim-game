@@ -36,14 +36,39 @@ const STEPS: &[(Task, &str, &str)] = &[
         "Private homes need a road. Leave space nearby for jobs and food.",
     ),
     (
-        Paint(43, 47, 50, 48),
+        Choose(Zone(zoning::Action::NextGroup)),
+        "Cycle Everyone to Human",
+        "Click Everyone. Gold shows who can move into the next plots.",
+    ),
+    (
+        Paint(43, 47, 44, 49),
+        "Drag across the cottage sites",
+        "The Human preset reserves these plots for cottages.",
+    ),
+    (
+        Choose(Zone(zoning::Action::Mode(0))),
+        "Reset the brush with Open",
+        "Open changes the next zone. The cottages keep their rules.",
+    ),
+    (
+        Choose(Zone(zoning::Action::Race(1))),
+        "Turn off Human",
+        "Gold means allowed. Only dwarves and elves can move in here.",
+    ),
+    (
+        Paint(45, 47, 50, 49),
         "Drag across the housing plots",
-        "Every household needs food. Grow it close to your first homes.",
+        "Each hall and great tree gets its own plot on this street.",
     ),
     (
         Choose(Tool(Farms)),
         "Choose Farms",
         "Farmers grow meals and ship them to market by road.",
+    ),
+    (
+        Choose(Zone(zoning::Action::Mode(0))),
+        "Open the farm to everyone",
+        "Choose Open. Any community can run the farm.",
     ),
     (
         Paint(51, 47, 54, 50),
@@ -56,9 +81,19 @@ const STEPS: &[(Task, &str, &str)] = &[
         "Shops collect farm deliveries and sell meals to families.",
     ),
     (
+        Choose(Zone(zoning::Action::Race(1))),
+        "Turn off Human for the market",
+        "Community rules for shops apply to owners. Everyone can visit.",
+    ),
+    (
+        Choose(Zone(zoning::Action::Race(2))),
+        "Leave only Elf selected",
+        "Turn off Dwarf. An elf will open a canopy market.",
+    ),
+    (
         Paint(55, 47, 56, 48),
         "Drag across the market site",
-        "Keep homes and shops connected so people can walk to market.",
+        "Elves run this market. All residents can shop here.",
     ),
     (
         Choose(Tool(Industry)),
@@ -66,9 +101,19 @@ const STEPS: &[(Task, &str, &str)] = &[
         "Workshops provide jobs and tools for local repairs.",
     ),
     (
+        Choose(Zone(zoning::Action::Race(2))),
+        "Add Dwarf to Industry",
+        "Select Dwarf to allow both dwarven and elven owners.",
+    ),
+    (
+        Choose(Zone(zoning::Action::Race(4))),
+        "Leave only Dwarf selected",
+        "Turn off Elf to plan a forge. Workers of any race can join.",
+    ),
+    (
         Paint(57, 47, 58, 48),
         "Drag across the workshop site",
-        "Leave both sides of the road accessible for future growth.",
+        "Dwarves run this forge. It supplies tools for local repairs.",
     ),
     (
         Choose(Tray(3)),
@@ -81,14 +126,19 @@ const STEPS: &[(Task, &str, &str)] = &[
         "Build a clinic for 300 crowns. A school trains skilled workers.",
     ),
     (
+        Choose(Civic(civic::Action::Style(3))),
+        "Choose an elven clinic",
+        "Elven clinics get +20% healing and serve everyone.",
+    ),
+    (
         Paint(44, 45, 44, 45),
         "Click the clinic site",
-        "In free play, place clinics and schools over unbuilt zones.",
+        "Nearby trees can add +10% healing. Build on the gold square.",
     ),
     (
         Choose(Play),
         "Press Resume",
-        "Watch the first families arrive and fill local jobs.",
+        "An elven staff majority can add +5% healing. Resume to hire.",
     ),
     (
         Wait,
@@ -98,27 +148,37 @@ const STEPS: &[(Task, &str, &str)] = &[
     (
         Choose(Tool(Inspect)),
         "Choose Inspect",
-        "A home shows its residents, occupations and food supply.",
+        "Check which bonuses are active at your clinic.",
+    ),
+    (
+        Paint(44, 45, 44, 45),
+        "Inspect the elven clinic",
+        "Cultural affinity gives elven residents +5 satisfaction.",
     ),
     (
         Paint(44, 47, 44, 47),
-        "Click the marked home",
-        "Check its local services. Need shows how many more sites to plan.",
+        "Click the human cottage",
+        "Healing bonuses cap at +35%. Check the card, then click the home.",
+    ),
+    (
+        Choose(Zone(zoning::Action::Overlay)),
+        "Show the community overlay",
+        "Community overlay shows H for human, D for dwarf and E for elf.",
     ),
     (
         Choose(Level(1)),
         "Visit the Mine",
-        "The copper wheel marks the entrance to the dwarf mine.",
+        "!DE allows either community. Visit the hall beneath its plot.",
     ),
     (
         Choose(Level(2)),
         "Visit the Canopy",
-        "Stairs carry people and lifts carry goods. Elves build in trees.",
+        "Find the furnished hall. Next visit the great tree on its own plot.",
     ),
     (
         Choose(Level(0)),
         "Return to the Surface",
-        "In free play, zoom in over a tree home to visit from the street.",
+        "Follow the branches to the treehouse. Return to see its roots.",
     ),
     (
         Choose(Tray(6)),
@@ -128,7 +188,7 @@ const STEPS: &[(Task, &str, &str)] = &[
     (
         Choose(Tray(8)),
         "Open Goals",
-        "Keep people fed and solvent. Pursue research, honors and wonders.",
+        "Population, research and culture unlock signature buildings.",
     ),
     (
         Choose(Tray(36)),
@@ -147,6 +207,8 @@ impl Meadow {
     }
     pub fn start_tutorial(&mut self) {
         self.city.world.organic.enabled = true;
+        self.zone = Default::default();
+        self.civic = Default::default();
         self.lesson = Some(0);
         self.pulse = 0.;
         self.hover = None;
@@ -167,11 +229,13 @@ impl Meadow {
             self.camera.target.z -= 3.9;
         }
         self.camera.pitch = 1.03;
-        self.camera.radius = 34.;
+        self.camera.radius = 45.;
         self.zoom = self.camera.radius;
     }
     fn lesson_end(&mut self) {
         self.lesson = None;
+        self.zone = Default::default();
+        self.civic = Default::default();
         self.stroke = None;
         self.speed = 1;
         self.paused = true;
@@ -208,6 +272,13 @@ impl Meadow {
                     return;
                 }
                 self.act(b);
+                if b == Zone(zoning::Action::Overlay) {
+                    // Fit the full street between the inspector and community controls.
+                    self.camera.radius = 52.;
+                    self.camera.target.x += 1.;
+                    self.zoom = self.camera.radius;
+                    self.refresh();
+                }
                 if matches!(b, Level(_)) {
                     self.selected = None;
                     if self.layer == 0 {
@@ -322,20 +393,32 @@ pub(super) const CLIPS: &[&[u8]] = &[
     include_bytes!("voice/02.mp3"),
     include_bytes!("voice/03.mp3"),
     include_bytes!("voice/04.mp3"),
+    include_bytes!("voice/34.mp3"),
+    include_bytes!("voice/35.mp3"),
+    include_bytes!("voice/36.mp3"),
+    include_bytes!("voice/27.mp3"),
     include_bytes!("voice/05.mp3"),
     include_bytes!("voice/06.mp3"),
+    include_bytes!("voice/28.mp3"),
     include_bytes!("voice/07.mp3"),
     include_bytes!("voice/08.mp3"),
+    include_bytes!("voice/29.mp3"),
+    include_bytes!("voice/30.mp3"),
     include_bytes!("voice/09.mp3"),
     include_bytes!("voice/10.mp3"),
+    include_bytes!("voice/31.mp3"),
+    include_bytes!("voice/32.mp3"),
     include_bytes!("voice/11.mp3"),
     include_bytes!("voice/12.mp3"),
     include_bytes!("voice/13.mp3"),
+    include_bytes!("voice/37.mp3"),
     include_bytes!("voice/14.mp3"),
     include_bytes!("voice/15.mp3"),
     include_bytes!("voice/16.mp3"),
     include_bytes!("voice/17.mp3"),
+    include_bytes!("voice/38.mp3"),
     include_bytes!("voice/18.mp3"),
+    include_bytes!("voice/33.mp3"),
     include_bytes!("voice/19.mp3"),
     include_bytes!("voice/20.mp3"),
     include_bytes!("voice/21.mp3"),
@@ -409,20 +492,21 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
             outline(c, [a, b, e - a, f - b], pulse);
         }
     }
-    c.panel([232., 64., 658., 113.], BG);
+    let x = if g.zone_active() { 306. } else { 232. };
+    c.panel([x, 64., 626., 113.], BG);
     c.rect(
-        [232., 64., 658. * (i + 1) as f32 / STEPS.len() as f32, 3.],
+        [x, 64., 626. * (i + 1) as f32 / STEPS.len() as f32, 3.],
         GOLD,
     );
     c.text(
-        250.,
+        x + 12.,
         79.,
         0,
         &format!("FIRST SETTLEMENT     /     {} OF {}", i + 1, STEPS.len()),
         GOLD,
     );
     c.text(
-        250.,
+        x + 12.,
         105.,
         2,
         if matches!(task, Wait) && g.paused {
@@ -432,10 +516,10 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
         },
         WHITE,
     );
-    c.text(250., 142., 0, detail, SOFT);
+    c.text(x + 12., 142., 0, detail, SOFT);
     let sound = &g.access.bells;
     c.text(
-        505.,
+        x + 270.,
         79.,
         0,
         &format!(
@@ -449,8 +533,8 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
         ),
         SOFT,
     );
-    c.buttons.push(([232., 64., 658., 113.], Ignore));
-    c.button([748., 73., 130., 28.], "Skip   Esc", LeaveLesson, false);
+    c.buttons.push(([x, 64., 626., 113.], Ignore));
+    c.button([x + 485., 73., 130., 28.], "Skip   Esc", LeaveLesson, false);
     if target == Some(Graduate) {
         let done = [516., 539., 248., 42.];
         c.button(done, "Keep playing", Graduate, true);
@@ -577,6 +661,53 @@ fn funded_mouse_graduation() {
                 .values()
                 .any(|r| floor(r.home) == level && r.ancestry & (1 << level) != 0));
         }
+        for (x, mask, label) in [
+            (51, 7, None),
+            (55, 4, Some("Canopy market")),
+            (57, 2, Some("Forge")),
+        ] {
+            let id = c.root(tile(x, 47).unwrap());
+            assert_eq!(c.zone_rule(id).mask, mask);
+            if let Some(expected) = label {
+                assert!(c.world.lots[&id].built());
+                assert_eq!(c.site_label(id), expected);
+            }
+        }
+        let clinic = tile(44, 45).unwrap();
+        assert_eq!(c.world.lots[&clinic].kind, Clinic);
+        assert!(c.world.lots[&clinic].built());
+        assert_eq!(c.civic_style(clinic), 2);
+        for x in 43..=44 {
+            let id = tile(x, 47).unwrap();
+            assert!(c.world.lots[&id].built());
+            assert_eq!(c.zone_rule(id).mask, 1);
+            assert_eq!(c.operator(id), 0);
+        }
+        let mut claimed = std::collections::BTreeSet::new();
+        for &id in c
+            .world
+            .plots
+            .keys()
+            .filter(|&&i| c.world.lots[&i].kind == Homes)
+        {
+            for cell in c.property(id) {
+                let base = cell % PLANE;
+                assert!(
+                    claimed.insert(base),
+                    "shared residential footprint at {base}"
+                );
+                if floor(id) > 0 {
+                    assert_eq!(c.surface_owner(base), Some(id));
+                }
+            }
+        }
+        for x in 45..=50 {
+            let base = tile(x, 47).unwrap();
+            let id = c.surface_owner(base).unwrap_or(base);
+            assert_eq!((c.zone_rule(id).mode, c.zone_rule(id).mask), (2, 6));
+            assert!(matches!(c.operator(id), 1 | 2));
+        }
+        assert_eq!(g.zone.brush, ZoneRule::default());
         let save = c.encode().unwrap();
         c.restore(&save).unwrap();
         let start = c.day();
@@ -594,7 +725,7 @@ fn funded_mouse_graduation() {
 #[test]
 fn interrupted_lesson_can_resume_or_skip() {
     let mut g=Meadow::new(&serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap());
-    g.walk_lesson(16);
+    g.walk_lesson(26);
     g.tick(1.);
     g.event(&WindowEvent::Focused(false));
     let before = g.city.world.ticks;
@@ -645,7 +776,7 @@ fn guided_strokes_only_pay_for_dragged_tiles() {
     assert_eq!(g.lesson, Some(3));
     assert_eq!(g.city.world.finance.cash, 19968);
     let mut farm=Meadow::new(&serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap());
-    farm.walk_lesson(7);
+    farm.walk_lesson(12);
     let start = tile(51, 47).unwrap();
     let before = farm.city.world.lots.len();
     panel::draw(&mut farm);
@@ -656,24 +787,30 @@ fn guided_strokes_only_pay_for_dragged_tiles() {
     assert_eq!(farm.city.world.lots.len(), before);
     farm.left_button(false);
     assert_eq!(farm.city.world.lots.len(), before + 9);
-    assert_eq!(farm.lesson, Some(7));
+    assert_eq!(farm.lesson, Some(12));
     click(&mut farm, start + 3, true);
     click(&mut farm, start + 3 * SIDE, false);
     assert_eq!(farm.city.world.lots.len(), before + 16);
-    assert_eq!(farm.lesson, Some(8));
+    assert_eq!(farm.lesson, Some(13));
     assert!(!farm.city.world.finance.unlimited);
 }
 
 #[test]
 fn wheel_reaches_real_tree_and_returns_to_ground() {
     let mut g=Meadow::new(&serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap());
-    g.walk_lesson(22);
+    g.walk_lesson(34);
     g.lesson_action(LeaveLesson);
     panel::draw(&mut g);
     g.relief = view::Relief::bake(&g);
     let before = g.city.encode().unwrap();
     // Aim at the near house. Its roof obscures the landing from this direction.
-    let deck = g.city.organic_focus(2).unwrap() + SIDE;
+    let deck = *g
+        .city
+        .world
+        .plots
+        .keys()
+        .find(|&&id| floor(id) == 2 && g.city.world.lots[&id].kind == Homes)
+        .unwrap();
     assert_eq!(g.city.world.lots[&deck].kind, Homes);
     g.camera.target.y += 2.;
     let p = point(deck);
@@ -688,6 +825,8 @@ fn wheel_reaches_real_tree_and_returns_to_ground() {
     assert!(g.climb < 0.01);
     assert_eq!(g.treetop, None);
     let mine = g.city.organic_focus(1).unwrap();
+    // Approach from the street. From behind, the new hill masks the landing.
+    g.camera.yaw = std::f32::consts::PI;
     g.camera.target = point(mine);
     g.cursor = project(&g, point(mine) + V::Y * 1.2);
     assert_eq!(g.landmark(), Some(mine));
@@ -700,7 +839,7 @@ fn wheel_reaches_real_tree_and_returns_to_ground() {
 
 #[test]
 fn paused_targets_pulse_without_changing_the_hit_boxes() {
-    for i in [4, 5, 25] {
+    for i in [4, 5, 6, 23, 28, 29, 30, 37] {
         let mut g=Meadow::new(&serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap());
         g.walk_lesson(i);
         let first = panel::draw(&mut g);

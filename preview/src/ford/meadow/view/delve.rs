@@ -25,7 +25,7 @@ fn sigil(m: &mut Mesh, p: V, seed: u32) {
 }
 
 // Recessed vault and its individual wedge stones. Local +Z points outward.
-fn arch(m: &mut Mesh, p: V, r: f32, door: bool) {
+pub(super) fn arch(m: &mut Mesh, p: V, r: f32, door: bool) {
     let h = r * 1.67;
     let stone = r * 0.32;
     let lip = V::Z * 0.073;
@@ -135,68 +135,117 @@ pub(super) fn home(m: &mut Mesh, p: V, id: Id, w: f32, d: f32) {
     let seed = u32::from(id) * 117;
     let center = p + V::Z * (1. - d);
     block(m, center, w * 2. - 0.035, 0.057, d * 2. - 0.035, BASALT);
-    let q = p + V::new(0., 0.052, -0.064);
-    block(m, q, 1.224, 1.224, 1.224, BASALT);
-    for (index, out) in [V::Z, V::X, -V::Z, -V::X].into_iter().enumerate() {
-        let start = m.0.len();
-        gallery(m, index == 0, seed + index as u32);
-        for v in &mut m.0[start..] {
-            let pos = q + out * (0.613 + v[2]) + V::Y * v[1] + V::Y.cross(out) * v[0];
-            v[..3].copy_from_slice(&pos.to_array());
-        }
+
+    // Leave the living floor open to the cutaway camera. Each extra depth
+    // adds a sleeping alcove, with one carved gallery along the rear wall.
+    let q = p + V::Y * 0.061;
+    let rear = q + V::Z * (1.14 - 2. * d);
+    block(m, rear, 1.93, 1.22, 0.21, BASALT);
+    let start = m.0.len();
+    gallery(m, false, seed);
+    for v in &mut m.0[start..] {
+        v[0] += rear.x;
+        v[1] += rear.y;
+        v[2] += rear.z + 0.12;
     }
-    // Interlocking seams of columnar rock continue above and behind the rooms.
-    for row in 0..(d as u32 * 2) {
-        for col in 0..(w as u32 * 2) {
-            let key = seed + row * 73 + col * 13;
-            let x = (col as f32 + 0.5 - w) * 0.938;
-            let z = 0.484 - row as f32 * 0.915;
-            let high = 1.28 + noise(key) * 0.38 + 0.32 * (1. - z).min(1.8);
-            let foot = if x.abs() < 0.6 && row < 2 { 1.169 } else { 0. };
-            let at = q + V::new(x, foot, z);
-            let c = BASALT.map(|v| v * (0.69 + noise(key + 1) * 0.67));
-            // Keep the fracture planes nonparallel. The top is a triangular
-            // fan with one high corner, rather than a row of level caps.
-            let ridge = at + V::new(0.08, high - foot + 0.19, 0.11);
-            let edge = |i: u32| {
-                let n = i % 7;
-                let (s, c) = (std::f32::consts::TAU * n as f32 / 7.).sin_cos();
-                let dir = V::new(s, 0., c);
-                let seam = high - foot - 0.08 + noise(key + n + 6) * 0.18;
-                (
-                    at + dir * 0.525,
-                    at + dir * 0.473 + V::Y * seam,
-                    at + dir * (0.24 + noise(key + n + 13) * 0.16) + V::Y * (seam + 0.143),
-                )
-            };
-            for i in 0..7 {
-                let (a, b, f) = edge(i);
-                let (u, v, z) = edge(i + 1);
-                let tint = c.map(|x| x * (0.95 + noise(key + i + 23) * 0.28));
-                quad(m, [a, u, v, b], c);
-                quad(m, [b, v, z, f], tint);
-                m.tri(f.to_array(), z.to_array(), ridge.to_array(), tint);
+    let textile = [
+        [0.65, 0.064, 0.035],
+        [0.019, 0.30, 0.31],
+        [0.23, 0.085, 0.38],
+    ][id as usize % 3];
+    // Larger halls have a hearth to one side and a pantry opposite it.
+    if w >= 2. {
+        block(m, rear, w * 2. - 0.17, 1.19, 0.2, BASALT);
+        let hearth = rear + V::new(w - 0.603, 0., 0.286);
+        block(m, hearth, 0.812, 0.716, 0.41, ASH);
+        block(m, hearth + V::Y * 0.712, 0.89, 0.118, 0.5, BRONZE);
+        block(m, hearth + V::Z * 0.211, 0.544, 0.493, 0.048, VOID);
+        block(m, hearth + V::Z * 0.27, 0.757, 0.085, 0.312, BASALT);
+        for i in 0..5 {
+            let flame = hearth + V::new((i as f32 - 2.) * 0.084, 0.085, 0.265);
+            m.ring(
+                flame.to_array(),
+                0.082,
+                0.,
+                0.112 + noise(seed + i) * 0.253,
+                5,
+                FIRE,
+            );
+        }
+        let pantry = rear + V::new(0.62 - w, 0., 0.235);
+        block(m, pantry, 0.828, 0.97, 0.171, WOOD);
+        for n in 0..3 {
+            let shelf = pantry + V::new(0., 0.095 + n as f32 * 0.31, 0.117);
+            block(m, shelf, 0.842, 0.049, 0.279, BRONZE);
+            for i in 0..4 {
+                let jar = shelf + V::new((i as f32 - 1.5) * 0.19, 0.05, 0.023);
+                m.ring(
+                    jar.to_array(),
+                    0.077,
+                    0.047,
+                    0.121 + noise(seed + n * 4 + i) * 0.083,
+                    6,
+                    if i % 2 == 0 { PLASTER } else { textile },
+                );
             }
         }
     }
-    m.ring((q + V::Y * 1.17).to_array(), 0.631, 0.273, 0.414, 8, BASALT);
-    // Small mineral veins break up the cap when viewed from overhead.
-    for i in 0..4 {
-        let q = q + V::new((i as f32 - 1.5) * 0.141, 1.21, -0.113);
-        m.ring(
-            q.to_array(),
-            0.111,
-            0.,
-            0.354 + noise(seed + i) * 0.406,
-            5,
-            [19.2, 1., 0.],
+    for row in 0..d as u32 {
+        let t = q - V::Z * (2. * row as f32);
+        for side in [-1., 1.] {
+            let edge = t + V::X * (w - 0.08) * side;
+            block(m, edge, 0.14, 0.31, 1.94, ASH);
+            block(m, edge + V::Y * 0.31, 0.15, 0.035, 1.95, BRONZE);
+            let post = edge + V::Z * 0.82;
+            block(m, post, 0.16, 0.55, 0.18, BASALT);
+            block(m, post + V::Y * 0.55, 0.14, 0.14, 0.14, FIRE);
+            block(m, post + V::Y * 0.69, 0.16, 0.04, 0.16, GILT);
+        }
+        // Bound rug, raised timber bed, pillow and a folded wool cover.
+        rect(m, t + V::new(0.15, 0.006, 0.29), 1.12, 0.91, GILT);
+        rect(m, t + V::new(0.15, 0.012, 0.29), 1.02, 0.8, textile);
+        let bed = t + V::new(-0.56, 0., 0.04);
+        block(m, bed, 0.47, 0.17, 1.07, WOOD);
+        block(m, bed + V::Y * 0.17, 0.45, 0.093, 1.04, PLASTER);
+        block(
+            m,
+            bed + V::new(0., 0.255, 0.156),
+            0.456,
+            0.052,
+            0.72,
+            textile,
+        );
+        block(
+            m,
+            bed + V::new(0., 0.253, -0.353),
+            0.339,
+            0.094,
+            0.201,
+            [0.97, 0.88, 0.68],
+        );
+        let table = t + V::new(0.34, 0., 0.13);
+        block(m, table, 0.11, 0.24, 0.11, WOOD);
+        block(m, table + V::Y * 0.24, 0.62, 0.075, 0.4, BRONZE);
+        block(m, table + V::Y * 0.315, 0.09, 0.124, 0.09, FIRE);
+        for sign in [-1., 1.] {
+            block(m, table + V::Z * 0.37 * sign, 0.22, 0.16, 0.18, WOOD);
+        }
+    }
+    // The low threshold leaves a visible route to the street.
+    for side in [-1., 1.] {
+        block(
+            m,
+            q + V::new(side * 0.61, 0., 0.9),
+            0.5,
+            0.145,
+            0.15,
+            BASALT,
         );
     }
 }
-
 #[test]
 fn carved_rooms_fit_their_parcels() {
-    for (w, d) in [(1., 1.), (2., 2.), (1., 3.)] {
+    for (w, d) in [(1., 1.), (2., 2.), (1., 3.), (3., 3.), (4., 4.)] {
         let mut m = Mesh::default();
         home(&mut m, V::ZERO, 417, w, d);
         assert!(m.0.iter().all(|v| v[0].abs() <= w

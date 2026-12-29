@@ -142,6 +142,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     );
     let city = &g.city;
     let d = &city.total;
+    zoning::overlay(&mut c, g);
     ribbon::top(&mut c, g);
     layer_controls(&mut c, g);
     if ribbon::standard(g)
@@ -154,7 +155,10 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
             .selected
             .map(|id| city.estate_at(id).unwrap_or_else(|| city.root(id)));
         let network = selected.and_then(|id| {
-            if let Some(road) = city.estate_road(id) {
+            if let Some(road) = city
+                .estate_road(id)
+                .or_else(|| city.service_at(id).and_then(|root| city.service_road(root)))
+            {
                 Some(city.network[road as usize])
             } else if city.network[id as usize] != SIZE {
                 Some(city.network[id as usize])
@@ -163,8 +167,23 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
             }
         });
         let local = network.and_then(|net| city.districts.get(&net));
+        let district = local.unwrap_or(d);
+        let mut places: [u32; SERVICES.len()] =
+            std::array::from_fn(|i| district.staffed[i] * city.effective_capacity(i));
+        // Public seats are per worker and include each building's active design bonus.
         if d.people > 0 {
-            let district = local.unwrap_or(d);
+            for (i, k) in SERVICES.iter().enumerate().filter(|(_, k)| k.special()) {
+                places[i] = city
+                    .world
+                    .plots
+                    .keys()
+                    .filter(|&&id| {
+                        city.world.lots[&id].kind == *k
+                            && (local.is_none() || city.district(id) == network)
+                    })
+                    .map(|&id| city.civic_capacity(id))
+                    .sum();
+            }
             let box1 = [x, 85., 328., 232.];
             c.panel(box1, BG);
             c.buttons.push((box1, Ignore));
@@ -203,10 +222,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                     WHITE,
                 );
                 for (offset, value) in [
-                    (
-                        110.,
-                        (district.staffed[i] * city.effective_capacity(i)).to_string(),
-                    ),
+                    (110., places[i].to_string()),
                     (
                         174.,
                         format!("{}/{}", district.staffed[i], district.open[i]),
@@ -284,6 +300,22 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
             );
         }
         if let Some(id) = selected {
+            if (g.tray == 0 || g.lesson.is_some()) && !g.zone_active() {
+                let lines = city.bonus_lines(id);
+                if !lines.is_empty() {
+                    ribbon::frame(&mut c, [14., 239., 318., 53. + lines.len() as f32 * 23.]);
+                    c.text(27., 251., 1, "Local bonuses", GOLD);
+                    for (n, line) in lines.iter().enumerate() {
+                        c.text(
+                            27.,
+                            279. + n as f32 * 23.,
+                            0,
+                            line,
+                            if n == 0 { GOLD } else { WHITE },
+                        );
+                    }
+                }
+            }
             let y = if d.people > 0 { 327. } else { 85. };
             let box2 = [x, y, 328., 292.];
             c.panel(box2, BG);
@@ -293,11 +325,27 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                 x,
                 y + 12.,
                 0,
-                &format!(
-                    "{}   /   Parcel {id}   /   {}, {}",
-                    LEVELS[floor(id) as usize],
-                    id % SIDE + 1,
-                    id % PLANE / SIDE + 1
+                &city.civic_plan(id).map_or_else(
+                    || {
+                        format!(
+                            "{}   /   Parcel {id}   /   {}, {}",
+                            LEVELS[floor(id) as usize],
+                            id % SIDE + 1,
+                            id % PLANE / SIDE + 1
+                        )
+                    },
+                    |p| {
+                        format!(
+                            "{}   /   {} {}",
+                            p.architecture(),
+                            if city.estate_at(id).is_some() {
+                                "Crew"
+                            } else {
+                                "Serves"
+                            },
+                            p.public()
+                        )
+                    },
                 ),
                 GOLD,
             );
@@ -336,17 +384,14 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                     );
                 }
             } else if let Some(l) = city.world.lots.get(&id) {
+                let label = if city.extraction(id) {
+                    "Extraction"
+                } else {
+                    l.kind.label()
+                };
                 let title = city.world.plots.get(&id).map_or_else(
-                    || l.kind.label().to_owned(),
-                    |p| {
-                        format!(
-                            "{}  {}x{}  /  Gate {}",
-                            l.kind.label(),
-                            p.width,
-                            p.depth,
-                            p.front
-                        )
-                    },
+                    || label.to_owned(),
+                    |p| format!("{}  {}x{}  /  Gate {}", label, p.width, p.depth, p.front),
                 );
                 c.text(x, y + 37., 1, &title, WHITE);
                 let line = if l.kind.road() {
@@ -389,14 +434,13 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                     )
                 } else if city.staffed(id) {
                     let i = l.kind.service().unwrap();
-                    let gap = local.map_or(0, |d| {
-                        d.people
-                            .saturating_sub(d.staffed[i] * city.effective_capacity(i))
-                    });
-                    format!(
-                        "{} places  /  {gap} unserved locally",
+                    let gap = local.map_or(0, |d| d.people.saturating_sub(places[i]));
+                    let capacity = if l.kind.special() {
+                        city.civic_capacity(id)
+                    } else {
                         city.effective_capacity(i)
-                    )
+                    };
+                    format!("{capacity} places  /  {gap} local shortfall")
                 } else {
                     "No worker / Connect more homes".into()
                 };
@@ -409,16 +453,12 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                 if l.built() {
                     let stock = e.stock.get(&id).copied().unwrap_or_default();
                     let info = match l.kind {
-                        Homes | Farms | Commerce => format!(
+                        Homes => format!(
                             "Meals stored   {}   {}",
                             stock,
-                            if l.kind == Homes && city.hungry(id) {
-                                " / Hungry"
-                            } else {
-                                ""
-                            }
+                            if city.hungry(id) { " / Hungry" } else { "" }
                         ),
-                        Industry => format!("Tools {}  /  Farm repairs {}", e.tools, e.repairs),
+                        Farms | Commerce | Industry => city.output_line(id),
                         _ => String::new(),
                     };
                     c.text(x, y + 90., 0, &info, GOLD);
@@ -607,7 +647,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
             Road | Stone => {
                 "Drag a road anywhere. Paint homes beside it, then press Space to grow."
             }
-            Homes => "Drag beside a road. Policy sets which households can move in.",
+            Homes => "Drag beside a road. Choose who can move in under Community.",
             Farms => "Paint at least 3x2 or 2x3 by a road. Allow 4x4 for a large farm.",
             Commerce | Industry => {
                 "Drag a zone beside a road. Local demand determines when it develops."
@@ -619,7 +659,27 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     };
     let strip = if ribbon::standard(g) { 615. } else { 653. };
     let plan;
-    let hint = if let Some((a, b)) = g.stroke.zip(g.hover).filter(|_| g.tool.road()) {
+    let hint = if let Some((a, b)) = g.stroke.zip(g.hover).filter(|_| {
+        g.layer == 0
+            && !g.guided()
+            && g.zone.brush.habitat >= 2
+            && matches!(g.tool, Homes | Farms | Commerce | Industry)
+    }) {
+        let preview = city.zone_plan(a, b, g.tool, g.zone.brush);
+        plan = format!(
+            "{} tiles / {} crowns   {}",
+            preview.cells.len(),
+            preview.bill,
+            if preview.cells.is_empty() {
+                "Choose a clear site beside a road"
+            } else if city.world.finance.available() < preview.bill {
+                "Insufficient funds"
+            } else {
+                "Release to zone and connect"
+            }
+        );
+        &plan
+    } else if let Some((a, b)) = g.stroke.zip(g.hover).filter(|_| g.tool.road()) {
         let bill = city.build_cost(a, b, g.tool);
         let text = format!("{} tiles   /   {} crowns", area(a, b, g.tool).len(), bill);
         let width = super::super::ui::width(0, &text) + 22.;

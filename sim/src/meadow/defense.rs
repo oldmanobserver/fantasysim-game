@@ -245,7 +245,13 @@ impl City {
                 d.order = Order::Hold;
                 d.decision = Decision::Assemble;
                 d.elapsed = 0;
-                d.pressure = 48;
+                // Early warning shortens the opening response. A reinforced
+                // refuge mitigates the initial burden of a disaster drill.
+                let mut warning = self.estate_bonus_for(district, CastleKind::Keep, 3);
+                if !d.threats {
+                    warning = warning.max(self.estate_bonus_for(district, CastleKind::Refuge, 2));
+                }
+                d.pressure = (48 - 48 * warning / 100) as u16;
                 d.arrived = 0;
                 d.blocked = 0;
                 d.waiting = 0;
@@ -350,12 +356,12 @@ impl City {
         d.waiting = 0;
         d.arrived = 0;
         if d.active {
+            let capacity = self.refuge_capacity(&d);
             let mut e = std::mem::take(&mut self.world.economy);
             d.team.retain(|i| e.residents.contains_key(i));
             d.civilians.retain(|i| e.residents.contains_key(i));
             d.guards = d.team.len() as u16;
             let mut deployed = 0;
-            let capacity = self.refuge_capacity(&d);
             let to_rally = self.response_routes(rally);
             let to_refuge = self.response_routes(d.shelter.unwrap());
             let mut places = capacity;
@@ -431,11 +437,25 @@ impl City {
                     Recover
                 };
                 if matches!(d.decision, Escort | Barricade | Recover) {
-                    d.pressure = d.pressure.saturating_sub(if d.decision == Escort {
+                    let net = self.network[rally as usize];
+                    let keep = self
+                        .estate_bonus_for(net, CastleKind::Keep, 2)
+                        .max(self.estate_bonus_for(net, CastleKind::Keep, 4));
+                    let specialist = match d.decision {
+                        Recover => self.estate_bonus_for(net, CastleKind::Refuge, 3),
+                        Barricade => self.estate_bonus_for(net, CastleKind::Citadel, 3),
+                        _ => 0,
+                    };
+                    let impact = if d.decision == Escort {
                         effective.div_ceil(2)
                     } else {
                         effective
-                    });
+                    };
+                    // Distribute fractional effort over the response, even for one guard.
+                    let extra = u64::from(impact) * u64::from((keep + specialist).min(35));
+                    let t = u64::from(d.elapsed);
+                    let gain = (t * extra / 100 - (t - 1) * extra / 100) as u16;
+                    d.pressure = d.pressure.saturating_sub(impact.saturating_add(gain));
                 }
                 if d.pressure == 0 || d.elapsed >= 48 {
                     d.decision = if d.pressure == 0 {

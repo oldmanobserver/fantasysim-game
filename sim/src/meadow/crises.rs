@@ -105,11 +105,21 @@ impl City {
             1
         };
         let burden = if i == 0 { (people / 8).clamp(1, 8) } else { 10 };
+        let net = self.district(home)?;
+        let roots = self.roots_by_home().get(&home).copied().unwrap_or_default();
+        let prevention = match i {
+            0 => self.local_service(net, roots, Hospital, 3),
+            1 => self
+                .local_service(net, roots, Shelter, 2)
+                .max(self.estate_bonus_for(net, CastleKind::Refuge, 2)),
+            _ => self.estate_bonus_for(net, CastleKind::Citadel, 3),
+        }
+        .max(self.local_service(net, roots, services::Kind::Temple, 2));
         Some(Incident {
             home,
             people,
             day: self.day(),
-            burden: (scale * burden).min(people),
+            burden: ((scale * burden).min(people) * (100 - prevention) / 100).max(1),
             teams: false,
             protected: false,
         })
@@ -182,13 +192,42 @@ impl City {
             let origin = event.home;
             let net = self.district(origin).filter(|&n| n != SIZE);
             let care = net.is_some_and(|n| {
-                let clinic = i == 0 && self.districts.get(&n).is_some_and(|d| d.staffed[3] > 0);
+                let roots = self
+                    .roots_by_home()
+                    .get(&origin)
+                    .copied()
+                    .unwrap_or_default();
+                let clinic = i == 0
+                    && self
+                        .public_places(Clinic)
+                        .get(&n)
+                        .is_some_and(|s| s.accepts(roots));
                 clinic
-                    || self.world.services.sites.values().any(|s| {
+                    || self.world.services.sites.iter().any(|(&id, s)| {
                         s.kind == [Hospital, Shelter, Academy][i]
+                            && self.world.civics.get(id).permits(roots)
                             && s.served > 0
                             && s.road.is_some_and(|r| self.network[r as usize] == n)
                     })
+            });
+            let recovery = net.map_or(0, |net| {
+                let roots = self
+                    .roots_by_home()
+                    .get(&origin)
+                    .copied()
+                    .unwrap_or_default();
+                let clinic = self.school_or_clinic(Clinic);
+                let healing = clinic
+                    .get(&net)
+                    .into_iter()
+                    .flatten()
+                    .filter(|(p, _)| p.style == 3 && p.permits(roots))
+                    .map(|(_, v)| *v)
+                    .max()
+                    .unwrap_or(0);
+                self.local_service(net, roots, Hospital, 2)
+                    .max(self.estate_bonus_for(net, CastleKind::Refuge, 3))
+                    .max(if i == 0 { healing } else { 0 })
             });
             let mut homes = Vec::new();
             if let Some(n) = net {
@@ -206,7 +245,8 @@ impl City {
             }
             let e = h.active.as_mut().unwrap();
             e.protected = care;
-            let response = u32::from(care) * 2 + u32::from(e.teams) * 4;
+            let base = u32::from(care) * 2 + u32::from(e.teams) * 4;
+            let response = base + (((1 + base) * recovery + 50) / 100);
             // Care interrupts transmission. Recovery also sets in naturally.
             let exposed = e.burden.div_ceil(4) as usize;
             if i == 0 && day - e.day < 6 && response == 0 {

@@ -65,7 +65,7 @@ fn bay(m: &mut Mesh, p: V, n: u32) {
 }
 
 // A fluted leaf vault with raised edges and a tip that leans into the tree.
-fn vault(m: &mut Mesh, p: V, seed: u32) {
+pub(super) fn vault(m: &mut Mesh, p: V, seed: u32) {
     let tall = noise(seed + 32);
     let tint = if noise(seed) > 0.5 {
         [0.086, 0.35, 0.14]
@@ -258,5 +258,124 @@ fn gallery_and_living_crown_fit_the_home() {
             .iter()
             .all(|v| v[0].abs() <= 1. && v[2].abs() <= 1. && (-1.3..2.8).contains(&v[1])));
         assert!(m.0.iter().any(|v| v[1] > 1.8 && v[3] == 15.));
+    }
+}
+
+// A paired gallery shares a trunk and connects to the actual road-facing tile.
+// The curved bridge stops inside the reserved property, at the adjoining lane.
+fn bridge(m: &mut Mesh, a: V, b: V) {
+    let across = (b - a).normalize().cross(V::Y);
+    let count = ((b - a).length() / 0.162).ceil() as usize;
+    let at = |i: usize| {
+        let t = i as f32 / count as f32;
+        a.lerp(b, t) - V::Y * (0.09 * (t * std::f32::consts::PI).sin())
+    };
+    for i in 0..count {
+        let l = at(i);
+        let r = at(i + 1);
+        let arm = across * 0.312;
+        quad(
+            m,
+            [l - arm, l + arm, r + arm, r - arm],
+            if i % 2 == 0 {
+                WOOD
+            } else {
+                [0.448, 0.199, 0.067]
+            },
+        );
+        for side in [-arm, arm] {
+            let f = l + side;
+            let g = r + side;
+            let y = V::Y * 0.215;
+            quad(m, [f, g, g - V::Y * 0.075, f - V::Y * 0.075], HEART);
+            quad(m, [f + y, g + y, g + y * 1.11, f + y * 1.11], HONEY);
+            if i % 3 == 0 {
+                m.ring(f.to_array(), 0.026, 0.021, 0.275, 5, BIRCH);
+                m.ring((f + y * 1.26).to_array(), 0.035, 0., 0.093, 5, AMBER);
+            }
+        }
+    }
+}
+pub(super) fn complex(m: &mut Mesh, p: V, id: Id, w: f32, d: f32) {
+    let center = p + V::Z * (1. - d);
+    let seed = u32::from(id);
+    let arrival = p + V::new(1. - w, 0., 1.);
+    let pad = center + V::Z * (d - 1.).min(0.8);
+    let hub = pad + V::Y * 0.035;
+    m.ring((hub - V::Y * 0.16).to_array(), 0.58, 0.923, 0.15, 14, HEART);
+    m.ring((hub - V::Y * 0.01).to_array(), 0.923, 0., 0.012, 14, HONEY);
+    bridge(m, arrival, hub);
+    if w < 2. || d < 2. {
+        home(m, center, id, 1., 1.);
+        return;
+    }
+    let junction = center + V::Y * 0.61;
+    canopy::limb(
+        m,
+        &[
+            (center - V::Y * 1.9, 0.64),
+            (center, 0.424),
+            (junction, 0.37),
+            (center + V::new(0., 2.67, -0.39), 0.147),
+        ],
+        10,
+        seed,
+    );
+    for side in [-1., 1.] {
+        let h = center + V::new(side * (w - 1.), if side > 0. { 0.34 } else { 0.08 }, 1. - d);
+        canopy::limb(
+            m,
+            &[
+                (center - V::Y * 1.41, 0.294),
+                (h.lerp(center, 0.45) - V::Y * 0.784, 0.21),
+                (h, 0.131),
+            ],
+            7,
+            seed,
+        );
+        home(m, h, id.wrapping_add(u16::from(side > 0.)), 1., 1.);
+        bridge(m, hub, h + V::Z * 0.687);
+        let tip = center + V::new(side * (w - 0.669), 2.009, d * 0.382);
+        let k = seed + u32::from(side > 0.);
+        canopy::limb(
+            m,
+            &[
+                (junction, 0.22),
+                (tip.lerp(junction, 0.46) + V::Y * 0.25, 0.13),
+                (tip, 0.065),
+            ],
+            7,
+            k,
+        );
+        canopy::leaves(m, tip, 0.59, k, 1.12);
+        canopy::leaves(
+            m,
+            tip + V::new(-side * 0.43, 0.33, 0.121),
+            0.54,
+            k + 3,
+            1.15,
+        );
+        if w >= 3. && d >= 3. {
+            let extra = center + V::new(side * (w - 1.), 0.263, d - 1.);
+            home(m, extra, id.wrapping_add(11), 1., 1.);
+            bridge(m, hub, extra - V::X * side * 0.653);
+        }
+    }
+    for k in 0..6 {
+        let t = center + V::new(0., 2.67, -0.39) + spoke(3 * k) * 0.429;
+        canopy::leaves(m, t, 0.447 + 0.235 * noise(seed + k), seed + k, 2.);
+    }
+}
+
+#[test]
+fn connected_gallery_follows_the_reserved_frontage() {
+    for (w, d) in [(1., 1.), (2., 3.), (3., 3.), (4., 4.)] {
+        let mut m = Mesh::default();
+        complex(&mut m, V::ZERO, 271, w, d);
+        assert!(m.0.iter().all(|v| v.iter().all(|n| n.is_finite())));
+        assert!(m
+            .0
+            .iter()
+            .any(|v| v[2] > 0.9 && (v[0] + w - 1.).abs() < 0.5));
     }
 }
