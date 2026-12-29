@@ -25,16 +25,16 @@ fn exit(city: &City, at: Id, want: V, exclude: Option<Id>) -> Option<Id> {
         .max_by(|&a, &b| score(a).total_cmp(&score(b)))
 }
 impl Ride {
-    pub(super) fn position(&self) -> (V, V) {
+    pub(super) fn position(&self, city: &City) -> (V, V) {
         let f = V::new(-self.yaw.sin(), 0., -self.yaw.cos());
-        let p = point(self.from).lerp(point(self.to), self.progress);
+        let p = roads::center(city, self.from).lerp(roads::center(city, self.to), self.progress);
         (
             p + V::Y * (1.22 + 0.019 * (self.stride * std::f32::consts::TAU).sin()),
             f,
         )
     }
-    fn camera(&self) -> Camera {
-        let (eye, f) = self.position();
+    fn camera(&self, city: &City) -> Camera {
+        let (eye, f) = self.position(city);
         Camera {
             target: eye + f * 0.10_f32.cos() - V::Y * 0.10_f32.sin(),
             yaw: self.yaw,
@@ -46,7 +46,7 @@ impl Ride {
         if self.stopped {
             return;
         }
-        let delta = point(self.to) - point(self.from);
+        let delta = roads::center(city, self.to) - roads::center(city, self.from);
         let angle = (-delta.x).atan2(-delta.z) - self.yaw;
         let turn = angle.sin().atan2(angle.cos());
         self.yaw += turn.clamp(-dt * 2.8, dt * 2.8);
@@ -110,7 +110,7 @@ impl Meadow {
         self.access.immersive = true;
         self.flight = Default::default();
         self.ride = Some(ride);
-        self.camera = ride.camera();
+        self.camera = ride.camera(&self.city);
         self.zoom = self.camera.radius;
         self.refresh();
     }
@@ -173,7 +173,7 @@ impl Meadow {
                 return;
             }
             ride.advance(&self.city, dt.min(0.1));
-            self.camera = ride.camera();
+            self.camera = ride.camera(&self.city);
             self.actors = true;
         }
     }

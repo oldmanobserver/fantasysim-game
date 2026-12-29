@@ -14,6 +14,7 @@ pub(super) struct Menu {
     start: Option<(u64, u32, i64)>,
     wedding: Option<u64>,
     offset: usize,
+    relic: usize,
     earlier: u64,
 }
 
@@ -22,6 +23,8 @@ pub(super) enum Action {
     Toggle,
     Page(u8),
     NextHome,
+    NextRelic,
+    Locate,
     Ancestors,
     Review(u64),
     Jump(u64),
@@ -33,6 +36,15 @@ pub(super) enum Action {
     Pin,
     Fork,
     Return,
+}
+
+fn recovered(g: &Meadow) -> impl Iterator<Item = &Ruin> {
+    g.city
+        .world
+        .wilds
+        .ruins
+        .iter()
+        .filter(|r| r.returned.is_some())
 }
 
 fn property(g: &Meadow) -> Option<Id> {
@@ -74,6 +86,17 @@ impl Meadow {
             Page(i) => {
                 self.history.page = i;
                 self.history.earlier = 0;
+            }
+            NextRelic => {
+                let total = recovered(self).count();
+                self.history.relic = (self.history.relic + 1) % total.max(1);
+            }
+            Locate => {
+                let at = recovered(self).nth(self.history.relic).map(|r| r.at);
+                if let Some(id) = at {
+                    self.selected = Some(id);
+                    self.focus_property(id, true);
+                }
             }
             NextHome => {
                 let keys = &self.city.world.lineage.titles;
@@ -118,6 +141,7 @@ impl Meadow {
                     match self.city.restore(data) {
                         Ok(()) => {
                             self.history.start = None;
+                            self.history.relic = 0;
                             self.history.restore_point = None;
                             self.history.earlier = 0;
                             self.selected = None;
@@ -196,6 +220,7 @@ impl Meadow {
                         self.history.start = None;
                         self.selected = None;
                         self.history.offset = 0;
+                        self.history.relic = 0;
                         self.history.earlier = 0;
                         self.refresh();
                         if recovered && a == Fork {
@@ -465,6 +490,34 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             }
             ("REGIONAL RECORD".into(), lines)
         }
+        4 => {
+            let mut lines = Vec::new();
+            let total = recovered(g).count();
+            if let Some(r) = recovered(g).nth(h.relic) {
+                lines.push(format!("{}   /   {} of {total}", r.relic(), h.relic + 1));
+                lines.push(
+                    r.former
+                        .map_or("Ancient ruin".into(), |k| format!("Former {k:?}")),
+                );
+                lines.push(format!("Location {}, {}", r.at % SIDE, r.at / SIDE));
+                lines.push(format!("Ruin recorded on day {}", r.founded));
+                if let Some(i) = r.company {
+                    lines.push(COMPANIES[i as usize].into());
+                }
+                if let Some(day) = r.found {
+                    lines.push(format!("Found on day {day}"));
+                }
+                if let Some(day) = r.returned {
+                    lines.push(format!("Returned on day {day}"));
+                }
+                lines.push(format!("+{} research", r.reward()));
+            } else {
+                lines.push("No relics recovered yet.".into());
+                lines.push("Scout ruins in Defense.".into());
+                lines.push("Keep the trail home clear.".into());
+            }
+            ("RECOVERED RELICS".into(), lines)
+        }
         _ => (format!("MUSEUM   /   DAY {at}"), w.evidence.lines(at)),
     };
     c.text(944., 99., 0, &title, GOLD);
@@ -512,7 +565,18 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 GOLD,
             );
         }
+        4 => {
+            let total = recovered(g).count();
+            if total > 0 {
+                right(418., "Visit site", Locate);
+            }
+            if total > 1 {
+                right(458., "Next relic", NextRelic);
+            }
+            right(498., "Museum", Page(3));
+        }
         _ => {
+            right(418., "Recovered relics", Page(4));
             right(458., "Commemorate", Issue(Decision::Memorial));
             right(498., "Destroy library", Issue(Decision::Library));
             let loss = w.evidence.lost.unwrap_or(day);
@@ -615,4 +679,34 @@ fn history_stops_and_cancels() {
     assert_eq!(day, g.city.day());
     assert!(g.paused);
     assert_eq!(g.city.world.ticks, saved);
+}
+
+#[test]
+fn museum_visits_only_returned_relics_without_changing_the_town() {
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    let street = tile(44, 48).unwrap();
+    g.city.edit(street, street + 18, Road);
+    g.city.edit(street + SIDE, street + SIDE + 18, Homes);
+    for _ in 0..32 {
+        g.city.step();
+    }
+    for _ in 0..2 {
+        g.city.scout_ruin().unwrap();
+    }
+    g.act(History(Toggle));
+    g.act(History(Page(4)));
+    g.act(History(Locate));
+    assert!(g.selected.is_none());
+    for _ in 0..400 {
+        g.city.step();
+    }
+    let ids: Vec<_> = recovered(&g).map(|r| r.at).collect();
+    assert_eq!(ids.len(), 2);
+    let original = g.city.world.clone();
+    for site in [ids[0], ids[1], ids[0]] {
+        g.act(History(Locate));
+        assert_eq!(g.selected, Some(site));
+        g.act(History(NextRelic));
+    }
+    assert!(original == g.city.world);
 }

@@ -4,7 +4,7 @@ use super::*;
 mod housing;
 #[path = "kin.rs"]
 mod kin;
-const YEAR: u32 = 360;
+use crate::meadow::lives::{span, YEAR};
 #[derive(Default, Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Population {
@@ -13,10 +13,39 @@ pub struct Population {
     housing: housing::Housing,
     births: u64,
     deaths: u64,
+    memorials: BTreeMap<u64, Memorial>,
     settlers: u64,
     families: BTreeMap<Id, kin::Family>,
     weddings: u64,
     successions: u64,
+}
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Memorial {
+    day: u64,
+    home: Id,
+    age: u32,
+    ancestry: u8,
+    post: Option<Id>,
+}
+impl Population {
+    fn remember(&mut self, id: u64, day: u64, resident: &Resident) {
+        let age = self
+            .ages
+            .remove(&id)
+            .expect("all live residents aged before review");
+        self.memorials.insert(
+            id,
+            Memorial {
+                day,
+                home: resident.home,
+                age,
+                ancestry: resident.ancestry,
+                post: resident.job,
+            },
+        );
+        self.deaths += 1;
+    }
 }
 impl Society {
     pub(in crate::meadow) fn base_size(&self, home: Id, original: u32) -> u32 {
@@ -41,11 +70,16 @@ impl Society {
 impl City {
     pub fn working_age(&self, id: u64) -> bool {
         self.world
-            .society
-            .population
-            .ages
+            .economy
+            .residents
             .get(&id)
-            .is_none_or(|&a| a >= 18 * YEAR)
+            .is_some_and(|r| self.can_work(id, r.ancestry))
+    }
+    pub(in crate::meadow) fn live_age(&self, id: u64) -> Option<u32> {
+        self.world.society.population.ages.get(&id).copied()
+    }
+    pub(in crate::meadow) fn can_work(&self, id: u64, roots: u8) -> bool {
+        self.live_age(id).is_none_or(|a| a >= span(roots).grown)
     }
     fn settle(&mut self, home: Id, age: u32) -> u64 {
         let w = &mut self.world;
@@ -81,16 +115,17 @@ impl City {
         let mut changed = false;
         let w = &mut self.world;
         for (&id, r) in &w.economy.residents {
+            let life = span(r.ancestry);
             let age = w.society.population.ages.entry(id).or_insert_with(|| {
                 let mix = id.wrapping_mul(7919) ^ u64::from(w.seed);
                 if id.is_multiple_of(11) {
-                    80 * YEAR - 40 - (mix % YEAR as u64) as u32
+                    life.end - 40 - (mix % YEAR as u64) as u32
                 } else {
-                    20 * YEAR + (mix % (45 * YEAR) as u64) as u32
+                    life.grown.max(20 * YEAR) + (mix % (45 * YEAR) as u64) as u32
                 }
             });
             *age = age.saturating_add(1);
-            changed |= *age == 18 * YEAR;
+            changed |= *age == life.grown;
             if w.society.arrivals.get(&r.home) != Some(&id) {
                 groups.entry(r.home).or_default().push(id);
             }
@@ -101,7 +136,9 @@ impl City {
             .arrivals
             .iter()
             .filter(|(_, i)| {
-                self.world.society.population.ages[i] >= 80 * YEAR && !self.on_duty(**i)
+                self.world.society.population.ages[i]
+                    >= span(self.world.economy.residents[i].ancestry).end
+                    && !self.on_duty(**i)
             })
             .map(|(&h, &i)| (h, i))
             .collect();
@@ -110,8 +147,7 @@ impl City {
             let guest = w.economy.residents.remove(&id).unwrap();
             w.economy.lost += u64::from(guest.basket);
             w.society.arrivals.remove(&h);
-            w.society.population.ages.remove(&id);
-            w.society.population.deaths += 1;
+            w.society.population.remember(id, day, &guest);
             changed = true;
         }
         for (home, mut members) in groups {
@@ -120,15 +156,16 @@ impl City {
                 .iter()
                 .copied()
                 .filter(|&id| {
-                    self.world.society.population.ages[&id] >= 80 * YEAR && !self.on_duty(id)
+                    self.world.society.population.ages[&id]
+                        >= span(self.world.economy.residents[&id].ancestry).end
+                        && !self.on_duty(id)
                 })
                 .collect();
             for id in deceased {
                 let w = &mut self.world;
                 let r = w.economy.residents.remove(&id).unwrap();
                 w.economy.lost += u64::from(r.basket);
-                w.society.population.ages.remove(&id);
-                w.society.population.deaths += 1;
+                w.society.population.remember(id, day, &r);
                 members.retain(|&i| i != id);
                 changed = true;
             }
@@ -215,13 +252,28 @@ impl City {
                 age < 10000 * YEAR && self.world.economy.residents.contains_key(id)
             })
             && p.births <= self.world.economy.next_id
-            && p.deaths <= self.world.economy.next_id
+            && p.deaths == p.memorials.len() as u64
+            && p.memorials.iter().all(|(&id, m)| {
+                id > 0
+                    && id <= self.world.economy.next_id
+                    && !self.world.economy.residents.contains_key(&id)
+                    && (1..=7).contains(&m.ancestry)
+                    && m.age >= span(m.ancestry).end
+                    && m.home < SIZE
+                    && m.post.is_none_or(|p| p < SIZE)
+                    && m.day > 0
+                    && m.day <= (self.world.ticks + 240) / 720
+            })
             && p.settlers <= self.world.economy.next_id
     }
     pub fn population_lines(&self, selected: Option<Id>) -> Vec<String> {
         let p = &self.world.society.population;
-        let kids = p.ages.values().filter(|&&a| a < 18 * YEAR).count();
-        let elders = p.ages.values().filter(|&&a| a >= 65 * YEAR).count();
+        let kids = p.ages.keys().filter(|&&id| !self.working_age(id)).count();
+        let elders = p
+            .ages
+            .iter()
+            .filter(|(id, a)| **a >= span(self.world.economy.residents[id].ancestry).elder)
+            .count();
         let mut lines = vec![
             format!("{} residents", self.total.people),
             format!("Children {kids}   Seniors {elders}"),
@@ -271,7 +323,47 @@ fn live_cohorts() {
     }
     assert!(!c.world.economy.residents.contains_key(&id));
     assert_eq!(c.world.society.population.deaths, 1);
+    let memorial = &c.world.society.population.memorials[&id];
+    assert_eq!(memorial.age, 80 * YEAR);
+    assert!(c
+        .family_lines(Some(memorial.home))
+        .iter()
+        .any(|s| s.contains("Old age")));
     assert_eq!(c.total.people as usize, c.world.economy.residents.len());
     assert!(!c.world.finance.unlimited);
     c.restore(&c.encode().unwrap()).unwrap();
+}
+
+#[test]
+fn life_stages_and_inherited_clocks() -> Result<(), String> {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    c.author(
+        creator::Action::Village,
+        tile(44, 46).unwrap(),
+        tile(44, 46).unwrap(),
+    )?;
+    for _ in 0..480 {
+        c.step();
+    }
+    let id = *c.world.economy.residents.keys().next().unwrap();
+    assert_eq!(span(3).grown, 19 * YEAR);
+    assert_eq!(span(6).end, 184 * YEAR);
+    c.world.society.population.ages.insert(id, 19 * YEAR);
+    for (roots, adult) in [(1, true), (2, false), (3, true), (4, false)] {
+        c.world.economy.residents.get_mut(&id).unwrap().ancestry = roots;
+        assert_eq!(c.working_age(id), adult);
+        assert_eq!(c.life_scale(id) < 1., !adult);
+    }
+    c.world.society.population.ages.insert(id, 80 * YEAR - 1);
+    for _ in 0..720 {
+        c.step();
+    }
+    assert!(c.world.economy.residents.contains_key(&id));
+    assert_eq!(c.life_scale(id), 1.);
+    assert!(c
+        .journal_lines(None, 0)
+        .iter()
+        .any(|l| l.contains("Life 240")));
+    c.restore(&c.encode()?)?;
+    Ok(())
 }

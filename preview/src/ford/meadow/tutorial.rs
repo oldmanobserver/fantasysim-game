@@ -2,11 +2,24 @@
 use super::super::ui::{Canvas, BG, GOLD, SOFT, WHITE};
 use super::*;
 use Button::*;
+mod advanced;
+mod course;
+mod foundations;
+mod narration;
+pub(super) use course::{Progress, Training, TITLES};
+pub(super) fn clip(i: usize) -> &'static [u8] {
+    if i < CLIPS.len() {
+        CLIPS[i]
+    } else {
+        narration::TRACKS[i - CLIPS.len()]
+    }
+}
 #[derive(Clone, Copy)]
 enum Task {
     Choose(Button),
     Paint(i32, i32, i32, i32),
     Wait,
+    Run(u8),
 }
 use Task::*;
 const STEPS: &[(Task, &str, &str)] = &[
@@ -206,6 +219,81 @@ const STEPS: &[(Task, &str, &str)] = &[
         "Track progress here. Expand only as fast as supplies can keep up.",
     ),
     (
+        Choose(Tray(1)),
+        "Plan the next road",
+        "Open Road to compare three ways to draw a street.",
+    ),
+    (
+        Choose(RoadShape(2)),
+        "Select Freehand",
+        "Drag a winding route in free play. Red tiles block the whole road.",
+    ),
+    (
+        Choose(RoadShape(0)),
+        "Return to Snap to grid",
+        "Straight line cuts across blocks. Snap to grid follows the rows.",
+    ),
+    (
+        Choose(Tray(9)),
+        "Open Council",
+        "Meet the people choosing where to live and work.",
+    ),
+    (
+        Choose(Tray(12)),
+        "Open Journals",
+        "Look for a resident's age, family background and preferred trade.",
+    ),
+    (
+        Choose(Tray(9)),
+        "Return to Council",
+        "Workers can trade jobs when both benefit and can reach work.",
+    ),
+    (
+        Choose(Tray(11)),
+        "Open Diplomacy",
+        "Explore the settlements on either side of Alder Vale.",
+    ),
+    (
+        Choose(Tray(30)),
+        "Choose Neighbors",
+        "Trade and joint projects can help another town grow.",
+    ),
+    (
+        Choose(Region(0)),
+        "Visit Haven",
+        "Look beyond the valley. Each town develops its own streets.",
+    ),
+    (
+        Choose(Region(3)),
+        "Return to the Vale",
+        "Come back to your street. You can also track a trading caravan.",
+    ),
+    (
+        Choose(Tray(5)),
+        "Open City",
+        "Learn how to explore ruins without turning on monster attacks.",
+    ),
+    (
+        Choose(Breach(breach::Command::Toggle)),
+        "Choose Defense",
+        "Open the expedition and defense controls.",
+    ),
+    (
+        Choose(Breach(breach::Command::Page(breach::Tab::Frontiers))),
+        "Select Frontiers",
+        "Old keeps can leave ruins with relics for later generations.",
+    ),
+    (
+        Choose(Breach(breach::Command::Scout)),
+        "Scout a ruin for 40 crowns",
+        "Discover a nearby site. Companies seek relics when time runs.",
+    ),
+    (
+        Choose(Breach(breach::Command::Toggle)),
+        "Exit Defense",
+        "Keep roads open for returning explorers. Threats are optional.",
+    ),
+    (
         Choose(Graduate),
         "Continue in your own town",
         "Resume to grow. Watch food and cash as you add more homes.",
@@ -224,6 +312,8 @@ impl Meadow {
         self.hover = None;
         self.tray = 0;
         self.layer = 0;
+        self.path = Default::default();
+        self.region = Default::default();
         self.flight = Default::default();
         self.climb = 0.;
         self.treetop = None;
@@ -247,6 +337,12 @@ impl Meadow {
     }
     fn lesson_end(&mut self) {
         self.lesson = None;
+        if self.region.return_to.is_some() {
+            self.region_action(3);
+        }
+        self.breach = Default::default();
+        self.history = Default::default();
+        self.path = Default::default();
         self.zone = Default::default();
         self.civic = Default::default();
         self.stroke = None;
@@ -260,15 +356,21 @@ impl Meadow {
         if let Some(i) = self.lesson {
             self.lesson = Some(i + 1);
             self.pulse = 0.;
-            if matches!(STEPS[i + 1].0, Wait) {
+            if matches!(self.steps()[i + 1].0, Wait | Run(_)) {
                 self.speed = 12;
+                self.clock = 0.;
             }
             self.hud = true;
             self.mark = true;
             self.buttons.clear();
+            self.checkpoint();
         }
     }
     pub(super) fn lesson_action(&mut self, b: Button) {
+        if self.training.number != 0 && matches!(b, Button::Menu | Chapters | LeaveLesson) {
+            self.exit_chapter(false, b == LeaveLesson);
+            return;
+        }
         if b == Button::Menu {
             self.open_menu();
             return;
@@ -278,9 +380,13 @@ impl Meadow {
             return;
         }
         let Some(i) = self.lesson else { return };
-        match STEPS[i].0 {
+        match self.steps()[i].0 {
             Choose(expected) if expected == b => {
                 if b == Graduate {
+                    if self.training.number != 0 {
+                        self.exit_chapter(true, false);
+                        return;
+                    }
                     self.lesson_end();
                     return;
                 }
@@ -297,13 +403,13 @@ impl Meadow {
                 }
                 self.advance();
             }
-            Wait if b == Play && self.paused => self.act(Play),
+            Wait | Run(_) if b == Play && self.paused => self.act(Play),
             _ => {}
         }
     }
     pub(super) fn lesson_allows(&self, id: Id) -> bool {
         let Some(i) = self.lesson else { return true };
-        let Paint(x, z, u, v) = STEPS[i].0 else {
+        let Paint(x, z, u, v) = self.steps()[i].0 else {
             return false;
         };
         let (cx, cz) = (i32::from(id % SIDE), i32::from(id / SIDE));
@@ -311,14 +417,36 @@ impl Meadow {
     }
     pub(super) fn finish_lesson_stroke(&mut self, a: Id, b: Id) {
         let Some(i) = self.lesson else { return };
-        let Paint(x, z, u, v) = STEPS[i].0 else {
+        let Paint(x, z, u, v) = self.steps()[i].0 else {
             return;
         };
         // Endpoints inside a rectangular target keep the whole brush inside it.
         if !self.lesson_allows(a) || !self.lesson_allows(b) || (a == b && (x != u || z != v)) {
             return;
         }
+        if self.shaped() {
+            let start = tile(x, z).unwrap();
+            let end = tile(u, v).unwrap();
+            let knots = self.knots(b);
+            let plan = self.city.road_plan(&knots, self.tool);
+            if !((a == start && b == end) || (a == end && b == start))
+                || plan.blocked.is_some()
+                || !plan.path.iter().all(|&id| self.lesson_allows(id))
+                || (self.path.mode == 2 && !plan.path.contains(&tile(51, 43).unwrap()))
+            {
+                return;
+            }
+            if self.city.lay_road(&knots, self.tool).is_err() {
+                return;
+            }
+            self.path.clear();
+            self.refresh();
+            self.record_drag(i, a, b, knots);
+            self.advance();
+            return;
+        }
         self.commit(a, b);
+        self.record_drag(i, a, b, Vec::new());
         let complete = if self.tool == Inspect {
             self.selected == Some(self.city.root(b))
         } else {
@@ -328,6 +456,8 @@ impl Meadow {
         };
         if complete {
             self.advance();
+        } else {
+            self.checkpoint();
         }
     }
     fn painted(&self, id: Id) -> bool {
@@ -338,7 +468,26 @@ impl Meadow {
             .is_some_and(|lot| lot.kind == self.tool)
     }
     pub(super) fn lesson_tick(&mut self) {
-        if self.lesson.is_some_and(|i| matches!(STEPS[i].0, Wait)) && (self.city.world.ticks >= 144)
+        if let Some(Run(id)) = self.lesson.map(|i| self.steps()[i].0) {
+            if if self.training.number <= 5 {
+                foundations::ready(self, id)
+            } else {
+                advanced::ready(self, id)
+            } {
+                if id == 2 {
+                    self.lesson_camera();
+                }
+                self.paused = true;
+                self.speed = 1;
+                self.clock = 0.;
+                self.advance();
+            }
+            return;
+        }
+        if self
+            .lesson
+            .is_some_and(|i| matches!(self.steps()[i].0, Wait))
+            && (self.city.world.ticks >= 144)
         {
             self.paused = true;
             self.speed = 1;
@@ -353,11 +502,11 @@ impl Meadow {
                 if event.state.is_pressed() && !event.repeat =>
             {
                 match event.physical_key {
-                    PhysicalKey::Code(KeyCode::Escape) => self.lesson_end(),
-                    PhysicalKey::Code(KeyCode::Enter) => match STEPS[i].0 {
+                    PhysicalKey::Code(KeyCode::Escape) => self.lesson_action(LeaveLesson),
+                    PhysicalKey::Code(KeyCode::Enter) => match self.steps()[i].0 {
                         Choose(b) => self.lesson_action(b),
                         Paint(..) => {}
-                        Wait => self.lesson_action(Play),
+                        Wait | Run(_) => self.lesson_action(Play),
                     },
                     PhysicalKey::Code(KeyCode::KeyF) => self.lesson_action(Elevate(-1)),
                     PhysicalKey::Code(KeyCode::KeyR) => self.lesson_action(Elevate(1)),
@@ -380,6 +529,9 @@ impl Meadow {
             }
             WindowEvent::Focused(_) | WindowEvent::CursorMoved { .. } => return false,
             WindowEvent::DroppedFile(_) => {
+                if self.training.number != 0 {
+                    return true;
+                }
                 self.lesson_end();
                 return false;
             }
@@ -442,6 +594,21 @@ pub(super) const CLIPS: &[&[u8]] = &[
     include_bytes!("voice/22.mp3"),
     include_bytes!("voice/23.mp3"),
     include_bytes!("voice/24.mp3"),
+    include_bytes!("voice/41.mp3"),
+    include_bytes!("voice/42.mp3"),
+    include_bytes!("voice/43.mp3"),
+    include_bytes!("voice/44.mp3"),
+    include_bytes!("voice/45.mp3"),
+    include_bytes!("voice/46.mp3"),
+    include_bytes!("voice/47.mp3"),
+    include_bytes!("voice/48.mp3"),
+    include_bytes!("voice/49.mp3"),
+    include_bytes!("voice/50.mp3"),
+    include_bytes!("voice/51.mp3"),
+    include_bytes!("voice/52.mp3"),
+    include_bytes!("voice/53.mp3"),
+    include_bytes!("voice/54.mp3"),
+    include_bytes!("voice/55.mp3"),
     include_bytes!("voice/25.mp3"),
     include_bytes!("voice/26.mp3"),
 ];
@@ -475,10 +642,10 @@ fn outline(c: &mut Canvas<Button>, [x, y, w, h]: [f32; 4], pulse: f32) {
     }
 }
 pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
-    let (task, title, detail) = STEPS[i];
+    let (task, title, detail) = g.steps()[i];
     let target = match task {
         Choose(b) => Some(b),
-        Wait if g.paused => Some(Play),
+        Wait | Run(_) if g.paused => Some(Play),
         _ => None,
     };
     let pulse = if g.access.still {
@@ -500,7 +667,14 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
     }
     if let Paint(x, z, u, v) = task {
         for id in area(tile(x, z).unwrap(), tile(u, v).unwrap(), Inspect) {
-            if g.painted(id) {
+            if g.shaped()
+                && id != tile(x, z).unwrap()
+                && id != tile(u, v).unwrap()
+                && !(g.path.mode == 2 && Some(id) == tile(51, 43))
+            {
+                continue;
+            }
+            if g.painted(id) && !g.shaped() {
                 continue;
             }
             let p = point(id);
@@ -510,21 +684,40 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
         }
     }
     let x = if g.zone_active() { 306. } else { 232. };
-    c.panel([x, 64., 626., 113.], BG);
+    let dy = if g.breach.tab.is_some() || g.history.page != 0 {
+        -15.
+    } else {
+        0.
+    };
+    c.panel([x, 64. + dy, 626., 113.], BG);
     c.rect(
-        [x, 64., 626. * (i + 1) as f32 / STEPS.len() as f32, 3.],
+        [
+            x,
+            64. + dy,
+            626. * (i + 1) as f32 / g.steps().len() as f32,
+            3.,
+        ],
         GOLD,
     );
     c.text(
         x + 12.,
-        79.,
+        79. + dy,
         0,
-        &format!("FIRST SETTLEMENT     /     {} OF {}", i + 1, STEPS.len()),
+        &format!(
+            "{}   /   {} OF {}",
+            if g.training.number == 0 {
+                "FIRST SETTLEMENT".into()
+            } else {
+                format!("CHAPTER {}", g.training.number)
+            },
+            i + 1,
+            g.steps().len()
+        ),
         GOLD,
     );
     c.text(
         x + 12.,
-        105.,
+        105. + dy,
         2,
         if matches!(task, Wait) && g.paused {
             "Resume to continue"
@@ -533,11 +726,11 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
         },
         WHITE,
     );
-    c.text(x + 12., 142., 0, detail, SOFT);
+    c.text(x + 12., 142. + dy, 0, detail, SOFT);
     let sound = &g.access.bells;
     c.text(
         x + 270.,
-        79.,
+        79. + dy,
         0,
         &format!(
             "F11 {}   F12 {}",
@@ -550,11 +743,28 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
         ),
         SOFT,
     );
-    c.buttons.push(([x, 64., 626., 113.], Ignore));
-    c.button([x + 485., 73., 130., 28.], "Skip   Esc", LeaveLesson, false);
+    c.buttons.push(([x, 64. + dy, 626., 113.], Ignore));
+    c.button(
+        [x + 485., 73. + dy, 130., 28.],
+        "Skip   Esc",
+        LeaveLesson,
+        false,
+    );
+    if g.training.number != 0 {
+        c.button([830., 600., 165., 34.], "Save and exit", Chapters, false);
+    }
     if target == Some(Graduate) {
         let done = [516., 539., 248., 42.];
-        c.button(done, "Keep playing", Graduate, true);
+        c.button(
+            done,
+            if g.training.number == 0 {
+                "Keep playing"
+            } else {
+                "Finish chapter"
+            },
+            Graduate,
+            true,
+        );
         outline(c, done, pulse);
     }
     c.panel([458., 604., 364., 26.], BG);
@@ -572,6 +782,8 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
         } else {
             "Left-drag corner to corner"
         }
+    } else if matches!(task, Run(_)) && !g.paused {
+        "Watching your town grow"
     } else if matches!(task, Wait) && !g.paused {
         match g.city.world.ticks {
             0..60 => "Families are moving in",
@@ -581,7 +793,17 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
     } else {
         "Follow gold or press Enter"
     };
-    c.center(640., 609., 0, hint, WHITE);
+    c.center(
+        640.,
+        609.,
+        0,
+        if g.training.failed {
+            "Save failed. Check the save folder."
+        } else {
+            hint
+        },
+        WHITE,
+    );
 }
 #[test]
 fn funded_tutorial_follows_enabled_buttons() {
@@ -609,6 +831,7 @@ fn funded_tutorial_follows_enabled_buttons() {
                 }
             }
             Paint(x, z, u, v) => g.finish_lesson_stroke(tile(u, v).unwrap(), tile(x, z).unwrap()),
+            Run(_) => unreachable!(),
             Wait => {
                 for _ in 0..18 {
                     g.tick(1.);
@@ -654,6 +877,7 @@ impl Meadow {
                     self.left_button(false);
                     continue;
                 }
+                Run(_) => unreachable!(),
                 Wait => {
                     for _ in 0..18 {
                         self.tick(1.);
@@ -664,7 +888,10 @@ impl Meadow {
             }
             self.left_button(true);
             self.left_button(false);
-            if matches!(action, Choose(Visit(_) | Elevate(_))) {
+            if matches!(
+                action,
+                Choose(Visit(_) | Elevate(_) | Region(_) | Breach(breach::Command::Scout))
+            ) {
                 self.tick(1.);
             }
         }
@@ -888,5 +1115,37 @@ fn paused_targets_pulse_without_changing_the_hit_boxes() {
         let steady = panel::draw(&mut g);
         g.tick(0.3);
         assert!(steady == panel::draw(&mut g));
+    }
+}
+
+#[test]
+fn freehand_drag_and_diagonal_bill_match_the_preview() {
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    g.lesson_camera();
+    g.act(Button::Tray(1));
+    for mode in [2, 1] {
+        g.act(Button::RoadShape(mode));
+        panel::draw(&mut g);
+        let a = tile(44, 46).unwrap();
+        let mid = tile(48, 43).unwrap();
+        let b = tile(52, 47).unwrap();
+        g.cursor = project(&g, point(a));
+        g.left_button(true);
+        assert_eq!(g.stroke, Some(a));
+        for id in [mid, b] {
+            g.cursor = project(&g, point(id));
+            assert_eq!(g.hit(), Some(id));
+            g.road_sample(id);
+        }
+        let preview = g.paving(b);
+        assert_eq!(preview.path.contains(&mid), mode == 2);
+        let before = g.city.world.finance.cash;
+        g.left_button(false);
+        assert_eq!(before - g.city.world.finance.cash, preview.bill);
+        assert!(preview
+            .path
+            .iter()
+            .all(|i| g.city.world.lots[i].kind == Road));
+        assert!(g.city.undo(false));
     }
 }

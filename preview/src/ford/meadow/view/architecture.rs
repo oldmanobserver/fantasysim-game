@@ -6,6 +6,42 @@ const OAK: Color = [0.122, 0.048, 0.024];
 
 fn way(m: &mut Mesh, p: V, id: Id, k: Use, city: &City) {
     let stone = k == Stone;
+    if city.world.bends.contains_key(&id) {
+        let center = roads::center(city, id);
+        let ink = [17., 1., if stone { 1. } else { 0. }];
+        // Round caps join the two half-spans. Ordinary and river roads
+        // retain their full-width grid junctions and bridge kit.
+        let radius = 0.68;
+        for other in adjacent(id).filter(|i| city.world.lots.get(i).is_some_and(|l| l.kind.road()))
+        {
+            let dest = roads::center(city, other);
+            let end = if city.world.bends.contains_key(&other) {
+                center.lerp(dest, 0.5)
+            } else {
+                dest
+            };
+            let axis = (end - center).normalize_or_zero();
+            let side = V::new(-axis.z, 0., axis.x) * radius;
+            quad(
+                m,
+                [center - side, center + side, end + side, end - side],
+                ink,
+            );
+        }
+        let edge = |i: usize| {
+            let (s, c) = (std::f32::consts::TAU * i as f32 / 16.).sin_cos();
+            center + V::new(c, 0., s) * radius
+        };
+        for i in 0..16 {
+            m.tri(
+                center.to_array(),
+                edge(i + 1).to_array(),
+                edge(i).to_array(),
+                ink,
+            );
+        }
+        return;
+    }
     let connected = |dx: i32, dz: i32| {
         tile(i32::from(id % SIDE) + dx, i32::from(id % PLANE / SIDE) + dz)
             .and_then(|i| city.world.lots.get(&(i + floor(id) * PLANE)))

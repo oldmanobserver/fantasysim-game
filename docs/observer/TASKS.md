@@ -1,5 +1,23 @@
 # Fantasy Observer | Session tracker
 
+## Independent tutorials and optional advisor
+
+Eight directly selectable chapters have 123 narrated steps. Each rebuilds a dedicated practice city from a fixed start, accepted strokes, step and simulation time. Checkpoints live in lessons/1.json through lessons/8.json under the profile. Starting over confirms replacement of that chapter alone. Active towns stay in memory until the player returns or quits. The original continuous First Settlement remains available. Advisor settings, per-topic mute flags and encounter history live in advice.json. See [player controls](../../Alder-Vale.md#tutorial-chapters).
+
+Verified reverse-order mouse walkthroughs, independent skip, resume and replay, confirmation, partial roads, interrupted construction, final-step town equality, preservation of the active town, worker exchange, relic lookup and advisor persistence. Workspace tests, separate muted audio device check, rustfmt and strict Clippy passed. Reviewed release captures vale_chapters, vale_practice, vale_relics and vale_advice under target/reviews/chapter-play. Human review remains for narration pacing, freehand difficulty and tip frequency.
+
+## Eight priorities after the GDD v0.2 review
+
+Implemented in fantasysim-game with the live fantasysim-items GDD, requirements and roadmap as references. The sibling repository was left unchanged. See [Alder Vale](../../Alder-Vale.md) for controls. Start fresh under AV11.
+
+- Chapters 4–7. Live age thresholds now depend on ancestry, including mixed families. Journals explain goals. Workers can swap mutually preferred jobs on a connected network. Family records retain a memorial. Existing Ledger projections remain estimates.
+- Chapters 2, 8 and 10. Seeded borders contain Haven and Copperdeep. Visit, follow a household, track the Copperdeep leg of a caravan or fund a mill or forge. Weekly population, reserve and diplomacy decisions drive growth. Regional accounts remain aggregate. One walker represents each visible household.
+- Chapter 3. Straight and freehand surface streets share a preview and commit calculation. The tile graph still determines crossings, frontage and cost. Rides and freight use the drawn offsets. Upper and lower streets retain snapped construction.
+- Chapters 11 and 12. Three companies recover relics from up to twelve surveyed sites and former castles. Patrols, threats, road access and history entries use the live town. Broader warfare, independent monster ecosystems, successor civilizations and a continuous continental world remain open.
+- Chapters 13–14. First Settlement now has 55 steps and 56 offline clips including the reminder. Test the new final sequence with a newcomer. Review the length, the 40-crown survey and how readily players understand household goals and foreign trade.
+
+Four normal-funded ten-year campaigns passed with 160 quarterly replays, no missed portions and no arrears. See target/beta/20261229-122706-607/report.json. The 11,376-person stacked benchmark now opts into sharing on both deeds. Simulation matched the reference at all three speeds. On this machine the offscreen 1080p frame p95 was 2.5 ms paused, 42.0 ms at 1x and 53.3 ms at 12x after reducing distant crowd detail and skipping concealed underground actors. This remains slower than the earlier candidate. Check lower-end hardware, clean installation and player balance separately. Release captures live under target/reviews/eight-priorities. No new package or release sign-off.
+
 ## One camera from the halls to the canopy
 
 Alder Vale now draws the underground, street, loft and treetop buildings together. Hold F to descend and R to rise. Home returns to street height. F7 and F8 fly to family sites. Construction keeps its own target. See [Alder Vale](../../Alder-Vale.md) for controls and [Three Neighborhoods](../../Three-Neighborhoods.md) for funded walks. First Settlement has 40 steps and offline narration. Close views show representative furnished cutaways with residents where available. The prepared district stays separate.

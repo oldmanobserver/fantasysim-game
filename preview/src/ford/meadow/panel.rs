@@ -8,6 +8,14 @@ fn layer_controls(c: &mut Canvas<Button>, g: &Meadow) {
         ribbon::dock(c, g);
         return;
     }
+    if g.guided() && g.history.page != 0 {
+        history::controls(c, g);
+        return;
+    }
+    if g.guided() && g.breach.tab.is_some() {
+        breach::controls(c, g);
+        return;
+    }
     let city = &g.city;
     let tab = [248., 82., 658., 76.];
     c.panel(tab, BG);
@@ -685,8 +693,19 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
         );
         &plan
     } else if let Some((a, b)) = g.stroke.zip(g.hover).filter(|_| g.tool.road()) {
-        let bill = city.build_cost(a, b, g.tool);
-        let text = format!("{} tiles   /   {} crowns", area(a, b, g.tool).len(), bill);
+        let route = g.shaped().then(|| g.paving(b));
+        let bill = route
+            .as_ref()
+            .map_or_else(|| city.build_cost(a, b, g.tool), |r| r.bill);
+        let text = if route.as_ref().is_some_and(|r| r.blocked.is_some()) {
+            "Blocked   /   reroute".to_string()
+        } else {
+            format!(
+                "{} tiles   /   {} crowns",
+                route.map_or_else(|| area(a, b, g.tool).len(), |r| r.path.len()),
+                bill
+            )
+        };
         let width = super::super::ui::width(0, &text) + 22.;
         let cam = g.surface_camera();
         let (s, r) = cam.yaw.sin_cos();

@@ -1,0 +1,434 @@
+//! Independent companies explore roadside ruins. Street ticks own travel,
+//! including return of the relic. Camera and archive reads are pure.
+use super::*;
+use std::collections::VecDeque;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ruin {
+    pub at: Id,
+    pub former: Option<CastleKind>,
+    pub gate: Id,
+    pub founded: u64,
+    pub pressure: u8,
+    pub losses: u32,
+    pub found: Option<u64>,
+    pub returned: Option<u64>,
+    pub company: Option<u8>,
+}
+impl Ruin {
+    fn kind(&self) -> Id {
+        self.at % 3
+    }
+    pub fn beast(&self) -> &'static str {
+        ["Mire wolf", "Cave drake", "Thorn boar"][self.kind() as usize]
+    }
+    pub fn relic(&self) -> &'static str {
+        match self.former {
+            Some(CastleKind::Keep) => "Watch banner",
+            Some(CastleKind::Refuge) => "Refuge bell",
+            Some(CastleKind::Citadel) => "Bronze crown",
+            None => ["Moon compass", "Ember seal", "Ivory harp"][self.kind() as usize],
+        }
+    }
+    pub fn reward(&self) -> u64 {
+        if self.former.is_some() {
+            12
+        } else {
+            6
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Company {
+    pub experience: u32,
+    pub retreats: u32,
+    pub route: Vec<Id>,
+    pub progress: usize,
+    pub study: u8,
+    pub retreat: bool,
+}
+pub const COMPANIES: [&str; 3] = ["Willow guild", "Bronze lanterns", "Rose guard"];
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Wilds {
+    pub ruins: Vec<Ruin>,
+    pub teams: [Company; 3],
+    pub patrols_disabled: bool,
+}
+
+impl City {
+    pub(super) fn remember_castle(&mut self, at: Id, e: &Estate) {
+        if !self.world.castle.parts.get(&at).is_some_and(|p| p.built) {
+            return;
+        }
+        let day = self.day();
+        let sites = &mut self.world.wilds.ruins;
+        if sites.iter().any(|r| r.at == at) {
+            return;
+        }
+        sites.push(Ruin {
+            at,
+            gate: e.gate,
+            former: Some(e.kind),
+            founded: day,
+            pressure: 0,
+            losses: 0,
+            found: None,
+            returned: None,
+            company: None,
+        });
+    }
+    pub fn ruins_clear(&self, i: Id) -> bool {
+        i < PLANE
+            && !river_tile(i)
+            && !self.world.lots.contains_key(&i)
+            && !self.castle_reserved(i)
+            && !self.street_reserved(i)
+            && self.service_at(i).is_none()
+            && self.surface_owner(i).is_none()
+            && !self.world.strata.trees.contains(&i)
+            && !self.world.strata.protected.contains(&i)
+    }
+    pub fn scout_ruin(&mut self) -> Result<usize, String> {
+        let sites = &self.world.wilds.ruins;
+        if sites.iter().filter(|r| r.former.is_none()).count() >= 12 {
+            return Err("All twelve sites mapped".into());
+        }
+        let distance = |a: Id, b: Id| (a % SIDE).abs_diff(b % SIDE) + (a / SIDE).abs_diff(b / SIDE);
+        let mut candidates = Vec::new();
+        for (&road, lot) in self.world.lots.range(..PLANE) {
+            if !lot.kind.road() || self.network[road as usize] == SIZE {
+                continue;
+            }
+            for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                for n in 1..=7 {
+                    let Some(i) = tile(
+                        i32::from(road % SIDE) + dx * n,
+                        i32::from(road / SIDE) + dz * n,
+                    ) else {
+                        break;
+                    };
+                    if !self.ruins_clear(i) {
+                        break;
+                    }
+                    if n >= 4
+                        && sites.iter().all(|s| distance(i, s.at) >= 5)
+                        && adjacent(i).all(|a| self.ruins_clear(a))
+                    {
+                        let rank = u32::from(i).wrapping_mul(2654435761)
+                            ^ self.world.seed.wrapping_mul(381201);
+                        candidates.push((rank, i));
+                    }
+                }
+            }
+        }
+        let (_, at) = candidates
+            .into_iter()
+            .min()
+            .ok_or("Need open land beside a road")?;
+        if self.world.finance.available() < 40 {
+            return Err("Need 40 crowns to scout".into());
+        }
+        self.checkpoint();
+        self.finance_charge(40);
+        let founded = self.day();
+        self.world.wilds.ruins.push(Ruin {
+            at,
+            gate: at,
+            former: None,
+            founded,
+            pressure: 0,
+            losses: 0,
+            found: None,
+            returned: None,
+            company: None,
+        });
+        Ok(self.world.wilds.ruins.len() - 1)
+    }
+    fn trail(&self, at: Id) -> Option<Vec<Id>> {
+        if !self.ruins_clear(at) {
+            return None;
+        }
+        let mut queue = VecDeque::from([(at, 0)]);
+        let mut parent = BTreeMap::from([(at, at)]);
+        while let Some((i, n)) = queue.pop_front() {
+            if n >= 16 {
+                continue;
+            }
+            for a in adjacent(i) {
+                if parent.contains_key(&a) {
+                    continue;
+                }
+                if self.network[a as usize] != SIZE
+                    && self.world.lots.get(&a).is_some_and(|l| l.kind.road())
+                {
+                    let mut path = vec![a, i];
+                    while *path.last()? != at {
+                        path.push(parent[path.last()?]);
+                    }
+                    return Some(path);
+                }
+                if self.ruins_clear(a) {
+                    parent.insert(a, i);
+                    queue.push_back((a, n + 1));
+                }
+            }
+        }
+        None
+    }
+    pub fn passable_trail(&self, route: &[Id]) -> bool {
+        !route.is_empty()
+            && self.network[route[0] as usize] != SIZE
+            && route[1..].iter().all(|&a| self.ruins_clear(a))
+    }
+    pub fn guard_bonus(&self, road: Id) -> u16 {
+        let d = &self.world.defense;
+        let guards = if d.engaged()
+            && d.rally
+                .is_some_and(|r| self.network[r as usize] == self.network[road as usize])
+        {
+            d.guards.min(3)
+        } else {
+            0
+        };
+        guards
+            + if self.world.wilds.patrols_disabled {
+                0
+            } else {
+                self.estate_watch(road).min(6)
+            }
+    }
+    pub(super) fn wilds_step(&mut self) -> bool {
+        if self.world.wilds.ruins.is_empty() || !self.world.ticks.is_multiple_of(8) {
+            return false;
+        }
+        let mut changed = false;
+        let day = self.day();
+        let hostile = self.threats_enabled();
+        let mut w = std::mem::take(&mut self.world.wilds);
+        self.world.wilds.patrols_disabled = w.patrols_disabled;
+        // Rotate contract priority to prevent repeated retreats at the
+        // first three sites from starving every later discovery.
+        let start = (self.world.ticks / 80 % w.ruins.len() as u64) as usize;
+        let (a, b) = w.ruins.split_at_mut(start);
+        for r in b.iter_mut().chain(a) {
+            if r.returned.is_some() {
+                continue;
+            }
+            if !hostile {
+                r.pressure = 0;
+            }
+            if r.company.is_none()
+                && self.world.ticks.is_multiple_of(80)
+                && !self.world.economy.residents.is_empty()
+            {
+                if let Some((index, t)) = w
+                    .teams
+                    .iter_mut()
+                    .enumerate()
+                    .find(|(_, t)| t.route.is_empty())
+                {
+                    if let Some(path) = self.trail(r.at) {
+                        t.route = path;
+                        r.company = Some(index as u8);
+                    }
+                }
+            }
+            let Some(k) = r.company else {
+                continue;
+            };
+            let t = &mut w.teams[usize::from(k)];
+            if !self.passable_trail(&t.route) {
+                if self.world.ticks.is_multiple_of(80) {
+                    if let Some(route) = self.trail(r.at) {
+                        t.progress = if r.found.is_some() {
+                            route.len() - 1
+                        } else {
+                            0
+                        };
+                        t.route = route;
+                        t.study = 0;
+                    } else if r.found.is_none() {
+                        t.route.clear();
+                        t.progress = 0;
+                        t.study = 0;
+                        t.retreat = false;
+                        r.company = None;
+                    }
+                }
+                continue;
+            }
+            let guard = self.guard_bonus(t.route[0]);
+            if hostile && r.found.is_none() && self.world.ticks.is_multiple_of(40) {
+                r.pressure = (r.pressure + 1 + (r.at % 2) as u8)
+                    .min(8)
+                    .saturating_sub(guard as u8);
+            }
+            if t.retreat || r.found.is_some() {
+                if t.progress > 0 {
+                    t.progress -= 1;
+                    continue;
+                }
+                if t.retreat {
+                    r.company = None;
+                    t.retreat = false;
+                    t.retreats = t.retreats.saturating_add(1);
+                } else {
+                    r.returned = Some(day);
+                    t.experience = t.experience.saturating_add(1);
+                    let points = &mut self.world.services.research;
+                    *points = points.saturating_add(r.reward());
+                    changed = true;
+                }
+                t.route.clear();
+                t.study = 0;
+            } else if t.progress + 1 < t.route.len() {
+                t.progress += 1;
+            } else if hostile && u16::from(r.pressure) > 3 + guard + t.experience.min(5) as u16 {
+                t.retreat = true;
+                if r.losses < 40 && self.finance_charge(4) {
+                    r.losses = r.losses.saturating_add(4);
+                }
+            } else {
+                t.study += 1;
+                if t.study >= 12 {
+                    r.found = Some(day);
+                    r.pressure = 0;
+                    changed = true;
+                }
+            }
+        }
+        self.world.wilds = w;
+        changed
+    }
+    pub(super) fn valid_wilds(&self) -> bool {
+        let w = &self.world.wilds;
+        let mut occupied = std::collections::BTreeSet::new();
+        let mut active = [false; 3];
+        for r in &w.ruins {
+            if r.losses > 40
+                || r.at >= PLANE
+                || r.gate >= PLANE
+                || !occupied.insert(r.at)
+                || r.pressure > 8
+                || r.founded == 0
+                || r.founded > self.day()
+                || r.found
+                    .is_some_and(|d| d < r.founded || d > self.day() || r.company.is_none())
+                || r.returned
+                    .is_some_and(|d| d > self.day() || r.found.is_none_or(|f| d < f))
+            {
+                return false;
+            }
+            if let Some(i) = r.company {
+                let k = usize::from(i);
+                if k >= 3 {
+                    return false;
+                }
+                if r.returned.is_none() {
+                    if active[k] || w.teams[k].route.last() != Some(&r.at) {
+                        return false;
+                    }
+                    active[k] = true;
+                }
+            }
+        }
+        w.teams.iter().enumerate().all(|(k, t)| {
+            if !active[k] {
+                return t.route.is_empty() && t.progress == 0 && t.study == 0 && !t.retreat;
+            }
+            (2..=17).contains(&t.route.len())
+                && t.progress < t.route.len()
+                && t.study <= 12
+                && t.route.iter().all(|&a| a < PLANE)
+                && t.route
+                    .windows(2)
+                    .all(|p| adjacent(p[0]).any(|i| i == p[1]))
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn town() -> City {
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        let a = tile(44, 48).unwrap();
+        c.edit(a, a + 18, Road);
+        c.edit(a + SIDE, a + SIDE + 18, Homes);
+        for _ in 0..32 {
+            c.step();
+        }
+        c
+    }
+    #[test]
+    fn ruin_patrol_and_return() -> Result<(), String> {
+        let mut c = town();
+        for _ in 0..3 {
+            c.scout_ruin()?;
+        }
+        c.defense_action(0, DefenseAction::Threats)?;
+        for _ in 0..170 {
+            c.step();
+        }
+        let mut other = town();
+        other.restore(&c.encode()?)?;
+        for _ in 0..260 {
+            other.step();
+            c.step();
+        }
+        assert!(c.world == other.world);
+        assert!(c.world.wilds.teams.iter().any(|t| t.retreats > 0));
+        c.defense_action(0, DefenseAction::Threats)?;
+        for _ in 0..520 {
+            c.step();
+        }
+        assert!(c.world.wilds.ruins.iter().all(|r| r.returned.is_some()));
+        assert!(c.world.services.research >= 18);
+        let w = c.world.wilds.clone();
+        c.restore(&c.encode()?)?;
+        for _ in 0..400 {
+            c.step();
+        }
+        assert_eq!(c.world.wilds, w);
+        Ok(())
+    }
+    #[test]
+    fn remember_own_keep() -> Result<(), String> {
+        let mut c = town();
+        let root = tile(44, 46).unwrap();
+        c.place_estate(root, CastleKind::Keep)?;
+        for _ in 0..40 {
+            c.step();
+        }
+        let road = tile(44, 48).unwrap();
+        assert_eq!(c.guard_bonus(road), 2);
+        c.world.wilds.patrols_disabled = true;
+        assert_eq!(c.guard_bonus(road), 0);
+        c.erase_estate(root)?;
+        assert_eq!(c.world.wilds.ruins[0].at, root);
+        assert!(c.undo(false));
+        assert!(c.world.wilds.ruins.is_empty());
+        assert!(c.undo(true));
+        for _ in 0..350 {
+            c.step();
+        }
+        assert!(c.world.wilds.ruins[0].returned.is_some());
+        c.restore(&c.encode()?)?;
+        let mut book = book::Export::new(&c, c.day());
+        while !book.step() {}
+        let text = String::from_utf8(book.finish()?).unwrap();
+        assert!(text.contains("Watch banner"));
+        let mut bad = town();
+        bad.world = c.world.clone();
+        bad.world.wilds.ruins[0].company = Some(99);
+        let before = c.encode()?;
+        assert!(c.restore(&bad.encode()?).is_err());
+        assert_eq!(before, c.encode()?);
+        Ok(())
+    }
+}

@@ -95,3 +95,89 @@ fn front_door_round_trip() {
     assert!(g.quitting());
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn independent_chapters() {
+    let mut g = Meadow::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
+    let dir = std::env::temp_dir().join(format!(
+        "vale-course-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    g.menu.root = dir.clone();
+    g.menu.seed = 46;
+    g.menu.playing = true;
+    g.city.step();
+    let original = g.city.encode().unwrap();
+    g.open_chapters();
+    for n in (1..=8).rev() {
+        g.size = if n % 2 == 0 {
+            (1024, 768)
+        } else {
+            (3840, 2054)
+        };
+        g.home_draw();
+        assert!(g.menu.buttons.iter().any(|(_, a)| *a == Launch(n, false)));
+        g.choose_home(Skip(n));
+        g.open_chapters();
+        assert!(g.menu.progress[n as usize - 1].skipped);
+        g.choose_home(Launch(n, false));
+        g.exercise_step();
+        g.lesson_action(Button::LeaveLesson);
+        g.choose_home(Launch(n, true));
+        assert_eq!(g.lesson, Some(1));
+        while g.guided() {
+            g.exercise_step();
+            if n == 1 && g.lesson == Some(2) {
+                g.finish_lesson_stroke(tile(43, 46).unwrap(), tile(46, 46).unwrap());
+            }
+            if n == 1 && g.lesson == Some(12) {
+                g.lesson_action(Button::Play);
+                g.tick(1.);
+            }
+            if (n == 1 && matches!(g.lesson, Some(2 | 12)))
+                || g.lesson == Some(6)
+                || g.lesson.is_some_and(|i| i + 1 == g.lesson_count())
+            {
+                let step = g.lesson;
+                let before = g.city.encode().unwrap();
+                g.lesson_action(Button::Chapters);
+                g.choose_home(Launch(n, true));
+                assert_eq!(g.lesson, step);
+                assert!(
+                    before == g.city.encode().unwrap(),
+                    "resume differs chapter {n}"
+                );
+            }
+        }
+        assert!(g.menu.progress[n as usize - 1].completed);
+        g.choose_home(Launch(n, false));
+        assert_eq!(g.lesson, Some(0));
+        g.exercise_step();
+        g.lesson_action(Button::Chapters);
+        assert!(original == g.city.encode().unwrap());
+    }
+    for n in 1..=8 {
+        g.choose_home(Launch(n, true));
+        assert_eq!(g.lesson, Some(1));
+        g.lesson_action(Button::Chapters);
+    }
+    assert!(g.menu.progress.iter().all(|p| p.completed));
+    g.choose_home(Launch(1, false));
+    assert!(g.menu.page == Confirm(Launch(1, false)));
+    g.choose_home(Back);
+    g.choose_home(Launch(1, true));
+    assert_eq!(g.lesson, Some(1));
+    g.lesson_action(Button::Chapters);
+    g.choose_home(Launch(1, false));
+    g.choose_home(Accept);
+    assert_eq!(g.lesson, Some(0));
+    g.lesson_action(Button::Chapters);
+    g.choose_home(Launch(2, true));
+    assert_eq!(g.lesson, Some(1));
+    g.lesson_action(Button::Chapters);
+    fs::remove_dir_all(dir).unwrap();
+}

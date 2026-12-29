@@ -68,6 +68,89 @@ impl Meadow {
         );
         let m = &self.menu;
         let f = m.focus;
+        if m.page == Lessons {
+            c.rect([150., 33., 980., 654.], GOLD);
+            c.panel([152., 35., 976., 650.], PINE);
+            c.text(181., 58., 3, "Tutorial chapters", WHITE);
+            c.text(
+                918.,
+                69.,
+                1,
+                &format!(
+                    "{} of 8 complete",
+                    m.progress.iter().filter(|p| p.completed).count()
+                ),
+                GOLD,
+            );
+            c.text(182.,107.,0,"Choose any chapter. Practice towns save separately from your town and from each other.",SOFT);
+            for (i, ((title, detail), p)) in tutorial::TITLES.iter().zip(&m.progress).enumerate() {
+                let n = i as u8 + 1;
+                let y = 142. + i as f32 * 58.;
+                c.rect([178., y, 924., 1.], GOLD);
+                c.text(185., y + 17., 2, &n.to_string(), GOLD);
+                c.text(224., y + 6., 1, title, WHITE);
+                c.text(224., y + 32., 0, detail, SOFT);
+                let state = match p.step {
+                    Some(i) => format!(
+                        "{} {}",
+                        if p.skipped {
+                            "Skipped at"
+                        } else if p.completed {
+                            "Replay"
+                        } else {
+                            "Step"
+                        },
+                        i + 1
+                    ),
+                    None if p.completed => "Complete".into(),
+                    None if p.skipped => "Skipped".into(),
+                    _ => "New".into(),
+                };
+                c.text(637., y + 19., 0, &state, GOLD);
+                let mut add = |x, text, b| {
+                    c.button(
+                        [x, y + 10., 103., 38.],
+                        text,
+                        b,
+                        f.unwrap_or(0) == c.buttons.len(),
+                    );
+                };
+                if p.step.is_some() {
+                    add(766., "Resume", Launch(n, true));
+                }
+                add(
+                    880.,
+                    if p.step.is_some() || p.completed {
+                        "Replay"
+                    } else {
+                        "Start"
+                    },
+                    Launch(n, false),
+                );
+                if !p.skipped && (!p.completed || p.step.is_some()) {
+                    add(994., "Skip", Skip(n));
+                }
+            }
+            c.text(
+                183.,
+                630.,
+                0,
+                if m.note.is_empty() {
+                    "Save and exit keeps your place. Skip also lets you resume later."
+                } else {
+                    &m.note
+                },
+                SOFT,
+            );
+            c.button(
+                [956., 617., 141., 44.],
+                "Back",
+                Back,
+                f == Some(c.buttons.len()),
+            );
+            self.menu.buttons = c.buttons;
+            return c.mesh;
+        }
         c.rect([65., 26., 480., 668.], BG);
         c.rect([69., 30., 472., 660.], GOLD);
         c.panel([71., 32., 468., 656.], PINE);
@@ -84,8 +167,9 @@ impl Meadow {
             Settings(_) => "Settings",
             Confirm(Quit) => "Quit game?",
             Confirm(Write(_)) => "Overwrite save?",
+            Confirm(Launch(..)) => "Restart chapter?",
             Confirm(_) => "Leave this town?",
-            Closed => "",
+            Lessons | Closed => "",
         };
         if m.page == Root {
             c.center(305., 72., 0, "F A N T A S Y    O B S E R V E R", GOLD);
@@ -113,6 +197,7 @@ impl Meadow {
             }
             list.extend([
                 ("New Game", Go(NewGame)),
+                ("Tutorial chapters", Browse),
                 ("Load Game", Go(LoadGame)),
                 ("Settings", Go(Tab(0))),
                 ("Quit", Quit),
@@ -122,7 +207,7 @@ impl Meadow {
                 if i == 0 {
                     y += 10.;
                 }
-                y += 56.;
+                y += 51.;
             }
             c.center(
                 305.,
@@ -152,6 +237,7 @@ impl Meadow {
                         "Start paused on empty land with a normal budget.",
                         SOFT,
                     );
+                    row(&mut c, 437., "Tutorial chapters", Browse, f);
                     c.center(
                         305.,
                         496.,
@@ -264,6 +350,7 @@ impl Meadow {
                 Confirm(a) => {
                     crest(&mut c, 305., 215.);
                     let message = match a {
+                        Launch(..) => "Replace this checkpoint?".into(),
                         Write(i) => format!("Replace the town in slot {}?", i + 1),
                         Quit if !m.playing => "Close Fantasy Observer?".into(),
                         _ => "Unsaved progress will be lost.".into(),
@@ -274,6 +361,7 @@ impl Meadow {
                         405.,
                         match a {
                             Quit => "Quit to Desktop",
+                            Launch(..) => "Replay chapter",
                             Write(_) => "Overwrite",
                             Read(_) => "Load Game",
                             _ => "Start New Game",

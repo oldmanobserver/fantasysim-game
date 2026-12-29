@@ -404,7 +404,7 @@ impl City {
         // Resolve age, duty and home network once, in stable resident order.
         let mut districts = Vec::with_capacity(e.residents.len());
         for (&id, r) in &e.residents {
-            let district = if self.working_age(id) && !self.on_duty(id) {
+            let district = if self.can_work(id, r.ancestry) && !self.on_duty(id) {
                 self.district(r.home)
             } else {
                 None
@@ -434,6 +434,11 @@ impl City {
             if r.job.is_none() {
                 r.job = district.and_then(|d| jobs.get_mut(&d)?.pop());
             }
+        }
+        // Match on the first live midnight, before apprentices accrue
+        // practice, and at the start of each following work week.
+        if advance && self.world.ticks % (7 * 720) == 480 {
+            self.exchange_posts(&mut e);
         }
         let mut markets = BTreeMap::<Id, Vec<Id>>::new();
         let mut farms = BTreeMap::<Id, Vec<Id>>::new();

@@ -1,0 +1,128 @@
+use super::*;
+const STONE: Color = [0.36, 0.34, 0.32];
+const LICHEN: Color = [0.28, 0.39, 0.09];
+const AMBER: Color = [1.0, 0.54, 0.03];
+pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
+    if g.layer != 0 {
+        return;
+    }
+    for r in &g.city.world.wilds.ruins {
+        let s = r.former.map_or(1, |k| k.size() as i32 / 2);
+        let x = i32::from(r.at % SIDE);
+        let z = i32::from(r.at / SIDE);
+        for i in -s..=s {
+            for j in -s..=s {
+                if i.abs().max(j.abs()) != s {
+                    continue;
+                }
+                let Some(id) = tile(x + i, z + j) else {
+                    continue;
+                };
+                if !g.city.ruins_clear(id) {
+                    continue;
+                }
+                let q = point(id) - V::Y * 0.06;
+                if id == r.gate || (r.former.is_none() && j == s && i == 0) {
+                    let side = if i == 0 { V::X } else { V::Z };
+                    for d in [-0.64, 0.64] {
+                        block(m, q + side * d, 0.4, 1.45, 0.4, STONE);
+                    }
+                    block(
+                        m,
+                        q + V::Y * 1.4,
+                        0.46 + side.x * 1.46,
+                        0.39,
+                        0.46 + side.z * 1.46,
+                        STONE,
+                    );
+                    block(m, q + V::Y * 1.36, 0.53, 0.47, 0.53, LICHEN);
+                } else if i.abs() == s && j.abs() == s {
+                    let h = 0.55 + noise(u32::from(id)) * 1.3;
+                    block(m, q, 1.23, h, 1.23, STONE);
+                    block(m, q + V::Y * h, 1.33, 0.14, 1.33, LICHEN);
+                    block(
+                        m,
+                        q + V::Y * (h + 0.12) + V::X * 0.32,
+                        0.45,
+                        0.36,
+                        0.46,
+                        STONE,
+                    );
+                } else {
+                    let a = if i.abs() == s { V::Z } else { V::X };
+                    for k in -1..=1 {
+                        let h = 0.22 + noise(u32::from(id) * 3 + (k + 1) as u32) * 0.58;
+                        block(m, q + a * (k as f32 * 0.64), 0.62, h, 0.62, STONE);
+                    }
+                }
+            }
+        }
+        if g.city.ruins_clear(r.at) {
+            let q = point(r.at);
+            block(m, q, 0.81, 0.28, 0.81, SLATE);
+            block(m, q + V::Y * 0.28, 0.95, 0.12, 0.95, STONE);
+            if r.found.is_none() {
+                block(m, q + V::Y * 0.4, 0.57, 0.28, 0.39, WOOD);
+                for d in [-0.18, 0.18] {
+                    block(m, q + V::Y * 0.39 + V::X * d, 0.07, 0.32, 0.42, AMBER);
+                }
+            }
+        }
+    }
+}
+pub(super) fn actors(g: &Meadow, m: &mut Mesh) {
+    if g.layer != 0 {
+        return;
+    }
+    let w = &g.city.world.wilds;
+    let phase = (g.city.world.ticks % 120) as f32 * std::f32::consts::TAU / 120.;
+    for r in &w.ruins {
+        if r.returned.is_some() {
+            continue;
+        }
+        if g.city.threats_enabled() && r.found.is_none() && g.city.ruins_clear(r.at) {
+            let c = [SLATE, BRICK, WOOD][(r.at % 3) as usize];
+            let q = point(r.at) + V::new(phase.sin() * 0.8, 0.02, phase.cos() * 0.8);
+            block(m, q + V::Y * 0.22, 0.58, 0.37, 0.86, c);
+            block(m, q + V::Y * 0.45 + V::Z * 0.35, 0.41, 0.33, 0.4, c);
+            for d in [-1., 1.] {
+                block(m, q + V::new(d * 0.13, 0.62, 0.56), 0.08, 0.06, 0.05, AMBER);
+                block(m, q + V::new(d * 0.15, 0.75, 0.33), 0.11, 0.18, 0.12, c);
+                for a in [-0.3, 0.3] {
+                    block(m, q + V::new(d * 0.2, 0., a), 0.14, 0.28, 0.16, c);
+                }
+                if r.at % 3 == 1 {
+                    block(
+                        m,
+                        q + V::new(d * 0.47, 0.42 + phase.sin() * 0.12, 0.),
+                        0.53,
+                        0.1,
+                        0.51,
+                        BRICK,
+                    );
+                }
+            }
+        }
+        if let Some(k) = r.company {
+            let t = &w.teams[k as usize];
+            let a = t.progress;
+            let b = if t.retreat || r.found.is_some() {
+                a.saturating_sub(1)
+            } else {
+                (a + 1).min(t.route.len() - 1)
+            };
+            let p = point(t.route[a]).lerp(
+                point(t.route[b]),
+                ((g.city.world.ticks % 8) as f32 + g.clock) / 8.,
+            );
+            for d in [-0.31, 0.31] {
+                let q = p + V::X * d;
+                block(m, q, 0.21, 0.46, 0.2, [SLATE, BRICK, LICHEN][k as usize]);
+                block(m, q + V::Y * 0.46, 0.19, 0.18, 0.18, PLASTER);
+                roof(m, q + V::Y * 0.64, 0.31, 0.31, 0.21, WOOD);
+                block(m, q + V::X * 0.18, 0.04, 0.68, 0.04, WOOD);
+                block(m, q + V::X * 0.18 + V::Y * 0.64, 0.1, 0.14, 0.1, AMBER);
+            }
+        }
+    }
+}

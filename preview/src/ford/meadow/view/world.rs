@@ -78,10 +78,14 @@ pub(in crate::ford::meadow) fn world_groves(g: &mut Meadow) -> Mesh {
     m
 }
 pub(in crate::ford::meadow) fn world_buildings(g: &mut Meadow) -> Mesh {
-    assemble(g, buildings)
+    let mut m = assemble(g, buildings);
+    regions::towns(g, &mut m);
+    m
 }
 pub(in crate::ford::meadow) fn world_people(g: &mut Meadow) -> Mesh {
-    assemble(g, people)
+    let mut m = assemble(g, people);
+    regions::traffic(g, &mut m);
+    m
 }
 pub(in crate::ford::meadow) fn world_brush(g: &mut Meadow) -> Mesh {
     let tool = g.layer;
@@ -136,8 +140,8 @@ fn landing(g: &Meadow, id: Id) -> (V, V, f32) {
 // Return the actual world position, not the projection onto the current
 // tool plane. Walking follows the same two turns as the built staircase.
 pub(in crate::ford::meadow) fn travel(g: &Meadow, a: Id, b: Id, t: f32, freight: bool) -> V {
-    let pa = point(a) + V::Y * elevation(g, a);
-    let pb = point(b) + V::Y * elevation(g, b);
+    let pa = roads::center(&g.city, a) + V::Y * elevation(g, a);
+    let pb = roads::center(&g.city, b) + V::Y * elevation(g, b);
     if floor(a) == floor(b) {
         let mut p = pa.lerp(pb, t);
         if a < PLANE {

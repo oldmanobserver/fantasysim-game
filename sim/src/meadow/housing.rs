@@ -135,7 +135,7 @@ impl City {
                     })
                     && g.family
                         .as_ref()
-                        .is_none_or(|f| f.can_move(&g.members, e.next_id))
+                        .is_none_or(|f| f.can_move(&g.members, &g.roots, e.next_id))
             })
     }
     pub fn housing_lines(&self, selected: Option<Id>) -> Vec<String> {

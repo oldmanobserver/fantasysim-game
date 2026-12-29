@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 pub struct Export {
     evidence: Evidence,
     region: Realms,
+    ruins: Vec<(u64, String)>,
     honors: Vec<(u64, &'static str)>,
     award: Option<u64>,
     conquest: Option<u64>,
@@ -68,6 +69,44 @@ impl Export {
             .flatten()
             .filter(|d| (first..=last).contains(d)),
         );
+        let mut ruins = Vec::new();
+        for r in &w.wilds.ruins {
+            let place = format!(
+                "{} at {}, {}",
+                r.former
+                    .map_or("Ancient ruin".into(), |k| format!("Former {k:?}")),
+                r.at % super::SIDE,
+                r.at / super::SIDE
+            );
+            ruins.push((r.founded, format!("{place} entered the frontier register.")));
+            if let (Some(found), Some(team)) = (r.found, r.company) {
+                let name = super::COMPANIES[team as usize];
+                ruins.push((
+                    found,
+                    format!(
+                        "{name} discovered the {}. {place}, recorded on day {}.",
+                        r.relic(),
+                        r.founded
+                    ),
+                ));
+                if let Some(day) = r.returned {
+                    ruins.push((
+                        day,
+                        format!(
+                            "{name} brought the {} home from {place}. Research gained {}.",
+                            r.relic(),
+                            r.reward()
+                        ),
+                    ));
+                }
+            }
+        }
+        dates.extend(
+            ruins
+                .iter()
+                .map(|r| r.0)
+                .filter(|d| (first..=last).contains(d)),
+        );
         let mut honors: Vec<_> = w.ambitions.honors().chain(w.legacy.honors()).collect();
         honors.sort_unstable();
         dates.extend(
@@ -97,6 +136,7 @@ impl Export {
             evidence: e.clone(),
             region: r.clone(),
             terms: w.lineage.terms.clone(),
+            ruins,
             honors,
             award: w.creator.award,
             conquest: w.archive.conquest,
@@ -190,6 +230,9 @@ impl Export {
                 "<p>Office register &middot; {}</p>",
                 Lineage::label(id)
             ));
+        }
+        for (_, event) in self.ruins.iter().filter(|r| r.0 == day) {
+            self.html.push_str(&format!("<p>{event}</p>"));
         }
         for &(at, title) in self.honors.iter().take_while(|(at, _)| *at <= day) {
             self.html.push_str(&format!(

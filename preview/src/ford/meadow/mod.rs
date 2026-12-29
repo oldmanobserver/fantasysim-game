@@ -20,8 +20,10 @@ mod keep_view;
 mod lantern;
 mod medallions;
 mod panel;
+mod regions;
 mod ribbon;
 mod riding;
+mod roads;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod score;
 mod street_view;
@@ -37,8 +39,11 @@ use std::{fs, path::PathBuf};
 use Use::*;
 #[derive(Clone, Copy, PartialEq)]
 enum Button {
+    Region(u8),
+    RoadShape(u8),
     Menu,
     Graduate,
+    Chapters,
     LeaveLesson,
     Foreign(diplomacy::Action),
     NextResident,
@@ -105,6 +110,7 @@ enum Button {
 type CityScore = (u64, u32, u64, usize, u32, u32);
 pub struct Meadow {
     menu: home::Menu,
+    training: tutorial::Training,
     lesson: Option<usize>,
     pulse: f32,
     desk: usize,
@@ -136,6 +142,8 @@ pub struct Meadow {
     estate: Option<CastleKind>,
     selected: Option<Id>,
     stroke: Option<Id>,
+    region: regions::Visit,
+    path: roads::Stroke,
     hover: Option<Id>,
     pan: bool,
     orbit: bool,
@@ -191,6 +199,7 @@ impl Meadow {
     fn from_city(city: City) -> Self {
         Self {
             menu: Default::default(),
+            training: Default::default(),
             lesson: None,
             pulse: 0.,
             camera: home(),
@@ -222,6 +231,8 @@ impl Meadow {
             estate: None,
             selected: None,
             stroke: None,
+            region: Default::default(),
+            path: Default::default(),
             hover: None,
             pan: false,
             orbit: false,
@@ -863,6 +874,15 @@ impl Meadow {
                     Some(f)
                 };
             }
+            Button::Region(i) => self.region_action(i),
+            Button::RoadShape(i) => {
+                if !self.tool.road() {
+                    self.act(Button::Tool(Road));
+                }
+                self.path.mode = i;
+                self.hud = true;
+                self.mark = true;
+            }
             Button::Visit(_) | Button::Elevate(_) => {}
             Button::Level(level) => {
                 self.layer = level;
@@ -931,6 +951,7 @@ impl Meadow {
                 self.paused = false;
             }
             Button::Reset => {
+                self.region = Default::default();
                 self.flight = Default::default();
                 self.camera = home();
                 self.zoom = self.camera.radius;
@@ -959,6 +980,7 @@ impl Meadow {
             Button::Menu => self.open_menu(),
             Button::Save => self.slots(true),
             Button::Load => self.slots(false),
+            Button::Chapters => self.open_chapters(),
             Button::Ignore | Button::Graduate | Button::LeaveLesson => {}
         }
         self.hover = self.hit();
@@ -1030,7 +1052,19 @@ impl Meadow {
             self.selected = Some(self.city.root(b))
         } else {
             let zoning = matches!(self.tool, Homes | Farms | Industry | Commerce);
-            let n = if zoning {
+            let n = if self.shaped() {
+                let path = self.knots(b);
+                self.path.clear();
+                match self.city.lay_road(&path, self.tool) {
+                    Ok(n) => n,
+                    Err(reason) => {
+                        self.message = reason;
+                        self.hud = true;
+                        self.mark = true;
+                        return;
+                    }
+                }
+            } else if zoning {
                 self.city.edit_zone(a, b, self.tool, self.zone.brush)
             } else if self.tool.special() {
                 self.city.place_civic(a, self.tool, self.civic)
@@ -1050,7 +1084,7 @@ impl Meadow {
                 self.message.clear();
                 if zoning && self.layer == 0 && self.zone.brush.habitat >= 2 {
                     self.message = format!(
-                        "Zoned {n} tiles on {}. Switch levels to inspect.",
+                        "Zoned {n} tiles on {}. Move the camera to inspect.",
                         if self.zone.brush.habitat == 2 {
                             "Mine"
                         } else {
@@ -1119,6 +1153,7 @@ impl Meadow {
                     return;
                 }
                 self.stroke = self.hit().filter(|&id| self.lesson_allows(id));
+                self.road_start();
             }
         } else if let (Some(a), Some(b)) = (self.stroke.take(), self.hit()) {
             if self.guided() {
@@ -1356,8 +1391,8 @@ impl Meadow {
                     let (s, c) = self.camera.yaw.sin_cos();
                     let z = dy / self.camera.pitch.sin().max(0.26);
                     let f = self.camera.radius * 0.00114;
-                    self.camera.target.x = (self.camera.target.x + (dx * c + z * s) * f)
-                        .clamp(-(SIDE as f32), SIDE as f32);
+                    self.camera.target.x =
+                        (self.camera.target.x + (dx * c + z * s) * f).clamp(-168., 168.);
                     self.camera.target.z = (self.camera.target.z + (-dx * s + z * c) * f)
                         .clamp(-(SIDE as f32), SIDE as f32);
                 }
@@ -1376,6 +1411,9 @@ impl Meadow {
                     self.actors = true;
                 }
                 let h = self.hit();
+                if let Some(id) = h {
+                    self.road_sample(id);
+                }
                 if h != self.hover {
                     self.mark = true;
                     self.hover = h;
@@ -1424,7 +1462,7 @@ impl Meadow {
         let line = self
             .lesson
             .filter(|_| !self.menu_open())
-            .map(|i| tutorial::line(i, self.paused));
+            .map(|i| self.lesson_line(i));
         self.access.bells.update(
             active,
             self.reading_floor(),
@@ -1441,6 +1479,8 @@ impl Meadow {
             self.pulse = (self.pulse + dt * 0.93).fract();
             self.hud = true;
         }
+        self.advisor_tick(dt);
+        self.track_region();
         let flying = !self.in_district && self.fly(dt);
         if self.in_district || self.guided() || self.follow.is_some() {
             self.treetop = None;
@@ -1538,6 +1578,7 @@ impl Meadow {
         }
     }
     pub fn render(&mut self, g: &mut Gpu, w: u32, h: u32) {
+        self.region_refresh();
         if self.size != (w, h) {
             self.size = (w, h);
             self.actors = true;
@@ -1611,6 +1652,34 @@ impl Meadow {
     pub fn capture(&mut self, name: &str) {
         self.flight = Default::default();
         self.menu = Default::default();
+        self.training = Default::default();
+        if name == "vale_advice" {
+            self.lesson = None;
+            self.access = access::Menu::initial();
+            self.capture_advisor();
+            self.refresh();
+            return;
+        }
+        if name == "vale_chapters" {
+            self.title_scene();
+            self.open_chapters();
+            return;
+        }
+        if name == "vale_practice" || name == "vale_relics" {
+            let mut g = Self::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
+            g.size = self.size;
+            let (n, steps) = if name == "vale_practice" {
+                (4, 3)
+            } else {
+                (8, 9)
+            };
+            assert!(g.begin_chapter(n, Default::default(), false));
+            for _ in 0..steps {
+                g.exercise_step();
+            }
+            *self = g;
+            return;
+        }
         if name == "vale_keys" {
             self.capture_options();
             return;
@@ -1651,11 +1720,42 @@ impl Meadow {
             "vale_mine_lesson" => Some(33),
             "vale_canopy_lesson" => Some(35),
             "vale_budget" => Some(37),
-            "vale_graduate" => Some(39),
+            "vale_graduate" => Some(54),
+            "vale_haven" => Some(48),
+            "vale_ruins" => Some(53),
+            "vale_lives" => Some(44),
+            "vale_freehand" | "vale_copperroad" => Some(36),
             _ => None,
         } {
             self.city = City::new_game(self.city.world.seed, self.city.capacity);
             self.walk_lesson(steps);
+            if matches!(name, "vale_copperroad" | "vale_freehand") {
+                self.lesson_action(Button::LeaveLesson);
+                if name == "vale_copperroad" {
+                    self.act(Button::Region(1));
+                    self.tick(1.);
+                } else {
+                    self.act(Button::Tool(Road));
+                    self.path.mode = 2;
+                    self.city
+                        .lay_road(
+                            &[
+                                [11700, 9300],
+                                [12330, 9040],
+                                [12850, 8420],
+                                [13510, 8320],
+                                [14230, 8790],
+                            ],
+                            Road,
+                        )
+                        .unwrap();
+                    self.camera.target = point(tile(60, 45).unwrap());
+                    self.zoom = 36.;
+                    self.camera.radius = 36.;
+                    self.refresh();
+                }
+                return;
+            }
             if name == "vale_signatures" {
                 self.lesson_action(Button::LeaveLesson);
                 self.act(Button::Tray(7));

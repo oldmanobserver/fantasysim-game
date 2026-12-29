@@ -102,7 +102,7 @@ mod device {
         MediaSource::CreateFromStream(&stream, &mime.into())
     }
     fn spoken(i: usize) -> Result<MediaSource> {
-        media(super::super::tutorial::CLIPS[i], "audio/mpeg")
+        media(super::super::tutorial::clip(i), "audio/mpeg")
     }
     pub(super) fn narrate(rx: Receiver<Line>) -> Result<()> {
         let player = MediaPlayer::new()?;

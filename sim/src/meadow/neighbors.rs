@@ -2,7 +2,9 @@
 //! Weekly reserves are regional crowns, separate from the city treasury.
 use super::*;
 mod circuit;
+mod regions;
 pub use circuit::*;
+pub use regions::*;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 enum Plan {
@@ -24,6 +26,7 @@ pub(super) struct Polity {
     pub(super) isolated: bool,
     plan: Plan,
     gifts: u64,
+    works: bool,
 }
 
 impl Default for Polity {
@@ -35,6 +38,7 @@ impl Default for Polity {
             isolated: false,
             plan: Plan::Survey,
             gifts: 0,
+            works: false,
         }
     }
 }
@@ -98,7 +102,11 @@ impl City {
                 s.plan = Plan::Shelter;
                 continue;
             }
-            let bonus = if connected { 8 } else { 0 };
+            let bonus = if connected {
+                8 + 4 * u32::from(s.works)
+            } else {
+                0
+            };
             s.goodwill = (s.goodwill + 1 + bonus / 4).min(100);
             s.reserves = (s.reserves + 6 + bonus + s.towns).min(500);
             // A prosperous partner may pay one poor family per review.
@@ -149,6 +157,7 @@ impl City {
                     && w.realms.founded.is_some()))
             && n.states.iter().all(|s| {
                 s.goodwill <= 100
+                    && (!s.works || w.realms.founded.is_some())
                     && s.reserves <= 500
                     && (1..=12).contains(&s.towns)
                     && s.gifts <= (n.tick / 720 + 1) / 7
@@ -161,11 +170,7 @@ impl City {
         let n = &w.neighbors;
         let mut lines = vec!["Councils every 7 live days".into()];
         for (i, name) in ["Haven", "Copperdeep"].iter().enumerate() {
-            let people = if i == 0 {
-                w.realms.haven_population
-            } else {
-                n.copper_population
-            };
+            let people = self.reaches()[i].population;
             let s = &n.states[i];
             lines.push(format!("{name}   {people} people"));
             lines.push(
@@ -191,7 +196,13 @@ impl City {
                 .into(),
             );
             lines.push(
-                if i == 0 {
+                if s.works {
+                    if i == 0 {
+                        "Mill +4 cr/wk with aid"
+                    } else {
+                        "Forge +4 cr/wk with gate"
+                    }
+                } else if i == 0 {
                     "Aid pact boosts river trade"
                 } else {
                     "Set road gate to boost trade"

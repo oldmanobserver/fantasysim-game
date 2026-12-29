@@ -242,7 +242,13 @@ impl City {
             if let Some(job) = r.job {
                 let hours = economy::shift(id, self.world.economy.short_shifts);
                 format!(
-                    "Post {job}   {:02}:00 - {:02}:00",
+                    "{} {job}   {:02}:00 - {:02}:00",
+                    match self.world.lots.get(&job).map(|l| l.kind) {
+                        Some(Use::Farms) => "Farm",
+                        Some(Use::Commerce) => "Market",
+                        Some(Use::Industry) => "Workshop",
+                        _ => "Post",
+                    },
                     hours.start / 60,
                     hours.end / 60
                 )
@@ -253,6 +259,7 @@ impl City {
             format!("Extra farm meals   {}", self.world.economy.shift_harvest),
             format!("Meals shared in Vale {}", self.world.journals.shared),
         ];
+        lines.splice(1..1, self.life_lines(id, r));
         let Some(p) = self.world.journals.pages.get(&id) else {
             lines.push("Check after a live midnight".into());
             return lines;

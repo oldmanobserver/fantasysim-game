@@ -257,6 +257,7 @@ impl City {
     }
     pub(super) fn remove_estate(&mut self, root: Id) {
         if let Some(e) = self.world.castle.estates.remove(&root) {
+            self.remember_castle(root, &e);
             self.world.civics.remove(root);
             for (i, _, _) in layout(root, e.kind, e.gate) {
                 if let Some(p) = self.world.castle.parts.remove(&i) {

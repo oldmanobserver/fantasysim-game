@@ -24,7 +24,24 @@ pub fn metro(rows: i32) -> Result<City, String> {
                     (37, 46, -3, Farms),
                 ] {
                     let end = if y < 0 { -1 } else { y };
-                    if c.edit(at(x + a, z + y), at(x + b, z + end), k) == 0 {
+                    // This stress town deliberately stacks two matching neighborhoods.
+                    // Both deeds must opt in, just as they would in Free Build.
+                    let start = at(x + a, z + y);
+                    let stop = at(x + b, z + end);
+                    let placed = if k.road() {
+                        c.edit(start, stop, k)
+                    } else {
+                        c.edit_zone(
+                            start,
+                            stop,
+                            k,
+                            ZoneRule {
+                                vertical: 2,
+                                ..Default::default()
+                            },
+                        )
+                    };
+                    if placed == 0 {
                         return Err(format!("layer {layer} empty {k:?} at {x},{z}"));
                     }
                 }
@@ -32,4 +49,16 @@ pub fn metro(rows: i32) -> Result<City, String> {
         }
     }
     Ok(c)
+}
+
+#[test]
+fn benchmark_consents_to_stacked_neighborhoods() -> Result<(), String> {
+    let c = metro(1)?;
+    let home = tile(40, 4).unwrap();
+    for i in [home, home + PLANE] {
+        assert_eq!(c.world.lots[&i].kind, Homes);
+        assert_eq!(c.zone_rule(i).vertical, 2);
+    }
+    assert_eq!(ZoneRule::default().vertical, 0);
+    Ok(())
 }

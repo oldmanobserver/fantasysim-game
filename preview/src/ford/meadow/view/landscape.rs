@@ -17,7 +17,19 @@ fn elevation(x: f32, z: f32) -> f32 {
         * valley;
     0.5 + foothill * 0.62 + edge * edge * valley * (folds * 0.38 + peaks * 6.)
 }
-fn backdrop(m: &mut Mesh) {
+fn backdrop(m: &mut Mesh, g: &Meadow) {
+    let realms = g.city.reaches();
+    let outer = |x: f32, z: f32| {
+        let reach = realms[usize::from(x > 0.)];
+        let edge =
+            ((x.abs() - 168.).max((z - f32::from(reach.latitude)).abs() - 80.) / 12.).clamp(0., 1.);
+        let relief = if x.abs() >= 124. {
+            edge * (0.8 + reach.climate as f32 * 0.25)
+        } else {
+            1.
+        };
+        0.5 + (elevation(x, z) - 0.5) * relief
+    };
     for i in -48..48 {
         for j in -48..48 {
             if (-31..31).contains(&i) && (-31..31).contains(&j) {
@@ -25,7 +37,7 @@ fn backdrop(m: &mut Mesh) {
             }
             let p = |a: i32, b: i32| {
                 let (x, z) = (a as f32 * 4., b as f32 * 4.);
-                V::new(x, elevation(x, z), z)
+                V::new(x, outer(x, z), z)
             };
             let a = p(i, j);
             let b = p(i, j + 1);
@@ -54,7 +66,10 @@ fn backdrop(m: &mut Mesh) {
         if x.abs().max(z.abs()) < 126. || (x - reach(z).0).abs() < 8. {
             continue;
         }
-        let p = V::new(x, elevation(x, z) - 0.7, z);
+        if x.abs() >= 124. && (z - f32::from(realms[usize::from(x > 0.)].latitude)).abs() < 80. {
+            continue;
+        }
+        let p = V::new(x, outer(x, z) - 0.7, z);
         if p.y > 12. || (x * 0.128).cos() + (z * 0.15).sin() < -0.61 {
             continue;
         }
@@ -147,7 +162,7 @@ fn bridge(m: &mut Mesh) {
 }
 pub fn land(g: &Meadow) -> Mesh {
     let mut m = Mesh::default();
-    backdrop(&mut m);
+    backdrop(&mut m, g);
     river(&mut m);
     g.relief.hills(&mut m);
     bridge(&mut m);
@@ -602,6 +617,22 @@ pub fn groves(g: &Meadow) -> Mesh {
                     ((center.z + 123.) * 0.5) as i32 + z,
                 ) {
                     towers.insert(id);
+                }
+            }
+        }
+    }
+    // Keep natural growth clear of entrances and recovered masonry.
+    for site in &g.city.world.wilds.ruins {
+        let radius = site.former.map_or(1, |k| k.size() as i32 / 2);
+        for dx in -radius..=radius {
+            for dz in -radius..=radius {
+                if let Some(i) = tile(
+                    i32::from(site.at % SIDE) + dx,
+                    i32::from(site.at / SIDE) + dz,
+                ) {
+                    if g.city.ruins_clear(i) {
+                        towers.insert(i);
+                    }
                 }
             }
         }

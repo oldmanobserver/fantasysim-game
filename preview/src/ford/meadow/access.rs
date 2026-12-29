@@ -1,6 +1,8 @@
 //! Keyboard controls and repeatable first steps. All hit targets use Canvas coordinates.
 use super::super::ui::{Canvas, BG, GOLD, SOFT, WHITE};
 use super::*;
+#[path = "advice.rs"]
+mod alerts;
 use Action::*;
 use Button::Access;
 
@@ -14,10 +16,13 @@ pub(super) struct Menu {
     pub(super) bells: bells::Bells,
     pub(super) still: bool,
     focus: Option<Button>,
+    advisor: alerts::Advisor,
 }
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Action {
     Guide,
+    Advice(alerts::Command),
+    Lessons,
     Mono,
     Lens,
     Hide,
@@ -36,17 +41,29 @@ impl Menu {
     }
 }
 impl Meadow {
+    pub(super) fn capture_advisor(&mut self) {
+        self.access_action(Advice(alerts::Command::Open));
+    }
     pub(super) fn access_action(&mut self, a: Action) {
         self.hud = true;
         self.mark = true;
         self.stroke = None;
         match a {
+            Advice(cmd) => self.advisor_action(cmd),
+            Lessons => {
+                self.access.help = false;
+                self.access.focus = None;
+                self.access.advisor.open = false;
+                self.act(Button::Chapters);
+            }
             Guide => {
+                self.access.advisor.open = false;
                 self.access.help = !self.access.help;
                 self.access.immersive = false;
                 self.access.focus = None;
             }
             Hide => {
+                self.access.advisor.open = false;
                 self.access.immersive = !self.access.immersive;
                 self.access.help = false;
                 self.access.focus = None;
@@ -99,6 +116,7 @@ impl Meadow {
                 return false
             }
             F10 => Lens,
+            Escape if self.access.help && self.access.advisor.open => Advice(alerts::Command::Back),
             Escape if self.access.help => Guide,
             Escape if self.access.immersive => Hide,
             Escape if self.access.focus.is_some() => {
@@ -185,7 +203,7 @@ const GUIDE: [(&str, &str); 6] = [
         "Tab oder Pfeile navigieren. Enter waehlt. Esc zurueck.",
     ),
 ];
-const ACTIONS: [(&str, &str, Action); 8] = [
+const ACTIONS: [(&str, &str, Action); 10] = [
     ("Start village", "Dorf anlegen", Starter),
     ("G   Grayscale", "G   Graustufen", Mono),
     ("F10   Magnifier", "F10   Lupe", Lens),
@@ -193,6 +211,12 @@ const ACTIONS: [(&str, &str, Action); 8] = [
     ("Guide in German", "Anleitung auf Englisch", Language),
     ("F11 Audio", "F11 Ton", Sound),
     ("Static captions", "Feste Hinweise", Still),
+    ("Tutorial chapters", "Lernkapitel", Lessons),
+    (
+        "Advisor and history",
+        "Berater und Verlauf",
+        Advice(alerts::Command::Open),
+    ),
     ("F1   Close", "F1   Schliessen", Guide),
 ];
 const TIPS: [(&str, &str); 7] = [
@@ -252,7 +276,11 @@ fn guide(c: &mut Canvas<Button>, g: &Meadow) {
     c.buttons.clear();
     c.buttons
         .push(([-4096., -4096., 8192., 8192.], Button::Ignore));
-    c.panel([252., 115., 776., 491.], BG);
+    if m.advisor.open {
+        alerts::review(c, g);
+        return;
+    }
+    c.panel([252., 115., 776., 551.], BG);
     c.rect([252., 115., 776., 3.], GOLD);
     c.text(
         287.,
@@ -363,6 +391,7 @@ fn magnify(c: &mut Canvas<Button>, g: &Meadow, (x, y): (f32, f32)) {
 pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
     let m = &g.access;
     if !m.help && !m.immersive && ribbon::standard(g) {
+        alerts::toast(c, g);
         if let Some(text) = m.bells.caption() {
             let width = super::super::ui::width(0, text) + 40.;
             let left = 640. - width * 0.5;

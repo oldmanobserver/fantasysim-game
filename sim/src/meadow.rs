@@ -1,9 +1,14 @@
 // A free-building map. All edits are immediate. Only development consumes time.
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
+mod lives;
 mod metro;
 pub mod organic;
+mod wilds;
+pub use wilds::*;
+mod roads;
 pub use metro::metro;
+pub use roads::*;
 pub const SAVE_FORMAT: &str = "FO-LANDG";
 pub const SIDE: u16 = 124;
 pub const PLANE: Id = SIDE * SIDE;
@@ -201,6 +206,8 @@ pub struct World {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     legacy_overlap: Option<std::collections::BTreeSet<Id>>,
     pub organic: organic::Growth,
+    pub wilds: Wilds,
+    pub bends: std::collections::BTreeMap<Id, [i8; 2]>,
     pub objectives: objectives::Objectives,
     pub politics: politics::Politics,
     pub crises: crises::Crises,
@@ -269,6 +276,8 @@ impl City {
                 heritage: Default::default(),
                 legacy_overlap: Some(Default::default()),
                 organic: Default::default(),
+                wilds: Wilds::default(),
+                bends: Default::default(),
                 objectives: Default::default(),
                 politics: Default::default(),
                 crises: Default::default(),
@@ -564,6 +573,7 @@ impl City {
                 }
                 self.world.civics.remove(id);
                 self.world.lots.remove(&id);
+                self.world.bends.remove(&id);
                 self.world.plots.remove(&id);
                 self.world.origins.remove(&id);
                 self.world.finance.leases.remove(&id);
@@ -903,11 +913,12 @@ impl City {
         self.trade_step();
         self.expedition_step();
         self.defense_step();
+        let relic_changed = self.wilds_step();
         let changing = self.service_step();
         self.census();
         self.service_staff();
         self.record_day();
-        self.organic_step(plans) || changing || developed || castle_changed
+        self.organic_step(plans) || relic_changed || changing || developed || castle_changed
     }
     pub fn encode(&self) -> Result<Vec<u8>, String> {
         let bytes = serde_json::to_vec(&self.world).map_err(|e| e.to_string())?;
@@ -965,6 +976,8 @@ impl City {
                 .iter()
                 .any(|(&i, &n)| i >= SIZE || n > 600)
             || !candidate.valid_organic()
+            || !candidate.valid_wilds()
+            || !candidate.valid_bends()
             || !candidate.valid_creator()
             || !candidate.valid_diplomacy()
             || !candidate.valid_journals()

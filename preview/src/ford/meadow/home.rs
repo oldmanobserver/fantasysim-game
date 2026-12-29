@@ -13,6 +13,7 @@ enum Page {
     #[default]
     Closed,
     Root,
+    Lessons,
     New,
     Save,
     Load,
@@ -23,6 +24,9 @@ enum Page {
 enum Action {
     Go(PageLink),
     Resume,
+    Browse,
+    Launch(u8, bool),
+    Skip(u8),
     Start(bool),
     Read(usize),
     Write(usize),
@@ -61,7 +65,8 @@ pub(super) struct Menu {
     slots: [Slot; 6],
     prefs: Prefs,
     binding: Option<usize>,
-    root: PathBuf,
+    pub(super) root: PathBuf,
+    progress: [tutorial::Progress; 8],
     seed: u32,
 }
 fn slot_path(base: &Path, index: usize) -> PathBuf {
@@ -83,7 +88,7 @@ impl Menu {
     fn show(&mut self, page: Page) {
         self.page = page;
         self.buttons.clear();
-        self.focus = (page == Root).then_some(0);
+        self.focus = matches!(page, Root | Lessons).then_some(0);
         self.note.clear();
         self.binding = None;
     }
@@ -194,6 +199,7 @@ impl Meadow {
     }
     fn install(&mut self, city: City, guided: bool) {
         let mut next = Self::from_city(city);
+        next.load_advice(&self.menu.root);
         next.menu = std::mem::take(&mut self.menu);
         next.menu.playing = true;
         next.menu.show(Closed);
@@ -208,6 +214,46 @@ impl Meadow {
             next.start_tutorial();
         }
         *self = next;
+    }
+    pub(super) fn open_chapters(&mut self) {
+        self.menu.progress = std::array::from_fn(|i| {
+            tutorial::Progress::read(&self.menu.root, i as u8 + 1).unwrap_or_default()
+        });
+        self.enter(Lessons);
+    }
+    fn launch_chapter(&mut self, n: u8, resume: bool) {
+        let mut next = Self::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
+        next.size = self.size;
+        if !next.begin_chapter(n, self.menu.progress[n as usize - 1].clone(), resume) {
+            self.menu.note = "Cannot restore this lesson. Choose Replay to start again.".into();
+            return;
+        }
+        next.menu = std::mem::take(&mut self.menu);
+        next.menu.show(Closed);
+        next.cursor = self.cursor;
+        next.access.bells = std::mem::take(&mut self.access.bells);
+        next.access.gray = self.access.gray;
+        next.access.large = self.access.large;
+        next.access.still = self.access.still;
+        let previous = std::mem::replace(self, next);
+        self.training.previous = Some(Box::new(previous));
+        self.checkpoint();
+    }
+    pub(super) fn restore_town(&mut self) {
+        let Some(mut town) = self.training.previous.take() else {
+            return;
+        };
+        let failed = self.training.failed;
+        town.menu = std::mem::take(&mut self.menu);
+        town.access.bells = std::mem::take(&mut self.access.bells);
+        town.size = self.size;
+        town.cursor = self.cursor;
+        *self = *town;
+        self.refresh();
+        self.open_chapters();
+        if failed {
+            self.menu.note = "Could not save progress. Check the save folder.".into();
+        }
     }
     fn choose_home(&mut self, action: Action) {
         self.hud = true;
@@ -227,6 +273,7 @@ impl Meadow {
             return;
         }
         let confirm = match action {
+            Launch(n, false) => self.menu.progress[n as usize - 1].step.is_some(),
             Start(_) | Read(_) => self.menu.playing,
             Write(i) => self.menu.slots[i].occupied,
             Quit => true,
@@ -243,6 +290,16 @@ impl Meadow {
             action
         };
         match action {
+            Browse => self.open_chapters(),
+            Launch(n, resume) => self.launch_chapter(n, resume),
+            Skip(n) => {
+                let p = &mut self.menu.progress[n as usize - 1];
+                p.skipped = true;
+                if p.save(&self.menu.root, n).is_err() {
+                    p.skipped = false;
+                    self.menu.note = "Could not save chapter status.".into();
+                }
+            }
             Go(NewGame) => self.enter(New),
             Go(SaveGame) => self.slots(true),
             Go(LoadGame) => self.slots(false),
@@ -282,6 +339,7 @@ impl Meadow {
     pub(super) fn home_event(&mut self, event: &WindowEvent) -> bool {
         use KeyCode::*;
         if matches!(event, WindowEvent::CloseRequested) {
+            self.checkpoint();
             if self.menu.page == Confirm(Quit) {
                 return true;
             }
@@ -292,15 +350,6 @@ impl Meadow {
             return true;
         }
         if !self.menu_open() {
-            if let WindowEvent::KeyboardInput { event: key, .. } = event {
-                if key.physical_key == PhysicalKey::Code(Home)
-                    && key.state.is_pressed()
-                    && !key.repeat
-                {
-                    self.open_menu();
-                    return true;
-                }
-            }
             return false;
         }
         match event {
@@ -315,7 +364,7 @@ impl Meadow {
                 self.cursor = (x, y);
                 let focus = self
                     .menu_hit()
-                    .or_else(|| (self.menu.page == Root).then_some(0));
+                    .or_else(|| matches!(self.menu.page, Root | Lessons).then_some(0));
                 if focus != self.menu.focus {
                     self.menu.focus = focus;
                     self.hud = true;

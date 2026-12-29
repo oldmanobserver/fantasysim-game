@@ -435,6 +435,25 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                     },
                     Circuit,
                 ),
+                ("Visit Haven", Region(0)),
+                ("Visit Copperdeep", Region(1)),
+                ("Track caravan", Region(2)),
+                (
+                    if city.reaches()[0].works {
+                        "Haven mill built"
+                    } else {
+                        "Haven mill 100"
+                    },
+                    Region(4),
+                ),
+                (
+                    if city.reaches()[1].works {
+                        "Forge built"
+                    } else {
+                        "Forge 100"
+                    },
+                    Region(5),
+                ),
                 ("Alliances", Tray(31)),
                 ("Diplomacy", Tray(11)),
                 ("Peoples", Tray(27)),
@@ -902,6 +921,21 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             }
         }
     }
+    if g.tray == 1 && g.layer == 0 {
+        frame(c, [15., 204., 188., 170.]);
+        c.center(109., 216., 1, "Alignment", GOLD);
+        for (i, label) in ["Snap to grid", "Straight line", "Freehand"]
+            .into_iter()
+            .enumerate()
+        {
+            c.button(
+                [24., 245. + i as f32 * 39., 170., 33.],
+                label,
+                RoadShape(i as u8),
+                g.path.mode == i as u8,
+            );
+        }
+    }
     if g.tray == 3 {
         civic::options(c, g);
     }
@@ -927,6 +961,59 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
     }
     // Focus shortcuts are available while inspecting. Camera motion never changes the build site.
     if g.tool == Inspect && g.tray == 0 {
+        if g.region.return_to.is_some() {
+            if g.camera.target.x.abs() > 124. {
+                let side = usize::from(g.camera.target.x > 0.);
+                let state = city.reaches()[side];
+                frame(c, [15., 387., 213., 177.]);
+                c.text(
+                    26.,
+                    399.,
+                    1,
+                    if state.east { "Copperdeep" } else { "Haven" },
+                    GOLD,
+                );
+                c.text(
+                    26.,
+                    428.,
+                    0,
+                    &format!("{} people / {} towns", state.population, state.towns),
+                    WHITE,
+                );
+                c.text(
+                    26.,
+                    451.,
+                    0,
+                    if state.isolated {
+                        "Trade suspended"
+                    } else if state.works {
+                        if state.east {
+                            "Joint forge"
+                        } else {
+                            "Joint mill"
+                        }
+                    } else {
+                        "Local markets"
+                    },
+                    SOFT,
+                );
+                if let Some((i, n)) = g.region.household.filter(|(i, _)| *i == side) {
+                    let task = regions::commute(g, city.reaches()[i], n / 10, n % 10).2;
+                    c.text(26., 482., 0, &format!("Home {}   {task}", n + 1), GOLD);
+                }
+                c.button(
+                    [24., 518., 195., 33.],
+                    if g.region.household.is_some() {
+                        "Next household"
+                    } else {
+                        "Follow household"
+                    },
+                    Region(6),
+                    false,
+                );
+            }
+            c.button([19., 570., 203., 32.], "Return to Vale", Region(3), false);
+        }
         for (level, name) in [(1, "Dwarf Hall"), (2, "Treehouse")] {
             if city.organic_focus(level).is_some() {
                 c.button(

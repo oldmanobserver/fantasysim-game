@@ -52,11 +52,36 @@ lines = [
     "Click the clinic. Cultural affinity gives elven residents five extra satisfaction points.",
     "Dwarves and elves can both settle here. Click Lower or press F to descend two metres.",
     "Look inside the hall. Click Raise or press R to move up two metres.",
+    "Plan the next road. Open Road to compare three ways to draw a street.",
+    "Select Freehand. Drag a winding route in free play. Red tiles block the whole road.",
+    "Return to Snap to grid. Straight line cuts across blocks. Snap to grid follows the rows.",
+    "Open Council. Meet the people choosing where to live and work.",
+    "Open Journals. Look for a resident's age, family background and preferred trade.",
+    "Return to Council. Workers can trade jobs when both benefit and can reach work.",
+    "Open Diplomacy. Explore the settlements on either side of Alder Vale.",
+    "Choose Neighbors. Trade and joint projects can help another town grow.",
+    "Visit Haven. Look beyond the valley. Each town develops its own streets.",
+    "Return to the Vale. Come back to your street. You can also track a trading caravan.",
+    "Open City. Learn how to explore ruins without turning on monster attacks.",
+    "Choose Defense. Open the expedition and defense controls.",
+    "Select Frontiers. Old keeps can leave ruins with relics for later generations.",
+    "Scout a ruin for 40 crowns. Discover a nearby site. Companies seek relics when time runs.",
+    "Exit Defense. Keep roads open for returning explorers. Threats are optional.",
 ]
+
+# Keep the chapter narration synchronized with the on-screen instructions.
+import re
+for chapter in ("foundations", "advanced"):
+    source = Path("preview/src/ford/meadow/tutorial", chapter + ".rs").read_text(encoding="utf8")
+    for title, detail in re.findall(r'"([^"\n]+)"\s*,\s*"([^"\n]+)"',source):
+        lines.append((title + ". " + detail).replace("+", "plus ").replace("%", " percent"))
 
 out = Path("preview/src/ford/meadow/voice")
 out.mkdir(exist_ok=True)
-model = Kokoro("target/kokoro-v1.0.onnx", "target/voices-v1.0.bin")
+import onnxruntime as ort
+options = ort.SessionOptions()
+options.intra_op_num_threads = 3
+model = Kokoro.from_session(ort.InferenceSession("target/kokoro-v1.0.onnx", sess_options=options, providers=["CPUExecutionProvider"]), "target/voices-v1.0.bin")
 # Keep original clip IDs stable when inserting steps in tutorial.rs.
 selected = set(map(int, sys.argv[1:]))
 for i, line in enumerate(lines):

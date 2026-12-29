@@ -29,6 +29,8 @@ fn noise(i: u32) -> f32 {
 }
 mod interior;
 pub(super) use interior::interior_key;
+mod regions;
+mod wilds;
 mod world;
 pub(super) use world::{
     travel, world_brush, world_buildings, world_groves, world_land, world_occluders, world_people,
@@ -643,6 +645,7 @@ pub fn buildings(g: &Meadow) -> Mesh {
     institutions::draw(g, &mut m);
     let start = m.0.len();
     keep_view::draw(g, &mut m);
+    wilds::draw(g, &mut m);
     street_view::draw(g, &mut m);
     terrain_follow(g, &mut m.0[start..]);
     m
@@ -783,8 +786,35 @@ fn flat_brush(g: &Meadow) -> Mesh {
             return m;
         }
         if g.tool.road() {
-            let ids = area(a, b, g.tool);
-            let affordable = g.city.build_cost(a, b, g.tool) <= g.city.world.finance.available();
+            let plan = g.shaped().then(|| g.paving(b));
+            let ids = plan
+                .as_ref()
+                .map_or_else(|| area(a, b, g.tool), |r| r.path.clone());
+            let affordable = plan
+                .as_ref()
+                .map_or_else(|| g.city.build_cost(a, b, g.tool), |r| r.bill)
+                <= g.city.world.finance.available();
+            if let Some(r) = plan.as_ref() {
+                for &i in &ids {
+                    let [x, z] = r.centers.get(&i).copied().unwrap_or_default();
+                    let q = if r.centers.contains_key(&i) {
+                        point(i) + V::new(f32::from(x) * 0.01, 0., f32::from(z) * 0.01)
+                    } else {
+                        roads::center(&g.city, i)
+                    };
+                    rect(
+                        &mut m,
+                        q + V::Y * 0.105,
+                        0.38,
+                        0.38,
+                        if r.blocked.is_none() && affordable {
+                            PLASTER
+                        } else {
+                            BRICK
+                        },
+                    );
+                }
+            }
             let route: std::collections::BTreeSet<_> = ids.iter().copied().collect();
             for &id in &ids {
                 let p = point(id) + V::Y * 0.084;
@@ -1091,15 +1121,19 @@ pub(super) fn resident_view(g: &Meadow) -> Option<Camera> {
 }
 fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
     let mut m = Mesh::default();
-    if poses.is_none() && layer == g.layer {
+    // The terrain shader completely hides the lower city from above.
+    // Keep riders on shafts, and preserve citywide queries for Visit.
+    let hidden_mine = poses.is_none() && layer == 1 && g.elevation() >= 0.;
+    if !hidden_mine && poses.is_none() && layer == g.layer {
         if let Some(ride) = g.ride.filter(|_| layer == 0) {
-            let (eye, forward) = ride.position();
+            let (eye, forward) = ride.position(&g.city);
             mount::draw(&mut m, eye, forward, ride.stride);
         }
         ferry(g, &mut m);
         grounds::sails(g, &mut m);
         flock::animate(g, &mut m);
         keep_view::actors(g, &mut m);
+        wilds::actors(g, &mut m);
         lantern::actors(g, &mut m);
         terrain_follow(g, &mut m.0);
     }
@@ -1130,12 +1164,15 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         if r.at >= SIZE || r.next >= SIZE || floor(r.at) != layer {
             continue;
         }
+        if hidden_mine && floor(r.next) == 1 {
+            continue;
+        }
         let p = world::travel(g, r.at, r.next, g.clock, true) + V::Y * (0.018 - height(layer));
         if large && outside(p) && g.follow != Some(Focus::Freight(farm)) {
             continue;
         }
         let start = m.0.len();
-        let dir = point(r.next) - point(r.at);
+        let dir = roads::center(&g.city, r.next) - roads::center(&g.city, r.at);
         if floor(r.next) != layer {
             block(&mut m, p - V::Y * 0.113, 0.741, 0.112, 0.723, WOOD);
             for side in [-1., 1.] {
@@ -1177,25 +1214,28 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         None
     };
     for (&id, r) in &e.residents {
-        if Some(id) == indoors || g.city.is_guard(id) {
+        if r.at >= SIZE
+            || r.next >= SIZE
+            || floor(r.at) != layer
+            || (hidden_mine && floor(r.next) == 1)
+            || Some(id) == indoors
+            || g.city.is_guard(id)
+        {
             continue;
         }
-        if r.at >= SIZE || r.next >= SIZE || floor(r.at) != layer {
-            continue;
-        }
-        let a = point(r.at);
+        let a = roads::center(&g.city, r.at);
         let climbing = floor(r.next) != layer;
         let route = |t: f32| world::travel(g, r.at, r.next, t, false) - V::Y * height(layer);
         let mut pos = route(g.clock) + V::Y * 0.016;
         let delta = if climbing {
             route((g.clock + 0.008).min(1.)) - route((g.clock - 0.008).max(0.))
         } else {
-            point(r.next) - a
+            roads::center(&g.city, r.next) - a
         };
         if large && outside(pos) && g.follow != Some(Focus::Person(id)) {
             continue;
         }
-        let dwarf = g.city.family(r.home).1 || g.city.mixed(r.home) && id.is_multiple_of(2);
+        let dwarf = r.ancestry & 2 != 0;
         let idle = !climbing && r.target.is_none() && !g.city.evacuating(id);
         let seed = id as u32;
         let range = eye.distance(pos + V::Y * height(layer));
@@ -1220,8 +1260,24 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         } else {
             (point(r.home).z - a.z).abs() >= (point(r.home).x - a.x).abs()
         };
-        let along = if horizontal { V::X } else { V::Z };
-        let across = if horizontal { V::Z } else { V::X };
+        let shaped = layer == 0
+            && !idle
+            && !climbing
+            && (g.city.world.bends.contains_key(&r.at) || g.city.world.bends.contains_key(&r.next));
+        let along = if shaped && delta.length_squared() > 0. {
+            delta.normalize()
+        } else if horizontal {
+            V::X
+        } else {
+            V::Z
+        };
+        let across = if shaped {
+            V::new(-along.z, 0., along.x)
+        } else if horizontal {
+            V::Z
+        } else {
+            V::X
+        };
         // A frontage can host a conversation or a lone browser. Form an
         // arc around a shared point, with each member facing into the group.
         let tile_seed = hash(u32::from(r.at) ^ g.city.world.seed);
@@ -1268,6 +1324,8 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
             let candidate = pos
                 + if layer == 2 && !idle {
                     across * offset.dot(across) * 0.17
+                } else if shaped {
+                    offset * 0.58
                 } else {
                     offset
                 };
@@ -1309,9 +1367,16 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
                 color(Inspect),
             );
         }
-        let elf = g.city.elves(r.home);
+        let elf = r.ancestry & 4 != 0;
         let start = m.0.len();
-        let scale = height_scale(dwarf) * (0.94 + 0.12 * noise(seed.rotate_left(3)));
+        let growth = g.city.life_scale(id);
+        let width = 0.308 * growth;
+        let scale = (if dwarf && r.ancestry != 2 {
+            (height_scale(true) + height_scale(false)) * 0.5
+        } else {
+            height_scale(dwarf)
+        }) * growth
+            * (0.94 + 0.12 * noise(seed.rotate_left(3)));
         let phase = if r.at == r.next {
             g.time() * 0.21 + noise(seed)
         } else {
@@ -1323,16 +1388,20 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
             dwarf,
             elf,
             g.city.world.seed.wrapping_add(seed),
-            range,
+            if large && !followed && range > 14. {
+                27.
+            } else {
+                range
+            },
             r.at != r.next,
         );
         if range < 17. {
             figures::carry(&mut m, phase, dwarf, r.basket, minute, seed, r.at != r.next);
         }
         for v in &mut m.0[start..] {
-            smooth::turn(v, s, c, 1., scale / 0.308);
-            let x = v[0] * 0.308;
-            let z = v[2] * 0.308;
+            smooth::turn(v, s, c, 1., scale / width);
+            let x = v[0] * width;
+            let z = v[2] * width;
             v[0] = pos.x + c * x - s * z;
             v[2] = pos.z + s * x + c * z;
             v[1] = pos.y + v[1] * scale;

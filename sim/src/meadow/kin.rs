@@ -11,8 +11,13 @@ pub(super) struct Family {
     inheritance: Option<(u64, u64, i64)>,
 }
 impl Family {
-    pub(super) fn can_move(&self, members: &[(u64, u32)], max: u64) -> bool {
-        let present = |id| members.iter().any(|&(i, a)| i == id && a >= 18 * YEAR);
+    pub(super) fn can_move(&self, members: &[(u64, u32)], roots: &[u8], max: u64) -> bool {
+        let present = |id| {
+            members
+                .iter()
+                .zip(roots)
+                .any(|(&(i, a), &r)| i == id && a >= span(r).grown)
+        };
         present(self.head)
             && self.partner.is_none_or(|(i, _)| present(i))
             && self
@@ -53,7 +58,7 @@ impl City {
         let w = &mut self.world;
         let p = &mut w.society.population;
         let f = p.families.entry(home).or_default();
-        let adult = |i: &&u64| p.ages[i] >= 18 * YEAR;
+        let adult = |i: &&u64| p.ages[i] >= span(w.economy.residents[i].ancestry).grown;
         if !members.contains(&f.head) {
             let old = f.head;
             // Adult children first, then spouse, then other adult residents.
@@ -89,7 +94,10 @@ impl City {
             }
         }
         let spouse = f.partner?.0;
-        (p.ages[&f.head].min(p.ages[&spouse]) < 46 * YEAR).then_some([f.head, spouse])
+        [f.head, spouse]
+            .iter()
+            .any(|id| p.ages[id] < span(w.economy.residents[id].ancestry).grown + 28 * YEAR)
+            .then_some([f.head, spouse])
     }
     pub(in crate::meadow) fn valid_families(&self) -> bool {
         let w = &self.world;
@@ -138,6 +146,24 @@ impl City {
         if let Some((i, d, n)) = f.inheritance {
             lines.push(format!("Succeeded {i} on live day {d}"));
             lines.push(format!("Inherited account {n} cr"));
+        }
+        if let Some((&id, m)) = p
+            .memorials
+            .iter()
+            .filter(|(_, m)| m.home == h)
+            .max_by_key(|(_, m)| m.day)
+        {
+            let rite = match m.ancestry {
+                1 => "Bell vigil",
+                2 => "Rune stone",
+                4 => "Memory tree",
+                _ => "Shared vigil",
+            };
+            lines.push(format!("{rite}   #{}   Day {}", id, m.day));
+            let job = m
+                .post
+                .map_or_else(|| "No post".into(), |j| format!("Post {j}"));
+            lines.push(format!("Old age   {}y   {job}", m.age / YEAR));
         }
         for (id, [a, b]) in f.parents.iter().rev().take(7) {
             lines.push(format!("Child {id}   Parents {a}, {b}"));

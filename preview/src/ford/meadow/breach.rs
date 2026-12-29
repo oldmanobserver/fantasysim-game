@@ -3,11 +3,15 @@ use super::*;
 use Button::Breach;
 #[derive(Copy, Clone, PartialEq)]
 pub(super) enum Tab {
+    Frontiers,
     Expedition,
     Defense,
 }
 #[derive(Copy, Clone, PartialEq)]
 pub(super) enum Command {
+    Scout,
+    NextSite,
+    Patrol,
     Toggle,
     Page(Tab),
     Party(ExpeditionAction),
@@ -19,6 +23,7 @@ use Command::*;
 pub(super) struct Menu {
     pub tab: Option<Tab>,
     pub look: bool,
+    site: usize,
     party: ExpeditionAction,
     defense: DefenseAction,
 }
@@ -27,6 +32,7 @@ impl Default for Menu {
         Self {
             tab: None,
             look: false,
+            site: 0,
             party: ExpeditionAction::Survey,
             defense: DefenseAction::Rally,
         }
@@ -35,7 +41,10 @@ impl Default for Menu {
 impl Menu {
     pub fn hint(&self) -> &'static str {
         match self.tab {
-            Some(Tab::Expedition) => "F7 opens the mine. Follow party returns to your explorers.",
+            Some(Tab::Expedition) => "Choose Mine in Land to build stairs, then survey.",
+            Some(Tab::Frontiers) => {
+                "Keep a road near each ruin. Free companies choose their own trails."
+            }
             _ => "Start a response with a staffed castle or mark your own roads.",
         }
     }
@@ -48,6 +57,33 @@ impl Meadow {
         let m = &mut self.breach;
         m.look = false;
         match cmd {
+            Scout | NextSite | Page(Tab::Frontiers) => {
+                m.tab = Some(Tab::Frontiers);
+                m.look = true;
+                let n = self.city.world.wilds.ruins.len();
+                if cmd == Scout {
+                    match self.city.scout_ruin() {
+                        Ok(i) => m.site = i,
+                        Err(e) => {
+                            self.message = e;
+                            self.hud = true;
+                            return;
+                        }
+                    }
+                } else if cmd == NextSite && n > 0 {
+                    m.site = (m.site + 1) % n;
+                }
+                if let Some(r) = self.city.world.wilds.ruins.get(m.site) {
+                    let id = r.at;
+                    self.selected = Some(id);
+                    self.focus_property(id, true);
+                    self.zoom = 16.;
+                }
+            }
+            Patrol => {
+                m.look = true;
+                self.city.world.wilds.patrols_disabled ^= true;
+            }
             Toggle if m.tab.is_some() => *m = Menu::default(),
             Toggle => m.tab = Some(Tab::Expedition),
             Page(tab) => {
@@ -97,6 +133,7 @@ impl Meadow {
             let r = match m.tab.unwrap() {
                 Tab::Expedition => self.city.expedition_action(a, m.party),
                 Tab::Defense => self.city.defense_action(a, m.defense),
+                Tab::Frontiers => Ok(()),
             };
             if let Err(e) = r {
                 self.message = e;
@@ -203,12 +240,16 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
         return;
     };
     c.button([248., 164., 117., 33.], "C   Exit", Breach(Toggle), false);
-    for (i, (label, t)) in [("Expedition", Tab::Expedition), ("Defense", Tab::Defense)]
-        .into_iter()
-        .enumerate()
+    for (i, (label, t)) in [
+        ("Expedition", Tab::Expedition),
+        ("Defense", Tab::Defense),
+        ("Frontiers", Tab::Frontiers),
+    ]
+    .into_iter()
+    .enumerate()
     {
         c.button(
-            [371. + i as f32 * 270., 164., 264., 33.],
+            [371. + i as f32 * 181., 164., 175., 33.],
             label,
             Breach(Page(t)),
             tab == t,
@@ -226,6 +267,97 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
     };
     let id = g.selected.unwrap_or(0);
     let (title, lines, tips) = match tab {
+        Tab::Frontiers => {
+            let w = &g.city.world.wilds;
+            let threats = g.city.threats_enabled();
+            tool("Scout ruins   40", Scout, false);
+            tool("Next ruin", NextSite, false);
+            tool(
+                if threats {
+                    "Threats   ON"
+                } else {
+                    "Threats   OFF"
+                },
+                Order(DefenseAction::Threats),
+                threats,
+            );
+            tool(
+                if w.patrols_disabled {
+                    "Keep patrols OFF"
+                } else {
+                    "Keep patrols ON"
+                },
+                Patrol,
+                !w.patrols_disabled,
+            );
+            let mut lines = vec![
+                "Build a road and homes.".into(),
+                "Scout open land near a road.".into(),
+                "Or clear a completed castle.".into(),
+                "Free companies seek relics.".into(),
+            ];
+            if let Some(r) = w.ruins.get(m.site) {
+                lines = vec![
+                    format!(
+                        "Site {} of {}   /   Day {}",
+                        m.site + 1,
+                        w.ruins.len(),
+                        r.founded
+                    ),
+                    r.former
+                        .map_or("Ancient ruin".into(), |k| format!("Your former {k:?}")),
+                    format!("Location {}, {}", r.at % SIDE, r.at / SIDE),
+                    if threats && r.found.is_none() {
+                        format!("{}   Risk {}/8", r.beast(), r.pressure)
+                    } else {
+                        "Peaceful survey".into()
+                    },
+                    format!("Retreat costs   {} cr", r.losses),
+                ];
+                if let Some(i) = r.company {
+                    let t = &w.teams[i as usize];
+                    lines.push(format!("{}   XP {}", COMPANIES[i as usize], t.experience));
+                    if let Some(day) = r.found {
+                        lines.push(format!("Day {day}   {}", r.relic()));
+                    }
+                    if let Some(day) = r.returned {
+                        lines.push(format!("Day {day}   +{} research", r.reward()));
+                        lines.push("Filed in the history book".into());
+                    } else if !g.city.passable_trail(&t.route) {
+                        lines.push("Trail blocked. Clear a path.".into());
+                    } else {
+                        let guard = g.city.guard_bonus(t.route[0]);
+                        lines.push(format!(
+                            "Base 3 + XP {} + guards {guard}",
+                            t.experience.min(5)
+                        ));
+                        lines.push(if t.retreat {
+                            "Withdrawing".into()
+                        } else if r.found.is_some() {
+                            "Returning with relic".into()
+                        } else if t.progress + 1 == t.route.len() {
+                            format!("Searching   {}/12", t.study)
+                        } else {
+                            format!("Trail   {} of {}", t.progress + 1, t.route.len())
+                        });
+                    }
+                } else if !g.city.ruins_clear(r.at) {
+                    lines.push("Buried under development".into());
+                } else {
+                    lines.push("Awaiting a company and road".into());
+                }
+            }
+            (
+                "Frontier journal",
+                lines,
+                [
+                    "Threats apply citywide.",
+                    "High risk costs 4 per retreat",
+                    "up to 40 per site. A staffed",
+                    "Keep protects linked roads.",
+                ],
+            )
+        }
         Tab::Expedition => {
             for &(a, label) in EXPEDITION_ACTIONS {
                 let cost;
@@ -259,7 +391,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                     ]
                 } else if g.city.breach_at().is_none() {
                     [
-                        "Build stairs on F7, then survey.",
+                        "In Land, build Mine stairs.",
                         "Exit with C and dig to the mark.",
                         "Resume time, then sponsor a party.",
                         "Study healing to prepare revival.",
@@ -333,6 +465,22 @@ mod tests {
     fn empty() -> Meadow {
         let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
         Meadow::new(&t)
+    }
+    #[test]
+    fn scouting_opens_a_physical_site() {
+        let mut g = empty();
+        let a = tile(44, 48).unwrap();
+        g.city.edit(a, a + 12, Road);
+        g.act(Breach(Toggle));
+        g.act(Breach(Page(Tab::Frontiers)));
+        let cash = g.city.world.finance.cash;
+        let before = view::buildings(&g).0.len();
+        g.act(Breach(Scout));
+        assert_eq!(g.city.world.wilds.ruins.len(), 1);
+        assert_eq!(g.selected, Some(g.city.world.wilds.ruins[0].at));
+        assert_eq!(cash - g.city.world.finance.cash, 40);
+        assert!(view::buildings(&g).0.len() > before);
+        assert!(!panel::draw(&mut g).is_empty());
     }
     #[test]
     fn castle_on_player_map() {

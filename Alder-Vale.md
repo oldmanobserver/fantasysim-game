@@ -1,5 +1,60 @@
 # Alder Vale | Free Build
 
+## Tutorial chapters
+
+Choose **Tutorial chapters** from the main menu, New Game or the F1 guide. All eight chapters are unlocked from the start. If you already have a town open, it waits in memory while you practice. Return through **Back > Return to Town**. Save your regular town before quitting the application.
+
+| Chapter | What to try |
+| --- | --- |
+| 1. First settlement | Build a street and zone homes, food, shops and jobs. Check income and goals. |
+| 2. Three communities | Set separate rules for homes and workplaces. Visit a dwarven hall and an elven treehouse. |
+| 3. People and families | Follow a worker through a midnight job exchange and compare household needs. |
+| 4. Roads and trade | Draw a freehand bend through the middle square, connect the diagonal road and inspect supply chains. |
+| 5. Civic buildings | Place an elven clinic and check how style, trees and employees affect healing. |
+| 6. Neighbors and diplomacy | Visit Haven, fund a forge and follow a caravan to Copperdeep. |
+| 7. Frontier defense | Scout a ruin, test patrols with threats enabled and watch the company return. |
+| 8. Generations | Compare Living and Ledger, trace a relic to its site and review longer-term goals. |
+
+Follow the gold outlines. Enter activates the highlighted button. Draw or click on the map for construction and inspection. F12 toggles the English voice. **Save and exit** returns to the list. **Skip** or Esc marks the chapter skipped while keeping your place. **Resume** reopens the last saved step. For a timed step, press Resume in the top bar to continue the clock. **Replay** starts that chapter over and asks before replacing an unfinished attempt. A completed chapter keeps its completion credit during replay. Each practice town has its own checkpoint outside the six town slots. The separate **New Game > First Settlement** walkthrough still lets you keep playing the town you build.
+
+## Optional advisor
+
+Use **F1 > Advisor and history**. Contextual shows one tip per topic as it becomes relevant. Experienced limits automatic tips to missed meals and arrears. Off leaves the reference list available. Tips leave the clock and camera alone until you choose **Show me**. Dismiss a tip, mute individual subjects or reset the stars to see tips again. Preferences and history are shared across towns on this profile.
+
+## Streets, neighbors and ruins
+
+First Settlement ends with a road alignment demonstration, a resident journal, a visit to Haven and a 40-crown survey. The lesson leaves threats off. Keep playing and resume the clock to watch the survey company return.
+
+### Drawing and following roads
+
+Select **Road** and choose dirt or stone. **Snap to grid** follows the rows. **Straight line** joins two points at any angle. **Freehand** follows the pointer while you hold the left button. The last two options apply on the surface. Select an alignment first to start with dirt.
+
+The small squares trace the planned travel line. The surrounding tiles reserve the frontage. A blocked tile cancels the whole freehand or straight route. Cross an existing road for a junction. Each changed tile is charged once, including an upgrade. Undo reverses the whole drag. The underlying network, crossing prices and land use remain tile based. N follows the road on horseback.
+
+### Following a life
+
+Open **Council > Journals** and choose Next resident. Check the trade the resident wants and why. Personal interests, cultural traditions and practice can lead to different choices within one family. The first live midnight and subsequent weekly reviews let two workers exchange jobs when they prefer each other's posts and share access. Closing a route can prevent an exchange.
+
+| Ancestry | Adult | Elder | Lifespan in years |
+| --- | ---: | ---: | ---: |
+| Human | 18 | 65 | 80 |
+| Dwarf | 20 | 100 | 128 |
+| Elf | 24 | 180 | 240 |
+
+Mixed ancestry uses the mean of the represented lifespans and age thresholds. Children grow visibly. Check family records for the last memorial at the home. Ledger projections still leave the street population at the original tick.
+
+### Crossing the border
+
+Open **Council > Diplomacy > Neighbors**. Visit Haven to the west or Copperdeep to the east. Try **Follow household** at different times of day, then **Return to Vale**. Each visible household sends a representative to work. Neighboring populations and finances run at the regional level. Construction remains under each neighboring council's control.
+
+Weekly councils can found towns, accept settlers or offer aid. When the treasury can spare 100 crowns, fund a mill in Haven or a forge in Copperdeep. An active aid agreement or working trade gate lets the corresponding partner earn four additional crowns a week. Trade isolation closes stalls. To follow a merchant, order weekly trade with a staffed market and connected gate, then choose **Track caravan** during a trip. The camera covers the Copperdeep portion of the journey.
+
+### An expedition without combat
+
+Choose **City > Defense > Frontiers**. Scout up to twelve sites for 40 crowns each. Keep a way open from the nearest street. Three companies choose their own destinations. A successful return brings six research points. Removing a completed castle can leave a ruin with a twelve-point relic. The history book records the site, discovery and return. Building over a route can interrupt retrieval.
+
+Threats are optional and affect the whole city. With threats enabled, check pressure, patrols and retreat costs. A staffed keep on the road network can protect an expedition. Turn threats off to continue peacefully.
+
 ## Civic buildings
 
 Choose a service in **Civic** and pick Human, Dwarven, Elven or Multicultural architecture. Auto chooses a style at placement using nearby residents. **Serves** defaults to Everyone and can reserve access for one people independently of the design. **Site** switches between the surface, a prepared tunnel and a canopy deck. Castles stay on the surface and use **Crew** to select eligible staff.
@@ -114,7 +169,7 @@ Homes and shops with space for private landings get stone retaining walls along 
 
 ## First settlement
 
-The 40-step lesson uses the same controls as Free Play. Cycle Everyone to Human and reserve the first plots for cottages. Choose Open, then turn off Human for the next block. Dwarves and elves can settle side by side, each on a separate plot. Open the farm to everyone, select only Elf for the market and only Dwarf for the workshop. Choose elven architecture for the clinic across the road. Everyone can use it. Inspect the clinic to see the healing rate and which staff and location bonuses apply.
+The 55-step lesson uses the same controls as Free Play. Cycle Everyone to Human and reserve the first plots for cottages. Choose Open, then turn off Human for the next block. Dwarves and elves can settle side by side, each on a separate plot. Open the farm to everyone, select only Elf for the market and only Dwarf for the workshop. Choose elven architecture for the clinic across the road. Everyone can use it. Inspect the clinic to see the healing rate and which staff and location bonuses apply.
 
 After the town grows, inspect a human cottage and turn on Community overlay. Look for !H at the cottages, !DE over the neighboring block, !E at the market and !D at the forge. Descend into the furnished hall and rise to the treehouse. Finishing or skipping resets the brush and keeps the rules you painted.
 
