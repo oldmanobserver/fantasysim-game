@@ -146,9 +146,6 @@ fn bridge(m: &mut Mesh) {
     }
 }
 pub fn land(g: &Meadow) -> Mesh {
-    if g.layer != 0 {
-        return strata_ground(g.layer);
-    }
     let mut m = Mesh::default();
     backdrop(&mut m);
     river(&mut m);

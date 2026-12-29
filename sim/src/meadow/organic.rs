@@ -287,6 +287,56 @@ impl City {
         plans
     }
 
+    // Only connect new landings across short, uninterrupted public frontage.
+    // Never rebuild an old landing or replace player construction.
+    fn family_walk(&self, start: Id, index: usize) -> Vec<Id> {
+        let w = &self.world;
+        let grants = &w.organic.landings[index];
+        let street = |i: Id| w.lots.get(&i).is_some_and(|l| l.kind == Road);
+        let mut best = Vec::new();
+        for &end in grants {
+            if !street(end) || !street(end % PLANE) || !street(start % PLANE) {
+                continue;
+            }
+            let step = if start / SIDE == end / SIDE {
+                1
+            } else if start % SIDE == end % SIDE {
+                SIDE
+            } else {
+                continue;
+            };
+            let distance = start.abs_diff(end) / step;
+            if !(2..=4).contains(&distance) {
+                continue;
+            }
+            let span: Vec<_> = (1..distance).map(|i| start.min(end) + step * i).collect();
+            if (best.is_empty() || span.len() < best.len())
+                && span.iter().all(|&i| {
+                    let base = i % PLANE;
+                    street(base)
+                        && !grants.contains(&i)
+                        && !w.strata.terrain.contains(&i)
+                        && !w.strata.trees.contains(&base)
+                        && !w.strata.protected.contains(&base)
+                        && !river_tile(base)
+                        && !self.castle_reserved(i)
+                        && !self.street_reserved(i)
+                        && self.service_at(i).is_none()
+                        && !w.lots.contains_key(&i)
+                })
+            {
+                best = span;
+            }
+        }
+        if w.finance.unlimited
+            || w.finance.cash >= RESERVE + finance::cost(Road) * (1 + best.len() as i64)
+        {
+            best
+        } else {
+            Vec::new()
+        }
+    }
+
     pub(super) fn organic_step(&mut self, plans: Vec<FamilySite>) -> bool {
         if !self.world.organic.enabled || !self.world.ticks.is_multiple_of(60) {
             return false;
@@ -305,7 +355,10 @@ impl City {
             return false;
         };
         self.world.organic.waiting[index] = true;
-        if !self.can_fund_access() || !self.finance_charge(finance::cost(Road)) {
+        let walk = self.family_walk(site.landing, index);
+        if !self.can_fund_access()
+            || !self.finance_charge(finance::cost(Road) * (1 + walk.len() as i64))
+        {
             return false;
         }
         let root = site.id + offset;
@@ -330,14 +383,16 @@ impl City {
                 },
             );
         }
-        w.strata.insert(site.landing, false);
-        w.lots.insert(
-            site.landing,
-            Lot {
-                kind: Road,
-                progress: 6,
-            },
-        );
+        for id in walk.into_iter().chain([site.landing]) {
+            w.strata.insert(id, false);
+            w.lots.insert(
+                id,
+                Lot {
+                    kind: Road,
+                    progress: 6,
+                },
+            );
+        }
         w.strata.stairs.insert(site.landing);
         w.strata.lifts.insert(site.landing);
         w.origins.insert(root, layer as u8);
@@ -358,6 +413,47 @@ mod tests {
         c.edit(p - SIDE, p - 4 * SIDE + 11, Farms);
         c.edit(p - SIDE + 12, p - 3 * SIDE + 21, Commerce);
         c
+    }
+    #[test]
+    fn neighboring_family_walks_survive_reload() -> Result<(), String> {
+        for layer in [1, 2] {
+            let mut c = town();
+            let start = tile(44, 47).unwrap();
+            c.edit_zone(
+                start,
+                start + 2 * SIDE + 21,
+                Homes,
+                ZoneRule {
+                    mask: 1,
+                    mode: 2,
+                    ..Default::default()
+                },
+            );
+            c.edit_zone(
+                start,
+                start + 2 * SIDE + 3,
+                Homes,
+                ZoneRule {
+                    mask: 1 << layer,
+                    mode: 2,
+                    ..Default::default()
+                },
+            );
+            for _ in 0..300 {
+                c.step();
+            }
+            let grants = &c.world.organic.landings[layer - 1];
+            assert_eq!(grants.len(), 2);
+            let (a, b) = (grants[0], grants[1]);
+            assert_eq!(a.abs_diff(b), 2);
+            let mid = a.min(b) + 1;
+            assert_eq!(c.world.lots[&mid].kind, Road);
+            c.build_layer(a, a, Build::Stairs)?;
+            c.restore(&c.encode()?)?;
+            assert_eq!(c.network[a as usize], c.network[b as usize]);
+            assert_eq!(c.network[a as usize], c.network[(b % PLANE) as usize]);
+        }
+        Ok(())
     }
     #[test]
     fn residents_settle_both_levels_and_replay() -> Result<(), String> {

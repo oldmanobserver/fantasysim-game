@@ -305,6 +305,38 @@ fn rock(m: &mut Mesh, p: V, h: f32, seed: u32) {
     }
 }
 
+// Expose the seam of the excavation from every orbit angle. Endpoints
+// are sampled in world space so adjacent cuts meet even around corners.
+fn seam(m: &mut Mesh, p: V, out: V) {
+    let side = out.cross(V::Y);
+    let corner = |s: f32| p + out + side * s;
+    let at = |q: V, band: usize| {
+        let u = (q.x * 0.98 + q.z * 0.415).sin();
+        let v = (q.z * 1.049 - q.x * 0.472).cos();
+        let h = [
+            -3.12,
+            -1.92 + 0.11 * u,
+            -1.78 + 0.11 * u,
+            -0.923 + 0.22 * v,
+            -0.843 + 0.22 * v,
+            0.164 + 0.064 * u,
+        ][band];
+        q + V::Y * h
+    };
+    let colors = [
+        [0.068, 0.082, 0.127],
+        COPPER,
+        IRON,
+        [0.403, 0.241, 0.063],
+        [0.167, 0.152, 0.194],
+    ];
+    for (i, tint) in colors.into_iter().enumerate() {
+        let a = corner(-1.);
+        let b = corner(1.);
+        quad(m, [at(a, i), at(a, i + 1), at(b, i + 1), at(b, i)], tint);
+    }
+}
+
 pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
     if g.layer != 1 {
         return;
@@ -330,6 +362,7 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
     for &id in st.terrain.range(PLANE..2 * PLANE) {
         for n in adjacent(id).filter(|&n| undug(n)) {
             let diff = point(n) - point(id);
+            seam(m, point(id), diff * 0.5);
             let rank = if diff.z < 0. {
                 3
             } else if diff.x < 0. {
@@ -384,12 +417,13 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
                 }
                 let k = b as u32 * 423;
                 let q = point(b) - V::Y * 0.09;
-                let h = 3.7 + f32::from(step) * (1.04 + noise(k) * 2.45);
+                // Bedrock and pillars never rise through the actual street above.
+                let h = 3.41 + f32::from(step) * (0.39 + noise(k) * 0.688);
                 rock(m, q - V::Y * 3., h + 3., k);
                 if step == 1 && b.is_multiple_of(4) {
-                    let col = q + V::Y * 2.732;
-                    m.ring(col.to_array(), 0.946, 0.725, 6.5, 8, ASH);
-                    for y in [0.31, 0.57, 3.7, 5.944, 6.19] {
+                    let col = q + V::Y * 2.032;
+                    m.ring(col.to_array(), 0.946, 0.725, 5.35, 8, ASH);
+                    for y in [0.31, 0.57, 3.7, 4.944, 5.19] {
                         m.ring((col + V::Y * y).to_array(), 0.994, 0.992, 0.147, 8, GILT);
                     }
                 }

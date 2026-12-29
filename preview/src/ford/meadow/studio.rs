@@ -216,6 +216,7 @@ impl Meadow {
     pub(super) fn capture_studio(&mut self, name: &str) {
         self.city = City::new(self.city.world.seed, self.city.capacity);
         self.camera = home();
+        self.flight = Default::default();
         self.layer = 0;
         self.camera.target = point(tile(46, 49).unwrap());
         self.zoom = 39.;

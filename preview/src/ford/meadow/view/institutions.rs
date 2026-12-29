@@ -362,6 +362,9 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
                 id.into(),
             );
         }
+        if site.progress == 6 {
+            super::interior::institution(g, m, start, id, front);
+        }
         let right = V::new(front.z, 0., -front.x);
         for v in &mut m.0[start..] {
             let world = p + right * v[0] + V::Y * v[1] + front * v[2];

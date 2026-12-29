@@ -117,6 +117,7 @@ impl Meadow {
             }
         }
         self.tool = Inspect;
+        self.flight = Default::default();
         self.layer = 0;
         self.camera = Camera {
             target: point(tile(46, 46).unwrap()) + V::Y * 1.6,

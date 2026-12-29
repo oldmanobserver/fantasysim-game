@@ -6,6 +6,62 @@ const OAK: Color = [0.34, 0.155, 0.055];
 const BRASS: Color = [0.83, 0.405, 0.092];
 const LAMP: Color = [1., 0.52, 0.088];
 
+// A platform touching a rear garden is not a path. Only a road edge,
+// service frontage or actual front door gets a gangway.
+fn entrance(g: &Meadow, id: Id, n: Id) -> bool {
+    if g.city.network[id as usize] == SIZE {
+        return false;
+    }
+    if let Some(site) = g.city.service_at(n) {
+        return g.city.service_road(site) == Some(id);
+    }
+    if g.city.world.lots.get(&n).is_some_and(|l| l.kind.road()) {
+        return g.city.network[n as usize] == g.city.network[id as usize];
+    }
+    let root = g.city.root(n);
+    root == n
+        && g.city
+            .world
+            .plots
+            .get(&root)
+            .is_some_and(|plot| plot.front == id)
+}
+
+fn arcade(m: &mut Mesh, p: V, axis: V) {
+    let side = axis.cross(V::Y);
+    let at = |i: usize| {
+        let (s, c) = (i as f32 * std::f32::consts::PI / 10.).sin_cos();
+        p + side * c * 0.901 + V::Y * (1.43 + s * 0.711)
+    };
+    for sign in [-1., 1.] {
+        let foot = p + side * sign * 0.902;
+        block(m, foot, 0.154, 1.48, 0.154, ROCK);
+        for y in [0.05, 1.29] {
+            block(m, foot + V::Y * y, 0.201, 0.121, 0.201, BRASS);
+        }
+    }
+    for i in 0..10 {
+        rod(
+            m,
+            at(i),
+            at(i + 1),
+            0.104,
+            0.105,
+            if i % 2 == 0 { ROCK } else { SLATE },
+        );
+    }
+    let keystone = at(5);
+    block(m, keystone - V::Y * 0.26, 0.162, 0.253, 0.162, BRASS);
+    m.ring(
+        (keystone - V::Y * 0.441).to_array(),
+        0.054,
+        0.144,
+        0.195,
+        6,
+        [19., 1., 0.],
+    );
+}
+
 pub(super) fn lane(m: &mut Mesh, g: &Meadow, id: Id) {
     let p = point(id);
     if floor(id) == 1 {
@@ -22,6 +78,27 @@ pub(super) fn lane(m: &mut Mesh, g: &Meadow, id: Id) {
                 );
             }
         }
+        for n in adjacent(id).filter(|&n| entrance(g, id, n)) {
+            let axis = (point(n) - p) * 0.5;
+            let side = axis.cross(V::Y);
+            let edge = p + axis;
+            if g.city.world.lots.get(&n).is_some_and(|l| l.kind.road()) {
+                if id < n && (id % SIDE + id % PLANE / SIDE).is_multiple_of(3) {
+                    arcade(m, edge, axis);
+                }
+                for sign in [-1., 1.] {
+                    let q = p + axis * 0.5 + side * sign * 0.829;
+                    let size = axis.abs() + side.abs() * 0.069;
+                    block(m, q + V::Y * 0.003, size.x, 0.017, size.z, BRASS);
+                }
+            } else {
+                let size = axis.abs() * 0.219 + side.abs() * 0.858;
+                for j in 0..3 {
+                    let q = edge - axis * (0.396 - 0.201 * j as f32);
+                    block(m, q, size.x, 0.021 * (j + 1) as f32, size.z, ROCK);
+                }
+            }
+        }
         return;
     }
     m.ring((p - V::Y * 0.21).to_array(), 0.46, 0.68, 0.2, 12, OAK);
@@ -33,8 +110,14 @@ pub(super) fn lane(m: &mut Mesh, g: &Meadow, id: Id) {
         12,
         [0.51, 0.272, 0.103],
     );
-    for n in adjacent(id).filter(|n| g.city.world.strata.terrain.contains(n)) {
+    for n in adjacent(id).filter(|&n| entrance(g, id, n)) {
         let dir = (point(n) - p) * 0.5;
+        if g.city.world.lots.get(&n).is_some_and(|l| l.kind.road()) {
+            if id < n {
+                bough::bridge(m, p + dir * 0.524, point(n) - dir * 0.524);
+            }
+            continue;
+        }
         let side = V::new(dir.z, 0., -dir.x);
         for k in 0..4 {
             let q = p + dir * (0.49 + 0.15 * k as f32) - V::Y * 0.07;

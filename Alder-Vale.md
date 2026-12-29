@@ -65,7 +65,7 @@ In Free Play, open **Zone**, choose a land use and toggle Human, Dwarf and Elf. 
 
 Drag beside a street. **Plots · Exclusive** reserves the whole footprint across Surface, Mine and Canopy. A mixed neighborhood can have human cottages, dwarven halls and elven great trees on adjacent lots. To stack properties deliberately, choose **Shared layers** on both parcels. **Same community** requires both parcels to allow sharing and restrict settlement to the same single race. Lofts remain additions to surface buildings.
 
-With **Site Auto** and family growth enabled, leave a vacant residential block beside a street. A hall needs two tiles along the street and two deep. A great tree needs two along the street and three deep. Medium projects need 3×3 and High projects need 4×4. A smaller lot can become a cottage. Each home houses one household. Choose **Site Surface** to keep the homes at ground level. From Surface, **Site Mine** or **Site Canopy** places the zone on that level and adds access at 2 crowns per new road tile. The preview shows the cost. Switch levels to inspect the lots.
+With **Site Auto** and family growth enabled, leave a vacant residential block beside a street. A hall needs two tiles along the street and two deep. A great tree needs two along the street and three deep. Medium projects need 3×3 and High projects need 4×4. A smaller lot can become a cottage. Each home houses one household. Choose **Site Surface** to keep the homes at ground level. From Surface, **Site Mine** or **Site Canopy** places the zone on that level and adds access at 2 crowns per new road tile. The preview shows the cost. Move the camera to inspect the lots.
 
 Choose **Inspect** and select a property. Apply to parcel saves its override. Set district community updates the connected street district. Inherit district removes the community override while preserving site, density and extraction. Repainting the same use can update several properties together. Existing occupants stay. The rule applies to incoming households and new operators, including displaced households with at least one qualifying member. Workers and customers can cross community boundaries. The community overlay marks preferences with * and restrictions with !. H, D and E identify the eligible peoples.
 
@@ -84,7 +84,7 @@ For a working supply chain, place Extraction, Industry and Commerce on one freig
 Start fresh with the normal 20,000 crowns. The save folder is Meadow-v16 and the world format is FO-LANDG. Earlier build entries below are a development history.
 
 - Open L > Street for staged paving or L > Utilities for lift reserves.
-- Inspect a home and open F > Leases. Change floors to compare neighbors at the same address.
+- Inspect a home and open B > Leases. Change floors to compare neighbors at the same address.
 - P > Households > Advisors shows candidates by trade. P > Peoples > Neighbors follows the merchant circuit and controls River Lark storage.
 - C > Expedition lets you name a household heir. Open the exported Chronicle to revisit recorded turning points.
 
@@ -96,7 +96,7 @@ In town, click **Menu** or press **Home** to hold the simulation, change setting
 
 In free play, **F5** opens six save slots. **F9** opens the load list. Check the day, time and population before choosing. Replacing an occupied slot requires confirmation. Slot 1 keeps your original save. Slots 2 through 6 each have their own folder and previous verified backup. A Backup label means the game can recover that copy. Loading starts paused. Steam Cloud is not connected.
 
-**Settings** saves changes on this PC. Video controls fullscreen and grayscale. Audio controls master level, music, ambience and narration. Gameplay controls pulsing hints, magnification and starting speed in free play. Under Keys, select one of eight actions and press another listed key or W, A, S or D. Assigned keys swap. Esc cancels a pending change. The shortcuts in this guide are defaults.
+**Settings** saves changes on this PC. Video controls fullscreen and grayscale. Audio controls master level, music, ambience and narration. Gameplay controls pulsing hints, magnification and starting speed in free play. Under Keys, select one of eight actions and press another listed key or an arrow key. Assigned keys swap. Esc cancels a pending change. The shortcuts in this guide are defaults.
 
 ## Planting trees
 
@@ -114,9 +114,9 @@ Homes and shops with space for private landings get stone retaining walls along 
 
 ## First settlement
 
-The 38-step lesson uses the same controls as Free Play. Cycle Everyone to Human and reserve the first plots for cottages. Choose Open, then turn off Human for the next block. Dwarves and elves can settle side by side, each on a separate plot. Open the farm to everyone, select only Elf for the market and only Dwarf for the workshop. Choose elven architecture for the clinic across the road. Everyone can use it. Inspect the clinic to see the healing rate and which staff and location bonuses apply.
+The 40-step lesson uses the same controls as Free Play. Cycle Everyone to Human and reserve the first plots for cottages. Choose Open, then turn off Human for the next block. Dwarves and elves can settle side by side, each on a separate plot. Open the farm to everyone, select only Elf for the market and only Dwarf for the workshop. Choose elven architecture for the clinic across the road. Everyone can use it. Inspect the clinic to see the healing rate and which staff and location bonuses apply.
 
-After the town grows, inspect a human cottage and turn on Community overlay. Look for !H at the cottages, !DE over the neighboring block, !E at the market and !D at the forge. Visit Mine to see the furnished hall and Canopy to see a treehouse. Finishing or skipping resets the brush and keeps the rules you painted.
+After the town grows, inspect a human cottage and turn on Community overlay. Look for !H at the cottages, !DE over the neighboring block, !E at the market and !D at the forge. Descend into the furnished hall and rise to the treehouse. Finishing or skipping resets the brush and keeps the rules you painted.
 
 The next button or unfinished tiles pulse in gold, even while paused. Press the backtick key to switch between pulsing and steady outlines. F12 turns the bundled English tutorial voice off or on. Turning it back on repeats the current instruction. Esc ends narration when you skip.
 
@@ -124,17 +124,17 @@ F11 cycles through soft, clear and muted audio, including speech. You can also u
 
 All controls stay visible. Select the gold-outlined button or press Enter to activate it. For roads, hold the left mouse button at one end and drag to the other. For zones, drag between opposite corners. Release inside the outline to paint the preview. Short drags leave the remaining tiles outlined. You can overlap painted tiles to finish a single gap. Click once on the marked square to place the clinic or inspect a home. Esc skips the lesson and leaves the same town paused. Check Treasury for the cost of growth and Goals for research and living objectives.
 
-After Resume, the clock runs at 12x for about twelve seconds. The game pauses for a home inspection, then highlights Mine, Canopy and Surface in turn. If switching windows paused the clock early, select Resume to finish the run. After Keep playing, press Space to continue at normal speed.
+After Resume, the clock runs at 12x until the village is ready. Inspect the clinic and a home, then try Lower, Dwarf Hall, Raise, Treehouse and Surface in turn. If switching windows paused the clock early, select Resume. After Keep playing, press Space to continue at normal speed.
 
 The map spans 124 by 124 tiles on each of four levels. Roads bridge the river. Zoning stops at the water and resumes on the opposite bank. Place civic sites fully on dry land. Some homes and shops with clear river frontage gain a pier and a moored boat. These are scenic details. Freight still uses the existing transport simulation.
 
 Hills remain after building. Roads and pedestrians follow their grade. Neighboring lots can sit at different elevations on stone foundations with steps on the downhill side.
 
-Surface families can develop underground and canopy homes on their own. Open Land to pause or resume family projects. Choose Mine or Canopy to visit the latest landing. A star marks a family site, including one that needs repairs. Check Land on that level for missing stairs, roads or lifts. Elven projects need permitted residential frontage. Unzoned trees alone cannot attract homes. Your own construction tools remain available.
+Open Land to pause or resume family projects. Underground homes and treehouses require permitted residential frontage. Family projects can add short connecting walks along the same street when funds allow. Use the construction target in Land to repair a road, stair or lift.
 
-From the Surface in free play, choose Inspect. Point at a tree home and scroll in to rise to the gallery, or click it to frame the village. Pan and orbit as usual. Scroll out to descend. Canopy remains available for building and inspecting elevated lots.
+Hold **F** to descend below the road. The ground opens around your focus. Hold **R** to rise through the village to the treetops. Use WASD or right drag to move, middle drag to tilt and orbit, and the wheel to zoom. Home returns to street height at the same location. Moving the camera leaves the construction target unchanged. Check the target before painting or erasing.
 
-Click a stone doorway or mine entrance with Inspect to visit its landing. Choose Surface to return. Look for warm windows in the basalt along the Mine landing. Industrial lifts have copper wheels. Residential halls have furnished rooms and small landings. In the Canopy, follow the plank walks to the round galleries around the trunks. Use Inspect to check who lives there.
+With Inspect, use **F7** to visit a dwarf hall and **F8** to visit a treehouse. These shortcuts fly to a site. You can take over with the movement keys at any time. Double-click a property to focus on it and see furnished rooms where available. Turn with Q or E to see the cutaway from another side. Esc pulls back. Scroll in over a treehouse from the street to rise to the gallery, then scroll out to descend.
 
 ## Opening
 
@@ -149,12 +149,12 @@ Use **P > Peoples** after the first live midnight. Select a home to compare loca
 - Open **Civic > More services** to place a guild hall, forge, grove or library. A library gives mixed neighborhoods a common place to exchange stories. Check the attendance numbers again after the next midnight.
 - Connect a hospital, grove or arcane academy and open **Peoples > Magic**. Personal casting works without a mana main. Cycle casting to direct power to one profession. Use L > Utilities to widen a constrained route. Staff still need personal reserves when the main falls short.
 - Staff a temple before enabling **Peoples > Festivals**. Compare temple attendance with the number of families who have passed on the lantern rite. Leave 60 crowns available on vigil night.
-- **Peoples > Neighbors** tracks the weekly decisions of Haven and Copperdeep. Set a road gate in F > Economy > Regional trade. Open **P > Diplomacy > Alliances** to offer one an exclusive deal. Mediation can restore trade with the other.
+- **Peoples > Neighbors** tracks the weekly decisions of Haven and Copperdeep. Set a road gate in B > Economy > Regional trade. Open **P > Diplomacy > Alliances** to offer one an exclusive deal. Mediation can restore trade with the other.
 - **Diplomacy > Frontier** offers a peaceful purchase or a separate war decision. March costs 140 crowns. Check the strength and supply situation first. A security campaign can hold the frontier without annexing land. A ceasefire stops the campaign immediately. Fund repairs until all damage is cleared to resume tolls of up to four crowns per live day.
 
 ## Manage the economy
 
-1. Start a village from F1 with regular funds. Inspect a workshop and press **F > Economy** to follow flax, cloth and coats. Select Enterprises to see its earnings, expansion and solvency.
+1. Start a village from F1 with regular funds. Inspect a workshop and press **B > Economy** to follow flax, cloth and coats. Select Enterprises to see its earnings, expansion and solvency.
 2. Select a road on the same freight network. Choose Regional trade, Set gate and Export coats to sell spare stock to Copperdeep. Import flax helps if local farms fall short. Both orders start off.
 3. Try cutting Roads in Departments. Watch the backlog and cart speed. Return city funding to 100% and set Roads to 150% for repairs. For local shortages and crowding, try the soup kitchen and night shelter under Civic > More services.
 4. Pause exports under Competition and watch Economic cycles for six live midnights. Compare a city carrying two bonds to a debt-free town. Reopen trade, repay debt and watch demand recover. A bridge payment can buy time during a recession.
@@ -165,7 +165,7 @@ Open **P > Households** and click a home. Switch among Population, Families, Hou
 
 1. Let an F1 village run for at least eight live midnights. Check Families for married households. A couple with space and adequate living conditions gets an annual first birth opportunity after the first month. Later births are at least two years apart.
 2. Compare Housing at a crowded home and one near services. Demolition sends residents into a waiting group outside the street workforce. Zone roadside homes to bring them back. New addresses get new resident IDs.
-3. Staff a school and compare a worker with a colleague outside its reach. Careers reports experience and lessons. Compare pay in F > Economy > Competition and use Wealth to follow the household cash balance. Try switching Mutual aid off and back on.
+3. Staff a school and compare a worker with a colleague outside its reach. Careers reports experience and lessons. Compare pay in B > Economy > Competition and use Wealth to follow the household cash balance. Try switching Mutual aid off and back on.
 4. Check Justice after a theft. A funded, staffed watch house on a connected road reduces exposure and gathers evidence. A town hall shortens the hearing. Keep the route open until restitution. A new tenant does not inherit a claim.
 
 ## Feed the neighborhood
@@ -186,7 +186,7 @@ Point to a busy street and press U to frame a nearby resident. This places the c
 
 Surface hills automatically level around development. The camera, mouse ray and preview sample the sloping ground. River crossings continue to use the road plane.
 
-Press Z to visit a market square after two commercial plots at least 2 by 2 develop on the same road network. M frames the nearest windmill on the current level. Some developed farms three tiles wide or wider have mills. Resume time to see the sails move. Press V for the immersive view, V or Esc to return and R to reset the camera. Middle drag lowers the camera to street height.
+Press Z to visit a market square after two commercial plots at least 2 by 2 develop on the same road network. M frames the nearest windmill on the current level. Some developed farms three tiles wide or wider have mills. Resume time to see the sails move. Press V for the immersive view, V or Esc to return and G to reset the camera. Middle drag lowers the camera to street height.
 
 ## Ride through town
 
@@ -196,7 +196,7 @@ A continuous stone road across the river can develop an east gate when both towe
 
 ## Manage the city
 
-Press F to see the treasury, adjust taxes and funding or inspect a firm. A road or facility spends crowns. Choose unlimited funds for sandbox play. Civic > More services opens the full institution list. Place a site on unused land or over zoning. Connect a road and let people build and staff it.
+Press B to see the treasury, adjust taxes and funding or inspect a firm. A road or facility spends crowns. Choose unlimited funds for sandbox play. Civic > More services opens the full institution list. Place a site on unused land or over zoning. Connect a road and let people build and staff it.
 
 With residents settled, run past midnight. Open Goals with O. Accept a petition and keep its condition true for three days. Research lets you direct study and invest in a wonder. Districts ranks local coverage. City records keeps the last twelve snapshots across saves, ranked by fame. Further study opens six specialized fields. Staff the required institutions before commissioning wonders.
 
@@ -246,11 +246,12 @@ F1 opens the guide. J opens [Creator](Creator.md) and H opens [Generations](Gene
 | Q / E | Rotate by 45 degrees |
 | Middle drag or Shift + right drag | Rotate freely and tilt |
 | Right drag / wheel | Pan or zoom |
-| R / Esc | Reset camera or switch to inspection |
+| G or Ctrl+R / Esc | Reset camera / pull back and inspect |
 | Space / T | Pause or resume, cycle 1x, 4x and 12x |
 | F5 / F9 | Save the current meadow or load it paused |
-| F4 | Cycle [Free Build levels](Three-Neighborhoods.md) |
-| F6 / F7 / F8 / F10 | Surface / Mine / Canopy / Loft |
+| WASD / R / F | Move horizontally / rise / descend |
+| Home or F6 / F7 / F8 | Street height / visit dwarf hall / visit treehouse |
+| B / F10 | Treasury / magnifier |
 | F3 | Switch to East Ford or back |
 | F2 | Toggle the scenery preview |
 
@@ -274,7 +275,7 @@ P > Households shows the latest live midnight review. Actual meals, road access,
 
 ## P34 Competing farms and shops
 
-F > Economy > Competition lets you inspect household invoices, business offers, orders and revenue. Staffed firms in the same road district compete on price and queues. Scarcity and rival counts affect the next offers. Toggle fixed rates to charge two crowns per local supplier. An absent supplier costs four outside. Cash settlement affects profits and taxes independently of physical food collection. A projected finance batch uses one price review.
+B > Economy > Competition lets you inspect household invoices, business offers, orders and revenue. Staffed firms in the same road district compete on price and queues. Scarcity and rival counts affect the next offers. Toggle fixed rates to charge two crowns per local supplier. An absent supplier costs four outside. Cash settlement affects profits and taxes independently of physical food collection. A projected finance batch uses one price review.
 
 ## P35 Council hearings and civic decisions
 
@@ -295,17 +296,17 @@ Open **O > Civilization**. Every day the city meets all the current requirements
 
 ### A first week in Alder Vale
 
-Start a fresh game and choose the village option in F1 or lay out your own neighborhood. Follow a worker in P > Journals and try shorter shifts. At midnight compare households in P > Households. Check the selected home in F > Economy > Competition to see which farm and shop won its business. In P > Hearings consider a ruling before the deadline. Open O > Civilization before the first promotion to choose which services should grow. The last household review contributes a quarter of base city happiness before hearing effects.
+Start a fresh game and choose the village option in F1 or lay out your own neighborhood. Follow a worker in P > Journals and try shorter shifts. At midnight compare households in P > Households. Check the selected home in B > Economy > Competition to see which farm and shop won its business. In P > Hearings consider a ruling before the deadline. Open O > Civilization before the first promotion to choose which services should grow. The last household review contributes a quarter of base city happiness before hearing effects.
 
 ## P37 Daily accounts and a working village
 
-F1 > Start village now connects seven homes, a farm, a market and a workshop on the same street. Residents prefer nearby stocked markets. The seed 46 starter reached Borough on day 8 and missed no portions over the first fortnight. The previous layout had no suppliers and all seven homes were in hardship by day 120. Projections now post every day and carry fractional taxes forward. F shows the thirty-day operating trend, including the effect of tax above 15% on cottage income. Repaying a private account blocks another draw until tomorrow. The regular-funds trials replace the unlimited overrides. Run cargo run --locked --release -p observer-sim --example balance for the tax comparison with live streets through day 15. The larger layout at 75% funding stayed solvent at 15% and 20% tax, but 25% put 43 homes in hardship by day 365. These are layout-specific results.
+F1 > Start village now connects seven homes, a farm, a market and a workshop on the same street. Residents prefer nearby stocked markets. The seed 46 starter reached Borough on day 8 and missed no portions over the first fortnight. The previous layout had no suppliers and all seven homes were in hardship by day 120. Projections now post every day and carry fractional taxes forward. B shows the thirty-day operating trend, including the effect of tax above 15% on cottage income. Repaying a private account blocks another draw until tomorrow. The regular-funds trials replace the unlimited overrides. Run cargo run --locked --release -p observer-sim --example balance for the tax comparison with live streets through day 15. The larger layout at 75% funding stayed solvent at 15% and 20% tax, but 25% put 43 homes in hardship by day 365. These are layout-specific results.
 
 ## P38 Paying for civilization
 
 In **O > Wonders** the 800-crown commission starts a project. Keep another 1,000 available. Each staffed crew costs 10 crowns per workday. **Change shifts** cycles Regular, Rush and Paused. Rush buys a second workday for 30 extra crowns per crew. The city funds ordinary shifts first, then overtime. Arrears stop construction. Crew payments preserve 1,000 crowns for other needs, though normal bills can still spend that reserve. The panel estimates work and cost at the current staffing and balance. Daily operating expenses include paid shifts. Commission fees are one-time purchases.
 
-In **O > Civilization**, Chartered city and later stages now require no more than one quarter of homes at risk. A home is at risk when it cannot pay its entire basket or tax bill. Check **F > Economy > Competition** for missing suppliers. A positive treasury trend alone does not guarantee promotion.
+In **O > Civilization**, Chartered city and later stages now require no more than one quarter of homes at risk. A home is at risk when it cannot pay its entire basket or tax bill. Check **B > Economy > Competition** for missing suppliers. A positive treasury trend alone does not guarantee promotion.
 
 ### One tested route with normal funds
 
@@ -350,15 +351,15 @@ A burglary removes six crowns from a home with enough cash. Patrols gather evide
 
 ## P49 Textile production across districts
 
-F > Economy shows flax from staffed farms, cloth woven by industry and coats finished at markets. Each stage handles one family batch per live midnight across connected freight routes. Stores hold twelve batches. Oldest unfilled orders take priority. A household gains five joy for fourteen live days. Select a firm to diagnose missing inputs. Transfers use district connectivity, without separate visible wagons. A funded village test interrupted the farm road, observed stalled weaving and recovered after reconnection with matching save replay.
+B > Economy shows flax from staffed farms, cloth woven by industry and coats finished at markets. Each stage handles one family batch per live midnight across connected freight routes. Stores hold twelve batches. Oldest unfilled orders take priority. A household gains five joy for fourteen live days. Select a firm to diagnose missing inputs. Transfers use district connectivity, without separate visible wagons. A funded village test interrupted the farm road, observed stalled weaving and recovered after reconnection with matching save replay.
 
 ## P50 Regional markets
 
-F > Economy > Regional trade shares the Copperdeep road gate and border. Enable imports for mills missing flax or export surplus coats after local orders. Private accounts settle at changing quotes. Tested purchases, sales, border closure, price recovery and deterministic reopening on regular funds.
+B > Economy > Regional trade shares the Copperdeep road gate and border. Enable imports for mills missing flax or export surplus coats after local orders. Private accounts settle at changing quotes. Tested purchases, sales, border closure, price recovery and deterministic reopening on regular funds.
 
 ## P51 Enterprise lifecycles
 
-Select a business and open F > Economy > Enterprises. Profitable firms can reinvest 120 crowns after 35 days to attract customers or earn an industry premium. Repeated payroll shortfalls close the firm. Recapitalization or restored export access can reopen it. A funded workshop expanded, failed, saved and restarted on both replay paths.
+Select a business and open B > Economy > Enterprises. Profitable firms can reinvest 120 crowns after 35 days to attract customers or earn an industry premium. Repeated payroll shortfalls close the firm. Recapitalization or restored export access can reopen it. A funded workshop expanded, failed, saved and restarted on both replay paths.
 
 ## P52 District relief institutions
 
@@ -366,11 +367,11 @@ Civic > More services offers two new 2x2 sites. Soup kitchens ration uncommitted
 
 ## P53 Department budgets and repairs
 
-F > Economy > Departments cycles roads, care, schools and safety through 100%, 50% and 150% of the city rate. Cuts reduce costs and coverage. Road maintenance arrears slow farm carts to 75% or 50%. Restore full city funding and set roads to 150% to clear arrears. The paid trial saved 12 crowns in six days, delayed a shipment, then matched baseline costs and delivery time after repairs.
+B > Economy > Departments cycles roads, care, schools and safety through 100%, 50% and 150% of the city rate. Cuts reduce costs and coverage. Road maintenance arrears slow farm carts to 75% or 50%. Restore full city funding and set roads to 150% to clear arrears. The paid trial saved 12 crowns in six days, delayed a shipment, then matched baseline costs and delivery time after repairs.
 
 ## P54 Economic cycles
 
-F > Economy > Economic cycles shows the live demand score, household hardship, idle firms, trade access and debt pressure. Prosperity at +35 raises cottage pay by one crown per home. Recession at -8 cuts it by one. At -12 with at least 4,000 debt, arrears or receivership, private credit freezes and cottage pay falls by two. A 200-crown bridge payment goes to up to ten firms with the least cash. It supports demand and unfreezes private credit for ten live days. Wait 30 live days between payments. Restore exports and reduce debt for lasting recovery. The Ledger projection uses the current rate and does not advance the live cycle.
+B > Economy > Economic cycles shows the live demand score, household hardship, idle firms, trade access and debt pressure. Prosperity at +35 raises cottage pay by one crown per home. Recession at -8 cuts it by one. At -12 with at least 4,000 debt, arrears or receivership, private credit freezes and cottage pay falls by two. A 200-crown bridge payment goes to up to ten firms with the least cash. It supports demand and unfreezes private credit for ten live days. Wait 30 live days between payments. Restore exports and reduce debt for lasting recovery. The Ledger projection uses the current rate and does not advance the live cycle.
 
 ## P55 Peoples and shared traditions
 
@@ -398,7 +399,7 @@ P > Diplomacy > Frontier controls a seven-day campaign against Copperdeep. War s
 
 ## P61 Seasonal agriculture
 
-F > Economy > Seasons or P > Peoples > Seasons forecasts weather in five-day periods. Four 90-day seasons align aging, anniversaries and annual reviews to the 360-day design calendar. Surface harvests respond to rain, drought, autumn yields and frost. Underground farms keep normal output. Authorize covers and irrigation at three crowns per farm on adverse live days to restore field output to at least 95%. Tested winter payments, replay, birth, inheritance and food conservation.
+B > Economy > Seasons or P > Peoples > Seasons forecasts weather in five-day periods. Four 90-day seasons align aging, anniversaries and annual reviews to the 360-day design calendar. Surface harvests respond to rain, drought, autumn yields and frost. Underground farms keep normal output. Authorize covers and irrigation at three crowns per farm on adverse live days to restore field output to at least 95%. Tested winter payments, replay, birth, inheritance and food conservation.
 
 ## P62 District emergencies
 
@@ -444,7 +445,7 @@ P > Peoples > Politics > Change policy cycles manual control, automatic aid and 
 
 ## R6 Graduated city administration
 
-F > Economy > Departments shows daily administration. Each home beyond 64 adds one crown per day. Each beyond 160 adds another. Difficulty toggles Demanding for two additional crowns per home daily. Returning to Standard stops the surcharge on the next bill without canceling debt. Two matched Ledger years verified the exact cash difference and live recovery after restoring normal difficulty.
+B > Economy > Departments shows daily administration. Each home beyond 64 adds one crown per day. Each beyond 160 adds another. Difficulty toggles Demanding for two additional crowns per home daily. Returning to Standard stops the surcharge on the next bill without canceling debt. Two matched Ledger years verified the exact cash difference and live recovery after restoring normal difficulty.
 
 ## R7 Reroute market shoppers
 
@@ -492,7 +493,7 @@ C > Expedition > Name heir home identifies a resident before sponsorship. Pay 60
 
 ## R18 Independent stacked household leases
 
-Inspect a settled home. F > Leases sets an optional municipal rent of one to three crowns daily after food and tax. Change floors at the same address to manage each lease. Inaccessible homes and households short of cash owe no back rent. Freight lifts cannot replace foot access.
+Inspect a settled home. B > Leases sets an optional municipal rent of one to three crowns daily after food and tax. Change floors at the same address to manage each lease. Inaccessible homes and households short of cash owe no back rent. Freight lifts cannot replace foot access.
 
 ## R19 Inherited ancestry in living families
 

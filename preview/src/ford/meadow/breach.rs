@@ -110,6 +110,7 @@ impl Meadow {
         self.paused = true;
         self.clock = 0.;
         self.camera = home();
+        self.flight = Default::default();
         self.layer = 0;
         self.follow = None;
         if name == "breach_party" {

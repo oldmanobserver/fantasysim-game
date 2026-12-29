@@ -5,12 +5,12 @@ pub(super) const KEYS: [(KeyCode, &str); 8] = [
     (KeyT, "Speed"),
     (KeyQ, "Rotate left"),
     (KeyE, "Rotate right"),
-    (KeyR, "Reset camera"),
+    (KeyG, "Reset camera"),
     (KeyI, "Inspect"),
     (F5, "Save game"),
     (F9, "Load game"),
 ];
-const EXTRA: [KeyCode; 4] = [KeyA, KeyD, KeyS, KeyW];
+const EXTRA: [KeyCode; 4] = [ArrowLeft, ArrowRight, ArrowDown, ArrowUp];
 pub(super) fn label(k: KeyCode) -> String {
     format!("{k:?}").trim_start_matches("Key").to_owned()
 }
@@ -66,11 +66,20 @@ impl Meadow {
         }
         let mut keys = Vec::new();
         for i in 0..KEYS.len() {
+            let saved = match v["keys"][i].as_str() {
+                Some("R") => "G",
+                Some("W") => "ArrowUp",
+                Some("S") => "ArrowDown",
+                Some("A") => "ArrowLeft",
+                Some("D") => "ArrowRight",
+                Some(other) => other,
+                None => return,
+            };
             let Some(k) = KEYS
                 .map(|e| e.0)
                 .into_iter()
                 .chain(EXTRA)
-                .find(|&k| v["keys"][i] == label(k))
+                .find(|&k| saved == label(k))
             else {
                 return;
             };

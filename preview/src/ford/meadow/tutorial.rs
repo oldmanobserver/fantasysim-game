@@ -166,19 +166,29 @@ const STEPS: &[(Task, &str, &str)] = &[
         "Community overlay shows H for human, D for dwarf and E for elf.",
     ),
     (
-        Choose(Level(1)),
-        "Visit the Mine",
-        "!DE allows either community. Visit the hall beneath its plot.",
+        Choose(Elevate(-1)),
+        "Lower the camera",
+        "!DE allows dwarves and elves. Click Lower or press F to descend 2m.",
     ),
     (
-        Choose(Level(2)),
-        "Visit the Canopy",
-        "Find the furnished hall. Next visit the great tree on its own plot.",
+        Choose(Visit(1)),
+        "Visit the Dwarf Hall",
+        "Focus on the rooms below the stone doorway with Dwarf Hall.",
     ),
     (
-        Choose(Level(0)),
+        Choose(Elevate(1)),
+        "Raise the camera",
+        "Look inside the hall. Click Raise or press R to climb 2m.",
+    ),
+    (
+        Choose(Visit(2)),
+        "Visit the Treehouse",
+        "Find the great tree rooted on a separate plot beside the cottages.",
+    ),
+    (
+        Choose(Elevate(0)),
         "Return to the Surface",
-        "Follow the branches to the treehouse. Return to see its roots.",
+        "In free play, double-click a home to look inside. Home returns.",
     ),
     (
         Choose(Tray(6)),
@@ -214,6 +224,9 @@ impl Meadow {
         self.hover = None;
         self.tray = 0;
         self.layer = 0;
+        self.flight = Default::default();
+        self.climb = 0.;
+        self.treetop = None;
         self.selected = None;
         self.tool = Inspect;
         self.paused = true;
@@ -279,11 +292,8 @@ impl Meadow {
                     self.zoom = self.camera.radius;
                     self.refresh();
                 }
-                if matches!(b, Level(_)) {
+                if b == Elevate(-1) {
                     self.selected = None;
-                    if self.layer == 0 {
-                        self.lesson_camera();
-                    }
                 }
                 self.advance();
             }
@@ -349,6 +359,11 @@ impl Meadow {
                         Paint(..) => {}
                         Wait => self.lesson_action(Play),
                     },
+                    PhysicalKey::Code(KeyCode::KeyF) => self.lesson_action(Elevate(-1)),
+                    PhysicalKey::Code(KeyCode::KeyR) => self.lesson_action(Elevate(1)),
+                    PhysicalKey::Code(KeyCode::Home) => self.lesson_action(Elevate(0)),
+                    PhysicalKey::Code(KeyCode::F7) => self.lesson_action(Visit(1)),
+                    PhysicalKey::Code(KeyCode::F8) => self.lesson_action(Visit(2)),
                     PhysicalKey::Code(KeyCode::Space) => self.lesson_action(Play),
                     _ => {}
                 }
@@ -419,7 +434,9 @@ pub(super) const CLIPS: &[&[u8]] = &[
     include_bytes!("voice/38.mp3"),
     include_bytes!("voice/18.mp3"),
     include_bytes!("voice/33.mp3"),
+    include_bytes!("voice/39.mp3"),
     include_bytes!("voice/19.mp3"),
+    include_bytes!("voice/40.mp3"),
     include_bytes!("voice/20.mp3"),
     include_bytes!("voice/21.mp3"),
     include_bytes!("voice/22.mp3"),
@@ -558,8 +575,8 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
     } else if matches!(task, Wait) && !g.paused {
         match g.city.world.ticks {
             0..60 => "Families are moving in",
-            60..120 => "Look for the Mine star",
-            _ => "Look for the Canopy star",
+            60..120 => "Watch for the stone doorway",
+            _ => "Watch for the great tree",
         }
     } else {
         "Follow gold or press Enter"
@@ -580,6 +597,16 @@ fn funded_tutorial_follows_enabled_buttons() {
             Choose(b) => {
                 assert!(g.buttons.iter().any(|(_, v)| *v == b), "step {i}");
                 g.lesson_action(b);
+                if matches!(b, Visit(_) | Elevate(_)) {
+                    g.tick(1.);
+                    assert_eq!(g.layer, 0);
+                    match b {
+                        Visit(1) => assert!(g.elevation() < -6.),
+                        Visit(2) => assert!(g.elevation() > 2.),
+                        Elevate(0) => assert!(g.elevation().abs() < 0.1),
+                        _ => {}
+                    }
+                }
             }
             Paint(x, z, u, v) => g.finish_lesson_stroke(tile(u, v).unwrap(), tile(x, z).unwrap()),
             Wait => {
@@ -637,6 +664,9 @@ impl Meadow {
             }
             self.left_button(true);
             self.left_button(false);
+            if matches!(action, Choose(Visit(_) | Elevate(_))) {
+                self.tick(1.);
+            }
         }
     }
 }
@@ -798,8 +828,9 @@ fn guided_strokes_only_pay_for_dragged_tiles() {
 #[test]
 fn wheel_reaches_real_tree_and_returns_to_ground() {
     let mut g=Meadow::new(&serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap());
-    g.walk_lesson(34);
+    g.walk_lesson(36);
     g.lesson_action(LeaveLesson);
+    g.lesson_camera();
     panel::draw(&mut g);
     g.relief = view::Relief::bake(&g);
     let before = g.city.encode().unwrap();
@@ -832,14 +863,18 @@ fn wheel_reaches_real_tree_and_returns_to_ground() {
     assert_eq!(g.landmark(), Some(mine));
     g.left_button(true);
     g.left_button(false);
-    assert_eq!(g.layer, 1);
+    g.left_button(true);
+    g.left_button(false);
+    g.tick(1.);
+    assert!(g.elevation() < -6.);
+    assert_eq!(g.layer, 0);
     assert_eq!(g.camera.target.x, point(mine).x);
     assert_eq!(before, g.city.encode().unwrap());
 }
 
 #[test]
 fn paused_targets_pulse_without_changing_the_hit_boxes() {
-    for i in [4, 5, 6, 23, 28, 29, 30, 37] {
+    for i in [4, 5, 6, 23, 28, 29, 30, 39] {
         let mut g=Meadow::new(&serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap());
         g.walk_lesson(i);
         let first = panel::draw(&mut g);

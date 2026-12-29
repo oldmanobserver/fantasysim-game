@@ -8,9 +8,6 @@ pub(crate) struct Relief(Vec<f32>);
 
 impl Relief {
     pub(crate) fn bake(g: &Meadow) -> Self {
-        if g.layer != 0 {
-            return Self::default();
-        }
         let water = channel(g);
         let mut heights = vec![0.; N * N];
         for (i, h) in heights.iter_mut().enumerate() {

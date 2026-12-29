@@ -143,7 +143,7 @@ fn hill(m: &mut Mesh, w: f32, d: f32, id: Id, open: bool) {
     }
 }
 
-fn stair(m: &mut Mesh, p: V, r: f32, h: f32) {
+pub(super) fn stair(m: &mut Mesh, p: V, r: f32, h: f32) {
     let at = |t: f32, span: f32| {
         let (x, z) = (t * TAU * 2.).sin_cos();
         p + V::new(x * span, t * h, z * span)
@@ -175,10 +175,22 @@ fn stair(m: &mut Mesh, p: V, r: f32, h: f32) {
         quad(m, [q + top, u + top, u + top + lip, q + top + lip], BRASS);
     }
 }
+pub(super) fn level(g: &Meadow, cells: &[Id]) -> f32 {
+    cells
+        .iter()
+        .flat_map(|&c| {
+            [V::X + V::Z, V::X - V::Z, -V::X + V::Z, -V::X - V::Z]
+                .map(move |corner| g.relief.rise(point(c) + corner))
+        })
+        .fold(0_f32, f32::max)
+}
+pub(super) fn radius(w: f32, d: f32) -> f32 {
+    0.418 + 0.23 * w.min(d)
+}
 fn great_tree(m: &mut Mesh, w: f32, d: f32, id: Id, h: f32, stairs: bool) {
     let seed = u32::from(id);
     let scale = w.min(d);
-    let radius = 0.37 + 0.23 * scale;
+    let radius = radius(w, d) - 0.048;
     let crown = V::Y * h;
     let fork = crown - V::Y * 2.48;
     canopy::limb(
@@ -231,13 +243,7 @@ pub(super) fn home(g: &Meadow, m: &mut Mesh, id: Id, plot: &Plot) {
     let elf = floor(id) == 2;
     let start = m.0.len();
     court(m, w, d, id, elf);
-    let level = cells
-        .iter()
-        .flat_map(|&c| {
-            [V::X + V::Z, V::X - V::Z, -V::X + V::Z, -V::X - V::Z]
-                .map(move |corner| g.relief.rise(point(c) + corner))
-        })
-        .fold(0_f32, f32::max);
+    let level = level(g, &cells);
     if elf {
         great_tree(
             m,

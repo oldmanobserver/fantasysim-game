@@ -263,7 +263,7 @@ fn gallery_and_living_crown_fit_the_home() {
 
 // A paired gallery shares a trunk and connects to the actual road-facing tile.
 // The curved bridge stops inside the reserved property, at the adjoining lane.
-fn bridge(m: &mut Mesh, a: V, b: V) {
+pub(super) fn bridge(m: &mut Mesh, a: V, b: V) {
     let across = (b - a).normalize().cross(V::Y);
     let count = ((b - a).length() / 0.162).ceil() as usize;
     let at = |i: usize| {

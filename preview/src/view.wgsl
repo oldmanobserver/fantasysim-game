@@ -1,13 +1,13 @@
 struct Frame {
  vp:mat4x4f, light:mat4x4f, inverse:mat4x4f,
- eye:vec4f, sun:vec4f, stream:vec4f, wind:vec4f
+ eye:vec4f, sun:vec4f, stream:vec4f, wind:vec4f, focus:vec4f
 }
 @group(0) @binding(0) var<uniform> f:Frame;
 @group(0) @binding(1) var shadows:texture_depth_2d;
 @group(0) @binding(2) var compare:sampler_comparison;
 @group(0) @binding(3) var paint:texture_2d_array<f32>;
 @group(0) @binding(4) var paint_sampler:sampler;
-struct Vertex { @builtin(position) pos:vec4f, @location(0) world:vec3f, @location(1) tint:vec3f, @location(2) smooth_normal:vec3f }
+struct Vertex { @builtin(position) pos:vec4f, @location(0) world:vec3f, @location(1) tint:vec3f, @location(2) smooth_normal:vec3f, @location(3) @interpolate(flat) below:u32 }
 struct Plant {
  @location(2) root:vec4f,
  @location(3) pigment:vec4f,
@@ -29,8 +29,10 @@ fn position(local:vec3f,plant:Plant)->vec3f{
 @vertex fn shadow(@location(0) local:vec3f, plant:Plant)->@builtin(position) vec4f{
  return f.light*vec4f(position(local,plant),1.);
 }
-@vertex fn vs(@location(0) local:vec3f,@location(1) tint:vec3f,plant:Plant)->Vertex{
+@vertex fn vs(@location(0) local:vec3f,@location(1) packed:vec3f,plant:Plant)->Vertex{
  var v:Vertex;
+ v.below=select(0u,1u,packed.x>8000. && f.stream.w< -1.5);
+ let tint=packed-vec3f(f32(v.below)*8192.,0.,0.);
  let p=position(local,plant);
  v.pos=f.vp*vec4f(p,1.);
  v.tint=select(tint,tint*plant.pigment.xyz,plant.root.w>0.);
@@ -61,6 +63,29 @@ fn visibility(p:vec3f)->f32{
 @fragment fn fs(v:Vertex)->@location(0) vec4f{
  var pixel:vec4f;
  if f.stream.w< -1.5{pixel=vale(v);}else{pixel=shade(v);}
+ // A moving cut follows the entire sightline, including a low orbit.
+ // Dither only the transition rim so opaque depth ordering stays intact.
+ if f.stream.w< -1.5 && f.focus.w<100. && v.tint.x> -1.5 {
+   let aim=f.focus.xyz;
+   let axis=f.eye.xyz-aim;
+   let delta=v.world-aim;
+   let span=max(0.1,length(axis));
+   let t=clamp(dot(delta,axis)/(span*span),0.,1.);
+   let radius=length(delta.xz-axis.xz*t);
+   let descent=smoothstep(0.,4.,-f.focus.w);
+   let grain_mask=fract(52.982*fract(dot(floor(v.pos.xy),vec2f(0.06711,0.00584))));
+   if v.below==0u {
+     let extent=descent*(6.+span*0.88);
+     let fade=1.-smoothstep(extent-1.2,extent+0.15,radius);
+     if descent>0. && grain_mask<fade*smoothstep(0.,0.65,-f.focus.w){ discard; }
+     let foliage=v.tint.x>14.5 && v.tint.x<15.5;
+     if foliage && t>0.006 && span<32. {
+        let gap=length(delta-axis*t);
+        let cover=(1.-smoothstep(0.35,1.8+0.07*span,gap))*(1.-smoothstep(19.,32.,span));
+        if grain_mask<cover{discard;}
+     }
+   }else if f.focus.w>=0. && v.world.y< -2.5 {discard;}
+ }
  if f.stream.w < -2.5 {
    return vec4f(vec3f(dot(pixel.rgb,vec3f(0.2126,0.7152,0.0722))),1.);
  }
@@ -232,8 +257,8 @@ fn vale(v:Vertex)->vec4f{
  let footprint=max(length(dp),length(dq));
  if v.tint.x<= -3.9{return vec4f(-4.-v.tint.x,v.tint.yz,1.);}
  let ray=normalize(p-f.eye.xyz);
- let mine=f.stream.z==1.;
- let bough=f.stream.z==2.;
+ let mine=v.below==1u || (f.focus.w>100. && f.stream.z==1.);
+ let bough=v.world.y>7.5 || (f.focus.w>100. && f.stream.z==2.);
  let dusk=select(smoothstep(16.,19.,f.sun.w),0.88,mine);
  let night=select(smoothstep(17.3,19.85,f.sun.w),0.63,mine);
  let up=smoothstep(-0.085,0.255,ray.y);
@@ -475,8 +500,8 @@ fn vale(v:Vertex)->vec4f{
    if v.tint.r<0.33 && v.tint.b>v.tint.r && v.tint.g<0.32 {
      color=base*vec3f(0.49,0.62,0.7)*(0.29+0.76*max(0.,n.y)+0.35*strata)*(0.57+0.52*wash(p.xz*10.+p.y*17.));
    }
-   if p.y< -2.51 {color=vec3f(0.012,0.12,0.13)*(0.64+0.66*wash(p.xz*vec2f(3.,12.)));}
-   let pool=smoothstep(0.,2.65,0.54-p.y);
+   if p.y< -10.51 {color=vec3f(0.012,0.12,0.13)*(0.64+0.66*wash(p.xz*vec2f(3.,12.)));}
+   let pool=smoothstep(0.,2.65,-7.46-p.y);
    color*=mix(vec3f(1.2,1.1,1.07),vec3f(0.23,0.47,0.57),pool);
    return vec4f(mix(color,vec3f(0.037,0.073,0.088),dust),1.);
  }

@@ -845,8 +845,8 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             frame(c, [15., y, 271., 105.]);
             c.text(27., y + 10., 1, "Family projects", GOLD);
             c.text(27., y + 37., 0, &city.organic_status(g.layer), WHITE);
-            c.text(27., y + 60., 0, "Inspect a stone doorway", SOFT);
-            c.text(27., y + 80., 0, "Zoom over tree homes", SOFT);
+            c.text(27., y + 60., 0, "F7   Visit a dwarf hall", SOFT);
+            c.text(27., y + 80., 0, "F8   Visit a treehouse", SOFT);
             "Land & policy"
         }
         5 => {
@@ -905,27 +905,49 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
     if g.tray == 3 {
         civic::options(c, g);
     }
-    frame(c, [12., 646., 218., 61.]);
-    for (i, label) in ["Surface", "Mine", "Canopy", "Loft"]
-        .into_iter()
-        .enumerate()
-    {
-        c.button(
-            [
-                19. + (i % 2) as f32 * 103.,
-                651. + (i / 2) as f32 * 26.,
-                100.,
-                24.,
-            ],
-            match i {
-                1 if city.organic_focus(1).is_some() => "Mine *",
-                2 if city.organic_focus(2).is_some() => "Canopy *",
-                _ => label,
-            },
-            Level(i as u16),
-            g.layer == i as u16,
-        );
+    if g.tray == 4 {
+        frame(c, [15., 499., 218., 88.]);
+        c.text(24., 507., 1, "Build on", GOLD);
+        for (i, name) in ["Surface", "Mine", "Canopy", "Loft"]
+            .into_iter()
+            .enumerate()
+        {
+            c.button(
+                [
+                    22. + (i % 2) as f32 * 103.,
+                    530. + (i / 2) as f32 * 26.,
+                    100.,
+                    24.,
+                ],
+                name,
+                Level(i as u16),
+                g.layer == i as u16,
+            );
+        }
     }
+    // Focus shortcuts are available while inspecting. Camera motion never changes the build site.
+    if g.tool == Inspect && g.tray == 0 {
+        for (level, name) in [(1, "Dwarf Hall"), (2, "Treehouse")] {
+            if city.organic_focus(level).is_some() {
+                c.button(
+                    [19. + (level - 1) as f32 * 103., 611., 100., 28.],
+                    name,
+                    Visit(level),
+                    false,
+                );
+            }
+        }
+    }
+    frame(c, [12., 646., 218., 61.]);
+    c.button([19., 651., 100., 24.], "F  Lower", Elevate(-1), false);
+    c.button([122., 651., 100., 24.], "R  Raise", Elevate(1), false);
+    c.button(
+        [19., 677., 100., 24.],
+        "Surface",
+        Elevate(0),
+        g.elevation().abs() < 0.05,
+    );
+    c.center(172., 681., 0, &format!("{:+.1} m", g.elevation()), GOLD);
     let tools = [
         ("Road", Tray(1), 0),
         ("Zone", Tray(2), 1),
@@ -1176,7 +1198,8 @@ impl Meadow {
             let level = if name == "vale_digs" { 1 } else { 2 };
             assert!(!self.city.world.finance.unlimited && self.city.organic_focus(level).is_some());
             self.selected = None;
-            self.act(Button::Level(level));
+            self.act(Button::Visit(level));
+            self.tick(1.);
         }
         if name == "vale_waterfront" {
             self.city = City::new_game(self.city.world.seed, self.city.capacity);

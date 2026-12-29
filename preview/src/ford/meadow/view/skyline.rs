@@ -172,7 +172,8 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
         }
         let p = point(id);
         let open = |lift| !g.city.links(id, lift).is_empty();
-        if adjacent(id).any(|i| dedicated(g, i)) {
+        if adjacent(id).any(|i| dedicated(g, i) && g.city.world.plots[&g.city.root(i)].front == id)
+        {
             continue;
         }
         let uses = adjacent(id)
@@ -202,11 +203,6 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
     if st.terrain.range(range.clone()).next().is_none() {
         return;
     }
-    let mut deck = properties(g, 2);
-    for v in &mut deck.0 {
-        v[1] += HEIGHT;
-    }
-    m.0.append(&mut deck.0);
     for &id in st.terrain.range(range) {
         let p = point(id);
         let top = p + V::Y * HEIGHT;
@@ -215,9 +211,6 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
             continue;
         }
         let lot = g.city.world.lots.get(&id);
-        if !lot.is_some_and(|l| l.kind.road() || l.kind == Homes && l.built()) {
-            heights_view::planks(m, top - V::Y * 0.033);
-        }
         let over_road = lot.is_some_and(|l| l.kind.road());
         let clear = !g.city.world.lots.contains_key(&(id % PLANE))
             && g.city.service_at(id % PLANE).is_none()
@@ -230,25 +223,17 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
         if !stairs && !lift {
             continue;
         }
-        realms::gate(m, top, lift, !g.city.links(id, lift).is_empty());
-        if adjacent(id).any(|i| dedicated(g, i)) {
+        if adjacent(id).any(|i| dedicated(g, i) && g.city.world.plots[&g.city.root(i)].front == id)
+        {
             continue;
         }
         let root = adjacent(id).find(|n| st.supports.contains(n));
         let axis = root.map_or(-V::Z, |n| (point(n) - p) * 0.5);
-        let side = V::new(axis.z, 0., -axis.x);
-        let trunk = base + axis * 0.78;
-        let apex = top + axis * 0.78;
+        let trunk = base + axis * 0.23;
+        let apex = top + axis * 0.23;
         rod(m, trunk - V::Y * 0.22, apex, 0.35, 0.25, WOOD);
         if stairs {
-            for k in 0..38 {
-                let t = k as f32 / 38.;
-                let (s, c) = (t * TAU * 2.).sin_cos();
-                let a = trunk.lerp(apex, t);
-                let end = a + (side * s - axis * c) * 0.65;
-                rod(m, a, end, 0.09, 0.105, WOOD);
-                rod(m, end, end + V::Y * 0.21, 0.024, 0.022, GOLD);
-            }
+            homestead::stair(m, trunk, 0.46, apex.y - trunk.y);
         }
         for n in adjacent(id).filter(|n| st.terrain.contains(n)) {
             let dest = point(n) + V::Y * HEIGHT;

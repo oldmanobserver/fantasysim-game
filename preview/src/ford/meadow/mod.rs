@@ -1,5 +1,7 @@
 mod district;
+mod flight;
 mod heights_view;
+use flight::height;
 mod review;
 #[derive(Clone, Copy, PartialEq)]
 enum Focus {
@@ -80,6 +82,8 @@ enum Button {
     Tool(Use),
     Estate(CastleKind),
     Level(u16),
+    Elevate(i8),
+    Visit(Id),
     NameTree(Id),
     BuildTool(Build),
     Policy,
@@ -137,6 +141,7 @@ pub struct Meadow {
     orbit: bool,
     control: bool,
     shift: bool,
+    flight: flight::Flight,
     zoom: f32,
     cursor: (f32, f32),
     size: (u32, u32),
@@ -222,6 +227,7 @@ impl Meadow {
             orbit: false,
             shift: false,
             control: false,
+            flight: Default::default(),
             zoom: home().radius,
             cursor: (0., 0.),
             size: (1280, 720),
@@ -269,14 +275,16 @@ impl Meadow {
         if self.guided() && self.layer == 0 {
             c.radius *= (self.size.1 as f32 / (720. * self.scale())).clamp(1., 3.);
         }
-        if !self.in_district && self.layer == 0 {
+        if !self.in_district {
+            let y = self.elevation();
+            let surface = (1. - y.abs() / 3.7).clamp(0., 1.);
+            let ground_aim = c.target.y + self.relief.rise(c.target) * surface + y;
+            c.target.y = ground_aim;
             let (s, r) = c.yaw.sin_cos();
             let (h, v) = c.pitch.sin_cos();
-            let ground_aim = c.target.y + self.relief.rise(c.target);
-            // Interpolate to an absolute deck altitude even from an elevated viewpoint.
-            c.target.y = ground_aim + self.climb * (view::HEIGHT + 1.25 - ground_aim);
             let eye = c.target + c.radius * V::new(v * s, h, v * r);
-            c.target.y += (self.relief.rise(eye) + c.eye_floor() - eye.y).max(0.);
+            let floor = (self.relief.rise(eye) + c.eye_floor()) * surface + y;
+            c.target.y += (floor - eye.y).max(0.);
         }
         c
     }
@@ -293,7 +301,9 @@ impl Meadow {
         let (s, r) = c.yaw.sin_cos();
         let (h, v) = c.pitch.sin_cos();
         let mut eye = c.target + c.radius * V::new(v * s, h, v * r);
-        eye.y = eye.y.max(c.eye_floor());
+        if self.in_district {
+            eye.y = eye.y.max(c.eye_floor());
+        }
         let h = (eye - c.target).normalize().y;
         let v = (1. - h * h).sqrt();
         let unit = 2. * 0.39f32.tan() * self.scale() / self.size.1 as f32;
@@ -306,10 +316,11 @@ impl Meadow {
         if ray.y >= -0.001 {
             return None;
         }
-        let p = if self.layer == 0 && !self.in_district {
+        let level = self.reading_floor();
+        let p = if level == 0 && !self.in_district {
             self.relief.pick(eye, ray)
         } else {
-            eye + ray * ((0.55 - eye.y) / ray.y)
+            eye + ray * ((height(level) + 0.55 - eye.y) / ray.y)
         };
         tile(
             if self.in_district {
@@ -323,13 +334,13 @@ impl Meadow {
             if self.in_district {
                 id
             } else {
-                id + self.layer * PLANE
+                id + level * PLANE
             }
         })
     }
     // Intersect the visible deck and home volumes independently of ground editing.
     fn landmark(&self) -> Option<Id> {
-        if self.in_district || self.layer != 0 || self.guided() {
+        if self.in_district || self.elevation().abs() > 1. || self.guided() {
             return None;
         }
         let (eye, ray) = self.pointer_ray()?;
@@ -379,7 +390,12 @@ impl Meadow {
         hit
     }
     fn zoom_by(&mut self, n: f32) {
+        let old = self.camera.radius;
+        self.flight.anchor = None;
+        self.flight.destination = None;
         if n > 0.
+            && self.flight.y.abs() < 0.1
+            && self.flight.goal.abs() < 0.1
             && self.treetop.is_none()
             && self.stroke.is_none()
             && self.tool == Inspect
@@ -396,6 +412,19 @@ impl Meadow {
             if self.in_district { 4. } else { 1.05 },
             if self.in_district { 36. } else { 108. },
         );
+        if !self.in_district
+            && self.treetop.is_none()
+            && self.follow.is_none()
+            && n > 0.
+            && old - self.zoom > 0.01
+        {
+            if let Some((eye, ray)) = self.pointer_ray().filter(|(_, r)| r.y < -0.12) {
+                let focus = self.surface_camera().target;
+                let hit = eye + ray * ((focus.y - eye.y) / ray.y);
+                let end = self.camera.target + (hit - focus) * (1. - self.zoom / old);
+                self.flight.anchor = Some((end, old - self.zoom));
+            }
+        }
         if self.zoom >= 23. {
             self.treetop = None;
         }
@@ -454,6 +483,19 @@ impl Meadow {
         Ok(())
     }
     fn act(&mut self, b: Button) {
+        if !self.in_district {
+            match b {
+                Button::Elevate(n) => {
+                    self.change_height(n);
+                    return;
+                }
+                Button::Visit(n) => {
+                    self.visit_site(n);
+                    return;
+                }
+                _ => {}
+            }
+        }
         if matches!(
             b,
             Button::Tool(_)
@@ -472,8 +514,7 @@ impl Meadow {
                 | Button::Tool(_)
                 | Button::BuildTool(_)
         ) {
-            self.treetop = None;
-            self.climb = 0.;
+            self.release_focus();
         }
         self.stroke = None;
         self.naming = None;
@@ -617,6 +658,7 @@ impl Meadow {
             Button::Unit(level) => {
                 if let Some(id) = self.selected {
                     self.layer = level;
+                    self.flight.goal = height(level);
                     self.selected = Some(id % PLANE + level * PLANE);
                     self.refresh();
                 } else {
@@ -821,33 +863,13 @@ impl Meadow {
                     Some(f)
                 };
             }
+            Button::Visit(_) | Button::Elevate(_) => {}
             Button::Level(level) => {
-                self.tray = 4;
                 self.layer = level;
                 self.zone.brush.habitat = 0;
-                if let Some(landing) = self.city.organic_focus(level) {
-                    self.camera = home();
-                    self.camera.target = point(landing) + V::Y * 0.56;
-                    // Keep both axes of an L-shaped landing clear of the camera cutaway.
-                    self.camera.yaw = 1.0;
-                    self.camera.pitch = 0.42;
-                    self.camera.radius = 11.8;
-                    if let Some((&house, plot)) = self.city.world.plots.iter().find(|(id, p)| {
-                        p.front == landing && self.city.world.lots[id].kind == Homes
-                    }) {
-                        let cells = plot.cells(house);
-                        let center =
-                            cells.iter().map(|&id| point(id)).sum::<V>() / cells.len() as f32;
-                        self.camera.target = point(landing).lerp(center, 0.85) + V::Y * 0.56;
-                        self.camera.radius = 10. + 2. * f32::from(plot.depth.max(plot.width));
-                        self.camera.pitch = 0.57;
-                    }
-                    self.zoom = self.camera.radius;
-                }
-                self.build = None;
-                self.tool = Inspect;
-                self.follow = None;
-                self.selected = self.selected.map(|i| i % PLANE + level * PLANE);
+                self.release_focus();
+                self.flight.goal = height(level);
+                self.selected = None;
                 self.refresh();
             }
             Button::BuildTool(tool) => {
@@ -880,6 +902,7 @@ impl Meadow {
                     self.layer = 0;
                     self.refresh();
                 }
+                self.change_height(0);
                 self.estate = Some(kind);
                 self.build = None;
                 self.tool = Inspect;
@@ -908,6 +931,7 @@ impl Meadow {
                 self.paused = false;
             }
             Button::Reset => {
+                self.flight = Default::default();
                 self.camera = home();
                 self.zoom = self.camera.radius;
                 self.selected = None;
@@ -1081,35 +1105,18 @@ impl Meadow {
                     && self.estate.is_none()
                     && self.facility.is_none()
                     && self.tray == 0
+                    && !self.guided()
+                    && !self.in_district
+                    && ribbon::standard(self)
                 {
                     if let Some(id) = self
                         .landmark()
-                        .or_else(|| self.hit().and_then(|i| self.city.surface_owner(i)))
+                        .or_else(|| self.facade())
+                        .or_else(|| self.hit().map(|i| self.city.surface_owner(i).unwrap_or(i)))
                     {
-                        if floor(id) == 1 {
-                            self.act(Button::Level(1));
-                            if self
-                                .city
-                                .world
-                                .lots
-                                .get(&id)
-                                .is_some_and(|l| !l.kind.road())
-                            {
-                                self.selected = Some(self.city.root(id));
-                                self.tray = 0;
-                            }
-                            self.camera.target = point(id) + V::Y * 0.56;
-                            self.zoom = 11.8;
-                        } else {
-                            self.treetop = Some(id);
-                            self.center_tree = true;
-                            self.camera.yaw = 1.;
-                            self.camera.pitch = 0.42;
-                            self.follow = None;
-                            self.zoom = 8.;
-                        }
-                        return;
+                        self.inspect_click(id);
                     }
+                    return;
                 }
                 self.stroke = self.hit().filter(|&id| self.lesson_allows(id));
             }
@@ -1122,7 +1129,15 @@ impl Meadow {
         }
     }
     pub fn event(&mut self, event: &WindowEvent) {
+        if let WindowEvent::KeyboardInput { event: key, .. } = event {
+            if !key.state.is_pressed() {
+                if let PhysicalKey::Code(k) = key.physical_key {
+                    self.fly_key(k, false);
+                }
+            }
+        }
         if self.home_event(event) {
+            self.flight.held = [false; 6];
             return;
         }
         use KeyCode::*;
@@ -1154,6 +1169,7 @@ impl Meadow {
         match event {
             WindowEvent::DroppedFile(path) => self.offer_package(path),
             WindowEvent::Focused(false) => {
+                self.flight.held = [false; 6];
                 self.paused = true;
                 self.stroke = None;
                 self.orbit = false;
@@ -1222,15 +1238,19 @@ impl Meadow {
                         };
                         mapped
                     };
+                    if !self.control && !self.in_district && self.fly_key(k, true) {
+                        return;
+                    }
                     let b = match k {
-                        KeyF => Tray(6),
+                        F4 if self.in_district => District(district::Command::Switch),
+                        KeyR if self.in_district => Reset,
+                        KeyB => Tray(6),
+                        Home => Elevate(0),
                         KeyO => Tray(8),
                         KeyJ => Studio(studio::Command::Toggle),
-                        F4 => Level((self.layer + 1) % 4),
-                        F6 => Level(0),
-                        F7 => Level(1),
-                        F8 => Level(2),
-                        F10 => Level(3),
+                        F6 => Elevate(0),
+                        F7 => Visit(1),
+                        F8 => Visit(2),
                         KeyZ if self.control && self.shift => Redo,
                         KeyZ if self.control => Button::Undo,
                         KeyU | KeyM | KeyZ | KeyY
@@ -1263,13 +1283,14 @@ impl Meadow {
                             };
                             if let Some(cam) = focus {
                                 self.act(Tool(Inspect));
+                                self.change_height(0);
                                 self.camera = cam;
                                 self.zoom = cam.radius;
                                 self.follow = None;
                                 self.selected = None;
                                 self.hover = None;
                                 self.message = format!(
-                                    "{label}    Wheel to zoom    V hides controls    R resets"
+                                    "{label}    Wheel to zoom    V hides controls    G resets"
                                 );
                                 self.refresh();
                             } else {
@@ -1298,7 +1319,7 @@ impl Meadow {
                         KeyL => Lantern(lantern::Command::Toggle),
                         KeyQ => Turn(-1),
                         KeyE => Turn(1),
-                        KeyR => Reset,
+                        KeyG | KeyR if k == KeyG || self.control => Reset,
                         Space => Play,
                         KeyN if self.layer == 0
                             && !self.in_district
@@ -1311,7 +1332,11 @@ impl Meadow {
                         KeyT => Speed,
                         F5 => Save,
                         F9 => Load,
-                        Escape => Tool(Inspect),
+                        Escape => {
+                            self.release_focus();
+                            self.zoom = self.zoom.max(15.);
+                            Tool(Inspect)
+                        }
                         _ => return,
                     };
                     self.act(b)
@@ -1369,6 +1394,8 @@ impl Meadow {
                 match button {
                     MouseButton::Right | MouseButton::Middle => {
                         if down {
+                            self.flight.destination = None;
+                            self.flight.anchor = None;
                             self.stroke = None;
                             self.hud = true;
                             self.mark = true;
@@ -1400,8 +1427,8 @@ impl Meadow {
             .map(|i| tutorial::line(i, self.paused));
         self.access.bells.update(
             active,
-            self.layer,
-            self.climb > 0.45,
+            self.reading_floor(),
+            self.climb > 0.45 || self.elevation() > 5.,
             self.city.total.people > 0,
             line,
         );
@@ -1414,7 +1441,8 @@ impl Meadow {
             self.pulse = (self.pulse + dt * 0.93).fract();
             self.hud = true;
         }
-        if self.layer != 0 || self.in_district || self.guided() || self.follow.is_some() {
+        let flying = !self.in_district && self.fly(dt);
+        if self.in_district || self.guided() || self.follow.is_some() {
             self.treetop = None;
             self.climb = 0.;
         }
@@ -1425,7 +1453,7 @@ impl Meadow {
             .treetop
             .map_or(0., |_| ((23. - self.zoom) / 10.).clamp(0., 1.));
         let blend = 1. - (-10. * dt).exp();
-        let mut moving = (self.climb - goal).abs() > 0.001;
+        let mut moving = flying || (self.climb - goal).abs() > 0.001;
         self.climb += (goal - self.climb) * blend;
         if let Some(id) = self.treetop.filter(|_| self.center_tree && !self.pan) {
             let d = (point(id) - self.camera.target) * V::new(1., 0., 1.);
@@ -1434,7 +1462,9 @@ impl Meadow {
         }
         if moving || (self.camera.radius - self.zoom).abs() > 0.005 {
             self.actors = true;
+            let old = self.camera.radius;
             self.camera.radius += (self.zoom - self.camera.radius) * (1. - (-18. * dt).exp());
+            self.zoom_anchor(old);
             self.hover = self.hit();
             self.mark = true
         }
@@ -1464,7 +1494,7 @@ impl Meadow {
                 self.mark |= self.estate.is_some()
                     || self.lantern.tab.is_some()
                     || self.breach.tab.is_some();
-                self.vegetation |= changed && self.layer != 0;
+                self.vegetation |= changed && !self.city.world.strata.terrain.is_empty();
                 self.hud = true;
                 self.lesson_tick();
                 if self.paused {
@@ -1488,11 +1518,17 @@ impl Meadow {
                 Focus::Freight(id) => e.deliveries.get(&id).map(|r| (r.at, r.next)),
             };
             if let Some((a, b)) = pair.filter(|&(a, b)| a < SIZE && b < SIZE) {
-                if self.layer != floor(a) {
-                    self.layer = floor(a);
-                    self.refresh();
+                self.flight.destination = None;
+                self.flight.anchor = None;
+                let p = view::travel(self, a, b, self.clock, matches!(f, Focus::Freight(_)));
+                let y = height(floor(a)) + (height(floor(b)) - height(floor(a))) * self.clock;
+                self.flight.goal = y;
+                self.camera.target = V::new(p.x, 0.55, p.z);
+                if floor(a) != floor(b) {
+                    self.flight.y = y;
+                    self.camera.target.y =
+                        p.y - y - self.relief.rise(p) * (1. - y.abs() / 3.7).clamp(0., 1.);
                 }
-                self.camera.target = point(a).lerp(point(b), self.clock);
                 self.hover = self.hit();
                 self.mark = true;
             } else {
@@ -1508,7 +1544,8 @@ impl Meadow {
             self.hud = true
         }
         g.vale = true;
-        g.vale_level = if self.in_district { 0 } else { self.layer };
+        g.vale_level = 0;
+        g.altitude = (!self.in_district).then_some(self.elevation());
         g.grayscale = self.access.gray;
         if self.in_district {
             self.render_district(g);
@@ -1526,34 +1563,40 @@ impl Meadow {
             }
         }
         if self.base {
-            g.board(&view::land(self));
+            g.board(&view::world_land(self));
             g.layer(4, &Mesh::default());
             self.base = false
         }
         if self.vegetation {
-            g.layer(1, &view::groves(self));
+            g.layer(1, &view::world_groves(self));
             self.vegetation = false;
         }
-        let hidden = view::occluders(self);
+        let hidden = view::world_occluders(self);
         let center = (self.city.world.plots.len() > 600).then(|| {
             let v = self.camera.target;
             V::new((v.x / 8.).round() * 8., 0., (v.z / 8.).round() * 8.)
         });
-        if self.world || self.hidden != hidden || self.detail_center != center {
+        let interior = view::interior_key(self);
+        if self.world
+            || self.hidden != hidden
+            || self.detail_center != center
+            || self.flight.interior != interior
+        {
+            self.flight.interior = interior;
             self.detail_center = center;
             self.hidden = hidden;
-            g.layer(0, &view::buildings(self));
+            g.layer(0, &view::world_buildings(self));
             self.world = false;
             self.mark = true;
         }
         self.hud |=
             self.zone.overlay && (self.mark || self.pan || self.orbit) && self.zone_active();
         if self.mark {
-            g.layer(2, &view::brush(self));
+            g.layer(2, &view::world_brush(self));
             self.mark = false
         }
         if self.actors {
-            g.layer(3, &view::people(self));
+            g.layer(3, &view::world_people(self));
             self.actors = false
         }
         if self.hud {
@@ -1566,6 +1609,7 @@ impl Meadow {
         }
     }
     pub fn capture(&mut self, name: &str) {
+        self.flight = Default::default();
         self.menu = Default::default();
         if name == "vale_keys" {
             self.capture_options();
@@ -1602,11 +1646,12 @@ impl Meadow {
             "vale_wait" => Some(26),
             "vale_signatures" | "vale_clinic_bonus" => Some(29),
             "vale_visit" => Some(31),
-            "vale_skyline" | "vale_treetop" | "vale_headframe" => Some(34),
-            "vale_mine_lesson" => Some(32),
-            "vale_canopy_lesson" => Some(33),
-            "vale_budget" => Some(35),
-            "vale_graduate" => Some(37),
+            "vale_inside" | "vale_descent" | "vale_ascent" | "vale_skyline" | "vale_treetop"
+            | "vale_headframe" => Some(36),
+            "vale_mine_lesson" => Some(33),
+            "vale_canopy_lesson" => Some(35),
+            "vale_budget" => Some(37),
+            "vale_graduate" => Some(39),
             _ => None,
         } {
             self.city = City::new_game(self.city.world.seed, self.city.capacity);
@@ -1617,11 +1662,28 @@ impl Meadow {
                 self.act(Button::Civic(civic::Action::Catalogue(true)));
                 self.act(Button::Facility(services::Kind::LifeTree));
             }
+            if matches!(name, "vale_inside" | "vale_descent" | "vale_ascent") {
+                self.lesson_action(Button::LeaveLesson);
+                self.flight = Default::default();
+                self.camera.yaw = 0.38;
+                self.camera.pitch = 0.75;
+                self.access.immersive = true;
+                if name == "vale_inside" {
+                    self.focus_property(tile(43, 47).unwrap(), false);
+                } else {
+                    self.visit_site(if name == "vale_ascent" { 2 } else { 1 });
+                    self.flight.goal = if name == "vale_ascent" { 4.8 } else { -2.6 };
+                    self.zoom = 19.;
+                }
+                self.tick(1.);
+                return;
+            }
             if name == "vale_homes_dim" {
                 self.tick(0.5 / 0.93);
             }
             if matches!(name, "vale_skyline" | "vale_treetop" | "vale_headframe") {
                 self.lesson_action(Button::LeaveLesson);
+                self.flight = Default::default();
                 self.camera.target = point(tile(46, 46).unwrap()) + V::Y * 3.3;
                 self.camera.yaw = 0.61;
                 self.camera.pitch = 0.49;
@@ -1711,6 +1773,8 @@ impl Meadow {
                 self.city.step();
             }
             self.layer = if name == "vale_community" { 0 } else { layer };
+            self.flight.y = height(self.layer);
+            self.flight.goal = self.flight.y;
             self.tray = if self.layer == 0 { 2 } else { 0 };
             self.zone.brush = r;
             self.tool = if self.layer == 0 { Homes } else { Inspect };
@@ -1826,6 +1890,8 @@ impl Meadow {
                 _ => 0,
             }));
             self.camera.target = point(tile(48, 48).unwrap());
+            self.flight.y = height(self.layer);
+            self.flight.goal = self.flight.y;
             self.selected = Some(self.layer * PLANE + tile(48, 48).unwrap());
             if matches!(name, "free_copperdeep" | "free_boughs") {
                 let mine = self.layer == 1;

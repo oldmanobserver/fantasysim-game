@@ -30,9 +30,9 @@ lines = [
     "Watch the village take shape. I'll pause the clock for you when we're ready.",
     "Choose Inspect. We can check the clinic bonuses now.",
     "Check the healing bonus. It tops out at thirty five percent. Now click the human cottage.",
-    "Choose Mine to visit a dwarven hall. Its stone entrance and rooms share one property.",
-    "Now choose Canopy. The great tree grows on its own plot, beside the other homes.",
-    "Select Surface to head back down.",
+    "Choose Dwarf Hall to focus on the rooms beneath its stone doorway.",
+    "Choose Treehouse. Its great tree grows on a separate plot beside the other homes.",
+    "Select Surface to return to the roots. In free play, double click a home to look inside.",
     "Open Treasury. How does your income compare with upkeep?",
     "Open Goals. Population, research and culture unlock signature buildings.",
     "Choose Living Goals to see how your town's doing.",
@@ -50,6 +50,8 @@ lines = [
     "Choose Open to reset the brush. Your human cottages will keep their own rules.",
     "Choose the elven clinic. Its healers get a twenty percent bonus, and everyone can visit.",
     "Click the clinic. Cultural affinity gives elven residents five extra satisfaction points.",
+    "Dwarves and elves can both settle here. Click Lower or press F to descend two metres.",
+    "Look inside the hall. Click Raise or press R to move up two metres.",
 ]
 
 out = Path("preview/src/ford/meadow/voice")

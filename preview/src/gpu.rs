@@ -133,6 +133,7 @@ pub struct Gpu {
     format: TextureFormat,
     pub vale: bool,
     pub vale_level: u16,
+    pub altitude: Option<f32>,
     native_scene: bool,
     lamplight: Texture,
     pub grayscale: bool,
@@ -197,7 +198,7 @@ impl Gpu {
         );
         let camera = device.create_buffer(&BufferDescriptor {
             label: None,
-            size: 256,
+            size: 272,
             usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -394,6 +395,7 @@ impl Gpu {
             wind_time: None,
             vale: false,
             vale_level: 0,
+            altitude: None,
             lamplight,
             native_scene: std::env::var_os("OBSERVER_NATIVE").is_some(),
             grayscale: false,
@@ -627,10 +629,11 @@ impl Gpu {
     pub fn draw(&mut self, target: &Texture, depth: &Texture, cam: &Camera, hour: f32, time: f32) {
         let start = std::time::Instant::now();
         let studio = self.studio.is_some();
-        let (eye, vp) = cam.project(
+        let (eye, vp) = cam.project_world(
             &self.terrain,
             target.width() as f32 / target.height() as f32,
             studio,
+            self.vale && self.altitude.is_some(),
         );
         if let Some((_, count)) = &self.studio {
             self.count = *count + self.layers.iter().flatten().map(|(_, n)| n).sum::<u32>();
@@ -669,7 +672,14 @@ impl Gpu {
         };
         let light = Mat4::orthographic_rh(-span, span, -span, span, 1., 200.)
             * Mat4::look_at_rh(center + sun * 95., center, Vec3::Y);
-        let mut data = [0f32; 64];
+        let mut data = [0f32; 68];
+        if self.vale {
+            if let Some(y) = self.altitude {
+                data[64..68].copy_from_slice(&cam.target.extend(y).to_array());
+            } else {
+                data[67] = 500.;
+            }
+        }
         data[60] = if self.plants.wind {
             self.terrain.vegetation.wind
         } else {
@@ -1054,6 +1064,9 @@ impl Gpu {
             "vale_signatures",
             "vale_clinic_bonus",
             "vale_visit",
+            "vale_inside",
+            "vale_descent",
+            "vale_ascent",
             "vale_skyline",
             "vale_treetop",
             "vale_headframe",

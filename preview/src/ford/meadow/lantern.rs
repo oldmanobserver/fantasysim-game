@@ -218,6 +218,7 @@ impl Meadow {
                     self.city.step();
                 }
                 let stop = self.city.world.trade.porter.expect("Porter at the depot");
+                self.flight = Default::default();
                 self.layer = 0;
                 self.paused = true;
                 self.clock = 0.;
@@ -263,6 +264,7 @@ impl Meadow {
                 }
             }
         }
+        self.flight = Default::default();
         self.layer = 0;
         self.paused = true;
         self.clock = 0.;

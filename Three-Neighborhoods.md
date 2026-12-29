@@ -2,23 +2,23 @@
 
 ## Family projects
 
-Leave growth on in Land. An open surface district can welcome elves alongside human and dwarf families. Each people can sponsor a pair of homes after the first qualifying household and each eight additional households, up to eight projects per level. The town pays two crowns for the road, keeps at least 500 crowns and must have no arrears. Projects need clear sites and a reachable road. Residents provide the stairs and freight lift, dig rock or establish a supporting tree. Construction and household meals still run normally.
+Leave growth on in Land. Families can sponsor up to eight projects per elevation beside permitted housing. Residents provide stairs and a freight lift. The town pays two crowns per new road tile, must have no arrears and keeps a reserve of 500 crowns. When the budget allows, neighbors along one straight street can add a short bridge or tunnel between landings up to four tiles apart. Existing construction and protected roots block new spans.
 
-An asterisk beside Mine or Canopy signals a family landing. Click to visit. Land explains delays and can pause further projects without removing existing homes. Manual construction remains available. Demolished projects still count toward the limit.
+Use F7 or F8 to visit a family landing. Land explains delays and can pause further projects without removing existing homes. Demolished projects still count toward the limit.
 
 
-Start **Play.cmd**. You have one empty, paused city. The four tabs keep the camera over the same address. Press **F4** to cycle, or use **F6 Surface**, **F7 Mine**, **F8 Canopy** and **F10 Loft**. The top bar counts everyone. The selected level shows how many live there.
+Start **Play.cmd**. Hold **F** to descend and **R** to rise anywhere in the city. Use **Home** to return to the surface. Choose the construction target separately under Land, Zone or Civic. Check that target before drawing or erasing.
 
 ## Build your first underground street
 
-1. Draw a surface road. Switch to Mine and choose Stairs. Click over the road. A landing creates a road tile at each end. You can also start on bare ground without drawing the surface road first.
+1. Draw a surface road. Set the Land target to Mine and choose Stairs. Click over the road. A landing creates a road tile at each end. You can also start on bare ground without drawing the surface road first.
 2. For an independent mine, skip the landing and dig anywhere clear of protected roots. For a linked mine, choose Dig. Drag a rectangle about 12 squares wide and 5 deep that includes or touches the landing. Timber supports are automatic. A newly excavated square yields four stone once. Support adds masonry for two stone.
 3. Use 1 or 2 to run a road through the prepared area from the landing. Paint Homes along that road. Add workplaces and services using the familiar Free Build tools.
 4. Press Space. Return to the surface to see your entrance. Inspect a resident to follow a trip. Stairs carry workers and shoppers. Place a Lift for food shipments between levels. A lift can share a stair landing.
 
 ## Grow a canopy or add an upper floor
 
-On Canopy, place Stairs and drag **Deck** from the landing. The city adds trees or posts as anchors. Add roads and zones on the deck. Surface homes can remain below. Plant trees on the surface, inspect to name them, or use Protect to prevent excavation through their roots.
+With Canopy as the Land target, place Stairs and drag **Deck** from the landing. The city adds trees or posts as anchors. Add roads and zones on the deck. Surface homes can remain below. Plant trees on the surface, inspect to name them, or use Protect to prevent excavation through their roots.
 
 For a Loft, build the street and properties below first. Place stairs over the street, extend **Loft** across the finished buildings and street, then draw the upper road above the street. Paint homes above buildings. A lower property stays protected while occupied space depends on it.
 

@@ -27,100 +27,12 @@ fn hash(i: u32) -> u32 {
 fn noise(i: u32) -> f32 {
     hash(i) as f32 / u32::MAX as f32
 }
-// Draw the surface as context below the live deck. Basement rock stays
-// beneath the pick plane so that the whole brush remains visible.
-fn relief(layer: u16) -> f32 {
-    match layer {
-        1 => 2.4,
-        2 => 11.69,
-        _ => 3.7,
-    }
-}
-fn strata_ground(layer: u16) -> Mesh {
-    if layer == 1 {
-        return copperdeep::bedrock();
-    }
-    let mut m = Mesh::default();
-    let base = match layer {
-        1 => [0.068, 0.056, 0.083],
-        2 => [0.034, 0.15, 0.071],
-        _ => [0.18, 0.32, 0.105],
-    };
-    let drop = relief(layer);
-    rect(&mut m, V::Y * (0.4 - drop), 520., 520., base);
-    for id in 0..PLANE {
-        let p = point(id) - V::Y * drop;
-        let seed = noise(id as u32);
-        let wave = (p.x * 0.138 + p.z * 0.073).sin() + (p.z * 0.28).cos();
-        let k = 1.05 + seed * 0.23 + wave * 0.12;
-        rect(&mut m, p, 2., 2., base.map(|v| v * k));
-    }
-    m
-}
-
-fn undercroft(g: &Meadow, m: &mut Mesh) {
-    let city = &g.city;
-    let st = &city.world.strata;
-    for i in 0..PLANE {
-        let rise = relief(g.layer) - 3.7;
-        let p = point(i) - V::Y * (3.69 + rise);
-        if let Some(l) = city.world.lots.get(&i) {
-            if l.kind.road() {
-                rect(m, p, 2., 2., [0.46, 0.31, 0.18]);
-            } else if l.built() {
-                block(m, p, 1.39, 0.79, 1.13, PLASTER);
-                roof(
-                    m,
-                    p + V::Y * 0.79,
-                    1.73,
-                    1.52,
-                    0.47,
-                    if i.is_multiple_of(3) { BRICK } else { SLATE },
-                );
-            } else if city.root(i) == i {
-                rect(m, p, 1.88, 1.88, color(l.kind).map(|v| 0.64 * v));
-            }
-        } else {
-            let seed = noise(i as u32);
-            if st.trees.contains(&i) && !(g.layer == 2 && st.supports.contains(&(i + 2 * PLANE))) {
-                m.ring(p.to_array(), 0.36, 0.21, 3.64 + rise, 8, WOOD);
-                let crown = p + V::Y * (2.16 + rise);
-                for j in 0..3 {
-                    let (z, x) = (j as f32 * 2.09 + seed * 6.).sin_cos();
-                    let a = crown + V::new(x * 0.49, 0.18 * j as f32, z * 0.49);
-                    let tint = [0.13, 0.31 + 0.16 * seed, 0.055];
-                    m.ring((a - V::Y * 0.6).to_array(), 0.44, 0.92, 0.6, 6, tint);
-                    m.ring(a.to_array(), 0.92, 0., 0.78, 6, tint);
-                }
-                let marker = if st.protected.contains(&i) {
-                    color(Inspect)
-                } else {
-                    [0.12, 0.88, 0.5]
-                };
-                m.ring(
-                    (p + V::Y * (3.56 + rise)).to_array(),
-                    0.29,
-                    0.29,
-                    0.09,
-                    8,
-                    marker,
-                );
-            } else if g.layer != 2 && seed > 0.92 {
-                let q = p + V::new(seed - 0.5, 0., seed - 0.5);
-                m.ring(q.to_array(), 0.13, 0.09, 1., 6, WOOD);
-                m.ring(
-                    (q + V::Y * 0.53).to_array(),
-                    0.91,
-                    0.1,
-                    1.86,
-                    6,
-                    [0.039, 0.21 + noise(i as u32 + 22) * 0.12, 0.084],
-                );
-            }
-        }
-    }
-}
-
+mod interior;
+pub(super) use interior::interior_key;
+mod world;
+pub(super) use world::{
+    travel, world_brush, world_buildings, world_groves, world_land, world_occluders, world_people,
+};
 mod bough;
 mod homestead;
 fn dedicated(g: &Meadow, id: Id) -> bool {
@@ -143,11 +55,8 @@ mod realms;
 mod trades;
 fn infrastructure(g: &Meadow, m: &mut Mesh) {
     let st = &g.city.world.strata;
-    if g.layer >= 2 {
-        undercroft(g, m);
-        if g.layer == 2 && st.terrain.iter().any(|&i| floor(i) == 2) {
-            canopy::draw(g, m);
-        }
+    if g.layer == 2 {
+        canopy::draw(g, m);
     }
     if g.layer == 0 {
         for &i in &st.trees {
@@ -226,7 +135,14 @@ fn infrastructure(g: &Meadow, m: &mut Mesh) {
                     WOOD,
                 );
             }
-            block(m, p - V::Y * 3.68, 1.89, 3.49, 1.89, PLASTER);
+            // A loft spans the real property below. Leave existing rooms visible.
+            if !g.city.world.lots.contains_key(&(i % PLANE)) && g.city.estate_at(i).is_none() {
+                for x in [-0.843, 0.843] {
+                    let q = p + V::new(x, 0., -0.84);
+                    let span = (height(3) - g.relief.rise(q)).max(0.23);
+                    block(m, q - V::Y * span, 0.147, span, 0.147, WOOD);
+                }
+            }
         }
     }
     if g.layer == 1 {
@@ -300,7 +216,7 @@ fn infrastructure(g: &Meadow, m: &mut Mesh) {
 mod foliage;
 mod landscape;
 mod relief;
-pub use landscape::{groves, land};
+use landscape::{groves, land};
 pub(crate) use relief::Relief;
 mod architecture;
 mod fountain;
@@ -559,7 +475,11 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
             p = (point(cells[0]) + point(*cells.last().unwrap())) * 0.5 + front.unwrap() * (d - 1.);
         }
         let start = m.0.len();
-        if layer == g.layer && !squares.contains(&id) && g.hidden.binary_search(&id).is_ok() {
+        if layer == g.layer
+            && !squares.contains(&id)
+            && g.hidden.binary_search(&id).is_ok()
+            && interior::interior_key(g).is_none_or(|(root, _)| root != id)
+        {
             for cell in g.city.property(id) {
                 rect(&mut m, point(cell), 1.98, 1.98, [0.42, 0.38, 0.25]);
             }
@@ -670,6 +590,9 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
                     }
                 }
             }
+        }
+        if layer == g.layer && l.built() && !l.kind.road() && !squares.contains(&id) {
+            interior::reveal(g, &mut m, start, p, id, front);
         }
         if let Some(front) = front.filter(|_| !l.kind.road()) {
             let side = V::new(front.z, 0., -front.x);
@@ -1028,7 +951,7 @@ fn outline(m: &mut Mesh, id: Id, c: Color) {
 fn channel(g: &Meadow) -> Option<(V, i32, i32)> {
     let ([a, b], _) = g.city.ferry_crossing()?;
     let left = a.min(b);
-    if floor(left) != g.layer || a.abs_diff(b) != 4 || a / SIDE != b / SIDE {
+    if floor(left) != 0 || a.abs_diff(b) != 4 || a / SIDE != b / SIDE {
         return None;
     }
     let center = point(left + 2) + V::Y * 0.03;
@@ -1040,7 +963,7 @@ fn channel(g: &Meadow) -> Option<(V, i32, i32)> {
             ) else {
                 return false;
             };
-            let id = local + g.layer * PLANE;
+            let id = local;
             !g.city.world.lots.contains_key(&id)
                 && g.city.service_at(id).is_none()
                 && !g.city.castle_reserved(id)
@@ -1079,6 +1002,9 @@ fn ferry(g: &Meadow, m: &mut Mesh) {
         block(m, post + V::Y * 0.94, 0.31, 0.29, 0.31, lamp);
         block(m, post + V::Y * 1.23, 0.37, 0.07, 0.37, SLATE);
     }
+    if g.layer != 0 {
+        return;
+    }
     let Some((center, lo, hi)) = channel(g) else {
         return;
     };
@@ -1102,24 +1028,7 @@ mod harbor;
 mod mount;
 mod smooth;
 pub fn people(g: &Meadow) -> Mesh {
-    let mut m = crowd(g, None, g.layer);
-    terrain_follow(g, &mut m.0);
-    if g.layer == 0
-        && g.city
-            .world
-            .strata
-            .terrain
-            .range(2 * PLANE..3 * PLANE)
-            .next()
-            .is_some()
-    {
-        let mut deck = crowd(g, None, 2);
-        for v in &mut deck.0 {
-            v[1] += HEIGHT;
-        }
-        m.0.append(&mut deck.0);
-    }
-    m
+    crowd(g, None, g.layer)
 }
 
 // Reuse the actual street positions, including collision offsets and facing.
@@ -1183,7 +1092,7 @@ pub(super) fn resident_view(g: &Meadow) -> Option<Camera> {
 fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
     let mut m = Mesh::default();
     if poses.is_none() && layer == g.layer {
-        if let Some(ride) = g.ride {
+        if let Some(ride) = g.ride.filter(|_| layer == 0) {
             let (eye, forward) = ride.position();
             mount::draw(&mut m, eye, forward, ride.stride);
         }
@@ -1192,26 +1101,21 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         flock::animate(g, &mut m);
         keep_view::actors(g, &mut m);
         lantern::actors(g, &mut m);
+        terrain_follow(g, &mut m.0);
     }
     let e = &g.city.world.economy;
     // Cull only drawing work. Keep visit selection and simulation citywide.
     let c = g.surface_camera();
     let (s, r) = c.yaw.sin_cos();
     let (h, v) = c.pitch.sin_cos();
-    let mut eye = c.target + c.radius * V::new(v * s, h, v * r);
-    eye.y = eye.y.max(c.eye_floor());
+    let eye = c.target + c.radius * V::new(v * s, h, v * r);
     let forward = (c.target - eye).normalize();
     let right = V::new(r, 0., -s);
     let up = right.cross(forward);
     let aspect = g.size.0 as f32 / g.size.1.max(1) as f32;
     let large = poses.is_none() && e.residents.len() > 1500;
     let outside = |p: V| {
-        let delta = p - eye
-            + if layer != g.layer {
-                V::Y * HEIGHT
-            } else {
-                V::ZERO
-            };
+        let delta = p - eye + V::Y * height(layer);
         let depth = forward.dot(delta);
         let half = depth.max(0.) * 0.39f32.tan();
         depth < -6.
@@ -1226,18 +1130,25 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         if r.at >= SIZE || r.next >= SIZE || floor(r.at) != layer {
             continue;
         }
-        let p = point(r.at).lerp(point(r.next), g.clock) + V::Y * 0.018;
+        let p = world::travel(g, r.at, r.next, g.clock, true) + V::Y * (0.018 - height(layer));
         if large && outside(p) && g.follow != Some(Focus::Freight(farm)) {
             continue;
         }
+        let start = m.0.len();
         let dir = point(r.next) - point(r.at);
+        if floor(r.next) != layer {
+            block(&mut m, p - V::Y * 0.113, 0.741, 0.112, 0.723, WOOD);
+            for side in [-1., 1.] {
+                block(&mut m, p + V::Z * side * 0.321, 0.774, 0.049, 0.064, SLATE);
+            }
+        }
         figures::cart(
             &mut m,
             p,
             dir,
             g.clock * dir.length(),
             r.picked,
-            figures::distance(g, p) < 19.,
+            eye.distance(p + V::Y * height(layer)) < 19.,
         );
         if r.blocked || g.follow == Some(Focus::Freight(farm)) {
             m.ring(
@@ -1253,27 +1164,41 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
                 },
             );
         }
+        if layer == 0 && floor(r.next) == 1 {
+            world::underground(&mut m.0[start..]);
+        }
     }
     let minute = g.city.minute();
     let workers = g.city.estate_workers();
     let mut groups = std::collections::BTreeMap::new();
+    let indoors = if poses.is_none() {
+        interior::resident(g, &mut m, layer)
+    } else {
+        None
+    };
     for (&id, r) in &e.residents {
-        if g.city.is_guard(id) {
+        if Some(id) == indoors || g.city.is_guard(id) {
             continue;
         }
         if r.at >= SIZE || r.next >= SIZE || floor(r.at) != layer {
             continue;
         }
         let a = point(r.at);
-        let delta = point(r.next) - a;
-        if large && outside(a + delta * g.clock) && g.follow != Some(Focus::Person(id)) {
+        let climbing = floor(r.next) != layer;
+        let route = |t: f32| world::travel(g, r.at, r.next, t, false) - V::Y * height(layer);
+        let mut pos = route(g.clock) + V::Y * 0.016;
+        let delta = if climbing {
+            route((g.clock + 0.008).min(1.)) - route((g.clock - 0.008).max(0.))
+        } else {
+            point(r.next) - a
+        };
+        if large && outside(pos) && g.follow != Some(Focus::Person(id)) {
             continue;
         }
         let dwarf = g.city.family(r.home).1 || g.city.mixed(r.home) && id.is_multiple_of(2);
-        let mut pos = a + delta * g.clock + V::Y * 0.016;
-        let idle = r.target.is_none() && !g.city.evacuating(id);
+        let idle = !climbing && r.target.is_none() && !g.city.evacuating(id);
         let seed = id as u32;
-        let range = figures::distance(g, pos);
+        let range = eye.distance(pos + V::Y * height(layer));
         let followed = g.follow == Some(Focus::Person(id));
         // People who are home can gather by their own front door. Never
         // synthesize passersby or display a second copy of a staffed role.
@@ -1316,6 +1241,9 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
             0
         };
         for j in 0..24 {
+            if climbing {
+                break;
+            }
             let key = hash(seed.wrapping_add(j * 131));
             let mut desired = delta;
             let offset = if gathering && j < 6 {
@@ -1336,7 +1264,13 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
                 across * sign * (0.32 + 0.424 * noise(key))
                     + along * (1.44 * noise(key.rotate_left(7)) - 0.72)
             };
-            let candidate = pos + offset;
+            // Stay within the rope rails on a suspended walkway.
+            let candidate = pos
+                + if layer == 2 && !idle {
+                    across * offset.dot(across) * 0.17
+                } else {
+                    offset
+                };
             let cell = (
                 (candidate.x * 4.).round() as i32,
                 (candidate.z * 4.).round() as i32,
@@ -1351,6 +1285,9 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         if !placed && gathering && !followed {
             continue;
         }
+        if layer == 0 && !climbing {
+            pos.y = point(r.at).y + 0.016 + g.relief.rise(pos);
+        }
         let sway = if r.at == r.next {
             0.16 * (g.time() * 1.6 + seed as f32).sin()
         } else {
@@ -1361,6 +1298,7 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
             list.push((pos, V::new(c, 0., s)));
             continue;
         }
+        let first = m.0.len();
         if g.follow == Some(Focus::Person(id)) {
             m.ring(
                 (pos + V::Y * 0.77).to_array(),
@@ -1398,6 +1336,9 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
             v[0] = pos.x + c * x - s * z;
             v[2] = pos.z + s * x + c * z;
             v[1] = pos.y + v[1] * scale;
+        }
+        if layer == 0 && floor(r.next) == 1 {
+            world::underground(&mut m.0[first..]);
         }
     }
     m
@@ -1505,12 +1446,10 @@ mod tests {
         assert!(buildings(&g).0.is_empty());
     }
     #[test]
-    fn strata_keep_the_pick_plane_clear() {
-        for layer in 1..=3 {
-            let m = strata_ground(layer);
-            assert!(!m.0.is_empty());
-            assert!(m.0.iter().all(|v| v[1] < point(0).y));
-        }
+    fn bedrock_keeps_the_pick_plane_clear() {
+        let m = copperdeep::bedrock();
+        assert!(!m.0.is_empty());
+        assert!(m.0.iter().all(|v| v[1] < point(0).y));
     }
     #[test]
     fn street_camera_needs_real_people() {
@@ -1527,13 +1466,13 @@ mod tests {
         for name in ["vale_digs", "vale_grove"] {
             let mut g = Meadow::new(&t);
             g.capture(name);
-            let landing = g.city.organic_focus(g.layer).unwrap();
-            let hidden = occluders(&g);
+            let landing = g.city.organic_focus(g.reading_floor()).unwrap();
+            let hidden = world_occluders(&mut g);
             assert!(adjacent(landing).all(|id| !hidden.contains(&id)));
             let home = adjacent(landing).find(|&i| dedicated(&g, i)).unwrap();
             for cell in g.city.property(home) {
                 g.camera.target = point(cell);
-                assert!(!occluders(&g).contains(&g.city.root(home)));
+                assert!(!world_occluders(&mut g).contains(&g.city.root(home)));
             }
         }
     }
@@ -1547,7 +1486,13 @@ mod tests {
             let mesh = buildings(&g);
             assert!(!mesh.0.is_empty());
             assert!(mesh.0.iter().flatten().all(|x| x.is_finite()));
-            assert!(groves(&g).0.iter().any(|v| v[1] > 3.));
+            let world = world_buildings(&mut g);
+            assert!(world.0.iter().any(|v| if layer == 1 {
+                v[1] < -4.
+            } else {
+                v[1] > HEIGHT
+            }));
+            assert_eq!(g.layer, layer);
         }
     }
     #[test]

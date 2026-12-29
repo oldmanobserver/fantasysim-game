@@ -15,9 +15,10 @@ const DYES: [Color; 6] = [
 ];
 
 pub(super) fn distance(g: &Meadow, p: V) -> f32 {
-    let (s, c) = g.camera.yaw.sin_cos();
-    let (h, r) = g.camera.pitch.sin_cos();
-    (g.camera.target + g.camera.radius * V::new(r * s, h, r * c)).distance(p)
+    let camera = g.surface_camera();
+    let (s, c) = camera.yaw.sin_cos();
+    let (h, r) = camera.pitch.sin_cos();
+    (camera.target + camera.radius * V::new(r * s, h, r * c)).distance(p + V::Y * height(g.layer))
 }
 
 const GOWN_LENGTH: f32 = 1.139;

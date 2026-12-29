@@ -235,6 +235,18 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
         );
     } else {
         c.text(26., 76., 1, "Zone land", GOLD);
+        let label = [
+            "Build: Surface",
+            "Build: Mine",
+            "Build: Canopy",
+            "Build: Loft",
+        ][g.layer as usize];
+        c.button(
+            [149., 69., 137., 28.],
+            label,
+            Button::Level((g.layer + 1) % 4),
+            g.layer != 0,
+        );
         for (i, (label, k)) in [
             ("3  Homes", Homes),
             ("4  Commerce", Commerce),
@@ -384,7 +396,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                     2 => "Hall or great tree   3x3",
                     _ => "Hall 2x2 / Great tree 2x3",
                 },
-                _ => "Auto uses the current level.",
+                _ => "Auto uses the build target.",
             },
             WHITE,
         );
@@ -487,6 +499,11 @@ fn paint_and_edit_community() {
     click(&mut g, Button::Tray(2));
     click(&mut g, Tool(Homes));
     click(&mut g, Zone(Race(1)));
+    for target in [1, 2, 3, 0] {
+        click(&mut g, Button::Level(target));
+        assert_eq!(g.layer, target);
+        assert!(g.tool == Homes && g.tray == 2 && g.zone.brush.mask == 6);
+    }
     click(&mut g, Zone(Overlay));
     click(&mut g, Zone(Name));
     assert!(g.zone_name_key(KeyCode::KeyG, Some("Grove")));

@@ -4,6 +4,7 @@ use super::*;
 #[derive(Clone, Copy)]
 pub(super) struct Ride {
     original: Camera,
+    elevation: f32,
     from: Id,
     to: Id,
     progress: f32,
@@ -92,6 +93,7 @@ impl Meadow {
         let f = point(to) - point(from);
         let ride = Ride {
             original: self.camera,
+            elevation: self.elevation(),
             from,
             to,
             progress: 0.,
@@ -106,6 +108,7 @@ impl Meadow {
         self.selected = None;
         self.hover = None;
         self.access.immersive = true;
+        self.flight = Default::default();
         self.ride = Some(ride);
         self.camera = ride.camera();
         self.zoom = self.camera.radius;
@@ -154,6 +157,8 @@ impl Meadow {
         if let Some(ride) = self.ride.take() {
             self.access.immersive = false;
             self.camera = ride.original;
+            self.flight.goal = ride.elevation;
+            self.flight.y = ride.elevation;
             self.zoom = self.camera.radius;
             self.message.clear();
             self.control = false;

@@ -1,5 +1,11 @@
 # Fantasy Observer | Session tracker
 
+## One camera from the halls to the canopy
+
+Alder Vale now draws the underground, street, loft and treetop buildings together. Hold F to descend and R to rise. Home returns to street height. F7 and F8 fly to family sites. Construction keeps its own target. See [Alder Vale](../../Alder-Vale.md) for controls and [Three Neighborhoods](../../Three-Neighborhoods.md) for funded walks. First Settlement has 40 steps and offline narration. Close views show representative furnished cutaways with residents where available. The prepared district stays separate.
+
+Verified 316 workspace tests plus the muted audio check and strict Clippy. Release review images under target/reviews/flight-final include vale_descent, vale_mine_lesson, vale_inside, vale_ascent and vale_canopy_lesson. Human review remains open for motion comfort, cutaway readability and performance in large towns.
+
 ## Civic specialties, surroundings and signature institutions
 
 Civic designs now affect staffing benefits, local service, research, food reserves, emergency response and castle operations. Inspect a site for design, majority, environment, rate and staffing status. Service bonuses need a staffed and connected site. See [Alder Vale](../../Alder-Vale.md) for thresholds and rates and [The Breach](../../The-Breach.md) for castles. The signature catalogue has 15 sites with fixed designs and separate access settings. First Settlement now runs 38 steps with 39 offline clips including the reminder. The clinic inspection precedes the home inspection.

@@ -63,6 +63,7 @@ impl Meadow {
                         self.access.help = false;
                         self.access.focus = None;
                         self.act(Button::Tool(Inspect));
+                        self.flight = Default::default();
                         self.layer = 0;
                         self.camera = home();
                         self.zoom = self.camera.radius;
@@ -89,8 +90,15 @@ impl Meadow {
         let action = match key {
             F1 => Guide,
             KeyV => Hide,
-            KeyG => Mono,
-            KeyB => Lens,
+            KeyG if self.access.help => Mono,
+            ArrowLeft | ArrowRight | ArrowUp | ArrowDown
+                if !self.access.help
+                    && self.access.focus.is_none()
+                    && self.menu.translate(key) != Some(key) =>
+            {
+                return false
+            }
+            F10 => Lens,
             Escape if self.access.help => Guide,
             Escape if self.access.immersive => Hide,
             Escape if self.access.focus.is_some() => {
@@ -161,16 +169,16 @@ const GUIDE: [(&str, &str); 6] = [
         "Oder mit 1 eine Strasse ziehen und mit 3 Wohnraum markieren.",
     ),
     (
-        "Space pauses time. Residents build homes and seek work.",
-        "Leertaste pausiert die Zeit. Familien bauen und suchen Arbeit.",
+        "WASD move, Q/E turn, middle drag orbits. Space pauses.",
+        "WASD bewegen, Q/E drehen, mittlere Maus ziehen. Leertaste Pause.",
     ),
     (
-        "I follows residents. F banking, O goals, P council and journals.",
-        "I Bewohner, F Finanzen, O Ziele, P Rat und Tagebuch.",
+        "R/F up/down, Home surface, Ctrl+R reset. B treasury.",
+        "R/F hoch/tief, Pos1 Boden, Strg+R Standard. B Finanzen.",
     ),
     (
-        "H opens family history. L opens trade and utilities.",
-        "H zeigt Familiengeschichte. L zeigt Handel und Versorgung.",
+        "Double-click to focus, Esc to leave. F7 hall, F8 treehouse.",
+        "Doppelklick fokussiert, Esc beendet. F7 Halle, F8 Baumhaus.",
     ),
     (
         "Tab or arrows move focus. Enter selects. Esc returns.",
@@ -180,7 +188,7 @@ const GUIDE: [(&str, &str); 6] = [
 const ACTIONS: [(&str, &str, Action); 8] = [
     ("Start village", "Dorf anlegen", Starter),
     ("G   Grayscale", "G   Graustufen", Mono),
-    ("B   Magnifier", "B   Lupe", Lens),
+    ("F10   Magnifier", "F10   Lupe", Lens),
     ("V   Hide HUD", "V   Ansicht", Hide),
     ("Guide in German", "Anleitung auf Englisch", Language),
     ("F11 Audio", "F11 Ton", Sound),
@@ -213,8 +221,8 @@ const TIPS: [(&str, &str); 7] = [
         "Essen geliefert. O zeigt Ziele. Klinik nahe am Wohnraum.",
     ),
     (
-        "F opens the treasury. Clear late bills before expanding.",
-        "F zeigt die Kasse. Erst offene Rechnungen zahlen.",
+        "B opens the treasury. Clear late bills before expanding.",
+        "B zeigt die Kasse. Erst offene Rechnungen zahlen.",
     ),
 ];
 fn advice(city: &City) -> usize {
@@ -429,7 +437,8 @@ fn localized_guide_fits() {
 fn silent_keyboard_opening() {
     let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
     let mut g = Meadow::new(&t);
-    for k in [KeyCode::F1, KeyCode::KeyG, KeyCode::KeyB, KeyCode::Tab] {
+    assert!(!g.access_key(KeyCode::KeyG));
+    for k in [KeyCode::F1, KeyCode::KeyG, KeyCode::F10, KeyCode::Tab] {
         assert!(g.access_key(k));
         let mesh = panel::draw(&mut g);
         if g.access.gray {

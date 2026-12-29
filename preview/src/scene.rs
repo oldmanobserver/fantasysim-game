@@ -77,6 +77,15 @@ impl Camera {
         0.98 + 0.70 * ((self.radius - 1.16) / 2.84).clamp(0., 1.)
     }
     pub fn project(&self, t: &Terrain, aspect: f32, studio: bool) -> (Vec3, Mat4) {
+        self.project_world(t, aspect, studio, false)
+    }
+    pub fn project_world(
+        &self,
+        t: &Terrain,
+        aspect: f32,
+        studio: bool,
+        free: bool,
+    ) -> (Vec3, Mat4) {
         let (s, c) = self.yaw.sin_cos();
         let (h, r) = self.pitch.sin_cos();
         let mut focus = self.target;
@@ -91,7 +100,7 @@ impl Camera {
         {
             focus.y = crate::village::level(t) + self.target.y;
             eye = focus + self.radius * Vec3::new(r * s, h, r * c);
-        } else {
+        } else if !free {
             eye.y = eye.y.max(if studio {
                 self.eye_floor()
             } else {

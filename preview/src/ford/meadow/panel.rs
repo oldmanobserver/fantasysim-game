@@ -12,9 +12,14 @@ fn layer_controls(c: &mut Canvas<Button>, g: &Meadow) {
     let tab = [248., 82., 658., 76.];
     c.panel(tab, BG);
     c.buttons.push((tab, Ignore));
-    for (i, label) in ["F6   Surface", "F7   Mine", "F8   Canopy", "F10   Loft"]
-        .into_iter()
-        .enumerate()
+    for (i, label) in [
+        "Build: Surface",
+        "Build: Mine",
+        "Build: Canopy",
+        "Build: Loft",
+    ]
+    .into_iter()
+    .enumerate()
     {
         c.button(
             [258. + i as f32 * 161., 91., 155., 34.],
@@ -654,7 +659,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
             }
             Clinic | School => "Place over unbuilt zones. Connect a road at the gold gate.",
             Erase => "Drag to clear land. Occupied homes and residents will be removed.",
-            Inspect => "U Street   N Ride   Z Market   M Mill   Y Pasture   I Inspect   V Hide",
+            Inspect => "Double-click to focus   Esc to leave   R / F height   Home surface",
         }
     };
     let strip = if ribbon::standard(g) { 615. } else { 653. };
@@ -845,6 +850,10 @@ fn all_layer_tools_have_clickable_centers() {
         }
         assert_eq!(actions.iter().filter(|a| matches!(a, Tool(_))).count(), 10);
         assert_eq!(actions.iter().filter(|a| matches!(a, Level(_))).count(), 4);
+        assert_eq!(
+            actions.iter().filter(|a| matches!(a, Elevate(_))).count(),
+            3
+        );
         assert_eq!(
             actions.iter().filter(|a| matches!(a, Estate(_))).count(),
             if layer == 0 { 3 } else { 0 }
