@@ -3,10 +3,15 @@ use super::super::ui::{Canvas, BG, GOLD, SOFT, WHITE};
 use super::*;
 use Button::*;
 mod advanced;
+mod coach;
 mod course;
+pub(super) use coach::Coach;
 mod foundations;
 mod narration;
 pub(super) use course::{Progress, Training, TITLES};
+pub(super) fn duration(i: usize) -> f32 {
+    (clip(i).len() as f32 / 12000. - 0.09).max(0.)
+}
 pub(super) fn clip(i: usize) -> &'static [u8] {
     if i < CLIPS.len() {
         CLIPS[i]
@@ -355,9 +360,16 @@ impl Meadow {
     fn advance(&mut self) {
         if let Some(i) = self.lesson {
             self.lesson = Some(i + 1);
+            self.training.error = "";
+            self.training.attempts = 0;
+            self.training.start_tick = self.city.world.ticks;
             self.pulse = 0.;
             if matches!(self.steps()[i + 1].0, Wait | Run(_)) {
-                self.speed = 12;
+                self.speed = if matches!(self.steps()[i + 1].0, Run(4)) {
+                    4
+                } else {
+                    12
+                };
                 self.clock = 0.;
             }
             self.hud = true;
@@ -367,6 +379,10 @@ impl Meadow {
         }
     }
     pub(super) fn lesson_action(&mut self, b: Button) {
+        if let Mentor(cmd) = b {
+            self.coach_action(cmd);
+            return;
+        }
         if self.training.number != 0 && matches!(b, Button::Menu | Chapters | LeaveLesson) {
             self.exit_chapter(false, b == LeaveLesson);
             return;
@@ -407,6 +423,16 @@ impl Meadow {
             _ => {}
         }
     }
+    pub(super) fn missed_lesson_start(&mut self) {
+        if self.shaped()
+            && self
+                .lesson
+                .is_some_and(|i| matches!(self.steps()[i].0, Paint(..)))
+        {
+            self.training.error = "Start on a numbered end square";
+            self.training.attempts = self.training.attempts.saturating_add(1);
+        }
+    }
     pub(super) fn lesson_allows(&self, id: Id) -> bool {
         let Some(i) = self.lesson else { return true };
         let Paint(x, z, u, v) = self.steps()[i].0 else {
@@ -420,31 +446,15 @@ impl Meadow {
         let Paint(x, z, u, v) = self.steps()[i].0 else {
             return;
         };
-        // Endpoints inside a rectangular target keep the whole brush inside it.
-        if !self.lesson_allows(a) || !self.lesson_allows(b) || (a == b && (x != u || z != v)) {
-            return;
-        }
         if self.shaped() {
-            let start = tile(x, z).unwrap();
-            let end = tile(u, v).unwrap();
-            let knots = self.knots(b);
-            let plan = self.city.road_plan(&knots, self.tool);
-            if !((a == start && b == end) || (a == end && b == start))
-                || plan.blocked.is_some()
-                || !plan.path.iter().all(|&id| self.lesson_allows(id))
-                || (self.path.mode == 2 && !plan.path.contains(&tile(51, 43).unwrap()))
-            {
-                return;
-            }
-            if self.city.lay_road(&knots, self.tool).is_err() {
-                return;
-            }
-            self.path.clear();
-            self.refresh();
-            self.record_drag(i, a, b, knots);
-            self.advance();
+            self.lesson_road(a, b, self.knots(b));
             return;
         }
+        if !self.lesson_allows(a) || !self.lesson_allows(b) || (a == b && (x != u || z != v)) {
+            self.training.error = "Drag between opposite gold corners";
+            return;
+        }
+        self.training.error = "";
         self.commit(a, b);
         self.record_drag(i, a, b, Vec::new());
         let complete = if self.tool == Inspect {
@@ -469,11 +479,24 @@ impl Meadow {
     }
     pub(super) fn lesson_tick(&mut self) {
         if let Some(Run(id)) = self.lesson.map(|i| self.steps()[i].0) {
-            if if self.training.number <= 5 {
+            if id == 4 {
+                self.track_shipment();
+            }
+            if if id == 4 {
+                self.training
+                    .shipment
+                    .is_some_and(|(_, _, _, before)| self.city.world.economy.received > before)
+                    || self.city.world.ticks - self.training.start_tick >= 720
+            } else if self.training.number <= 5 {
                 foundations::ready(self, id)
             } else {
                 advanced::ready(self, id)
             } {
+                self.access.bells.protect_line();
+                if id == 4 {
+                    self.follow = None;
+                    self.lesson_camera();
+                }
                 if id == 2 {
                     self.lesson_camera();
                 }
@@ -489,6 +512,7 @@ impl Meadow {
             .is_some_and(|i| matches!(self.steps()[i].0, Wait))
             && (self.city.world.ticks >= 144)
         {
+            self.access.bells.protect_line();
             self.paused = true;
             self.speed = 1;
             self.lesson_camera();
@@ -502,6 +526,16 @@ impl Meadow {
                 if event.state.is_pressed() && !event.repeat =>
             {
                 match event.physical_key {
+                    PhysicalKey::Code(
+                        key @ (KeyCode::Digit1 | KeyCode::Digit2 | KeyCode::Digit3),
+                    ) => self.coach_action(Coach::Answer(if key == KeyCode::Digit1 {
+                        0
+                    } else if key == KeyCode::Digit2 {
+                        1
+                    } else {
+                        2
+                    })),
+                    PhysicalKey::Code(KeyCode::F6) => self.coach_action(Coach::Replay),
                     PhysicalKey::Code(KeyCode::Escape) => self.lesson_action(LeaveLesson),
                     PhysicalKey::Code(KeyCode::Enter) => match self.steps()[i].0 {
                         Choose(b) => self.lesson_action(b),
@@ -665,16 +699,11 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
     for r in rings {
         outline(c, r, pulse);
     }
-    if let Paint(x, z, u, v) = task {
+    if g.shaped() && matches!(task, Paint(..)) {
+        coach::route(g, c, pulse);
+    } else if let Paint(x, z, u, v) = task {
         for id in area(tile(x, z).unwrap(), tile(u, v).unwrap(), Inspect) {
-            if g.shaped()
-                && id != tile(x, z).unwrap()
-                && id != tile(u, v).unwrap()
-                && !(g.path.mode == 2 && Some(id) == tile(51, 43))
-            {
-                continue;
-            }
-            if g.painted(id) && !g.shaped() {
+            if g.painted(id) {
                 continue;
             }
             let p = point(id);
@@ -703,16 +732,11 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
         x + 12.,
         79. + dy,
         0,
-        &format!(
-            "{}   /   {} OF {}",
-            if g.training.number == 0 {
-                "FIRST SETTLEMENT".into()
-            } else {
-                format!("CHAPTER {}", g.training.number)
-            },
-            i + 1,
-            g.steps().len()
-        ),
+        &if g.training.number == 0 {
+            format!("FIRST SETTLEMENT   /   {} OF {}", i + 1, g.steps().len())
+        } else {
+            coach::stage(g.training.number, i)
+        },
         GOLD,
     );
     c.text(
@@ -727,23 +751,28 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
         WHITE,
     );
     c.text(x + 12., 142. + dy, 0, detail, SOFT);
-    let sound = &g.access.bells;
-    c.text(
-        x + 270.,
-        79. + dy,
-        0,
-        &format!(
-            "F11 {}   F12 {}",
-            sound.label(),
-            if sound.voice_off || sound.level == 0 {
-                "Voice off"
-            } else {
-                "Voice on"
-            }
-        ),
-        SOFT,
-    );
     c.buttons.push(([x, 64. + dy, 626., 113.], Ignore));
+    if g.training.number > 0 {
+        coach::audio(g, c, x, dy);
+        coach::context(g, c, i);
+    } else {
+        let sound = &g.access.bells;
+        c.text(
+            x + 270.,
+            79. + dy,
+            0,
+            &format!(
+                "F11 {}   F12 {}",
+                sound.label(),
+                if sound.voice_off || sound.level == 0 {
+                    "Voice off"
+                } else {
+                    "Voice on"
+                }
+            ),
+            SOFT,
+        );
+    }
     c.button(
         [x + 485., 73. + dy, 130., 28.],
         "Skip   Esc",
@@ -752,6 +781,10 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
     );
     if g.training.number != 0 {
         c.button([830., 600., 165., 34.], "Save and exit", Chapters, false);
+    }
+    if target == Some(Graduate) && g.training.number != 0 {
+        coach::summary(g, c);
+        return;
     }
     if target == Some(Graduate) {
         let done = [516., 539., 248., 42.];
@@ -768,7 +801,10 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
         outline(c, done, pulse);
     }
     c.panel([458., 604., 364., 26.], BG);
-    let hint = if let Paint(x, z, u, v) = task {
+    let progress;
+    let hint = if !g.training.error.is_empty() {
+        g.training.error
+    } else if let Paint(x, z, u, v) = task {
         if x == u && z == v {
             "Click the gold square"
         } else if let Some(start) = g.stroke {
@@ -782,8 +818,13 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
         } else {
             "Left-drag corner to corner"
         }
-    } else if matches!(task, Run(_)) && !g.paused {
-        "Watching your town grow"
+    } else if let Run(id) = task {
+        progress = coach::status(g, id);
+        if g.paused {
+            "Press Resume or Space"
+        } else {
+            &progress
+        }
     } else if matches!(task, Wait) && !g.paused {
         match g.city.world.ticks {
             0..60 => "Families are moving in",

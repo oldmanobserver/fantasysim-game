@@ -181,3 +181,36 @@ fn independent_chapters() {
     g.lesson_action(Button::Chapters);
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn continue_learning_preserves_other_lessons() {
+    use tutorial::Coach;
+    let mut g = Meadow::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
+    let root = std::env::temp_dir().join(format!(
+        "vale-next-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    g.menu.root = root.clone();
+    g.open_chapters();
+    g.choose_home(Launch(2, false));
+    g.exercise_step();
+    g.lesson_action(Button::Chapters);
+    g.choose_home(Launch(1, false));
+    for _ in 0..16 {
+        g.exercise_step();
+    }
+    g.lesson_action(Button::Mentor(Coach::Answer(1)));
+    let expanded = g.city.encode().unwrap();
+    g.lesson_action(Button::Chapters);
+    g.choose_home(Launch(1, true));
+    assert!(expanded == g.city.encode().unwrap());
+    g.lesson_action(Button::Mentor(Coach::Next));
+    assert_eq!((g.training.number, g.lesson), (2, Some(1)));
+    g.lesson_action(Button::Chapters);
+    assert!(g.menu.progress[0].mastered && g.menu.progress[0].completed);
+    fs::remove_dir_all(root).unwrap();
+}

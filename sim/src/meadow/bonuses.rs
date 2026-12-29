@@ -261,6 +261,23 @@ impl City {
             self.factors(id, Site::Basic(k), staff).total()
         }
     }
+    /// A staffed property with room for a larger affinity or staff contribution.
+    pub fn bonus_opportunity(&self) -> Option<Id> {
+        for (&id, s) in &self.world.services.sites {
+            let base = Site::Service(s.kind).effect(self.civic_style(id)).1;
+            if s.bonus > 0 && s.bonus < (base + 15).min(35) {
+                return Some(id);
+            }
+        }
+        self.world.lots.iter().find_map(|(&id, l)| {
+            if !l.built() || !matches!(l.kind, Clinic | School) {
+                return None;
+            }
+            let base = Site::Basic(l.kind).effect(self.civic_style(id)).1;
+            let actual = self.basic_rate(id, l.kind, &self.basic_staff(id, l.kind));
+            (actual > 0 && actual < (base + 15).min(35)).then_some(id)
+        })
+    }
     pub fn bonus_preview(
         &self,
         style: u8,

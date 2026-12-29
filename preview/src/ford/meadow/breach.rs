@@ -452,7 +452,20 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
         SOFT,
     );
     for (i, s) in lines.iter().take(13).enumerate() {
-        c.text(942., 162. + 23. * i as f32, 0, s, WHITE);
+        let evidence = g.training.number == 7
+            && tab == Tab::Frontiers
+            && (s.contains("Risk")
+                || s.contains("guards")
+                || s.contains("research")
+                || s.starts_with("Searching")
+                || s.starts_with("Returning"));
+        c.text(
+            942.,
+            162. + 23. * i as f32,
+            0,
+            s,
+            if evidence { GOLD } else { WHITE },
+        );
     }
     for (i, s) in tips.iter().enumerate() {
         c.text(942., 492. + 27. * i as f32, 0, s, SOFT);

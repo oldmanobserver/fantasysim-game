@@ -7,82 +7,82 @@ pub(super) const SIX: &[(Task, &str, &str)] = &[
     (
         Choose(Tray(9)),
         "Open Council",
-        "This village already has a market and a trade gate.",
+        "Your market has a gate. Who might buy its goods?",
     ),
     (
         Choose(Tray(11)),
         "Choose Diplomacy",
-        "Your neighbors have their own stores and workers.",
+        "Nearby towns have workers and stores of their own.",
     ),
     (
         Choose(Tray(30)),
         "Open Neighbors",
-        "Start with Haven, the farming town west of the Vale.",
+        "Our western neighbor Haven grows food for the region.",
     ),
     (
         Choose(Region(0)),
         "Visit Haven",
-        "Look for the streets linking homes and fields.",
+        "Farm roads connect its households to the fields.",
     ),
     (
         Choose(Region(6)),
         "Follow a household",
-        "The panel shows what this resident is doing.",
+        "A resident can show you how this town works.",
     ),
     (
         Choose(Region(3)),
         "Return to Vale",
-        "Return to the street where you started.",
+        "You can bring new opportunities to your neighbors.",
     ),
     (
         Choose(Tray(9)),
         "Reopen Council",
-        "Now put the trade gate to work.",
+        "Trade starts with a partner and a working gate.",
     ),
     (
         Choose(Tray(11)),
         "Choose Diplomacy",
-        "Joint projects help a trading partner grow.",
+        "A shared project can help a trading partner grow.",
     ),
     (
         Choose(Tray(30)),
         "Open Neighbors",
-        "Look for the forge in Copperdeep.",
+        "To the east, Copperdeep specializes in tools.",
     ),
     (
         Choose(Region(5)),
         "Fund the forge",
-        "Spend 100 crowns to bring toolmaking to Copperdeep.",
+        "A hundred crowns brings toolmaking to Copperdeep.",
     ),
     (
         Choose(Circuit),
         "Choose Order weekly",
-        "Each trip costs 12 crowns. A sale pays 18.",
+        "A shop needs twelve crowns to supply each trip.",
     ),
     (
         Run(60),
         "Resume to send the caravan",
-        "The clock pauses when the caravan leaves the gate.",
+        "The gate needs a road to a staffed shop.",
     ),
     (
         Choose(Region(2)),
         "Track the caravan",
-        "The camera follows your traders along the Copper Road.",
+        "Cargo is on the Copper Road. A closed border halts it.",
     ),
     (
         Run(61),
         "Resume to reach the market",
-        "Watch for the sale as the caravan reaches Copperdeep.",
+        "Copperdeep pays eighteen crowns when the goods arrive.",
     ),
     (
         Choose(Region(3)),
         "Return to Vale",
-        "The caravan can travel home without you.",
+        "Sold! Eighteen less twelve leaves six crowns in profit.",
     ),
     (
         Choose(Graduate),
         "Finish regional trade",
-        "Use Stop next trip to let the current journey finish.",
+        "The sale also earned goodwill with Copperdeep.",
     ),
 ];
 
@@ -90,72 +90,72 @@ pub(super) const SEVEN: &[(Task, &str, &str)] = &[
     (
         Choose(Tray(5)),
         "Open City",
-        "A completed keep guards this street. Explore beyond it.",
+        "Your keep guards a village. What lies beyond the road?",
     ),
     (
         Choose(Breach(Defense::Toggle)),
         "Choose Defense",
-        "Free companies travel from settled roads to ruins.",
+        "Free companies explore ruins for your town.",
     ),
     (
         Choose(Breach(Defense::Page(breach::Tab::Frontiers))),
         "Open Frontiers",
-        "Keep a clear path from the road to the site.",
+        "Explorers need a clear route to the site and back.",
     ),
     (
         Choose(Breach(Defense::Scout)),
         "Scout ruins for 40 crowns",
-        "Read the new site report on the right.",
+        "A survey reveals a site and its risks.",
     ),
     (
         Run(70),
         "Resume to hire a company",
-        "A company takes the contract when it finds a route.",
+        "The ruins are in reach. A company can take the job.",
     ),
     (
         Choose(Breach(Defense::Order(DefenseAction::Threats))),
         "Turn on optional threats",
-        "Beasts can force explorers to retreat.",
+        "Your explorers are on the trail. Beasts may force retreat.",
     ),
     (
         Choose(Breach(Defense::Patrol)),
         "Pause keep patrols",
-        "Check the guard bonus before and after this change.",
+        "Your keep adds two guards. Watch the guard bonus.",
     ),
     (
         Run(71),
-        "Resume to see danger rise",
-        "Watch the pressure at the ruin while patrols are off.",
+        "Resume to see risk rise",
+        "No guards now. Watch Risk in the frontier journal.",
     ),
     (
         Choose(Breach(Defense::Patrol)),
         "Restore keep patrols",
-        "Guards on connected roads reduce pressure from beasts.",
+        "Risk is rising. Connected keeps protect the trail.",
     ),
     (
         Choose(Breach(Defense::Order(DefenseAction::Threats))),
         "Turn threats off",
-        "Exploration continues even when attacks are disabled.",
+        "The guards are back. The search can continue in peace.",
     ),
     (
         Run(72),
         "Resume to discover a relic",
-        "Watch the company search. A discovery still has to get home.",
+        "Watch the search count climb to twelve.",
     ),
     (
         Run(73),
         "Resume to bring it home",
-        "The returning company earns six research points.",
+        "Found it! Only a safe return earns research.",
     ),
     (
         Choose(Breach(Defense::Toggle)),
         "Exit Defense",
-        "The Museum keeps a record of recovered relics.",
+        "Six research points earned! The Museum keeps the record.",
     ),
     (
         Choose(Graduate),
         "Finish the expedition",
-        "Clearing a completed keep also leaves a ruin to explore.",
+        "Even an abandoned keep can leave a relic for your heirs.",
     ),
 ];
 
@@ -163,72 +163,72 @@ pub(super) const EIGHT: &[(Task, &str, &str)] = &[
     (
         Choose(Tray(5)),
         "Open City",
-        "This practice town has a projected family history.",
+        "Imagine your first street a century and a half later.",
     ),
     (
         Choose(History(Record::Toggle)),
         "Open Generations",
-        "The deed links each property to a household.",
+        "The first deeds tell us who built a home here.",
     ),
     (
         Choose(History(Record::NextHome)),
         "Visit the next household",
-        "Check the owner's name and the ancestors on the deed.",
+        "Look for the Birch family and their first deed.",
     ),
     (
         Choose(History(Record::Ancestors)),
         "Browse earlier ancestors",
-        "The list wraps back to the newest names.",
+        "The Birch home has passed from one owner to the next.",
     ),
     (
         Choose(History(Record::Mode)),
         "Switch to Ledger",
-        "Ledger projects history while holding the streets still.",
+        "How did we see a century pass so quickly?",
     ),
     (
         Choose(History(Record::Mode)),
         "Return to Living",
-        "Living advances residents, supplies and events together.",
+        "Ledger projects family history while streets stand still.",
     ),
     (
         Choose(History(Record::Page(2))),
         "Open Realms",
-        "Check your mandate before changing leaders or treaties.",
+        "Living advances daily life too. Families can lead realms.",
     ),
     (
         Choose(History(Record::Page(3))),
         "Open the Museum",
-        "Explore the records that survived through the years.",
+        "A ruler's term ends. The town keeps its memories.",
     ),
     (
         Choose(History(Record::Page(4))),
         "Open Recovered relics",
-        "Find the Watch banner and the company that brought it home.",
+        "Remember the explorers? Their finds can outlast a keep.",
     ),
     (
         Choose(History(Record::Locate)),
         "Visit the site",
-        "The old keep left a ruin worth twelve research points.",
+        "The Watch banner earned twelve research points.",
     ),
     (
         Choose(History(Record::Toggle)),
         "Exit Generations",
-        "Your camera stays at the old keep.",
+        "This ruin once guarded the street below.",
     ),
     (
         Choose(Tray(8)),
         "Open Goals",
-        "See what your settlement can still achieve.",
+        "What will the next generation inherit from you?",
     ),
     (
         Choose(Tray(36)),
         "Check Living goals",
-        "Compare the targets with this town's progress.",
+        "Choose a milestone that would matter to this town.",
     ),
     (
         Choose(Graduate),
         "Finish Generations",
-        "Choose your next goal or revisit another chapter.",
+        "From one family to a realm, the next story is yours.",
     ),
 ];
 
@@ -236,10 +236,10 @@ pub(super) fn ready(g: &Meadow, id: u8) -> bool {
     let w = &g.city.world;
     let ruin = w.wilds.ruins.first();
     match id {
-        60 => w.neighbors.circuit.origin.is_some(),
+        60 => w.neighbors.circuit.origin.is_some() && w.neighbors.circuit.position >= 48,
         61 => w.neighbors.circuit.position >= 144,
-        70 => ruin.is_some_and(|r| r.company.is_some()),
-        71 => ruin.is_some_and(|r| r.pressure > 0),
+        70 => ruin.is_some_and(|r| r.company.is_some()) && w.ticks >= 112,
+        71 => ruin.is_some_and(|r| r.pressure > 0) && w.ticks >= 152,
         72 => ruin.is_some_and(|r| r.found.is_some()),
         73 => ruin.is_some_and(|r| r.returned.is_some()),
         _ => false,
@@ -257,8 +257,7 @@ pub(super) fn prepare(g: &mut Meadow, chapter: u8) {
         c.trade_action(site, TradeAction::Gate).unwrap();
     } else if matches!(chapter, 7 | 8) {
         let street = tile(44, 48).unwrap();
-        c.edit(street, street + 18, Road);
-        c.edit(street + SIDE, street + SIDE + 18, Homes);
+        c.author(creator::Action::Village, street, street).unwrap();
         for _ in 0..32 {
             c.step();
         }
@@ -272,6 +271,68 @@ pub(super) fn prepare(g: &mut Meadow, chapter: u8) {
                 c.step();
             }
             c.project(360 * 150, None);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn practice_outcomes() {
+        for chapter in 6..=8 {
+            let mut g = Meadow::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
+            assert!(g.begin_chapter(chapter, Default::default(), false));
+            // Follow the scripted portion, before the independent exercise.
+            let mut last = 0;
+            let mut before_trade = None;
+            for _ in 0..[15, 13, 11][chapter as usize - 6] {
+                g.exercise_step();
+                let w = &g.city.world;
+                if chapter == 6 && g.lesson == Some(11) {
+                    before_trade = Some(w.finance.cash);
+                }
+                if chapter == 7 && matches!(g.lesson, Some(6..=9)) {
+                    let road = w.wilds.teams.iter().find_map(|t| t.route.first()).unwrap();
+                    assert_eq!(
+                        g.city.guard_bonus(*road),
+                        if matches!(g.lesson, Some(7 | 8)) {
+                            0
+                        } else {
+                            2
+                        }
+                    );
+                    last = last.max(w.wilds.ruins[0].pressure);
+                }
+            }
+            let city = &g.city;
+            let w = &city.world;
+            match chapter {
+                6 => {
+                    assert_eq!(w.neighbors.circuit.sold(), 1);
+                    assert_eq!(w.finance.cash, before_trade.unwrap() + 6);
+                }
+                7 => {
+                    assert!(last > 0);
+                    assert!(!city.threats_enabled());
+                    assert_eq!(w.wilds.ruins[0].reward(), 6);
+                }
+                _ => {
+                    let home = w.lineage.titles.keys().nth(1).unwrap();
+                    assert!(w.lineage.titles[home].len() > 4);
+                    assert_eq!(w.wilds.ruins[0].reward(), 12);
+                }
+            }
+            if chapter >= 7 {
+                assert!(w.wilds.ruins[0].returned.is_some());
+                assert!(city.total.staffed[..3].iter().all(|&v| v > 0));
+                assert_eq!(w.economy.relief.missed, 0);
+                assert!(!w
+                    .lots
+                    .iter()
+                    .any(|(&id, l)| l.kind == Homes && l.built() && city.hungry(id)));
+            }
         }
     }
 }

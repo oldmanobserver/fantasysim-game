@@ -156,6 +156,13 @@ impl City {
             })
             && t.last.iter().flatten().all(|&(s, d)| s < SIZE && d < SIZE)
     }
+    pub fn stockpile_at_limit(&self) -> Option<Id> {
+        self.world
+            .textiles
+            .stock
+            .iter()
+            .find_map(|(&id, &n)| (n >= LIMIT).then_some(id))
+    }
     pub fn textile_lines(&self, selected: Option<Id>) -> Vec<String> {
         let t = &self.world.textiles;
         let mut levels = [0; 3];

@@ -111,6 +111,11 @@ impl City {
         x.supply = x.supply.saturating_sub(1);
         x.demand = x.demand.saturating_sub(1);
     }
+    /// Net external receipts only. Imports may also support local consumption.
+    pub fn textile_trade_deficit(&self) -> u64 {
+        let x = &self.world.textiles.exchange;
+        x.paid.saturating_sub(x.earned)
+    }
     pub fn exchange_lines(&self) -> Vec<String> {
         let x = &self.world.textiles.exchange;
         let (buy, sell) = x.quotes();

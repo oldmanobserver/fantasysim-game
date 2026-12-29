@@ -6,20 +6,26 @@ Choose **Tutorial chapters** from the main menu, New Game or the F1 guide. All e
 
 | Chapter | What to try |
 | --- | --- |
-| 1. First settlement | Build a street and zone homes, food, shops and jobs. Check income and goals. |
-| 2. Three communities | Set separate rules for homes and workplaces. Visit a dwarven hall and an elven treehouse. |
-| 3. People and families | Follow a worker through a midnight job exchange and compare household needs. |
-| 4. Roads and trade | Draw a freehand bend through the middle square, connect the diagonal road and inspect supply chains. |
-| 5. Civic buildings | Place an elven clinic and check how style, trees and employees affect healing. |
-| 6. Neighbors and diplomacy | Visit Haven, fund a forge and follow a caravan to Copperdeep. |
-| 7. Frontier defense | Scout a ruin, test patrols with threats enabled and watch the company return. |
-| 8. Generations | Compare Living and Ledger, trace a relic to its site and review longer-term goals. |
+| 1. First settlement | Connect homes and jobs to a street. Check occupied homes, food deliveries, income and goals. |
+| 2. Three communities | Compare open plots with reserved plots and check who owns each site. Visit a dwarven hall and an elven treehouse. |
+| 3. People and families | Follow Rowan and Sage through a midnight job exchange. Check age, traits and household needs. |
+| 4. Roads and trade | Follow the numbered road markers and watch a cart deliver 36 portions. After three misses you can ask for help building the route. |
+| 5. Civic buildings | Compare all three clinics. Place an elven clinic and inspect staff, trees and the bonus cap. |
+| 6. Neighbors and diplomacy | Visit Haven, fund a forge and compare the caravan sale with the price paid for its cargo in a trade with Copperdeep. |
+| 7. Frontier defense | Scout a ruin, compare guards and risk during a patrol and check the returning expedition’s research. |
+| 8. Generations | Trace the Birch family across generations, compare Living and Ledger, and follow a relic back to its site. |
 
-Follow the gold outlines. Enter activates the highlighted button. Draw or click on the map for construction and inspection. F12 toggles the English voice. **Save and exit** returns to the list. **Skip** or Esc marks the chapter skipped while keeping your place. **Resume** reopens the last saved step. For a timed step, press Resume in the top bar to continue the clock. **Replay** starts that chapter over and asks before replacing an unfinished attempt. A completed chapter keeps its completion credit during replay. Each practice town has its own checkpoint outside the six town slots. The separate **New Game > First Settlement** walkthrough still lets you keep playing the town you build.
+Follow the gold outlines. Enter activates the highlighted button. Draw or click on the map for construction and inspection. Press F6 to hear the current line again. Adjust voice volume and speed in the lesson or toggle the English voice with F12. Captions stay visible. Automatic steps wait for narration. You can move ahead manually.
+
+**Continue learning** picks up an active chapter first. The chapter list shows difficulty and estimated time. Each recap offers an optional challenge. Click an answer or press 1, 2 or 3. A correct answer earns **Mastered**. You can finish without answering and revisit the challenge later. Continuing to the next chapter picks up its saved progress.
+
+ **Save and exit** returns to the list. **Skip** or Esc marks the chapter skipped while keeping your place. **Resume** reopens the last saved step. For a timed step, press Resume in the top bar to continue the clock. **Replay** starts that chapter over and asks before replacing an unfinished attempt. A completed chapter keeps its completion credit during replay. Each practice town has its own checkpoint outside the six town slots. The separate **New Game > First Settlement** walkthrough still lets you keep playing the town you build.
 
 ## Optional advisor
 
-Use **F1 > Advisor and history**. Contextual shows one tip per topic as it becomes relevant. Experienced limits automatic tips to missed meals and arrears. Off leaves the reference list available. Tips leave the clock and camera alone until you choose **Show me**. Dismiss a tip, mute individual subjects or reset the stars to see tips again. Preferences and history are shared across towns on this profile.
+Open **F1 > Advisor and history** to browse 24 topics or mute individual subjects. **Contextual** offers advice as issues arise. **Experienced** limits alerts to missed meals, arrears and danger. **Off** keeps the reference list available. Urgent warnings take priority. Vacancy and zone rule hints wait for move-ins to settle.
+
+**Shown** means a tip appeared. **Show me** and **Dismiss** mark it read. An issue can become **Resolved** and return if it happens again. Tips leave the clock and camera alone until you choose **Show me**. Resetting history keeps your muted topics. Preferences and history are shared across towns on this profile.
 
 ## Streets, neighbors and ruins
 

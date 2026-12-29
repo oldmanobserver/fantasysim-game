@@ -82,7 +82,26 @@ impl Meadow {
                 ),
                 GOLD,
             );
-            c.text(182.,107.,0,"Choose any chapter. Practice towns save separately from your town and from each other.",SOFT);
+            let recommended = m
+                .progress
+                .iter()
+                .position(|p| p.step.is_some() && !p.skipped)
+                .or_else(|| m.progress.iter().position(|p| !p.completed && !p.skipped));
+            if let Some(j) = recommended {
+                c.button(
+                    [560., 53., 296., 40.],
+                    &format!("Continue learning   /   {}", j + 1),
+                    Launch(j as u8 + 1, m.progress[j].step.is_some()),
+                    f.unwrap_or(0) == 0,
+                );
+            }
+            c.text(
+                182.,
+                107.,
+                0,
+                "Choose any town. Times are estimates. Solve the optional challenge to earn Mastered.",
+                SOFT,
+            );
             for (i, ((title, detail), p)) in tutorial::TITLES.iter().zip(&m.progress).enumerate() {
                 let n = i as u8 + 1;
                 let y = 142. + i as f32 * 58.;
@@ -90,6 +109,17 @@ impl Meadow {
                 c.text(185., y + 17., 2, &n.to_string(), GOLD);
                 c.text(224., y + 6., 1, title, WHITE);
                 c.text(224., y + 32., 0, detail, SOFT);
+                let pace = [
+                    "Easy   3 min",
+                    "Medium   5 min",
+                    "Easy   2 min",
+                    "Hard   4 min",
+                    "Medium   3 min",
+                    "Medium   4 min",
+                    "Medium   4 min",
+                    "Hard   4 min",
+                ];
+                c.text(465., y + 7., 0, pace[i], SOFT);
                 let state = match p.step {
                     Some(i) => format!(
                         "{} {}",
@@ -102,11 +132,12 @@ impl Meadow {
                         },
                         i + 1
                     ),
+                    None if p.mastered => "Mastered".into(),
                     None if p.completed => "Complete".into(),
                     None if p.skipped => "Skipped".into(),
                     _ => "New".into(),
                 };
-                c.text(637., y + 19., 0, &state, GOLD);
+                c.text(639., y + 19., 0, &state, GOLD);
                 let mut add = |x, text, b| {
                     c.button(
                         [x, y + 10., 103., 38.],

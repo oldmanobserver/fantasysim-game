@@ -221,7 +221,7 @@ impl Meadow {
         });
         self.enter(Lessons);
     }
-    fn launch_chapter(&mut self, n: u8, resume: bool) {
+    pub(super) fn launch_chapter(&mut self, n: u8, resume: bool) {
         let mut next = Self::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
         next.size = self.size;
         if !next.begin_chapter(n, self.menu.progress[n as usize - 1].clone(), resume) {

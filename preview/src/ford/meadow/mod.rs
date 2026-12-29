@@ -43,6 +43,7 @@ enum Button {
     RoadShape(u8),
     Menu,
     Graduate,
+    Mentor(tutorial::Coach),
     Chapters,
     LeaveLesson,
     Foreign(diplomacy::Action),
@@ -981,7 +982,7 @@ impl Meadow {
             Button::Save => self.slots(true),
             Button::Load => self.slots(false),
             Button::Chapters => self.open_chapters(),
-            Button::Ignore | Button::Graduate | Button::LeaveLesson => {}
+            Button::Mentor(_) | Button::Ignore | Button::Graduate | Button::LeaveLesson => {}
         }
         self.hover = self.hit();
         self.actors = true;
@@ -1153,6 +1154,9 @@ impl Meadow {
                     return;
                 }
                 self.stroke = self.hit().filter(|&id| self.lesson_allows(id));
+                if self.stroke.is_none() {
+                    self.missed_lesson_start();
+                }
                 self.road_start();
             }
         } else if let (Some(a), Some(b)) = (self.stroke.take(), self.hit()) {
@@ -1665,14 +1669,20 @@ impl Meadow {
             self.open_chapters();
             return;
         }
-        if name == "vale_practice" || name == "vale_relics" {
+        if let Some((n, steps)) = match name {
+            "vale_practice" => Some((4, 3)),
+            "vale_relics" => Some((8, 9)),
+            "vale_recap" => Some((1, 16)),
+            "vale_owners" => Some((2, 7)),
+            "vale_swaps" => Some((3, 4)),
+            "vale_delivery" => Some((4, 8)),
+            "vale_compare" => Some((5, 3)),
+            "vale_profit" => Some((6, 14)),
+            "vale_patrols" => Some((7, 8)),
+            _ => None,
+        } {
             let mut g = Self::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
             g.size = self.size;
-            let (n, steps) = if name == "vale_practice" {
-                (4, 3)
-            } else {
-                (8, 9)
-            };
             assert!(g.begin_chapter(n, Default::default(), false));
             for _ in 0..steps {
                 g.exercise_step();

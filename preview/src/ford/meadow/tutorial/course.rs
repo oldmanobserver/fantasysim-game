@@ -28,12 +28,14 @@ pub(crate) const TITLES: [(&str, &str); 8] = [
     ),
 ];
 type Step = (Task, &'static str, &'static str);
-const COURSE: [&[Step]; 8] = [ONE, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT];
+pub(super) const COURSE: [&[Step]; 8] = [ONE, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT];
 type Drag = (usize, Id, Id, Vec<[i32; 2]>);
 #[derive(Default, Clone)]
 pub(crate) struct Progress {
     pub(crate) step: Option<usize>,
     pub(crate) completed: bool,
+    pub(crate) mastered: bool,
+    pub(super) applied: bool,
     pub(crate) skipped: bool,
     strokes: Vec<Drag>,
     tick: u64,
@@ -47,17 +49,32 @@ impl Progress {
         if file.metadata().ok()?.len() > 1_000_000 {
             return None;
         }
-        let (1, step, completed, skipped, strokes, tick): (
+        let mut data: serde_json::Value = serde_json::from_slice(&fs::read(file).ok()?).ok()?;
+        let fields = data.as_array_mut()?;
+        let applied = if fields.len() == 8 {
+            fields.pop()?.as_bool()?
+        } else {
+            false
+        };
+        let mastered = if fields.len() == 7 {
+            fields.pop()?.as_bool()?
+        } else {
+            false
+        };
+        let (version, mut step, completed, skipped, strokes, tick): (
             u8,
             Option<usize>,
             bool,
             bool,
             Vec<Drag>,
             u64,
-        ) = serde_json::from_slice(&fs::read(file).ok()?).ok()?
-        else {
+        ) = serde_json::from_value(data).ok()?;
+        if !(1..=2).contains(&version) {
             return None;
-        };
+        }
+        if version == 1 && n == 4 && step.is_some_and(|s| s >= 7) {
+            step = Some(7);
+        }
         let script = COURSE[n as usize - 1];
         if step.is_some_and(|i| i >= script.len())
             || strokes.len() > 256
@@ -79,6 +96,8 @@ impl Progress {
         Some(Self {
             step,
             completed,
+            mastered,
+            applied,
             skipped,
             strokes,
             tick,
@@ -94,12 +113,14 @@ impl Progress {
         fs::write(
             &tmp,
             serde_json::to_vec(&(
-                1,
+                2,
                 self.step,
                 self.completed,
                 self.skipped,
                 &self.strokes,
                 self.tick,
+                self.mastered,
+                self.applied,
             ))?,
         )?;
         fs::rename(tmp, path.join(format!("{n}.json")))
@@ -109,7 +130,12 @@ impl Progress {
 pub(crate) struct Training {
     pub(crate) number: u8,
     pub(crate) previous: Option<Box<Meadow>>,
-    progress: Progress,
+    pub(super) progress: Progress,
+    pub(super) error: &'static str,
+    pub(super) attempts: u8,
+    pub(super) answered: Option<bool>,
+    pub(super) shipment: Option<(Id, Id, u32, u64)>,
+    pub(super) start_tick: u64,
     restoring: bool,
     pub(crate) failed: bool,
 }
@@ -157,6 +183,7 @@ impl Meadow {
             self.lesson = None;
             self.training.progress.strokes.clear();
             self.training.progress.completed = true;
+            self.training.progress.applied = false;
         }
         self.training.progress.skipped = skip;
         self.checkpoint();
@@ -166,6 +193,7 @@ impl Meadow {
         if !resume {
             p = Progress {
                 completed: p.completed,
+                mastered: p.mastered,
                 ..Default::default()
             };
         }
@@ -206,13 +234,17 @@ impl Meadow {
                     self.lesson_action(b);
                     self.tick(1.);
                 }
-                Run(_) if i < end || p.tick > self.city.world.ticks => {
+                Run(id) if i < end || p.tick > self.city.world.ticks => {
                     self.lesson_action(Play);
                     for _ in 0..4096 {
                         if self.lesson != Some(i) || (i == end && self.city.world.ticks >= p.tick) {
                             break;
                         }
-                        self.tick(1. / 12.);
+                        self.tick(if id == 4 {
+                            1. / self.speed as f32
+                        } else {
+                            1. / 12.
+                        });
                     }
                     self.paused = true;
                 }
@@ -221,6 +253,10 @@ impl Meadow {
         }
         if self.lesson != Some(end) {
             return false;
+        }
+        if p.applied && end + 1 == self.steps().len() {
+            self.training.answered = Some(true);
+            self.apply_challenge(n);
         }
         self.training.restoring = false;
         p.skipped = false;

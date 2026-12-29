@@ -138,6 +138,13 @@ impl City {
                         .is_none_or(|f| f.can_move(&g.members, &g.roots, e.next_id))
             })
     }
+    pub fn short_on_housing(&self) -> bool {
+        !self.world.society.population.housing.waiting.is_empty()
+            || self.world.plots.keys().any(|&id| {
+                let l = self.world.lots[&id];
+                l.kind == Homes && l.built() && self.family(id).0 > self.room(id)
+            })
+    }
     pub fn housing_lines(&self, selected: Option<Id>) -> Vec<String> {
         let h = &self.world.society.population.housing;
         let mut crowded = 0;

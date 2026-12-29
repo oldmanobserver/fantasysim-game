@@ -4,6 +4,7 @@ https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0
 Only the rendered MP3s ship. IDs 00-25 are the original lesson, 26 is resume, 27 onward cover zoning and civic architecture.
 """
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -70,12 +71,13 @@ lines = [
 ]
 
 # Keep the chapter narration synchronized with the on-screen instructions.
-import re
 for chapter in ("foundations", "advanced"):
     source = Path("preview/src/ford/meadow/tutorial", chapter + ".rs").read_text(encoding="utf8")
     for title, detail in re.findall(r'"([^"\n]+)"\s*,\s*"([^"\n]+)"',source):
-        lines.append((title + ". " + detail).replace("+", "plus ").replace("%", " percent"))
+        lines.append((detail + " " + title + ".").replace("+", "plus ").replace("%", " percent"))
 
+# Preserve the IDs of all 123 original chapter recordings.
+lines.append(lines.pop(119))
 out = Path("preview/src/ford/meadow/voice")
 out.mkdir(exist_ok=True)
 import onnxruntime as ort

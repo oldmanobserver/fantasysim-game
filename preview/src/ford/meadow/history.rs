@@ -475,6 +475,55 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             } else {
                 lines.push("Settle homes and advance one day.".into())
             }
+            // A teaching name only. Owners, adoption and dates are live register data.
+            if g.training.number == 8 && g.selected.is_some() {
+                if let Some(id) = home {
+                    let deeds = &l.titles[&id];
+                    lines.clear();
+                    lines.push(format!("Birch family   /   {} deeds", deeds.len()));
+                    if let Some(owner) = l.owner(id) {
+                        lines.push(format!(
+                            "Today   {}   Year {}",
+                            Lineage::label(owner),
+                            day / 360
+                        ));
+                    }
+                    let earlier = h.offset != 0;
+                    lines.push(if earlier {
+                        "First generations".into()
+                    } else {
+                        "Latest generations".into()
+                    });
+                    let first = if earlier {
+                        0
+                    } else {
+                        deeds.len().saturating_sub(4)
+                    };
+                    for (index, &p) in deeds.iter().enumerate().skip(first).take(4) {
+                        let person = &l.people[&p];
+                        let role = if index == 0 {
+                            "Founder"
+                        } else if person.adopted {
+                            "Adopted heir"
+                        } else {
+                            "Inherited"
+                        };
+                        let year = person.acquired.unwrap_or(person.since) / 360;
+                        lines.push(format!("Year {year}   {}   {role}", Lineage::label(p)));
+                    }
+                    lines.push(format!(
+                        "{} transfers in 150 years",
+                        deeds.len().saturating_sub(1)
+                    ));
+                    if h.ledger_only {
+                        lines.push("Ledger projects the register.".into());
+                        lines.push("Street clock held still.".into());
+                    } else {
+                        lines.push("Living runs streets and trade.".into());
+                        lines.push("Daily events shape the town.".into());
+                    }
+                }
+            }
             (
                 home.map_or_else(
                     || "HOUSEHOLDS".into(),

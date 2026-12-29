@@ -5,7 +5,7 @@ pub(super) const ONE: &[(Task, &str, &str)] = &[
     (
         Choose(Tray(1)),
         "Open Road",
-        "Start with one street linking homes, farms and jobs.",
+        "Our first families need a way to reach work and food.",
     ),
     (
         Choose(Tool(Road)),
@@ -20,17 +20,17 @@ pub(super) const ONE: &[(Task, &str, &str)] = &[
     (
         Choose(Tray(2)),
         "Open Zone",
-        "Mark land for residents to develop as the clock runs.",
+        "Your neighbors build on the land you set aside.",
     ),
     (
         Choose(Tool(Homes)),
         "Choose Homes",
-        "Leave room beside the road for jobs and food.",
+        "An empty plot may need a street or room to grow.",
     ),
     (
         Paint(43, 47, 50, 49),
         "Lay out a neighborhood",
-        "Drag from one corner of the gold rectangle to the opposite.",
+        "Drag corner to corner so homes face the street.",
     ),
     (
         Choose(Tool(Farms)),
@@ -65,17 +65,17 @@ pub(super) const ONE: &[(Task, &str, &str)] = &[
     (
         Run(1),
         "Press Resume to watch construction",
-        "Watch the home count rise. The clock will pause for you.",
+        "Watch for your first family, shop and food delivery.",
     ),
     (
         Choose(Tray(6)),
         "Open Treasury",
-        "Compare income with upkeep before extending the street.",
+        "Every street costs money. Check income against upkeep.",
     ),
     (
         Choose(Tray(8)),
         "Open Goals",
-        "Find the milestones your settlement can work toward.",
+        "You've given the village a start. What comes next?",
     ),
     (
         Choose(Tray(36)),
@@ -103,7 +103,7 @@ pub(super) const TWO: &[(Task, &str, &str)] = &[
     (
         Choose(Zone(zoning::Action::NextGroup)),
         "Click Everyone to select Human",
-        "Gold marks the communities allowed on the next plot.",
+        "Gold shows who can settle here. Start with cottages.",
     ),
     (
         Paint(43, 47, 44, 49),
@@ -113,7 +113,7 @@ pub(super) const TWO: &[(Task, &str, &str)] = &[
     (
         Choose(Zone(zoning::Action::Mode(0))),
         "Choose Open",
-        "Reset your brush. Existing plots keep their rules.",
+        "The brush can change without changing older plots.",
     ),
     (
         Choose(Zone(zoning::Action::Race(1))),
@@ -123,7 +123,7 @@ pub(super) const TWO: &[(Task, &str, &str)] = &[
     (
         Paint(45, 47, 50, 49),
         "Zone the rest of the homes",
-        "Each hall and great tree gets its own plot by default.",
+        "Each family gets a hall or a great tree on its own plot.",
     ),
     (
         Choose(Tool(Farms)),
@@ -143,7 +143,7 @@ pub(super) const TWO: &[(Task, &str, &str)] = &[
     (
         Choose(Tool(Commerce)),
         "Choose Commerce",
-        "Plan an elven market where all families can shop.",
+        "An elven market serves shoppers from every community.",
     ),
     (
         Choose(Zone(zoning::Action::Race(1))),
@@ -163,7 +163,7 @@ pub(super) const TWO: &[(Task, &str, &str)] = &[
     (
         Choose(Tool(Industry)),
         "Choose Industry",
-        "Set aside the last plot for a dwarven forge.",
+        "A dwarven forge makes tools. A hall houses a family.",
     ),
     (
         Choose(Zone(zoning::Action::Race(2))),
@@ -203,12 +203,12 @@ pub(super) const TWO: &[(Task, &str, &str)] = &[
     (
         Choose(Elevate(-1)),
         "Lower the camera",
-        "Look for D and E together. Click Lower or press F.",
+        "Look for the shared D and E rule. Press F to descend.",
     ),
     (
         Choose(Visit(1)),
         "Visit the Dwarf Hall",
-        "Find the living quarters beneath the stone entrance.",
+        "A hearth below the street marks a home, not a mine.",
     ),
     (
         Choose(Elevate(1)),
@@ -218,7 +218,7 @@ pub(super) const TWO: &[(Task, &str, &str)] = &[
     (
         Choose(Visit(2)),
         "Visit the Treehouse",
-        "Follow the trunk from its own plot to the canopy.",
+        "Look for living quarters above the roots, beyond the stalls.",
     ),
     (
         Choose(Elevate(0)),
@@ -236,32 +236,32 @@ pub(super) const THREE: &[(Task, &str, &str)] = &[
     (
         Choose(Tray(9)),
         "Open Council",
-        "Meet a worker who wants to change trades.",
+        "Rowan works on a farm but dreams of a market stall.",
     ),
     (
         Choose(Tray(12)),
         "Open Journals",
-        "Compare the resident's current job with their preferred work.",
+        "Find Rowan's current post and preferred trade.",
     ),
     (
         Choose(Follow(Focus::Person(1))),
         "Follow resident",
-        "Remember their trade. Two workers can agree to swap jobs.",
+        "Sage wants to farm. Could the two trade places?",
     ),
     (
         Run(3),
         "Resume until midnight",
-        "Both workers need a route to work and a trade they prefer.",
+        "Each needs a route to the job the other prefers.",
     ),
     (
         Choose(Follow(Focus::Person(1))),
         "Check the new job and stop following",
-        "Compare the journal with the job you saw before midnight.",
+        "Rowan moved to market. Sage now tends the farm.",
     ),
     (
         Choose(NextResident),
         "Choose Next resident",
-        "Compare ages and traits. Elves generally outlive humans.",
+        "Sage took Rowan's place. Compare their ages and traits.",
     ),
     (
         Choose(Tray(9)),
@@ -271,12 +271,12 @@ pub(super) const THREE: &[(Task, &str, &str)] = &[
     (
         Choose(Tray(13)),
         "Open Households",
-        "Compare family needs with the supplies they can afford.",
+        "A worker's income helps buy meals for the whole family.",
     ),
     (
         Choose(Tray(17)),
         "Open Families",
-        "Children can inherit traits from both sides of the family.",
+        "A child can inherit traits from both sides of the family.",
     ),
     (
         Choose(Tray(19)),
@@ -309,7 +309,7 @@ pub(super) const FOUR: &[(Task, &str, &str)] = &[
     (
         Paint(48, 40, 54, 43),
         "Draw a bend",
-        "Drag between the gold ends through the middle marker.",
+        "Drag from one to three, passing through two.",
     ),
     (
         Choose(RoadShape(1)),
@@ -319,27 +319,32 @@ pub(super) const FOUR: &[(Task, &str, &str)] = &[
     (
         Paint(54, 43, 58, 46),
         "Join the village street",
-        "Drag between the two ends to connect the new road.",
+        "The last stretch links your bend to the village street.",
     ),
     (
         Choose(RoadShape(0)),
         "Restore Snap to grid",
-        "Snap follows the rows for tidy blocks of housing.",
+        "Your route now reaches the shops. Check its cost next.",
+    ),
+    (
+        Run(4),
+        "Resume to follow a food cart",
+        "A working road turns a harvest into meals at market.",
     ),
     (
         Choose(Tray(6)),
         "Open Treasury",
-        "Road upkeep competes with other expenses in the budget.",
+        "Food carts need roads and each tile adds upkeep.",
     ),
     (
         Choose(Tray(22)),
         "Open Economy",
-        "Follow the supply chain from raw materials to finished goods.",
+        "Trace food from the farm to the market before it sells.",
     ),
     (
         Choose(Tray(24)),
         "Open Enterprises",
-        "Look for businesses that depend on a steady supply.",
+        "A shop without stock may be missing a delivery.",
     ),
     (
         Choose(Tray(14)),
@@ -357,22 +362,22 @@ pub(super) const FIVE: &[(Task, &str, &str)] = &[
     (
         Choose(Tray(3)),
         "Open Civic",
-        "Choose a service, then choose its building style.",
+        "The right service depends on what your neighbors need.",
     ),
     (
         Choose(Tool(Clinic)),
         "Choose Clinic",
-        "Compare the bonuses for human, dwarven and elven clinics.",
+        "A crowd needs more places. Injured workers need recovery.",
     ),
     (
         Choose(Civic(civic::Action::Style(3))),
         "Choose the elven style",
-        "Elven clinics give +20% healing and serve everyone.",
+        "We want healing. Compare the three clinic designs.",
     ),
     (
         Paint(44, 45, 44, 45),
         "Place the clinic",
-        "Nearby trees can add +10% healing. Click the gold site.",
+        "Start with +20% healing. Trees can add +10% here.",
     ),
     (
         Run(5),
@@ -387,12 +392,12 @@ pub(super) const FIVE: &[(Task, &str, &str)] = &[
     (
         Paint(44, 45, 44, 45),
         "Inspect the clinic",
-        "Compare the style, nearby trees and staff on its card.",
+        "Check the trees and staff against the +35% healing cap.",
     ),
     (
         Choose(Tray(3)),
         "Return to Civic",
-        "Healing caps at +35%. Elven patients also gain satisfaction.",
+        "You can choose a different style for the next service.",
     ),
     (
         Choose(Tray(7)),

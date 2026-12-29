@@ -3,6 +3,8 @@ use super::score::Sound;
 use super::City;
 use std::sync::mpsc::Sender;
 type Line = Option<usize>;
+mod voice;
+use voice::{Speech, Voice};
 #[derive(Clone, Copy, PartialEq)]
 struct Mix {
     music: bool,
@@ -82,8 +84,13 @@ impl Cue {
 #[cfg(windows)]
 mod device {
     use super::super::score;
-    use super::{Line, Message, Sound};
+    use super::{Message, Sound, Speech};
     use std::sync::mpsc::Receiver;
+    use std::sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc,
+    };
+    use windows::Foundation::TypedEventHandler;
     use windows::{
         core::Result,
         Media::{Core::MediaSource, Playback::MediaPlayer},
@@ -104,17 +111,38 @@ mod device {
     fn spoken(i: usize) -> Result<MediaSource> {
         media(super::super::tutorial::clip(i), "audio/mpeg")
     }
-    pub(super) fn narrate(rx: Receiver<Line>) -> Result<()> {
+    pub(super) fn narrate(rx: Receiver<Speech>, ended: Arc<AtomicU64>) -> Result<()> {
         let player = MediaPlayer::new()?;
         #[cfg(test)]
         player.SetIsMuted(true)?;
-        player.SetVolume(0.82)?;
-        while let Ok(line) = rx.recv() {
-            player.Pause()?;
-            if let Some(i) = rx.try_iter().last().unwrap_or(line) {
+        let mut prior = None;
+        let mut token = None;
+        while let Ok(command) = rx.recv() {
+            let command = rx.try_iter().last().unwrap_or(command);
+            let changed = prior != Some(command.take);
+            if changed {
+                if let Some(id) = token.take() {
+                    player.RemoveMediaEnded(id)?;
+                }
+                player.Pause()?;
+                prior = Some(command.take);
+            }
+            let Some(i) = command.line else { continue };
+            player.SetVolume(f64::from(command.volume) / 100.)?;
+            if changed {
+                let take = command.take;
+                let notify = ended.clone();
                 player.SetSource(&spoken(i)?)?;
+                token = Some(player.MediaEnded(&TypedEventHandler::new(move |_, _| {
+                    notify.fetch_max(take, Ordering::Release);
+                    Ok(())
+                }))?);
                 player.Play()?;
             }
+            player.PlaybackSession()?.SetPlaybackRate(command.rate())?;
+        }
+        if let Some(id) = token {
+            player.RemoveMediaEnded(id)?;
         }
         player.Close()
     }
@@ -190,9 +218,29 @@ mod device {
         drop(tx);
         play(rx)?;
         let (tx, rx) = std::sync::mpsc::channel();
-        tx.send(Some(0)).unwrap();
+        // Exercise the real protected-line signal with an entire muted clip.
+        let ended = Arc::new(AtomicU64::new(0));
+        let signal = ended.clone();
+        let voice = std::thread::spawn(move || narrate(rx, signal));
+        let started = std::time::Instant::now();
+        tx.send(Speech {
+            line: Some(4),
+            take: 1,
+            slow: true,
+            ..Default::default()
+        })
+        .unwrap();
+        for _ in 0..320 {
+            if ended.load(Ordering::Acquire) == 1 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        }
         drop(tx);
-        narrate(rx)?;
+        voice.join().unwrap()?;
+        assert_eq!(ended.load(Ordering::Acquire), 1);
+        // At 80% a line takes 125% of its normal duration.
+        assert!(started.elapsed().as_secs_f32() >= super::super::tutorial::duration(4) * 1.15);
         for src in [
             source(&score::wave(Sound::Music))?,
             source(&score::wave(Sound::Town))?,
@@ -219,9 +267,9 @@ mod device {
 #[derive(Default)]
 pub(super) struct Bells {
     tx: Option<Sender<Message>>,
-    speech: Option<Sender<Line>>,
+    speech: Option<Sender<Speech>>,
     last: Option<Mix>,
-    line: Line,
+    voice: Voice,
     pub(super) music_off: bool,
     pub(super) ambience_off: bool,
     pub(super) voice_off: bool,
@@ -287,8 +335,9 @@ impl Bells {
                 });
                 self.tx = Some(tx);
                 let (tx, rx) = std::sync::mpsc::channel();
+                let ended = self.voice.ended.clone();
                 std::thread::spawn(move || {
-                    let _ = device::narrate(rx);
+                    let _ = device::narrate(rx, ended);
                 });
                 self.speech = Some(tx);
             }
@@ -318,21 +367,12 @@ impl Bells {
             self.send(Message::State(state));
             self.last = Some(state);
         }
-        if self.line != line {
-            if self
-                .speech
-                .as_ref()
-                .is_some_and(|tx| tx.send(line).is_err())
-            {
-                self.speech = None;
-                self.voice_off = true;
-            }
-            self.line = line;
-        }
+        self.update_voice(line);
     }
     pub(super) fn elapse(&mut self, dt: f32) -> bool {
+        let speaking = self.voice.elapse(dt);
         if self.remaining <= 0. {
-            return false;
+            return speaking;
         }
         self.remaining = (self.remaining - dt).max(0.);
         if self.remaining == 0. {
@@ -437,15 +477,15 @@ fn directions_only_change_with_the_lesson_and_focus() {
     for _ in 0..30 {
         audio.update(true, 0, false, false, line);
     }
-    assert_eq!(rx.try_iter().collect::<Vec<_>>(), [line]);
+    assert_eq!(rx.try_iter().map(|s| s.line).collect::<Vec<_>>(), [line]);
     audio.update(false, 0, false, false, line);
-    assert_eq!(rx.try_recv(), Ok(None));
+    assert_eq!(rx.try_recv().map(|s| s.line), Ok(None));
     audio.update(true, 1, false, true, line);
-    assert_eq!(rx.try_recv(), Ok(line));
+    assert_eq!(rx.try_recv().map(|s| s.line), Ok(line));
     assert_eq!(audio.last.unwrap().place, Sound::Mine);
     audio.voice_off = true;
     audio.update(true, 0, true, true, line);
-    assert_eq!(rx.try_recv(), Ok(None));
+    assert_eq!(rx.try_recv().map(|s| s.line), Ok(None));
     assert_eq!(audio.last.unwrap().place, Sound::Forest);
     audio.voice_off = false;
     audio.update(true, 0, false, true, None);

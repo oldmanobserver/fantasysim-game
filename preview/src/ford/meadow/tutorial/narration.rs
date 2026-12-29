@@ -62,6 +62,7 @@ pub(super) const TRACKS: &[&[u8]] = &[
     include_bytes!("../voice/116.mp3"),
     include_bytes!("../voice/117.mp3"),
     include_bytes!("../voice/118.mp3"),
+    include_bytes!("../voice/179.mp3"),
     include_bytes!("../voice/119.mp3"),
     include_bytes!("../voice/120.mp3"),
     include_bytes!("../voice/121.mp3"),
