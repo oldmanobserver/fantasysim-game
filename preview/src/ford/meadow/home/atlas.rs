@@ -3,6 +3,7 @@ use observer_sim::meadow::connected::Supply;
 mod frontiers;
 #[cfg(test)]
 mod playtest;
+mod prosperity;
 use crate::ford::ui::{Canvas, GOLD, SOFT, WHITE};
 use observer_sim::meadow::connected::{Cargo, Key, Policy, Realm, DAY};
 
@@ -18,6 +19,9 @@ pub(super) enum Op {
     Crews,
     Markets,
     SupplyMode(Supply),
+    Prosperity,
+    Crises,
+    Mutual,
     Dividend,
     Specialize,
     Land(Policy),
@@ -132,6 +136,28 @@ impl Meadow {
         let root = self.menu.root.clone();
         if root.as_os_str().is_empty() {
             return Err("No profile folder".into());
+        }
+        if op == Prosperity {
+            self.menu.crisis_open = true;
+            self.menu.focus = None;
+            return Ok(());
+        }
+        if op == Crises {
+            let book = &self.realm.as_ref().ok_or("Load a connected town")?.book;
+            let id = book.members[book.active].id;
+            if self.city.world.finance.market.is_none() {
+                self.city.finance_action(finance::Action::Markets)?;
+            }
+            let m = self.city.world.finance.market.as_mut().unwrap();
+            if m.cycle.take().is_none() {
+                m.cycle = Some(observer_sim::meadow::crisis::Cycle::new(id));
+            }
+            return Ok(());
+        }
+        if op == Mutual {
+            let c = self.city.cycle_mut().ok_or("Start crises first")?;
+            c.aid = !c.aid;
+            return Ok(());
         }
         if let SupplyMode(policy) = op {
             let book = &mut self.realm.as_mut().ok_or("Load a connected town")?.book;
@@ -609,6 +635,11 @@ impl Meadow {
         );
     }
     pub(super) fn atlas_draw(&self, c: &mut Canvas<Action>) {
+        if self.menu.crisis_open {
+            if let Some(w) = self.realm.as_deref() {
+                return self.prosperity_draw(c, w);
+            }
+        }
         if self.menu.frontier_open {
             if let Some(w) = self.realm.as_deref() {
                 return self.frontier_draw(c, w);
@@ -764,6 +795,12 @@ impl Meadow {
                     [649., 538., 247., 42.],
                     "Living Frontiers",
                     RealmOp(Frontiers),
+                );
+                control(
+                    c,
+                    [915., 538., 256., 42.],
+                    "Prosperity",
+                    RealmOp(Prosperity),
                 );
             }
             let report = &w.book.members[w.book.active].report;

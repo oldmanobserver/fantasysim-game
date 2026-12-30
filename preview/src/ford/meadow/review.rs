@@ -24,6 +24,15 @@ impl Meadow {
         self.camera.yaw = 0.25;
         match name {
             "lf_council" | "lf_village" | "lf_planning" => self.capture_frontier(name),
+            "connected_prosperity" => {
+                self.capture_atlas(false);
+                self.menu.crisis_open = true;
+                self.city
+                    .finance_action(observer_sim::meadow::finance::Action::Markets)
+                    .unwrap();
+                self.city.world.finance.market.as_mut().unwrap().cycle =
+                    Some(observer_sim::meadow::crisis::Cycle::new(2));
+            }
             "connected_atlas" | "connected_orders" => {
                 self.capture_atlas(name == "connected_orders")
             }

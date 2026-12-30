@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional crises 4 | Show prosperity and local policy in the World Atlas
+
+All four standard Atlas tests and the offscreen graphics test passed. Inspected the six-town panel at 1280 by 720.
+
 ## 2026-12-30 | Regional crises 3 | Fund regional relief from healthy towns
 
 Four focused release tests passed, including aid conservation and protected donor reserves.

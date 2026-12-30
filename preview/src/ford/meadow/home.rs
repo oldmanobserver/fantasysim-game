@@ -60,6 +60,7 @@ struct Slot {
 }
 #[derive(Default)]
 pub(super) struct Menu {
+    pub(super) crisis_open: bool,
     frontier_open: bool,
     planning_open: bool,
     history_offset: usize,
@@ -319,6 +320,7 @@ impl Meadow {
             }
             match page {
                 Confirm(_) => self.enter(self.menu.back),
+                Atlas if std::mem::take(&mut self.menu.crisis_open) => self.enter(Atlas),
                 Atlas if std::mem::take(&mut self.menu.frontier_open) => self.enter(Atlas),
                 Atlas if self.menu.agreement.take().is_some() => self.enter(Atlas),
                 Root if self.menu.playing => self.enter(Closed),

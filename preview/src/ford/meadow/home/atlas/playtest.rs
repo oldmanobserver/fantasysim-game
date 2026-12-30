@@ -212,6 +212,14 @@ fn commerce_journey() -> Result<(), String> {
     };
     let line = |g: &Meadow| g.registry().unwrap().book.line(key);
     atlas(&mut g);
+    press(&mut g, RealmOp(Prosperity));
+    press(&mut g, RealmOp(Crises));
+    press(&mut g, RealmOp(Mutual));
+    assert!(g.city.cycle().unwrap().aid);
+    press(&mut g, RealmOp(Crises));
+    press(&mut g, Back);
+    assert!(g.city.cycle().is_none());
+    g.city.finance_action(finance::Action::Markets)?;
     for mode in [Supply::Guard, Supply::Delegate, Supply::Manual] {
         press(&mut g, RealmOp(SupplyMode(mode)));
         let w = g.registry().unwrap();
