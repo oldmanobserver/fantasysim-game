@@ -30,10 +30,11 @@ impl Book {
                     r.regional = Regional::default();
                 }
             } else if let Some(r) = g.ties.get_mut(&id) {
-                if r.regional.active() {
+                let left = r.regional.active();
+                r.regional = Regional::default();
+                if left {
                     g.record(self.tick / DAY, format!("Map {id} left regional alliance"));
                 }
-                g.ties.get_mut(&id).unwrap().regional = Regional::default();
             }
             if (m.id == id || g.partner == Some(id)) && g.partner.is_some() {
                 g.cancel_alliance();

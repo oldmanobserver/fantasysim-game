@@ -11,6 +11,8 @@ pub(super) enum Tab {
 pub(super) enum Command {
     Scout,
     NextSite,
+    Allies,
+    NextAlly,
     Accords,
     Forces,
     Locate,
@@ -38,6 +40,8 @@ pub(super) struct Menu {
     pub look: bool,
     roster: bool,
     ledger: bool,
+    allies: bool,
+    peer: usize,
     accords: bool,
     forces: bool,
     security: bool,
@@ -53,6 +57,8 @@ impl Default for Menu {
             look: false,
             roster: false,
             ledger: false,
+            allies: false,
+            peer: 0,
             accords: false,
             forces: false,
             security: false,
@@ -67,6 +73,9 @@ impl Menu {
     pub fn hint(&self) -> &'static str {
         match self.tab {
             Some(Tab::Expedition) => "Choose Mine in Land to build stairs, then survey.",
+            Some(Tab::Frontiers) if self.allies => {
+                "Delegate in World Atlas. Councils review alliances weekly."
+            }
             Some(Tab::Frontiers) if self.accords => {
                 "Towns negotiate after repeated clashes. Quiet days ease public pressure."
             }
@@ -97,6 +106,14 @@ impl Meadow {
                     self.camera.radius = 9.;
                     self.zoom = 9.;
                 }
+            }
+            Allies => {
+                m.allies ^= true;
+                m.look = true;
+            }
+            NextAlly => {
+                m.peer = m.peer.wrapping_add(1);
+                m.look = true;
             }
             Accords => {
                 m.accords ^= true;
@@ -165,6 +182,7 @@ impl Meadow {
             Scout | NextSite | Page(Tab::Frontiers) => {
                 m.tab = Some(Tab::Frontiers);
                 m.security = false;
+                m.allies = false;
                 m.forces = false;
                 m.accords = false;
                 m.ledger = false;
@@ -444,6 +462,114 @@ fn local_column(realm: Option<&connected::Realm>, index: usize) -> Option<&conne
     let pass = passes.nth(index.checked_rem(passes.clone().count())?)?;
     pass.border.columns[usize::from(pass.towns[1] == id)].as_ref()
 }
+fn allies_panel(c: &mut Canvas<Button>, g: &Meadow, index: usize) -> Vec<String> {
+    let Some(realm) = &g.realm else {
+        return vec!["Link towns in World Atlas.".into()];
+    };
+    let book = &realm.book;
+    let here = &book.members[book.active];
+    let mut peers = book
+        .members
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| m.id != here.id);
+    let count = peers.clone().count();
+    if count == 0 {
+        return vec!["Link another town.".into()];
+    }
+    let (j, other) = peers.nth(index % count).unwrap();
+    let ids = [here.id, other.id];
+    let camp = book
+        .security
+        .camps
+        .iter()
+        .find(|p| p.towns.contains(&ids[0]) && p.towns.contains(&ids[1]));
+    let tick = book.tick;
+    let towns = [&g.city, realm.town(&g.city, j)];
+    let risk = if towns.iter().all(|t| t.threats_enabled()) {
+        camp.map_or(0, |p| p.risk(tick))
+    } else {
+        0
+    };
+    let gov = [&here.government, &other.government];
+    let r = gov[0].relation(ids[1]);
+    let votes = [0, 1].map(|s| gov[s].outlook(ids[1 - s], tick, risk, towns[s].customs_closed()));
+    let allies = gov[0].ties.values().filter(|r| r.regional.active()).count();
+    let treaty = camp.map(|p| &p.border.peace);
+    let mut lines = vec![
+        format!("Map {}   /   Allies {}", here.id, allies),
+        format!("Map {}   /   {} of {}", other.id, index % count + 1, count),
+        if r.regional.active() {
+            format!("Allied since day {}", r.regional.since / connected::DAY)
+        } else if r.regional.pending {
+            "First vote passed".into()
+        } else {
+            "No regional alliance".into()
+        },
+        if r.memory.mutual(tick) {
+            "Two-way trade active"
+        } else {
+            "No recent two-way trade"
+        }
+        .into(),
+        format!("Shared danger   {risk}/10"),
+        if connected::shared_watch(&book.members, ids) {
+            "Common ally on watch"
+        } else {
+            "No common watch"
+        }
+        .into(),
+        treaty.filter(|p| p.until > tick).map_or_else(
+            || "No active peace treaty".into(),
+            |p| {
+                format!(
+                    "Peace   {} days left",
+                    (p.until - tick).div_ceil(connected::DAY)
+                )
+            },
+        ),
+        treaty.map_or_else(String::new, |p| {
+            format!("Renewed {}   Lapsed {}", p.renewals, p.lapses)
+        }),
+    ];
+    c.panel([265., 416., 620., 193.], BG);
+    c.text(290., 434., 2, "Council support", GOLD);
+    c.text(670., 441., 0, "Renew at 35 / 100", SOFT);
+    for s in [0, 1] {
+        let v = votes[s];
+        let rel = gov[s].relation(ids[1 - s]);
+        lines.push(format!(
+            "Map {}   {}",
+            ids[s],
+            if v.consents() {
+                "Would renew"
+            } else {
+                v.reason()
+            }
+        ));
+        lines.push(format!(
+            "Trust {}   Resentment {}",
+            rel.trust,
+            rel.memory.grievance(tick)
+        ));
+        let y = 486. + s as f32 * 55.;
+        c.text(290., y, 1, &format!("Map {}", ids[s]), WHITE);
+        c.rect([401., y + 3., 378., 14.], [0.12, 0.18, 0.19]);
+        if v.score > 0 {
+            c.rect(
+                [401., y + 3., 3.78 * f32::from(v.score), 14.],
+                if v.consents() {
+                    [0.29, 0.76, 0.63]
+                } else {
+                    [0.94, 0.41, 0.21]
+                },
+            );
+        }
+        c.rect([533., y, 2., 20.], GOLD);
+        c.text(799., y, 1, &v.score.to_string(), WHITE);
+    }
+    lines
+}
 fn peace_panel(c: &mut Canvas<Button>, g: &Meadow, index: usize) -> Vec<String> {
     let Some(realm) = &g.realm else {
         return vec!["Link towns in World Atlas.".into()];
@@ -481,7 +607,7 @@ fn peace_panel(c: &mut Canvas<Button>, g: &Meadow, index: usize) -> Vec<String> 
         format!("Pass {} of {total}   /   {a} - {z}", index % total + 1),
         status,
         format!("Clashes {}   Signed {}", b.battles, p.signed),
-        format!("Declined {}", p.rejected),
+        format!("Declined {}   Renewed {}", p.rejected, p.renewals),
         p.victor.map_or_else(
             || {
                 if b.battles == 0 {
@@ -856,6 +982,20 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
     };
     let id = g.selected.unwrap_or(0);
     let (title, lines, tips) = match tab {
+        Tab::Frontiers if m.allies => {
+            tool("Back to frontiers", Allies, false);
+            tool("Next town", NextAlly, false);
+            (
+                "Regional alliances",
+                allies_panel(c, g, m.peer),
+                [
+                    "Two weekly votes to join.",
+                    "Renewal needs 35 each.",
+                    "Allies stay at 25 each.",
+                    "Manual rule ends alliances.",
+                ],
+            )
+        }
         Tab::Frontiers if m.accords => {
             tool("Back to defense", Accords, false);
             tool("Next pass", NextRoad, false);
@@ -968,6 +1108,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             tool("Next site", NextSite, false);
             tool("Route security", Routes, false);
             tool("Frontier defense", Forces, false);
+            tool("Regional alliances", Allies, false);
             tool(
                 if m.ledger {
                     "Site journal"
@@ -1432,6 +1573,10 @@ mod tests {
         g.city.edit(a, a + 12, Road);
         g.act(Breach(Toggle));
         g.act(Breach(Page(Tab::Frontiers)));
+        g.act(Breach(Allies));
+        g.act(Breach(NextAlly));
+        assert!(!panel::draw(&mut g).is_empty());
+        g.act(Breach(Allies));
         g.act(Breach(Forces));
         g.act(Breach(Accords));
         assert!(!panel::draw(&mut g).is_empty());

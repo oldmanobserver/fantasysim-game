@@ -24,7 +24,8 @@ impl Meadow {
         self.camera.yaw = 0.25;
         match name {
             "lf_council" | "lf_village" | "lf_planning" => self.capture_frontier(name),
-            "connected_security" | "connected_muster" | "connected_peace" => {
+            "connected_security" | "connected_muster" | "connected_peace" | "connected_allies" => {
+                let allies = name == "connected_allies";
                 let peace = name == "connected_peace";
                 let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
                 let a = tile(44, 46).unwrap();
@@ -70,8 +71,23 @@ impl Meadow {
                 realm.book.adjust(k, 0, 30).unwrap();
                 let (mut realm, mut city) = realm.activate(1).unwrap();
                 realm.book.adjust(k, 0, 30).unwrap();
+                if allies {
+                    let reverse = connected::Key {
+                        from: 2,
+                        to: 1,
+                        cargo: connected::Cargo::Tools,
+                    };
+                    city.world.economy.spares = 100;
+                    realm.toggle_government();
+                    realm.book.adjust(reverse, 0, 10).unwrap();
+                    (realm, city) = realm.stage(&city).unwrap().activate(0).unwrap();
+                    realm.toggle_government();
+                    realm.book.adjust(reverse, 0, 10).unwrap();
+                }
                 city.toggle_insurance();
-                for _ in 0..if peace {
+                for _ in 0..if allies {
+                    22 * connected::DAY
+                } else if peace {
                     20 * connected::DAY
                 } else if name == "connected_muster" {
                     5216
@@ -84,7 +100,14 @@ impl Meadow {
                 self.city = city;
                 self.realm = Some(Box::new(realm));
                 self.breach_command(breach::Command::Page(breach::Tab::Frontiers));
-                self.breach_command(if peace || name == "connected_muster" {
+                self.breach_command(if allies {
+                    assert!(self.realm.as_ref().unwrap().book.members[0]
+                        .government
+                        .relation(2)
+                        .regional
+                        .active());
+                    breach::Command::Allies
+                } else if peace || name == "connected_muster" {
                     breach::Command::Forces
                 } else {
                     breach::Command::Routes

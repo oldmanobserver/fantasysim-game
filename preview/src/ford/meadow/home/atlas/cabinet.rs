@@ -177,6 +177,12 @@ impl Meadow {
                 ("Sanctions imposed", amber)
             } else if p.government.sanctions(m.id) {
                 ("Under sanctions", amber)
+            } else if r.regional.active() && r.alliance {
+                ("Regional + trade ally", jade)
+            } else if r.regional.active() {
+                ("Regional ally", jade)
+            } else if r.regional.pending {
+                ("Alliance vote 1/2", GOLD)
             } else if r.alliance {
                 ("Trade alliance", jade)
             } else if g.partner == Some(p.id) {

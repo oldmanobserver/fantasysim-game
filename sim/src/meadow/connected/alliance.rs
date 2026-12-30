@@ -49,6 +49,11 @@ impl Outlook {
         })
     }
 }
+impl City {
+    pub fn customs_closed(&self) -> bool {
+        self.world.trade.closed
+    }
+}
 impl Government {
     pub fn outlook(&self, peer: u64, tick: u64, risk: u8, closed: bool) -> Outlook {
         let r = self.relation(peer);
@@ -150,7 +155,7 @@ impl Realm {
         let conditions: Vec<_> = (0..self.book.members.len())
             .map(|i| {
                 let town = self.town(live, i);
-                (town.world.trade.closed, town.threats_enabled())
+                (town.customs_closed(), town.threats_enabled())
             })
             .collect();
         let members = &mut self.book.members;

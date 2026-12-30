@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional alliances 4 | Show regional partners and renewal forecasts for both councils
+
+Rendered a two-way trade run with both elected towns allied from day 14. Reviewed target/settings-review/connected_allies.png. Preview action and settings_offscreen checks passed.
+
 ## 2026-12-30 | Regional alliances 3 | Form regional alliances and share early warnings and supply concessions
 
 Five focused checks passed. Three-town checks covered reciprocal ratification, common ally protection, map switching, invalid one-sided state and immediate withdrawal.
