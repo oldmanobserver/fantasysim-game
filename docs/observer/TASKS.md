@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Civic life 2 | Negotiate reciprocal relief pacts on shared weeks
+
+Three-town replay across a member switch matched histories and cash. Reserve cap and closed customs tests passed.
+
 ## 2026-12-30 | Civic life 1 | Elect household mandates and fund weekly local grants
 
 Ballot, budget and frontier government tests passed. Government is disabled until the player delegates.

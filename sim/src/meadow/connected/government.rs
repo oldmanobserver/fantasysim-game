@@ -11,6 +11,10 @@ pub enum Mandate {
 #[serde(deny_unknown_fields)]
 pub struct Government {
     pub enabled: bool,
+    #[serde(default)]
+    pub partner: Option<u64>,
+    #[serde(default)]
+    pub weeks: u32,
     pub mandate: Mandate,
     pub votes: [u32; 3],
     pub elected: Option<u64>,
@@ -27,7 +31,7 @@ impl Government {
                 .all(|s| s.len() <= 120 && !s.chars().any(char::is_control))
             && self.votes.iter().map(|&n| u64::from(n)).sum::<u64>() <= u64::from(SIZE)
     }
-    fn record(&mut self, day: u64, detail: String) {
+    pub(super) fn record(&mut self, day: u64, detail: String) {
         if self.history.len() == 12 {
             self.history.pop_front();
         }
@@ -109,6 +113,7 @@ impl Government {
 impl Realm {
     pub fn toggle_government(&mut self) {
         let day = self.book.tick / DAY;
+        self.book.withdraw(self.book.members[self.book.active].id);
         let g = &mut self.book.members[self.book.active].government;
         g.enabled = !g.enabled;
         g.elected = None;
@@ -132,6 +137,7 @@ impl Realm {
             m.government
                 .session(town.as_mut().unwrap_or(&mut *live), day);
         }
+        self.diplomacy(live, day);
     }
 }
 

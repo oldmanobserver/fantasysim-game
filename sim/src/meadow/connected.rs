@@ -1,6 +1,7 @@
 //! A connected world is a separate save. Original single-town slots stay independent.
 use super::*;
 mod council;
+mod diplomacy;
 mod government;
 pub use government::*;
 mod land;
@@ -157,6 +158,7 @@ impl Realm {
             return Err("Wait for delivery before disconnecting".into());
         }
         self.book.lines.retain(|l| !l.key.includes(id));
+        self.book.withdraw(id);
         self.book.members.remove(i);
         self.towns.remove(i);
         self.book.active = 0;
@@ -219,6 +221,7 @@ impl Realm {
         if !(1..=LIMIT).contains(&n)
             || !book.valid_migration()
             || !book.valid_trade()
+            || !book.valid_pacts()
             || book.active >= n
             || book.sizes.len() != n
             || book.world_id == 0
