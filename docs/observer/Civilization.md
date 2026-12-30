@@ -49,6 +49,30 @@ The corrected run completed 5,184,000 realm steps and 31,104,000 city steps. All
 
 Stopped the original pre-fix run after five complete checkpoints. Population rose from 84 to 677 in year one and 2,361 in year five. Yearly processing rose from 37.6 to 407.2 seconds. The 95th percentile day rose from 204 to 1,513 ms. At year five, cash totaled 406,227 crowns, but Map 2 held only 1,260. Employment ranged from 27% to 47% and every city was below 75% on every daily sample in years three through five. Map 5 reached only 103 residents while the other five each passed 440. This is evidence of uneven development and a scaling concern. The different code revisions and overlapping verification work limit precise timing comparisons.
 
+## Fiscal recovery trials
+
+Two more 20-year runs used the same six cities, housing assistance and no weekly development. Both completed 120 city reload comparisons each. With or without mutual aid, all annual town and pass CSV rows matched. No intercity grant was needed under the financing rules. These runs do not measure the impact of emergency transfers on poorer starts. The prior columns below refer to the regional strategy trials immediately before these changes.
+
+| Measure | Prior aid off | Prior aid on | Fiscal recovery, both |
+| --- | ---: | ---: | ---: |
+| End residents | 158 | 161 | 156 |
+| Treasury crowns | 33,692 | 3,619 | 281,205 |
+| Largest treasury share | 91.7% | 24.7% | 21.6% |
+| Employment below 75% | 39,443 | 39,519 | 6,670 |
+| Food shortfall samples | 7,278 | 7,290 | 9,771 |
+| Deliveries | 18,768 | 19,283 | 18,837 |
+| Raids | 6,448 | 6,577 | 6,923 |
+| Stolen units | 19,908 | 19,846 | 25,219 |
+| Campaign wins / defeats | 1,318 / 0 | 1,399 / 0 | 990 / 485 |
+| Alliance formations / endings | 164 / 159 | 198 / 193 | 64 / 59 |
+| End alliances | 5 | 5 | 5 |
+
+The 43,200 daily city observations cover 7,200 days in six towns. Low employment fell to 15.4% of checks while missed portions rose to 22.6%. The sample counts measure frequency, not severity. The first-year conflict still led to one peace agreement with 256 extensions. The two runs took 225 and 229 seconds of simulation time with other builds running.
+
+Ending public balances ranged from 27,136 to 60,626 crowns. Recorded operating revenue was 1,858,187 crowns and expenses were 1,353,257, including 834,857 of local surplus aid. The public cash increase was 162,573 after other movements. Cumulative wages reached 13,206,550. Households held 7,559,788 and firms held 149,203 at the end. Continuing growth of savings deserves a separate review. The population peaked at 187 before declining. This single seed cannot establish long-run equilibrium or isolate the effects of individual policy changes.
+
+Next compare food access, interrupted carts and unmet portions by district, and trace household savings into consumption and investment. Repeat with different starts including cash-poor towns, closed routes and active weekly zoning.
+
 ## Regional strategy follow-up | December 30, 2026
 
 The same six villages ran for 20 years with weekly development off. The baseline is the earlier corrected run. Strategy retains the original voluntary aid setting (off). The third column enables mutual aid in all six towns with the final donor and recipient checks. These are matched scenarios on one seed. They do not isolate the individual effects of military, trade and alliance decisions.

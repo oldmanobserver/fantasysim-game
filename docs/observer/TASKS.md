@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Fiscal recovery 7 | Record matched twenty-year trials and verification
+
+Game fantasysim-game and design fantasysim-items through 7162e38. Verify 20261230-182048-881 passed with 498 tests, replay, captures and route targets. Checked settings_offscreen and both 24-measure dashboards. Employment improved, food gaps rose and savings accumulated. Neither trial triggered outside aid. See Civilization.md.
+
 ## 2026-12-30 | Fiscal recovery 6 | Update the player guide and design references
 
 Documented local spending, assistance limits, risk estimates and alliance priority in Alder-Vale.md and the sibling fantasysim-items requirements, design and technical guides.
