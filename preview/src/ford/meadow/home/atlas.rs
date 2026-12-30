@@ -1,4 +1,5 @@
 use super::*;
+use observer_sim::meadow::connected::Supply;
 mod frontiers;
 #[cfg(test)]
 mod playtest;
@@ -16,6 +17,7 @@ pub(super) enum Op {
     GrowTown,
     Crews,
     Markets,
+    SupplyMode(Supply),
     Dividend,
     Specialize,
     Land(Policy),
@@ -130,6 +132,13 @@ impl Meadow {
         let root = self.menu.root.clone();
         if root.as_os_str().is_empty() {
             return Err("No profile folder".into());
+        }
+        if let SupplyMode(policy) = op {
+            let book = &mut self.realm.as_mut().ok_or("Load a connected town")?.book;
+            let m = &mut book.members[book.active];
+            m.supply = policy;
+            m.bulletin.clear();
+            return Ok(());
         }
         if op == Markets {
             self.city.finance_action(finance::Action::Markets)?;
@@ -465,7 +474,17 @@ impl Meadow {
             },
             Markets,
         );
-        c.text(608., 121., 1, "Shared agreement", GOLD);
+        c.text(
+            608.,
+            121.,
+            1,
+            if l.negotiated {
+                "Delegated / one trip"
+            } else {
+                "Shared agreement"
+            },
+            GOLD,
+        );
         for (i, msg) in [
             format!(
                 "Seller   {} @ {}   /   keep {}",
@@ -475,15 +494,23 @@ impl Meadow {
                 "Buyer   {} @ up to {}   /   budget {}",
                 l.order[0], l.order[1], l.order[2]
             ),
-            match w.next_price(&self.city, &l) {
-                Some(price) => {
-                    format!("Every {} days   /   Spot {} cr per unit", l.order[3], price)
+            if l.negotiated {
+                "Edits reset both sides for manual trade".to_owned()
+            } else {
+                match w.next_price(&self.city, &l) {
+                    Some(price) => {
+                        format!("Every {} days   /   Spot {} cr per unit", l.order[3], price)
+                    }
+                    None => format!("Every {} days   /   Seller price", l.order[3]),
                 }
-                None => format!("Every {} days   /   Seller price", l.order[3]),
             },
-            match l.check_terms() {
-                Err(why) => format!("Next order: {why}"),
-                Ok(()) => format!("Next review in {} ticks", l.due.saturating_sub(w.book.tick)),
+            if l.negotiated {
+                "Fresh terms needed for every shipment".to_owned()
+            } else {
+                match l.check_terms() {
+                    Err(why) => format!("Next order: {why}"),
+                    Ok(()) => format!("Next review in {} ticks", l.due.saturating_sub(w.book.tick)),
+                }
             },
             if l.load.is_none() && l.check_terms().is_err() {
                 format!("Map {me} treasury: {} crowns", self.city.world.finance.cash)
@@ -593,13 +620,51 @@ impl Meadow {
         let w = self.registry();
         c.panel([53., 36., 1174., 649.], [0.012, 0.048, 0.053]);
         c.text(88., 61., 3, "Connected Realms", GOLD);
-        c.text(
-            88.,
-            108.,
-            0,
-            "One shared world   /   Linking copies a saved town. Original slots stay independent.",
-            WHITE,
-        );
+        if let Some(realm) = self.realm.as_deref() {
+            let m = &realm.book.members[realm.book.active];
+            c.text(424., 68., 1, &format!("Map {} supply", m.id), GOLD);
+            for (i, (mode, label)) in [
+                (Supply::Manual, "Manual"),
+                (Supply::Guard, "Reserves"),
+                (Supply::Delegate, "Delegate"),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let text = if m.supply == mode {
+                    format!("{label} / On")
+                } else {
+                    label.to_owned()
+                };
+                c.button(
+                    [625. + i as f32 * 185., 55., 174., 39.],
+                    &text,
+                    RealmOp(SupplyMode(mode)),
+                    self.menu.focus == Some(c.buttons.len()),
+                );
+            }
+            let detail=match m.supply{
+                Supply::Manual=>"Manual follows your orders. Choose Reserves to protect stock or Delegate to arrange one-trip deals.",
+                Supply::Guard=>"Reserve local supplies before export. Review shortages daily.",
+                Supply::Delegate=>"New deals with delegates only. Daily purchase limit 200 cr.",
+            };
+            c.text(88., 109., 0, detail, WHITE);
+            if m.supply != Supply::Manual {
+                c.text(
+                    732.,
+                    109.,
+                    0,
+                    if m.bulletin.is_empty() {
+                        "Review due at day end"
+                    } else {
+                        &m.bulletin
+                    },
+                    GOLD,
+                );
+            }
+        } else {
+            c.text(88.,108.,0,"One shared world   /   Linking copies a saved town. Original slots stay independent.",WHITE);
+        }
         c.text(88., 154., 1, "World Atlas", GOLD);
         if let Some(w) = w {
             c.text(
@@ -635,9 +700,13 @@ impl Meadow {
                     y,
                     0,
                     &format!(
-                        "Map {}   /   Day {}   /   {} people",
+                        "Map {} / {} / {} people",
                         m.id,
-                        city.day(),
+                        match m.supply {
+                            Supply::Manual => format!("Day {}", city.day()),
+                            Supply::Guard => "Reserves".into(),
+                            Supply::Delegate => "Delegate".into(),
+                        },
                         city.total.people
                     ),
                     WHITE,

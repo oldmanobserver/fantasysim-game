@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Supply resilience 3 | Add town supply controls and show reserve shortfalls
+
+Manual, Reserves and Delegate are available per loaded town in World Atlas. Trade shows negotiated terms, moving cargo and delayed loads. All four regular Atlas tests passed.
+
 ## 2026-12-30 | Supply resilience 2 | Negotiate single shipments and recover from interrupted routes
 
 Participating buyers compare surplus, routes, prices and funds after existing orders. A blocked shipment survived handoff while a second supplier delivered. Reopening customs completed the original trip without another debit.

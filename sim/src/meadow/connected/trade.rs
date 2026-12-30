@@ -516,6 +516,12 @@ impl Realm {
             return "Connect a surface market to a cart road".into();
         };
         if buy {
+            if self.book.members[self.book.active].supply == Supply::Delegate {
+                let (stock, target) = supply::coverage(c, shop, l.key.cargo);
+                let moving = self.book.moving(l.key);
+                let held = self.book.incoming(l.key) - moving;
+                return format!("Stock {stock} / Moving {moving} / Held {held} / Delegate target {target} / Gap {}",target.saturating_sub(stock+moving));
+            }
             let (stock, target) = l.demand(c, shop);
             let incoming = self.book.incoming(l.key);
             format!("Stock {stock}   /   Inbound {incoming}   /   Auto target {target}   /   Shortfall {}",target.saturating_sub(stock+incoming))
@@ -525,6 +531,13 @@ impl Realm {
                 Cargo::Tools => c.world.economy.spares as u32,
                 g => g.supply(c, shop),
             };
+            if l.negotiated {
+                let keep = supply::coverage(c, shop, l.key.cargo).1;
+                return format!(
+                    "Stock {stock} / Delegate reserve {keep} / Available {}",
+                    stock.saturating_sub(keep)
+                );
+            }
             let mut keep = l.local_reserve(c, shop);
             if self.book.members[self.book.active].supply != Supply::Manual {
                 keep = keep.max(supply::floor(c, shop, l.key.cargo));

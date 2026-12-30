@@ -27,7 +27,7 @@ pub(super) fn floor(c: &City, shop: Id, g: Cargo) -> u32 {
         _ => g.target(c, shop, 1),
     }
 }
-fn coverage(c: &City, shop: Id, g: Cargo) -> (u32, u32) {
+pub(super) fn coverage(c: &City, shop: Id, g: Cargo) -> (u32, u32) {
     match g {
         Cargo::Grain => (Realm::available(c), grain_target(c, shop, true)),
         Cargo::Tools => (c.world.economy.spares as u32, tool_target(c, 10)),
@@ -38,7 +38,7 @@ fn coverage(c: &City, shop: Id, g: Cargo) -> (u32, u32) {
 impl Book {
     // Delayed loads still occupy warehouse and carrier capacity, but cannot
     // cover immediate demand until movement actually resumes.
-    fn moving(&self, key: Key) -> u32 {
+    pub(super) fn moving(&self, key: Key) -> u32 {
         self.lines
             .iter()
             .filter(|l| l.key.to == key.to && l.key.cargo == key.cargo && l.status == "In transit")

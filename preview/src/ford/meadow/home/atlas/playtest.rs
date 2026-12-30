@@ -212,6 +212,11 @@ fn commerce_journey() -> Result<(), String> {
     };
     let line = |g: &Meadow| g.registry().unwrap().book.line(key);
     atlas(&mut g);
+    for mode in [Supply::Guard, Supply::Delegate, Supply::Manual] {
+        press(&mut g, RealmOp(SupplyMode(mode)));
+        let w = g.registry().unwrap();
+        assert_eq!(w.book.members[w.book.active].supply, mode);
+    }
     press(&mut g, RealmOp(Trade(key)));
     let mut route = key;
     for cargo in [
