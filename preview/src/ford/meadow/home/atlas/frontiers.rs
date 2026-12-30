@@ -43,6 +43,36 @@ impl Meadow {
                 SOFT,
             );
             c.text(86., 250., 0, &f.plan.note, GOLD);
+            btn(
+                c,
+                [86., 292., 320., 42.],
+                if f.plan.dividend {
+                    "Surplus aid / On"
+                } else {
+                    "Surplus aid / Off"
+                },
+                Dividend,
+            );
+            c.text(
+                430.,
+                305.,
+                0,
+                "Share up to 80% of daily surplus / Food first, then low cash",
+                SOFT,
+            );
+            c.text(
+                86.,
+                356.,
+                0,
+                &format!(
+                    "Last review   {} crowns to {} homes    Treasury {}    Daily net {:+}",
+                    f.plan.paid,
+                    f.plan.assisted,
+                    self.city.world.finance.cash,
+                    self.city.world.finance.net
+                ),
+                GOLD,
+            );
             btn(c, [900., 606., 280., 42.], "Living Frontiers", Frontiers);
             return;
         }

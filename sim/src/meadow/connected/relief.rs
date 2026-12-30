@@ -73,9 +73,10 @@ impl Frontier {
                 {
                     continue;
                 }
-                let b = *cells.iter().max_by_key(|&&i| {
-                    (i % SIDE).abs_diff(a % SIDE) + (i / SIDE).abs_diff(a / SIDE)
-                }).unwrap();
+                let b = *cells
+                    .iter()
+                    .max_by_key(|&&i| (i % SIDE).abs_diff(a % SIDE) + (i / SIDE).abs_diff(a / SIDE))
+                    .unwrap();
                 let score = (
                     d.staffed[..2].iter().filter(|&&n| n > 0).count(),
                     adjacent(front)

@@ -71,6 +71,7 @@ impl Book {
         let mut busy = std::collections::BTreeSet::new();
         self.members.iter().all(|m| {
             m.frontier.plan.note.len() < 120
+                && (0..=1_000_000_000_000_000).contains(&m.frontier.plan.paid)
                 && m.frontier.housing_note.len() < 100
                 && m.frontier.arrived < u64::MAX / 2
                 && m.frontier.left < u64::MAX / 2

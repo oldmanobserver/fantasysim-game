@@ -401,6 +401,7 @@ impl City {
                 let n = self.family(h).0;
                 (n > 0
                     && n < self.room(h)
+                    && !self.hungry(h)
                     && self.appeal(h) > 0
                     && w.society.arrival(h) == 0
                     && w.finance.households[&h].cash >= 0)
@@ -434,7 +435,8 @@ impl City {
                 && !staff.contains(&id)
                 && !w.finance.councils.iter().any(|c| c.governor == Some(id))
                 && w.finance.households.get(&h).is_some_and(|a| a.cash >= 0)
-                && score + if crowded { 20 } else { 0 } > work + self.appeal(h) + 10
+                && score + if crowded { 20 } else { 0 } + if self.hungry(h) { 15 } else { 0 }
+                    > work + self.appeal(h) + 10
         })?;
         let home = r.home;
         let n = self.family(home).0;

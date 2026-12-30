@@ -3,13 +3,23 @@ use super::*;
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct TownPlan {
     pub growth: bool,
+    #[serde(default)]
+    pub dividend: bool,
+    #[serde(default)]
+    pub paid: i64,
+    #[serde(default)]
+    pub assisted: u32,
     pub note: String,
 }
 impl City {
     pub fn labour(&self) -> (u32, u32) {
+        let (n, homes) = self.workforce();
+        (n, homes.len() as u32)
+    }
+    fn workforce(&self) -> (u32, Vec<Id>) {
         let estate = self.estate_workers();
         let mut adults = 0;
-        let mut idle = 0;
+        let mut idle = Vec::new();
         for (&id, r) in &self.world.economy.residents {
             if self.can_work(id, r.ancestry) {
                 adults += 1;
@@ -24,7 +34,7 @@ impl City {
                         .iter()
                         .any(|v| v.governor == Some(id))
                 {
-                    idle += 1;
+                    idle.push(r.home);
                 }
             }
         }
@@ -36,6 +46,60 @@ pub(super) fn needs(c: &City, d: &District, k: Use) -> bool {
         return d.needs[i] > 0;
     }
     (0..2).all(|i| d.staffed[i] * c.effective_capacity(i) > d.people)
+}
+impl TownPlan {
+    pub(super) fn distribute(&mut self, c: &mut City) {
+        self.paid = 0;
+        self.assisted = 0;
+        let f = &c.world.finance;
+        if !self.dividend || f.unlimited || f.net <= 0 || f.arrears > 0 {
+            return;
+        }
+        // Retain at least a month of operating expenses and all debt principal.
+        let reserve = 500.max(30 * f.spending) + f.debt;
+        let mut budget = (f.net * 4 / 5).min(f.cash - reserve);
+        if budget <= 0 {
+            return;
+        }
+        let mut idle = BTreeMap::<Id, i64>::new();
+        for h in c.workforce().1 {
+            *idle.entry(h).or_default() += 1;
+        }
+        let mut homes: Vec<_> = f
+            .households
+            .iter()
+            .filter_map(|(&h, a)| {
+                if f.councils
+                    .iter()
+                    .any(|v| v.independent.is_some() && v.contains(h))
+                {
+                    return None;
+                }
+                let hungry = c.hungry(h);
+                let n = idle.get(&h).copied().unwrap_or(0);
+                let cap = 2 * n + if hungry { 6 } else { 0 };
+                (cap > 0).then_some((!hungry, a.cash, h, cap))
+            })
+            .collect();
+        homes.sort_unstable();
+        let f = &mut c.world.finance;
+        for (_, cash, h, cap) in homes {
+            if budget <= 0 {
+                break;
+            }
+            let grant = budget.min(cap).min(1_000_000_000_000_000 - cash);
+            if grant <= 0 {
+                continue;
+            }
+            f.households.get_mut(&h).unwrap().cash += grant;
+            self.assisted += 1;
+            self.paid += grant;
+            budget -= grant;
+        }
+        f.cash -= self.paid;
+        f.spending += self.paid;
+        f.net -= self.paid;
+    }
 }
 impl Frontier {
     pub(super) fn develop_town(&mut self, c: &mut City) {
@@ -88,6 +152,46 @@ impl Frontier {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn planning_assistance() -> Result<(), String> {
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        let a = tile(44, 46).unwrap();
+        c.author(creator::Action::Village, a, a)?;
+        for _ in 0..720 {
+            c.step();
+        }
+        let mut plan = TownPlan {
+            dividend: true,
+            ..Default::default()
+        };
+        let f = &mut c.world.finance;
+        f.revenue = f.spending + 10;
+        f.net = 10;
+        let cash = f.cash;
+        let homes = |c: &City| {
+            c.world
+                .finance
+                .households
+                .values()
+                .map(|a| a.cash)
+                .sum::<i64>()
+        };
+        let before = homes(&c);
+        plan.distribute(&mut c);
+        assert!((1..=8).contains(&plan.paid));
+        assert_eq!(cash - c.world.finance.cash, plan.paid);
+        assert_eq!(homes(&c) - before, plan.paid);
+        assert!(c.valid_finance());
+        assert!(c.finance_charge(c.world.finance.cash - 500));
+        plan.distribute(&mut c);
+        assert_eq!(plan.paid, 0);
+        let f = &mut c.world.finance;
+        f.net = -1;
+        f.spending = f.revenue + 1;
+        plan.distribute(&mut c);
+        assert_eq!(plan.paid, 0);
+        Ok(())
+    }
     #[test]
     fn planning_growth() -> Result<(), String> {
         let mut c = City::new(46, [36, 12, 16, 30, 24]);
