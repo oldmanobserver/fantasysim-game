@@ -49,7 +49,7 @@ impl Council {
 impl City {
     pub fn consolidate_village(&mut self) {
         let f = &mut self.world.finance;
-        if let Some(v) = f.village.take() {
+        for v in f.councils.drain(..) {
             f.cash += v.cash;
         }
     }
@@ -63,7 +63,11 @@ impl City {
     pub(super) fn govern(&mut self, site: &Site, t: u64, policy: Policy) -> Result<(), String> {
         let candidate = self.eligible(site);
         let f = &mut self.world.finance;
-        let v = f.village.as_mut().ok_or("Wait for the first residents")?;
+        let v = f
+            .councils
+            .iter_mut()
+            .find(|v| v.anchor == site.anchor)
+            .ok_or("Wait for the first residents")?;
         if v.independent.is_some() {
             return Err("This village governs itself".into());
         }
@@ -101,7 +105,7 @@ impl City {
         let access = site.access(self);
         let candidate = self.eligible(site);
         let f = &mut self.world.finance;
-        let Some(v) = &mut f.village else {
+        let Some(v) = f.councils.iter_mut().find(|v| v.anchor == site.anchor) else {
             return false;
         };
         if v.delegated {

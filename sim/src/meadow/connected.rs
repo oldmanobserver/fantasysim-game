@@ -239,12 +239,23 @@ impl Realm {
             Ok(Some(city))
         })?;
         for (m, c) in book.members.iter().zip(&towns) {
-            let council = c
-                .as_ref()
-                .and_then(|city| city.world.finance.village.as_ref());
-            let site = m.frontier.site.as_ref().filter(|s| s.founded.is_some());
-            if council.map(|v| v.anchor) != site.map(|s| s.anchor)
-                || council.is_some_and(|v| v.independent.is_some_and(|d| d > book.tick))
+            let councils = &c.as_ref().unwrap().world.finance.councils;
+            let mut ids = std::collections::BTreeSet::new();
+            if councils.len()
+                != m.frontier
+                    .sites
+                    .iter()
+                    .filter(|s| s.founded.is_some())
+                    .count()
+                || councils.iter().any(|v| {
+                    !ids.insert(v.anchor)
+                        || v.independent.is_some_and(|d| d > book.tick)
+                        || !m
+                            .frontier
+                            .sites
+                            .iter()
+                            .any(|s| s.anchor == v.anchor && s.founded.is_some())
+                })
             {
                 return Err(bad.into());
             }

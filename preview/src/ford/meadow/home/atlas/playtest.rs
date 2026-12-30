@@ -313,8 +313,8 @@ fn frontier_menu() -> Result<(), String> {
         .city
         .world
         .finance
-        .village
-        .as_ref()
+        .councils
+        .first()
         .unwrap()
         .independent
         .is_none());
@@ -324,8 +324,8 @@ fn frontier_menu() -> Result<(), String> {
         .city
         .world
         .finance
-        .village
-        .as_ref()
+        .councils
+        .first()
         .unwrap()
         .independent
         .is_some());

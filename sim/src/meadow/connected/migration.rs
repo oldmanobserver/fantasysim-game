@@ -2,8 +2,10 @@ use super::*;
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Frontier {
     pub migration: bool,
+    #[serde(default, alias = "site", deserialize_with = "members")]
+    pub sites: Vec<Site>,
     #[serde(default)]
-    pub site: Option<Site>,
+    pub selected: usize,
     pub arrived: u64,
     pub left: u64,
     pub note: String,
@@ -33,6 +35,26 @@ impl Journey {
         Some((&self.roads[i], f32::from(t) / 180.))
     }
 }
+// Accept single-site checkpoints as well as the current list format.
+pub(in crate::meadow) fn members<'de, T: Deserialize<'de>, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Vec<T>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Set<T> {
+        Many(Vec<T>),
+        Single(Option<T>),
+    }
+    Ok(match Set::deserialize(d)? {
+        Set::Many(v) => v,
+        Set::Single(v) => v.into_iter().collect(),
+    })
+}
+impl Frontier {
+    pub fn site(&self) -> Option<&Site> {
+        self.sites.get(self.selected)
+    }
+}
 impl Book {
     pub(super) fn valid_migration(&self) -> bool {
         let known = |id| self.members.iter().any(|m| m.id == id);
@@ -41,10 +63,10 @@ impl Book {
             m.frontier.arrived < u64::MAX / 2
                 && m.frontier.left < u64::MAX / 2
                 && m.frontier.settlers.len() <= 6
-                && m.frontier
-                    .site
-                    .as_ref()
-                    .is_none_or(|s| s.valid(m.id, self.tick))
+                && m.frontier.selected < m.frontier.sites.len().max(1)
+                && m.frontier.sites.iter().enumerate().all(|(i, s)| {
+                    s.valid(m.id, self.tick) && !m.frontier.sites[..i].iter().any(|a| s.overlaps(a))
+                })
         }) && self.journeys.iter().all(|j| {
             known(j.from)
                 && known(j.to)

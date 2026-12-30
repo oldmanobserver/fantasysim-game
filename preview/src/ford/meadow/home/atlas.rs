@@ -69,8 +69,7 @@ impl Meadow {
         if scene {
             let site = self.registry().unwrap().book.members[0]
                 .frontier
-                .site
-                .as_ref()
+                .site()
                 .unwrap();
             self.camera.target = point(site.anchor + 7 + 2 * SIDE);
             self.camera.radius = 31.;
@@ -140,8 +139,7 @@ impl Meadow {
             let w = self.registry().ok_or("Load a map first")?;
             let site = w.book.members[w.book.active]
                 .frontier
-                .site
-                .as_ref()
+                .site()
                 .ok_or("Find land first")?;
             let target = point(site.anchor + 7 + 2 * SIDE);
             self.camera = home();

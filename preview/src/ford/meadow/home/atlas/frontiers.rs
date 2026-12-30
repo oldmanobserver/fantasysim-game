@@ -123,7 +123,27 @@ impl Meadow {
             }
         }
         c.text(575., 133., 1, "Frontier territory", GOLD);
-        let site = f.site.as_ref();
+        let site = f.site();
+        if !f.sites.is_empty() {
+            btn(
+                c,
+                [550., 64., 179., 40.],
+                "New territory",
+                Land(Policy::NewSite),
+            );
+            if f.sites.len() > 1 {
+                btn(
+                    c,
+                    [762., 117., 386., 39.],
+                    &format!(
+                        "Site {} of {}    /    Next territory",
+                        f.selected + 1,
+                        f.sites.len()
+                    ),
+                    Land(Policy::Next),
+                );
+            }
+        }
         if site.is_none_or(|s| s.owner.is_none()) {
             btn(
                 c,
@@ -284,7 +304,14 @@ impl Meadow {
                 SOFT,
             );
         }
-        if let Some(v) = &self.city.world.finance.village {
+        if let Some(v) = self
+            .city
+            .world
+            .finance
+            .councils
+            .iter()
+            .find(|v| site.is_some_and(|s| s.anchor == v.anchor))
+        {
             let office = if let Some(id) = v.governor {
                 let p = self.city.world.society.passport(w.book.world_id, m.id, id);
                 format!("Governor   Map {} #{}", p.map, p.person)

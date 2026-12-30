@@ -63,8 +63,13 @@ pub struct Account {
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Finance {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub village: Option<connected::Council>,
+    #[serde(
+        default,
+        alias = "village",
+        deserialize_with = "connected::members",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub councils: Vec<connected::Council>,
     pub cash: i64,
     pub net: i64,
     recent: VecDeque<i64>,
@@ -95,7 +100,7 @@ pub struct Finance {
 impl Default for Finance {
     fn default() -> Self {
         Self {
-            village: None,
+            councils: vec![],
             cash: OPENING,
             net: 0,
             recent: VecDeque::new(),
@@ -173,7 +178,11 @@ impl Finance {
             .chain(self.firms.values())
             .map(|a| i128::from(a.cash))
             .sum::<i128>()
-            + i128::from(self.village.as_ref().map_or(0, |v| v.cash))
+            + self
+                .councils
+                .iter()
+                .map(|v| i128::from(v.cash))
+                .sum::<i128>()
             + i128::from(self.cash)
             + i128::from(self.outside)
             == i128::from(OPENING)
@@ -535,7 +544,7 @@ impl City {
             wages += paid;
         }
         let mut taxes = 0;
-        if let Some(v) = &mut f.village {
+        for v in &mut f.councils {
             v.revenue = 0;
         }
         f.hardship = 0;
@@ -581,16 +590,16 @@ impl City {
             } else {
                 home.assess(
                     base,
-                    f.village
-                        .as_ref()
-                        .filter(|v| v.contains(id))
+                    f.councils
+                        .iter()
+                        .find(|v| v.contains(id))
                         .map_or(f.tax, |v| v.tax),
                 )
             };
             home.levy = home.cash.min(levy);
             home.cash -= home.levy;
             taxes += home.levy;
-            if let Some(v) = f.village.as_mut().filter(|v| v.contains(id)) {
+            if let Some(v) = f.councils.iter_mut().find(|v| v.contains(id)) {
                 taxes -= v.collect(home.levy);
             }
             if home.levy < levy && spent == bill {
@@ -601,7 +610,7 @@ impl City {
         // clears the treasury, including every settlement in Ledger.
         taxes += f.collect_rent(&w.plots, &self.network, days);
         for (&id, firm) in &mut f.firms {
-            let local = f.village.as_mut().filter(|v| v.contains(id));
+            let local = f.councils.iter_mut().find(|v| v.contains(id));
             let rate = local.as_ref().map_or(f.tax, |v| v.tax);
             let levy = firm.assess((firm.sales - firm.wages).max(0), rate);
             firm.levy = levy.min(firm.cash);
@@ -717,7 +726,7 @@ impl City {
     }
     pub fn valid_finance(&self) -> bool {
         let f = &self.world.finance;
-        f.village.as_ref().is_none_or(|v| v.valid())
+        f.councils.iter().all(|v| v.valid())
             && self.valid_leases()
             && f.through <= self.day()
             && f.through == self.world.archive.through

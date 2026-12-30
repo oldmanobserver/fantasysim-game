@@ -2,6 +2,8 @@ use super::*;
 #[derive(Clone, Copy, PartialEq)]
 pub enum Policy {
     Find,
+    Next,
+    NewSite,
     Delegate,
     Tax,
     Grant,
@@ -35,6 +37,10 @@ pub struct Site {
     pub reason: String,
 }
 impl Site {
+    pub(super) fn overlaps(&self, other: &Self) -> bool {
+        (self.anchor % SIDE).abs_diff(other.anchor % SIDE) < 15
+            && (self.anchor / SIDE).abs_diff(other.anchor / SIDE) < 5
+    }
     pub(super) fn valid(&self, map: u64, tick: u64) -> bool {
         (!self.charter || self.outpost.is_some())
             && self.founders.len() <= 450
@@ -136,7 +142,10 @@ impl Site {
             }
             self.founders = people;
             self.founded = Some(t);
-            c.world.finance.village = Some(Council::new(self.anchor, c.world.finance.tax));
+            c.world
+                .finance
+                .councils
+                .push(Council::new(self.anchor, c.world.finance.tax));
             self.reason.clear();
             return Ok(());
         }
@@ -189,7 +198,7 @@ impl Site {
 impl Realm {
     pub(super) fn frontier_tick(&mut self, live: &mut City) {
         for (m, slot) in self.book.members.iter_mut().zip(&mut self.towns) {
-            if let Some(site) = &mut m.frontier.site {
+            for site in &mut m.frontier.sites {
                 let c = slot.as_mut().unwrap_or(live);
                 site.advance(c, self.book.tick);
                 if self.book.tick.is_multiple_of(60) && site.charter && site.founded.is_none() {
@@ -203,11 +212,19 @@ impl Realm {
     pub fn policy(&mut self, c: &mut City, action: Policy) -> Result<(), String> {
         let m = &mut self.book.members[self.book.active];
         let f = &mut m.frontier;
-        if action == Policy::Find {
-            if f.site.as_ref().is_some_and(|s| s.owner.is_some()) {
+        if action == Policy::Next {
+            if f.sites.is_empty() {
+                return Err("Find land first".into());
+            }
+            f.selected = (f.selected + 1) % f.sites.len();
+            return Ok(());
+        }
+        if matches!(action, Policy::Find | Policy::NewSite) {
+            let new = action == Policy::NewSite || f.sites.is_empty();
+            if !new && f.site().is_some_and(|s| s.owner.is_some()) {
                 return Err("Release your existing claim first".into());
             }
-            let previous = f.site.as_ref().map(|s| s.anchor);
+            let previous = f.site().map(|s| s.anchor);
             let mut options = Vec::new();
             for (&i, l) in &c.world.lots {
                 if i >= PLANE || !l.kind.road() || !c.cart_open(i) {
@@ -232,7 +249,7 @@ impl Realm {
                         founders: vec![],
                         reason: String::new(),
                     };
-                    if site.clear(c) {
+                    if site.clear(c) && !f.sites.iter().any(|s| s.overlaps(&site)) {
                         options.push(site);
                     }
                 }
@@ -243,10 +260,15 @@ impl Realm {
                 .find(|s| Some(s.anchor) > previous)
                 .or_else(|| options.first())
                 .ok_or("Extend a surface road into clear land")?;
-            f.site = Some(next.clone());
+            if new {
+                f.selected = f.sites.len();
+                f.sites.push(next.clone());
+            } else {
+                f.sites[f.selected] = next.clone();
+            }
             return Ok(());
         }
-        let site = f.site.as_mut().ok_or("Find clear land first")?;
+        let site = f.sites.get_mut(f.selected).ok_or("Find clear land first")?;
         match action {
             Policy::Delegate | Policy::Grant | Policy::Tax | Policy::Freedom => {
                 return c.govern(site, self.book.tick, action)
@@ -299,9 +321,10 @@ impl Realm {
                 if site.zoned.is_some() {
                     return Err("Cannot abandon an established settlement".into());
                 }
-                f.site = None;
+                f.sites.remove(f.selected);
+                f.selected = f.selected.min(f.sites.len().saturating_sub(1));
             }
-            Policy::Find => unreachable!(),
+            Policy::Find | Policy::NewSite | Policy::Next => unreachable!(),
         }
         Ok(())
     }
@@ -319,6 +342,34 @@ mod tests {
         let mut w = Realm::create(91);
         w.add(c, None).unwrap();
         w.activate(0).unwrap()
+    }
+    #[test]
+    fn frontier_multiple() -> Result<(), String> {
+        let (mut w, mut c) = setup();
+        establish(&mut w, &mut c)?;
+        w.policy(&mut c, Policy::Grant)?;
+        c.edit(tile(70, 70).unwrap(), tile(75, 70).unwrap(), Road);
+        w.policy(&mut c, Policy::NewSite)?;
+        for action in [
+            Policy::Survey,
+            Policy::Claim,
+            Policy::Outpost,
+            Policy::Charter,
+        ] {
+            w.policy(&mut c, action)?;
+            for _ in 0..240 {
+                w.step(&mut c);
+            }
+        }
+        assert_eq!(c.world.finance.councils.len(), 2);
+        let before = c.world.finance.councils[0].cash;
+        w.policy(&mut c, Policy::Grant)?;
+        assert_eq!(c.world.finance.councils[0].cash, before);
+        w.policy(&mut c, Policy::Next)?;
+        let (w, c) = w.stage(&c)?.activate(0)?;
+        assert_eq!(w.book.members[0].frontier.selected, 0);
+        assert_eq!(c.world.finance.councils.len(), 2);
+        Ok(())
     }
     #[test]
     fn frontier_government() -> Result<(), String> {
@@ -339,11 +390,11 @@ mod tests {
         for _ in 0..DAY * 2 {
             w.step(&mut c);
         }
-        let gov = c.world.finance.village.as_ref().unwrap();
+        let gov = c.world.finance.councils.first().unwrap();
         assert!(gov.independent.is_some() && gov.governor.is_some());
         assert!(c.valid_finance());
         let (_, mut restored) = w.stage(&c)?.activate(0)?;
-        assert_eq!(restored.world.finance.village.as_ref(), Some(gov));
+        assert_eq!(restored.world.finance.councils.first(), Some(gov));
         restored.consolidate_village();
         assert!(restored.valid_finance());
         Ok(())
@@ -352,7 +403,7 @@ mod tests {
     fn frontier_village() -> Result<(), String> {
         let (mut w, mut c) = setup();
         establish(&mut w, &mut c)?;
-        let site = w.book.members[0].frontier.site.as_ref().unwrap();
+        let site = w.book.members[0].frontier.site().unwrap();
         assert!(site.founded.is_some(), "{}", site.reason);
         assert!(site.population(&c) > 0);
         assert!(w.policy(&mut c, Policy::Release).is_err());
@@ -391,16 +442,13 @@ mod tests {
         assert!(w.policy(&mut c, Policy::Claim).is_err());
         assert_eq!(cash - c.world.finance.cash, 120);
         let copy = w.stage(&c)?;
-        assert_eq!(
-            copy.book.members[0].frontier.site.as_ref().unwrap().owner,
-            Some(1)
-        );
+        assert_eq!(copy.book.members[0].frontier.site().unwrap().owner, Some(1));
         w.policy(&mut c, Policy::Outpost)?;
         assert!(w.policy(&mut c, Policy::Outpost).is_err());
         assert_eq!(cash - c.world.finance.cash, 300);
         w.stage(&c)?;
         w.policy(&mut c, Policy::Release)?;
-        assert!(w.book.members[0].frontier.site.is_none());
+        assert!(w.book.members[0].frontier.site().is_none());
         Ok(())
     }
 }

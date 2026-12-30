@@ -161,7 +161,7 @@ fn driver(m: &mut Mesh, pos: V, dir: V, phase: f32, tools: bool, range: f32, mov
 pub(super) fn traffic(g: &Meadow, m: &mut Mesh) {
     if let Some(w) = &g.realm {
         let id = w.book.members[w.book.active].id;
-        if let Some(s) = &w.book.members[w.book.active].frontier.site {
+        for s in &w.book.members[w.book.active].frontier.sites {
             let p = point(s.anchor) + V::Y * 0.14;
             if (1..181).contains(&s.survey) {
                 let d = f32::from(s.survey - 1) * 76. / 180.;
