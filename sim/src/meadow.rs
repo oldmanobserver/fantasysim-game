@@ -457,13 +457,13 @@ impl City {
         if a >= SIZE || b >= SIZE || floor(a) != floor(b) || k == Inspect {
             return 0;
         }
-        let special = if k.special() {
-            let Some(p) = self.placement(a, k) else {
+        let (a, special) = if k.special() {
+            let Some((root, p)) = self.civic_site(a, k) else {
                 return 0;
             };
-            Some(p)
+            (root, Some(p))
         } else {
-            None
+            (a, None)
         };
         let ids: Vec<_> = if let Some(p) = special {
             p.cells(a)
@@ -624,6 +624,7 @@ impl City {
     }
     fn rebuild(&mut self) {
         self.connect();
+        self.reconnect_reservations();
         self.utility_cleanup();
         self.sync_economy();
         self.estate_staff();
@@ -1020,6 +1021,7 @@ impl City {
         {
             return Err("Invalid neighborhood ledger".into());
         }
+        candidate.reconnect_reservations();
         candidate.utility_cleanup();
         candidate.census();
         *self = candidate;

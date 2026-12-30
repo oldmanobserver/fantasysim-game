@@ -757,7 +757,7 @@ fn flat_brush(g: &Meadow) -> Mesh {
             return m;
         }
         if g.tool.special() {
-            if let Some(plot) = g.city.placement(a, g.tool) {
+            if let Some((a, plot)) = g.city.civic_site(a, g.tool) {
                 rect(
                     &mut m,
                     point(plot.front) + V::Y * 0.08,

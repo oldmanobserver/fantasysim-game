@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## Civic road frontage
+
+School and clinic previews and placement prefer a connected entrance while retaining the clicked tile. On load and road edits, unstarted disconnected reservations can reorient on their existing footprint without a new charge. Sites without a valid entrance still wait. Verified 183 simulation tests, three civic preview tests, strict Clippy and a local release build. Manual review of the reported town remains open.
+
 ## First Settlement road practice
 
 Steps 41 and 42 restore a wide street view and allow pan, orbit, zoom and reset. The optional drag uses real Freehand placement and bills the town. Snap to grid keeps the original 55-step progression. The lesson reuses the Roads and trade introduction to Freehand and the existing gold-line drag narration. The first_settlement_freehand_practice test covers retry, projected markers and billing. settings_offscreen captures both steps.

@@ -75,7 +75,43 @@ impl City {
                 .min_by_key(|p| self.network[p.front as usize] == SIZE)
         })
     }
+    /// Preserve a connected corner click. Otherwise search nearby entrance
+    /// corners, keeping the cursor inside the proposed footprint.
+    pub fn civic_site(&self, click: Id, k: Use) -> Option<(Id, Plot)> {
+        if !k.special() || click >= SIZE {
+            return None;
+        }
+        let fallback = self.placement(click, k);
+        if fallback.is_some_and(|p| self.network[p.front as usize] != SIZE) {
+            return fallback.map(|p| (click, p));
+        }
+        let &(w, d) = k.sizes(&self.civic).first()?;
+        let radius = i32::from(w.max(d)) - 1;
+        let x = i32::from(click % SIDE);
+        let z = i32::from(click % PLANE / SIDE);
+        let mut best = None;
+        for dz in -radius..=radius {
+            for dx in -radius..=radius {
+                let distance = dx.abs() + dz.abs();
+                if distance == 0 || best.is_some_and(|(n, _, _)| n <= distance) {
+                    continue;
+                }
+                let Some(i) = tile(x + dx, z + dz) else {
+                    continue;
+                };
+                let root = i + floor(click) * PLANE;
+                if let Some(p) = self.placement_covering(root, k, click) {
+                    best = Some((distance, root, p));
+                }
+            }
+        }
+        best.map(|(_, root, p)| (root, p))
+            .or_else(|| fallback.map(|p| (click, p)))
+    }
     pub fn placement(&self, id: Id, k: Use) -> Option<Plot> {
+        self.placement_covering(id, k, id)
+    }
+    fn placement_covering(&self, id: Id, k: Use, click: Id) -> Option<Plot> {
         if id >= SIZE {
             return None;
         }
@@ -105,7 +141,8 @@ impl City {
             for front in adjacent(id) {
                 let connected = self.network[front as usize] != SIZE;
                 if !connected
-                    && (!k.special()
+                    && (click != id
+                        || !k.special()
                         || self.root(front) != front
                         || self.world.lots.get(&front).is_some_and(|l| l.progress > 0))
                 {
@@ -120,6 +157,7 @@ impl City {
                     };
                     let cells = p.cells(id);
                     if !cells.is_empty()
+                        && (click == id || cells.contains(&click))
                         && cells.iter().all(|&i| {
                             self.can_zone(i, k) && (!k.special() || self.vertical_clear(i))
                         })
@@ -151,6 +189,44 @@ impl City {
         }
         future
     }
+    // A reservation from an earlier save may have its gate on the far side.
+    // Only move the entrance of unstarted sites, never the occupied cells.
+    pub(super) fn reconnect_reservations(&mut self) {
+        let mut changes = Vec::new();
+        for (&old, &plot) in &self.world.plots {
+            let lot = &self.world.lots[&old];
+            if !lot.kind.special() || lot.progress != 1 || self.network[plot.front as usize] != SIZE
+            {
+                continue;
+            }
+            let cells = plot.cells(old);
+            'found: for &root in &cells {
+                for front in adjacent(root).filter(|&i| self.network[i as usize] != SIZE) {
+                    for (width, depth) in [(plot.width, plot.depth), (plot.depth, plot.width)] {
+                        for reverse in [false, true] {
+                            let candidate = Plot {
+                                front,
+                                width,
+                                depth,
+                                reverse,
+                            };
+                            if candidate.cells(root) == cells {
+                                changes.push((old, root, candidate));
+                                break 'found;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for (old, root, plot) in changes {
+            self.world.plots.remove(&old);
+            self.world.lots.get_mut(&old).unwrap().progress = 0;
+            self.world.lots.get_mut(&root).unwrap().progress = 1;
+            self.world.civics.relocate(old, root);
+            self.claim(root, plot);
+        }
+    }
     pub(super) fn claim(&mut self, id: Id, p: Plot) {
         for cell in p.cells(id) {
             self.owners[cell as usize] = id
@@ -168,7 +244,8 @@ impl World {
             let cells = p.cells(id);
             if cells.is_empty()
                 || l.progress == 0
-                || !l.kind.sizes(civic).contains(&(p.width, p.depth))
+                || !(l.kind.sizes(civic).contains(&(p.width, p.depth))
+                    || l.kind.special() && l.kind.sizes(civic).contains(&(p.depth, p.width)))
                 || !cells.into_iter().all(|i| {
                     used.insert(i)
                         && self
@@ -190,6 +267,71 @@ mod tests {
     use super::*;
     fn city() -> City {
         City::new(42, [36, 12, 16, 30, 24])
+    }
+    #[test]
+    fn rear_click_faces_existing_street() {
+        let center = tile(48, 48).unwrap();
+        for k in [School, Clinic] {
+            for direction in [1, -1, SIDE as i32, -(SIDE as i32)] {
+                let mut c = city();
+                let road = (i32::from(center) + direction * 2) as Id;
+                c.edit(road, road, Road);
+                let (root, p) = c.civic_site(center, k).unwrap();
+                assert_eq!(p.front, road);
+                assert!(p.cells(root).contains(&center));
+                let plan = CivicPlan {
+                    style: 2,
+                    access: 1,
+                };
+                assert!(c.place_civic(center, k, plan) > 0);
+                assert_eq!(c.root(center), root);
+                assert_eq!(c.world.civics.get(root), plan);
+                assert_eq!(c.door(center), Some(road));
+                assert_eq!(c.total.pending[k.service().unwrap()], 1);
+                c.restore(&c.encode().unwrap()).unwrap();
+                for _ in 0..6 {
+                    c.step();
+                }
+                assert!(c.world.lots[&root].built());
+            }
+        }
+    }
+    #[test]
+    fn saved_reservation_reconnects_without_rebuying_land() {
+        let mut c = city();
+        let id = tile(48, 48).unwrap();
+        let plan = CivicPlan {
+            style: 3,
+            access: 2,
+        };
+        c.place_civic(id, School, plan);
+        let cells = c.property(id);
+        let road = cells
+            .iter()
+            .flat_map(|&i| adjacent(i))
+            .find(|&i| !cells.contains(&i) && !adjacent(id).any(|j| i == j))
+            .unwrap();
+        // Recreate an old save without running the new road edit handling.
+        c.world.lots.insert(
+            road,
+            Lot {
+                kind: Road,
+                progress: 6,
+            },
+        );
+        let cash = c.world.finance.cash;
+        c.restore(&c.encode().unwrap()).unwrap();
+        let root = c.root(id);
+        assert_eq!(c.door(id), Some(road));
+        assert_eq!(c.property(id), cells);
+        assert_eq!(c.world.finance.cash, cash);
+        assert_eq!(c.world.civics.get(root), plan);
+        assert_eq!(c.total.pending[4], 1);
+        c.restore(&c.encode().unwrap()).unwrap();
+        for _ in 0..6 {
+            c.step();
+        }
+        assert!(c.world.lots[&root].built());
     }
     #[test]
     fn civic_overpaint_is_atomic() {

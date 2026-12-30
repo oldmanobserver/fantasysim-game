@@ -28,6 +28,11 @@ impl CivicPlan {
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CivicSites(BTreeMap<Id, CivicPlan>);
 impl CivicSites {
+    pub(super) fn relocate(&mut self, old: Id, root: Id) {
+        if let Some(plan) = self.0.remove(&old) {
+            self.0.insert(root, plan);
+        }
+    }
     pub(super) fn remove(&mut self, i: Id) {
         self.0.remove(&i);
     }
@@ -131,7 +136,7 @@ impl City {
         let p = self.civic_design(id, p);
         let cells = self.edit(id, id, k);
         if cells > 0 {
-            self.world.civics.insert(id, p);
+            self.world.civics.insert(self.root(id), p);
         }
         cells
     }
