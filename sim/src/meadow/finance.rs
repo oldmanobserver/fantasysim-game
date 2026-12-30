@@ -408,15 +408,20 @@ impl City {
                 let levy_fraction = old.as_ref().map_or(0, |a| a.levy_fraction);
                 let prior = old.as_ref().map_or(0, |a| a.quote);
                 let fraction = old.as_ref().map_or(0, |a| a.fraction);
-                let cash = old.map_or_else(
-                    || {
-                        // Arriving capital pays the private builder. Only retained cash enters the city.
-                        let retained = if household { 95 } else { 300 } - plots * 4;
-                        f.outside -= retained;
-                        retained
-                    },
-                    |a| a.cash,
-                );
+                let cash = if let Some(n) = household.then(|| w.society.take_purse(id)).flatten() {
+                    f.outside += old.as_ref().map_or(0, |a| a.cash) - n;
+                    n
+                } else {
+                    old.map_or_else(
+                        || {
+                            // Arriving capital pays the private builder. Only retained cash enters the city.
+                            let retained = if household { 95 } else { 300 } - plots * 4;
+                            f.outside -= retained;
+                            retained
+                        },
+                        |a| a.cash,
+                    )
+                };
                 let acct = Account {
                     cash,
                     value,

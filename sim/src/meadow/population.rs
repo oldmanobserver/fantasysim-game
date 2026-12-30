@@ -2,6 +2,7 @@
 use super::*;
 #[path = "housing.rs"]
 mod housing;
+pub use housing::Passport;
 #[path = "kin.rs"]
 mod kin;
 use crate::meadow::lives::{span, YEAR};

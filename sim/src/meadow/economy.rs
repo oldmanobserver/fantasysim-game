@@ -284,7 +284,7 @@ impl City {
             // below or by their explicit rebuild, not by rescanning every registry each tick.
             self.world
                 .society
-                .displaced(&self.world.careers, &e, &sites);
+                .displaced(&mut self.world.finance, &self.world.careers, &e, &sites);
             self.world.textiles.cleanup(&sites);
             self.world.rites.retain_sites(&sites);
             self.world.enterprises.retain_sites(&sites);

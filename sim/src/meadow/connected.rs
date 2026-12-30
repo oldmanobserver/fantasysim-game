@@ -75,6 +75,12 @@ impl Realm {
             towns: vec![],
         }
     }
+    pub fn citizen(&self, live: &City, i: usize, id: u64) -> Option<society::Passport> {
+        let m = self.book.members.get(i)?;
+        let c = self.town(live, i);
+        c.world.economy.residents.get(&id)?;
+        Some(c.world.society.passport(self.book.world_id, m.id, id))
+    }
     pub fn town<'a>(&'a self, live: &'a City, i: usize) -> &'a City {
         self.towns[i].as_ref().unwrap_or(live)
     }
@@ -319,6 +325,38 @@ impl Realm {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn frontier_identity() -> Result<(), String> {
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        let a = tile(44, 46).unwrap();
+        c.author(creator::Action::Village, a, a)?;
+        for _ in 0..720 {
+            c.step();
+        }
+        let mut w = Realm::create(1);
+        w.add(c.clone(), None)?;
+        w.add(c.clone(), None)?;
+        let (&id, r) = c.world.economy.residents.iter().next().unwrap();
+        let who = w.citizen(&c, 0, id).unwrap();
+        assert_ne!(Some(who), w.citizen(&c, 1, id));
+        let home = r.home;
+        let (w, mut live) = w.activate(0)?;
+        live.edit(home, home, Erase);
+        live.edit(tile(59, 46).unwrap(), tile(65, 46).unwrap(), Road);
+        live.edit(tile(61, 47).unwrap(), tile(61, 49).unwrap(), Homes);
+        for _ in 0..60 {
+            live.step();
+        }
+        let staged = w.stage(&live)?;
+        assert!(live
+            .world
+            .economy
+            .residents
+            .keys()
+            .any(|&i| i != id && staged.citizen(&live, 0, i) == Some(who)));
+        assert!(live.valid_finance());
+        Ok(())
+    }
     #[test]
     fn atomic_pair_and_recovery() -> Result<(), String> {
         let root = std::env::temp_dir().join(format!(

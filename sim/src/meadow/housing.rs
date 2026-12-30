@@ -5,10 +5,16 @@ use super::*;
 pub(super) struct Housing {
     waiting: VecDeque<Displaced>,
     rehoused: u64,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    identities: BTreeMap<u64, Passport>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    purses: BTreeMap<Id, i64>,
 }
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Displaced {
+pub(in crate::meadow) struct Displaced {
+    #[serde(default)]
+    cash: Option<i64>,
     home: Id,
     members: Vec<(u64, u32)>,
     roots: Vec<u8>,
@@ -18,6 +24,7 @@ struct Displaced {
 impl Society {
     pub(in crate::meadow) fn displaced(
         &mut self,
+        finance: &mut finance::Finance,
         training: &careers::Careers,
         e: &Economy,
         sites: &BTreeMap<Id, Use>,
@@ -33,7 +40,15 @@ impl Society {
             }
         }
         for (home, members) in displaced {
+            let cash = p.housing.purses.remove(&home).or_else(|| {
+                finance.households.get_mut(&home).map(|a| {
+                    let n = std::mem::take(&mut a.cash);
+                    finance.outside += n;
+                    n
+                })
+            });
             p.housing.waiting.push_back(Displaced {
+                cash,
                 home,
                 training: members
                     .iter()
@@ -69,11 +84,20 @@ impl Society {
         let Some(group) = index.and_then(|i| p.housing.waiting.remove(i)) else {
             return false;
         };
+        if let Some(n) = group.cash {
+            p.housing.purses.insert(home, n);
+        }
         p.sizes.insert(home, group.members.len() as u32);
         let mut map = BTreeMap::new();
         for (i, (old, age)) in group.members.into_iter().enumerate() {
             let id = first + i as u64;
             map.insert(old, id);
+            let identity = p.housing.identities.remove(&old).unwrap_or(Passport {
+                world: 0,
+                map: 0,
+                person: old,
+            });
+            p.housing.identities.insert(id, identity);
             roots.insert(id, group.roots[i]);
             if let Some(r) = &group.training[i] {
                 training.records.insert(id, r.clone());
@@ -110,6 +134,16 @@ impl City {
     pub(super) fn valid_housing(&self) -> bool {
         let e = &self.world.economy;
         let mut seen = std::collections::BTreeSet::new();
+        let h = &self.world.society.population.housing;
+        if h.identities.iter().any(|(&id, p)| {
+            id == 0 || id > e.next_id || p.person == 0 || (p.map == 0) != (p.world == 0)
+        }) || h
+            .purses
+            .iter()
+            .any(|(&id, &n)| id >= SIZE || !(0..=1_000_000_000_000_000).contains(&n))
+        {
+            return false;
+        }
         self.world
             .society
             .population
@@ -118,6 +152,8 @@ impl City {
             .iter()
             .all(|g| {
                 g.home < SIZE
+                    && g.cash
+                        .is_none_or(|n| (0..=1_000_000_000_000_000).contains(&n))
                     && (1..=6).contains(&g.members.len())
                     && g.members.len() == g.roots.len()
                     && g.training.len() == g.members.len()
@@ -228,4 +264,43 @@ fn displaced_family_takes_a_served_plot() {
         city.restore(&city.encode().unwrap()).unwrap();
     }
     assert!(c.world == restored.world);
+}
+
+/// Local resident numbers may repeat across settlements and change on rehousing.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
+pub struct Passport {
+    pub world: u64,
+    pub map: u64,
+    pub person: u64,
+}
+impl Society {
+    pub(in crate::meadow) fn take_purse(&mut self, home: Id) -> Option<i64> {
+        self.population.housing.purses.remove(&home)
+    }
+    pub fn passport(&self, world: u64, map: u64, id: u64) -> Passport {
+        let mut p = self
+            .population
+            .housing
+            .identities
+            .get(&id)
+            .copied()
+            .unwrap_or(Passport {
+                world,
+                map,
+                person: id,
+            });
+        if p.world == 0 {
+            p.world = world;
+            p.map = map;
+        }
+        p
+    }
+    pub fn parents_of(&self, home: Id, id: u64) -> Option<[u64; 2]> {
+        self.population
+            .families
+            .get(&home)?
+            .parents
+            .get(&id)
+            .copied()
+    }
 }

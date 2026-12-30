@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | LF-A | Preserve citizen identity and household savings through rehousing
+
+Passport keys scope a person to the original world and map. Local rehousing carries identity, savings and existing family ties. Tested ID collisions across two towns, relocation and save verification.
+
 ## 2026-12-30 | Connected Realms commerce playtest and six-city performance
 
 See [the benchmark and reproduction steps](Connected-Realms-Review.md). Automated commerce, stale switch recovery and opposite-view replay passed. The six-city run used 68,256 residents. Median switches fell from 2,341 to 446.5 ms. Integrated review 20261230-090600-625 passed format, build, lint, tests, replay and capture. Route targets met. Workspace 381 passed. Release executable rebuilt. Next review should measure autosave interruptions in longer sessions with different city layouts and observe a new player setting up a trade.
