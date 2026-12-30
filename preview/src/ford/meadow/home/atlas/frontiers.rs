@@ -173,13 +173,33 @@ impl Meadow {
                 230.,
                 0,
                 &format!(
-                    "{}   /   East {}   South {}   /   15 x 5",
+                    "{}   /   East {}   South {}   /   {} x 5",
                     s.status(),
                     s.anchor % SIDE,
-                    s.anchor / SIDE
+                    s.anchor / SIDE,
+                    15 * (1 + s.extra.len())
                 ),
                 WHITE,
             );
+            if self
+                .city
+                .world
+                .finance
+                .councils
+                .iter()
+                .any(|v| v.anchor == s.anchor && v.independent.is_none())
+            {
+                btn(
+                    c,
+                    [850., 268., 300., 40.],
+                    if s.expand {
+                        "Growth / On"
+                    } else {
+                        "Growth / Off"
+                    },
+                    Land(Policy::Expand),
+                );
+            }
             if s.survey == 0 {
                 btn(
                     c,
@@ -299,6 +319,8 @@ impl Meadow {
                     0,
                     if s.outpost.is_some() && !s.supplied {
                         "Supply interrupted. Check funds and road access."
+                    } else if s.founded.is_some() && !s.reason.is_empty() {
+                        &s.reason
                     } else {
                         "Upkeep   2 crowns per day   /   Needs road access"
                     },

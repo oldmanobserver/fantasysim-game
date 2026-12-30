@@ -212,19 +212,22 @@ pub(super) fn traffic(g: &Meadow, m: &mut Mesh) {
             } else {
                 [0.38, 0.92, 0.91]
             };
-            for x in [-1., 29.] {
+            for anchor in s.blocks() {
+                let p = point(anchor) + V::Y * 0.14;
+                for x in [-1., 29.] {
+                    for z in [-1., 9.] {
+                        let at = p + V::new(x, 0., z);
+                        block(m, at, 0.16, 1.6, 0.16, WOOD);
+                        block(m, at + V::new(0.48, 1.25, 0.), 1., 0.48, 0.07, dye);
+                    }
+                    for i in 0..10 {
+                        block(m, p + V::new(x, 0., i as f32 - 0.5), 0.11, 0.12, 0.65, dye);
+                    }
+                }
                 for z in [-1., 9.] {
-                    let at = p + V::new(x, 0., z);
-                    block(m, at, 0.16, 1.6, 0.16, WOOD);
-                    block(m, at + V::new(0.48, 1.25, 0.), 1., 0.48, 0.07, dye);
-                }
-                for i in 0..10 {
-                    block(m, p + V::new(x, 0., i as f32 - 0.5), 0.11, 0.12, 0.65, dye);
-                }
-            }
-            for z in [-1., 9.] {
-                for i in 0..30 {
-                    block(m, p + V::new(i as f32 - 0.5, 0., z), 0.65, 0.12, 0.11, dye);
+                    for i in 0..30 {
+                        block(m, p + V::new(i as f32 - 0.5, 0., z), 0.65, 0.12, 0.11, dye);
+                    }
                 }
             }
         }

@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | LFX-3 | Grow village territory through funded weekly reviews
+
+Add up to two contiguous blocks with real roads and zoning, local taxes, validated claims and boundary flags. Nine simulation checks passed.
+
 ## 2026-12-30 | LFX-2 | Let adults seek work and lodging across consenting maps
 
 Weekly optional moves compare employment, available space and services. Protect household heads and partners and carry passports, savings, kin and training. Volunteer and displaced crossing tests passed.

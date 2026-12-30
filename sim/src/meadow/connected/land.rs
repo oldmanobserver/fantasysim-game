@@ -4,6 +4,7 @@ pub enum Policy {
     Find,
     Next,
     NewSite,
+    Expand,
     Delegate,
     Tax,
     Grant,
@@ -17,6 +18,10 @@ pub enum Policy {
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Site {
     pub anchor: Id,
+    #[serde(default)]
+    pub extra: Vec<Id>,
+    #[serde(default)]
+    pub expand: bool,
     pub owner: Option<u64>,
     pub claimed: Option<u64>,
     #[serde(default)]
@@ -37,12 +42,36 @@ pub struct Site {
     pub reason: String,
 }
 impl Site {
+    pub fn blocks(&self) -> impl Iterator<Item = Id> + '_ {
+        std::iter::once(self.anchor).chain(self.extra.iter().copied())
+    }
+    pub(super) fn contiguous(a: Id, extra: &[Id]) -> bool {
+        let (mut lo, mut hi) = (a, a);
+        extra.len() <= 2
+            && extra.iter().all(|&b| {
+                if b / SIDE != a / SIDE || b % SIDE > SIDE - 15 {
+                    return false;
+                }
+                if b + 15 == lo {
+                    lo = b;
+                    true
+                } else if hi + 15 == b {
+                    hi = b;
+                    true
+                } else {
+                    false
+                }
+            })
+    }
     pub(super) fn overlaps(&self, other: &Self) -> bool {
-        (self.anchor % SIDE).abs_diff(other.anchor % SIDE) < 15
-            && (self.anchor / SIDE).abs_diff(other.anchor / SIDE) < 5
+        (self.anchor / SIDE).abs_diff(other.anchor / SIDE) < 5
+            && self
+                .blocks()
+                .any(|a| other.blocks().any(|b| (a % SIDE).abs_diff(b % SIDE) < 15))
     }
     pub(super) fn valid(&self, map: u64, tick: u64) -> bool {
-        (!self.charter || self.outpost.is_some())
+        (self.founded.is_some() || (!self.expand && self.extra.is_empty()))
+            && (!self.charter || self.outpost.is_some())
             && self.founders.len() <= 450
             && self.reason.len() < 160
             && self
@@ -56,6 +85,7 @@ impl Site {
                 .outpost
                 .is_none_or(|d| self.claimed.is_some_and(|v| v <= d && d <= tick))
             && self.anchor < PLANE
+            && Site::contiguous(self.anchor, &self.extra)
             && self.anchor % SIDE <= SIDE - 15
             && self.anchor / SIDE <= SIDE - 5
             && match (self.owner, self.claimed) {
@@ -66,8 +96,10 @@ impl Site {
     }
     pub fn contains(&self, i: Id) -> bool {
         i < PLANE
-            && (self.anchor % SIDE..self.anchor % SIDE + 15).contains(&(i % SIDE))
-            && (self.anchor / SIDE..self.anchor / SIDE + 5).contains(&(i / SIDE))
+            && std::iter::once(&self.anchor).chain(&self.extra).any(|&a| {
+                (a % SIDE..a % SIDE + 15).contains(&(i % SIDE))
+                    && (a / SIDE..a / SIDE + 5).contains(&(i / SIDE))
+            })
     }
     pub fn status(&self) -> &'static str {
         if self.founded.is_some() {
@@ -93,8 +125,8 @@ impl Site {
         }
     }
     pub fn access(&self, c: &City) -> bool {
-        [self.anchor, self.anchor + 14]
-            .into_iter()
+        self.blocks()
+            .flat_map(|a| [a, a + 14])
             .flat_map(adjacent)
             .any(|i| {
                 !self.contains(i)
@@ -160,7 +192,25 @@ impl Site {
         }
         // Publish only a complete, paid layout. Ordinary construction still
         // decides when each property opens and which households move in.
+        self.layout(c, None)?;
+        self.zoned = Some(t);
+        self.reason = "Building the first homes".into();
+        Ok(())
+    }
+    fn layout(&self, c: &mut City, local: Option<Id>) -> Result<(), &'static str> {
         let mut candidate = c.clone();
+        if let Some(anchor) = local {
+            let f = &mut candidate.world.finance;
+            if f.unlimited {
+                return Err("Local growth needs a funded economy");
+            }
+            f.councils
+                .iter_mut()
+                .find(|v| v.anchor == anchor)
+                .unwrap()
+                .cash -= 30;
+            f.cash += 30;
+        }
         candidate.undo.clear();
         candidate.redo.clear();
         let a = self.anchor;
@@ -179,9 +229,47 @@ impl Site {
             candidate.undo.clear();
         }
         *c = candidate;
-        self.zoned = Some(t);
-        self.reason = "Building the first homes".into();
+
         Ok(())
+    }
+    fn grow(&mut self, c: &mut City, others: &[Site]) -> Result<(), &'static str> {
+        if self.extra.len() >= 2 {
+            return Err("Reached three blocks");
+        }
+        if !self.supplied || !self.access(c) {
+            return Err("Restore road access and supply");
+        }
+        if self.population(c) < 3 * (1 + self.extra.len()) && !c.short_on_housing() {
+            return Err("Waiting for housing demand");
+        }
+        let i = c
+            .world
+            .finance
+            .councils
+            .iter()
+            .position(|v| v.anchor == self.anchor)
+            .ok_or("No council")?;
+        if c.world.finance.councils[i].cash < 44 {
+            return Err("Growth needs 30 crowns plus 14 in reserve");
+        }
+        let lo = self.blocks().min().unwrap();
+        let hi = self.blocks().max().unwrap();
+        for a in [Some(hi + 15), lo.checked_sub(15)].into_iter().flatten() {
+            if a / SIDE != self.anchor / SIDE || a % SIDE > SIDE - 15 {
+                continue;
+            }
+            let mut next = self.clone();
+            next.anchor = a;
+            next.extra.clear();
+            if others.iter().any(|s| s.overlaps(&next)) || !next.clear(c) || !next.access(c) {
+                continue;
+            }
+            next.layout(c, Some(self.anchor))?;
+            self.extra.push(a);
+            c.world.finance.councils[i].extra.push(a);
+            return Ok(());
+        }
+        Err("No clear adjacent block on the village road")
     }
     fn clear(&self, c: &City) -> bool {
         (0..5).all(|z| {
@@ -198,6 +286,20 @@ impl Site {
 impl Realm {
     pub(super) fn frontier_tick(&mut self, live: &mut City) {
         for (m, slot) in self.book.members.iter_mut().zip(&mut self.towns) {
+            if self.book.tick.is_multiple_of(7 * DAY) {
+                let c = slot.as_mut().unwrap_or(live);
+                for i in 0..m.frontier.sites.len() {
+                    let mut site = m.frontier.sites[i].clone();
+                    if site.expand && site.founded.is_some() {
+                        site.reason = site
+                            .grow(c, &m.frontier.sites)
+                            .err()
+                            .unwrap_or("Added a block for 30 crowns")
+                            .into();
+                        m.frontier.sites[i] = site;
+                    }
+                }
+            }
             for site in &mut m.frontier.sites {
                 let c = slot.as_mut().unwrap_or(live);
                 site.advance(c, self.book.tick);
@@ -238,6 +340,8 @@ impl Realm {
                     }
                     let site = Site {
                         anchor: tile(u, v).unwrap(),
+                        extra: vec![],
+                        expand: false,
                         owner: None,
                         claimed: None,
                         survey: 0,
@@ -270,6 +374,23 @@ impl Realm {
         }
         let site = f.sites.get_mut(f.selected).ok_or("Find clear land first")?;
         match action {
+            Policy::Expand => {
+                if !c
+                    .world
+                    .finance
+                    .councils
+                    .iter()
+                    .any(|v| v.anchor == site.anchor && v.independent.is_none())
+                {
+                    return Err("Requires a village under your rule".into());
+                }
+                site.expand = !site.expand;
+                site.reason = if site.expand {
+                    "Weekly review / Need 44 crowns".into()
+                } else {
+                    String::new()
+                };
+            }
             Policy::Delegate | Policy::Grant | Policy::Tax | Policy::Freedom => {
                 return c.govern(site, self.book.tick, action)
             }
@@ -369,6 +490,23 @@ mod tests {
         let (w, c) = w.stage(&c)?.activate(0)?;
         assert_eq!(w.book.members[0].frontier.selected, 0);
         assert_eq!(c.world.finance.councils.len(), 2);
+        Ok(())
+    }
+    #[test]
+    fn frontier_growth() -> Result<(), String> {
+        let (mut w, mut c) = setup();
+        establish(&mut w, &mut c)?;
+        w.policy(&mut c, Policy::Expand)?;
+        w.policy(&mut c, Policy::Grant)?;
+        let before = c.world.finance.cash;
+        w.book.tick = 7 * DAY;
+        w.frontier_tick(&mut c);
+        let site = w.book.members[0].frontier.site().unwrap();
+        assert_eq!(site.extra.len(), 1, "{}", site.reason);
+        assert_eq!(before, c.world.finance.cash);
+        assert!(c.valid_finance());
+        assert!(c.world.finance.councils[0].contains(site.extra[0]));
+        w.stage(&c)?.activate(0)?;
         Ok(())
     }
     #[test]

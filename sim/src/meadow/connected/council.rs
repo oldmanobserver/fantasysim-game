@@ -2,6 +2,8 @@ use super::*;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Council {
     pub anchor: Id,
+    #[serde(default)]
+    pub extra: Vec<Id>,
     pub tax: u32,
     pub cash: i64,
     pub revenue: i64,
@@ -14,6 +16,7 @@ impl Council {
     pub(super) fn new(anchor: Id, tax: u32) -> Self {
         Self {
             anchor,
+            extra: vec![],
             tax,
             cash: 0,
             revenue: 0,
@@ -25,6 +28,7 @@ impl Council {
     }
     pub(in crate::meadow) fn valid(&self) -> bool {
         self.anchor < PLANE
+            && Site::contiguous(self.anchor, &self.extra)
             && self.anchor % SIDE <= SIDE - 15
             && self.anchor / SIDE <= SIDE - 5
             && self.tax <= 30
@@ -36,8 +40,10 @@ impl Council {
     }
     pub(in crate::meadow) fn contains(&self, i: Id) -> bool {
         i < PLANE
-            && (self.anchor % SIDE..self.anchor % SIDE + 15).contains(&(i % SIDE))
-            && (self.anchor / SIDE..self.anchor / SIDE + 5).contains(&(i / SIDE))
+            && std::iter::once(&self.anchor).chain(&self.extra).any(|&a| {
+                (a % SIDE..a % SIDE + 15).contains(&(i % SIDE))
+                    && (a / SIDE..a / SIDE + 5).contains(&(i / SIDE))
+            })
     }
     pub(in crate::meadow) fn collect(&mut self, n: i64) -> i64 {
         let keep = if self.independent.is_some() { n } else { n / 2 };
