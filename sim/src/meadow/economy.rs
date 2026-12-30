@@ -130,6 +130,26 @@ impl City {
         }
     }
 }
+// Workforce capacity lives for one roster pass. Dense storage keeps large
+// city hiring proportional to workers and plots, without allocating a map
+// of every possible plot address for a small village.
+#[derive(Clone, Copy, Default)]
+struct Posts {
+    left: u8,
+    extra: u8,
+}
+enum Roster {
+    Dense(Vec<Posts>),
+    Sparse(BTreeMap<Id, Posts>),
+}
+impl Roster {
+    fn at(&mut self, id: Id) -> &mut Posts {
+        match self {
+            Self::Dense(v) => &mut v[id as usize],
+            Self::Sparse(m) => m.entry(id).or_default(),
+        }
+    }
+}
 impl Economy {
     pub fn conserved(&self) -> bool {
         let stored = self.stock.values().map(|&n| n as u128).sum::<u128>();
@@ -430,7 +450,7 @@ impl City {
             }
         }
         for list in jobs.values_mut() {
-            list.sort_by_key(|id| std::cmp::Reverse((sites[id].service(), *id)));
+            list.sort_by_cached_key(|id| std::cmp::Reverse((sites[id].service(), *id)));
         }
         // Retain workers in existing jobs whenever their positions still fit
         // the local workforce, giving food production and trade first call.
@@ -467,8 +487,14 @@ impl City {
         }
         // Assign a first post to each active site before filling further rounds.
         // Only districts with spare adults can open extra positions.
-        let mut available = active.clone();
-        let mut additional = BTreeMap::<Id, usize>::new();
+        let mut roster = if fronts.is_empty() {
+            Roster::Sparse(BTreeMap::new())
+        } else {
+            Roster::Dense(vec![Posts::default(); fronts.len()])
+        };
+        for &j in &active {
+            roster.at(j).left = 1;
+        }
         if self.world.enterprises.hiring {
             let mut spare = BTreeMap::<Id, usize>::new();
             for &d in districts.iter().flatten() {
@@ -501,7 +527,9 @@ impl City {
                         return false;
                     }
                     *left -= 1;
-                    *additional.entry(j).or_default() += 1;
+                    let posts = roster.at(j);
+                    posts.left += 1;
+                    posts.extra += 1;
                     true
                 });
                 if sites.is_empty() {
@@ -515,34 +543,23 @@ impl City {
                 continue;
             }
             r.job = r.job.filter(|&j| {
-                active.contains(&j)
-                    && network_for(self, j) == district
-                    && (available.remove(&j)
-                        || additional.get_mut(&j).is_some_and(|left| {
-                            if *left == 0 {
-                                return false;
-                            }
-                            *left -= 1;
-                            true
-                        }))
+                let posts = roster.at(j);
+                if posts.left == 0 || network_for(self, j) != district {
+                    return false;
+                }
+                posts.left -= 1;
+                true
             });
         }
         jobs.clear();
-        for job in available {
-            jobs.entry(network_for(self, job).unwrap())
-                .or_default()
-                .push(job);
-        }
-        for (job, count) in additional {
-            if count > 0 {
+        // Active is ordered by plot. Repeating remaining posts here preserves
+        // the original district order without another sort.
+        for &job in &active {
+            let n = roster.at(job).left;
+            if n > 0 {
                 jobs.entry(network_for(self, job).unwrap())
                     .or_default()
-                    .extend(std::iter::repeat_n(job, count));
-            }
-        }
-        if self.world.enterprises.hiring {
-            for list in jobs.values_mut() {
-                list.sort_unstable();
+                    .extend(std::iter::repeat_n(job, usize::from(n)));
             }
         }
         for (r, district) in e.residents.values_mut().zip(districts) {
@@ -555,12 +572,9 @@ impl City {
         if advance && self.world.ticks % (7 * 720) == 480 {
             self.exchange_posts(&mut e);
         }
-        let mut hands = BTreeMap::<Id, u64>::new();
-        if self.world.enterprises.hiring {
-            for job in e.residents.values().filter_map(|r| r.job) {
-                *hands.entry(job).or_default() += 1;
-            }
-        }
+        // Capacity was capped by eligible workers in each district. Every
+        // post is filled, and the weekly exchange only swaps incumbents.
+        debug_assert!(jobs.values().all(Vec::is_empty));
         let mut markets = BTreeMap::<Id, Vec<Id>>::new();
         let mut farms = BTreeMap::<Id, Vec<Id>>::new();
         for &id in &active {
@@ -577,7 +591,7 @@ impl City {
                         } else {
                             self.crop_rate()
                         };
-                        let extra = hands.get(&id).copied().unwrap_or(1) - 1;
+                        let extra = u64::from(roster.at(id).extra);
                         let rate = rate + rate * extra.min(10) / 10;
                         let phase = (self.world.ticks % 100 * 37 + u64::from(id) * 13) % 100;
                         let yield_units = rate / 100 + u64::from(phase < rate % 100);
@@ -610,7 +624,7 @@ impl City {
                         u64::from(craft),
                         self.world.ticks / 24 + u64::from(id),
                     );
-                    let kits = kits + (hands.get(&id).copied().unwrap_or(1) - 1) / 3;
+                    let kits = kits + (u64::from(roster.at(id).extra)) / 3;
                     for _ in 0..kits {
                         let farm = local[(e.repairs % local.len() as u64) as usize];
                         let stock = e.stock.get_mut(&farm).unwrap();

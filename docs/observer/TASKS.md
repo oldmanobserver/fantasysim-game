@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional industry 3 | Reuse funded staffing counts and preserve stable job order
+
+Six towns over 2160 ticks took a median 11.965 seconds versus 14.860 previously. All six runs agreed on population, treasury, spare tools and sector sales. Town state survived reloads.
+
 ## 2026-12-30 | Regional industry 2 | Provision workshop shifts from grain and crafted components
 
 Workshop towns with Markets feed reachable shifts from surplus grain and turn local components into extra tools. Added diagnostics, reciprocal grain and tool tests, and a three-day six-town benchmark. Forge, planning UI and release trials passed.
