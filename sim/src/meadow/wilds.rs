@@ -2,6 +2,8 @@
 //! including return of the relic. Camera and archive reads are pure.
 use super::*;
 use std::collections::VecDeque;
+mod board;
+pub use board::*;
 mod caves;
 pub use caves::*;
 mod ecology;
@@ -171,6 +173,8 @@ impl Rescue {
 #[serde(deny_unknown_fields)]
 pub struct Wilds {
     #[serde(default)]
+    pub board: Board,
+    #[serde(default)]
     pub rescue: Rescue,
     pub ruins: Vec<Ruin>,
     pub teams: [Company; 3],
@@ -240,6 +244,13 @@ impl City {
         self.world.wilds.contracts ^= true;
     }
     pub(super) fn guild_review(&mut self) {
+        if self.world.wilds.board.active.is_some() {
+            return;
+        }
+        self.review_discovery();
+        self.post_bounty();
+    }
+    fn review_discovery(&mut self) {
         if !self.world.wilds.contracts
             || self.world.finance.unlimited
             || self.world.associations.bid(10).is_none()
@@ -419,6 +430,7 @@ impl City {
         let hostile = self.threats_enabled();
         let mut w = std::mem::take(&mut self.world.wilds);
         self.world.wilds.patrols_disabled = w.patrols_disabled;
+        w.board.travel(self, &w.heroes);
         if !hostile {
             w.migrants.clear();
         } else if self.world.ticks.is_multiple_of(40) {
@@ -639,7 +651,10 @@ impl City {
     }
     pub(super) fn valid_wilds(&self) -> bool {
         let w = &self.world.wilds;
-        if w.migrants.len() > 12
+        if !w
+            .board
+            .valid(w, self.world.ticks, self.world.associations.hunts())
+            || w.migrants.len() > 12
             || w.migrants
                 .iter()
                 .any(|a| a.at >= PLANE || a.species > 2 || !(1..=24).contains(&a.remaining))
@@ -1017,6 +1032,47 @@ mod tests {
         assert!(r.returned.is_some() && r.mission.mapped == 3);
         assert!(r.cache() && c.world.wilds.heroes[r.party.unwrap()[0] as usize].rare);
         r.mission.stranded = Some(9);
+        assert!(!c.valid_wilds());
+        Ok(())
+    }
+    #[test]
+    fn warden_repeat_hunts() -> Result<(), String> {
+        let mut c = guild_town()?;
+        c.toggle_contracts();
+        c.toggle_bounties();
+        for _ in 0..120 * 720 {
+            c.step();
+        }
+        let n = c.world.wilds.ruins.len();
+        assert!(c.world.wilds.board.surveys >= 3);
+        c.defense_action(0, DefenseAction::Threats)?;
+        for _ in 0..14 * 720 {
+            c.step();
+            if c.world.wilds.board.active.is_some() {
+                break;
+            }
+        }
+        let at = c.world.wilds.board.active.as_ref().unwrap().site;
+        c.world.strata.protected.insert(at);
+        for _ in 0..720 {
+            c.step();
+        }
+        assert!(c.world.wilds.board.active.is_some());
+        c.world.strata.protected.remove(&at);
+        let mut copy = town();
+        copy.restore(&c.encode()?)?;
+        for _ in 0..60 * 720 {
+            copy.step();
+            c.step();
+        }
+        assert!(copy.world == c.world);
+        let w = &c.world.wilds;
+        println!(
+            "sites={n} surveys={} hunts={}",
+            w.board.surveys, w.board.hunts
+        );
+        assert!(w.board.hunts >= 3 && w.ruins.len() == n && c.valid_finance() && c.valid_wilds());
+        c.world.wilds.board.wages[0] += 2;
         assert!(!c.valid_wilds());
         Ok(())
     }

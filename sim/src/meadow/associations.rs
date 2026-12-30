@@ -27,11 +27,22 @@ struct Group {
     quests: u64,
     #[serde(default)]
     commissions: u64,
+    #[serde(default)]
+    hunts: u64,
     feasts: u64,
     relief: u64,
     days_left: u8,
 }
 impl Associations {
+    pub(super) fn fund_hunt(&mut self, i: usize) {
+        let g = &mut self.groups[i];
+        g.hunts += 1;
+        g.spent += 4;
+        g.fund -= 4;
+    }
+    pub(super) fn hunts(&self) -> u64 {
+        self.groups[0].hunts.saturating_add(self.groups[1].hunts)
+    }
     pub fn guild_fund(&self) -> u32 {
         self.groups[0].fund
     }
@@ -148,6 +159,7 @@ impl Associations {
                         + u128::from(g.feasts) * 8
                         + u128::from(g.relief)
                         + u128::from(g.commissions)
+                        + u128::from(g.hunts) * 4
                         == u128::from(g.spent)
                     && g.awards <= weeks
                     && g.raised <= weeks * u64::from(CAP)
