@@ -180,3 +180,103 @@ impl City {
         }
     }
 }
+
+impl City {
+    pub fn property_lines(&self, selected: Option<Id>) -> Vec<String> {
+        let f = &self.world.finance;
+        let mut rows = vec![];
+        if let Some(m) = &f.housing {
+            let loans = m.contracts.values().filter(|t| t.debt > 0).count();
+            let upgrades = m
+                .improvements
+                .values()
+                .map(|&n| usize::from(n))
+                .sum::<usize>();
+            rows.push(format!(
+                "{}   Upgrades {upgrades}",
+                if !m.active {
+                    "Market paused"
+                } else if m.development {
+                    "Developing"
+                } else {
+                    "Projects off"
+                }
+            ));
+            rows.push(format!("Loans {loans} active   {} issued", m.loans));
+            rows.push(format!(
+                "Rentals {}   Resales {}",
+                m.rentals.len(),
+                m.resales
+            ));
+            rows.push(format!("Local rent {} cr today", m.local_rent));
+            if let Some((&id, t)) = selected
+                .filter(|&i| i < SIZE)
+                .and_then(|i| m.contracts.get_key_value(&self.root(i)))
+            {
+                rows.push(format!(
+                    "Home {id}   {}",
+                    if t.owned { "Owner" } else { "Tenant" }
+                ));
+                rows.push(format!(
+                    "Appeal {}/100   Grade {}/2",
+                    m.rating(id),
+                    m.grade(id)
+                ));
+                rows.push(format!(
+                    "Residents {}   Beds {}",
+                    self.family(id).0,
+                    self.room(id)
+                ));
+                rows.push(format!(
+                    "Value {}   Cash {}",
+                    t.price,
+                    f.households.get(&id).map_or(0, |a| a.cash)
+                ));
+                if t.owned {
+                    rows.push(format!(
+                        "Debt {}   Due {} / day",
+                        t.debt,
+                        t.payment.min(t.debt)
+                    ));
+                    rows.push(format!("Late {} / 7   Equity {}", t.late, m.equity(id)));
+                    let unit = m.rentals.get(&id).copied().unwrap_or(id);
+                    if unit != id {
+                        rows.push(format!(
+                            "Rental {unit}   {} cr / day",
+                            m.contracts[&unit].rent
+                        ));
+                    }
+                    let target = &m.contracts[&unit];
+                    rows.push(format!(
+                        "Sale {unit}   Net {} cr",
+                        target.price * 9 / 10 - target.debt
+                    ));
+                } else {
+                    let owner = m
+                        .rentals
+                        .iter()
+                        .find(|(_, u)| **u == id)
+                        .map_or("Outside".to_string(), |(i, _)| format!("Home {i}"));
+                    rows.push(format!("Landlord   {owner}"));
+                    rows.push(format!("Rent {}   Deposit {}", t.rent, (t.price + 3) / 4));
+                    if t.cooldown > 0 {
+                        rows.push(format!("Rebuy wait {} days", t.cooldown));
+                    }
+                }
+            } else {
+                rows.push("Inspect a private home.".into());
+            }
+        }
+        rows.extend(
+            [
+                "25% down plus reserves",
+                "5% loan fee, up to 180 days",
+                "7 missed payments force sale",
+                "Sell rental before own home",
+                "Sales keep tenants in place",
+            ]
+            .map(String::from),
+        );
+        rows
+    }
+}

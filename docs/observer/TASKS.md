@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Property development 4 | Show financing, investment and resale controls in Treasury
+
+Rendered the Real estate view at 1280 by 720 and checked a selected homeowner with an upgraded unit, occupied rental and net resale offer.
+
 ## 2026-12-30 | Property development 3 | Evolve neighborhoods and expand owner-occupied homes
 
 Three focused checks passed, including two owner-funded upgrades, increased room, improved block score, a reload and cleanup after demolition.

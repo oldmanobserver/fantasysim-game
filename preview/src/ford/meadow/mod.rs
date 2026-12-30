@@ -59,6 +59,8 @@ enum Button {
     Money(finance::Action),
     Lease(i64),
     Residential(bool),
+    Develop,
+    SellDeed,
     Unit(Id),
     Textile(bool),
     Desk(usize),
@@ -702,6 +704,12 @@ impl Meadow {
                     k.cost(),
                     k.benefit()
                 );
+            }
+            Button::Develop => {
+                self.message = self.city.development_policy().into();
+            }
+            Button::SellDeed => {
+                self.message = self.city.sell_home(self.selected).into();
             }
             Button::Residential(aid) => {
                 self.message = self.city.housing_policy(aid).into();

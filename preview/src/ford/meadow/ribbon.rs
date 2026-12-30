@@ -790,6 +790,32 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ],
         );
     }
+    if g.tray == 42 {
+        ledger(c, "Real estate", &city.property_lines(g.selected));
+        let enabled = city
+            .world
+            .finance
+            .housing
+            .as_ref()
+            .is_some_and(|m| m.development);
+        actions(
+            c,
+            "Property",
+            &[
+                (
+                    if enabled {
+                        "Stop projects"
+                    } else {
+                        "Develop homes"
+                    },
+                    Develop,
+                ),
+                ("Sell at offer", SellDeed),
+                ("Home market", Tray(41)),
+                ("Treasury", Tray(6)),
+            ],
+        );
+    }
     if g.tray == 41 {
         let market = city.world.finance.housing.as_ref();
         ledger(c, "Home market", &city.residential_lines(g.selected));
@@ -813,6 +839,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                     },
                     Residential(true),
                 ),
+                ("Real estate", Tray(42)),
                 ("Housing needs", Tray(18)),
                 ("Ground leases", Tray(39)),
                 ("Treasury", Tray(6)),
@@ -1471,7 +1498,7 @@ impl Meadow {
         }
         if matches!(
             name,
-            "vale_advisors" | "vale_leases" | "vale_housing_market"
+            "vale_advisors" | "vale_leases" | "vale_housing_market" | "vale_property"
         ) {
             self.city = City::new(self.city.world.seed, self.city.capacity);
             let a = pos(44, 46);
@@ -1482,7 +1509,13 @@ impl Meadow {
             }
             let id = self.city.nominees(None, 0)[0];
             self.selected = Some(self.city.world.economy.residents[&id].home);
-            if name == "vale_housing_market" {
+            if name == "vale_property" {
+                self.tray = 42;
+                self.city.development_policy();
+                for _ in 0..720 * 35 {
+                    self.city.step();
+                }
+            } else if name == "vale_housing_market" {
                 self.tray = 41;
                 self.city.housing_policy(true);
                 for _ in 0..720 * 3 {
