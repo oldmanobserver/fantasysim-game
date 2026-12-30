@@ -128,10 +128,12 @@ fn settings_offscreen() -> Result<(), Box<dyn std::error::Error>> {
     let (w, h) = (1280, 720);
     let color = gpu.texture(w, h, false);
     let depth = gpu.texture(w, h, true);
-    for name in (0..6)
-        .map(|i| i.to_string())
-        .chain(["vale_road_choice".into(), "vale_road_practice".into()])
-    {
+    for name in (0..6).map(|i| i.to_string()).chain([
+        "vale_road_choice".into(),
+        "vale_road_practice".into(),
+        "neighbor_haven".into(),
+        "neighbor_copperdeep".into(),
+    ]) {
         if let Ok(tab) = name.parse() {
             vale.review_options(tab);
         } else {

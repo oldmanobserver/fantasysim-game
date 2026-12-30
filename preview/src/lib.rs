@@ -73,11 +73,17 @@ pub fn run(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::Er
     ));
     let events = EventLoop::new()?;
     let mut placement = placement::Placement::new(&events, meadow.profile());
-    let window = Arc::new(
-        placement
-            .builder(WindowBuilder::new().with_title(TITLE))
-            .build(&events)?,
-    );
+    let builder = WindowBuilder::new().with_title(TITLE);
+    #[cfg(windows)]
+    let builder = {
+        use winit::platform::windows::{IconExtWindows, WindowBuilderExtWindows};
+        use winit::window::Icon;
+        // Distribution launchers may supply their own executable resources.
+        builder
+            .with_window_icon(Icon::from_resource(101, Some((32, 32).into())).ok())
+            .with_taskbar_icon(Icon::from_resource(101, Some((64, 64).into())).ok())
+    };
+    let window = Arc::new(placement.builder(builder).build(&events)?);
     let surface = instance.create_surface(window.clone())?;
     let mut gpu = pollster::block_on(gpu::Gpu::new(&instance, Some(&surface), terrain))?;
     meadow.hardware(placement.names(), gpu.adapter.get_info());

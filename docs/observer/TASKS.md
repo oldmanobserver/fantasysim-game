@@ -1,5 +1,19 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Windows app icon
+
+The standalone MSVC release embeds preview/observer.ico in ten sizes from 16 to 256 px, converted from the Windmill Extras icon_256.png. The main window loads resource 101 for its title bar and taskbar. The locked release build passed, all ten frames were present in the executable and the running game returned both icon handles. No changes to the items repository.
+
+## 2026-12-30 | Haven and Copperdeep
+
+Start fresh. See [Crossing the border](../../Alder-Vale.md#crossing-the-border). Both neighbors now save named family members, ages, parental links, family occupations, hunger, weekly output and stores. The councils hire crews and build farms and smithies with tools and money. The grain and tool exchange clears weekly while both borders are open. Vale migration and river events reconcile to the household roster. A follow camera reads the same records and routes used in the visit view. The citywide economy uses family labor and a regional treasury. Plots follow fixed street plans. Cross-border migration adjusts headcounts without transferring a complete personal history. The existing 600-person regional limit remains. No change to the items repository.
+
+The first endurance pass exposed a tool shortage that stopped farm construction. Preserve two tools before routine wear and check that crowded wards grow food again. Regression coverage also checks barter conservation, interrupted supplies, reopening, damaged family data, migration-day reloads and high versus low detail livestock. Run cargo test --workspace --locked (370 passed, four ignored), strict all-target workspace Clippy and the separate settings_offscreen test. The latter exercises both Next member controls without advancing time. See target/settings-review/neighbor_haven.png and neighbor_copperdeep.png. These use a separate dense review town with food warnings in Alder Vale.
+
+Four funded ten-year campaigns completed with 160 quarterly reload and replay checks and no missed meals or arrears in the Vale. Both neighbors reached 600 people by year six, with 12 farms and four smithies in Haven and seven farms and 12 smithies in Copperdeep. Each campaign exchanged 17,194 tools for 68,776 grain. See target/cities-final.jsonl from the endurance example. All four runs converged on very similar economies. More variation across seeds and stronger long-term pressures merit playtesting.
+
+At 11,376 people, windmill sails and pastures dominated animation cost. Skip off-camera meshes and use simpler geometry at distance. The 1080p metro-check matched simulation at all speeds. Median p95 across three isolated runs compared with one same-session baseline was 12.4 vs 34.9 ms at 1x, 25.0 vs 47.3 ms at 12x and 8.2 vs 1.6 ms paused. Investigate paused variability on other hardware. See target/metro-before-dec30.json and target/metro-isolated-1.json through -3.json. Offscreen results exclude presentation. Desktop play acceptance and distribution review remain open.
+
 ## 2026-12-29 | F9 reporting
 
 Game base 41115cd and items 7a45710. Items unchanged. The requested public game library and standalone entry point are in preview/src/lib.rs and main.rs. Platform adapters stay outside the game. The report module captures the game before displaying the form, submits asynchronously through fantasyobserver.com, and retains the retry ID on uncertain responses. Insert replaces the old binding, including saved preferences, with Ctrl+L also available during normal Alder Vale play. See Alder-Vale.md.

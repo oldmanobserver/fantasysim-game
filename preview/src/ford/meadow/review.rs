@@ -23,6 +23,22 @@ impl Meadow {
         self.camera.pitch = 0.76;
         self.camera.yaw = 0.25;
         match name {
+            "neighbor_haven" | "neighbor_copperdeep" => {
+                self.city = self.plan();
+                while self.city.day() < 45 || self.city.minute() < 660 {
+                    self.city.step();
+                }
+                let saved = self.city.world.clone();
+                self.region_action(u8::from(name == "neighbor_copperdeep"));
+                self.fly(1.);
+                self.region_action(6);
+                self.region_action(7);
+                self.fly(1.);
+                self.camera.radius = self.zoom;
+                assert_eq!(self.region.member, 1);
+                assert!(self.camera.target.x.abs() > 124.);
+                assert!(saved == self.city.world);
+            }
             "working_plan" => {
                 self.city = self.plan();
                 self.camera.radius = 108.;

@@ -232,7 +232,11 @@ fn mills(g: &Meadow) -> impl Iterator<Item = (Id, V, V)> + '_ {
         Some((id, p + side * q.x + out * q.z, out))
     })
 }
-pub(in crate::ford::meadow::view) fn sails(g: &Meadow, m: &mut Mesh) {
+pub(in crate::ford::meadow::view) fn sails(
+    g: &Meadow,
+    m: &mut Mesh,
+    visible: impl Fn(V) -> Option<f32>,
+) {
     for (id, p, out) in mills(g) {
         if g.hidden.binary_search(&id).is_ok() {
             continue;
@@ -240,7 +244,29 @@ pub(in crate::ford::meadow::view) fn sails(g: &Meadow, m: &mut Mesh) {
         let side = V::new(out.z, 0., -out.x);
         let offset = noise(id.into());
         let theta = g.time() * (0.056 + 0.014 * offset) + offset * TAU;
-        wheel(m, p, side, out, theta);
+        let hub = p + V::Y * HUB.y + out * HUB.z;
+        let Some(range) = visible(hub) else { continue };
+        if range < 24. {
+            wheel(m, p, side, out, theta);
+        } else {
+            for i in 0..4 {
+                let (s, c) = (theta + FRAC_PI_2 * i as f32).sin_cos();
+                let along = side * s + V::Y * c;
+                let across = -side * c + V::Y * s;
+                let tip = hub + along * 1.676;
+                let base = hub + along * 0.361;
+                quad(
+                    m,
+                    [hub, tip, tip + across * 0.055, hub + across * 0.055],
+                    WALNUT,
+                );
+                quad(
+                    m,
+                    [base, tip, tip + across * 0.469, base + across * 0.175],
+                    [1., 0.89, 0.62],
+                );
+            }
+        }
     }
 }
 pub(in crate::ford::meadow::view) fn mill_view(g: &Meadow) -> Option<Camera> {

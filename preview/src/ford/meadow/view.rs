@@ -1136,19 +1136,6 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
     // The terrain shader completely hides the lower city from above.
     // Keep riders on shafts, and preserve citywide queries for Visit.
     let hidden_mine = poses.is_none() && layer == 1 && g.elevation() >= 0.;
-    if !hidden_mine && poses.is_none() && layer == g.layer {
-        if let Some(ride) = g.ride.filter(|_| layer == 0) {
-            let (eye, forward) = ride.position(&g.city);
-            mount::draw(&mut m, eye, forward, ride.stride);
-        }
-        ferry(g, &mut m);
-        grounds::sails(g, &mut m);
-        flock::animate(g, &mut m);
-        keep_view::actors(g, &mut m);
-        wilds::actors(g, &mut m);
-        lantern::actors(g, &mut m);
-        terrain_follow(g, &mut m.0);
-    }
     let e = &g.city.world.economy;
     // Cull only drawing work. Keep visit selection and simulation citywide.
     let c = g.surface_camera();
@@ -1168,6 +1155,27 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
             || right.dot(delta).abs() > half * aspect + 6.
             || up.dot(delta).abs() > half + 6.
     };
+    // Reject whole fields before generating animated geometry. Use the
+    // same camera and conservative margin as pedestrian culling.
+    let visible_range = |mut p: V| {
+        if layer == 0 {
+            p.y += g.relief.rise(p);
+        }
+        (!outside(p)).then(|| eye.distance(p + V::Y * height(layer)))
+    };
+    if !hidden_mine && poses.is_none() && layer == g.layer {
+        if let Some(ride) = g.ride.filter(|_| layer == 0) {
+            let (eye, forward) = ride.position(&g.city);
+            mount::draw(&mut m, eye, forward, ride.stride);
+        }
+        ferry(g, &mut m);
+        grounds::sails(g, &mut m, visible_range);
+        flock::animate(g, &mut m, visible_range);
+        keep_view::actors(g, &mut m);
+        wilds::actors(g, &mut m);
+        lantern::actors(g, &mut m);
+        terrain_follow(g, &mut m.0);
+    }
     let mut occupied = std::collections::BTreeSet::new();
     for (&farm, r) in &e.deliveries {
         if poses.is_some() {

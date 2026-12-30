@@ -61,12 +61,27 @@ pub(super) fn towns(g: &Meadow, m: &mut Mesh) {
             } else {
                 architecture::stall(m, bazaar, (j + 52) as Id);
             }
+            let town = g.city.settlement(state.east);
             for a in [-1., 1.] {
+                if !town.families.is_empty() {
+                    if a < 0. {
+                        if j < town.smithies {
+                            let shop = pos + V::new(-13.72, 0., 2.78);
+                            block(m, shop, 2.6, 1.34, 2., ROCK);
+                            roof(m, shop + V::Y * 1.34, 2.94, 2.38, 0.85, BRICK);
+                            block(m, shop + V::X * 0.87, 0.46, 2.53, 0.52, WOOD);
+                        }
+                        continue;
+                    }
+                    if j >= town.farms {
+                        continue;
+                    }
+                }
                 let crop = pos + V::new(13.72 * a, 0., 2.78);
                 rect(m, crop, 3.84, 3.75, [0.27, 0.15, 0.06]);
                 for n in 0..7 {
                     let dye = if state.east {
-                        [0.41, 0.37, 0.34]
+                        [0.49, 0.55, 0.14]
                     } else {
                         [0.77, 0.51, 0.06]
                     };
@@ -140,35 +155,55 @@ pub(super) fn traffic(g: &Meadow, m: &mut Mesh) {
             }
         }
         for j in 0..state.towns {
-            let [_, z] = state.village(j);
-            if (z - g.camera.target.z).abs() > 29. {
-                continue;
-            }
             for n in 0..state.homes(j) {
-                let key = j * 371 + n * 103;
-                let (mut p, dir, _) = crate::ford::meadow::regions::commute(g, state, j, n);
-                let c = if dir < 0. { -1. } else { 1. };
-                let walking = dir != 0.;
-                if !walking {
-                    p.x += (noise(key) - 0.5) * 0.84;
-                }
-                let phase = (g.time() * 0.011 + noise(key)).fract();
-                let start = m.0.len();
-                figures::walker(
-                    m,
-                    phase * 14.,
-                    state.east,
-                    !state.east,
-                    key,
-                    p.distance(g.camera.target),
-                    walking,
-                );
-                let scale = height_scale(state.east);
-                for vertex in &mut m.0[start..] {
-                    smooth::turn(vertex, 0., c, 1., scale / 0.308);
-                    vertex[0] = p.x + c * vertex[0] * 0.308;
-                    vertex[1] = p.y + vertex[1] * scale;
-                    vertex[2] = p.z + c * vertex[2] * 0.308;
+                let family = g
+                    .city
+                    .settlement(state.east)
+                    .families
+                    .get((j * 10 + n) as usize);
+                for slot in 0..family.map_or(1, |f| f.members.len()) {
+                    let person = family.map(|f| &f.members[slot]);
+                    let key = person.map_or(j * 371 + n * 103, |r| r.id as u32);
+                    let (p, dir, _) =
+                        crate::ford::meadow::regions::member_route(g, state, j, n, slot);
+                    // A worker can cross wards. Cull at the current position, never at home.
+                    if (p.z - g.camera.target.z).abs() > 29. {
+                        continue;
+                    }
+                    let c = if dir < 0. { -1. } else { 1. };
+                    let walking = dir != 0.;
+                    if g.region.household == Some((usize::from(state.east), j * 10 + n))
+                        && g.region.member == slot
+                    {
+                        m.ring(
+                            (p + V::Y * 0.77).to_array(),
+                            0.01,
+                            0.1,
+                            0.16,
+                            8,
+                            color(Inspect),
+                        );
+                    }
+                    let phase = (g.time() * 0.011 + noise(key)).fract();
+                    let start = m.0.len();
+                    figures::walker(
+                        m,
+                        phase * 14.,
+                        state.east,
+                        !state.east,
+                        key,
+                        p.distance(g.camera.target),
+                        walking,
+                    );
+                    let growth =
+                        person.map_or(1., |r| (0.48 + r.age(g.city.day()) as f32 * 0.029).min(1.));
+                    let scale = height_scale(state.east) * growth;
+                    for vertex in &mut m.0[start..] {
+                        smooth::turn(vertex, 0., c, 1., scale / 0.308);
+                        vertex[0] = p.x + c * vertex[0] * 0.308 * growth;
+                        vertex[1] = p.y + vertex[1] * scale;
+                        vertex[2] = p.z + c * vertex[2] * 0.308 * growth;
+                    }
                 }
             }
         }

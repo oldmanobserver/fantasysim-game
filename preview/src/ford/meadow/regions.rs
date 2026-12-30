@@ -7,11 +7,11 @@ pub(super) struct Visit {
     pub(super) return_to: Option<(Camera, f32)>,
     pub(super) tracking: bool,
     pub(super) household: Option<(usize, u32)>,
+    pub(super) member: usize,
     known: Option<[Reach; 2]>,
     detail: (i8, i32),
 }
-// A regional household stands for up to five people. One member makes
-// the trip to work and the market. The daily route uses local street time.
+// Permanent addresses. Household members keep separate schedules on the street clock.
 pub(super) fn doorstep(state: Reach, j: u32, k: u32) -> V {
     let [x, z] = state.village(j);
     let sign = if k.is_multiple_of(2) { 1. } else { -1. };
@@ -22,10 +22,29 @@ pub(super) fn doorstep(state: Reach, j: u32, k: u32) -> V {
         z + if k < 6 { -1.42 } else { 1.42 },
     )
 }
+#[cfg(test)]
 pub(super) fn commute(g: &Meadow, state: Reach, j: u32, k: u32) -> (V, f32, &'static str) {
+    member_route(g, state, j, k, 0)
+}
+pub(super) fn member_route(
+    g: &Meadow,
+    state: Reach,
+    j: u32,
+    k: u32,
+    slot: usize,
+) -> (V, f32, &'static str) {
+    use observer_sim::meadow::neighbors::Job;
+    let town = g.city.settlement(state.east);
+    let family = town.families.get((j * 10 + k) as usize);
+    let resident = family.and_then(|f| f.members.get(slot));
     let [x, z] = state.village(j);
-    let home = doorstep(state, j, k);
-    let key = g.city.world.seed.wrapping_add(j * 73 + k * 17);
+    let home = doorstep(state, j, k) + V::X * ([0., -0.4, 0.4, -0.8, 0.8][slot]);
+    let child = resident.is_some_and(|r| r.age(g.city.day()) < if state.east { 20 } else { 18 });
+    let key = g
+        .city
+        .world
+        .seed
+        .wrapping_add(j * 73 + k * 17 + slot as u32 * 23);
     let now = ((g.city.world.ticks % 720) as f32 + 240. + g.clock).rem_euclid(720.);
     let start = 206. + (key % 54) as f32;
     let end = start + 238.;
@@ -41,7 +60,18 @@ pub(super) fn commute(g: &Meadow, state: Reach, j: u32, k: u32) -> (V, f32, &'st
         0.56,
         z + if k.is_multiple_of(2) { 0.33 } else { -0.33 },
     );
-    let (post, role) = if state.isolated {
+    let (post, role) = if child {
+        (x, "At play")
+    } else if let Some(f) = family {
+        match f.job {
+            Job::Merchant if state.isolated => (x, "Guarding stores"),
+            Job::Merchant => (x - 1.94, "Trading"),
+            Job::Miller => (x + 10.42, "Milling grain"),
+            Job::Smith if state.works && j == 0 && k == 0 => (x + 10.42, "Forging tools"),
+            Job::Smith => (x - 13.4, "Forging tools"),
+            Job::Grower => (x + 13.4, "Harvesting"),
+        }
+    } else if state.isolated {
         (x, "Guarding stores")
     } else if j == 0 && state.works && k.is_multiple_of(3) {
         (
@@ -64,7 +94,77 @@ pub(super) fn commute(g: &Meadow, state: Reach, j: u32, k: u32) -> (V, f32, &'st
             },
         )
     };
-    let stop = V::new(post, 0.56, street.z);
+    // Use the central spine to reach a workshop in another ward.
+    let ward = match family.map(|f| f.job) {
+        Some(Job::Grower) if !child => j % town.farms.max(1),
+        Some(Job::Smith) if !child => j % town.smithies.max(1),
+        _ => j,
+    };
+    // Walk down the street first, then turn into the rows of the assigned field.
+    let grower = !child && family.is_some_and(|f| f.job == Job::Grower);
+    let place = (j * 50 + k * 5 + slot as u32) % 49;
+    let row = (place * 3) % 7;
+    let shift = if grower {
+        let path = x + 12.2 + row as f32 * 0.5;
+        if shift >= 0.82 {
+            let t = if shift >= 1. {
+                1.
+            } else {
+                (shift - 0.82) / 0.18
+            };
+            let dist = 1.35 + (place / 7) as f32 * 0.46 + (key % 13) as f32 * 0.012;
+            let pos = V::new(path, 0.56 + 0.17 * t, state.village(ward)[1] + dist * t);
+            if t >= 1. {
+                return (pos, 0., role);
+            }
+            return (
+                pos,
+                if now < end { 1. } else { -1. },
+                if now < end {
+                    "Going to work"
+                } else {
+                    "Going home"
+                },
+            );
+        }
+        shift / 0.82
+    } else {
+        shift
+    };
+    // Spread the crews along the frontage instead of stacking everyone at the entrance.
+    let place = (j * 50 + k * 5 + slot as u32) % 35;
+    let stop = if grower {
+        V::new(x + 12.2 + row as f32 * 0.5, 0.56, state.village(ward)[1])
+    } else {
+        V::new(
+            post + (place % 7) as f32 * 0.38 - 1.14,
+            0.56,
+            state.village(ward)[1] + (place / 7) as f32 * 0.34 - 0.68,
+        )
+    };
+    if ward != j && shift < 1. {
+        let cross = V::new(x, street.y, street.z);
+        let turn = V::new(x, street.y, stop.z);
+        let (a, b, t) = if shift < 0.1 {
+            (home, street, shift * 10.)
+        } else if shift < 0.35 {
+            (street, cross, (shift - 0.1) / 0.25)
+        } else if shift < 0.75 {
+            (cross, turn, (shift - 0.35) / 0.4)
+        } else {
+            (turn, stop, (shift - 0.75) * 4.)
+        };
+        let outward = now < end;
+        return (
+            a.lerp(b, t),
+            if (a.x < b.x) == outward { 1. } else { -1. },
+            if outward {
+                "Going to work"
+            } else {
+                "Going home"
+            },
+        );
+    }
     if shift >= 1. {
         return (stop, 0., role);
     }
@@ -99,7 +199,18 @@ pub(super) fn caravan(g: &Meadow) -> Option<V> {
 }
 impl Meadow {
     pub(super) fn region_action(&mut self, i: u8) {
+        if i == 7 {
+            if let Some((side, k)) = self.region.household {
+                if let Some(f) = self.city.settlement(side == 1).families.get(k as usize) {
+                    self.region.member = (self.region.member + 1) % f.members.len();
+                    self.track_region();
+                    self.hud = true;
+                }
+            }
+            return;
+        }
         if i == 6 {
+            self.region.member = 0;
             let side = usize::from(self.camera.target.x > 0.);
             let state = self.city.reaches()[side];
             let mut k = self
@@ -174,8 +285,18 @@ impl Meadow {
             {
                 self.region.household = None;
             } else {
-                self.flight.destination =
-                    Some(commute(self, state, n / 10, n % 10).0 + V::Y * 0.72);
+                let size = self
+                    .city
+                    .settlement(state.east)
+                    .families
+                    .get(n as usize)
+                    .map_or(1, |f| f.members.len());
+                if self.region.member >= size {
+                    self.region.member = 0;
+                }
+                self.flight.destination = Some(
+                    member_route(self, state, n / 10, n % 10, self.region.member).0 + V::Y * 0.72,
+                );
             }
         }
         if self.region.tracking {

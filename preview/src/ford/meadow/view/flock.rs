@@ -252,7 +252,7 @@ fn fields(g: &Meadow) -> impl Iterator<Item = Field> + '_ {
         })
     })
 }
-pub(super) fn animate(g: &Meadow, m: &mut Mesh) {
+pub(super) fn animate(g: &Meadow, m: &mut Mesh, visible: impl Fn(V) -> Option<f32>) {
     for field in fields(g) {
         let Field {
             id,
@@ -260,7 +260,9 @@ pub(super) fn animate(g: &Meadow, m: &mut Mesh) {
             along,
             out,
         } = field;
-        let range = figures::distance(g, center);
+        let Some(range) = visible(center) else {
+            continue;
+        };
         if g.hidden.binary_search(&id).is_ok() || range > 52. {
             continue;
         }
@@ -278,7 +280,39 @@ pub(super) fn animate(g: &Meadow, m: &mut Mesh) {
             let seed = noise(id as u32 + i as u32 * 230);
             let phase = g.time() * (0.51 + 0.27 * seed) + seed * TAU;
             let yaw = (-out.z).atan2(-out.x) + angle + seed * 0.26;
-            animal(m, p, yaw, i >= 2, phase);
+            if range < 16. {
+                animal(m, p, yaw, i >= 2, phase);
+            } else {
+                // Keep the silhouette and grazing motion at planning height.
+                let (s, c) = yaw.sin_cos();
+                let axis = V::new(c, 0., s);
+                let side = V::new(-s, 0., c);
+                let coat = if i >= 2 { MILK } else { CHESTNUT };
+                let belly = p + V::Y * 0.28;
+                rod(
+                    m,
+                    belly - axis * 0.23,
+                    belly + axis * 0.19,
+                    0.27,
+                    0.25,
+                    coat,
+                );
+                let neck = belly + axis * 0.18;
+                rod(
+                    m,
+                    neck,
+                    neck + axis * 0.19 + V::Y * (phase.sin() * 0.08),
+                    0.16,
+                    0.14,
+                    if i >= 2 { INK } else { MILK },
+                );
+                for d in [-1., 1.] {
+                    for sign in [-1., 1.] {
+                        let foot = p + axis * (0.17 * d) + side * (0.075 * sign);
+                        rod(m, foot, foot + V::Y * 0.24, 0.04, 0.055, INK);
+                    }
+                }
+            }
         }
     }
 }
@@ -304,7 +338,14 @@ fn pastures_need_a_developed_farm() {
     g.capture("vale_pasture");
     g.hidden = occluders(&g);
     let mut herd = Mesh::default();
-    animate(&g, &mut herd);
+    animate(&g, &mut herd, |_| None);
+    assert!(herd.0.is_empty());
+    animate(&g, &mut herd, |_| Some(25.));
+    let distant = herd.0.len();
+    assert!(distant > 0);
+    herd.0.clear();
+    animate(&g, &mut herd, |_| Some(5.));
+    assert!(herd.0.len() > distant);
     assert!(!herd.0.is_empty());
     for v in herd.0 {
         let id = tile(

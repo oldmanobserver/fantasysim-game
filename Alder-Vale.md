@@ -56,7 +56,11 @@ Mixed ancestry uses the mean of the represented lifespans and age thresholds. Ch
 
 ### Crossing the border
 
-Open **Council > Diplomacy > Neighbors**. Visit Haven to the west or Copperdeep to the east. Try **Follow household** at different times of day, then **Return to Vale**. Each visible household sends a representative to work. Neighboring populations and finances run at the regional level. Construction remains under each neighboring council's control.
+Open **Council > Diplomacy > Neighbors**. Visit Haven to the west or Copperdeep to the east. After the first settlers arrive, try **Follow household** and **Next member**. Each person has an age and daily schedule. Adults share the family trade and children go out to play. Use **Next household** to compare homes or **Return to Vale** to resume your previous view. The simulation runs while you are away. Pause to inspect without advancing time.
+
+Each live week the two councils assign work, harvest grain, make tools and feed their families. Haven's river farms can sell four portions of surplus grain for one Copperdeep tool. Check the visit panel for last week's production and exchanges, remaining stock, births and shortages. The two reports describe the same exchange. Close the Copperdeep border to interrupt it, then reopen and watch the next weekly review. Stored food can delay shortages.
+
+A council can spend 18 crowns and two tools on a farm or smithy. Hungry households get priority for farm work and a shortage stops the next regular intake of settlers. New members fill homes of up to five people. Local streets have ten home sites each, up to 120 households per neighbor. Population changes from river events and migration also affect occupied homes. Ledger projections skip weekly markets. Start a fresh game for these household records.
 
 Weekly councils can found towns, accept settlers or offer aid. When the treasury can spare 100 crowns, fund a mill in Haven or a forge in Copperdeep. An active aid agreement or working trade gate lets the corresponding partner earn four additional crowns a week. Trade isolation closes stalls. To follow a merchant, order weekly trade with a staffed market and connected gate, then choose **Track caravan** during a trip. The camera covers the Copperdeep portion of the journey.
 
@@ -564,7 +568,7 @@ L > Street > Phase paving upgrades a straight dirt road every 12 ticks. Reserve 
 
 ## R15 Regional merchant circuit and river voyages
 
-P > Peoples > Neighbors shows a moving regional chart of seeded terrain and growing towns. Set a trade gate and connect a staffed shop. Weekly orders pay it 12 crowns. Copperdeep sets aside 18 until delivery. The train crosses the wrap and waits out closures. River Lark records voyages with drought limits. Only the rolling chart unloads sectors. Foreign cities remain aggregate simulations.
+P > Peoples > Neighbors shows a moving regional chart of seeded terrain and growing towns. Set a trade gate and connect a staffed shop. Weekly orders pay it 12 crowns. Copperdeep sets aside 18 until delivery. The train crosses the wrap and waits out closures. River Lark records voyages with drought limits. Only the rolling chart unloads sectors. The chart summarizes both settlements. Visit either one to see its households.
 
 ## R16 Gate recovery and emergency lift reserve
 

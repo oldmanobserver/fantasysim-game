@@ -970,41 +970,117 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             if g.camera.target.x.abs() > 124. {
                 let side = usize::from(g.camera.target.x > 0.);
                 let state = city.reaches()[side];
-                frame(c, [15., 387., 213., 177.]);
+                let town = city.settlement(state.east);
+                frame(c, [15., 212., 213., 352.]);
                 c.text(
-                    26.,
-                    399.,
+                    25.,
+                    222.,
                     1,
                     if state.east { "Copperdeep" } else { "Haven" },
                     GOLD,
                 );
-                c.text(
-                    26.,
-                    428.,
-                    0,
-                    &format!("{} people / {} towns", state.population, state.towns),
-                    WHITE,
-                );
-                c.text(
-                    26.,
-                    451.,
-                    0,
-                    if state.isolated {
-                        "Trade suspended"
-                    } else if state.works {
-                        if state.east {
-                            "Joint forge"
+                let market = if state.isolated {
+                    "Border closed".to_string()
+                } else if town.exchange > 0 {
+                    format!("{} grain for {} tools", 4 * town.exchange, town.exchange)
+                } else {
+                    "No barter this week".to_string()
+                };
+                let meals = if town.hungry > 0 {
+                    format!("Short {} meals", town.hungry)
+                } else if town.families.is_empty() {
+                    "Census pending".to_string()
+                } else {
+                    format!("{} grain in store", town.grain)
+                };
+                for (i, line) in [
+                    format!("{} people / {} towns", state.population, state.towns),
+                    format!("Farms {} / Smithies {}", town.farms, town.smithies),
+                    format!("Made {} grain, {} tools", town.harvest, town.forged),
+                    market,
+                    meals,
+                    format!("{} births / {} tools", town.births, town.tools),
+                ]
+                .iter()
+                .enumerate()
+                {
+                    c.text(
+                        25.,
+                        251. + i as f32 * 21.,
+                        0,
+                        line,
+                        if i == 4 && town.hungry > 0 {
+                            GOLD
                         } else {
-                            "Joint mill"
+                            WHITE
+                        },
+                    );
+                }
+                if let Some((_, n)) = g.region.household.filter(|(i, _)| *i == side) {
+                    let slot = g.region.member;
+                    let task = regions::member_route(g, state, n / 10, n % 10, slot).2;
+                    if let Some(f) = town.families.get(n as usize) {
+                        if let Some(r) = f.members.get(slot) {
+                            let age = r.age(city.day());
+                            c.text(
+                                25.,
+                                381.,
+                                0,
+                                &format!("{} / age {}", r.name(state.east), age),
+                                GOLD,
+                            );
+                            c.text(
+                                25.,
+                                403.,
+                                0,
+                                &format!("Home {} / {} people", n + 1, f.members.len()),
+                                WHITE,
+                            );
+                            let job = if age < if state.east { 20 } else { 18 } {
+                                "Child"
+                            } else {
+                                f.job.label()
+                            };
+                            c.text(25., 425., 0, &format!("{job} / {task}"), WHITE);
+                            c.text(
+                                25.,
+                                447.,
+                                0,
+                                if f.hungry {
+                                    "Missed meals"
+                                } else {
+                                    "Family fed"
+                                },
+                                SOFT,
+                            );
+                            c.button([24., 479., 195., 31.], "Next member", Region(7), false);
                         }
                     } else {
-                        "Local markets"
-                    },
-                    SOFT,
-                );
-                if let Some((i, n)) = g.region.household.filter(|(i, _)| *i == side) {
-                    let task = regions::commute(g, city.reaches()[i], n / 10, n % 10).2;
-                    c.text(26., 482., 0, &format!("Home {}   {task}", n + 1), GOLD);
+                        c.text(25., 403., 0, task, GOLD);
+                    }
+                } else {
+                    c.text(
+                        25.,
+                        391.,
+                        0,
+                        &format!("{} lean weeks", town.shortage_weeks),
+                        SOFT,
+                    );
+                    c.text(
+                        25.,
+                        413.,
+                        0,
+                        if state.works {
+                            if state.east {
+                                "Joint forge"
+                            } else {
+                                "Joint mill"
+                            }
+                        } else {
+                            "Local markets"
+                        },
+                        SOFT,
+                    );
                 }
                 c.button(
                     [24., 518., 195., 33.],

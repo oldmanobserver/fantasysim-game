@@ -44,6 +44,8 @@ impl City {
         self.ambitions_day();
         self.legacy_day();
         self.society_day();
+        // The last weekly decision can move a guest between Haven and the Vale.
+        self.sync_capitals();
         self.journals_day();
         self.creator_day();
     }

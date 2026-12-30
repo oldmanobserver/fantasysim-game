@@ -2,6 +2,8 @@
 //! Weekly reserves are regional crowns, separate from the city treasury.
 use super::*;
 mod circuit;
+mod life;
+pub use life::*;
 mod regions;
 pub use circuit::*;
 pub use regions::*;
@@ -15,6 +17,9 @@ enum Plan {
     Save,
     Shelter,
     Relief,
+    Farm,
+    Forge,
+    Ration,
 }
 
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -27,6 +32,7 @@ pub(super) struct Polity {
     plan: Plan,
     gifts: u64,
     works: bool,
+    local: Settlement,
 }
 
 impl Default for Polity {
@@ -39,6 +45,7 @@ impl Default for Polity {
             plan: Plan::Survey,
             gifts: 0,
             works: false,
+            local: Settlement::default(),
         }
     }
 }
@@ -77,25 +84,30 @@ impl City {
         {
             return;
         }
+        self.sync_capitals();
         let road = self
             .world
             .trade
             .gate
             .is_some_and(|g| self.freight_net[g as usize] != SIZE && self.cart_open(g));
+        let day = self.day();
         let w = &mut self.world;
         let n = &mut w.neighbors;
         n.tick = tick;
         let closed = !w.finance.exports || w.society.embargo();
         let aid = w.realms.treaties.last().is_some_and(|t| t.aid);
+        for (i, s) in n.states.iter_mut().enumerate() {
+            s.isolated = w.alliances.excluded(i)
+                || closed
+                || (i == 1 && (w.frontier.blocked() || w.trade.closed));
+        }
+        n.markets(day, w.realms.river.irrigation < 3);
         for (i, people) in [&mut w.realms.haven_population, &mut n.copper_population]
             .into_iter()
             .enumerate()
         {
             let s = &mut n.states[i];
             let connected = if i == 0 { aid } else { road };
-            s.isolated = w.alliances.excluded(i)
-                || closed
-                || (i == 1 && (w.frontier.blocked() || w.trade.closed));
             if s.isolated {
                 s.goodwill = s.goodwill.saturating_sub(6);
                 s.reserves = s.reserves.saturating_sub(s.towns + 2);
@@ -135,9 +147,18 @@ impl City {
                 } else {
                     s.plan = Plan::Save;
                 }
+            } else if s.invest(i == 1) {
+                continue;
+            } else if s.local.hungry > 0 {
+                s.plan = Plan::Ration;
             } else if *people < 600 && s.reserves >= 6 {
                 s.reserves -= 6;
-                *people = (*people + 2 + u64::from(bonus / 4)).min(600);
+                let arrivals = (2 + u64::from(bonus / 4)).min(600 - *people);
+                for j in 0..arrivals {
+                    let birth = j == 0 && *people % 5 >= 2;
+                    s.local.add(day, birth, i == 1);
+                    *people += 1;
+                }
                 s.plan = Plan::Settle;
             } else {
                 s.plan = Plan::Save;
@@ -155,8 +176,16 @@ impl City {
                 || (n.tick % 720 == 480
                     && (n.tick / 720 + 1).is_multiple_of(7)
                     && w.realms.founded.is_some()))
-            && n.states.iter().all(|s| {
-                s.goodwill <= 100
+            && n.states.iter().enumerate().all(|(i, s)| {
+                let count = if w.realms.founded.is_none() {
+                    0
+                } else if i == 0 {
+                    w.realms.haven_population
+                } else {
+                    n.copper_population
+                };
+                s.local.valid(count as usize, self.day())
+                    && s.goodwill <= 100
                     && (!s.works || w.realms.founded.is_some())
                     && s.reserves <= 500
                     && (1..=12).contains(&s.towns)
@@ -186,6 +215,9 @@ impl City {
             lines.push(format!("Goodwill {}%   Gifts {}", s.goodwill, s.gifts));
             lines.push(
                 match s.plan {
+                    Plan::Farm => "Built farm / 18 cr + 2 tools",
+                    Plan::Forge => "Built smithy / 18 cr + 2 tools",
+                    Plan::Ration => "Food short / arrivals paused",
                     Plan::Survey => "Awaiting first council",
                     Plan::Found => "Founded town for 60 cr",
                     Plan::Settle => "Welcomed new settlers",

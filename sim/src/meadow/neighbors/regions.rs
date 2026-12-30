@@ -30,7 +30,7 @@ impl Reach {
             .population
             .saturating_sub(u64::from(index) * 50)
             .min(50);
-        n.div_ceil(5).max(1) as u32
+        n.div_ceil(5) as u32
     }
 }
 impl City {
@@ -41,7 +41,7 @@ impl City {
             let key = (w.seed ^ (i as u32 + 173))
                 .wrapping_mul(0x9e3779b9)
                 .rotate_left(13);
-            Reach {
+            let mut reach = Reach {
                 east: i == 1,
                 latitude: ((key % 13) as i16 - 6) * 4,
                 climate: (key >> 12) % 3,
@@ -59,7 +59,10 @@ impl City {
                 towns: s.towns,
                 isolated: s.isolated,
                 works: s.works,
-            }
+            };
+            // Existing wards can predate council recognition and taxation.
+            reach.towns = reach.towns.max(reach.population.div_ceil(50) as u32);
+            reach
         })
     }
     pub fn partner_works(&mut self, index: usize) -> &'static str {
