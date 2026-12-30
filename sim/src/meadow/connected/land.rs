@@ -622,6 +622,10 @@ mod tests {
             w.book.members[i].frontier.auto_homes = true;
             w.book.adjust(k, 5, 0)?;
         }
+        for m in &mut w.book.members {
+            m.frontier.plan.dividend = true;
+        }
+        let mut grants = 0;
         let start = w.book.tick;
         let mut delivered = 0;
         let mut waiting_days = 0;
@@ -653,6 +657,12 @@ mod tests {
                 let cargo = w.book.lines[0].load.as_ref().map_or(0, |x| x.qty);
                 w.step(&mut live);
                 if w.book.tick % DAY == DAY / 2 {
+                    grants += w
+                        .book
+                        .members
+                        .iter()
+                        .map(|m| m.frontier.plan.paid)
+                        .sum::<i64>();
                     let count = (0..3)
                         .map(|i| w.town(&live, i).world.society.waiting_families())
                         .sum::<usize>();
@@ -706,9 +716,10 @@ mod tests {
                 .iter()
                 .map(|s| s.blocks().count())
                 .sum::<usize>();
-            println!("Period {year}: residents {people}, waiting families {waiting}, treasuries {cash}, blocks {blocks}, arrivals {}, grain {delivered}, permits {permits}, days waiting {waiting_days}, longest {longest}, trade events {}",w.book.members[1].frontier.arrived,w.book.events.len());
+            println!("Period {year}: residents {people}, waiting families {waiting}, treasuries {cash}, blocks {blocks}, arrivals {}, grain {delivered}, permits {permits}, days waiting {waiting_days}, longest {longest}, surplus aid {grants}, trade events {}",w.book.members[1].frontier.arrived,w.book.events.len());
             assert_eq!(waiting, 0);
             assert!(permits > 0);
+            assert!(grants > 0);
             assert!(longest <= 2);
             assert!(delivered > previous, "{}", w.book.lines[0].status);
         }

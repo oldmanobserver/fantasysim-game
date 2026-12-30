@@ -14,7 +14,17 @@ See the [player guide](../../Alder-Vale.md#living-frontiers). Connected maps sup
 
 Run the frontier tests in both simulation and preview, including the menu journey. The ignored settings_offscreen test includes lf_council and lf_village. Run `cargo test --release --locked -p observer-sim --lib frontier_endurance -- --ignored --nocapture` for the ten-year regional trial. The default suite includes a one-year version.
 
-### Automatic housing and grain trial
+### Town planning trials
+
+The [player guide](../../Alder-Vale.md#plan-the-town-economy) explains the opt-in policies. Planning state belongs to the connected member. Weekly zoning uses actual district demand and existing construction. Daily surplus aid transfers funds from town cash to household accounts and updates operating spending. Production bonuses require staffed sites. Trade priority uses relative grain shortage after incoming cargo for simultaneous adaptive requests.
+
+Run `cargo test --release --locked -p observer-sim --lib connected:: -- --ignored --nocapture --skip decade` for the two planning trials. The simulation tests also cover depleted tools, unequal shortages competing for ten grain, low reserves and negative operating income.
+
+- With aid enabled on all three maps, the ten-year trial transferred 156,904 crowns to households and ended with 152,426 in public treasuries, compared with 309,330 in the previous run. Year one ended at 67,798. Public balances still rose. The trial kept Mixed focus and weekly town zoning off to isolate aid from new construction. Final population was 245, Map 2 recorded two arrivals, the annual housing queues were empty and 100 grain were delivered.
+- The eight-day trial enabled growth and aid in three two-level towns, each starting with 1,120 residents. All three approved two projects and ended with 1,121 residents, 985 without formal jobs. This counts adults without assigned roles, including people with cottage income. Mixed, Agriculture and Workshops ended with 586, 16 and 843 tools, respectively. The workshop town supplied the agricultural town. This short run checks the first weekly review and highlights limited job capacity. It does not establish sustained population growth.
+- The separate six_metros release benchmark passed at 68,256 residents. Six maps at 12x measured 26.66 ms median frame time and 29.75 ms at the 95th percentile. Saves took 195–340 ms, switches 281–371 ms and reload 80 ms. This short benchmark uses default policies. Other verification work ran concurrently, so use the result as a smoke test.
+
+### Previous automatic housing and grain trial
 
 The updated regional trial enables Auto homes in the trading towns and Auto grain on both sides of their grain agreement. The first review must skip a fully supplied market. Each year the fixture records the loss of the buyer’s trading-market stock before a review to test recovery. This simulated spoilage is confined to the test. The original fixed-order trial below used different demand conditions.
 

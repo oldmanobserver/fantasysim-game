@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Town planning 4 | Exercise metropolitan growth and compare ten years of surplus aid
+
+All 398 regular tests, release replay, capture, offscreen menus, two planning trials and six-city benchmark passed. Results and limitations are recorded in PLAN.md. Limited formal job capacity is the main open concern.
+
 ## 2026-12-30 | Town planning 3 | Specialize settlements and prioritize competing grain shortages
 
 Agriculture and workshops trade off equipment and grain output. Equal-time adaptive orders prioritize relative shortfall. Four policy tests passed including limited stock competition and a tool shortage.

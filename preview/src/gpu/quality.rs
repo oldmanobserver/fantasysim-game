@@ -137,6 +137,7 @@ fn settings_offscreen() -> Result<(), Box<dyn std::error::Error>> {
         "connected_atlas".into(),
         "connected_orders".into(),
         "lf_council".into(),
+        "lf_planning".into(),
         "lf_village".into(),
         "neighbor_haven".into(),
         "neighbor_copperdeep".into(),

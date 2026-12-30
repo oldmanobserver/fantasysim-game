@@ -23,7 +23,7 @@ impl Meadow {
         self.camera.pitch = 0.76;
         self.camera.yaw = 0.25;
         match name {
-            "lf_council" | "lf_village" => self.capture_frontier(name == "lf_village"),
+            "lf_council" | "lf_village" | "lf_planning" => self.capture_frontier(name),
             "connected_atlas" | "connected_orders" => {
                 self.capture_atlas(name == "connected_orders")
             }

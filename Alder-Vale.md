@@ -21,7 +21,7 @@ Unpause. With 120 uncommitted grain at the trading market, enough storage and no
 - Buyers aim for two servings per district resident plus the same shortfall and waiting allowance. Local market stocks and incoming carts count toward that goal. The town keeps 50 crowns after arrears and another 12 while households await homes.
 - If demand is covered, the route waits and checks again the next day. Check the shared agreement for the reason. Manual quantities and tool shipments work as before.
 
-One seller can have 100 units on the way across all partners. Orders compete by review time, then map IDs and goods. Carriers take grain from the first eligible surface market, protecting a basket per shopper and the agreed reserve. Each staffed industrial plot supplies two spare tools per world day up to a storage limit of 1,000. A staffed farm uses one available tool daily for four extra grain per town. Tools travel under separate terms. There is no freight fee.
+One seller can have 100 units on the way across all partners. Cargo already aboard goes first. For orders due together, fixed requests precede adaptive requests. Auto grain buyers with the largest percentage shortfall after incoming cargo get priority. Map IDs and goods break ties. Carriers take grain from the first eligible surface market, protecting a basket per shopper and the agreed reserve. With Mixed focus, each staffed industrial plot supplies two spare tools per world day up to a storage limit of 1,000. A staffed farm uses one available tool daily for four extra grain per town. Tools travel under separate terms. There is no freight fee.
 
 ### Follow a load
 
@@ -36,6 +36,24 @@ Use **Save Game** in a connected town to checkpoint the whole world. To resume, 
 ## Living Frontiers
 
 Open **World Atlas**, load a connected town and return to **World Atlas > Living Frontiers**. You can found a village with just one map. Migration needs two. Normal independent games still start empty and paused.
+
+### Plan the town economy
+
+Choose **World Atlas > Living Frontiers > Town planning** on a connected map. Each map starts with growth and aid off and a Mixed economy. Policies run while you visit other maps. The panel counts working-age residents without formal jobs separately from employed residents. Households can still earn cottage income. A household short of food cannot host a voluntary migrant, and hungry adults have a stronger reason to move.
+
+**Town growth** checks roads weekly. The town can approve one project per 250 residents rounded up, up to six. The town looks for missing farms, shops and industrial sites before adding homes near staffed farms and shops. It can spend 24 crowns per business and 12 per home while keeping 500 crowns after arrears. It needs a funded treasury. Hunger, waiting families or more than 90% of working-age residents without formal jobs pause new growth housing. Use **Auto homes** separately to house waiting families. Extend a populated street if no site fits. The town leaves frontier claims and existing lots alone.
+
+**Surplus aid** distributes up to 80% of positive daily operating income. The town keeps debt principal plus the larger of 500 crowns or 30 days of operating expenses. Arrears or unlimited funds suspend payments. Eligible homes can receive two crowns per adult without a formal job and six extra if hungry. Hungry homes come first, then the poorest. Independent villages handle their own aid.
+
+**Focus** cycles through three production choices for the whole map. Each equipped farm consumes one spare tool daily. These amounts supplement normal production.
+
+| Focus | Tools per staffed industrial site | Farms equipped per day | Extra grain per equipped farm |
+| --- | ---: | ---: | ---: |
+| Mixed | 2 | 1 | 4 |
+| Agriculture | 0 | 4 | 8 |
+| Workshops | 3 | 1 | 2 |
+
+For a specialized pair, assign **Workshops** to the industrial town and **Agriculture** to its partner. Set a tool offer and matching import order under **Trade**, then arrange grain shipments the other way. Workshops prioritize industrial zoning. Agriculture uses stored or imported tools for its bonus harvest. Check the panel for tool stocks, market grain and daily aid.
 
 ### Settle the frontier
 

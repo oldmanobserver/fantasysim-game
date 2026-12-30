@@ -77,7 +77,7 @@ pub(super) fn needs(c: &City, d: &District, k: Use) -> bool {
     if let Some(i) = k.service() {
         return d.needs[i] > 0;
     }
-    (0..2).all(|i| d.staffed[i] * c.effective_capacity(i) > d.people)
+    (0..2).all(|i| d.staffed[i] * c.effective_capacity(i) >= d.people)
 }
 impl TownPlan {
     pub(super) fn distribute(&mut self, c: &mut City) {
@@ -189,6 +189,46 @@ impl Frontier {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    #[ignore = "Release trial with three two-level towns"]
+    fn planning_metros() -> Result<(), String> {
+        let mut c = metro(2)?;
+        for _ in 0..1440 {
+            c.step();
+        }
+        let mut w = Realm::create(204);
+        for specialty in [Specialty::Mixed, Specialty::Grain, Specialty::Tools] {
+            w.add(c.clone(), None)?;
+            let plan = &mut w.book.members.last_mut().unwrap().frontier.plan;
+            plan.specialty = specialty;
+            plan.dividend = true;
+            plan.growth = true;
+        }
+        let k = Key {
+            from: 3,
+            to: 2,
+            tools: true,
+        };
+        for i in [1, 2] {
+            w.book.active = i;
+            w.book.adjust(k, 0, 40)?;
+        }
+        let (mut w, mut live) = w.activate(0)?;
+        let start = live.total.people;
+        assert!(start >= 1000);
+        for _ in 0..8 * DAY {
+            w.step(&mut live);
+        }
+        let (w, live) = w.stage(&live)?.activate(1)?;
+        for (i, m) in w.book.members.iter().enumerate() {
+            let c = w.town(&live, i);
+            let (adults, idle) = c.labour();
+            assert!(c.valid_finance() && c.world.economy.conserved() && idle <= adults);
+            println!("{}: start {start}, end {}, adults {adults}, idle {idle}, cash {}, tools {}, aid {}, {}",m.frontier.plan.specialty.name(),c.total.people,c.world.finance.cash,c.world.economy.spares,m.frontier.plan.paid,m.frontier.plan.note);
+        }
+        assert!(w.book.members[2].away.outgoing > 0);
+        Ok(())
+    }
     #[test]
     fn planning_assistance() -> Result<(), String> {
         let mut c = City::new(46, [36, 12, 16, 30, 24]);

@@ -44,7 +44,7 @@ impl Op {
     }
 }
 impl Meadow {
-    pub(in crate::ford::meadow) fn capture_frontier(&mut self, scene: bool) {
+    pub(in crate::ford::meadow) fn capture_frontier(&mut self, name: &str) {
         self.title_scene();
         let mut w = Realm::create(123);
         w.add(self.city.clone(), None).unwrap();
@@ -72,7 +72,8 @@ impl Meadow {
         self.realm = Some(Box::new(w));
         self.menu.frontier_open = true;
         self.enter(Atlas);
-        if scene {
+        self.menu.planning_open = name == "lf_planning";
+        if name == "lf_village" {
             let site = self.registry().unwrap().book.members[0]
                 .frontier
                 .site()
