@@ -7,6 +7,7 @@ mod households;
 use households::Needs;
 #[path = "population.rs"]
 mod population;
+pub(in crate::meadow) use population::Party;
 pub use population::Passport;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {

@@ -1,6 +1,8 @@
 //! A connected world is a separate save. Original single-town slots stay independent.
 use super::*;
+mod migration;
 mod trade;
+pub use migration::*;
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -10,6 +12,8 @@ pub const LIMIT: usize = 6;
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Member {
+    #[serde(default)]
+    pub frontier: Frontier,
     pub id: u64,
     pub source: Option<usize>,
     pub joined: u64,
@@ -31,6 +35,8 @@ pub struct Book {
     sizes: Vec<usize>,
     #[serde(default)]
     pub lines: Vec<Line>,
+    #[serde(default)]
+    pub journeys: Vec<Journey>,
     #[serde(default)]
     pub events: VecDeque<Event>,
 }
@@ -96,6 +102,7 @@ impl Realm {
         town.undo.clear();
         town.redo.clear();
         self.book.members.push(Member {
+            frontier: Default::default(),
             id: self.book.next,
             joined: self.book.tick,
             initial_tick: town.world.ticks,
@@ -112,6 +119,14 @@ impl Realm {
             return Err("Keep at least one member".into());
         }
         let id = self.book.members[i].id;
+        if self
+            .book
+            .journeys
+            .iter()
+            .any(|j| j.from == id || j.to == id)
+        {
+            return Err("Wait for travelling families".into());
+        }
         if self
             .book
             .lines
@@ -181,6 +196,7 @@ impl Realm {
         let mut rest = &body[len..];
         let n = book.members.len();
         if !(1..=LIMIT).contains(&n)
+            || !book.valid_migration()
             || !book.valid_trade()
             || book.active >= n
             || book.sizes.len() != n

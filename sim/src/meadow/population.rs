@@ -2,6 +2,7 @@
 use super::*;
 #[path = "housing.rs"]
 mod housing;
+pub(in crate::meadow) use housing::Party;
 pub use housing::Passport;
 #[path = "kin.rs"]
 mod kin;

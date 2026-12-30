@@ -8,7 +8,7 @@ impl City {
         let z = (i32::from(self.reaches()[1].latitude) + i32::from(SIDE)) / 2;
         tile(i32::from(SIDE) - 1, z).unwrap()
     }
-    fn surface_route(&self, start: Id, end: Id) -> Option<Vec<Id>> {
+    pub(in crate::meadow) fn surface_route(&self, start: Id, end: Id) -> Option<Vec<Id>> {
         if start >= PLANE
             || end >= PLANE
             || self.freight_net[start as usize] == SIZE

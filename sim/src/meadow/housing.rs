@@ -15,6 +15,8 @@ pub(super) struct Housing {
 pub(in crate::meadow) struct Displaced {
     #[serde(default)]
     cash: Option<i64>,
+    #[serde(default)]
+    arriving: bool,
     home: Id,
     members: Vec<(u64, u32)>,
     roots: Vec<u8>,
@@ -48,6 +50,7 @@ impl Society {
                 })
             });
             p.housing.waiting.push_back(Displaced {
+                arriving: false,
                 cash,
                 home,
                 training: members
@@ -302,5 +305,73 @@ impl Society {
             .parents
             .get(&id)
             .copied()
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub(in crate::meadow) struct Party {
+    group: Displaced,
+    pub identities: Vec<Passport>,
+}
+impl Party {
+    pub fn roots(&self) -> &[u8] {
+        &self.group.roots
+    }
+    pub fn valid(&self) -> bool {
+        let g = &self.group;
+        let n = g.members.len();
+        (1..=6).contains(&n)
+            && n == self.identities.len()
+            && n == g.roots.len()
+            && n == g.training.len()
+            && g.home < SIZE
+            && g.cash
+                .is_none_or(|c| (0..=1_000_000_000_000_000).contains(&c))
+            && g.roots.iter().all(|r| (1..=7).contains(r))
+            && g.members.iter().all(|&(i, a)| i > 0 && a < 10000 * YEAR)
+            && g.family
+                .as_ref()
+                .is_none_or(|f| f.can_move(&g.members, &g.roots, u64::MAX))
+    }
+}
+impl Society {
+    pub fn permits_migration(&self) -> bool {
+        self.open_border && !self.embargo()
+    }
+    pub fn waiting_families(&self) -> usize {
+        self.population.housing.waiting.len()
+    }
+    pub(in crate::meadow) fn depart(&mut self, world: u64, map: u64) -> Option<Party> {
+        let h = &mut self.population.housing;
+        let index = h.waiting.iter().position(|g| !g.arriving)?;
+        let group = h.waiting.remove(index)?;
+        let identities = group
+            .members
+            .iter()
+            .map(|&(id, _)| self.passport(world, map, id))
+            .collect();
+        Some(Party { group, identities })
+    }
+}
+impl City {
+    pub(in crate::meadow) fn receive(&mut self, party: Party) {
+        let mut g = party.group;
+        g.arriving = true;
+        let w = &mut self.world;
+        let h = &mut w.society.population.housing;
+        let mut ids = BTreeMap::new();
+        for ((old, _), p) in g.members.iter_mut().zip(party.identities) {
+            w.economy.next_id += 1;
+            ids.insert(*old, w.economy.next_id);
+            *old = w.economy.next_id;
+            h.identities.insert(*old, p);
+        }
+        if let Some(f) = &mut g.family {
+            f.cross((w.ticks + 240) / 720, &ids);
+        }
+        for r in g.training.iter_mut().flatten() {
+            careers::Careers::import(r);
+        }
+        h.waiting.push_back(g);
     }
 }

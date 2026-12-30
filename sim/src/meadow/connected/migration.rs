@@ -1,0 +1,217 @@
+use super::*;
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct Frontier {
+    pub migration: bool,
+    pub arrived: u64,
+    pub left: u64,
+    pub note: String,
+    pub settlers: Vec<society::Passport>,
+}
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Journey {
+    pub from: u64,
+    pub to: u64,
+    pub elapsed: u16,
+    pub held: bool,
+    roads: [Vec<Id>; 2],
+    party: society::Party,
+}
+impl Journey {
+    pub fn roots(&self) -> &[u8] {
+        self.party.roots()
+    }
+    pub fn road(&self, map: u64) -> Option<(&[Id], f32)> {
+        let (i, t) = if self.from == map && self.elapsed < 180 {
+            (0, self.elapsed)
+        } else if self.to == map && self.elapsed >= 540 {
+            (1, self.elapsed - 540)
+        } else {
+            return None;
+        };
+        Some((&self.roads[i], f32::from(t) / 180.))
+    }
+}
+impl Book {
+    pub(super) fn valid_migration(&self) -> bool {
+        let known = |id| self.members.iter().any(|m| m.id == id);
+        let mut busy = std::collections::BTreeSet::new();
+        self.journeys.iter().all(|j| {
+            known(j.from)
+                && known(j.to)
+                && busy.insert(j.from)
+                && busy.insert(j.to)
+                && j.elapsed < 720
+                && j.party.valid()
+                && j.roads.iter().all(|p| {
+                    !p.is_empty()
+                        && p.len() <= PLANE as usize
+                        && p.iter().all(|&i| i < PLANE)
+                        && p.windows(2).all(|w| adjacent(w[0]).any(|i| i == w[1]))
+                })
+        })
+    }
+}
+fn route(c: &City) -> Option<Vec<Id>> {
+    if !c.world.society.permits_migration() || c.world.trade.closed {
+        return None;
+    }
+    let gate = c.world.trade.gate?;
+    let path = c.surface_route(gate, c.east_exit())?;
+    trade::clear(c, &path).then_some(path)
+}
+impl Realm {
+    pub(super) fn migrate(&mut self, live: &mut City) {
+        let mut n = 0;
+        while n < self.book.journeys.len() {
+            let j = &self.book.journeys[n];
+            let index = |id| self.book.members.iter().position(|m| m.id == id).unwrap();
+            let (i, k) = (index(j.from), index(j.to));
+            let held = [i, k].into_iter().enumerate().any(|(p, t)| {
+                let c = self.town(live, t);
+                !c.world.society.permits_migration()
+                    || c.world.trade.closed
+                    || !trade::clear(c, &j.roads[p])
+            });
+            let j = &mut self.book.journeys[n];
+            j.held = held;
+            if !held {
+                j.elapsed += 1;
+            }
+            if j.elapsed < 720 {
+                n += 1;
+                continue;
+            }
+            let j = self.book.journeys.remove(n);
+            let f = &mut self.book.members[k].frontier;
+            f.arrived += j.roots().len() as u64;
+            f.settlers = j.party.identities.clone();
+            f.note = format!(
+                "{} arrived from Map {}. Zone homes.",
+                j.roots().len(),
+                j.from
+            );
+            self.towns[k].as_mut().unwrap_or(live).receive(j.party);
+        }
+        if self.book.tick % DAY != 1 {
+            return;
+        }
+        for i in 0..self.towns.len() {
+            let free = |m: &Member| {
+                m.frontier.migration
+                    && !self
+                        .book
+                        .journeys
+                        .iter()
+                        .any(|j| j.from == m.id || j.to == m.id)
+            };
+            let m = &self.book.members[i];
+            if !free(m) || !self.town(live, i).world.society.awaiting() {
+                continue;
+            }
+            let from = m.id;
+            let Some(out) = route(self.town(live, i)) else {
+                continue;
+            };
+            let target = self
+                .book
+                .members
+                .iter()
+                .enumerate()
+                .filter(|(k, m)| *k != i && free(m))
+                .filter_map(|(k, m)| {
+                    let c = self.town(live, k);
+                    if c.world.society.awaiting() || c.total.people == 0 {
+                        return None;
+                    }
+                    Some((k, m.id, route(c)?, c.total.open.iter().sum::<u32>()))
+                })
+                .max_by_key(|r| r.3);
+            let Some((k, to, mut back, _)) = target else {
+                continue;
+            };
+            let Some(party) = self.towns[i]
+                .as_mut()
+                .unwrap_or(live)
+                .world
+                .society
+                .depart(self.book.world_id, from)
+            else {
+                continue;
+            };
+            back.reverse();
+            let n = party.roots().len();
+            self.book.members[i].frontier.left += n as u64;
+            self.book.members[i].frontier.note = format!("{n} left for Map {to}");
+            self.book.members[k].frontier.note = format!("{n} travelling from Map {from}");
+            self.book.journeys.push(Journey {
+                from,
+                to,
+                elapsed: 0,
+                held: false,
+                roads: [out, back],
+                party,
+            });
+        }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    pub(super) fn town() -> City {
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        let a = tile(44, 46).unwrap();
+        let end = tile(123, 46).unwrap();
+        c.author(creator::Action::Village, a, a).unwrap();
+        c.edit(a, end, Road);
+        c.edit(end, c.east_exit(), Road);
+        c.trade_action(a, TradeAction::Gate).unwrap();
+        for _ in 0..720 {
+            c.step();
+        }
+        c
+    }
+    #[test]
+    fn frontier_crossing() -> Result<(), String> {
+        let mut a = town();
+        let mut w = Realm::create(71);
+        let (&rid, r) = a.world.economy.residents.iter().next().unwrap();
+        let home = r.home;
+        let n = a.family(home).0;
+        a.edit(home, home, Erase);
+        w.add(a, None)?;
+        w.add(town(), None)?;
+        for m in &mut w.book.members {
+            m.frontier.migration = true
+        }
+        let (mut w, mut a) = w.activate(0)?;
+        w.step(&mut a);
+        assert_eq!(w.book.journeys.len(), 1);
+        assert!(w.detach(1).is_err());
+        assert!(w.book.journeys[0].road(1).is_some());
+        let (mut w, mut b) = w.stage(&a)?.activate(1)?;
+        let gate = b.world.trade.gate.unwrap();
+        b.trade_action(gate, TradeAction::Border)?;
+        w.step(&mut b);
+        assert_eq!(w.book.journeys[0].elapsed, 0);
+        b.trade_action(gate, TradeAction::Border)?;
+        for _ in 0..550 {
+            w.step(&mut b);
+        }
+        assert!(w.book.journeys[0].road(2).is_some());
+        for _ in 0..170 {
+            w.step(&mut b);
+        }
+        assert!(w.book.journeys.is_empty());
+        assert_eq!(w.book.members[1].frontier.arrived, u64::from(n));
+        w.stage(&b)?;
+        b.edit(tile(61, 47).unwrap(), tile(61, 49).unwrap(), Homes);
+        for _ in 0..80 {
+            w.step(&mut b);
+        }
+        assert!(b.world.economy.residents.keys().any(|&i| w
+            .citizen(&b, 1, i)
+            .is_some_and(|p| p.map == 1 && p.person == rid)));
+        w.stage(&b)?;
+        Ok(())
+    }
+}

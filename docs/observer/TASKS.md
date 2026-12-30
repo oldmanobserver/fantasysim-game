@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | LF-B | Move displaced families between consenting towns on live roads
+
+World Atlas > Living Frontiers enables migration. One family at a time per map. A gate and road to the east exit are required on both sides. Tested closure, switching, arrival, rehousing and identity recovery.
+
 ## 2026-12-30 | LF-A | Preserve citizen identity and household savings through rehousing
 
 Passport keys scope a person to the original world and map. Local rehousing carries identity, savings and existing family ties. Tested ID collisions across two towns, relocation and save verification.

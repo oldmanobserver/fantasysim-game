@@ -1,4 +1,5 @@
 use super::*;
+mod frontiers;
 #[cfg(test)]
 mod playtest;
 use crate::ford::ui::{Canvas, GOLD, SOFT, WHITE};
@@ -7,6 +8,8 @@ use observer_sim::meadow::connected::{Key, Realm, DAY};
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Op {
     Open,
+    Frontiers,
+    Migration,
     Trade(Key),
     TrackRealm(Key),
     HistoryPage(usize),
@@ -75,6 +78,18 @@ impl Meadow {
         if root.as_os_str().is_empty() {
             return Err("No profile folder".into());
         }
+        if op == Frontiers {
+            self.menu.frontier_open = true;
+            self.enter(Atlas);
+            return Ok(());
+        }
+        if op == Migration {
+            let w = self.realm.as_mut().ok_or("Load a map first")?;
+            let f = &mut w.book.members[w.book.active].frontier;
+            f.migration = !f.migration;
+            return Ok(());
+        }
+        self.menu.frontier_open = false;
         if let HistoryPage(n) = op {
             self.menu.history_offset = n;
             return Ok(());
@@ -404,6 +419,11 @@ impl Meadow {
         );
     }
     pub(super) fn atlas_draw(&self, c: &mut Canvas<Action>) {
+        if self.menu.frontier_open {
+            if let Some(w) = self.realm.as_deref() {
+                return self.frontier_draw(c, w);
+            }
+        }
         if let (Some(k), Some(r)) = (self.menu.agreement, self.realm.as_deref()) {
             return self.commerce(c, r, k);
         }
@@ -505,6 +525,14 @@ impl Meadow {
                 if w.towns.len() > 1 {
                     control(c, [652., y, 143., 37.], "Disconnect", RealmOp(Remove(i)));
                 }
+            }
+            if self.realm.is_some() {
+                control(
+                    c,
+                    [649., 538., 247., 42.],
+                    "Living Frontiers",
+                    RealmOp(Frontiers),
+                );
             }
             let report = &w.book.members[w.book.active].report;
             if report.ticks > 0 {

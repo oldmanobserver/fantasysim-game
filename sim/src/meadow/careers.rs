@@ -8,6 +8,8 @@ const RANKS: [&str; 3] = ["Apprentice", "Skilled", "Master"];
 #[derive(Default, Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Record {
+    #[serde(default)]
+    imported: bool,
     lessons: u8,
     practice: [u8; 5],
 }
@@ -193,9 +195,16 @@ impl City {
     }
 }
 impl Careers {
+    pub(in crate::meadow) fn import(r: &mut Record) {
+        r.imported = true;
+    }
     pub(super) fn valid_study(&self, r: &Record) -> bool {
-        let reviews = self.last_tick / 720 + 1;
-        self.last_tick != 0
+        let reviews = if r.imported {
+            350
+        } else {
+            self.last_tick / 720 + 1
+        };
+        (self.last_tick != 0 || r.imported)
             && r.lessons <= 35
             && u64::from(r.lessons) <= 2 * reviews
             && r.practice.iter().all(|&d| d <= 70)

@@ -272,7 +272,7 @@ impl Load {
         (!path.is_empty()).then_some((path, t as f32 / 180.))
     }
 }
-fn clear(c: &City, path: &[Id]) -> bool {
+pub(super) fn clear(c: &City, path: &[Id]) -> bool {
     path.is_empty()
         || c.world.trade.gate.is_some_and(|g| path.contains(&g))
             && path
@@ -469,6 +469,7 @@ impl Realm {
             workshops(live, active_held);
         }
         self.match_orders(live);
+        self.migrate(live);
         changed
     }
     fn match_orders(&mut self, live: &mut City) {

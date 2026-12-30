@@ -160,6 +160,43 @@ fn driver(m: &mut Mesh, pos: V, dir: V, phase: f32, tools: bool, range: f32, mov
 }
 pub(super) fn traffic(g: &Meadow, m: &mut Mesh) {
     if let Some(w) = &g.realm {
+        let id = w.book.members[w.book.active].id;
+        for j in &w.book.journeys {
+            if let Some((path, t)) = j.road(id) {
+                let phase = f32::from(j.elapsed) + if j.held { 0. } else { g.clock };
+                let along =
+                    (t + if j.held { 0. } else { g.clock / 180. }) * (path.len() - 1) as f32;
+                for (n, root) in j.roots().iter().enumerate() {
+                    let d = (along - 0.35 * n as f32).max(0.);
+                    let i = (d as usize).min(path.len() - 1);
+                    let a = path[i];
+                    let b = path.get(i + 1).copied().unwrap_or(a);
+                    let pos = travel(g, a, b, d.fract(), true);
+                    let range = pos.distance(g.camera.target);
+                    if range > 90. {
+                        continue;
+                    }
+                    let dir = (point(b) - point(a)).normalize_or(V::X);
+                    let first = m.0.len();
+                    figures::walker(
+                        m,
+                        phase * 0.7 + n as f32,
+                        *root == 2,
+                        *root == 4,
+                        n as u32 + 47,
+                        range,
+                        !j.held,
+                    );
+                    for v in &mut m.0[first..] {
+                        smooth::turn(v, dir.z, dir.x, 1., 1.);
+                        let (a, b) = (v[0] * 0.308, v[2] * 0.308);
+                        v[0] = pos.x + dir.x * a - dir.z * b;
+                        v[1] = pos.y + v[1] * height_scale(*root == 2);
+                        v[2] = pos.z + dir.z * a + dir.x * b;
+                    }
+                }
+            }
+        }
         for line in &w.book.lines {
             if let Some((pos, dir, phase, moving)) =
                 crate::ford::meadow::regions::realm_cart(g, line)

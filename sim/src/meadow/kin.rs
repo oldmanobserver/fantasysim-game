@@ -25,6 +25,17 @@ impl Family {
                 .iter()
                 .all(|(&c, &[a, b])| c <= max && a < c && b < c)
     }
+    pub(super) fn cross(&mut self, day: u64, ids: &BTreeMap<u64, u64>) {
+        self.since = day;
+        self.last_birth = self.last_birth.map(|_| day);
+        if let Some((_, date)) = &mut self.partner {
+            *date = day;
+        }
+        self.inheritance = None;
+        self.parents
+            .retain(|_, p| p.iter().all(|i| ids.contains_key(i)));
+        self.relocate(ids);
+    }
     pub(super) fn relocate(&mut self, map: &BTreeMap<u64, u64>) {
         let new_id = |i| map.get(&i).copied().unwrap_or(i);
         self.head = new_id(self.head);
