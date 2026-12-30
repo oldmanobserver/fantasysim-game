@@ -112,7 +112,7 @@ fn border(m: &mut Mesh, p: V, run: V, wood: bool, id: Id) {
         }
     } else {
         let n = (run.length() * 2.75).ceil() as u32;
-        let size = run.abs() / n as f32 * 0.87 + V::new(0.065, 0., 0.065);
+        let size = run.abs() / n as f32 * 0.41 + V::new(0.065, 0., 0.065);
         for i in 0..n {
             let seed = id as u32 * 73 + i;
             let q = p + run * ((i as f32 + 0.5) / n as f32 - 0.5) + V::Y * 0.095;
@@ -355,7 +355,7 @@ pub(super) fn draw(
         for i in 1..=(2. * d) as i32 {
             block(
                 m,
-                p + V::new(edge, 0., 0.95 - i as f32),
+                p + V::new(edge, 0., (0.95 - i as f32).max(rear + 0.07)),
                 0.09,
                 0.245,
                 0.09,
@@ -662,7 +662,7 @@ pub(super) fn draw(
 fn courtyard(m: &mut Mesh, p: V, w: f32, d: f32, id: Id, grade: u8) {
     let gate = if w >= 2. { 1. - w } else { 0. };
     for sign in [-1., 1.] {
-        let post = p + V::new(gate + sign * 0.31, 0., 0.91);
+        let post = p + V::new(gate + sign * 0.31, 0., 0.9);
         block(m, post, 0.13, 0.38, 0.13, ROCK);
         block(m, post + V::Y * 0.38, 0.16, 0.04, 0.16, PLASTER);
         if grade == 2 {

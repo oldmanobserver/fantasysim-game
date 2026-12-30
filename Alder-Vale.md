@@ -59,8 +59,19 @@ Inspect a private home and open **Real estate**. The top rows summarize the town
 - **Mortgage**. A tenant who cannot buy outright can put down 25% if they have no missed rent, can keep the usual cash reserve and earn three times the daily installment in wages. The lender adds a one-time 5% fee on the financed balance. Payments end within 180 paid days. Seven consecutive short payments force a sale. The family stays as tenants and keeps any surplus after payoff.
 - **Rental investment**. A debt-free owner may buy one other occupied rental for cash while keeping 500 crowns. The local owner receives rent, including any city subsidy. A tenant who later buys pays the local owner. The wealth ledger counts the family's home and rental equity after mortgage debt.
 - **Resale**. Select an owner's home and check the sale address and net offer before pressing **Sell at offer**. The rental sells first if the family holds one. An outside buyer offers 90% of current value less outstanding debt. A voluntary sale cannot leave a shortfall. Selling the family home returns it to rental status with a 30-day wait before repurchase.
-- **Improvements**. Debt-free owners review their homes monthly. They can buy two upgrades for 120 and 200 crowns while retaining 200 plus 30 per resident. Each adds one bed up to six, increases assessed value and helps the block. These are simulated improvements shown in the property ledger.
+- **Improvements**. Debt-free owners review their homes monthly. They can buy two upgrades for 120 and 200 crowns while retaining 200 plus 30 per resident. Each adds one bed up to six, increases assessed value and helps the block. Surface cottages change appearance as they improve.
 - **Neighborhoods**. Nearby homes on the same floor and road network share a block rating. Schools, clinics, staffed shops and upgrades raise the score. Crowding, late payments and staffed industry reduce it. The score affects property values, rents and lodging appeal.
+
+### Watch a neighborhood change
+
+Choose **B > Housing > Real estate > Develop homes**. Look along a surface street and inspect an address. **Grade** tracks upgrades. **Wear** runs from zero to six and indicates deferred maintenance.
+
+- Improved homes gain taller facades, garden beds and new gates. Grade two adds a timber upper floor, balcony and lanterns. Healthy improved homes in blocks rated at least 50 dress the dirt lane at their entrance with paving. This is cosmetic and leaves travel rules unchanged.
+- Missing payments or losing road access increases wear. At two points, the plaster darkens and a window is boarded. Restore road access or fund rent aid for struggling tenants. A current, connected home can recover one point a day. A local owner pays six crowns per point and keeps at least 50 in reserve.
+- An evicted family's home stands empty for four days, then shows scaffolding for three days. Once the site has road access and the work is complete, the unit reopens. When families are waiting, the outside builder brings a basic home up to grade one. Existing higher grades survive.
+- **Fixes** counts repaired wear points. **Rebuilt** counts completed refits. Inspect an empty address to see the remaining wait.
+
+The architectural changes apply to surface cottages. Specialized underground, canopy and loft housing retains its existing designs.
 
 ### Compare household wealth and migration
 

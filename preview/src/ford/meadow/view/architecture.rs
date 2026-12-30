@@ -1115,6 +1115,38 @@ mod tests {
         assert_eq!(aged.0, base.0);
     }
     #[test]
+    fn neighborhood_silhouettes() {
+        let model = |grade, wear, vacancy| {
+            let mut mesh = Mesh::default();
+            grounds::draw(
+                &mut mesh,
+                V::ZERO,
+                Homes,
+                4737,
+                (1., 2.),
+                false,
+                Facade {
+                    grade,
+                    wear,
+                    vacancy,
+                },
+            );
+            assert!(mesh.0.iter().all(|v| v.iter().all(|n| n.is_finite())
+                && v[0].abs() <= 1.
+                && v[2] <= 1.
+                && v[2] >= -3.));
+            mesh.0
+        };
+        let original = model(0, 0, None);
+        let manor = model(2, 0, None);
+        assert!(model(1, 0, None) != original);
+        let peak = |vertices: &[[f32; 6]]| vertices.iter().map(|v| v[1]).fold(0f32, f32::max);
+        assert!(peak(&manor) > peak(&original) + 0.5);
+        let vacant = model(0, 6, Some(false));
+        assert!(model(0, 6, Some(true)).len() > vacant.len());
+        assert!(vacant != original && manor == model(2, 0, None));
+    }
+    #[test]
     fn homes_use_seeded_silhouettes_and_tagged_tile() {
         let mut variants = std::collections::BTreeSet::new();
         for i in 0..96 {

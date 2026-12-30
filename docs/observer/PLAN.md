@@ -2,6 +2,14 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Neighborhood evolution | December 30
+
+Run maintenance at live midnight before pricing and development decisions. An unpaid rent, delinquent mortgage or disconnected address adds a point of wear, capped at six. Each point reduces the home quote by 15 crowns and the local rating by one. Occupied properties must clear wear before improving. Owner and investor repairs settle through outside accounts. Outside landlords maintain their own units. Store nonzero wear and cumulative repairs and refits in the housing ledger.
+
+Use the existing seven-day turnover clock and family queue. Evicted units under development are boarded for four days and scaffolded for the final three. Preserve the plot and terrace and keep the address unoccupied until normal construction resumes. Demand can fund a grade-one replacement through the outside developer. Demolition clears site records. Surface presentation reads grade, wear and turnover from the simulation. Street finishing leaves road classifications and freight rules unchanged.
+
+The offscreen review includes matching views of a village at days 2 and 330 and separate controlled cases for wear, vacancy and refitting. The hardship fixture redistributes household savings on a jobless street.
+
 ## Property development | December 30
 
 Development is a separate opt-in within private housing. Settle owner loans before collecting rents, without also charging rent on sale day. Outside lenders fund the principal. Round deposits, fees and installments up to whole crowns. A voluntary offer covers 90% of the current quote and must cover outstanding principal plus financed fees. Forced sales after seven short installments are non-recourse. Preserve occupants, apply a 30-settlement repurchase delay and count resales separately from evictions.

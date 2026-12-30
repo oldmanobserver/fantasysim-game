@@ -209,13 +209,15 @@ impl City {
                 m.resales
             ));
             rows.push(format!("Local rent {} cr today", m.local_rent));
+            rows.push(format!("Fixes {}   Rebuilt {}", m.repairs, m.redeveloped));
             if let Some((&id, t)) = selected
                 .filter(|&i| i < SIZE)
                 .and_then(|i| m.contracts.get_key_value(&self.root(i)))
             {
                 rows.push(format!(
-                    "Home {id}   {}",
-                    if t.owned { "Owner" } else { "Tenant" }
+                    "Home {id}  {}  Wear {}/6",
+                    if t.owned { "Owner" } else { "Tenant" },
+                    m.wear(id)
                 ));
                 rows.push(format!(
                     "Appeal {}/100   Grade {}/2",
@@ -263,6 +265,22 @@ impl City {
                         rows.push(format!("Rebuy wait {} days", t.cooldown));
                     }
                 }
+            } else if let Some(id) = selected
+                .filter(|&i| i < SIZE)
+                .map(|i| self.root(i))
+                .filter(|i| m.turnover.contains_key(i))
+            {
+                let days = m.turnover[&id]
+                    .saturating_sub(self.world.ticks)
+                    .div_ceil(720);
+                rows.push(format!("Home {id}   Vacant"));
+                rows.push(if self.district(id).is_none() {
+                    "Reconnect the street.".into()
+                } else if days > 3 {
+                    format!("Boarded   Reopens in {days} d")
+                } else {
+                    format!("Renovating   {days} d left")
+                });
             } else {
                 rows.push("Inspect a private home.".into());
             }
