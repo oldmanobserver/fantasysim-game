@@ -2,6 +2,8 @@
 //! including return of the relic. Camera and archive reads are pure.
 use super::*;
 use std::collections::VecDeque;
+mod ecology;
+pub use ecology::*;
 mod roster;
 pub use roster::*;
 
@@ -50,6 +52,10 @@ impl Ruin {
             let room = team.study / 4;
             self.mission.mapped = self.mission.mapped.max(room + 1);
             limit = 4 * (room + 1);
+            // The flooded gallery rewards a medic, the vault a trained warden.
+            if room == 1 && self.has_role(1) || room == 2 && self.skill(heroes, 2) >= 2 {
+                team.study += 1;
+            }
         }
         team.study = (team.study + 1 + self.skill(heroes, 0)).min(limit);
     }
@@ -113,6 +119,8 @@ pub struct Wilds {
     pub patrols_disabled: bool,
     #[serde(default)]
     pub contracts: bool,
+    #[serde(default)]
+    pub migrants: Vec<Migrant>,
     #[serde(default)]
     pub heroes: [Adventurer; 9],
 }
@@ -318,6 +326,11 @@ impl City {
         let hostile = self.threats_enabled();
         let mut w = std::mem::take(&mut self.world.wilds);
         self.world.wilds.patrols_disabled = w.patrols_disabled;
+        if !hostile {
+            w.migrants.clear();
+        } else if self.world.ticks.is_multiple_of(40) {
+            w.disperse(self);
+        }
         // Rotate contract priority to prevent repeated retreats at the
         // first three sites from starving every later discovery.
         let start = (self.world.ticks / 80 % w.ruins.len() as u64) as usize;
@@ -463,6 +476,13 @@ impl City {
             } else {
                 r.search(t, &w.heroes);
                 if t.study >= 12 {
+                    if hostile && r.beasts > 0 && w.migrants.len() < 12 {
+                        w.migrants.push(Migrant {
+                            at: r.at,
+                            species: r.kind() as u8,
+                            remaining: 24,
+                        });
+                    }
                     r.found = Some(day);
                     r.beasts = 0;
                     r.pressure = 0;
@@ -475,6 +495,13 @@ impl City {
     }
     pub(super) fn valid_wilds(&self) -> bool {
         let w = &self.world.wilds;
+        if w.migrants.len() > 12
+            || w.migrants
+                .iter()
+                .any(|a| a.at >= PLANE || a.species > 2 || !(1..=24).contains(&a.remaining))
+        {
+            return false;
+        }
         if w.ruins.iter().filter(|r| r.contract).count() as u64
             != self.world.associations.quest_count()
             || w.ruins.iter().filter(|r| r.former.is_none()).count() > 12
@@ -629,6 +656,69 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn displaced_pack_finds_a_den() -> Result<(), String> {
+        let mut c = town();
+        c.scout_ruin()?;
+        let mut w = c.world.wilds.clone();
+        let r = &w.ruins[0];
+        w.migrants.push(Migrant {
+            at: adjacent(r.at).next().unwrap(),
+            species: r.kind() as u8,
+            remaining: 24,
+        });
+        w.disperse(&c);
+        assert!(w.migrants.is_empty());
+        assert_eq!(w.ruins[0].pressure, 2);
+        Ok(())
+    }
+    #[test]
+    #[ignore = "annual contract comparison"]
+    fn year_of_contracts() -> Result<(), String> {
+        for hostile in [false, true] {
+            for seed in [46, 47, 48] {
+                let mut c = guild_seed(seed)?;
+                c.toggle_contracts();
+                if hostile {
+                    c.defense_action(0, DefenseAction::Threats)?;
+                }
+                let mut peak = 0;
+                let mut moves = 0;
+                for day in 1..=365 {
+                    for _ in 0..720 {
+                        c.step();
+                        if c.world.ticks.is_multiple_of(40) && !c.world.wilds.migrants.is_empty() {
+                            moves += 1;
+                        }
+                    }
+                    peak = peak.max(c.world.associations.guild_fund());
+                    if day % 30 == 0 {
+                        let bytes = c.encode()?;
+                        c.restore(&bytes)?;
+                    }
+                }
+                let w = &c.world.wilds;
+                let done = w.ruins.iter().filter(|r| r.returned.is_some()).count();
+                let rescues = w
+                    .ruins
+                    .iter()
+                    .map(|r| usize::from(r.mission.rescues))
+                    .sum::<usize>();
+                let wounds = w.heroes.iter().map(|h| h.wounds).sum::<u32>();
+                let equipped = w.heroes.iter().filter(|h| h.equipped()).count();
+                println!("hostile={hostile} seed={seed} posted={} done={done} wounds={wounds} rescues={rescues} equipped={equipped} movement_samples={moves} fund={} peak={peak}",w.ruins.len(),c.world.associations.guild_fund());
+                assert!(c.valid_wilds() && c.valid_finance() && done > 0);
+                assert_eq!(
+                    w.heroes
+                        .iter()
+                        .map(|h| usize::from(h.purse) + 4 * usize::from(h.equipped()))
+                        .sum::<usize>(),
+                    8 * done
+                );
+            }
+        }
+        Ok(())
+    }
+    #[test]
     fn underground_replay() -> Result<(), String> {
         let mut c = guild_town()?;
         c.toggle_contracts();
@@ -678,7 +768,10 @@ mod tests {
         Ok(())
     }
     fn guild_town() -> Result<City, String> {
-        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        guild_seed(46)
+    }
+    fn guild_seed(seed: u32) -> Result<City, String> {
+        let mut c = City::new(seed, [36, 12, 16, 30, 24]);
         let a = tile(44, 46).unwrap();
         c.author(creator::Action::Village, a, a)?;
         c.place_service(a + 2 - 2 * SIDE, services::Kind::Guild)?;

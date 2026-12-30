@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Underways 3 | Move displaced monsters between dens and compare annual guild outcomes
+
+Eight focused checks and one ignored annual comparison passed. Seeds 46 through 48 completed 42 contracts across six 365-day runs with nine rescues. Migrants seek a matching den for up to 24 moves.
+
 ## 2026-12-30 | Underways 2 | Explore three cave chambers and retrieve stranded volunteers
 
 Guild parties chart the shaft, gallery and vault. Rescuers retrace mapped chambers and carry the casualty back before another relic attempt. Seven focused tests passed including save continuity underground and after injury.
