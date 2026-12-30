@@ -142,6 +142,9 @@ impl Realm {
                 )
             })
             .collect();
+        let closed: Vec<_> = (0..self.book.members.len())
+            .map(|i| self.town(live, i).world.trade.closed)
+            .collect();
         let mut pool: Vec<_> = policies
             .iter()
             .map(|(_, m, _)| m.ready.saturating_sub(1))
@@ -171,6 +174,19 @@ impl Realm {
                 risk >= 3 && tick >= b.campaign.regroup_until.max(b.campaign.secured_until);
             let old = (b.control, b.pact);
             b.peace.review_mood(b.contesting, b.shortage);
+            if b.peace.until != 0 && b.peace.until == tick && b.peace.lapses < b.peace.signed {
+                let danger = if ix.iter().all(|&i| policies[i].0) {
+                    risk
+                } else {
+                    0
+                };
+                let votes = [0, 1].map(|s| {
+                    book.members[ix[s]]
+                        .government
+                        .outlook(ids[1 - s], tick, danger, closed[ix[s]])
+                });
+                b.peace.renew(tick, votes, ix, &mut book.members);
+            }
             b.peace.talks(tick, b.battles, ix, &mut book.members);
             let peace = b.peace.until > tick;
             if peace {

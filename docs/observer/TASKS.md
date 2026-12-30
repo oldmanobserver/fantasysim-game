@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional alliances 2 | Require both elected councils to extend a peace treaty
+
+Four focused checks passed. A map switch at expiry renewed peace for 28 days without repeating settlement payments. Manual rule let it lapse on the next review.
+
 ## 2026-12-30 | Regional alliances 1 | Remember reciprocal shipments and the cost of broken relations
 
 Three focused checks passed. Completed two-way trade counts for 28 days. Past clashes and customs disputes decay over weeks and influence partner bids.

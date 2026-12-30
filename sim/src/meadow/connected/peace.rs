@@ -4,6 +4,10 @@ use super::*;
 #[serde(deny_unknown_fields)]
 pub struct Peace {
     #[serde(default)]
+    pub renewals: u64,
+    #[serde(default)]
+    pub lapses: u64,
+    #[serde(default)]
     pub recipient: Option<u64>,
     #[serde(default)]
     pub paid: u8,
@@ -31,7 +35,10 @@ pub struct Peace {
 }
 impl Peace {
     pub(super) fn valid(&self, tick: u64, ids: [u64; 2], battles: u64) -> bool {
-        self.rounds <= 4
+        self.lapses <= self.signed
+            && self.renewals <= tick / (28 * DAY)
+            && (self.renewals == 0 || self.signed > 0)
+            && self.rounds <= 4
             && (self.signed > 0 || self.rounds == 0 && self.recipient.is_none())
             && self.paid <= 8 * self.rounds
             && (self.paid == 0 || self.recipient.is_some())

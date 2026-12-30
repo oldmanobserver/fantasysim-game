@@ -32,6 +32,136 @@ impl Relation {
             .min(100)
     }
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Outlook {
+    pub score: u8,
+    pub blocker: Option<&'static str>,
+}
+impl Outlook {
+    pub fn consents(self) -> bool {
+        self.blocker.is_none() && self.score >= 35
+    }
+    pub fn reason(self) -> &'static str {
+        self.blocker.unwrap_or(if self.consents() {
+            "Supports renewal"
+        } else {
+            "Low support"
+        })
+    }
+}
+impl Government {
+    pub fn outlook(&self, peer: u64, tick: u64, risk: u8, closed: bool) -> Outlook {
+        let r = self.relation(peer);
+        let shared = if risk >= 3 { 15 } else { 0 };
+        let envoy = if self.leader.is_some_and(|p| p.temper() == Temper::Envoy) {
+            5
+        } else {
+            0
+        };
+        let score = (r.affinity(tick) + shared + envoy)
+            .saturating_sub(5 * r.grievance)
+            .min(100);
+        let blocker = if !self.enabled {
+            Some("Manual rule")
+        } else if self.elected.is_none() {
+            Some("No election")
+        } else if closed {
+            Some("Customs shut")
+        } else if self.sanctions(peer) {
+            Some("Sanctions")
+        } else {
+            None
+        };
+        Outlook { score, blocker }
+    }
+}
+impl Peace {
+    pub(super) fn renew(
+        &mut self,
+        tick: u64,
+        votes: [Outlook; 2],
+        ix: [usize; 2],
+        members: &mut [Member],
+    ) {
+        let yes = votes.iter().all(|v| v.consents());
+        if yes {
+            self.until = tick + 28 * DAY;
+            self.renewals = self.renewals.saturating_add(1);
+            // The old settlement's four rounds stay closed on extension.
+            self.rounds = 4;
+        } else {
+            self.lapses += 1;
+        }
+        for s in [0, 1] {
+            let peer = members[ix[1 - s]].id;
+            let g = &mut members[ix[s]].government;
+            if yes {
+                let r = g.ties.entry(peer).or_default();
+                r.trust = (r.trust + 4).min(100);
+            }
+            let verdict = if yes {
+                "Peace renewed"
+            } else {
+                "Peace expired"
+            };
+            g.record(
+                tick / DAY,
+                format!(
+                    "Map {peer} / {verdict} / {} / peer {}",
+                    votes[s].reason(),
+                    votes[1 - s].reason()
+                ),
+            );
+        }
+    }
+}
+#[test]
+fn alliance_renewal_needs_both_councils() -> Result<(), String> {
+    let (mut w, mut c, _) = trade::tests::security_fixture()?;
+    for m in &mut w.book.members {
+        m.government.enabled = true;
+    }
+    for _ in 0..28 * DAY - 1 {
+        w.step(&mut c);
+    }
+    for (i, id) in [(0, 2), (1, 1)] {
+        let g = &mut w.book.members[i].government;
+        let r = g.ties.entry(id).or_default();
+        r.trust = 20;
+        r.memory.export = w.book.tick;
+        r.memory.import = w.book.tick;
+        assert!(g.outlook(id, w.book.tick, 0, false).consents());
+        assert!(!g.outlook(id, w.book.tick, 0, true).consents());
+    }
+    let b = &mut w.book.security.camps[0].border;
+    b.battles = 1;
+    b.peace = Peace {
+        signed: 1,
+        reviewed: 1,
+        until: 28 * DAY,
+        rounds: 4,
+        paid: 32,
+        recipient: Some(1),
+        relief: [24, 24],
+        ..Default::default()
+    };
+    let (mut w, mut c) = w.stage(&c)?.activate(0)?;
+    w.step(&mut c);
+    let p = &w.book.security.camps[0].border.peace;
+    assert_eq!(
+        (p.renewals, p.until, p.paid, p.relief),
+        (1, 56 * DAY, 32, [24, 24])
+    );
+    let (mut w, mut c) = w.stage(&c)?.activate(1)?;
+    w.toggle_government();
+    for _ in 0..28 * DAY {
+        w.step(&mut c);
+    }
+    let p = &w.book.security.camps[0].border.peace;
+    assert_eq!((p.lapses, p.renewals, p.until), (1, 1, 56 * DAY));
+    w.stage(&c)?;
+    Ok(())
+}
 #[test]
 fn alliance_trade_memory_and_reconciliation() {
     let mut g = Government {
