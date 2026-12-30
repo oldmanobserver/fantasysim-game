@@ -10,6 +10,8 @@ pub struct Security {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Camp {
+    #[serde(default)]
+    pub border: Border,
     pub towns: [u64; 2],
     pub strength: u8,
     pub last: u64,
@@ -46,6 +48,7 @@ impl Book {
                         .all(|id| self.members.iter().any(|m| m.id == *id))
                     && c.last <= self.tick
                     && c.strength <= 10
+                    && c.border.valid()
                     && c.until <= self.tick.saturating_add(7 * DAY)
                     && (c.until == 0 || c.patrols > 0)
                     && c.bids.iter().all(|v| matches!(v, 0 | 2 | 3))
@@ -95,6 +98,7 @@ impl Security {
         let towns = pair(line.key);
         if !self.camps.iter().any(|c| c.towns == towns) {
             self.camps.push(Camp {
+                border: Border::default(),
                 towns,
                 strength: 0,
                 last: tick,
@@ -241,6 +245,11 @@ impl Security {
             camp.repelled = camp.repelled.saturating_add(1);
             return Some(format!("{} repelled / {} safe", camp.faction(), x.qty));
         }
+        let risk = match camp.border.control {
+            Control::Disputed => (risk + 1).min(10),
+            Control::Open if !camp.border.pact => risk,
+            _ => risk.saturating_sub(1),
+        };
         let bonus = match camp.kind() {
             0 => x.cost >= 60,
             1 => x.qty >= 20,
@@ -260,7 +269,7 @@ impl Security {
         }
         x.qty -= loss;
         x.stolen = loss;
-        camp.strength = (risk + 1).min(10);
+        camp.strength = (camp.strength + 1).min(10);
         camp.raids = camp.raids.saturating_add(1);
         camp.stolen = camp.stolen.saturating_add(u64::from(loss));
         Some(format!(

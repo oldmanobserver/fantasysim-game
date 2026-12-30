@@ -906,6 +906,9 @@ impl Realm {
                 book.members[book.active].frontier.plan.specialty,
             );
         }
+        if daily {
+            self.review_borders(live);
+        }
         self.match_orders(live);
         if daily {
             self.mutual_aid(live);
@@ -1108,7 +1111,7 @@ pub(super) mod tests {
         w.stage(&buyer)?;
         Ok(())
     }
-    fn security_fixture() -> Result<(Realm, City, Key), String> {
+    pub(in crate::meadow::connected) fn security_fixture() -> Result<(Realm, City, Key), String> {
         let mut c = village();
         let (a, corner) = (tile(44, 46).unwrap(), tile(123, 46).unwrap());
         c.edit(a, corner, Road);

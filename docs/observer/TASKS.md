@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Frontier defense 2 | Resolve contested trade passes and mutual defense
+
+Two muster tests passed including switching towns during a dispute. Added a regression for persistent settlement of competing claims for the next run.
+
 ## 2026-12-30 | Frontier defense 1 | Fund weekly volunteer militia
 
 Weekly muster test passed including reserve floor, save restore and stand down. Home watch supports wilderness patrols.
