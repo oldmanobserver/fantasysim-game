@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | LFX-4 | Give independent councils rotating leadership and mutual aid pacts
+
+Independent land is protected from town zoning. Councils choose growth, leadership succession and reciprocal aid with the parent town. Simulation and preview frontier tests passed on the serial retry.
+
 ## 2026-12-30 | LFX-3 | Grow village territory through funded weekly reviews
 
 Add up to two contiguous blocks with real roads and zoning, local taxes, validated claims and boundary flags. Nine simulation checks passed.

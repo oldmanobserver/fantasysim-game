@@ -371,12 +371,27 @@ impl Meadow {
                     &format!("Independent since day {}", 1 + t / DAY),
                     GOLD,
                 );
+                c.text(575., 522., 0, &v.decision, SOFT);
+                btn(
+                    c,
+                    [575., 555., 280., 40.],
+                    if v.pact {
+                        "End aid pact"
+                    } else {
+                        "Offer aid pact"
+                    },
+                    Land(Policy::Pact),
+                );
                 c.text(
-                    575.,
-                    522.,
+                    870.,
+                    566.,
                     0,
-                    "The council keeps all local taxes and pays upkeep.",
-                    SOFT,
+                    &format!(
+                        "Term day {} / Aid {:+}",
+                        1 + w.book.tick.saturating_sub(v.term) / DAY,
+                        v.transfer
+                    ),
+                    WHITE,
                 );
             } else {
                 btn(

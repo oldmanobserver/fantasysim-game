@@ -4,6 +4,7 @@ pub enum Policy {
     Find,
     Next,
     NewSite,
+    Pact,
     Expand,
     Delegate,
     Tax,
@@ -141,7 +142,7 @@ impl Site {
         if let Some(at) = self.outpost {
             if (t - at).is_multiple_of(DAY) {
                 self.supplied = if self.founded.is_some() {
-                    c.council_day(self)
+                    c.council_day(self, t)
                 } else {
                     self.access(c) && c.finance_charge(2)
                 };
@@ -391,7 +392,7 @@ impl Realm {
                     String::new()
                 };
             }
-            Policy::Delegate | Policy::Grant | Policy::Tax | Policy::Freedom => {
+            Policy::Pact | Policy::Delegate | Policy::Grant | Policy::Tax | Policy::Freedom => {
                 return c.govern(site, self.book.tick, action)
             }
             Policy::Charter => {
@@ -506,6 +507,32 @@ mod tests {
         assert_eq!(before, c.world.finance.cash);
         assert!(c.valid_finance());
         assert!(c.world.finance.councils[0].contains(site.extra[0]));
+        w.stage(&c)?.activate(0)?;
+        Ok(())
+    }
+    #[test]
+    fn frontier_politics() -> Result<(), String> {
+        let (mut w, mut c) = setup();
+        establish(&mut w, &mut c)?;
+        for p in [
+            Policy::Grant,
+            Policy::Delegate,
+            Policy::Freedom,
+            Policy::Pact,
+        ] {
+            w.policy(&mut c, p)?;
+        }
+        let site = &mut w.book.members[0].frontier.sites[0];
+        assert_eq!(c.edit(site.anchor, site.anchor, Erase), 0);
+        let f = &mut c.world.finance;
+        assert!(f.councils[0].pact);
+        f.cash += f.councils[0].cash - 12;
+        f.councils[0].cash = 12;
+        w.book.tick += 30 * DAY;
+        assert!(c.council_day(site, w.book.tick));
+        assert_eq!(c.world.finance.councils[0].transfer, 2);
+        assert_eq!(c.world.finance.councils[0].term, w.book.tick);
+        assert!(c.valid_finance());
         w.stage(&c)?.activate(0)?;
         Ok(())
     }

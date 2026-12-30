@@ -11,6 +11,14 @@ pub struct Council {
     pub delegated: bool,
     pub independent: Option<u64>,
     pub aid: i64,
+    #[serde(default)]
+    pub term: u64,
+    #[serde(default)]
+    pub pact: bool,
+    #[serde(default)]
+    pub transfer: i64,
+    #[serde(default)]
+    pub decision: String,
 }
 impl Council {
     pub(super) fn new(anchor: Id, tax: u32) -> Self {
@@ -24,6 +32,10 @@ impl Council {
             delegated: false,
             independent: None,
             aid: 0,
+            term: 0,
+            pact: false,
+            transfer: 0,
+            decision: String::new(),
         }
     }
     pub(in crate::meadow) fn valid(&self) -> bool {
@@ -31,6 +43,9 @@ impl Council {
             && Site::contiguous(self.anchor, &self.extra)
             && self.anchor % SIDE <= SIDE - 15
             && self.anchor / SIDE <= SIDE - 5
+            && self.decision.len() < 120
+            && (-2..=2).contains(&self.transfer)
+            && (!self.pact || self.independent.is_some())
             && self.tax <= 30
             && self.tax.is_multiple_of(5)
             && [self.cash, self.revenue, self.aid]
@@ -68,12 +83,25 @@ impl City {
     }
     pub(super) fn govern(&mut self, site: &Site, t: u64, policy: Policy) -> Result<(), String> {
         let candidate = self.eligible(site);
+        let access = site.access(self);
         let f = &mut self.world.finance;
         let v = f
             .councils
             .iter_mut()
             .find(|v| v.anchor == site.anchor)
             .ok_or("Wait for the first residents")?;
+        if v.independent.is_some() && policy == Policy::Pact {
+            if v.pact {
+                v.pact = false;
+                v.decision = "Town ended the pact".into();
+            } else if !access || candidate.is_none() || v.cash > 100 {
+                v.decision = "Pact declined / needs road, leader and mutual need".into();
+            } else {
+                v.pact = true;
+                v.decision = "Council accepts daily mutual aid".into();
+            }
+            return Ok(());
+        }
         if v.independent.is_some() {
             return Err("This village governs itself".into());
         }
@@ -102,19 +130,59 @@ impl City {
                     return Err("Appoint a governor and reserve 14 crowns first".into());
                 }
                 v.independent = Some(t);
+                v.term = t;
+                v.decision = "Self-rule / first election in 30 days".into();
+                self.undo.clear();
+                self.redo.clear();
             }
             _ => return Err("Recall the governor to set taxes".into()),
         }
         Ok(())
     }
-    pub(super) fn council_day(&mut self, site: &Site) -> bool {
+    pub(super) fn council_day(&mut self, site: &mut Site, t: u64) -> bool {
         let access = site.access(self);
-        let candidate = self.eligible(site);
+        let adults: Vec<_> = self
+            .world
+            .economy
+            .residents
+            .iter()
+            .filter_map(|(&id, r)| (site.contains(r.home) && self.working_age(id)).then_some(id))
+            .collect();
+        let candidate = adults.first().copied();
         let f = &mut self.world.finance;
         let Some(v) = f.councils.iter_mut().find(|v| v.anchor == site.anchor) else {
             return false;
         };
-        if v.delegated {
+        if v.independent.is_some() {
+            // A rotating chair serves a 30-day term. Vacancies trigger an early ballot.
+            let eligible = |id: u64| adults.contains(&id);
+            if t.saturating_sub(v.term) >= 30 * DAY || v.governor.is_none_or(|id| !eligible(id)) {
+                let after = v.governor.unwrap_or(0);
+                v.governor = adults.iter().copied().find(|&i| i > after).or(candidate);
+                v.term = t;
+                v.decision = if v.governor.is_some() {
+                    "Council elected a chair"
+                } else {
+                    "Waiting for adult residents"
+                }
+                .into();
+            }
+            site.expand = v.governor.is_some() && access && v.cash >= 44;
+            v.transfer = 0;
+            if v.pact && (!access || v.governor.is_none() || v.cash > 100) {
+                v.pact = false;
+                v.decision = "Council withdrew / access, vacancy or surplus".into();
+            }
+            if v.pact {
+                if v.cash < 14 && !f.unlimited && f.cash - f.arrears >= 52 {
+                    v.transfer = 2
+                } else if v.cash >= 30 && !f.unlimited && f.cash - f.arrears < 50 {
+                    v.transfer = -2
+                }
+                v.cash += v.transfer;
+                f.cash -= v.transfer;
+            }
+        } else if v.delegated {
             v.governor = candidate;
         }
         let supplied = if access && v.cash >= 2 {

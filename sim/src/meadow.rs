@@ -499,6 +499,13 @@ impl City {
                 })
                 .collect()
         };
+        if self.world.finance.councils.iter().any(|v| {
+            v.independent.is_some()
+                && (ids.iter().any(|&id| v.contains(id))
+                    || (rule.is_some() && area(a, b, k).iter().any(|&id| v.contains(id))))
+        }) {
+            return 0;
+        }
         // Repainting the same use updates a whole claimed parcel without
         // replacing its occupants, business inventory or construction progress.
         let mut update = std::collections::BTreeSet::new();
