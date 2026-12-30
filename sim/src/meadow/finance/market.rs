@@ -4,6 +4,8 @@ use super::*;
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Market {
+    #[serde(default)]
+    pub focus: connected::Specialty,
     pub bids: [u32; 3],
     pub supply: [u32; 3],
     pub sold: [u32; 3],
@@ -12,6 +14,7 @@ pub struct Market {
 impl Default for Market {
     fn default() -> Self {
         Self {
+            focus: Default::default(),
             bids: [0; 3],
             supply: [0; 3],
             sold: [0; 3],
@@ -67,11 +70,17 @@ impl Market {
             ));
             *round += 1;
         }
-        for (i, list) in offers.iter_mut().enumerate() {
+        self.bids = self.focus.orders(std::array::from_fn(|i| {
             let phase = (day / 30 + i as u64) % 4;
             let pct = [65, 85, 75, 55][phase as usize];
             let demand = (households as u32 * pct).div_ceil(100);
-            self.bids[i] = if open { demand } else { 0 };
+            if open {
+                demand
+            } else {
+                0
+            }
+        }));
+        for (i, list) in offers.iter_mut().enumerate() {
             self.supply[i] = list.len() as u32;
             self.sold[i] = self.supply[i].min(self.bids[i]);
             let pressure = i64::from(self.bids[i]) - i64::from(self.supply[i]);

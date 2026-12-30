@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional industry 1 | Shift buyer orders toward each connected town focus
+
+The eight-day release trial now distinguishes all three labour markets. Farms sold 256 batches in Agriculture and 112 in Workshops. The order shift conserves total customers.
+
 ## 2026-12-30 | Regional markets 5 | Benchmark market towns and document regional trade
 
 Added market-enabled metropolitan, decade and six-city trials. All passed alongside 406 regular tests, replay and graphics checks. Public balances fell 45 percent against the prior Crews trial but continue to grow. See PLAN.md for limitations.

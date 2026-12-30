@@ -15,7 +15,7 @@ pub struct TownPlan {
     pub assisted: u32,
     pub note: String,
 }
-#[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Specialty {
     #[default]
     Mixed,
@@ -23,6 +23,19 @@ pub enum Specialty {
     Tools,
 }
 impl Specialty {
+    // Regional buyers favour the town's chosen trade. Shift the split of
+    // the existing farm and craft orders without creating extra customers.
+    pub(in crate::meadow) fn orders(self, mut bids: [u32; 3]) -> [u32; 3] {
+        let (src, dst) = match self {
+            Self::Mixed => return bids,
+            Self::Grain => (2, 0),
+            Self::Tools => (0, 2),
+        };
+        let shift = bids[src] / 2;
+        bids[src] -= shift;
+        bids[dst] += shift;
+        bids
+    }
     pub fn next(self) -> Self {
         match self {
             Self::Mixed => Self::Grain,
@@ -232,6 +245,13 @@ mod tests {
     fn market_metros() -> Result<(), String> {
         metro_trial(true)
     }
+    #[test]
+    fn regional_focus() {
+        let bids = [21, 12, 17];
+        assert_eq!(Specialty::Mixed.orders(bids), bids);
+        assert_eq!(Specialty::Grain.orders(bids), [29, 12, 9]);
+        assert_eq!(Specialty::Tools.orders(bids), [11, 12, 27]);
+    }
     fn metro_trial(markets: bool) -> Result<(), String> {
         let mut c = metro(2)?;
         for _ in 0..1440 {
@@ -285,6 +305,11 @@ mod tests {
                 c.world.finance.wages
             );
             println!("{}: start {start}, end {}, adults {adults}, idle {idle}, cash {}, tools {}, aid {}, {}",m.frontier.plan.specialty.name(),c.total.people,c.world.finance.cash,c.world.economy.spares,m.frontier.plan.paid,m.frontier.plan.note);
+        }
+        if markets {
+            let stats = |i| w.town(&live, i).world.finance.market.as_ref().unwrap();
+            assert!(stats(1).bids[0] > stats(0).bids[0] && stats(2).bids[2] > stats(0).bids[2]);
+            assert!(stats(1).sold[0] > stats(2).sold[0] && stats(2).sold[2] > stats(1).sold[2]);
         }
         assert!(w.book.members[2].away.outgoing > 0);
         Ok(())

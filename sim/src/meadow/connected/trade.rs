@@ -611,6 +611,16 @@ impl Realm {
                 } else {
                     0
                 };
+                if let Some(market) = slot
+                    .as_mut()
+                    .unwrap_or(&mut *live)
+                    .world
+                    .finance
+                    .market
+                    .as_mut()
+                {
+                    market.focus = m.frontier.plan.specialty;
+                }
                 if let Some(c) = slot {
                     let large = c.total.people >= 1000;
                     let mut run = move || {
