@@ -362,6 +362,41 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
                 id.into(),
             );
         }
+        if site.progress == 6 && site.served > 0 && g.city.world.associations.celebrating(site.kind)
+        {
+            let extent = site.kind.size() as f32 - 0.16;
+            let hue = match site.kind {
+                Guild => TURQUOISE,
+                Forge => OXIDE,
+                Grove => [0.18, 0.52, 0.12],
+                _ => [0.54, 0.08, 0.25],
+            };
+            for sign in [-1., 1.] {
+                let post = V::new(sign * extent, 0., extent);
+                block(m, post, 0.07, 1.92, 0.07, WOOD);
+                block(m, post + V::Y * 1.92, 0.19, 0.23, 0.19, GILT);
+                block(m, post + V::Y * 2.15, 0.23, 0.06, 0.23, SLATE);
+            }
+            for i in -5..=5 {
+                let x = i as f32 / 6.;
+                let top = V::new(extent * x, 1.59 + 0.29 * x * x, extent);
+                let side = V::X * extent / 12.;
+                let low = top - V::Y * 0.27;
+                let color = if i % 2 == 0 { hue } else { GILT };
+                m.tri(
+                    (top - side).to_array(),
+                    low.to_array(),
+                    (top + side).to_array(),
+                    color,
+                );
+                m.tri(
+                    (top + side).to_array(),
+                    low.to_array(),
+                    (top - side).to_array(),
+                    color,
+                );
+            }
+        }
         if site.progress == 6 {
             super::interior::institution(g, m, start, id, front);
         }

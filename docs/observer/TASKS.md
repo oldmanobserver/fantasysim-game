@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Civic associations 4 | Show funding decisions and dress active festival sites
+
+Community controls and settings_offscreen tests passed. Verified day 31 merchant fair, grants and attendance in vale_associations.png.
+
 ## 2026-12-30 | Civic associations 3 | Celebrate living traditions and support households through Hearth relief
 
 A 90-day test covers festival progression, joy, charity and replay. Shared established traditions improve affinity and weekly pact trust.

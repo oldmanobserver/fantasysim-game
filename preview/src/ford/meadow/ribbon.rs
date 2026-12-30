@@ -568,12 +568,39 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ],
         );
     }
+    if g.tray == 43 {
+        let a = &city.world.associations;
+        ledger(c, "Associations", &a.lines());
+        actions(
+            c,
+            "Civic life",
+            &[
+                (
+                    if a.dues { "Dues / On" } else { "Dues / Off" },
+                    Association(false),
+                ),
+                (
+                    if a.grants {
+                        "Grants 12 / On"
+                    } else {
+                        "Grants 12 / Off"
+                    },
+                    Association(true),
+                ),
+                ("Public services", Tray(7)),
+                ("Festivals", Tray(29)),
+                ("Politics", Tray(35)),
+                ("Peoples", Tray(27)),
+            ],
+        );
+    }
     if g.tray == 27 {
         ledger(c, "Peoples", &city.culture_lines(g.selected));
         actions(
             c,
             "Community",
             &[
+                ("Associations", Tray(43)),
                 ("Fund Guild 300", Patron(0)),
                 ("Fund Forge 300", Patron(1)),
                 ("Fund Grove 300", Patron(2)),
@@ -1660,6 +1687,27 @@ impl Meadow {
             self.camera.target = point(pos(51, 46));
             self.camera.radius = 20.;
         }
+        if name == "vale_associations" {
+            self.city = City::new(self.city.world.seed, self.city.capacity);
+            let a = pos(44, 46);
+            self.city.author(creator::Action::Village, a, a).unwrap();
+            use services::Kind::*;
+            for (x, k) in [(0, Temple), (2, Guild), (5, Forge), (8, Library)] {
+                self.city.place_service(a + x - k.size() * SIDE, k).unwrap();
+            }
+            self.city.association_policy(false);
+            self.city.association_policy(true);
+            for _ in 0..30 * 720 {
+                self.city.step();
+            }
+            self.tray = 43;
+            self.camera.target = point(a + 3 - SIDE) + V::Y;
+            self.camera.radius = 12.;
+            self.camera.yaw = 0.18;
+            self.camera.pitch = 0.46;
+            self.zoom = self.camera.radius;
+            self.refresh();
+        }
         if let Some(page) = [
             "vale_peoples",
             "vale_magic",
@@ -2179,6 +2227,19 @@ fn community_and_frontier_controls() {
     g.act(Tray(9));
     panel::draw(&mut g);
     assert!(g.buttons.iter().any(|(_, b)| matches!(b, Tray(27))));
+    g.act(Tray(27));
+    panel::draw(&mut g);
+    assert!(g.buttons.iter().any(|(_, b)| matches!(b, Tray(43))));
+    g.act(Tray(43));
+    panel::draw(&mut g);
+    for public in [true, false] {
+        assert!(g
+            .buttons
+            .iter()
+            .any(|(_, b)| matches!(b,Association(p) if *p==public)));
+        g.act(Association(public));
+    }
+    assert!(g.city.world.associations.grants && g.city.world.associations.dues);
 }
 #[test]
 fn paid_economy_navigation() {

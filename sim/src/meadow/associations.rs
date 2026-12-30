@@ -28,6 +28,45 @@ struct Group {
     days_left: u8,
 }
 impl Associations {
+    pub fn lines(&self) -> Vec<String> {
+        let mut lines = vec![self.award.map_or_else(
+            || "No grant this week".into(),
+            |i| format!("12 cr grant / {}", NAMES[i]),
+        )];
+        let festivals = [
+            "Market fair",
+            "Craft parade",
+            "Bloom feast",
+            "Lantern supper",
+        ];
+        for (i, g) in self.groups.iter().enumerate() {
+            lines.push(format!(
+                "{}   {} homes   {} cr",
+                NAMES[i], g.members, g.fund
+            ));
+            lines.push(format!("Influence {}   Awards {}", g.influence, g.awards));
+            lines.push(format!("Built {} cr   Festivals {}", g.sponsored, g.feasts));
+        }
+        lines.push(format!("Hearth relief   {} cr", self.groups[3].relief));
+        if let Some((i, g)) = self
+            .groups
+            .iter()
+            .enumerate()
+            .find(|(_, g)| g.days_left > 0)
+        {
+            lines.push(format!("{}   {} days", festivals[i], g.days_left));
+        } else {
+            lines.push("Monthly festival costs 8 cr".into());
+        }
+        let established = self.traditions();
+        lines.push(format!(
+            "Active traditions   {} / 4",
+            established.count_ones()
+        ));
+        lines.push("Dues   1 cr per working home".into());
+        lines.push("Keep 50 cr after dues".into());
+        lines
+    }
     pub(super) fn valid(&self, ticks: u64) -> bool {
         let day = ticks.saturating_add(240) / 720;
         let weeks = day / 7;

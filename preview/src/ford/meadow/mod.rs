@@ -69,6 +69,7 @@ enum Button {
     Appoint(Option<u64>),
     BridgeAid,
     Patron(usize),
+    Association(bool),
     Difficulty,
     ProtestPolicy,
     Concessions,
@@ -817,6 +818,9 @@ impl Meadow {
                     .crisis_action(a)
                     .map(str::to_owned)
                     .unwrap_or_else(|e| e)
+            }
+            Button::Association(public) => {
+                self.message = self.city.association_policy(public).into();
             }
             Button::Patron(i) => {
                 self.message = self.city.endow(i).map(str::to_owned).unwrap_or_else(|e| e)
