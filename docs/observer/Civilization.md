@@ -49,6 +49,33 @@ The corrected run completed 5,184,000 realm steps and 31,104,000 city steps. All
 
 Stopped the original pre-fix run after five complete checkpoints. Population rose from 84 to 677 in year one and 2,361 in year five. Yearly processing rose from 37.6 to 407.2 seconds. The 95th percentile day rose from 204 to 1,513 ms. At year five, cash totaled 406,227 crowns, but Map 2 held only 1,260. Employment ranged from 27% to 47% and every city was below 75% on every daily sample in years three through five. Map 5 reached only 103 residents while the other five each passed 440. This is evidence of uneven development and a scaling concern. The different code revisions and overlapping verification work limit precise timing comparisons.
 
+## Local livelihoods trials
+
+The six-town control uses the same starting region as Household prosperity, with housing assistance on and weekly zoning off. A city-day records a condition once regardless of how many people were affected. There were 43,200 observations per 20-year run.
+
+| Measure | Household prosperity | Local livelihoods |
+| --- | ---: | ---: |
+| City-days below 75% employment | 10,788 | 2,537 |
+| City-days with missed meals | 3,508 | 3,134 |
+| Peak annual population | 215 | 216 |
+| Final population | 185 | 189 |
+| Births / deaths / work recruits | 63 / 44 / 8 | 66 / 50 / 11 |
+| Deliveries | 21,017 | 21,206 |
+| Household-backed expansions | 44 | 150 |
+| Total comforts spending | 7,456,272 | 9,606,720 |
+| Local comfort orders | 0 | 3,581,358 |
+| Final household cash | 129,288 | 236,298 |
+| Final business cash | 31,357 | 1,318,324 |
+| Final public cash | 285,294 | 371,494 |
+
+**Employment and production.** Low employment fell from 25.0% to 5.9% of city-days. Town 4 still accounted for 1,362 of the 2,537 shortfalls. All six ended with full employment. Firms completed 277 expansions, including repeat expansions after contraction. Local crews supplied 37.3% of discretionary charges by value. These are fulfilled orders without persistent inventory or freight. Outside charges fell to 6,025,362 crowns even as total orders grew. Business cash grew every year. Measure cash concentration and test reinvestment, maintenance and worker distributions before increasing local capacity.
+
+**Demography.** The region reached 216 residents in year seven and ended at 189. All 11 work recruits arrived in years two and three. Years 16 through 20 saw 32 deaths and one birth. Record why homes fail later recruitment checks and test new household formation among grown children. The current rules modestly reduced the decline. They did not stabilize the population.
+
+**Weekly zoning.** A separate one-year run with development enabled ended with 949 residents, 222 expansions and 312 low-employment city-days out of 2,160. It took 62.2 simulation seconds. This exercises the planner under growth. Its shorter horizon and changing town sizes preclude a direct comparison to the control.
+
+**Verification.** The two completed runs matched in every annual town and pass record. Each checked 120 town reloads, finances and grain conservation. No grants were required. This single fixture does not establish an aid effect. Simulation times were 243 and 202 seconds under different concurrent workloads. The control preceded the final weekly planner change, which was disabled for both runs. Two earlier aid runs in the separate build directory exited with Windows access violation 0xc0000005 after years three and four. The standard release build with RUST_MIN_STACK=16777216 completed. The cause remains unresolved.
+
 ## Household prosperity trials
 
 Two 20-year runs used the fiscal recovery fixture with housing assistance and weekly zoning off. The only switch between them was mutual aid. No grants were needed. Annual town and pass records matched across runs, including 120 town reload comparisons per run. This one starting region cannot show how aid changes a poorer economy. The comparison below measures the combined changes.

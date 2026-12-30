@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Local livelihoods 6 | Record employment gains, late population losses and trial stability
+
+Desktop verification passed including replay and capture. Final workspace suite passed 504 tests. Two completed twenty-year runs matched, one weekly development year passed and all 32 dashboard options rendered across 20 years in a script check. Investigate two earlier Windows trial crashes. Design and content changes in fantasysim-items at f35cfdf. See docs/observer/Civilization.md.
+
 ## 2026-12-30 | Local livelihoods 5 | Prioritize new employers when weekly zoning sees unmet job demand
 
 Food-secure towns with more job seekers than openings consider the less common commercial or industrial use first. All normal development checks apply. Strict simulation lint and eight planning tests passed. Updated Alder-Vale.md.
