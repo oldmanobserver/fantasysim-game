@@ -10,6 +10,8 @@ const PAYROLL: i64 = 11;
 #[derive(Default, Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Enterprises {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hiring: bool,
     books: BTreeMap<Id, Book>,
     last_tick: u64,
     opened: u64,
@@ -53,6 +55,29 @@ impl Enterprises {
 }
 
 impl City {
+    pub fn job_limit(&self, id: Id) -> usize {
+        let w = &self.world;
+        if !w.enterprises.hiring {
+            return 1;
+        }
+        let Some(plot) = w.plots.get(&id) else {
+            return 1;
+        };
+        let area = usize::from(plot.depth) * usize::from(plot.width);
+        let base = match w.lots[&id].kind {
+            Farms => 2 + area / 2,
+            Commerce => 2 + area,
+            Industry => 3 + area,
+            _ => return 1,
+        };
+        let funded = w
+            .finance
+            .firms
+            .get(&id)
+            .map_or(1, |a| (a.cash / (2 * PAYROLL)).clamp(1, 24) as usize);
+        base.min(funded)
+    }
+
     pub(super) fn enterprises_day(&mut self) {
         let day = self.day();
         let w = &mut self.world;
@@ -204,6 +229,19 @@ impl City {
                 .count();
             out.push(format!("{label} {id}   Founded D{}", b.founded));
             out.push(format!("Local rivals {rivals}"));
+            if r.hiring {
+                let jobs = self
+                    .world
+                    .economy
+                    .residents
+                    .values()
+                    .filter(|p| p.job == Some(id))
+                    .count();
+                out.push(format!(
+                    "Staff {jobs} / {} funded posts",
+                    self.job_limit(id)
+                ));
+            }
             if let Some(a) = self.world.finance.firms.get(&id) {
                 out.push(format!("Cash {}   Sales {}", a.cash, a.sales));
                 out.push(format!("Pay {}   Levy {}", a.wages, a.levy));
@@ -254,6 +292,41 @@ impl City {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn labour_roster() -> Result<(), String> {
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        let a = tile(44, 46).unwrap();
+        c.author(creator::Action::Village, a, a)?;
+        for _ in 0..720 {
+            c.step();
+        }
+        let original = c.labour();
+        let staffed = c.total.staffed;
+        c.finance_action(finance::Action::Hiring)?;
+        assert!(c.labour().1 < original.1);
+        assert_eq!(staffed, c.total.staffed);
+        for (&id, r) in &c.world.economy.residents {
+            if let Some(j) = r.job {
+                assert!(c.working_age(id));
+                assert_eq!(c.district(r.home), c.district(j));
+                assert!(
+                    c.world
+                        .economy
+                        .residents
+                        .values()
+                        .filter(|p| p.job == Some(j))
+                        .count()
+                        <= c.job_limit(j)
+                );
+            }
+        }
+        let mut copy = City::new(46, c.capacity);
+        copy.restore(&c.encode()?)?;
+        assert!(c.world == copy.world);
+        c.finance_action(finance::Action::Hiring)?;
+        assert_eq!(c.labour(), original);
+        Ok(())
+    }
     #[test]
     fn trading_workshop_expands_fails_and_restarts() -> Result<(), String> {
         let mut c = City::new(46, [36, 12, 16, 30, 24]);

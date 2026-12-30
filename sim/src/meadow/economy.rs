@@ -419,9 +419,25 @@ impl City {
         let mut active = BTreeSet::new();
         // The resident roster stays fixed across all three allocation passes.
         // Resolve age, duty and home network once, in stable resident order.
+        let protected = self.world.enterprises.hiring.then(|| {
+            let mut workers = self.estate_workers();
+            workers.extend(
+                self.world
+                    .services
+                    .sites
+                    .values()
+                    .flat_map(|site| site.workers.iter().copied()),
+            );
+            workers
+        });
         let mut districts = Vec::with_capacity(e.residents.len());
         for (&id, r) in &e.residents {
-            let district = if self.can_work(id, r.ancestry) && !self.on_duty(id) {
+            let district = if self.can_work(id, r.ancestry)
+                && !self.on_duty(id)
+                && !protected
+                    .as_ref()
+                    .is_some_and(|workers| workers.contains(&id))
+            {
                 self.district(r.home)
             } else {
                 None
@@ -431,21 +447,62 @@ impl City {
                 active.insert(job);
             }
         }
-        let mut available = active.clone();
+        // Assign a first post to each active site before filling further rounds.
+        // Only districts with spare adults can open extra positions.
+        let mut available: BTreeMap<Id, usize> = active.iter().map(|&j| (j, 1)).collect();
+        if self.world.enterprises.hiring {
+            let mut spare = BTreeMap::<Id, usize>::new();
+            for &d in districts.iter().flatten() {
+                *spare.entry(d).or_default() += 1;
+            }
+            let mut sites = Vec::new();
+            for &j in &active {
+                let d = self.district(j).unwrap();
+                *spare.get_mut(&d).unwrap() -= 1;
+                let limit = self.job_limit(j);
+                if limit > 1 {
+                    sites.push((j, d, limit));
+                }
+            }
+            for n in 1..24 {
+                sites.retain(|&(j, d, limit)| {
+                    let left = spare.get_mut(&d).unwrap();
+                    if *left == 0 || n >= limit {
+                        return false;
+                    }
+                    *left -= 1;
+                    *available.get_mut(&j).unwrap() += 1;
+                    true
+                });
+                if sites.is_empty() {
+                    break;
+                }
+            }
+        }
         for (r, &district) in e.residents.values_mut().zip(&districts) {
             if district.is_none() {
                 r.job = None;
                 continue;
             }
             r.job = r.job.filter(|&j| {
-                active.contains(&j) && self.district(j) == district && available.remove(&j)
+                active.contains(&j)
+                    && self.district(j) == district
+                    && available.get_mut(&j).is_some_and(|left| {
+                        if *left == 0 {
+                            return false;
+                        }
+                        *left -= 1;
+                        true
+                    })
             });
         }
         jobs.clear();
-        for job in available {
-            jobs.entry(self.district(job).unwrap())
-                .or_default()
-                .push(job);
+        for (job, count) in available {
+            if count > 0 {
+                jobs.entry(self.district(job).unwrap())
+                    .or_default()
+                    .extend(std::iter::repeat_n(job, count));
+            }
         }
         for (r, district) in e.residents.values_mut().zip(districts) {
             if r.job.is_none() {

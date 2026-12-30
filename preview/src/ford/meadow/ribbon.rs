@@ -272,6 +272,14 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             c,
             "Businesses",
             &[
+                (
+                    if city.world.enterprises.hiring {
+                        "Hiring / Crews"
+                    } else {
+                        "Hiring / Single"
+                    },
+                    Money(finance::Action::Hiring),
+                ),
                 ("Production", Tray(22)),
                 ("Competition", Tray(14)),
                 ("Treasury", Tray(6)),

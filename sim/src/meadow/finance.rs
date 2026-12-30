@@ -33,6 +33,7 @@ pub enum Action {
     Trade,
     Unlimited,
     FairPrice,
+    Hiring,
 }
 pub fn cost(k: Use) -> i64 {
     match k {
@@ -211,8 +212,18 @@ impl City {
             _ => {}
         }
         self.checkpoint();
+        if action == Hiring {
+            self.world.enterprises.hiring = !self.world.enterprises.hiring;
+            self.rebuild();
+            return Ok(if self.world.enterprises.hiring {
+                "Firms can hire local crews."
+            } else {
+                "One post per workplace."
+            });
+        }
         let f = &mut self.world.finance;
         let msg = match action {
+            Hiring => unreachable!(),
             TaxUp | TaxDown => {
                 f.tax = if action == TaxUp {
                     (f.tax + 5).min(30)

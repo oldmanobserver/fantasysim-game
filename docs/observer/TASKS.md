@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Labor market 1 | Hire multiple local workers at funded private firms
+
+Optional crew hiring preserves first posts and existing employees and excludes guards, civic staff and children. Roster, toggle, save and bankruptcy checks passed.
+
 ## 2026-12-30 | Town planning 4 | Exercise metropolitan growth and compare ten years of surplus aid
 
 All 398 regular tests, release replay, capture, offscreen menus, two planning trials and six-city benchmark passed. Results and limitations are recorded in PLAN.md. Limited formal job capacity is the main open concern.
