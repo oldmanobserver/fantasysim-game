@@ -2,6 +2,10 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Six-city endurance | December 30
+
+Read the [trial results and reproduction steps](Civilization.md). The corrected 20-year run passed every annual checkpoint. Investigate repeated campaign losses and treasury concentration, then profile larger settlements using the weekly development setting. Keep the full-clock trial opt-in.
+
 ## Regional alliances | December 30
 
 Read [Regional alliances](../../Alder-Vale.md#regional-alliances). connected/alliance.rs handles directional shipment memory, lingering resentment, expiry votes and weekly multilateral relationships. Daily border reviews decide renewal before mobilization. Weekly regional decisions follow local elections and exclusive pact matching. Verify with the alliance and muster filters and inspect connected_allies.png. Compare council forecasts with the actual vote if leadership changes near expiry.

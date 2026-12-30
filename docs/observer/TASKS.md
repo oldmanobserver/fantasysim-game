@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Civilization trial 5 | Record twenty years of six-city results and the growth stress test
+
+See Civilization.md for the 20-year housing run, five-year pre-fix zoning comparison and reproduction steps. Verified all 16 dashboard measures across both samples. Full Verify passed with 488 tests, replay, captures and route checks in 20261230-174028-218. Generated reports stay in target.
+
 ## 2026-12-30 | Civilization trial 4 | Reconcile jobs when council grants fund new positions
 
 Replayed year seven from the sixth annual checkpoint and isolated a stale job roster in Map 4 after a firm grant. The new grant regression passed and the corrected simulation cleared years seven and eight with full save validation.
