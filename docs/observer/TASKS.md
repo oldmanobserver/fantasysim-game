@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Civilization trial 1 | Run six linked economies on the full clock with annual reload checks
+
+Added a release endurance test with day-level stress and timing samples, yearly government and pass snapshots, in-memory reloads and rotating active towns. The first year passed all six town checks. Longer run in progress.
+
 ## 2026-12-30 | Regional alliances 6 | Publish regional diplomacy guide and verification results
 
 Game 4fd6737 through 53953bb in sim/src/meadow and preview/src/ford/meadow. Items 2b49982 through 8149601 in 2026/Requirements and docs/observer/CONTENT.md. Verify.ps1 passed 486 tests, build, format, lint, replay, graphics and route targets. Six alliance checks and strict lint passed after added shipment and voting checks. See target/reviews/20261230-171434-543.zip and target/settings-review/connected_allies.png. Human review remains open for the 35 and 25 support thresholds. Next compare six-town diplomacy over decades for stable blocs and changing loyalties.

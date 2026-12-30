@@ -1,0 +1,220 @@
+//! Full clock, no rendering. Each annual JSON record is independent of the test harness.
+use super::*;
+use serde_json::{json, Value};
+use std::time::Instant;
+
+const YEAR: u64 = super::super::lives::YEAR as u64;
+
+fn world() -> Result<(Realm, City), String> {
+    let mut w = Realm::create(204);
+    for i in 0..6 {
+        let mut c = trade::tests::village();
+        let gate = tile(44, 46).unwrap();
+        let corner = tile(123, 46).unwrap();
+        c.edit(gate, corner, Road);
+        c.edit(corner, c.east_exit(), Road);
+        c.trade_action(gate, TradeAction::Gate)?;
+        c.finance_action(finance::Action::Markets)?;
+        c.finance_action(finance::Action::Hiring)?;
+        c.world.finance.market.as_mut().unwrap().cycle = Some(crisis::Cycle::new(i + 1));
+        c.cycle_mut().unwrap().toggle_events(i + 1);
+        c.world.economy.spares = 80;
+        c.defense_action(0, DefenseAction::Threats)?;
+        for order in [Muster::Budget, Muster::Claims] {
+            c.muster_policy(order);
+        }
+        match i {
+            0 | 1 => {
+                c.muster_policy(Muster::Contest);
+                if i == 1 {
+                    c.muster_policy(Muster::Budget);
+                }
+            }
+            2 | 3 => {
+                c.muster_policy(Muster::Pact);
+                c.muster_policy(Muster::Campaign);
+            }
+            _ => c.muster_policy(Muster::Campaign),
+        }
+        w.add(c, None)?;
+        let m = w.book.members.last_mut().unwrap();
+        m.government.enabled = true;
+        m.supply = Supply::Delegate;
+        let f = &mut m.frontier;
+        f.auto_homes = true;
+        f.migration = true;
+        f.voluntary = true;
+        f.plan.growth = true;
+        f.plan.dividend = true;
+        f.plan.specialty = [Specialty::Grain, Specialty::Tools, Specialty::Mixed][i as usize % 3];
+    }
+    // Three reciprocal pairs, plus three links closing the ring.
+    for (from, to) in [
+        (1, 2),
+        (2, 1),
+        (3, 4),
+        (4, 3),
+        (5, 6),
+        (6, 5),
+        (2, 3),
+        (4, 5),
+        (6, 1),
+    ] {
+        let key = Key {
+            from,
+            to,
+            cargo: if from % 2 == 0 {
+                Cargo::Tools
+            } else {
+                Cargo::Grain
+            },
+        };
+        for side in [from, to] {
+            w.book.active = side as usize - 1;
+            w.book.adjust(
+                key,
+                0,
+                if from.abs_diff(to) == 1 && from.min(to) % 2 == 1 {
+                    10
+                } else {
+                    4
+                },
+            )?;
+        }
+    }
+    w.activate(0)
+}
+fn pairs(w: &Realm) -> Vec<[u64; 2]> {
+    let mut result = vec![];
+    for m in &w.book.members {
+        for (&id, r) in &m.government.ties {
+            if id > m.id && r.regional.active() {
+                result.push([m.id, id]);
+            }
+        }
+    }
+    result
+}
+fn sample(w: &Realm, c: &City) -> Value {
+    let towns: Vec<_> = w
+        .book
+        .members
+        .iter()
+        .enumerate()
+        .map(|(i, m)| {
+            let town = w.town(c, i);
+            let f = &town.world.finance;
+            let e = &town.world.economy;
+            let military = &town.world.wilds.militia;
+            let shipments = m
+                .government
+                .ties
+                .values()
+                .map(|r| u64::from(r.deliveries))
+                .sum::<u64>();
+            json!({
+                "id": m.id, "people": e.residents.len(), "cash": f.cash,
+                "debt": f.debt, "arrears": f.arrears, "tools": e.spares,
+                "grain": Realm::available(town), "prosperity": town.prosperity(),
+                "arrived": m.frontier.arrived, "left": m.frontier.left,
+                "waiting": town.world.society.waiting_families(),
+                "shipments": shipments, "wounds": military.casualties,
+                "pay": military.spent, "successions": m.government.successions
+            })
+        })
+        .collect();
+    let passes: Vec<_> = w
+        .book
+        .security
+        .camps
+        .iter()
+        .map(|camp| {
+            let b = &camp.border;
+            json!({
+                "ids": camp.towns, "battles": b.battles, "signed": b.peace.signed,
+                "renewed": b.peace.renewals, "expired": b.peace.lapses,
+                "declined": b.peace.rejected, "raids": camp.raids, "stolen": camp.stolen,
+                "wins": b.campaign.wins, "defeats": b.campaign.defeats
+            })
+        })
+        .collect();
+    json!({
+        "towns": towns, "passes": passes, "alliances": pairs(w),
+        "tick": w.book.tick, "traveling": w.book.journeys.len()
+    })
+}
+
+fn trial(years: usize) -> Result<(), String> {
+    let (mut w, mut live) = world()?;
+    let mut previous = pairs(&w);
+    println!("CIV {}", json!({"year":0,"state":sample(&w,&live)}));
+    for year in 1..=years {
+        let mut days = Vec::new();
+        let mut distress = [[0_u32; 4]; 6];
+        let (mut joined, mut ended) = (0, 0);
+        for _ in 0..YEAR {
+            let start = Instant::now();
+            for _ in 0..DAY {
+                w.step(&mut live);
+            }
+            days.push(start.elapsed().as_micros() as u64);
+            let next = pairs(&w);
+            joined += next.iter().filter(|p| !previous.contains(p)).count();
+            ended += previous.iter().filter(|p| !next.contains(p)).count();
+            previous = next;
+            for (i, pressure) in distress.iter_mut().enumerate() {
+                let town = w.town(&live, i);
+                let [food, jobs, _, homes] = town.prosperity();
+                for (n, flag) in pressure.iter_mut().zip([
+                    food < 100,
+                    jobs < 75,
+                    homes < 100,
+                    town.world.finance.arrears > 0,
+                ]) {
+                    *n += u32::from(flag);
+                }
+            }
+        }
+        assert_eq!(w.book.tick, year as u64 * YEAR * DAY);
+        let save = Instant::now();
+        let bytes = w.bytes(&live)?;
+        let (again, other) = Realm::parse(&bytes, &live)
+            .and_then(|r| r.activate(year % 6))
+            .map_err(|e| format!("Year {year} reload: {e}"))?;
+        let reload_us = save.elapsed().as_micros();
+        for i in 0..6 {
+            let town = w.town(&live, i);
+            assert!(
+                town.valid_finance() && town.world.economy.conserved(),
+                "year {year}, town {i}"
+            );
+            assert!(
+                town.world == again.town(&other, i).world,
+                "year {year}, town {i} changed on reload"
+            );
+        }
+        (w, live) = (again, other);
+        days.sort_unstable();
+        println!(
+            "CIV {}",
+            json!({
+                "year": year, "state": sample(&w, &live), "distress": distress,
+                "formed": joined, "ended": ended, "sim_us": days.iter().sum::<u64>(),
+                "median_day_us": days[days.len() / 2],
+                "p95_day_us": days[days.len() * 95 / 100 - 1],
+                "bytes": bytes.len(), "roundtrip_us": reload_us
+            })
+        );
+    }
+    Ok(())
+}
+#[test]
+#[ignore = "Full six-town endurance benchmark, use --release and --nocapture"]
+fn civilization_decades() -> Result<(), String> {
+    let years = std::env::var("OBSERVER_CIV_YEARS")
+        .unwrap_or_else(|_| "20".into())
+        .parse()
+        .map_err(|_| "Expected years 1 to 50")?;
+    assert!((1..=50).contains(&years));
+    trial(years)
+}
