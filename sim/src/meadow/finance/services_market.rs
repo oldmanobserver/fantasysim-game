@@ -14,6 +14,7 @@ impl Finance {
         plots: &BTreeMap<Id, Plot>,
         network: &[Id],
         day: u64,
+        open: bool,
     ) {
         // Only staffed, reachable shops and workshops can take repairs and
         // service orders. Each worker can cover up to two small orders.
@@ -45,6 +46,19 @@ impl Finance {
                 continue;
             };
             let firm = self.firms.get_mut(&site).unwrap();
+            // The local service charge covers labor. Visiting performers and
+            // outside furnishing suppliers receive the optional materials fee.
+            let reserve = 1000.max(30 * self.price.max(home.sales));
+            let extra = if open && self.exports {
+                ((home.cash - cost - reserve) / 90).clamp(0, 64)
+            } else {
+                0
+            };
+            let kind = usize::from(lots[&site].kind == Industry);
+            home.comforts[kind] = extra as u8;
+            home.cash -= extra;
+            home.sales += extra;
+            self.outside += extra;
             home.cash -= cost;
             home.sales += cost;
             firm.cash += cost;
@@ -103,11 +117,26 @@ fn service_orders_use_only_local_staff_and_existing_money() {
             reverse: false,
         },
     )]);
-    f.local_services(&plan, &lots, &plots, &[3], 1);
+    f.local_services(&plan, &lots, &plots, &[3], 1, true);
     assert_eq!(f.firms[&1].sales, 48);
     assert_eq!(f.households[&5].cash, 1000);
     assert_eq!(
         f.households.values().map(|a| a.cash).sum::<i64>() + f.firms[&1].cash,
         4000
     );
+    f.exports = true;
+    for a in f.households.values_mut() {
+        a.cash = 10000;
+    }
+    let before = f.outside;
+    f.local_services(&plan, &lots, &plots, &[3], 1, true);
+    assert_eq!(f.outside - before, 128);
+    assert_eq!(f.households[&3].comforts, [0, 64]);
+    assert_eq!(f.households[&5].comforts, [0, 0]);
+    assert_eq!(
+        f.households.values().map(|a| a.cash).sum::<i64>() + f.firms[&1].cash + f.outside - before,
+        40048
+    );
+    f.local_services(&plan, &lots, &plots, &[3], 1, false);
+    assert_eq!(f.outside - before, 128);
 }

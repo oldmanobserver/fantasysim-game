@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Household prosperity 2 | Add discretionary entertainment and furnishings to local orders
+
+Homes with staffed sellers and open trade can spend excess savings on entertainment or furnishings. Protect a reserve of at least 1000 crowns. Book the outside supplier and report purchases and joy. Both service order tests passed.
+
 ## 2026-12-30 | Household prosperity 1 | Let households replace unavailable shoppers and resume interrupted deliveries
 
 The market, pantry estimate and food status now account for a shopper in recovery or on duty. Returning baskets remain physical. Five food checks passed including the replacement scenario.

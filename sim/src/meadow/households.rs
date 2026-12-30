@@ -137,6 +137,9 @@ impl City {
                 } else {
                     0
                 }
+                + self.world.finance.households.get(&home).map_or(0, |a| {
+                    u32::from(a.comforts[0].max(a.comforts[1])).div_ceil(16)
+                })
                 + self.world.cultures.joy(home)
                 + self.world.associations.festival_joy(
                     &self.world.cultures,
@@ -228,7 +231,14 @@ impl City {
             "Click a home or see lowest joy".into(),
             format!("D{}  Home {}   Joy {}%", n.day, id, n.joy),
             format!("Missed portions   {}", n.missed),
-            format!("Savings 30+   {}", yn(n.secure)),
+            self.world.finance.households.get(id).map_or_else(
+                || "No account".into(),
+                |a| match a.comforts {
+                    [0, 0] => format!("Savings 30+   {}", yn(n.secure)),
+                    [0, b] => format!("Furnishings   {b} cr"),
+                    [a, _] => format!("Entertainment   {a} cr"),
+                },
+            ),
             format!("Road access   {}", yn(n.linked)),
             format!("Clinic {}    School {}", yn(n.clinic), yn(n.school)),
             format!("Leisure visit   {}", yn(n.leisure)),

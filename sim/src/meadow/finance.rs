@@ -22,6 +22,9 @@ pub(super) struct Projection {
     auction: competition::Auction,
     baskets: Vec<([Option<Id>; 2], [i64; 2])>,
 }
+fn no_comforts(v: &[u8; 2]) -> bool {
+    *v == [0; 2]
+}
 fn is_zero(n: &i64) -> bool {
     *n == 0
 }
@@ -60,6 +63,9 @@ pub struct Account {
     pub(in crate::meadow) bid: i64,
     #[serde(default, skip_serializing_if = "is_zero")]
     pub(in crate::meadow) carts: i64,
+    // Daily spending on entertainment and furnishings, respectively.
+    #[serde(default, skip_serializing_if = "no_comforts")]
+    pub(in crate::meadow) comforts: [u8; 2],
     pub cash: i64,
     pub value: i64,
     pub wages: i64,
@@ -420,6 +426,7 @@ impl City {
         if let Some(previous) = plan.budget.replace(budget) {
             for a in f.households.values_mut().chain(f.firms.values_mut()) {
                 a.value += budget - previous;
+                a.comforts = [0; 2];
                 a.sales = 0;
                 a.receipts = 0;
                 a.wages = 0;
@@ -691,7 +698,14 @@ impl City {
         // clears the treasury, including every settlement in Ledger.
         taxes += f.collect_rent(&w.plots, &self.network, days);
         if w.enterprises.hiring && f.market.is_some() && !f.unlimited {
-            f.local_services(plan, &w.lots, &w.plots, &self.network, day);
+            f.local_services(
+                plan,
+                &w.lots,
+                &w.plots,
+                &self.network,
+                day,
+                !w.society.embargo() && !w.trade.closed,
+            );
         }
         for (&id, firm) in &mut f.firms {
             let local = f.councils.iter_mut().find(|v| v.contains(id));
@@ -861,6 +875,11 @@ impl City {
                         .iter()
                         .all(|n| (0..=LIMIT).contains(n))
             })
+            && f.households.values().all(|h| {
+                let [a, b] = h.comforts;
+                (a == 0 || b == 0) && a.max(b) <= 64 && i64::from(a.max(b)) <= h.sales
+            })
+            && f.firms.values().all(|a| a.comforts == [0; 2])
             && f.valid_competition()
             && f.reconciled()
     }
