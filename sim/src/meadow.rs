@@ -854,6 +854,14 @@ impl City {
             let Some(key) = self.district(id) else {
                 continue;
             };
+            if l.kind == Homes && l.progress == 5 {
+                if let Some(m) = &mut self.world.finance.housing {
+                    if m.unavailable(id, self.world.ticks) {
+                        continue;
+                    }
+                    m.remove(id);
+                }
+            }
             if l.progress == 0 && !self.finance_allows(l.kind) {
                 continue;
             }

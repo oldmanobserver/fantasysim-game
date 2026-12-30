@@ -7,6 +7,10 @@ pub struct HousingMarket {
     pub affordable: bool,
     contracts: BTreeMap<Id, Tenure>,
     pub purchases: u64,
+    #[serde(default)]
+    pub evictions: u64,
+    #[serde(default)]
+    turnover: BTreeMap<Id, u64>,
     pub subsidy: i64,
     pub rents: i64,
 }
@@ -21,6 +25,10 @@ struct Tenure {
 impl HousingMarket {
     pub(in crate::meadow) fn remove(&mut self, id: Id) {
         self.contracts.remove(&id);
+        self.turnover.remove(&id);
+    }
+    pub(in crate::meadow) fn unavailable(&self, id: Id, tick: u64) -> bool {
+        self.turnover.get(&id).is_some_and(|until| tick < *until)
     }
     pub(super) fn owns(&self, id: Id) -> bool {
         self.contracts.get(&id).is_some_and(|t| t.owned)
@@ -49,7 +57,14 @@ impl City {
     pub(super) fn valid_residential(&self) -> bool {
         let f = &self.world.finance;
         f.housing.as_ref().is_none_or(|m| {
-            (0..=LIMIT).contains(&m.rents)
+            m.turnover.iter().all(|(id, until)| {
+                *until <= self.world.ticks + 7 * 720
+                    && self
+                        .world
+                        .lots
+                        .get(id)
+                        .is_some_and(|l| l.kind == Homes && l.progress == 5)
+            }) && (0..=LIMIT).contains(&m.rents)
                 && (0..=LIMIT).contains(&m.subsidy)
                 && m.contracts.iter().all(|(&id, t)| {
                     self.world
@@ -95,6 +110,7 @@ impl City {
         let m = f.housing.as_mut().unwrap();
         m.subsidy = 0;
         m.rents = 0;
+        let mut evict = Vec::new();
         for (each, id, people, rent, price, served) in quotes {
             let t = m.contracts.entry(id).or_default();
             t.rent = rent;
@@ -127,6 +143,20 @@ impl City {
             } else {
                 0
             };
+            if t.missed == 7 {
+                evict.push(id);
+            }
+        }
+        if !evict.is_empty() {
+            // Take vacant units out of service for a week. The standard
+            // rebuild moves intact households into the resettlement queue.
+            for id in evict {
+                m.contracts.remove(&id);
+                m.turnover.insert(id, self.world.ticks + 7 * 720);
+                m.evictions = m.evictions.saturating_add(1);
+                self.world.lots.get_mut(&id).unwrap().progress = 5;
+            }
+            self.rebuild();
         }
     }
 }
@@ -163,6 +193,28 @@ mod tests {
         assert!(c.valid_finance());
         c.restore(&c.encode()?)?;
         assert!(c.world.finance.housing.as_ref().unwrap().owns(id));
+        Ok(())
+    }
+    #[test]
+    fn housing_market_eviction() -> Result<(), String> {
+        let mut c = town()?;
+        let id = *c.world.finance.households.keys().next().unwrap();
+        let initial = c.total.people;
+        let size = c.family(id).0;
+        for _ in 0..7 {
+            fund(&mut c, id, 0);
+            c.housing_day();
+        }
+        assert_eq!(c.world.society.waiting_families(), 1);
+        assert_eq!(c.total.people + size, initial);
+        c.restore(&c.encode()?)?;
+        c.housing_policy(true);
+        for _ in 0..720 * 8 {
+            c.step();
+        }
+        assert_eq!(c.world.society.waiting_families(), 0);
+        assert!(c.valid_finance());
+        c.restore(&c.encode()?)?;
         Ok(())
     }
     #[test]

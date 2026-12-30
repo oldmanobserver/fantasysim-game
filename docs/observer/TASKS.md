@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Housing markets 2 | Rehouse displaced renters through existing family queues
+
+Three tests passed, including removal after seven unpaid settlements, reload while homeless and rehousing after turnover.
+
 ## 2026-12-30 | Housing markets 1 | Price private rentals and settle purchases and rent support
 
 Purchase and subsidy tests passed with reconciled accounts. Municipal leases remain separate and deeds survive saves.
