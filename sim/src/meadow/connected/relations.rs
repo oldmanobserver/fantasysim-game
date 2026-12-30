@@ -116,10 +116,12 @@ impl Realm {
             let (left, right) = members.split_at_mut(j);
             let a = &mut left[i];
             let b = &mut right[0];
+            let shared = a.government.survey.traditions & b.government.survey.traditions;
             for (g, peer) in [(&mut a.government, b.id), (&mut b.government, a.id)] {
                 let envoy = g.leader.is_some_and(|p| p.temper() == Temper::Envoy);
                 let r = g.ties.entry(peer).or_default();
-                r.trust = (r.trust + if envoy { 12 } else { 8 }).min(100);
+                r.trust =
+                    (r.trust + 2 * u8::from(shared != 0) + if envoy { 12 } else { 8 }).min(100);
             }
             let ready = |g: &Government, peer| {
                 let r = g.relation(peer);

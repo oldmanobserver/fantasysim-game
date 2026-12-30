@@ -10,12 +10,15 @@ pub struct Survey {
     pub exchange: u32,
     pub hearth: u32,
     pub roots: u8,
+    #[serde(default)]
+    pub traditions: u8,
 }
 impl Survey {
     pub(super) fn valid(&self) -> bool {
         let total = self.support.iter().map(|&n| u64::from(n)).sum::<u64>();
         total <= u64::from(SIZE)
             && self.roots <= 7
+            && self.traditions <= 15
             && [
                 self.guild,
                 self.forge,
@@ -61,7 +64,10 @@ impl Survey {
         self.support[choice] += 1;
     }
     pub(super) fn collect(c: &City) -> Self {
-        let mut result = Self::default();
+        let mut result = Self {
+            traditions: c.world.associations.traditions(),
+            ..Default::default()
+        };
         for (&id, a) in &c.world.finance.households {
             result.ballot(
                 a.cash,
@@ -91,7 +97,8 @@ impl Survey {
     pub(super) fn affinity(&self, peer: &Self) -> u32 {
         let common = (self.roots & peer.roots).count_ones();
         let exchange = self.exchange > 0 || peer.exchange > 0;
-        u32::from(common > 0)
+        (self.traditions & peer.traditions).count_ones()
+            + u32::from(common > 0)
             + u32::from(exchange && self.roots != peer.roots)
             + [
                 (self.guild, peer.guild),

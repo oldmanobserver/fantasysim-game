@@ -138,6 +138,11 @@ impl City {
                     0
                 }
                 + self.world.cultures.joy(home)
+                + self.world.associations.festival_joy(
+                    &self.world.cultures,
+                    &self.world.rites,
+                    home,
+                )
                 + self.world.rites.joy(home)
                 + 5 * u32::from(self.world.textiles.clothed(home, self.world.ticks)))
             .min(100);

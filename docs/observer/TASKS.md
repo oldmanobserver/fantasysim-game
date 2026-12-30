@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Civic associations 3 | Celebrate living traditions and support households through Hearth relief
+
+A 90-day test covers festival progression, joy, charity and replay. Shared established traditions improve affinity and weekly pact trust.
+
 ## 2026-12-30 | Civic associations 2 | Apply private sponsorship to civic construction
 
 Kitchen sponsorship test passed for quoted costs, failed placement, save and undo. Player still controls service siting.
