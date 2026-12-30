@@ -59,31 +59,243 @@ impl Realm {
         target.saturating_sub(stock + self.book.moving(key))
     }
     pub(super) fn review_supplies(&mut self, live: &mut City) {
-        for i in 0..self.book.members.len() {
-            if self.book.members[i].supply == Supply::Manual {
+        let n = self.book.members.len();
+        for offset in 0..n {
+            // Rotate first choice between buyers with each shared day.
+            let i = (offset + (self.book.tick / DAY) as usize) % n;
+            let policy = self.book.members[i].supply;
+            if policy == Supply::Manual {
                 continue;
             }
-            let mut note = if market(self.town(live, i)).is_some() {
-                "Reserves covered"
-            } else {
+            let c = self.town(live, i);
+            let f = &c.world.finance;
+            let reserve = 500.max(7 * f.spending) + f.debt + f.arrears;
+            let mut budget = (f.cash - reserve).clamp(0, 200) as u32;
+            let mut note = if market(c).is_none() {
                 "Connect a cart market"
+            } else if c.world.trade.closed {
+                "Customs closed"
+            } else if f.unlimited {
+                "Unlimited funds"
+            } else {
+                ""
             }
             .to_string();
+            let open = note.is_empty();
             for g in GOODS {
                 let gap = self.shortage(live, i, g);
-                if gap > 0 {
-                    note = format!("{} short by {gap}", g.name());
-                    break;
+                if gap == 0 {
+                    continue;
+                }
+                let mut status = format!("{} short by {gap}", g.name());
+                if open && policy == Supply::Delegate {
+                    if budget < 2 {
+                        status.push_str(" / protecting treasury");
+                    } else if let Some((supplier, qty, cost)) = self.source(live, i, g, gap, budget)
+                    {
+                        budget -= cost;
+                        status = format!("{} +{qty} from Map {supplier} / {cost} cr", g.name());
+                    } else {
+                        status.push_str(" / no eligible offer");
+                    }
+                }
+                if note.is_empty() {
+                    note = status;
                 }
             }
-            self.book.members[i].bulletin = note;
+            self.book.members[i].bulletin = if note.is_empty() {
+                "Reserves covered".into()
+            } else {
+                note
+            };
         }
+    }
+
+    fn source(
+        &mut self,
+        live: &mut City,
+        j: usize,
+        g: Cargo,
+        gap: u32,
+        budget: u32,
+    ) -> Option<(u64, u32, u32)> {
+        let to = self.book.members[j].id;
+        let b = self.town(live, j);
+        let dst = market(b)?;
+        let (stock, target) = coverage(b, dst, g);
+        // Buyers raise their bid as coverage falls. Suppliers discount a
+        // full shipment from abundant stock and protect their own target.
+        let ceiling = if stock == 0 {
+            7
+        } else if gap * 2 >= target {
+            5
+        } else {
+            4
+        };
+        let mut offers = Vec::new();
+        for (i, m) in self.book.members.iter().enumerate() {
+            if i == j || m.supply != Supply::Delegate {
+                continue;
+            }
+            let key = Key {
+                from: m.id,
+                to,
+                cargo: g,
+            };
+            let mut l = self.book.line(key);
+            if l.load.is_some() || (!l.negotiated && self.book.lines.iter().any(|r| r.key == key)) {
+                continue;
+            }
+            if self.book.lines.iter().any(|r| {
+                r.key.cargo == g
+                    && r.key.from == to
+                    && r.key.to == m.id
+                    && (r.load.is_some() || (!r.negotiated && r.check_terms().is_ok()))
+            }) {
+                continue;
+            }
+            let a = self.town(live, i);
+            if a.world.trade.closed || a.world.finance.unlimited {
+                continue;
+            }
+            let Some(src) = market(a) else { continue };
+            let keep = coverage(a, src, g).1.max(floor(a, src, g));
+            let available = match g {
+                Cargo::Grain => Realm::available(a),
+                Cargo::Tools => a.world.economy.spares as u32,
+                _ => g.supply(a, src),
+            }
+            .saturating_sub(keep);
+            let carrying = self
+                .book
+                .lines
+                .iter()
+                .filter(|r| r.key.from == m.id)
+                .filter_map(|r| r.load.as_ref().map(|x| x.qty))
+                .sum::<u32>();
+            let qty = available
+                .min(gap)
+                .min(40)
+                .min(100_u32.saturating_sub(carrying));
+            if qty == 0 || roads(a, b, src, dst).is_err() {
+                continue;
+            }
+            let ask = if available >= qty * 3 {
+                2
+            } else if available >= qty * 2 {
+                3
+            } else {
+                5
+            };
+            l.negotiated = true;
+            l.revision += 1;
+            l.offer = [qty, ask, keep.min(10000), 0];
+            l.order = [qty, ceiling, budget, 1];
+            let price = quote(&l, a, b, self.book.incoming(key)).unwrap_or(ask);
+            if price > ceiling || price > budget {
+                continue;
+            }
+            offers.push((price, std::cmp::Reverse(qty), m.id, i, l, carrying));
+        }
+        offers.sort_by_key(|o| (o.0, o.1, o.2));
+        for (_, _, from, i, mut line, carrying) in offers {
+            let incoming = self.book.incoming(line.key);
+            let (lo, hi) = self.towns.split_at_mut(i.max(j));
+            let (a, b) = match (lo[i.min(j)].as_mut(), hi[0].as_mut()) {
+                (Some(a), Some(b)) => (a, b),
+                (Some(a), None) => (a, &mut *live),
+                (None, Some(b)) => (&mut *live, b),
+                _ => unreachable!(),
+            };
+            let (a, b) = if i < j { (a, b) } else { (b, a) };
+            let book = &mut self.book;
+            if settle(
+                &mut line,
+                a,
+                b,
+                book.tick,
+                [carrying, incoming],
+                Supply::Delegate,
+            )
+            .is_err()
+            {
+                continue;
+            }
+            let x = line.load.as_ref().unwrap();
+            let (qty, cost) = (x.qty, x.cost);
+            if j != book.active {
+                book.members[j].away.spent += u64::from(cost);
+            }
+            record(
+                &mut book.events,
+                book.tick,
+                line.key,
+                format!(
+                    "One trip / bid {} ask {} / {qty} units for {cost} cr",
+                    line.order[1], line.offer[1]
+                ),
+            );
+            if let Some(old) = book.lines.iter_mut().find(|l| l.key == line.key) {
+                *old = line;
+            } else {
+                book.lines.push(line);
+            }
+            return Some((from, qty, cost));
+        }
+        None
     }
 }
 #[cfg(test)]
 mod tests {
     use super::super::tests::village;
     use super::*;
+    #[test]
+    fn supply_fallback() -> Result<(), String> {
+        let mut w = Realm::create(122);
+        for tools in [100, 50, 0] {
+            let mut c = village();
+            c.world.economy.spares = tools;
+            c.world.economy.tool_use = [1; 7];
+            w.add(c, None)?;
+            w.book.members.last_mut().unwrap().supply = Supply::Delegate;
+        }
+        let k = Key {
+            from: 1,
+            to: 3,
+            cargo: Cargo::Tools,
+        };
+        let other = Key { from: 2, ..k };
+        let (mut w, mut live) = w.activate(0)?;
+        let before = w.town(&live, 2).world.finance.cash;
+        w.review_supplies(&mut live);
+        let original = w.book.line(k).load.unwrap();
+        assert_eq!(original.qty, 10);
+        assert!(w.book.line(other).load.is_none());
+        live.world.trade.closed = true;
+        w.match_orders(&mut live);
+        w.review_supplies(&mut live);
+        let backup = w.book.line(other).load.unwrap();
+        assert_eq!(backup.qty, 10);
+        assert_eq!(w.book.line(k).load.unwrap().elapsed, 0);
+        (w, live) = w.stage(&live)?.activate(2)?;
+        let cash = live.world.finance.cash;
+        assert!(cash <= before - i64::from(original.cost + backup.cost));
+        for _ in 0..DAY {
+            w.match_orders(&mut live);
+        }
+        assert_eq!(live.world.economy.spares, 10);
+        w.towns[0].as_mut().unwrap().world.trade.closed = false;
+        for _ in 0..DAY {
+            w.match_orders(&mut live);
+        }
+        assert_eq!(live.world.economy.spares, 20);
+        assert_eq!(cash, live.world.finance.cash);
+        assert!(w.book.line(k).load.is_none());
+        w.book.adjust(k, 4, 0)?;
+        assert!(!w.book.line(k).negotiated);
+        assert_eq!(w.book.line(k).offer[0], 0);
+        Ok(())
+    }
     #[test]
     fn supply_guard() -> Result<(), String> {
         let mut a = village();

@@ -172,6 +172,9 @@ pub struct Load {
 }
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Line {
+    /// A one-load agreement. Future orders require a fresh negotiation.
+    #[serde(default)]
+    pub negotiated: bool,
     pub key: Key,
     pub offer: [u32; 4],
     pub order: [u32; 4],
@@ -187,6 +190,7 @@ impl Line {
     pub fn new(key: Key) -> Self {
         Self {
             key,
+            negotiated: false,
             offer: [0, 3, 0, 0],
             order: [0, 4, 500, 7],
             paused: [false; 2],
@@ -283,6 +287,15 @@ impl Book {
         }
         let buy = me == key.to;
         let mut line = self.line(key);
+        if line.negotiated {
+            // Editing opts this route out. Neither town may reuse the
+            // counterparty's consent to a one-off shipment.
+            let mut manual = Line::new(key);
+            manual.load = line.load;
+            manual.status = line.status;
+            manual.revision = line.revision;
+            line = manual;
+        }
         if field == 5 {
             line.adaptive[buy as usize] ^= true;
         } else if field == 4 {
@@ -757,76 +770,80 @@ impl Realm {
         book.tick += 1;
         let daily = book.tick.is_multiple_of(DAY);
         let mut active_held = 0;
-        let changed =
-            std::thread::scope(|scope| {
-                for (slot, m) in self.towns.iter_mut().zip(&mut book.members) {
-                    // Count one contracted shipment per customer and reserve space
-                    // for inbound carts before either active or background production.
-                    let mut held = if daily {
-                        book.lines
-                            .iter()
-                            .filter(|l| l.key.kits() && l.key.to == m.id)
-                            .filter_map(|l| l.load.as_ref())
-                            .map(|x| u64::from(x.qty))
-                            .sum()
-                    } else {
-                        0
-                    };
-                    if daily
-                        && book.lines.iter().any(|l| {
+        let changed = std::thread::scope(|scope| {
+            for (slot, m) in self.towns.iter_mut().zip(&mut book.members) {
+                // Count one contracted shipment per customer and reserve space
+                // for inbound carts before either active or background production.
+                let mut held = if daily {
+                    book.lines
+                        .iter()
+                        .filter(|l| l.key.kits() && l.key.to == m.id)
+                        .filter_map(|l| l.load.as_ref())
+                        .map(|x| u64::from(x.qty))
+                        .sum()
+                } else {
+                    0
+                };
+                if daily
+                    && (m.supply == Supply::Delegate
+                        || book.lines.iter().any(|l| {
                             l.key.kits()
                                 && ((l.key.from == m.id && l.adaptive[0])
                                     || (l.key.to == m.id && l.adaptive[1]))
-                        })
-                    {
-                        let local = slot.as_ref().unwrap_or(live);
-                        let mut keep = tool_target(local, 7);
-                        let mut orders = 0;
-                        for l in book.lines.iter().filter(|l| {
-                            l.key.kits() && l.key.from == m.id && l.check_terms().is_ok()
-                        }) {
-                            keep = keep.max(l.offer[2]);
-                            orders += l.offer[0].min(l.order[0]).min(l.order[2] / l.offer[1]);
-                        }
-                        // Allow one complete shift even when only one tool is missing.
-                        let goal = (keep + orders + 10).min(1000);
-                        held = (held + u64::from(1000 - goal)).min(1000);
+                        }))
+                {
+                    let local = slot.as_ref().unwrap_or(live);
+                    let mut keep = tool_target(local, 7);
+                    let mut orders = 0;
+                    for l in book.lines.iter().filter(|l| {
+                        !l.negotiated
+                            && l.key.kits()
+                            && l.key.from == m.id
+                            && l.check_terms().is_ok()
+                    }) {
+                        keep = keep.max(l.offer[2]);
+                        orders += l.offer[0].min(l.order[0]).min(l.order[2] / l.offer[1]);
                     }
-                    if let Some(market) = slot
-                        .as_mut()
-                        .unwrap_or(&mut *live)
-                        .world
-                        .finance
-                        .market
-                        .as_mut()
-                    {
-                        market.focus = m.frontier.plan.specialty;
-                    }
-                    if let Some(c) = slot {
-                        let large = c.total.people >= 1000;
-                        let mut run = move || {
-                            let r = &mut m.away;
-                            let e = &c.world.economy;
-                            let (produced, consumed) = (e.produced, e.consumed);
-                            c.step();
-                            if daily {
-                                workshops(c, held, m.frontier.plan.specialty);
-                            }
-                            r.ticks += 1;
-                            r.produced += c.world.economy.produced - produced;
-                            r.consumed += c.world.economy.consumed - consumed;
-                        };
-                        if large {
-                            scope.spawn(run);
-                        } else {
-                            run();
-                        }
-                    } else {
-                        active_held = held;
-                    }
+                    // Allow one complete shift even when only one tool is missing.
+                    let goal = (keep + orders + if m.supply == Supply::Delegate { 30 } else { 10 })
+                        .min(1000);
+                    held = (held + u64::from(1000 - goal)).min(1000);
                 }
-                live.step()
-            });
+                if let Some(market) = slot
+                    .as_mut()
+                    .unwrap_or(&mut *live)
+                    .world
+                    .finance
+                    .market
+                    .as_mut()
+                {
+                    market.focus = m.frontier.plan.specialty;
+                }
+                if let Some(c) = slot {
+                    let large = c.total.people >= 1000;
+                    let mut run = move || {
+                        let r = &mut m.away;
+                        let e = &c.world.economy;
+                        let (produced, consumed) = (e.produced, e.consumed);
+                        c.step();
+                        if daily {
+                            workshops(c, held, m.frontier.plan.specialty);
+                        }
+                        r.ticks += 1;
+                        r.produced += c.world.economy.produced - produced;
+                        r.consumed += c.world.economy.consumed - consumed;
+                    };
+                    if large {
+                        scope.spawn(run);
+                    } else {
+                        run();
+                    }
+                } else {
+                    active_held = held;
+                }
+            }
+            live.step()
+        });
         if daily {
             workshops(
                 live,
@@ -884,7 +901,7 @@ impl Realm {
         let mut incoming = [[0; Cargo::COUNT]; LIMIT];
 
         for l in &mut book.lines {
-            if l.load.is_none() && book.tick < l.due {
+            if l.load.is_none() && (l.negotiated || book.tick < l.due) {
                 continue;
             }
             let idx = |id| book.members.iter().position(|m| m.id == id).unwrap();

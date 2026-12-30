@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Supply resilience 2 | Negotiate single shipments and recover from interrupted routes
+
+Participating buyers compare surplus, routes, prices and funds after existing orders. A blocked shipment survived handoff while a second supplier delivered. Reopening customs completed the original trip without another debit.
+
 ## 2026-12-30 | Supply resilience 1 | Protect export reserves and detect interrupted supply
 
 Per-town stock reviews distinguish moving and stranded consignments. Reserve checks protect local needs before loading. Release tests passed for tool reserves, stalled loads and policy persistence.
