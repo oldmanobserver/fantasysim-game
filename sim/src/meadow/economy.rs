@@ -923,7 +923,10 @@ impl City {
             }
             *counts.entry(r.home).or_default() += 1;
         }
-        if e.shift_harvest > e.produced
+        if e.spares > 1000
+            || e.realm_in > u64::MAX / 4
+            || e.realm_out > u64::MAX / 4
+            || e.shift_harvest > e.produced
             || !e.relief.valid(self.world.ticks)
             || !e.conserved()
             || e.next_id > u64::MAX / 2

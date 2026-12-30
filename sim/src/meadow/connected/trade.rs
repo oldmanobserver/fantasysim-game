@@ -1,4 +1,40 @@
 use super::*;
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct Report {
+    pub ticks: u64,
+    pub produced: u64,
+    pub consumed: u64,
+    pub incoming: u64,
+    pub outgoing: u64,
+    pub earned: u64,
+    pub spent: u64,
+}
+fn workshops(c: &mut City, reserved: u64) {
+    let mut tools = 0;
+    let mut farm = None;
+    for &i in c.world.plots.keys() {
+        let lot = &c.world.lots[&i];
+        if !lot.built() {
+            continue;
+        }
+        if lot.kind == Industry && c.staffed(i) {
+            tools += 2;
+        }
+        if lot.kind == Farms && c.staffed(i) {
+            farm = Some(i);
+        }
+    }
+    let e = &mut c.world.economy;
+    e.spares = (e.spares + tools).min(1000_u64.saturating_sub(reserved).max(e.spares));
+    if let Some(f) = farm.filter(|_| e.spares > 0) {
+        let n = e.stock.entry(f).or_default();
+        if *n < 999990 {
+            *n += 4;
+            e.produced += 4;
+            e.spares -= 1;
+        }
+    }
+}
 pub const DAY: u64 = 720;
 #[derive(Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Key {
@@ -174,6 +210,7 @@ fn market(c: &City) -> Option<Id> {
     c.world.lots.iter().find_map(|(&i, l)| {
         (l.kind == Commerce
             && l.built()
+            && c.root(i) == i
             && floor(i) == 0
             && c.door(i)
                 .is_some_and(|d| c.freight_net[d as usize] != SIZE && c.cart_open(d)))
@@ -184,7 +221,13 @@ fn cash(c: &mut City, n: i64) {
     c.world.finance.cash += n;
     c.world.finance.outside -= n;
 }
-fn review(l: &mut Line, a: &mut City, b: &mut City, t: u64) -> Result<String, &'static str> {
+fn review(
+    l: &mut Line,
+    a: &mut City,
+    b: &mut City,
+    t: u64,
+    space: [u32; 2],
+) -> Result<String, &'static str> {
     let key = l.key;
     if l.load.is_none() {
         l.due = t + DAY;
@@ -226,7 +269,9 @@ fn review(l: &mut Line, a: &mut City, b: &mut City, t: u64) -> Result<String, &'
         }
         x.elapsed += 1;
         if x.elapsed < DAY as u32 {
-            l.status = "In transit".into();
+            if l.status != "In transit" {
+                l.status = "In transit".into();
+            }
             return Ok(String::new());
         }
         let x = l.load.take().unwrap();
@@ -242,14 +287,15 @@ fn review(l: &mut Line, a: &mut City, b: &mut City, t: u64) -> Result<String, &'
     }
     let stock = if key.tools {
         e.spares.min(1000) as u32
-    } else if e
-        .residents
-        .values()
-        .any(|r| r.target == Some(src) && r.shopping)
-    {
-        0
     } else {
-        e.stock.get(&src).copied().unwrap_or(0)
+        // Keep one full basket per shopper before applying the seller reserve.
+        let held = e
+            .residents
+            .values()
+            .filter(|r| r.target == Some(src) && r.shopping)
+            .count() as u32
+            * 12;
+        e.stock.get(&src).copied().unwrap_or(0).saturating_sub(held)
     };
     let funds = b.world.finance.cash.clamp(0, 10000) as u32;
     let (qty, reason) = [
@@ -259,7 +305,8 @@ fn review(l: &mut Line, a: &mut City, b: &mut City, t: u64) -> Result<String, &'
             stock.saturating_sub(l.offer[2]),
             "Free stock after shoppers and reserve",
         ),
-        (room, "Storage"),
+        (room.saturating_sub(space[1]), "Storage"),
+        (100u32.saturating_sub(space[0]), "Carriers busy"),
         (funds / l.offer[1], "Treasury"),
         (l.order[2] / l.offer[1], "Budget"),
     ]
@@ -291,6 +338,41 @@ impl Realm {
     pub fn advance(&mut self, live: &mut City) {
         let book = &mut self.book;
         book.tick += 1;
+        let daily = book.tick.is_multiple_of(DAY);
+        for (i, slot) in self.towns.iter_mut().enumerate() {
+            let reserved = || {
+                book.lines
+                    .iter()
+                    .filter(|l| l.key.tools && l.key.to == book.members[i].id)
+                    .filter_map(|l| l.load.as_ref())
+                    .map(|x| u64::from(x.qty))
+                    .sum()
+            };
+            if let Some(c) = slot {
+                let held = if daily { reserved() } else { 0 };
+                let r = &mut book.members[i].away;
+                let e = &c.world.economy;
+                let (produced, consumed) = (e.produced, e.consumed);
+                c.step();
+                if daily {
+                    workshops(c, held);
+                }
+                r.ticks += 1;
+                r.produced += c.world.economy.produced - produced;
+                r.consumed += c.world.economy.consumed - consumed;
+            } else if daily {
+                workshops(live, reserved());
+            }
+        }
+        self.match_orders(live);
+    }
+    fn match_orders(&mut self, live: &mut City) {
+        let book = &mut self.book;
+        // Stable ordering across saves, independent of the town being viewed.
+        book.lines.sort_by_key(|l| (l.load.is_none(), l.due, l.key));
+        let mut carrying = [0; LIMIT];
+        let mut incoming = [[0; 2]; LIMIT];
+
         for l in &mut book.lines {
             if l.load.is_none() && book.tick < l.due {
                 continue;
@@ -305,7 +387,17 @@ impl Realm {
                 _ => unreachable!(),
             };
             let (a, b) = if i < j { (a, b) } else { (b, a) };
-            let detail = match review(l, a, b, book.tick) {
+            let cargo = l
+                .load
+                .as_ref()
+                .map(|x| (u64::from(x.qty), u64::from(x.cost)));
+            let dest = &mut incoming[j][l.key.tools as usize];
+            let outcome = review(l, a, b, book.tick, [carrying[i], *dest]);
+            if let Some(x) = &l.load {
+                carrying[i] += x.qty;
+                *dest += x.qty;
+            }
+            let detail = match outcome {
                 Ok(msg) => msg,
                 Err(why) if l.status == why => continue,
                 Err(why) => {
@@ -313,6 +405,22 @@ impl Realm {
                     why.to_string()
                 }
             };
+            match (cargo, &l.load) {
+                (None, Some(x)) if j != book.active => {
+                    book.members[j].away.spent += u64::from(x.cost)
+                }
+                (Some((qty, cost)), None) => {
+                    if i != book.active {
+                        let r = &mut book.members[i].away;
+                        r.outgoing += qty;
+                        r.earned += cost;
+                    }
+                    if j != book.active {
+                        book.members[j].away.incoming += qty;
+                    }
+                }
+                _ => {}
+            }
             if !detail.is_empty() {
                 record(&mut book.events, book.tick, l.key, detail)
             }
@@ -337,6 +445,107 @@ mod tests {
         c
     }
     #[test]
+    fn competition() -> Result<(), String> {
+        let mut r = Realm::create(4);
+        for _ in 0..3 {
+            r.add(village(), None)?;
+        }
+        for i in [2, 1] {
+            let k = Key {
+                from: 1,
+                to: i + 1,
+                tools: false,
+            };
+            r.book.active = i as usize;
+            r.book.adjust(k, 0, 100)?;
+            r.book.active = 0;
+            r.book.adjust(k, 0, 80)?;
+            r.book.adjust(k, 2, 50)?;
+        }
+        let (mut other, mut b) = r.stage(r.towns[0].as_ref().unwrap())?.activate(1)?;
+        let (mut r, mut a) = r.activate(0)?;
+        // Start both watches at an identical pickup boundary.
+        r.match_orders(&mut a);
+        other.match_orders(&mut b);
+        assert_eq!(r.book.lines[0].load.as_ref().unwrap().qty, 70);
+        assert!(r.book.lines[1].load.is_none());
+        for _ in 0..DAY {
+            a.step();
+            r.advance(&mut a);
+            b.step();
+            other.advance(&mut b);
+        }
+        assert_eq!(
+            r.book
+                .line(Key {
+                    from: 1,
+                    to: 2,
+                    tools: false
+                })
+                .status,
+            "Paid 210 for 70"
+        );
+        assert_eq!(r.book.members[1].away.incoming, 70);
+        assert_eq!(other.book.members[0].away.earned, 210);
+        for i in 0..3 {
+            assert_eq!(r.town(&a, i).encode()?, other.town(&b, i).encode()?);
+        }
+        let m = market(&a).unwrap();
+        *a.world.economy.stock.entry(m).or_default() += 150;
+        a.world.economy.produced += 150;
+        for _ in 0..DAY {
+            a.step();
+            r.advance(&mut a);
+        }
+        assert!(
+            r.book
+                .line(Key {
+                    from: 1,
+                    to: 3,
+                    tools: false
+                })
+                .load
+                .is_some()
+                || r.book
+                    .line(Key {
+                        from: 1,
+                        to: 3,
+                        tools: false
+                    })
+                    .status
+                    .starts_with("Paid")
+        );
+        Ok(())
+    }
+    #[test]
+    #[ignore = "Long release-mode ten-year world trial"]
+    fn decade() -> Result<(), String> {
+        let mut r = Realm::create(10);
+        r.add(village(), None)?;
+        r.add(village(), None)?;
+        let k = Key {
+            from: 1,
+            to: 2,
+            tools: false,
+        };
+        r.book.adjust(k, 0, 10)?;
+        r.book.active = 1;
+        r.book.adjust(k, 0, 10)?;
+        let (mut w, mut live) = r.activate(1)?;
+        for year in 1..=10 {
+            for _ in 0..360 * DAY {
+                live.step();
+                w.advance(&mut live);
+            }
+            (w, live) = w.stage(&live)?.activate((year + 1) % 2)?;
+            assert_eq!(w.book.tick, year as u64 * 360 * DAY);
+            assert_eq!(live.world.ticks, w.book.tick + 64);
+            assert!(live.world.economy.conserved());
+            println!("Year {year} verified");
+        }
+        Ok(())
+    }
+    #[test]
     fn two_way_editor() -> Result<(), String> {
         let mut w = Realm::create(1);
         w.add(village(), None)?;
@@ -348,12 +557,12 @@ mod tests {
         };
         let (mut w, mut b) = w.activate(1)?;
         w.book.adjust(key, 0, 100)?;
-        w.advance(&mut b);
+        w.match_orders(&mut b);
         assert!(w.book.line(key).load.is_none());
         let (mut w, mut a) = w.stage(&b)?.activate(0)?;
         w.book.adjust(key, 0, 80)?;
         w.book.adjust(key, 2, 50)?;
-        w.advance(&mut a);
+        w.match_orders(&mut a);
         let x = w.book.line(key).load.unwrap();
         assert_eq!((x.qty, x.cost), (70, 210));
         w.book.adjust(key, 0, -40)?;

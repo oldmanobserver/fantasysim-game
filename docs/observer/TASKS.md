@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | CR-C | Advance linked economies together and reconcile competing buyers
+
+Shared live ticks run each full city once. Daily staffed workshops make tools and staffed farms use them. Outbound carrying capacity is 100 per seller. Verified equal city snapshots from two viewpoints, contention and recovery, plus a separate 3600-day release trial with annual serialization and switching.
+
 ## 2026-12-30 | CR-B | Add bilateral grain and tool orders with shared escrow and history
 
 Choose Trade beside a partner. Buyer sets quantity, ceiling, budget and interval. Seller sets cap, ask and reserve. A funded load keeps its revision through a switch. Verified 70 grain for 210 crowns with future cap 40. Transport fee zero.

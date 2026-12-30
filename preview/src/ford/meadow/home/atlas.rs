@@ -120,7 +120,7 @@ impl Meadow {
         if index >= w.towns.len() {
             return Err("Missing member".into());
         }
-        w.book.active = index;
+        w.visit(index);
         w.save(&root, &self.city)?;
         let (w, town) = w.activate(index)?;
         self.install(town, false);
@@ -325,6 +325,10 @@ impl Meadow {
                 if w.towns.len() > 1 {
                     control(c, [652., y, 143., 37.], "Disconnect", RealmOp(Remove(i)));
                 }
+            }
+            let report = &w.book.members[w.book.active].report;
+            if report.ticks > 0 {
+                c.text(88.,513.,0,&format!("While away: {} ticks   /   grew {}   used {}   /   in {}   out {}   /   earned {}   held {}",report.ticks,report.produced,report.consumed,report.incoming,report.outgoing,report.earned,report.spent),SOFT);
             }
             if w.book.generation > 1 {
                 control(

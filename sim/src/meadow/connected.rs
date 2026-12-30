@@ -14,6 +14,10 @@ pub struct Member {
     pub source: Option<usize>,
     pub joined: u64,
     pub initial_tick: u64,
+    #[serde(default)]
+    pub away: Report,
+    #[serde(default)]
+    pub report: Report,
 }
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -68,6 +72,8 @@ impl Realm {
             id: self.book.next,
             joined: self.book.tick,
             initial_tick: town.world.ticks,
+            away: Report::default(),
+            report: Report::default(),
             source,
         });
         self.book.next += 1;
@@ -93,13 +99,20 @@ impl Realm {
         self.book.active = 0;
         Ok(())
     }
+    pub fn visit(&mut self, index: usize) {
+        if index != self.book.active {
+            let m = &mut self.book.members[index];
+            m.report = std::mem::take(&mut m.away);
+            self.book.active = index;
+        }
+    }
     pub fn activate(mut self, index: usize) -> Result<(Self, City), String> {
         let city = self
             .towns
             .get_mut(index)
             .and_then(Option::take)
             .ok_or("Unknown map")?;
-        self.book.active = index;
+        self.visit(index);
         Ok((self, city))
     }
     fn bytes(&self, live: &City) -> Result<Vec<u8>, String> {
