@@ -2,6 +2,10 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Field campaigns | December 30
+
+See [Field campaigns](../../Alder-Vale.md#field-campaigns). Connected logistics advances columns each tick before the daily border review. One pass slot per endpoint reserves returning as well as outbound troops. A company needs a traversable market approach and supplies before departure. Injury and recovery both resynchronize the workforce for save validation. Run muster tests and inspect connected_muster.png. Human review should compare week-two levy strength, interrupted routes and repeated clashes against a peaceful trade control.
+
 ## Frontier defense | December 30
 
 Read [Frontier defense](../../Alder-Vale.md#frontier-defense). Local weekly recruitment lives in wilds/militia.rs. The daily connected review in connected/border.rs allocates the remaining volunteers by risk, settles claims and advances campaigns before dispatch. Each pass shares a single security record across directions. Defense offers and commercial alliances have separate consent. Test with the muster filter and review connected_muster.png. Human review should compare switching sides, interrupted campaigns and scarce troops across several passes.

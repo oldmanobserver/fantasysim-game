@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Field campaigns 6 | Publish field campaign guide and verification results
+
+Game 7767c3c through 344aab1 in sim/src/meadow and preview/src/ford/meadow. Items 121fefd through 01de198 in 2026/Requirements and docs/observer/CONTENT.md. Verify.ps1 passed 476 tests, build, format, lint, replay, release graphics and route targets. Reran preview tests and lint after Locate troops, and all ten focused simulation tests and lint with the added month scenario. See target/reviews/20261230-165140-723.zip and target/settings-review/connected_muster.png. Wounds are nonfatal and approaches are physical up to the shared pass. Human balance review remains open. Next compare extended war weariness, diplomacy and peace terms across scarce and well supplied settlements.
+
 ## 2026-12-30 | Field campaigns 5 | Exercise recurring border conflict across thirty days
 
 Ten focused tests and strict sim lint passed. A provisioned two-town fixture switched maps every five days. Three clashes produced three local wound events, consuming four tools and eight grain in the observed town.

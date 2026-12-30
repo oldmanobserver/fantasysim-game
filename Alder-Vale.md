@@ -375,13 +375,23 @@ Each connected town supplies one regional warden. They travel with paid cargo, e
 
 ### Frontier defense
 
-Open **C > Frontiers > Frontier defense**. Funding starts off. Turn on **Threats** and click **Funding OFF** to cycle through Watch (up to three volunteers), Levy (up to six) and Off. At the weekly muster, one in two working-age residents outside manual guard duty can serve part time. Each costs 2 cr a week. Arrears prevent recruitment and a limited treasury keeps at least 500 cr. Unlimited funds waive payment but the panel still totals nominal upkeep. Turn off threats or funding to stand down immediately.
+Open **C > Frontiers > Frontier defense**. Funding starts off. Turn on **Threats** and click **Funding OFF** to cycle through Watch (up to three volunteers), Levy (up to six) and Off. The first paid muster trains up to three. A second consecutive paid week opens the remaining Levy slots. At the weekly muster, one in two working-age residents outside manual guard duty can serve part time. Each costs 2 cr a week. Arrears prevent recruitment and a limited treasury keeps at least 500 cr. Unlimited funds waive payment but the panel still totals nominal upkeep. Turn off threats or funding to stand down immediately.
 
 One volunteer stays home to support wilderness patrols. To deploy the rest, link towns, build market roads to both gates and send cargo with threats on at both ends. Choose **Next pass** to inspect each corridor. Every day, the towns assign up to three volunteers each per pass, starting with the most dangerous. Orders apply to all of that town's passes.
 
 - **Claims** lets a town hold a pass. Rival claims raise raid risk by one and cost enabled governments up to five trust points. On the third day, more troops win control, with one bonus point for a supplied outpost. Equal forces share control. Neither side loses land or buildings.
 - **Defense pact** needs matching offers, available troops and no sanctions. Allies share competing claims. A held pass or active pact reduces raid risk by one. Withdrawal takes effect at daily review.
-- **Campaigns** sends troops against camps at strength three or higher. Enable campaigns in both allied towns to combine forces. Without a pact only the stronger force fights. On day three, two points per attacking volunteer must match or exceed camp strength. Victory keeps the road clear for fourteen days without new patrol, escort or insurance charges. Defeat delays another attempt for seven days.
+- **Campaigns** sends troops against camps at strength three or higher. Enable campaigns in both allied towns to combine forces. Without a pact only the stronger force fights. On the third day of fighting after arrival, two points per attacking volunteer must match or exceed camp strength. Victory keeps the road clear for fourteen days without new patrol, escort or insurance charges. Defeat delays another attempt for seven days.
+
+#### Field campaigns
+
+Each departing volunteer takes one tool from the town's spares and one grain from the market. Each daily review through the fighting costs another grain per volunteer. The market keeps the larger of its civilian reserve and outstanding shopper baskets. A shortage stops departure or recalls the company. Bring in grain or tools through trade if needed.
+
+Choose **Next pass** and then **Locate troops** to center the camera on a deployed local company. Follow the gold standard from the market along the road through the gate to the east exit. The two armies meet at the shared pass between maps. Each side marches on its own map. A red standard means a blocked road. Reopen the gate or restore the broken road tiles. Companies retrace the same road on return and remain committed until home. The panel shows local spending, supplies consumed, training, wounds and both companies' travel progress.
+
+**Armed claims** is separate from bandit campaigns. Both towns need threats, funding, claims and armed claims enabled, with no active defense pact. Each side sends a company. Once both arrive, the weaker side takes one wound. Ties wound one on each side. A supplied outpost adds one to local strength. A seven-day truce follows. Revoke armed claims or agree to a defense pact to prevent another clash.
+
+Defeat or a narrow victory against bandits can also wound a resident in each participating town. A wounded working-age resident spends seven days recovering outside the labor pool. Inspect their activity for **Recovering** and read government history for the resident ID. Wounds reduce available militia. Casualties in this version are nonfatal.
 
 ### Route security
 
