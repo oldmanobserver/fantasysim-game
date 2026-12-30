@@ -2,6 +2,24 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Regional supply resilience | December 30
+
+[Player guide](../../Alder-Vale.md#protect-reserves-and-negotiate-supplies). Each realm member stores a supply policy and the first issue from its last daily review. Defaults preserve manual trade. Reserves protects normal exports, while Delegate adds one-trip purchasing and selling between consenting towns. Existing agreements run first. After daily production and scheduled dispatch, rotate buyer order and review grain, tools, coats, stone, ore, resin and wares. A buyer can open one new shipment per good per review. Skip any existing player line for that direction and cargo, including paused orders. Skip conflicting reverse shipments and active reverse contracts.
+
+Sellers keep the larger of their own coverage target and the export reserve. The ask is 2, 3 or 5 crowns depending on whether the available surplus covers three, two or fewer lots. Buyers bid up to 7 with no stock, 5 when at least half their target is missing and 4 otherwise. Where both towns have Markets on, the normal dispatch quote must also fit the bid. Rank acceptable offers by price, quantity and map ID. Use the normal cart settlement path and lock terms at pickup. Do not renew automatically. Each deal is capped at 40 units, and all delegated purchases combined are capped at 200 crowns per town per day after financial reserves. A cart can resume only on its original route. Held cargo occupies capacity and remains paid, but delegates count only moving loads toward shortfalls. A replacement has its own cost. Both consignments may arrive.
+
+### Closure and recovery checks
+
+Run `cargo test --release --locked -p observer-sim --lib supply_` for reserve, consent, price selection, budget floor, pause, handoff and interrupted-cart checks. Run `cargo test --release --locked -p observer-sim --lib supply_year -- --ignored --nocapture` for two workshop towns supplying an agricultural partner with Markets and Crews. The trial serializes and changes the active town every 30 days.
+
+| Period | Tool units dispatched to Agriculture |
+| --- | ---: |
+| First 30 days | 38 |
+| Next 60 days with one supplier closed | 61 |
+| Final 270 days after reopening | 269 |
+
+No new shipment used the closed supplier during the interruption. The trial checks each day's negotiated spending and monthly finance, grain and textile balances. It measures dispatched quantities. It does not guarantee that every local need was met. A separate in-transit test checks delivery from the alternative supplier and later completion of the original paid shipment.
+
 ## Adaptive commerce | December 30
 
 See the [trade controls and cargo guide](../../Alder-Vale.md#manage-stock-and-ship-more-goods). The new agreement key records cargo by name and accepts the earlier boolean tools field. Fixed quantities remain the default. Each direction has independent buyer and seller settings. A loaded cart retains its quantity, payment and settlement rule during edits. Goods share the 100-unit outbound carrier limit. Due fixed orders keep priority over adaptive requests, then relative shortfall determines priority for simultaneous auto requests. Inbound reservations are separate for each destination and cargo.

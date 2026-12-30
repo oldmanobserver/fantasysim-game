@@ -297,6 +297,126 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn supply_terms() -> Result<(), String> {
+        let mut w = Realm::create(211);
+        for n in [21, 100, 0] {
+            let mut c = village();
+            c.world.economy.spares = n;
+            c.world.economy.tool_use = [1; 7];
+            w.add(c, None)?;
+            w.book.members.last_mut().unwrap().supply = Supply::Delegate;
+        }
+        let (mut w, mut live) = w.activate(2)?;
+        // Map 2 can supply the same quantity for a lower price.
+        let best = Key {
+            from: 2,
+            to: 3,
+            cargo: Cargo::Tools,
+        };
+        let dear = Key { from: 1, ..best };
+        let before = live.world.finance.cash;
+        w.review_supplies(&mut live);
+        let x = w.book.line(best).load.unwrap();
+        assert_eq!((x.qty, x.cost), (10, 20));
+        assert!(w.book.line(dear).load.is_none());
+        assert_eq!(live.world.finance.cash, before - 20);
+        // A standing pause cannot be replaced by a negotiated dispatch.
+        w.book.adjust(dear, 4, 0)?;
+        w.book.adjust(best, 4, 0)?;
+        for _ in 0..DAY {
+            w.match_orders(&mut live);
+        }
+        live.world.economy.spares = 0;
+        w.review_supplies(&mut live);
+        assert!(w
+            .book
+            .lines
+            .iter()
+            .all(|l| l.load.is_none() && !l.negotiated));
+        Ok(())
+    }
+    #[test]
+    fn supply_permissions() -> Result<(), String> {
+        let mut w = Realm::create(117);
+        let mut a = village();
+        a.world.economy.spares = 100;
+        w.add(a, None)?;
+        w.add(village(), None)?;
+        let (mut w, mut live) = w.activate(1)?;
+        live.world.economy.tool_use = [1; 7];
+        w.book.members[1].supply = Supply::Delegate;
+        w.review_supplies(&mut live);
+        assert!(w.book.lines.is_empty());
+        w.book.members[0].supply = Supply::Delegate;
+        let f = &mut live.world.finance;
+        let floor = 500.max(7 * f.spending) + f.debt + f.arrears;
+        f.outside += f.cash - floor;
+        f.cash = floor;
+        w.review_supplies(&mut live);
+        assert!(w.book.lines.is_empty());
+        assert_eq!(live.world.finance.cash, floor);
+        Ok(())
+    }
+    #[test]
+    #[ignore = "Three delegates, monthly handoffs and a sixty-day supplier closure"]
+    fn supply_year() -> Result<(), String> {
+        let mut w = Realm::create(95);
+        for i in 0..3 {
+            let mut c = village();
+            c.finance_action(finance::Action::Markets)?;
+            c.finance_action(finance::Action::Hiring)?;
+            c.world.economy.spares = if i < 2 { 50 } else { 0 };
+            w.add(c, None)?;
+            let m = &mut w.book.members[i];
+            m.supply = Supply::Delegate;
+            m.frontier.plan.specialty = if i == 2 {
+                Specialty::Grain
+            } else {
+                Specialty::Tools
+            };
+        }
+        let (mut w, mut live) = w.activate(0)?;
+        let mut lots = [0u32; 3];
+        for day in 0..360 {
+            if day == 30 || day == 90 {
+                let a = w.towns[0].as_mut().unwrap_or(&mut live);
+                a.world.trade.closed = day == 30;
+            }
+            for _ in 0..DAY {
+                w.step(&mut live);
+            }
+            let phase = usize::from(day >= 30) + usize::from(day >= 90);
+            let mut spend = [0u32; 3];
+            for l in &w.book.lines {
+                assert!(l.negotiated);
+                if let Some(x) = l
+                    .load
+                    .as_ref()
+                    .filter(|x| x.elapsed == 0 && l.due == w.book.tick + DAY)
+                {
+                    spend[l.key.to as usize - 1] += x.cost;
+                    if phase == 1 {
+                        assert!(!l.key.includes(1));
+                    }
+                    if l.key.kits() && l.key.to == 3 {
+                        lots[phase] += x.qty;
+                    }
+                }
+            }
+            assert!(spend.iter().all(|&v| v <= 200));
+            if day % 30 == 29 {
+                (w, live) = w.stage(&live)?.activate((day / 30 + 1) % 3)?;
+                for i in 0..3 {
+                    let c = w.town(&live, i);
+                    assert!(c.valid_finance() && c.world.economy.conserved() && c.valid_textiles());
+                }
+            }
+        }
+        println!("Tool dispatches before, during and after closure {lots:?}");
+        assert!(lots.iter().all(|&n| n > 0));
+        Ok(())
+    }
+    #[test]
     fn supply_guard() -> Result<(), String> {
         let mut a = village();
         let mut b = village();

@@ -6,6 +6,8 @@ To play [Connected Realms](Alder-Vale.md#connected-realms), open **World Atlas**
 
 For [regional pricing and limited export orders](Alder-Vale.md#trade-at-market-prices), switch **Markets / On** under **B > Economy > Enterprises**. Enable it at both ends of a trade route for variable cart prices.
 
+For [emergency reserves and autonomous trade](Alder-Vale.md#protect-reserves-and-negotiate-supplies), open **World Atlas** while playing a connected town. Select **Delegate** separately on each participating map.
+
 For [adaptive orders and new cargo](Alder-Vale.md#manage-stock-and-ship-more-goods), use **World Atlas > Trade**. Cycle goods with the upper-right button. Turn on **Auto tools** at both ends of a tool agreement to manage stock.
 
 To set up [specialized trading partners](Alder-Vale.md#supply-workshops-and-farms), open **World Atlas > Living Frontiers > Town planning**. Choose Agriculture in one town and Workshops in the other.

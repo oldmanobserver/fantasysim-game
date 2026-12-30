@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Supply resilience 4 | Verify alternate suppliers and document delegated trade
+
+418 regular tests, lint, replay, release graphics, six-town and ten-year checks passed. In a separate three-town year, the backup dispatched 61 tools during a sixty-day closure. No new deals used the closed supplier. See PLAN.md for test details.
+
 ## 2026-12-30 | Supply resilience 3 | Add town supply controls and show reserve shortfalls
 
 Manual, Reserves and Delegate are available per loaded town in World Atlas. Trade shows negotiated terms, moving cargo and delayed loads. All four regular Atlas tests passed.

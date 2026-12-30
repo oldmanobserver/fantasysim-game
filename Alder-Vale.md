@@ -23,6 +23,27 @@ Unpause. With 120 uncommitted grain at the trading market, enough storage and no
 
 One seller can have 100 units on the way across all partners. Cargo already aboard goes first. For orders due together, fixed requests precede adaptive requests. Adaptive buyers with the largest percentage shortfall after incoming cargo get priority. Map IDs and goods break ties. Carriers take grain from the first eligible surface market, protecting a basket per shopper and the agreed reserve. With Mixed focus, each staffed industrial plot supplies two spare tools per world day up to a storage limit of 1,000. A staffed farm uses one available tool daily for four extra grain per town. Tools travel under separate terms. There is no freight fee.
 
+### Protect reserves and negotiate supplies
+
+Open **World Atlas** while playing a connected town. The three buttons at the top control the loaded map. Each town saves its own choice.
+
+| Policy | What happens at the end of the shared day |
+| --- | --- |
+| Manual | Existing agreements, including any Auto switches, continue as configured. This is the default. |
+| Reserves | The town checks for shortages and protects local stock before exports, including fixed orders. It makes no new agreements. |
+| Delegate | The town also seeks one-trip deals with other delegates. It can buy and sell all seven goods. |
+
+To try a backup route, choose **Delegate** in the buying town and in two suppliers. Give both suppliers surplus stock and open customs. The buyer checks its existing orders first. When a delivery stalls, a different supplier can cover the gap at the next daily review. The original shipment retains its payment and cargo. Reopen customs or repair the original road to finish that trip. Both shipments can eventually arrive. Blocked cargo still uses carrier and storage space.
+
+The Atlas shows the first daily shortage or deal. Open **Trade** and cycle to a good for the moving and held quantities, current target and gap. The history records the bid, asking price and payment. Editing a one-trip agreement switches that direction and good to manual control and resets both sides' terms. Set both sides again for recurring shipments. Editing leaves cargo already loaded intact. A player-created agreement, including a paused one, prevents a delegate from replacing it.
+
+**Limits and reserves**
+
+- Delegates spend at most 200 crowns per town per day on new deals. They keep the greater of 500 crowns or seven days of expenses, plus debt and arrears. Player agreements have their own budgets.
+- A new deal covers up to 40 units of one good. Towns seek grain first, then tools, coats, raw materials and wares. They prefer eligible cheaper offers, then larger quantities. A town can take one offer per good per day.
+- Reserves protect the grain target, three days of tool use, seven days of clothing demand and one day of industrial demand. A higher **Keep home** still applies. Delegates seek up to ten days of tools, fourteen days of coats and two days of industrial supplies. Reserves limit exports. Local households and production can still use stock.
+- Turning delegation off stops new negotiations. Paid shipments continue. Supply policy works independently of **Markets**, which controls variable pricing and producer payments.
+
 ### Manage stock and ship more goods
 
 Open **World Atlas > Trade**, choose the direction and cycle to the good you want. Set both quantities and price limits before turning on **Auto**. Each side controls its own switch for this good and direction. Auto starts off. You can use it independently of market pricing. A fixed order continues to request its full quantity within available funds, storage and seller limits.
