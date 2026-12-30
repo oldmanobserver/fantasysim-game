@@ -38,7 +38,21 @@ struct Book {
     losses: u8,
     #[serde(default, skip_serializing_if = "no_interruptions")]
     interrupted: u8,
+    #[serde(default, skip_serializing_if = "no_interruptions")]
+    wear: u8,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    cooperative: bool,
     bankrupt: Option<u64>,
+}
+
+impl Book {
+    fn fitout(&self) -> i64 {
+        if self.cooperative {
+            COST / 2
+        } else {
+            COST
+        }
+    }
 }
 
 impl Enterprises {
@@ -159,6 +173,15 @@ impl City {
         for j in w.economy.residents.values().filter_map(|r| r.job) {
             *staffed.entry(j).or_default() += 1;
         }
+        // Count occupied addresses once, only while a private site awaits reuse.
+        let mut homes = BTreeMap::<Id, usize>::new();
+        if w.enterprises.hiring && w.enterprises.books.values().any(|b| b.bankrupt.is_some()) {
+            for &id in w.finance.households.keys() {
+                if let Some(p) = w.plots.get(&id) {
+                    *homes.entry(self.network[p.front as usize]).or_default() += 1;
+                }
+            }
+        }
         let mut rebuild = false;
         let roll = &mut w.enterprises;
         roll.last_tick = w.ticks;
@@ -184,6 +207,8 @@ impl City {
                     growth: 0,
                     losses: 0,
                     interrupted: 0,
+                    wear: 0,
+                    cooperative: false,
                     bankrupt: None,
                 }
             });
@@ -198,6 +223,18 @@ impl City {
                     _ => c.demand() == 20,
                 })
                 && !w.banking.city_owned(id);
+            let commercial = matches!(book.kind, Commerce | Industry);
+            if commercial {
+                if book.bankrupt.is_some()
+                    || book.interrupted == 3
+                    || account.sales < account.wages + account.levy
+                    || account.cash < PAYROLL
+                {
+                    book.wear = (book.wear + 1).min(6);
+                } else if account.sales > account.wages + account.levy {
+                    book.wear = book.wear.saturating_sub(1);
+                }
+            }
             if book.interrupted == 3 {
                 if !shock {
                     book.interrupted = 0;
@@ -213,7 +250,30 @@ impl City {
                     .get(&id)
                     .is_some_and(|p| self.network[p.front as usize] != SIZE);
                 let refinance = f.exports && !w.society.embargo() && connected && now - since >= 7;
-                if refinance && account.cash < 4 * PAYROLL && !w.banking.city_owned(id) {
+                // A local tenant can take over once per address. Retain the
+                // plot, stock and liabilities and account for outside capital.
+                let convert = commercial
+                    && !book.cooperative
+                    && !refinance
+                    && !shock
+                    && connected
+                    && !w.banking.city_owned(id)
+                    && w.society.open(id)
+                    && account.cash < 4 * PAYROLL
+                    && now - since >= 14
+                    && homes
+                        .get(&self.network[w.plots[&id].front as usize])
+                        .copied()
+                        .unwrap_or(0)
+                        >= 4;
+                if convert {
+                    book.cooperative = true;
+                    book.founded = day;
+                    book.wear = 0;
+                    roll.opened += 1;
+                }
+                if (refinance || convert) && account.cash < 4 * PAYROLL && !w.banking.city_owned(id)
+                {
                     let investment = 4 * PAYROLL - account.cash;
                     f.outside -= investment;
                     account.cash += investment;
@@ -233,6 +293,9 @@ impl City {
             if book.short == 3 {
                 book.interrupted = 0;
                 book.bankrupt = Some(now);
+                if commercial {
+                    book.wear = 6;
+                }
                 book.short = 0;
                 book.expanded = false;
                 book.large = false;
@@ -303,9 +366,10 @@ impl City {
                 } else {
                     book.profitable = 0;
                 }
-                if book.profitable == RUN && account.cash >= COST + reserve {
-                    account.cash -= COST;
-                    f.outside += COST;
+                let cost = book.fitout();
+                if book.profitable == RUN && account.cash >= cost + reserve {
+                    account.cash -= cost;
+                    f.outside += cost;
                     book.expanded = true;
                     rebuild |= roll.hiring;
                     roll.expansions += 1;
@@ -335,6 +399,8 @@ impl City {
                         .get(&id)
                         .is_some_and(|l| l.built() && l.kind == b.kind)
                     && (1..=self.day()).contains(&b.founded)
+                    && b.wear <= 6
+                    && (b.kind != Farms || (!b.cooperative && b.wear == 0))
                     && b.interrupted <= 3
                     && (b.interrupted == 0 || b.bankrupt.is_none())
                     && b.short < 3
@@ -463,7 +529,9 @@ impl City {
                 } else {
                     out.push(format!("Profit run {} / 35 days", b.profitable));
                     out.push(
-                        if r.hiring {
+                        if b.cooperative {
+                            "60 + payroll reserve"
+                        } else if r.hiring {
                             "120 + payroll reserve"
                         } else {
                             "Invest 120 at 230 cr cash"
@@ -643,7 +711,25 @@ mod tests {
             c.step();
         }
         assert!(!c.world.enterprises.open(id) && !c.staffed(id));
+        assert_eq!(c.world.enterprises.books[&id].wear, 6);
         let bytes = c.encode()?;
+        let mut local = City::new(46, c.capacity);
+        local.restore(&bytes)?;
+        local.finance_action(finance::Action::Hiring)?;
+        for _ in 0..13 * 720 {
+            local.step();
+        }
+        assert!(!local.world.enterprises.open(id));
+        for _ in 0..720 {
+            local.step();
+        }
+        let tenant = &local.world.enterprises.books[&id];
+        assert!(tenant.cooperative && local.world.enterprises.open(id));
+        assert_eq!((tenant.wear, tenant.fitout()), (0, 60));
+        assert!(local.valid_finance());
+        let mut restored = City::new(46, c.capacity);
+        restored.restore(&local.encode()?)?;
+        assert!(local.world == restored.world);
         let mut copy = City::new(46, c.capacity);
         copy.restore(&bytes)?;
         for city in [&mut c, &mut copy] {
