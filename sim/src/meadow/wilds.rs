@@ -41,6 +41,8 @@ pub struct Ruin {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Mission {
+    #[serde(default)]
+    pub withdrawn: Option<u64>,
     pub mapped: u8,
     #[serde(default)]
     pub passage: Option<Passage>,
@@ -149,9 +151,27 @@ pub struct Company {
 }
 pub const COMPANIES: [&str; 3] = ["Willow guild", "Bronze lanterns", "Rose guard"];
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Rescue {
+    #[default]
+    Guild,
+    Recall,
+    Retry,
+}
+impl Rescue {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Guild => "Aid: Guild",
+            Self::Recall => "Aid: Recall",
+            Self::Retry => "Aid: Retry",
+        }
+    }
+}
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Wilds {
+    #[serde(default)]
+    pub rescue: Rescue,
     pub ruins: Vec<Ruin>,
     pub teams: [Company; 3],
     pub patrols_disabled: bool,
@@ -207,6 +227,14 @@ impl City {
     pub fn scout_ruin(&mut self) -> Result<usize, String> {
         self.discover(false)
     }
+    pub fn rescue_policy(&mut self) {
+        self.checkpoint();
+        self.world.wilds.rescue = match self.world.wilds.rescue {
+            Rescue::Guild => Rescue::Recall,
+            Rescue::Recall => Rescue::Retry,
+            Rescue::Retry => Rescue::Guild,
+        };
+    }
     pub fn toggle_contracts(&mut self) {
         self.checkpoint();
         self.world.wilds.contracts ^= true;
@@ -220,7 +248,7 @@ impl City {
                 .wilds
                 .ruins
                 .iter()
-                .any(|r| r.contract && r.returned.is_none())
+                .any(|r| r.contract && r.mission.withdrawn.is_none() && r.returned.is_none())
         {
             return;
         }
@@ -426,6 +454,9 @@ impl City {
                 };
                 r.pressure = r.beasts * 2;
             }
+            if r.mission.withdrawn.is_some() {
+                continue;
+            }
             if r.company.is_none()
                 && self.world.ticks.is_multiple_of(80)
                 && !self.world.economy.residents.is_empty()
@@ -513,6 +544,21 @@ impl City {
                     r.mission.depth = 0;
                     r.mission.carrying = false;
                     r.mission.rescues = r.mission.rescues.saturating_add(1);
+                    // Never abandon a casualty. Decide on a further attempt only at home.
+                    let sponsor = &self.world.associations;
+                    let funds = if r.artisan {
+                        sponsor.artisan_fund()
+                    } else {
+                        sponsor.guild_fund()
+                    };
+                    let recall = match w.rescue {
+                        Rescue::Recall => true,
+                        Rescue::Retry => false,
+                        Rescue::Guild => r.job != Job::Relic && funds < 10 && r.pressure >= 6,
+                    };
+                    if recall || r.mission.rescues >= 2 {
+                        r.mission.withdrawn = Some(day);
+                    }
                     r.company = None;
                     r.party = None;
                     changed = true;
@@ -600,7 +646,7 @@ impl City {
             || w.ruins.iter().filter(|r| r.former.is_none()).count() > 12
             || w.ruins
                 .iter()
-                .filter(|r| r.contract && r.returned.is_none())
+                .filter(|r| r.contract && r.mission.withdrawn.is_none() && r.returned.is_none())
                 .count()
                 > 1
         {
@@ -615,6 +661,14 @@ impl City {
         let mut active = [false; 3];
         for r in &w.ruins {
             if (!r.contract && (r.artisan || r.job != Job::Relic))
+                || r.mission.withdrawn.is_some_and(|d| {
+                    d < r.founded
+                        || d > self.day()
+                        || r.company.is_some()
+                        || r.found.is_some()
+                        || r.mission.rescues == 0
+                        || r.mission.stranded.is_some()
+                })
                 || !r.valid_passage(self.world.seed)
                 || !r.valid_mission()
                 || r.beasts > 4
@@ -784,6 +838,29 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn recall_recovers_survivor_and_releases_board() -> Result<(), String> {
+        let mut c = guild_town()?;
+        c.toggle_contracts();
+        c.rescue_policy();
+        c.defense_action(0, DefenseAction::Threats)?;
+        for _ in 0..9 * 720 {
+            c.step();
+        }
+        let w = &c.world.wilds;
+        assert!(w.ruins[0].mission.withdrawn.is_some());
+        assert_eq!(w.ruins[0].mission.rescues, 1);
+        assert!(w.heroes.iter().all(|h| h.purse == 0 && h.renown == 0));
+        let mut copy = town();
+        copy.restore(&c.encode()?)?;
+        copy.rescue_policy();
+        for _ in 0..21 * 720 {
+            copy.step();
+        }
+        assert!(copy.world.wilds.ruins.len() > 1);
+        assert!(copy.world.wilds.ruins[0].returned.is_none());
+        Ok(())
+    }
+    #[test]
     fn rival_sponsors() -> Result<(), String> {
         use services::Kind::{Forge, Guild};
         let mut c = City::new(46, [36, 12, 16, 30, 24]);
@@ -879,7 +956,14 @@ mod tests {
                 println!("jobs={jobs:?} hostile={hostile} seed={seed} dues={dues} posted={} done={done} wounds={wounds} rescues={rescues} equipped={equipped} movement_samples={moves} fund={} peak={peak}",w.ruins.len(),c.world.associations.guild_fund());
                 assert!(c.valid_wilds() && c.valid_finance() && done > 0);
                 assert_eq!(wounds as usize, rescues);
-                assert_eq!(w.ruins.len(), done);
+                assert_eq!(
+                    w.ruins.len(),
+                    done + w
+                        .ruins
+                        .iter()
+                        .filter(|r| r.mission.withdrawn.is_some())
+                        .count()
+                );
                 assert_eq!(
                     w.heroes
                         .iter()
@@ -887,6 +971,7 @@ mod tests {
                         .sum::<usize>(),
                     w.ruins
                         .iter()
+                        .filter(|r| r.returned.is_some())
                         .map(|r| 2 * usize::from(r.job.pay()))
                         .sum::<usize>()
                 );

@@ -85,6 +85,15 @@ impl Export {
                 r.at / super::SIDE
             );
             ruins.push((r.founded, format!("{place} entered the frontier register.")));
+            if let Some(day) = r.mission.withdrawn {
+                ruins.push((
+                    day,
+                    format!(
+                        "{} at {place} ended after evacuation. The bounty covered relief.",
+                        r.job.label()
+                    ),
+                ));
+            }
             if let (Some(found), Some(team)) = (r.found, r.company) {
                 let name = super::COMPANIES[team as usize];
                 ruins.push((

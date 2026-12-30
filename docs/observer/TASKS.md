@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Guild board 3 | Choose rescue priorities and close risky commissions after evacuation
+
+Twelve focused tests including the ten annual trials passed. Default policy completed 58 of 68 commissions and recovered 15 casualties. Recall ends work on evacuation, Retry permits a second attempt.
+
 ## 2026-12-30 | Guild board 2 | Generate cave forks and carry rare equipment home
 
 Ten focused tests passed. The seed and site define two or three routes. The armory exposes explorers to extra danger and awards a permanent role bonus on return.
