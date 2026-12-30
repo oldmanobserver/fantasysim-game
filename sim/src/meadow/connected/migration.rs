@@ -287,11 +287,22 @@ mod tests {
     #[test]
     #[ignore = "360 live days of weather, commerce and migration"]
     fn dynamic_year() -> Result<(), String> {
+        run_year(false)
+    }
+    #[test]
+    #[ignore = "Housing markets across three connected towns"]
+    fn housing_market_year() -> Result<(), String> {
+        run_year(true)
+    }
+    fn run_year(housing: bool) -> Result<(), String> {
         let mut realm = Realm::create(721);
         for id in 1..=3 {
             let mut c = town();
             c.finance_action(finance::Action::Markets)?;
             c.finance_action(finance::Action::Hiring)?;
+            if housing {
+                c.housing_policy(id != 1);
+            }
             let mut cycle = crisis::Cycle::new(id);
             cycle.toggle_events(id);
             cycle.aid = true;
@@ -304,14 +315,22 @@ mod tests {
         }
         let (mut w, mut c) = realm.activate(0)?;
         let mut events = BTreeMap::new();
+        let mut totals = [[0i64; 4]; 3];
         let (mut grants, mut peak) = (0, 0);
         for day in 1..=360 {
             for _ in 0..DAY {
                 w.step(&mut c);
             }
             let mut net = 0;
-            for i in 0..3 {
+            for (i, row) in totals.iter_mut().enumerate() {
                 let town = w.town(&c, i);
+                if housing {
+                    let m = town.world.finance.housing.as_ref().unwrap();
+                    row[0] += m.rents;
+                    row[1] += m.subsidy;
+                    row[2] = m.purchases as i64;
+                    row[3] = m.evictions as i64;
+                }
                 assert!(town.valid_finance() && town.world.economy.conserved());
                 let state = town.cycle().unwrap();
                 assert!(state.dynamic());
@@ -336,6 +355,11 @@ mod tests {
         println!(
             "Severe town-days {events:?}, grants {grants}, peak Gini {peak}, arrivals {arrived}"
         );
+        if housing {
+            println!("Rent, aid, purchases and evictions {totals:?}");
+            assert!(totals.iter().all(|r| r[0] > 0));
+            assert_eq!(totals[0][1], 0);
+        }
         assert!(events.len() > 1);
         Ok(())
     }

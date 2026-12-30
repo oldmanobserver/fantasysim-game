@@ -1300,7 +1300,7 @@ fn ledger(c: &mut Canvas<Button>, title: &str, lines: &[String]) {
     }
 }
 fn actions(c: &mut Canvas<Button>, title: &str, list: &[(&str, Button)]) {
-    let spacing=if list.len()>13{36.}else{39.};
+    let spacing = if list.len() > 13 { 36. } else { 39. };
     frame(c, [14., 64., 201., 55. + list.len() as f32 * spacing]);
     c.text(27., 79., 2, title, GOLD);
     for (i, (s, b)) in list.iter().enumerate() {

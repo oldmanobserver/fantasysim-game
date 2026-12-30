@@ -2,6 +2,16 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Housing markets | December 30
+
+Use an optional Finance housing ledger per city. Settle at live midnight after ordinary finance and before the wealth snapshot. Municipal leases and private tenure exclude each other. Private rent is one crown plus one per 30 appeal points, one for town housing pressure and the basket premium over four crowns, capped at eight. Pay outside landlords and builders through the existing outside balance. Sort subsidy requests by cash per head and address. Require no arrears and protect debt plus 500 crowns.
+
+At purchase retain 30 crowns per resident plus 14 daily rents. The household owns the current unit until it is removed. The assessed value plus 30 rents sets both the purchase quote and the subsequent equity estimate. Social class uses liquid cash plus home equity. Cash poverty and Gini exclude home equity. This version has no mortgages or secondary resale market.
+
+After seven missed settlements put the unit into turnover at construction stage five for 5040 ticks. Use normal displacement, travel and rehousing so displaced residents cannot simultaneously work in town. Ground leases keep their original waiver rules. Allow volunteer migration from an active housing market without requiring dynamic crises. Compare basket plus mean rent across quoted markets, four opportunity points per crown, and prioritize missed payments alongside persistent poverty.
+
+Run housing_market tests in release with ignored trials included for the three-town year and the controlled jobless street comparison.
+
 ## Dynamic events, inequality and migration | December 30
 
 New crisis activations start in dynamic mode. A missing events record preserves scheduled mode. Switching modes resets event timing only. Daily rolls use map identity, seed and calendar day, so loading a checkpoint does not reroll exposure. While stable and outside the 21-day recovery buffer, adverse weather has a 6.5% daily failure risk unless seasonal cover is funded. The independent range of the same roll reserved for weak orders is 0.7%, rising to 4% when homes miss payments. Weather takes priority over industrial shortages. Use the existing price, delivery, employment and recovery rules.

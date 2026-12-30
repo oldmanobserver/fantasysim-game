@@ -310,6 +310,46 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn housing_market_hardship() -> Result<(), String> {
+        for aid in [false, true] {
+            let mut c = City::new(46, [36, 12, 16, 30, 24]);
+            let a = tile(44, 46).unwrap();
+            c.edit(a, a + 20, Road);
+            c.edit(a + SIDE, a + SIDE + 10, Homes);
+            for _ in 0..720 {
+                c.step();
+            }
+            let homes = c.world.finance.households.len();
+            assert!(homes > 1);
+            // Identical jobless streets start with exhausted savings.
+            for id in c
+                .world
+                .finance
+                .households
+                .keys()
+                .copied()
+                .collect::<Vec<_>>()
+            {
+                fund(&mut c, id, 0);
+            }
+            c.housing_policy(aid);
+            let mut paid = 0;
+            for _ in 0..7 {
+                for _ in 0..720 {
+                    c.step();
+                }
+                paid += c.world.finance.housing.as_ref().unwrap().subsidy;
+                assert!(c.valid_finance() && c.world.economy.conserved());
+                c.restore(&c.encode()?)?;
+            }
+            let waiting = c.world.society.waiting_families();
+            println!("Home count {homes}, aid {paid}, homeless families {waiting}");
+            assert_eq!(waiting, if aid { 0 } else { homes });
+            assert_eq!(paid > 0, aid);
+        }
+        Ok(())
+    }
+    #[test]
     fn housing_market_support() -> Result<(), String> {
         let mut c = town()?;
         let id = *c.world.finance.households.keys().next().unwrap();

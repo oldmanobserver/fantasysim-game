@@ -186,8 +186,13 @@ impl City {
         } else {
             "off"
         };
-        vec![
-            format!("Day {}   Cash + home per head", w.day),
+        let basis = if self.world.finance.housing.is_some() {
+            "Cash + home per head"
+        } else {
+            "Cash per person"
+        };
+        let mut lines = vec![
+            format!("Day {}   {basis}", w.day),
             format!("Poor {}   Working {}", groups[0], groups[1]),
             format!("Middle {}   Affluent {}", groups[2], groups[3]),
             format!("Top fifth owns {share}% of cash"),
@@ -195,9 +200,12 @@ impl City {
             format!("Mutual aid {aid}   {gifts} cr given"),
             format!("Home {id}   {}   {:+} tiers", LABELS[h.class()], h.change),
             format!("{} cr each   Aid {:+}", h.per_head(), h.gift),
-            format!("Home equity {} cr", h.equity),
             format!("Days below 8 cr cash   {}", h.poor_days),
-        ]
+        ];
+        if self.world.finance.housing.is_some() {
+            lines.push(format!("Home equity {} cr", h.equity));
+        }
+        lines
     }
 }
 

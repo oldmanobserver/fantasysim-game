@@ -40,6 +40,16 @@ In dynamic mode **Open** means the next shock has no fixed date. Heavy rain, dro
 
 Turning off crises clears the local cycle, deposit records, low score and aid history. Markets remain on. Turning off Markets also clears the cycle. Switch off only **Mutual aid** to stop grants and keep the crisis records.
 
+### Private housing
+
+Press **B** and choose **Housing > Start market**. This is optional in each town, including standalone games. Inspect a home to see the household's cash, rent, missed payments and savings needed to buy. With no private home selected the panel shows a household at risk if one exists. The market settles at live midnight. Pausing preserves deeds and stops new private charges.
+
+- Daily asking rents reflect local amenities, home size, crowding and basket prices. An unserved home pays no private rent. Municipal ground leases remain separate. End a ground lease to return a rental to the private market.
+- A household automatically buys its current home when it can afford the price and retain 30 crowns per resident plus 14 days of rent. The purchase price is the assessed value plus 30 days of rent. The family keeps the deed through succession. Owners stop paying rent. Home equity counts toward social class, while poverty and Gini still measure liquid cash.
+- **Fund rent aid** helps tenants below eight crowns per resident. The poorest homes receive help first. The treasury protects its debt plus 500 crowns and suspends payments while in arrears.
+- Seven consecutive unpaid or partially paid rents displace a family. The empty unit takes a week to return to service. **Housing needs** shows waiting families. Zone more homes along roads or allow migration to connected towns.
+- Volunteers compare the basket price plus mean asking rent when both maps have active housing quotes. Each crown saved adds four points to the destination comparison. Missed rent increases pressure to leave. Normal lodging, migration permissions and route requirements still apply.
+
 ### Compare household wealth and migration
 
 **Poor** shows the percentage of households with fewer than eight crowns per resident at the last live midnight. **Gini** measures how unevenly liquid savings per resident are distributed among homes. Equal reserves give zero even when everyone is poor. A blank means no household report yet. With dynamic events, three consecutive poor days count toward emergency need during distress. Help goes first to homes with the longest hardship.
