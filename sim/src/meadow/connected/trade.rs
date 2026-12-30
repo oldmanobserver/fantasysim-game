@@ -1150,6 +1150,51 @@ pub(super) mod tests {
         Ok(())
     }
     #[test]
+    fn security_two_way_pool() -> Result<(), String> {
+        let (mut realm, mut east, grain) = security_fixture()?;
+        let tools = Key {
+            from: 2,
+            to: 1,
+            cargo: Cargo::Tools,
+        };
+        east.world.economy.spares = 40;
+        east.toggle_insurance();
+        realm.book.adjust(tools, 0, 30)?;
+        let (mut realm, mut west) = realm.stage(&east)?.activate(0)?;
+        west.toggle_insurance();
+        realm.book.adjust(tools, 0, 30)?;
+        let initial = west.world.finance.cash + realm.town(&west, 1).world.finance.cash;
+        realm.match_orders(&mut west);
+        assert_eq!(realm.book.security.camps.len(), 1);
+        assert_eq!(realm.book.security.pool(), 10);
+        for _ in 0..450 {
+            realm.match_orders(&mut west);
+        }
+        let (mut realm, mut east) = realm.stage(&west)?.activate(1)?;
+        let security = &realm.book.security;
+        let camp = &security.camps[0];
+        let outbound = realm.book.line(grain).load.unwrap();
+        let back = realm.book.line(tools).load.unwrap();
+        assert_eq!(camp.raids, 2);
+        assert_eq!(camp.stolen, u64::from(outbound.stolen + back.stolen));
+        assert_eq!(outbound.indemnity + back.indemnity, 10);
+        assert_eq!(camp.risk(70 * DAY), 0);
+        let tools_before = realm.town(&east, 0).world.economy.spares;
+        for _ in 0..360 {
+            realm.match_orders(&mut east);
+        }
+        let west = realm.town(&east, 0);
+        assert_eq!(
+            west.world.economy.spares,
+            tools_before + u64::from(back.qty)
+        );
+        assert_eq!(east.world.economy.realm_in, u64::from(outbound.qty));
+        assert_eq!(west.world.finance.cash + east.world.finance.cash, initial);
+        assert_eq!(realm.book.security.pool(), 0);
+        assert!(realm.stage(&east).is_ok());
+        Ok(())
+    }
+    #[test]
     fn security_insurance() -> Result<(), String> {
         let (mut w, mut buyer, k) = security_fixture()?;
         buyer.toggle_insurance();

@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Route security 5 | Reconcile simultaneous two-way theft and competing claims
+
+All six focused route checks and strict simulation lint passed. Grain and tools shared one camp and drew no more than ten crowns combined. The test switches towns after the claims, checks both deliveries and verifies camp decay.
+
 ## 2026-12-30 | Route security 4 | Expose route security and insurance in Frontiers
 
 Focused controls and GPU tests passed. Inspected target/settings-review/connected_security.png showing the Mist Wolves raid, cargo remaining, treasury insurance payment, bid history and patrol status.
