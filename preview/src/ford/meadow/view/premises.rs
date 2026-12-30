@@ -88,6 +88,30 @@ pub(super) fn draw(m: &mut Mesh, p: V, k: Use, (w, d): (f32, f32), s: Premises) 
         block(m, face + V::new(x, 0., 0.04), 0.068, h, 0.08, WOOD);
     }
     block(m, face + V::Z * 0.06, 0.42, 0.8, 0.07, WOOD);
+    // Keep the mill stacks and side framing on a shuttered property.
+    for side in [-1., 1.] {
+        let wall = center + V::X * side * span;
+        for z in [-0.47, 0., 0.47] {
+            block(m, wall + V::Z * z * depth, 0.055, h, 0.07, WOOD);
+        }
+        for level in 0..=s.grade {
+            block(
+                m,
+                wall + V::Y * (0.95 + f32::from(level) * 0.54),
+                0.06,
+                0.07,
+                depth,
+                WOOD,
+            );
+        }
+    }
+    if !shop {
+        for i in 0..=s.grade.min(1) {
+            let stack = center + V::new(if i == 0 { -0.52 } else { 0.52 }, h, -0.24);
+            block(m, stack, 0.25, 0.87, 0.28, BRICK);
+            block(m, stack + V::Y * 0.8, 0.32, 0.12, 0.34, ROCK);
+        }
+    }
     if s.closed {
         for i in 0..4 {
             block(
@@ -126,11 +150,6 @@ pub(super) fn draw(m: &mut Mesh, p: V, k: Use, (w, d): (f32, f32), s: Premises) 
             }
         }
     } else {
-        for i in 0..=s.grade.min(1) {
-            let stack = center + V::new(if i == 0 { -0.52 } else { 0.52 }, h, -0.24);
-            block(m, stack, 0.25, 0.87, 0.28, BRICK);
-            block(m, stack + V::Y * 0.8, 0.32, 0.12, 0.34, ROCK);
-        }
         for i in 0..4 {
             block(
                 m,

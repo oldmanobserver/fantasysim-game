@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Business districts 4 | Preserve built floors and chimneys through closure and reuse
+
+Retain the physical shell separately from funded jobs. Verified the same street through closure and reopening with the offscreen graphics test.
+
 ## 2026-12-30 | Business districts 3 | Render growing shops and workshops within plot boundaries
 
 Geometry test passed after trimming the eaves on shallow lots. Offscreen views show growth, closure and cooperative reuse.

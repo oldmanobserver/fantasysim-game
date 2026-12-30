@@ -40,6 +40,9 @@ struct Book {
     interrupted: u8,
     #[serde(default, skip_serializing_if = "no_interruptions")]
     wear: u8,
+    // Retain built space even after a loss of operating capacity.
+    #[serde(default, skip_serializing_if = "no_interruptions")]
+    floors_added: u8,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     cooperative: bool,
     bankrupt: Option<u64>,
@@ -150,7 +153,7 @@ impl City {
                 false
             });
         Premises {
-            grade: u8::from(b.expanded) + u8::from(b.large),
+            grade: b.floors_added,
             wear: b.wear,
             closed,
             cooperative: b.cooperative,
@@ -277,6 +280,7 @@ impl City {
                     losses: 0,
                     interrupted: 0,
                     wear: 0,
+                    floors_added: 0,
                     cooperative: false,
                     bankrupt: None,
                 }
@@ -424,6 +428,9 @@ impl City {
                     account.cash -= 2 * COST;
                     f.outside += 2 * COST;
                     book.large = true;
+                    if commercial {
+                        book.floors_added = 2;
+                    }
                     book.growth = 0;
                     roll.expansions += 1;
                     rebuild = true;
@@ -440,6 +447,9 @@ impl City {
                     account.cash -= cost;
                     f.outside += cost;
                     book.expanded = true;
+                    if commercial {
+                        book.floors_added = book.floors_added.max(1);
+                    }
                     rebuild |= roll.hiring;
                     roll.expansions += 1;
                 }
@@ -468,8 +478,9 @@ impl City {
                         .get(&id)
                         .is_some_and(|l| l.built() && l.kind == b.kind)
                     && (1..=self.day()).contains(&b.founded)
+                    && b.floors_added <= 2
                     && b.wear <= 6
-                    && (b.kind != Farms || (!b.cooperative && b.wear == 0))
+                    && (b.kind != Farms || (!b.cooperative && b.wear == 0 && b.floors_added == 0))
                     && b.interrupted <= 3
                     && (b.interrupted == 0 || b.bankrupt.is_none())
                     && b.short < 3
@@ -825,6 +836,7 @@ mod tests {
         }
         assert!(!c.world.enterprises.open(id) && !c.staffed(id));
         assert_eq!(c.world.enterprises.books[&id].wear, 6);
+        assert_eq!(c.premises(id).grade, 1);
         let bytes = c.encode()?;
         let mut local = City::new(46, c.capacity);
         local.restore(&bytes)?;
@@ -839,6 +851,8 @@ mod tests {
         let tenant = &local.world.enterprises.books[&id];
         assert!(tenant.cooperative && local.world.enterprises.open(id));
         assert_eq!((tenant.wear, tenant.fitout(false)), (0, 60));
+        assert_eq!(local.premises(id).grade, 1);
+        assert!(!tenant.expanded);
         assert!(local.valid_finance());
         let mut restored = City::new(46, c.capacity);
         restored.restore(&local.encode()?)?;
