@@ -7,6 +7,7 @@ mod leases;
 mod residential;
 pub use residential::HousingMarket;
 mod market;
+mod services_market;
 pub use market::Market;
 // Scratch space for one uninterrupted projection. Only the street layout,
 // staff and district memberships stay fixed. Never persist across edits.
@@ -689,6 +690,9 @@ impl City {
         // Rent is subordinate to food and tax. Post transfers before banking
         // clears the treasury, including every settlement in Ledger.
         taxes += f.collect_rent(&w.plots, &self.network, days);
+        if w.enterprises.hiring && f.market.is_some() && !f.unlimited {
+            f.local_services(plan, &w.lots, &w.plots, &self.network, day);
+        }
         for (&id, firm) in &mut f.firms {
             let local = f.councils.iter_mut().find(|v| v.contains(id));
             let rate = local.as_ref().map_or(f.tax, |v| v.tax);

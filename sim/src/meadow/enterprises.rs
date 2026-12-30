@@ -421,6 +421,8 @@ impl City {
                 }
                 book.growth = if !book.large && profit > 0 && staff >= 3 {
                     (book.growth + 1).min(RUN)
+                } else if f.market.is_some() && staff >= 3 {
+                    book.growth.saturating_sub(2)
                 } else {
                     0
                 };
@@ -439,6 +441,9 @@ impl City {
             if !book.expanded {
                 if account.sales > account.wages + account.levy && staffed.contains_key(&id) {
                     book.profitable = (book.profitable + 1).min(RUN);
+                } else if roll.hiring && f.market.is_some() && staffed.contains_key(&id) {
+                    // A quiet day delays investment without wiping out weeks of gains.
+                    book.profitable = book.profitable.saturating_sub(2);
                 } else {
                     book.profitable = 0;
                 }

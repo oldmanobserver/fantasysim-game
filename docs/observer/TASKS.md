@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Fiscal recovery 2 | Fund local services from savings and retain profitable expansion progress
+
+Staffed local shops and workshops can take discretionary orders when markets and hiring are active. Protect essentials and rotate capacity. A quiet day reduces expansion progress without erasing it. Market and cash conservation checks passed.
+
 ## 2026-12-30 | Fiscal recovery 1 | Use four-week treasury trends to protect elected town reserves
 
 Net cash tracks debt and arrears. Elected towns reduce household distributions during drawdowns, hold dynamic donations, and protect essentials when distressed. Added a trend readout and validation. Seven planning checks passed.
