@@ -1,0 +1,126 @@
+//! Emergency grants settle once per shared day before new purchases.
+use super::*;
+
+fn grant(c: &mut City, amount: i64) {
+    let f = &mut c.world.finance;
+    f.outside -= amount;
+    let mut cash = amount;
+    if amount > 0 {
+        // Half reaches the lowest-income households, up to six crowns each.
+        let mut poor = f.households.iter_mut().collect::<Vec<_>>();
+        poor.sort_by_key(|(id, h)| (h.wages, h.cash, **id));
+        let mut left = amount / 2;
+        for (_, home) in poor {
+            if left == 0 {
+                break;
+            }
+            let help = left.min(6);
+            home.cash += help;
+            cash -= help;
+            left -= help;
+        }
+    }
+    f.cash += cash;
+    let cycle = c.cycle_mut().unwrap();
+    cycle.transfer = amount;
+    if amount > 0 {
+        cycle.received = cycle.received.saturating_add(amount as u64);
+    } else {
+        cycle.sent = cycle.sent.saturating_add(amount.unsigned_abs());
+    }
+}
+impl Realm {
+    pub(super) fn mutual_aid(&mut self, live: &mut City) {
+        let mut donors = Vec::new();
+        let mut requests = Vec::new();
+        for (i, slot) in self.towns.iter_mut().enumerate() {
+            let c = slot.as_mut().unwrap_or(&mut *live);
+            let Some(state) = c.cycle_mut() else { continue };
+            state.transfer = 0;
+            if !state.aid {
+                continue;
+            }
+            let distressed = state.crop() < 100 || state.demand() < 100 || state.resting() > 0;
+            let f = &c.world.finance;
+            if f.unlimited || c.world.trade.closed || f.households.is_empty() {
+                continue;
+            }
+            let (_, paused, failed) = c.world.enterprises.health();
+            let need = f.hardship + c.world.economy.relief.missed + (paused + failed) as u32;
+            if distressed && need > 0 {
+                requests.push((need, i));
+            } else if !distressed && need == 0 && f.arrears == 0 {
+                let free = f.cash - f.debt - (f.spending * 30).max(500);
+                if free > 0 {
+                    donors.push((free, i));
+                }
+            }
+        }
+        // Largest shortfall first, one pairing per town per day.
+        requests.sort_unstable();
+        donors.sort_unstable();
+        for ((need, to), (free, from)) in requests.into_iter().rev().zip(donors.into_iter().rev()) {
+            let amount = (12 * i64::from(need)).min(60).min(free);
+            grant(self.towns[from].as_mut().unwrap_or(&mut *live), -amount);
+            grant(self.towns[to].as_mut().unwrap_or(&mut *live), amount);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::trade::tests::village;
+    use super::*;
+    fn pair() -> Result<(Realm, City), String> {
+        let mut w = Realm::create(721);
+        for i in 1..=2 {
+            let mut c = village();
+            c.finance_action(finance::Action::Markets)?;
+            for _ in 0..DAY {
+                c.step();
+            }
+            let mut state = crisis::Cycle::new(i);
+            state.aid = true;
+            c.world.finance.market.as_mut().unwrap().cycle = Some(state);
+            w.add(c, None)?;
+        }
+        w.activate(0)
+    }
+    #[test]
+    fn crisis_aid() -> Result<(), String> {
+        let (mut w, mut c) = pair()?;
+        for _ in 0..10 {
+            c.advance_crisis();
+        }
+        c.world.finance.hardship = 2;
+        let donor = w.towns[1].as_mut().unwrap();
+        donor.world.finance.hardship = 0;
+        donor.world.economy.relief.missed = 0;
+        let before = donor.world.finance.cash;
+        let wealth = |c: &City| {
+            c.world.finance.cash
+                + c.world
+                    .finance
+                    .households
+                    .values()
+                    .map(|h| h.cash)
+                    .sum::<i64>()
+        };
+        let initial = wealth(&c);
+        c.cycle_mut().unwrap().aid = false;
+        w.mutual_aid(&mut c);
+        assert_eq!(wealth(&c), initial);
+        c.cycle_mut().unwrap().aid = true;
+        w.mutual_aid(&mut c);
+        let paid = before - w.town(&c, 1).world.finance.cash;
+        assert!((24..=60).contains(&paid));
+        assert_eq!(wealth(&c) - initial, paid);
+        assert!(c.valid_finance() && w.town(&c, 1).valid_finance());
+        let (w, live) = w.stage(&c)?.activate(1)?;
+        assert_eq!(
+            live.cycle().unwrap().sent,
+            w.town(&live, 0).cycle().unwrap().received
+        );
+        Ok(())
+    }
+}

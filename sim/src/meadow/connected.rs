@@ -2,6 +2,7 @@
 use super::*;
 mod council;
 mod land;
+mod mutual;
 mod planning;
 mod relief;
 pub use council::*;

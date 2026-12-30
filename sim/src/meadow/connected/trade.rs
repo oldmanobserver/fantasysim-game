@@ -872,6 +872,7 @@ impl Realm {
         }
         self.match_orders(live);
         if daily {
+            self.mutual_aid(live);
             self.review_supplies(live);
         }
         self.migrate(live);

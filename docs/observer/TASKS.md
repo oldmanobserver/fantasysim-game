@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional crises 3 | Fund regional relief from healthy towns
+
+Four focused release tests passed, including aid conservation and protected donor reserves.
+
 ## 2026-12-30 | Regional crises 2 | Suspend loss-making firms and measure prosperity
 
 During the workshop demand test two private businesses suspended operations and reopened in recovery after a reload. Added food, formal employment, operating business and household payment measures.

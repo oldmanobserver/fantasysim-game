@@ -4,6 +4,14 @@ use super::*;
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Cycle {
+    #[serde(default)]
+    pub aid: bool,
+    #[serde(default)]
+    pub sent: u64,
+    #[serde(default)]
+    pub received: u64,
+    #[serde(default)]
+    pub transfer: i64,
     phase: u16,
     #[serde(default)]
     pub low: Option<u32>,
@@ -18,13 +26,18 @@ impl Cycle {
     pub fn new(town: u64) -> Self {
         let delay = 10 + 12 * (town.saturating_sub(1) % 6) as u16;
         Self {
+            aid: false,
+            sent: 0,
+            received: 0,
+            transfer: 0,
             low: None,
             phase: 180 - delay,
             seams: BTreeMap::new(),
         }
     }
     pub(super) fn valid(&self) -> bool {
-        self.low.is_none_or(|n| n <= 100)
+        (-60..=60).contains(&self.transfer)
+            && self.low.is_none_or(|n| n <= 100)
             && self.phase < 180
             && self.seams.iter().all(|(&i, d)| {
                 i < SIZE && d.left <= 300 && d.rest <= 8 && (d.left == 0) == (d.rest > 0)
@@ -91,6 +104,9 @@ impl City {
             ratio(firms as u32, (paused + failed) as u32),
             ratio(homes, self.world.finance.hardship),
         ]
+    }
+    pub fn cycle_mut(&mut self) -> Option<&mut Cycle> {
+        self.world.finance.market.as_mut()?.cycle.as_mut()
     }
     pub fn cycle(&self) -> Option<&Cycle> {
         self.world.finance.market.as_ref()?.cycle.as_ref()
