@@ -1756,6 +1756,8 @@ impl Meadow {
             "vale_mine_lesson" => Some(33),
             "vale_canopy_lesson" => Some(35),
             "vale_budget" => Some(37),
+            "vale_road_choice" => Some(40),
+            "vale_road_practice" => Some(41),
             "vale_graduate" => Some(54),
             "vale_haven" => Some(48),
             "vale_ruins" => Some(53),

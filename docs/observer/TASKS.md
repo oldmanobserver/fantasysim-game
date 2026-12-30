@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## First Settlement road practice
+
+Steps 41 and 42 restore a wide street view and allow pan, orbit, zoom and reset. The optional drag uses real Freehand placement and bills the town. Snap to grid keeps the original 55-step progression. The lesson reuses the Roads and trade introduction to Freehand and the existing gold-line drag narration. The first_settlement_freehand_practice test covers retry, projected markers and billing. settings_offscreen captures both steps.
+
 ## Desktop settings and window restoration
 
 See [Settings](../../Alder-Vale.md#settings). The Meadow-v16 profile stores normal window bounds in window.json separately from options.json. Windowed Remember last restores the monitor, DPI-adjusted position, client size and maximized flag. Monitor bounds limit restoration. The six settings pages share Apply and Cancel. The optional autosave has a separate directory.

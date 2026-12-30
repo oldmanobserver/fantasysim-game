@@ -15,7 +15,7 @@ impl Meadow {
         self.path.mode != 0
             && self.layer == 0
             && self.tool.road()
-            && (!self.guided() || self.training.number == 4)
+            && (!self.guided() || self.training.number == 4 || self.practice_road())
             && !self.in_district
             && ribbon::standard(self)
     }

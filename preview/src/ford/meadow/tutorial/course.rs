@@ -165,6 +165,7 @@ pub(crate) struct Training {
     pub(super) bend: Option<Vec<[i32; 2]>>,
     pub(super) hint: bool,
     pub(super) practical: bool,
+    pub(super) practice_road_built: bool,
     restoring: bool,
     pub(crate) failed: bool,
 }
@@ -178,6 +179,18 @@ impl Meadow {
     }
     pub(crate) fn lesson_line(&self, i: usize) -> usize {
         if self.training.number == 0 {
+            // Reuse the chapter's Freehand explanation and the gold-line drag cue.
+            if matches!(STEPS[i].0, Choose(RoadShape(2))) {
+                let roads = COURSE[3];
+                let index = roads
+                    .iter()
+                    .position(|s| matches!(s.0, Choose(RoadShape(2))))
+                    .unwrap();
+                return CLIPS.len() + COURSE[..3].iter().map(|s| s.len()).sum::<usize>() + index;
+            }
+            if self.practice_road() {
+                return line(2, self.paused);
+            }
             return line(i, self.paused);
         }
         CLIPS.len()

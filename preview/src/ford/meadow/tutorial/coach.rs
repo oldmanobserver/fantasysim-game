@@ -381,7 +381,9 @@ impl Meadow {
     }
 }
 pub(super) fn route(g: &Meadow, c: &mut Canvas<Button>, pulse: f32) {
-    let points = if g.path.mode == 2 {
+    let points = if g.practice_road() {
+        &[(53, 46), (56, 40)][..]
+    } else if g.path.mode == 2 {
         &[(48, 40), (51, 43), (54, 43)][..]
     } else {
         &[(54, 43), (58, 46)][..]
@@ -390,6 +392,14 @@ pub(super) fn route(g: &Meadow, c: &mut Canvas<Button>, pulse: f32) {
         .iter()
         .map(|&(a, b)| project(g, point(tile(a, b).unwrap())))
         .collect();
+    if g.practice_road()
+        && dots
+            .iter()
+            .any(|&(x, y)| !(226.0..=1260.).contains(&x) || !(199.0..=580.).contains(&y))
+    {
+        c.button([492., 540., 296., 39.], "Find road   /   G", Reset, false);
+        return;
+    }
     for (leg, w) in dots.windows(2).enumerate() {
         for j in 1..15 {
             let f = j as f32 / 15.;

@@ -118,9 +118,8 @@ fn quality_offscreen() {
 #[test]
 #[ignore = "Offscreen settings review. No desktop or sound device."]
 fn settings_offscreen() -> Result<(), Box<dyn std::error::Error>> {
-    let terrain: Terrain = serde_json::from_str(
-        r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#,
-    )?;
+    let terrain_json = r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#;
+    let terrain: Terrain = serde_json::from_str(terrain_json)?;
     let mut vale = crate::ford::meadow::Meadow::new(&terrain);
     vale.capture("vale_home");
     let mut gpu = pollster::block_on(Gpu::new(&Instance::default(), None, terrain))?;
@@ -129,8 +128,16 @@ fn settings_offscreen() -> Result<(), Box<dyn std::error::Error>> {
     let (w, h) = (1280, 720);
     let color = gpu.texture(w, h, false);
     let depth = gpu.texture(w, h, true);
-    for name in 0..6 {
-        vale.review_options(name);
+    for name in (0..6)
+        .map(|i| i.to_string())
+        .chain(["vale_road_choice".into(), "vale_road_practice".into()])
+    {
+        if let Ok(tab) = name.parse() {
+            vale.review_options(tab);
+        } else {
+            vale = crate::ford::meadow::Meadow::new(&serde_json::from_str(terrain_json)?);
+            vale.capture(&name);
+        }
         vale.render(&mut gpu, w, h);
         gpu.draw(&color, &depth, &vale.surface_camera(), 12., 1.);
         let buf = gpu.device.create_buffer(&BufferDescriptor {

@@ -32,7 +32,9 @@ Open **F1 > Advisor and history** to browse 26 topics or mute individual subject
 
 ## Streets, neighbors and ruins
 
-First Settlement ends with a road alignment demonstration, a resident journal, a visit to Haven and a 40-crown survey. The lesson leaves threats off. Keep playing and resume the clock to watch the survey company return.
+In First Settlement, step 41 opens a wide view of the street. Select **Freehand**, then hold the left mouse button at **1**, drag to **2** and release. You can curve the route. Each new dirt tile costs two crowns. Right-drag to pan, use the wheel to zoom or press **G** to find the route again. Select **Snap to grid** to continue or skip this optional road.
+
+First Settlement ends with road practice, a resident journal, a visit to Haven and a 40-crown survey. The lesson leaves threats off. Keep playing and resume the clock to watch the survey company return.
 
 ### Drawing and following roads
 

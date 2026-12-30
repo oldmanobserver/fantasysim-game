@@ -227,12 +227,12 @@ const STEPS: &[(Task, &str, &str)] = &[
     (
         Choose(Tray(1)),
         "Plan the next road",
-        "Open Road to compare three ways to draw a street.",
+        "Open Road to try a new route. The camera will show open land.",
     ),
     (
         Choose(RoadShape(2)),
         "Select Freehand",
-        "Drag a winding route in free play. Red tiles block the whole road.",
+        "Click Freehand on the left. Then try the gold route.",
     ),
     (
         Choose(RoadShape(0)),
@@ -318,7 +318,48 @@ impl Meadow {
     pub fn guided(&self) -> bool {
         self.lesson.is_some()
     }
+    fn road_view(&self) -> bool {
+        self.training.number == 0
+            && self
+                .lesson
+                .is_some_and(|i| matches!(STEPS[i].0, Choose(RoadShape(_))))
+    }
+    pub(super) fn practice_road(&self) -> bool {
+        self.road_view() && self.path.mode == 2 && !self.training.practice_road_built
+    }
+    fn frame_road(&mut self) {
+        self.training.error = "";
+        self.release_focus();
+        self.flight = Default::default();
+        self.selected = None;
+        self.lesson_camera();
+        self.camera.target = point(tile(53, 43).unwrap());
+        self.camera.radius = 44.;
+        self.zoom = self.camera.radius;
+        self.refresh();
+    }
+    fn try_road(&mut self, a: Id, b: Id) {
+        let path = self.knots(b);
+        self.path.clear();
+        self.training.error = if a == b {
+            "Hold left and drag from 1 to 2"
+        } else if self.city.road_plan(&path, self.tool).blocked.is_some() {
+            "Blocked. Try the gold line"
+        } else {
+            match self.city.lay_road(&path, self.tool) {
+                Ok(0) => "Drag onto open land",
+                Ok(_) => {
+                    self.training.practice_road_built = true;
+                    self.access.bells.place(false);
+                    self.refresh();
+                    ""
+                }
+                Err(_) => "Check your road budget",
+            }
+        };
+    }
     pub fn start_tutorial(&mut self) {
+        self.training.practice_road_built = false;
         self.city.world.organic.enabled = true;
         self.zone = Default::default();
         self.civic = Default::default();
@@ -369,7 +410,15 @@ impl Meadow {
     }
     fn advance(&mut self) {
         if let Some(i) = self.lesson {
+            let was_road = self.road_view();
             self.lesson = Some(i + 1);
+            if !was_road && self.road_view() {
+                self.frame_road();
+            } else if was_road && !self.road_view() {
+                self.flight = Default::default();
+                self.lesson_camera();
+                self.refresh();
+            }
             self.training.hint = false;
             self.training.error = "";
             self.training.attempts = 0;
@@ -390,6 +439,10 @@ impl Meadow {
         }
     }
     pub(super) fn lesson_action(&mut self, b: Button) {
+        if self.road_view() && b == Reset {
+            self.frame_road();
+            return;
+        }
         if let Mentor(cmd) = b {
             self.coach_action(cmd);
             return;
@@ -451,7 +504,7 @@ impl Meadow {
     }
     pub(super) fn lesson_allows(&self, id: Id) -> bool {
         let Some(i) = self.lesson else { return true };
-        if self.training.practical {
+        if self.training.practical || self.practice_road() {
             return true;
         }
         let Paint(x, z, u, v) = self.steps()[i].0 else {
@@ -461,6 +514,10 @@ impl Meadow {
         (x..=u).contains(&cx) && (z..=v).contains(&cz)
     }
     pub(super) fn finish_lesson_stroke(&mut self, a: Id, b: Id) {
+        if self.practice_road() {
+            self.try_road(a, b);
+            return;
+        }
         if self.training.practical {
             self.field_stroke(a, b);
             return;
@@ -547,6 +604,28 @@ impl Meadow {
     }
     pub(super) fn lesson_event(&mut self, event: &WindowEvent) -> bool {
         let Some(i) = self.lesson else { return false };
+        if self.road_view() {
+            match event {
+                WindowEvent::MouseWheel { .. }
+                | WindowEvent::MouseInput {
+                    button: MouseButton::Right | MouseButton::Middle,
+                    ..
+                } => return false,
+                WindowEvent::KeyboardInput { event, .. } if event.state.is_pressed() => {
+                    match event.physical_key {
+                        PhysicalKey::Code(
+                            k @ (KeyCode::KeyW | KeyCode::KeyA | KeyCode::KeyS | KeyCode::KeyD),
+                        ) => return self.fly_key(k, true),
+                        PhysicalKey::Code(KeyCode::KeyG) => {
+                            self.frame_road();
+                            return true;
+                        }
+                        _ => {}
+                    }
+                }
+                _ => {}
+            }
+        }
         match event {
             WindowEvent::KeyboardInput { event, .. }
                 if event.state.is_pressed() && !event.repeat =>
@@ -607,10 +686,17 @@ fn project(g: &Meadow, mut p: V) -> (f32, f32) {
     let cam = g.surface_camera();
     let (h, r) = cam.pitch.sin_cos();
     let vp = glam::Mat4::perspective_rh(0.78, g.size.0 as f32 / g.size.1 as f32, 0.08, 175.)
-        * glam::Mat4::look_at_rh(cam.target + cam.radius * V::new(0., h, r), cam.target, V::Y);
+        * glam::Mat4::look_at_rh(
+            cam.target + cam.radius * V::new(r * cam.yaw.sin(), h, r * cam.yaw.cos()),
+            cam.target,
+            V::Y,
+        );
 
     p.y += g.relief.rise(p);
     let q = vp.project_point3(p);
+    if g.practice_road() && !(0.0..=1.0).contains(&q.z) {
+        return (f32::NAN, f32::NAN);
+    }
     (
         640. + q.x * g.size.0 as f32 / (2. * g.scale()),
         360. - q.y * g.size.1 as f32 / (2. * g.scale()),
@@ -705,7 +791,14 @@ fn outline(c: &mut Canvas<Button>, [x, y, w, h]: [f32; 4], pulse: f32) {
     }
 }
 pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
-    let (task, title, detail) = g.steps()[i];
+    let (task, mut title, mut detail) = g.steps()[i];
+    if g.practice_road() {
+        title = "Left-drag from 1 to 2, then release";
+        detail = "Dirt costs 2 cr per new tile. Click Snap to grid to skip practice.";
+    } else if g.road_view() && g.training.practice_road_built {
+        title = "Road built! Click Snap to grid";
+        detail = "Freehand follows your pointer. Snap to grid follows the rows.";
+    }
     let target = match task {
         Choose(b) => Some(field::resolve(g, b)),
         Wait | Run(_) if g.paused => Some(Play),
@@ -720,17 +813,17 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
     // Preserve every icon, price and label. Disabled controls still intercept clicks.
     for (r, b) in &mut c.buttons {
         if Some(*b) == target || target.is_some_and(|t| advanced::accept(g, t, *b)) {
-            if !g.needs_hint(i) || g.training.hint {
+            if (!g.needs_hint(i) || g.training.hint) && !g.practice_road() {
                 rings.push(*r);
             }
-        } else if *b != Button::Menu {
+        } else if *b != Button::Menu && !(*b == Reset && g.road_view()) {
             *b = Ignore;
         }
     }
     for r in rings {
         outline(c, r, pulse);
     }
-    if g.shaped() && matches!(task, Paint(..)) {
+    if g.practice_road() || (g.shaped() && matches!(task, Paint(..))) {
         coach::route(g, c, pulse);
     } else if let Paint(x, z, u, v) = task {
         for id in area(tile(x, z).unwrap(), tile(u, v).unwrap(), Inspect) {
@@ -850,8 +943,16 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
     }
     c.panel([458., 604., 364., 26.], BG);
     let progress;
-    let hint = if !g.training.error.is_empty() {
+    let hint = if g.practice_road() && g.stroke.is_some() {
+        match g.hit() {
+            Some(id) if g.paving(id).blocked.is_some() => "Red tiles block the road",
+            Some(id) if Some(id) != g.stroke => "Release to build",
+            _ => "Keep holding and drag",
+        }
+    } else if !g.training.error.is_empty() {
         g.training.error
+    } else if g.road_view() {
+        "Right-drag pan / Wheel zoom / G reset"
     } else if let Paint(x, z, u, v) = task {
         if x == u && z == v {
             "Click the gold square"
@@ -1209,6 +1310,59 @@ fn paused_targets_pulse_without_changing_the_hit_boxes() {
     }
 }
 
+#[test]
+fn first_settlement_freehand_practice() {
+    for size in [(3840, 2054), (1280, 720), (1024, 768)] {
+        let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+        g.size = size;
+        g.walk_lesson(40);
+        assert_eq!(g.camera.radius, 44.);
+        let line = g.lesson_line(40);
+        g.lesson_action(RoadShape(2));
+        assert!(g.practice_road() && g.shaped());
+        assert_ne!(line, g.lesson_line(41));
+        g.camera.yaw = 0.4;
+        g.zoom_by(-1.);
+        g.tick(0.2);
+        assert!(g.camera.radius > 44.);
+        for rotate in [true, false] {
+            if !rotate {
+                g.lesson_action(Reset);
+            }
+            panel::draw(&mut g);
+            for id in [tile(53, 46).unwrap(), tile(56, 40).unwrap()] {
+                g.cursor = project(&g, point(id));
+                assert_eq!(g.hit(), Some(id));
+            }
+        }
+        let cash = g.city.world.finance.cash;
+        g.cursor = project(&g, point(tile(53, 46).unwrap()));
+        g.left_button(true);
+        g.left_button(false);
+        assert!(g.practice_road() && !g.training.error.is_empty());
+        g.left_button(true);
+        g.cursor = project(&g, point(tile(53, 48).unwrap()));
+        g.left_button(false);
+        assert_eq!(cash, g.city.world.finance.cash);
+        assert!(g.practice_road());
+        g.cursor = project(&g, point(tile(53, 46).unwrap()));
+        g.left_button(true);
+        let mid = tile(53, 43).unwrap();
+        g.cursor = project(&g, point(mid));
+        g.road_sample(mid);
+        let end = tile(56, 40).unwrap();
+        g.cursor = project(&g, point(end));
+        let plan = g.paving(end);
+        assert!(plan.blocked.is_none() && plan.bill > 0);
+        g.left_button(false);
+        assert_eq!(cash - g.city.world.finance.cash, plan.bill);
+        assert_eq!(g.city.world.lots[&mid].kind, Road);
+        assert!(!g.practice_road() && g.guided());
+        g.lesson_action(RoadShape(0));
+        assert_eq!(g.lesson, Some(42));
+        assert_eq!(g.path.mode, 0);
+    }
+}
 #[test]
 fn freehand_drag_and_diagonal_bill_match_the_preview() {
     let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
