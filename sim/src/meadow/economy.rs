@@ -578,6 +578,7 @@ impl City {
         // post is filled, and the weekly exchange only swaps incumbents.
         debug_assert!(jobs.values().all(Vec::is_empty));
         let mut markets = BTreeMap::<Id, Vec<Id>>::new();
+        let crop = self.crop_percent();
         let mut farms = BTreeMap::<Id, Vec<Id>>::new();
         for &id in &active {
             let district = network_for(self, id).unwrap();
@@ -594,7 +595,7 @@ impl City {
                             self.crop_rate()
                         };
                         let extra = u64::from(roster.at(id).extra);
-                        let rate = rate + rate * extra.min(10) / 10;
+                        let rate = (rate + rate * extra.min(10) / 10) * u64::from(crop) / 100;
                         let phase = (self.world.ticks % 100 * 37 + u64::from(id) * 13) % 100;
                         let yield_units = rate / 100 + u64::from(phase < rate % 100);
                         let harvest = (yield_units as u32
@@ -610,7 +611,7 @@ impl City {
         if advance && self.world.ticks.is_multiple_of(24) {
             self.materials(&active);
             for &id in &active {
-                if sites[&id] != Industry || self.extraction(id) {
+                if crop == 0 || sites[&id] != Industry || self.extraction(id) {
                     continue;
                 }
                 if let Some(local) = farms.get(&network_for(self, id).unwrap()) {
@@ -634,6 +635,7 @@ impl City {
                             + 2 * u32::from(self.world.cultures.benefit(1))
                             + u32::from(self.world.ambitions.metallurgy())
                             + u32::from(self.world.ambitions.wonder());
+                        let yield_bonus = yield_bonus * crop / 100;
                         if *stock
                             <= self.storage_limit(network_for(self, farm).unwrap()) - yield_bonus
                         {
@@ -766,7 +768,13 @@ impl City {
                                 r.leisure_visits = r.leisure_visits.saturating_add(1);
                             }
                         } else if !r.shopping {
-                            if sites[&t] == Farms && self.world.ticks.is_multiple_of(4) {
+                            if sites[&t] == Farms
+                                && crop > 0
+                                && self
+                                    .world
+                                    .ticks
+                                    .is_multiple_of(if crop == 100 { 4 } else { 8 })
+                            {
                                 let stock = e.stock.entry(t).or_default();
                                 if *stock < self.storage_limit(network_for(self, t).unwrap_or(SIZE))
                                 {

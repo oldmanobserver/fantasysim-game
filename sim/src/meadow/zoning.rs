@@ -595,7 +595,17 @@ impl City {
         }
         for i in sources.into_values().flatten() {
             let n = self.world.zoning.stock.entry(i).or_default();
-            *n = (*n + 1).min(96);
+            if *n < 96
+                && self
+                    .world
+                    .finance
+                    .market
+                    .as_mut()
+                    .and_then(|m| m.cycle.as_mut())
+                    .is_none_or(|c| c.extract(i))
+            {
+                *n += 1;
+            }
         }
     }
 }

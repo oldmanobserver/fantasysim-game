@@ -4,6 +4,8 @@ use super::*;
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Market {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cycle: Option<crisis::Cycle>,
     /// Last shared day: reachable shifts, grain used, components used, tools made.
     #[serde(default)]
     pub mill: [u32; 4],
@@ -17,6 +19,7 @@ pub struct Market {
 impl Default for Market {
     fn default() -> Self {
         Self {
+            cycle: None,
             mill: [0; 4],
             focus: Default::default(),
             bids: [0; 3],
@@ -29,7 +32,8 @@ impl Default for Market {
 impl Market {
     pub(super) fn valid(&self) -> bool {
         let [shifts, grain, parts, made] = self.mill;
-        shifts <= u32::from(SIZE)
+        self.cycle.as_ref().is_none_or(crisis::Cycle::valid)
+            && shifts <= u32::from(SIZE)
             && grain <= shifts
             && parts <= grain
             && made <= 1000
@@ -90,7 +94,15 @@ impl Market {
                 0
             }
         }));
+        let crop = self.cycle.as_ref().map_or(100, crisis::Cycle::crop);
+        let demand = self.cycle.as_ref().map_or(100, crisis::Cycle::demand);
         for (i, list) in offers.iter_mut().enumerate() {
+            if i == 0 && crop < 100 {
+                list.sort_unstable();
+                list.truncate((list.len() * crop as usize).div_ceil(100));
+            } else if i != 0 {
+                self.bids[i] = self.bids[i] * demand / 100;
+            }
             self.supply[i] = list.len() as u32;
             self.sold[i] = self.supply[i].min(self.bids[i]);
             let pressure = i64::from(self.bids[i]) - i64::from(self.supply[i]);

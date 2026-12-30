@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional crises 1 | Model failed harvests, depleted deposits and price shocks
+
+Optional live town cycles constrain physical harvests, market supply and orders. Extraction consumes a site allowance. Release tests cover harvest recovery across save and reload, and deposit exhaustion.
+
 ## 2026-12-30 | Supply resilience 4 | Verify alternate suppliers and document delegated trade
 
 418 regular tests, lint, replay, release graphics, six-town and ten-year checks passed. In a separate three-town year, the backup dispatched 61 tools during a sixty-day closure. No new deals used the closed supplier. See PLAN.md for test details.

@@ -72,6 +72,7 @@ pub mod careers;
 pub mod connected;
 pub mod creator;
 pub mod crises;
+pub mod crisis;
 pub mod cultures;
 pub mod cycles;
 pub mod diplomacy;
@@ -822,6 +823,9 @@ impl City {
     }
     pub fn step(&mut self) -> bool {
         self.world.ticks += 1;
+        if self.world.ticks.is_multiple_of(720) {
+            self.advance_crisis();
+        }
         let castle_changed = self.castle_step();
         if self.street_step() || castle_changed {
             self.connect();

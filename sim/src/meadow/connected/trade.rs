@@ -110,12 +110,13 @@ fn workshops(c: &mut City, reserved: u64, specialty: Specialty) {
     if let Some(m) = &mut c.world.finance.market {
         m.mill = mill;
     }
+    let yield_per_farm = yield_per_farm * c.crop_percent() / 100;
     let e = &mut c.world.economy;
     e.spares = (e.spares + tools).min(1000_u64.saturating_sub(reserved).max(e.spares));
     e.tool_use.rotate_left(1);
     e.tool_use[6] = 0;
     for farm in farms.into_iter().rev().take(limit) {
-        if e.spares == 0 {
+        if e.spares == 0 || yield_per_farm == 0 {
             break;
         }
         let n = e.stock.entry(farm).or_default();
@@ -508,7 +509,12 @@ fn quote(l: &Line, a: &City, b: &City, incoming: u32) -> Option<u32> {
     } else {
         0
     };
-    Some(l.offer[1].max(1 + demand + scarcity))
+    let shock = if l.key.grain() {
+        (100 - a.crop_percent().min(b.crop_percent())) / 50
+    } else {
+        0
+    };
+    Some(l.offer[1].max(1 + demand + scarcity + shock))
 }
 impl Realm {
     pub fn inventory_line(&self, c: &City, l: &Line, buy: bool) -> String {

@@ -536,7 +536,12 @@ impl City {
         } else {
             4
         };
-        f.price += (desired - f.price).signum();
+        let surcharge = f
+            .market
+            .as_ref()
+            .and_then(|m| m.cycle.as_ref())
+            .map_or(0, |c| i64::from((100 - c.crop()) / 50));
+        f.price += ((desired + surcharge).min(7) - f.price).signum();
         // A deterministic auction produces the same assignments until a
         // quote changes. Granaries can still change stock every day.
         if plan.auction.publish(f, &w.economy.stock) || plan.baskets.len() != f.households.len() {
