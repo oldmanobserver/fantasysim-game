@@ -66,6 +66,8 @@ pub struct Account {
     // Daily spending on entertainment and furnishings, respectively.
     #[serde(default, skip_serializing_if = "no_comforts")]
     pub(in crate::meadow) comforts: [u8; 2],
+    #[serde(default)]
+    pub(in crate::meadow) domestic: u8,
     pub cash: i64,
     pub value: i64,
     pub wages: i64,
@@ -426,6 +428,7 @@ impl City {
         if let Some(previous) = plan.budget.replace(budget) {
             for a in f.households.values_mut().chain(f.firms.values_mut()) {
                 a.value += budget - previous;
+                a.domestic = 0;
                 a.comforts = [0; 2];
                 a.sales = 0;
                 a.receipts = 0;
@@ -877,9 +880,14 @@ impl City {
             })
             && f.households.values().all(|h| {
                 let [a, b] = h.comforts;
-                (a == 0 || b == 0) && a.max(b) <= 64 && i64::from(a.max(b)) <= h.sales
+                h.domestic <= a.max(b)
+                    && (a == 0 || b == 0)
+                    && a.max(b) <= 64
+                    && i64::from(a.max(b)) <= h.sales
             })
-            && f.firms.values().all(|a| a.comforts == [0; 2])
+            && f.firms
+                .values()
+                .all(|a| a.domestic == 0 && a.comforts == [0; 2])
             && f.valid_competition()
             && f.reconciled()
     }

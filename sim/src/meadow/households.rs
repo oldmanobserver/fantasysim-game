@@ -235,8 +235,8 @@ impl City {
                 || "No account".into(),
                 |a| match a.comforts {
                     [0, 0] => format!("Savings 30+   {}", yn(n.secure)),
-                    [0, b] => format!("Furnishings   {b} cr"),
-                    [a, _] => format!("Entertainment   {a} cr"),
+                    [0, b] => format!("Furnishings {b} / {} local", a.domestic),
+                    [fee, _] => format!("Shows {fee} / {} local", a.domestic),
                 },
             ),
             format!("Road access   {}", yn(n.linked)),

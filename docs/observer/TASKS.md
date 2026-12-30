@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Local livelihoods 2 | Fill household orders with local crews before importing
+
+Extra staff deliver made-to-order furnishings or shows through a shared daily capacity. Household panels report local spending. Both service order tests passed including closed borders and limited capacity.
+
 ## 2026-12-30 | Local livelihoods 1 | Accelerate expansion near job seekers and buffer funded positions
 
 Private firms with spare cash earn faster expansion progress near available labor. Smoothed receipts can support crews with a week of payroll. Eight enterprise tests passed.

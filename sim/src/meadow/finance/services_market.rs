@@ -19,12 +19,16 @@ impl Finance {
         // Only staffed, reachable shops and workshops can take repairs and
         // service orders. Each worker can cover up to two small orders.
         let mut desks = BTreeMap::<Id, Vec<Id>>::new();
+        // One worker runs the counter. Additional workers make furnishings
+        // or perform locally, sharing a finite daily capacity across orders.
+        let mut capacity = BTreeMap::<Id, i64>::new();
         for &(site, _, _) in &plan.jobs {
             if !self.firms.contains_key(&site) || !matches!(lots[&site].kind, Commerce | Industry) {
                 continue;
             }
             let district = network[plots[&site].front as usize];
             if district != SIZE {
+                capacity.entry(site).and_modify(|c| *c += 6).or_default();
                 desks.entry(district).or_default().extend([site; 2]);
             }
         }
@@ -46,24 +50,24 @@ impl Finance {
                 continue;
             };
             let firm = self.firms.get_mut(&site).unwrap();
-            // The local service charge covers labor. Visiting performers and
-            // outside furnishing suppliers receive the optional materials fee.
+            // Source locally first, then import only the unfilled amount.
             let reserve = 1000.max(30 * self.price.max(home.sales));
-            let extra = if open && self.exports {
-                ((home.cash - cost - reserve) / 90).clamp(0, 64)
-            } else {
-                0
-            };
+            let budget = ((home.cash - cost - reserve) / 90).clamp(0, 64);
+            let remaining = capacity.get_mut(&site).unwrap();
+            let local = budget.min(*remaining);
+            *remaining -= local;
+            let extra = if open && self.exports { budget } else { local };
+            home.domestic = local as u8;
             let kind = usize::from(lots[&site].kind == Industry);
             home.comforts[kind] = extra as u8;
             home.cash -= extra;
             home.sales += extra;
-            self.outside += extra;
+            self.outside += extra - local;
             home.cash -= cost;
             home.sales += cost;
-            firm.cash += cost;
-            firm.sales += cost;
-            firm.receipts += cost;
+            firm.cash += cost + local;
+            firm.sales += cost + local;
+            firm.receipts += cost + local;
         }
     }
 }
@@ -85,7 +89,7 @@ fn service_orders_protect_food_reserves() {
 #[test]
 fn service_orders_use_only_local_staff_and_existing_money() {
     let mut f = Finance::default();
-    let plan = Projection {
+    let mut plan = Projection {
         jobs: vec![(1, 2, 0)],
         districts: vec![3, 3, 3, 4],
         ..Default::default()
@@ -139,4 +143,11 @@ fn service_orders_use_only_local_staff_and_existing_money() {
     );
     f.local_services(&plan, &lots, &plots, &[3], 1, false);
     assert_eq!(f.outside - before, 128);
+    plan.jobs.push((1, 3, 0));
+    let sales = f.firms[&1].sales;
+    f.local_services(&plan, &lots, &plots, &[3], 1, false);
+    assert_eq!(f.outside - before, 128);
+    assert_eq!(f.firms[&1].sales - sales, 3 * 24 + 6);
+    assert_eq!(f.households[&3].domestic, 6);
+    assert_eq!(f.households[&4].domestic, 0);
 }
