@@ -112,15 +112,20 @@ pub(super) fn build(m: &mut Mesh, p: V, l: Lot, id: Id, (w, d): (f32, f32), city
         way(m, p, id, k, city);
         return;
     }
-    if l.built() {
+    let state = if k == Homes {
+        Facade::at(city, id)
+    } else {
+        Facade::default()
+    };
+    if l.built() || state.vacancy.is_some() {
         grounds::draw(
             m,
             p,
             k,
             id,
-            w,
-            d,
+            (w, d),
             k == Homes && roof_date(city, id).is_some(),
+            state,
         );
         return;
     }
@@ -589,12 +594,38 @@ fn flowers(m: &mut Mesh, q: V, out: V, along: V, key: u32) {
     }
 }
 
+#[derive(Default, Clone, Copy)]
+pub(super) struct Facade {
+    pub grade: u8,
+    pub wear: u8,
+    pub vacancy: Option<bool>,
+}
+impl Facade {
+    pub fn at(city: &City, id: Id) -> Self {
+        city.world
+            .finance
+            .housing
+            .as_ref()
+            .map_or_else(Self::default, |m| Self {
+                grade: m.grade(id),
+                wear: m.wear(id),
+                vacancy: m.vacancy(id, city.world.ticks),
+            })
+    }
+}
 pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id, repaired: bool) {
+    residence(m, p, k, id, repaired, Facade::default());
+}
+pub(super) fn residence(m: &mut Mesh, p: V, k: Use, id: Id, repaired: bool, state: Facade) {
+    let grade = state.grade;
+    let worn = state.wear >= 2;
+    let vacant = state.vacancy.is_some();
     let key = hash(u32::from(id) + 172);
     let civic = matches!(k, Clinic | School);
-    let tall = civic || k == Industry || key % 7 < 3;
+    let tall = grade > 0 || civic || k == Industry || key % 7 < 3;
     let y = if tall { 1.51 } else { 0.95 } + noise(key) * 0.24;
     let pitch = 0.73 + noise(key ^ 519) * 0.54;
+    let eaves = y + if grade == 2 { 0.68 } else { 0. };
     let style = match k {
         School => 3.,
         Clinic => 2.,
@@ -603,7 +634,15 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id, repaired: bool) {
         _ if floor(id) == 2 => 2.,
         _ => [0., 0., 1., 0., 4., 0., 4.][(key % 7) as usize],
     };
-    let clay = [18., 0.64 + noise(key ^ 75) * 0.54, style];
+    let clay = [
+        18.,
+        if worn {
+            0.42
+        } else {
+            0.64 + noise(key ^ 75) * 0.54
+        },
+        if grade == 2 { 2. } else { style },
+    ];
     let wall = match k {
         Clinic => [0.95, 0.88, 0.68],
         School => [0.88, 0.58, 0.29],
@@ -615,6 +654,51 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id, repaired: bool) {
             [0.96, 0.69, 0.31],
         ][(key % 4) as usize],
     };
+    let wall = if worn {
+        [0.39, 0.315, 0.225]
+    } else if grade > 0 {
+        [0.98, 0.81, 0.51]
+    } else {
+        wall
+    };
+    if grade == 2 {
+        let sill = p + V::Y * y;
+        block(m, sill, 1.54, 0.68, 1.32, wall);
+        block(m, sill, 1.65, 0.072, 1.42, OAK);
+        for s in [-1., 1.] {
+            let front = sill + V::new(0., 0.36, 0.672 * s);
+            for x in [-0.72, -0.24, 0.24, 0.72] {
+                face(m, front + V::X * x, V::X * 0.028, V::Y * 0.33, OAK);
+            }
+            for x in [-0.48, 0., 0.48] {
+                arched(m, front + V::X * x, V::X, V::Z * s, 0.145, 0.212);
+            }
+            let side = sill + V::new(0.78 * s, 0.36, 0.);
+            for z in [-0.32, 0.32] {
+                arched(m, side + V::Z * z, V::Z, V::X * s, 0.14, 0.19);
+            }
+        }
+        let balcony = sill + V::Z * 0.795;
+        block(m, balcony, 1.58, 0.068, 0.32, OAK);
+        for i in -5..=5 {
+            block(
+                m,
+                balcony + V::new(i as f32 * 0.145, 0.064, 0.133),
+                0.038,
+                0.22,
+                0.04,
+                WOOD,
+            );
+        }
+        block(
+            m,
+            balcony + V::new(0., 0.28, 0.133),
+            1.56,
+            0.046,
+            0.07,
+            [0.84, 0.46, 0.12],
+        );
+    }
     block(m, p, 1.55, 0.15, 1.34, ROCK);
     block(m, p + V::Y * 0.15, 1.46, y - 0.15, 1.25, wall);
     if tall {
@@ -625,13 +709,13 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id, repaired: bool) {
     // attic to the shorter front wall without reversing triangle winding.
     let cross = k == Homes && (key >> 6).is_multiple_of(3);
     let attic = m.0.len();
-    steep(m, p + V::Y * y, pitch, clay, wall, repaired);
+    steep(m, p + V::Y * eaves, pitch, clay, wall, repaired);
     if !civic && pitch > 0.74 {
         let side = if cross || key % 2 == 1 { -1. } else { 1. };
         let z = if cross && key % 2 == 1 { -0.29 } else { 0.29 };
-        dormer(m, p + V::Y * y + V::Z * z, pitch, side, clay, wall);
+        dormer(m, p + V::Y * eaves + V::Z * z, pitch, side, clay, wall);
         if k == Homes && tall && !cross {
-            dormer(m, p + V::Y * y + V::Z * z, pitch, -side, clay, wall);
+            dormer(m, p + V::Y * eaves + V::Z * z, pitch, -side, clay, wall);
         }
     }
     if cross {
@@ -672,7 +756,20 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id, repaired: bool) {
                     f + V::new(x, 0., s * 0.007)
                 };
                 if s > 0. {
-                    arched(m, q, V::X, V::Z, 0.159, 0.212);
+                    if vacant || (worn && x < 0. && level == 0) {
+                        for j in -1..=1 {
+                            block(
+                                m,
+                                q + V::new(0., j as f32 * 0.14 - 0.06, 0.02),
+                                0.37,
+                                0.119,
+                                0.032,
+                                if j == 0 { WOOD } else { OAK },
+                            );
+                        }
+                    } else {
+                        arched(m, q, V::X, V::Z, 0.159, 0.212);
+                    }
                     for side in [-1., 1.] {
                         let hinge = q + V::new(side * 0.184, 0., 0.025);
                         face(m, hinge, V::X * 0.036, V::Y * 0.175, shutters);
@@ -712,7 +809,7 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id, repaired: bool) {
                         shutters,
                     );
                 }
-                if k == Homes && level == usize::from(tall) && at * s > 0. {
+                if !worn && k == Homes && level == usize::from(tall) && at * s > 0. {
                     flowers(m, q - V::Y * 0.254 + V::X * 0.062 * s, V::X * s, V::Z, key);
                 } else if level == 0 {
                     face(
@@ -736,6 +833,11 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id, repaired: bool) {
     block(m, p + V::Z * 0.78, 0.50, 0.089, 0.235, ROCK);
     if k == Homes {
         portal(m, p + V::Z * 0.669);
+        if vacant {
+            for h in [0.22, 0.48] {
+                block(m, p + V::new(0., h, 0.74), 0.54, 0.104, 0.05, WOOD);
+            }
+        }
     } else {
         block(m, p + V::Z * 0.64, 0.374, 0.679, 0.07, OAK);
         block(m, p + V::new(0.11, 0.328, 0.69), 0.049, 0.044, 0.03, GLOW);
@@ -770,7 +872,7 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id, repaired: bool) {
             WOOD,
         );
     }
-    let chimney = p + V::new(if key % 2 == 1 { 0.49 } else { -0.49 }, y, -0.23);
+    let chimney = p + V::new(if key % 2 == 1 { 0.49 } else { -0.49 }, eaves, -0.23);
     let height = if k == Industry {
         1.52
     } else {
@@ -826,7 +928,7 @@ pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id, repaired: bool) {
         m.ring((top + V::Y * 0.076).to_array(), 0.53, 0.028, 0.67, 8, clay);
         m.ring((top + V::Y * 0.72).to_array(), 0.069, 0.014, 0.178, 6, GLOW)
     }
-    if k == Homes {
+    if k == Homes && !worn {
         let sill = if tall { 0.838 } else { 0.18 };
         for side in [-1., 1.] {
             let front = if bay == side { 0.855 } else { 0.71 };

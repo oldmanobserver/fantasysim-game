@@ -1,4 +1,4 @@
-use super::architecture::{cottage, stall};
+use super::architecture::{cottage, residence, stall, Facade};
 use super::*;
 const LEAF: Color = [0.095, 0.31, 0.055];
 const STRAW: Color = [0.94, 0.57, 0.094];
@@ -292,7 +292,15 @@ fn court_remains_inside_shop() {
         .iter()
         .all(|v| v[0].abs() <= 2. && (-3.0..=1.).contains(&v[2])));
 }
-pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32, repaired: bool) {
+pub(super) fn draw(
+    m: &mut Mesh,
+    p: V,
+    k: Use,
+    id: Id,
+    (w, d): (f32, f32),
+    repaired: bool,
+    state: Facade,
+) {
     let rear = 1. - 2. * d;
     let center = p + V::Z * (1. - d);
     let grass = if floor(id) == 1 {
@@ -508,6 +516,21 @@ pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32, repaired:
             house(m, p - V::Z * 0.32, Homes, id, 0.59, false);
             garden(m, p + V::new(0.56, 0., 0.47), 0.54, 0.56, true)
         }
+        Homes => {
+            let scale = if w > 1. {
+                0.96
+            } else if state.grade > 0 {
+                0.86
+            } else {
+                0.68 + noise(id as u32) * 0.094
+            };
+            let start = m.0.len();
+            residence(m, q, k, id, repaired, state);
+            for v in &mut m.0[start..] {
+                v[0] = q.x + (v[0] - q.x) * scale;
+                v[2] = q.z + (v[2] - q.z) * scale;
+            }
+        }
         _ => house(
             m,
             q,
@@ -566,6 +589,9 @@ pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32, repaired:
         }
     }
     if k == Homes {
+        if state.wear >= 2 {
+            return;
+        }
         if d > 1. {
             // A sheltered entry on deep garden plots. The central opening
             // aligns with the existing fanlight and the path from the gate.
@@ -573,6 +599,8 @@ pub(super) fn draw(m: &mut Mesh, p: V, k: Use, id: Id, w: f32, d: f32, repaired:
             if !(key >> 9).is_multiple_of(3) {
                 let scale = if w > 1. {
                     0.96
+                } else if state.grade > 0 {
+                    0.86
                 } else {
                     0.68 + noise(id as u32) * 0.094
                 };

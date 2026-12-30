@@ -550,6 +550,22 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
                     [0.35, 0.37, 0.19]
                 },
             );
+            let state = if l.kind == Homes {
+                architecture::Facade::at(&g.city, id)
+            } else {
+                Default::default()
+            };
+            let height = height + 0.56 * f32::from(state.grade);
+            let walls = if state.wear >= 2 {
+                [0.39, 0.315, 0.225]
+            } else {
+                walls
+            };
+            let tiles = if state.grade == 2 {
+                [0.03, 0.31, 0.24]
+            } else {
+                tiles
+            };
             let width = (w * 1.58).min(3.0);
             block(&mut m, p, width, height, 1.48, walls);
             roof(&mut m, p + V::Y * height, width + 0.12, 1.62, 0.52, tiles);
