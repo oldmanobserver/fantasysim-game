@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Civic life 3 | Expose council records and validate ballots and pacts
+
+Atlas menu journey and offscreen settings review passed. Government shows delegation, elections, partner eligibility and local decisions. Reject contradictory election data and one-sided pacts.
+
 ## 2026-12-30 | Civic life 2 | Negotiate reciprocal relief pacts on shared weeks
 
 Three-town replay across a member switch matched histories and cash. Reserve cap and closed customs tests passed.

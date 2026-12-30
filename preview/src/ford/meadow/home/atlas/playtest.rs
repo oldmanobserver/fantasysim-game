@@ -212,6 +212,12 @@ fn commerce_journey() -> Result<(), String> {
     };
     let line = |g: &Meadow| g.registry().unwrap().book.line(key);
     atlas(&mut g);
+    press(&mut g, RealmOp(GovernmentPage));
+    press(&mut g, RealmOp(Elections));
+    let b = &g.realm.as_ref().unwrap().book;
+    assert!(b.members[b.active].government.enabled);
+    press(&mut g, RealmOp(Elections));
+    press(&mut g, Back);
     press(&mut g, RealmOp(Prosperity));
     press(&mut g, RealmOp(Crises));
     assert!(g.city.cycle().unwrap().dynamic());

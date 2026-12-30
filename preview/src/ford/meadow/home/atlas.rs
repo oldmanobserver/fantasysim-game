@@ -1,6 +1,7 @@
 use super::*;
 use observer_sim::meadow::connected::Supply;
 mod frontiers;
+mod government;
 #[cfg(test)]
 mod playtest;
 mod prosperity;
@@ -19,6 +20,8 @@ pub(super) enum Op {
     Crews,
     Markets,
     SupplyMode(Supply),
+    GovernmentPage,
+    Elections,
     Prosperity,
     Crises,
     EventMode,
@@ -137,6 +140,18 @@ impl Meadow {
         let root = self.menu.root.clone();
         if root.as_os_str().is_empty() {
             return Err("No profile folder".into());
+        }
+        if op == GovernmentPage {
+            self.menu.government_open = true;
+            self.menu.focus = None;
+            return Ok(());
+        }
+        if op == Elections {
+            self.realm
+                .as_mut()
+                .ok_or("Load a connected town")?
+                .toggle_government();
+            return Ok(());
         }
         if op == Prosperity {
             self.menu.crisis_open = true;
@@ -646,6 +661,11 @@ impl Meadow {
         );
     }
     pub(super) fn atlas_draw(&self, c: &mut Canvas<Action>) {
+        if self.menu.government_open {
+            if let Some(w) = self.realm.as_deref() {
+                return self.government_draw(c, w);
+            }
+        }
         if self.menu.crisis_open {
             if let Some(w) = self.realm.as_deref() {
                 return self.prosperity_draw(c, w);
@@ -801,6 +821,12 @@ impl Meadow {
                 }
             }
             if self.realm.is_some() {
+                control(
+                    c,
+                    [750., 610., 200., 42.],
+                    "Government",
+                    RealmOp(GovernmentPage),
+                );
                 control(
                     c,
                     [649., 538., 247., 42.],

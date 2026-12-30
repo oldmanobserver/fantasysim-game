@@ -20,16 +20,29 @@ pub struct Government {
     pub elected: Option<u64>,
     pub history: VecDeque<String>,
 }
+fn winner(votes: [u32; 3]) -> Mandate {
+    let i = (0..3)
+        .max_by_key(|&i| (votes[i], std::cmp::Reverse(i)))
+        .unwrap();
+    [Mandate::Care, Mandate::Work, Mandate::Trade][i]
+}
 impl Government {
     pub(super) fn valid(&self, day: u64) -> bool {
-        self.elected
-            .is_none_or(|d| d <= day && d > 0 && d.is_multiple_of(7))
-            && self.history.len() <= 12
+        let ballots = self.votes.iter().map(|&n| u64::from(n)).sum::<u64>();
+        self.elected.map_or(ballots == 0, |d| {
+            self.enabled
+                && ballots > 0
+                && d <= day
+                && d > 0
+                && d.is_multiple_of(7)
+                && day - d < 28
+                && self.mandate == winner(self.votes)
+        }) && self.history.len() <= 12
             && self
                 .history
                 .iter()
                 .all(|s| s.len() <= 120 && !s.chars().any(char::is_control))
-            && self.votes.iter().map(|&n| u64::from(n)).sum::<u64>() <= u64::from(SIZE)
+            && ballots <= u64::from(SIZE)
     }
     pub(super) fn record(&mut self, day: u64, detail: String) {
         if self.history.len() == 12 {
@@ -59,11 +72,8 @@ impl Government {
                     2
                 }] += 1;
             }
-            let choice = (0..3)
-                .max_by_key(|&i| (votes[i], std::cmp::Reverse(i)))
-                .unwrap();
             self.votes = votes;
-            self.mandate = [Care, Work, Trade][choice];
+            self.mandate = winner(votes);
             self.elected = Some(day);
             self.record(
                 day,

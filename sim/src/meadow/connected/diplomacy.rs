@@ -35,16 +35,28 @@ impl Book {
 }
 
 impl Realm {
+    pub fn pact_blocker(&self, live: &City, i: usize) -> Option<&'static str> {
+        let c = self.town(live, i);
+        let g = &self.book.members[i].government;
+        if !g.enabled {
+            Some("Manual")
+        } else if g.elected.is_none() {
+            Some("No vote")
+        } else if c.world.trade.closed {
+            Some("Customs shut")
+        } else if c.world.finance.unlimited {
+            Some("Unlimited")
+        } else {
+            None
+        }
+    }
+
     pub(super) fn diplomacy(&mut self, live: &mut City, day: u64) {
         let members = &self.book.members;
         if !members.iter().any(|m| m.government.enabled) {
             return;
         }
-        let eligible = |i: usize| {
-            let c = self.town(live, i);
-            let g = &members[i].government;
-            g.enabled && g.elected.is_some() && !c.world.trade.closed && !c.world.finance.unlimited
-        };
+        let eligible = |i: usize| self.pact_blocker(live, i).is_none();
         let bids: Vec<_> = (0..members.len())
             .map(|i| {
                 if !eligible(i) {
@@ -162,6 +174,16 @@ mod tests {
             2
         );
         assert!(w.book.valid_pacts());
+        let mut corrupt = w.stage(&c)?;
+        let index = corrupt
+            .book
+            .members
+            .iter()
+            .position(|m| m.government.partner.is_some())
+            .unwrap();
+        corrupt.book.members[index].government.partner = None;
+        corrupt.book.members[index].government.weeks = 0;
+        assert!(!corrupt.book.valid_pacts());
         let (mut copy, mut live) = w.stage(&c)?.activate(1)?;
         for _ in 0..DAY * 7 {
             w.step(&mut c);
