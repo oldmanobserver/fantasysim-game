@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Underways 4 | Exercise blocked rescues and compare dues against grants
+
+Ten focused tests passed with ignored annual runs included. Ten 365-day trials delivered 62 relics and 15 rescues. Dues alone on seed 97 delivered 3 versus 7 with grants, ending at 5 versus 140 crowns.
+
 ## 2026-12-30 | Underways 3 | Move displaced monsters between dens and compare annual guild outcomes
 
 Eight focused checks and one ignored annual comparison passed. Seeds 46 through 48 completed 42 contracts across six 365-day runs with nine rescues. Migrants seek a matching den for up to 24 moves.

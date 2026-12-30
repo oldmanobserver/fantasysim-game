@@ -656,6 +656,39 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn rescue_waits_for_a_clear_trail() -> Result<(), String> {
+        let mut c = guild_town()?;
+        c.toggle_contracts();
+        c.defense_action(0, DefenseAction::Threats)?;
+        for _ in 0..6000 {
+            c.step();
+            if c.world
+                .wilds
+                .ruins
+                .first()
+                .is_some_and(|r| r.mission.carrying)
+            {
+                break;
+            }
+        }
+        let r = &c.world.wilds.ruins[0];
+        assert!(r.mission.carrying);
+        let at = r.at;
+        c.world.strata.protected.insert(at);
+        for _ in 0..720 {
+            c.step();
+        }
+        assert!(c.world.wilds.ruins[0].mission.carrying);
+        assert_eq!(c.world.associations.quest_count(), 1);
+        c.world.strata.protected.remove(&at);
+        for _ in 0..1440 {
+            c.step();
+        }
+        let r = &c.world.wilds.ruins[0];
+        assert!(r.returned.is_some() && r.mission.rescues == 1);
+        Ok(())
+    }
+    #[test]
     fn displaced_pack_finds_a_den() -> Result<(), String> {
         let mut c = town();
         c.scout_ruin()?;
@@ -675,8 +708,18 @@ mod tests {
     #[ignore = "annual contract comparison"]
     fn year_of_contracts() -> Result<(), String> {
         for hostile in [false, true] {
-            for seed in [46, 47, 48] {
+            for (seed, dues) in [
+                (46, false),
+                (47, false),
+                (48, false),
+                (97, false),
+                (97, true),
+            ] {
                 let mut c = guild_seed(seed)?;
+                if dues {
+                    c.association_policy(true);
+                    c.association_policy(false);
+                }
                 c.toggle_contracts();
                 if hostile {
                     c.defense_action(0, DefenseAction::Threats)?;
@@ -705,8 +748,10 @@ mod tests {
                     .sum::<usize>();
                 let wounds = w.heroes.iter().map(|h| h.wounds).sum::<u32>();
                 let equipped = w.heroes.iter().filter(|h| h.equipped()).count();
-                println!("hostile={hostile} seed={seed} posted={} done={done} wounds={wounds} rescues={rescues} equipped={equipped} movement_samples={moves} fund={} peak={peak}",w.ruins.len(),c.world.associations.guild_fund());
+                println!("hostile={hostile} seed={seed} dues={dues} posted={} done={done} wounds={wounds} rescues={rescues} equipped={equipped} movement_samples={moves} fund={} peak={peak}",w.ruins.len(),c.world.associations.guild_fund());
                 assert!(c.valid_wilds() && c.valid_finance() && done > 0);
+                assert_eq!(wounds as usize, rescues);
+                assert_eq!(w.ruins.len(), done);
                 assert_eq!(
                     w.heroes
                         .iter()
