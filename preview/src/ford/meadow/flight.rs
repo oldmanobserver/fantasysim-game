@@ -45,6 +45,7 @@ impl Meadow {
     }
     pub(super) fn release_focus(&mut self) {
         self.region.tracking = false;
+        self.region.freight = None;
         self.region.household = None;
         self.follow = None;
         self.flight.destination = None;
@@ -258,8 +259,8 @@ impl Meadow {
         } else {
             self.flight.y = self.flight.goal
         }
-        self.camera.target.x = self.camera.target.x.clamp(-168., 168.);
-        self.camera.target.z = self.camera.target.z.clamp(-124., 124.);
+        self.camera.target.x = self.camera.target.x.clamp(-228., 228.);
+        self.camera.target.z = self.camera.target.z.clamp(-158., 124.);
         if moving {
             self.hud = true
         }

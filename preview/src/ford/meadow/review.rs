@@ -23,6 +23,52 @@ impl Meadow {
         self.camera.pitch = 0.76;
         self.camera.yaw = 0.25;
         match name {
+            "copper_exit" | "freight_map" => {
+                self.city = City::new(46, [36, 12, 16, 30, 24]);
+                let a = tile(44, 46).unwrap();
+                self.city.author(creator::Action::Village, a, a).unwrap();
+                while self.city.day() < 4 {
+                    self.city.step();
+                }
+                let corner = tile(123, 46).unwrap();
+                self.city.edit(a, corner, Road);
+                self.city.edit(corner, self.city.east_exit(), Road);
+                self.city.trade_action(a, TradeAction::Gate).unwrap();
+                self.city.circuit_order();
+                while self.city.day() < 7 && self.city.world.neighbors.circuit.position != 64 {
+                    self.city.step();
+                }
+                assert!(!self.city.world.neighbors.circuit.approach.is_empty());
+                if name == "copper_exit" {
+                    self.region_action(2);
+                    self.fly(1.);
+                    self.camera.radius = 12.;
+                } else {
+                    self.tray = 30;
+                }
+            }
+            "north_freight" => {
+                self.city = City::new(46, [36, 12, 16, 30, 24]);
+                let a = tile(44, 46).unwrap();
+                self.city.author(creator::Action::Village, a, a).unwrap();
+                while self.city.day() < 65 {
+                    self.city.step();
+                    let pos = regions::freight_pose(self, false).0;
+                    if pos.y > 2.3
+                        && (pos.x - observer_sim::meadow::river_reach(-130.).0).abs() < 0.4
+                    {
+                        break;
+                    }
+                }
+                assert!(self.city.world.neighbors.freight.moving());
+                let before = self.city.world.clone();
+                self.region_action(8);
+                self.fly(1.);
+                self.camera.radius = 12.;
+                self.camera.pitch = 0.51;
+                assert!(self.camera.target.z < -129.);
+                assert!(self.city.world == before);
+            }
             "neighbor_haven" | "neighbor_copperdeep" => {
                 self.city = self.plan();
                 while self.city.day() < 45 || self.city.minute() < 660 {

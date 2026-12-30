@@ -1,11 +1,15 @@
 //! Visit either neighbor without moving the editing grid or simulating extra time.
 use super::*;
+mod road;
 use observer_sim::meadow::neighbors::Reach;
+pub(super) use road::freight_pose;
 
 #[derive(Default)]
 pub(super) struct Visit {
     pub(super) return_to: Option<(Camera, f32)>,
     pub(super) tracking: bool,
+    pub(super) freight: Option<bool>,
+    dispatched: bool,
     pub(super) household: Option<(usize, u32)>,
     pub(super) member: usize,
     known: Option<[Reach; 2]>,
@@ -185,17 +189,44 @@ pub(super) fn member_route(
     )
 }
 pub(super) fn caravan(g: &Meadow) -> Option<V> {
+    caravan_pose(g).map(|(p, _)| p)
+}
+pub(super) fn caravan_pose(g: &Meadow) -> Option<(V, V)> {
     let train = &g.city.world.neighbors.circuit;
     train.origin?;
     let [x, z] = g.city.reaches()[1].capital();
-    // Approach the trading post from the valley, continue east after sale.
-    let t = f32::from(train.position);
-    let x = if t < 144. {
-        124. + (x - 124.) * t / 144.
-    } else {
-        x + 18. * (t - 144.) / 240.
-    };
-    Some(V::new(x, 0.57, z))
+    let held = g.city.circuit_held();
+    let t = f32::from(train.position) + if held { 0. } else { g.clock };
+    let outbound = t < 144.;
+    let sign = if outbound { 1. } else { -1. };
+    let path = &train.approach;
+    let market = V::new(x, 0.57, z);
+    let boundary = V::new(124., 0.57, z);
+    if path.is_empty() {
+        let travel = if outbound {
+            t / 144.
+        } else {
+            (384. - t) / 240.
+        };
+        return Some((boundary.lerp(market, travel), V::X * sign));
+    }
+    let leg = if outbound { t } else { 384. - t };
+    if leg < 64. {
+        let along = leg * path.len() as f32 / 64.;
+        let i = (along as usize).min(path.len() - 1);
+        let a = path[i];
+        let b = path.get(i + 1).copied();
+        let start = view::travel(g, a, a, 0., true);
+        let end = b.map_or(boundary, |id| view::travel(g, id, id, 0., true));
+        let pos = if let Some(b) = b {
+            view::travel(g, a, b, along.fract(), true)
+        } else {
+            start.lerp(end, along.fract())
+        };
+        return Some((pos, (end - start) * sign));
+    }
+    let fraction = (leg - 64.) / if outbound { 80. } else { 176. };
+    Some((boundary.lerp(market, fraction), V::X * sign))
 }
 impl Meadow {
     pub(super) fn region_action(&mut self, i: u8) {
@@ -228,7 +259,7 @@ impl Meadow {
             self.hud = true;
             return;
         }
-        if i >= 4 {
+        if (4..=5).contains(&i) {
             self.message = self.city.partner_works(usize::from(i - 4)).into();
             self.hud = true;
             return;
@@ -246,7 +277,13 @@ impl Meadow {
             self.hud = true;
             return;
         }
-        let target = if i == 2 {
+        let target = if i == 11 {
+            point(self.city.east_exit())
+        } else if matches!(i, 8 | 9) {
+            freight_pose(self, i == 9).0
+        } else if i == 10 {
+            V::new(observer_sim::meadow::river_reach(-130.).0, 2.3, -130.)
+        } else if i == 2 {
             let Some(cart) = caravan(self) else {
                 self.message = self.city.circuit_state().into();
                 self.hud = true;
@@ -259,15 +296,31 @@ impl Meadow {
         };
         let h = self.elevation();
         self.region.return_to.get_or_insert((self.camera, h));
+        self.release_focus();
         self.act(Button::Tool(Inspect));
         self.change_height(0);
         self.flight.destination = Some(target);
         self.region.tracking = i == 2;
-        self.zoom = if i == 2 { 10. } else { 24. };
+        self.region.dispatched = self.city.world.neighbors.freight.moving();
+        self.region.freight = matches!(i, 8 | 9).then_some(i == 9);
+        if i == 11 {
+            self.selected = Some(self.city.east_exit());
+            self.mark = true;
+        }
+        self.zoom = if matches!(i, 8 | 9 | 11) {
+            9.
+        } else if i == 2 {
+            10.
+        } else {
+            24.
+        };
         self.camera.pitch = 0.73;
         self.message = match i {
             0 => "Haven   /   Foreign land. Open Neighbors for joint works.",
             1 => "Copperdeep   /   Foreign land. Open Neighbors for joint works.",
+            8 | 9 => "North Road   /   Follow freight. Move to stop following.",
+            11 => "East exit   /   Connect this square to the market gate with a surface road.",
+            10 => "North Bridge   /   Follow the road west to Haven or east to Copperdeep.",
             _ => "Copper Road   /   Move to stop following.",
         }
         .into();
@@ -299,6 +352,27 @@ impl Meadow {
                 );
             }
         }
+        if let Some(tools) = self.region.freight {
+            if self.pan || self.follow.is_some() || self.ride.is_some() || self.in_district {
+                self.region.freight = None;
+            } else {
+                let active = self.city.world.neighbors.freight.moving();
+                if self.region.dispatched && !active {
+                    self.region.freight = None;
+                    self.flight.destination = Some(road::road_pose(self, tools, 1.).0);
+                    let lots = self.city.settlement(tools).exchange;
+                    self.message = if tools {
+                        format!("Delivered {lots} tools to Haven.")
+                    } else {
+                        format!("Delivered {} grain to Copperdeep.", 4 * lots)
+                    };
+                    self.hud = true;
+                } else {
+                    self.region.dispatched = active;
+                    self.flight.destination = Some(freight_pose(self, tools).0 + V::Y * 0.4);
+                }
+            }
+        }
         if self.region.tracking {
             if self.pan || self.follow.is_some() || self.ride.is_some() || self.in_district {
                 self.region.tracking = false;
@@ -316,7 +390,7 @@ impl Meadow {
     pub(super) fn region_refresh(&mut self) {
         let states = self.city.reaches();
         let x = self.camera.target.x;
-        let detail = if x.abs() > 85. {
+        let detail = if x.abs() > 174. {
             (
                 x.signum() as i8,
                 (self.camera.target.z / 12.).round() as i32,

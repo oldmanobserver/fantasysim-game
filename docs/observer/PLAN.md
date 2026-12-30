@@ -2,6 +2,10 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Connected Realms | Planned
+
+Read the sibling fantasysim-items/2026/Requirements GDD §8.3, requirements CR01–CR08 and roadmap §18. Start with world identity and checkpoint recovery, then demonstrate commerce initiated on Map 2 and adjusted on Map 1. Preserve independent games and the current-build policy. The North Road is a single-map reference. Cross-save trade remains a design target.
+
 ## Player feedback
 
 Keep the default executable independent of storefronts. The game library accepts an optional platform implementation from a separate distribution. F9 reports and images go only to fantasyobserver.com. Keep identity optional and handle failed verification without losing the draft.

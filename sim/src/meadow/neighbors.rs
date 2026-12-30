@@ -1,9 +1,12 @@
 //! Haven shares the river ledger and migrant pool. Copperdeep trades by road.
 //! Weekly reserves are regional crowns, separate from the city treasury.
 use super::*;
+mod approach;
 mod circuit;
 mod life;
+mod road;
 pub use life::*;
+pub use road::*;
 mod regions;
 pub use circuit::*;
 pub use regions::*;
@@ -57,6 +60,7 @@ pub struct Neighbors {
     pub(super) copper_population: u64,
     tick: u64,
     pub circuit: Circuit,
+    pub freight: Freight,
 }
 impl Default for Neighbors {
     fn default() -> Self {
@@ -65,6 +69,7 @@ impl Default for Neighbors {
             copper_population: 84,
             tick: 0,
             circuit: Default::default(),
+            freight: Freight::default(),
         }
     }
 }
@@ -170,6 +175,13 @@ impl City {
         let w = &self.world;
         let n = &w.neighbors;
         n.circuit.valid(w.ticks)
+            && n.circuit
+                .approach
+                .last()
+                .is_none_or(|&exit| exit == self.east_exit())
+            && n.freight.valid(w.ticks, n.tick)
+            && n.states[0].local.tools <= 1200 - n.freight.lots
+            && n.states[1].local.grain <= 3600 - 4 * n.freight.lots
             && (25..=600).contains(&n.copper_population)
             && n.tick <= w.ticks
             && (n.tick == 0

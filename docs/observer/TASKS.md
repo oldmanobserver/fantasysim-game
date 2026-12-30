@@ -1,5 +1,21 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Connected Realms design review
+
+Documentation only. In fantasysim-items, docs/observer/CONTENT.md indexes the eight live documents in 2026/Requirements. The GDD §8.3 and CR01–CR03 record the requested two-map workflow. CR04–CR08, data, technical, simulation, interface, feasibility and roadmap sections propose how to deliver and verify it. In fantasysim-game, docs/observer/PLAN.md records the implementation entry point. No runtime or historical baseline changes for this review.
+
+Check the 70-grain dispatch at 210 crowns followed by a 40-grain cap. The buyer and seller see one agreement. Resolve background autonomy, calendar alignment, member limits and release scope before implementation. Cross-map trading is unimplemented.
+
+## 2026-12-30 | North Road and Copper Road
+
+Use the rebuilt fantasy-observer.exe with a fresh game. See [North Road and Copper Road](../../Alder-Vale.md#north-road-and-copper-road). Pan from the Vale to both capitals and the northern bridge. The continuous terrain extends outside the editable grid. The regional routes are authored, with seeded settlement latitudes. No changes to the items repository.
+
+Haven and Copperdeep reserve outgoing goods at dispatch. A two-day exchange runs on street ticks and both drivers stop while trade is blocked. Cargo and progress survive a reload. The paid Copperdeep order optionally saves its surface path from the market through the trade gate to the eastern exit. Restore a cut in that path to move again. The existing border handoff remains available for towns without a complete road. Costs and settlement times of the paid order are unchanged.
+
+The workspace suite passed 373 tests. Strict workspace Clippy and the separate settings_offscreen test passed. Reviewed target/settings-review/north_freight.png, freight_map.png and copper_exit.png. Tests cover the two lanes and deck height, waiting through another weekly council, reloading in transit, delivery once and repairing the paid route. Four ten-year endurance runs of the intercity exchange passed with 160 quarterly replays and no Vale arrears or missed meals. Each pair exchanged 17,151 tools for 68,604 grain. See target/road-ten.jsonl. The optional paid approach was tested separately. Human play acceptance and lower-end hardware testing remain open.
+
+Two release metro-check runs at 11,376 residents matched the reference at all speeds. Offscreen 1080p frame p95 measured 12.8 to 13.5 ms at normal speed and 25.5 to 29.0 ms at 12x. Paused timings varied from 2.0 to 7.8 ms. See target/road-release-0.json and road-release-1.json.
+
 ## 2026-12-30 | Windows app icon
 
 The standalone MSVC release embeds preview/observer.ico in ten sizes from 16 to 256 px, converted from the Windmill Extras icon_256.png. The main window loads resource 101 for its title bar and taskbar. The locked release build passed, all ten frames were present in the executable and the running game returned both icon handles. No changes to the items repository.

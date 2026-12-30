@@ -16,7 +16,7 @@ pub struct Reach {
 impl Reach {
     pub fn capital(self) -> [f32; 2] {
         [
-            if self.east { 150. } else { -150. },
+            if self.east { CAPITAL_X } else { -CAPITAL_X },
             f32::from(self.latitude),
         ]
     }

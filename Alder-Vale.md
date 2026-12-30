@@ -62,7 +62,15 @@ Each live week the two councils assign work, harvest grain, make tools and feed 
 
 A council can spend 18 crowns and two tools on a farm or smithy. Hungry households get priority for farm work and a shortage stops the next regular intake of settlers. New members fill homes of up to five people. Local streets have ten home sites each, up to 120 households per neighbor. Population changes from river events and migration also affect occupied homes. Ledger projections skip weekly markets. Start a fresh game for these household records.
 
-Weekly councils can found towns, accept settlers or offer aid. When the treasury can spare 100 crowns, fund a mill in Haven or a forge in Copperdeep. An active aid agreement or working trade gate lets the corresponding partner earn four additional crowns a week. Trade isolation closes stalls. To follow a merchant, order weekly trade with a staffed market and connected gate, then choose **Track caravan** during a trip. The camera covers the Copperdeep portion of the journey.
+Weekly councils can found towns, accept settlers or offer aid. When the treasury can spare 100 crowns, fund a mill in Haven or a forge in Copperdeep. An active aid agreement or working trade gate lets the corresponding partner earn four additional crowns a week. Trade isolation closes stalls. To follow a merchant, order weekly trade with a staffed market and connected gate, then choose **Track caravan** during a trip. The camera follows the load and its return.
+
+### North Road and Copper Road
+
+In **Council > Diplomacy > Neighbors**, choose **North Bridge** to visit the crossing. Fly west for Haven or east for Copperdeep, then turn south at the roadside shelter. The regional roads and both cities share the same view as the Vale. Construction still ends at the original valley boundary.
+
+**Follow grain** starts at Haven and **Follow tools** starts at Copperdeep. Choose either one before dispatch to wait at the source. Use live time. Whenever there is a weekly exchange, the two carts leave together and travel for two game days. The panel shows the load and progress. The driver and cart represent the entire shipment. Stores decrease on departure. Goods become available to the buyer on arrival. Closing the border holds the cargo on the road. Reopen it to resume. Move the camera to stop following or choose **Return to Vale**.
+
+For an optional market-to-market trip, choose **Find Vale exit** and connect the marked eastern square to your trade gate and a staffed market with surface roads. Order weekly trade and select **Track caravan**. The next cart uses the connected route. A break ahead of the cart holds it until you restore its street. Without a complete approach at dispatch, the Vale hands the order over at the eastern boundary. The paid order is independent of the neighbors' grain and tool exchange.
 
 ### An expedition without combat
 

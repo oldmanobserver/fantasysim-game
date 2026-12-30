@@ -69,7 +69,7 @@ fn trial(seed: u32, managed: bool, years: u64) -> Result<(), String> {
             "people":city.total.people,"cash":f.cash,"low":low,"household_cash":households,
             "hardship_days":hardship_days,"arrears":f.arrears,"missed":missed,
             "weather":w.seasons,"hazards":w.crises,"unlimited":f.unlimited,
-            "quarterly_replays":year*4,
+            "quarterly_replays":year*4,"in_transit":w.neighbors.freight,
             "neighbors":([false,true]).map(|east| {
                 let t=city.settlement(east);
                 json!({"population":city.reaches()[usize::from(east)].population,"homes":t.families.len(),

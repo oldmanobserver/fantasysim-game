@@ -1,7 +1,7 @@
 //! Foreign land is never assigned local tile ids. Rebuild its blocks only
 //! when the council, population or the observation distance changes.
 use super::*;
-use crate::ford::meadow::regions::caravan;
+use crate::ford::meadow::regions::caravan_pose;
 
 pub(super) fn towns(g: &Meadow, m: &mut Mesh) {
     let seed = g.city.world.seed;
@@ -9,7 +9,7 @@ pub(super) fn towns(g: &Meadow, m: &mut Mesh) {
         let [x, z] = state.capital();
         let center = V::new(x, 0.54, z);
         let dir = x.signum();
-        let close = dir * g.camera.target.x > 85.;
+        let close = dir * g.camera.target.x > 174.;
         let road = if state.east {
             [0.38, 0.30, 0.26]
         } else {
@@ -26,6 +26,15 @@ pub(super) fn towns(g: &Meadow, m: &mut Mesh) {
             south + north + 9.,
             road,
         );
+        if state.east {
+            let post = V::new(125.6, 0.54, z);
+            for offset in [-1.65, 1.65] {
+                let foot = post + V::Z * offset;
+                block(m, foot, 0.39, 2.4, 0.39, ROCK);
+                block(m, foot + V::Y * 2.4, 0.45, 0.34, 0.45, [1., 0.53, 0.1]);
+            }
+            block(m, post + V::Y * 2.1, 0.39, 0.28, 3.4, WOOD);
+        }
         // This portion of the Copper Road crosses the market at sale.
         rect(m, center + V::new(-dir * 4., 0.004, 0.), 44., 1.8, road);
         for j in 0..t {
@@ -125,10 +134,71 @@ pub(super) fn towns(g: &Meadow, m: &mut Mesh) {
     }
 }
 
+fn driver(m: &mut Mesh, pos: V, dir: V, phase: f32, tools: bool, range: f32, moving: bool) {
+    if range > 90. {
+        return;
+    }
+    let dir = V::new(dir.x, 0., dir.z).normalize_or(V::X);
+    let first = m.0.len();
+    figures::walker(
+        m,
+        phase * 0.7,
+        tools,
+        !tools,
+        if tools { 119 } else { 262 },
+        range,
+        moving,
+    );
+    let driver = pos + dir * 0.63;
+    for v in &mut m.0[first..] {
+        smooth::turn(v, dir.z, dir.x, 1., 1.);
+        let (a, b) = (v[0] * 0.308, v[2] * 0.308);
+        v[0] = driver.x + dir.x * a - dir.z * b;
+        v[1] = driver.y + v[1] * height_scale(tools);
+        v[2] = driver.z + dir.z * a + dir.x * b;
+    }
+}
 pub(super) fn traffic(g: &Meadow, m: &mut Mesh) {
-    if let Some(p) = caravan(g) {
+    if let Some((p, dir)) = caravan_pose(g) {
         let train = &g.city.world.neighbors.circuit;
-        figures::cart(m, p, V::X, p.x, train.position < 144, true);
+        let outbound = train.position < 144;
+        let moving = !g.city.circuit_held();
+        let phase = f32::from(train.position) + if moving { g.clock } else { 0. };
+        figures::cart(m, p, dir, phase, outbound, true);
+        driver(m, p, dir, phase, false, p.distance(g.camera.target), moving);
+    }
+    let cargo = g.city.world.neighbors.freight;
+    if cargo.moving() {
+        for tools in [false, true] {
+            let (pos, dir) = crate::ford::meadow::regions::freight_pose(g, tools);
+            if pos.distance_squared(g.camera.target) > 160. * 160. {
+                continue;
+            }
+            let phase =
+                f32::from(cargo.elapsed) + if g.city.freight_closed() { 0. } else { g.clock };
+            figures::cart(m, pos, dir, phase * 0.47, !tools, true);
+            if tools {
+                for i in 0..3 {
+                    block(
+                        m,
+                        pos + V::Y * (0.16 + i as f32 * 0.073),
+                        0.27,
+                        0.067,
+                        0.25,
+                        [0.23, 0.32, 0.44],
+                    );
+                }
+            }
+            driver(
+                m,
+                pos,
+                dir,
+                phase,
+                tools,
+                pos.distance(g.camera.target),
+                !g.city.freight_closed(),
+            );
+        }
     }
     for state in g.city.reaches() {
         let [x, z] = state.capital();

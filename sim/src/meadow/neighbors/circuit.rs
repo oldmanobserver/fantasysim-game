@@ -13,6 +13,7 @@ pub struct Circuit {
     pub departed: u64,
     pub origin: Option<Id>,
     pub position: u16,
+    pub approach: Vec<Id>,
 }
 impl Circuit {
     pub fn crossed(&self) -> u64 {
@@ -25,6 +26,16 @@ impl Circuit {
         (320 + self.position) % LAP
     }
     pub(super) fn valid(&self, tick: u64) -> bool {
+        if self.approach.len() > 2 * usize::from(PLANE)
+            || self.origin.is_none() && !self.approach.is_empty()
+            || self.approach.iter().any(|&id| id >= PLANE)
+            || self
+                .approach
+                .windows(2)
+                .any(|p| !adjacent(p[0]).any(|id| id == p[1]))
+        {
+            return false;
+        }
         if self.trips == 0 {
             return self.origin.is_none() && self.position == 0 && self.departed == 0;
         }
@@ -108,6 +119,16 @@ impl City {
             })
             .ok_or("Link staffed shop to gate")
     }
+    pub fn circuit_held(&self) -> bool {
+        let w = &self.world;
+        self.approach_blocked()
+            || (w.neighbors.circuit.position < MARKET
+                && (w.trade.closed
+                    || w.frontier.blocked()
+                    || w.alliances.excluded(1)
+                    || !w.finance.exports
+                    || w.society.embargo()))
+    }
     pub fn circuit_state(&self) -> &'static str {
         let w = &self.world;
         let c = &w.neighbors.circuit;
@@ -119,8 +140,11 @@ impl City {
                 return "Weekly dispatch pending";
             }
         }
+        if self.approach_blocked() {
+            return "Hold. Repair the market road";
+        }
         if c.position >= MARKET {
-            return "Sold. Returning east";
+            return "Sold. Returning to the Vale";
         }
         if w.trade.closed
             || w.frontier.blocked()
@@ -147,21 +171,17 @@ impl City {
         if c.origin.is_none() && (!c.enabled || c.trips > 0 && w.ticks - c.departed < WEEK) {
             return;
         }
-        if c.position < MARKET
-            && (w.trade.closed
-                || w.frontier.blocked()
-                || w.alliances.excluded(1)
-                || !w.finance.exports
-                || w.society.embargo())
-        {
+        if self.circuit_held() {
             return;
         }
         if c.origin.is_none() {
             let Ok(shop) = self.caravan_market() else {
                 return;
             };
+            let approach = self.approach(shop).unwrap_or_default();
             let w = &mut self.world;
             let c = &mut w.neighbors.circuit;
+            c.approach = approach;
             w.finance.cash -= 12;
             w.finance.firms.get_mut(&shop).unwrap().cash += 12;
             // Reserve the foreign payment once, even if the border closes in transit.
@@ -183,6 +203,7 @@ impl City {
         if c.position == LAP {
             c.position = 0;
             c.origin = None;
+            c.approach.clear();
         }
     }
     // A rolling window unloads the departure town before the seam. The map

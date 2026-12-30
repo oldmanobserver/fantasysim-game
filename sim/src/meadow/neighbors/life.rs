@@ -255,7 +255,10 @@ impl Neighbors {
             s.local.produce(i == 1, s.works, i == 0 && dry, day);
         }
         let [west, east] = &mut self.states;
-        if !west.isolated && !east.isolated {
+        // Keep receiving space for delayed goods across subsequent harvests.
+        west.local.tools = west.local.tools.min(1200 - self.freight.lots);
+        east.local.grain = east.local.grain.min(3600 - 4 * self.freight.lots);
+        if !west.isolated && !east.isolated && !self.freight.moving() {
             // One tool buys four portions. Reserve Haven's own meals first.
             let a = &mut west.local;
             let b = &mut east.local;
@@ -264,14 +267,7 @@ impl Neighbors {
                 .min((2 * b.count() as u32).saturating_sub(b.grain).div_ceil(4))
                 .min(1200 - a.tools)
                 .min(300);
-            a.grain -= 4 * lots;
-            b.grain += 4 * lots;
-            b.tools -= lots;
-            a.tools += lots;
-            for town in [a, b] {
-                town.exchange = lots;
-                town.traded = town.traded.saturating_add(lots);
-            }
+            self.load(lots);
         }
         for s in &mut self.states {
             s.local.meals(self.tick / 5040);
@@ -325,20 +321,29 @@ mod tests {
         assert_eq!(n.states[0].local.exchange, 0);
         assert!(n.states[1].local.hungry > 0);
         n.states[1].isolated = false;
+        // Fully fund wear before the shipment arrives. With low stocks
+        // replacement pauses at two tools until delivery.
+        n.states[0].local.tools = 40;
         let before = n.clone();
         n.markets(14, false);
+        assert!(n.freight.moving() && n.states[1].local.hungry > 0);
+        for _ in 0..TRAVEL_TICKS {
+            n.advance_freight();
+        }
         let a = &n.states[0].local;
         let b = &n.states[1].local;
-        assert_eq!(b.hungry, 0);
+        assert!(b.grain >= b.hungry);
         assert!(a.exchange > 0 && a.exchange == b.exchange);
         assert_eq!(
-            a.grain + b.grain + 64 + 110,
+            a.grain + b.grain + 64 + 110 - b.hungry,
             before.states[0].local.grain + before.states[1].local.grain + a.harvest + b.harvest
         );
         assert_eq!(
             a.tools + b.tools + 5 + a.field_tools() + b.field_tools(),
             before.states[0].local.tools + before.states[1].local.tools + a.forged + b.forged
         );
+        n.markets(21, false);
+        assert_eq!(n.states[1].local.hungry, 0);
     }
 
     #[test]
@@ -353,6 +358,9 @@ mod tests {
         }
         for week in 1..=15 {
             n.markets(week * 7, false);
+            for _ in 0..TRAVEL_TICKS {
+                n.advance_freight();
+            }
             for (i, s) in n.states.iter_mut().enumerate() {
                 s.reserves += 18;
                 s.invest(i == 1);

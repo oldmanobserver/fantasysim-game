@@ -131,6 +131,9 @@ fn settings_offscreen() -> Result<(), Box<dyn std::error::Error>> {
     for name in (0..6).map(|i| i.to_string()).chain([
         "vale_road_choice".into(),
         "vale_road_practice".into(),
+        "north_freight".into(),
+        "freight_map".into(),
+        "copper_exit".into(),
         "neighbor_haven".into(),
         "neighbor_copperdeep".into(),
     ]) {

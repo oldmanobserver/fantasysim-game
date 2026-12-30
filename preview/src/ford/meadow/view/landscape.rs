@@ -1,5 +1,6 @@
 //! River and banks stay under the pick plane for road crossings.
 use super::*;
+use observer_sim::meadow::neighbors::{CAPITAL_X, JUNCTION_X, NORTH_Z};
 pub(super) use observer_sim::meadow::river_reach as reach;
 fn elevation(x: f32, z: f32) -> f32 {
     let edge = ((x.abs().max(z.abs()) - 124.) / 32.).clamp(0., 1.);
@@ -21,17 +22,25 @@ fn backdrop(m: &mut Mesh, g: &Meadow) {
     let realms = g.city.reaches();
     let outer = |x: f32, z: f32| {
         let reach = realms[usize::from(x > 0.)];
-        let edge =
-            ((x.abs() - 168.).max((z - f32::from(reach.latitude)).abs() - 80.) / 12.).clamp(0., 1.);
-        let relief = if x.abs() >= 124. {
-            edge * (0.8 + reach.climate as f32 * 0.25)
+        let dz = (z - f32::from(reach.latitude)).abs();
+        let town = (x.abs() - CAPITAL_X).abs() - 21.;
+        let street = if x.abs() <= CAPITAL_X { dz } else { 100. };
+        let pass = if x.abs() <= JUNCTION_X + 4. {
+            (z - NORTH_Z).abs()
         } else {
-            1.
+            100.
         };
-        0.5 + (elevation(x, z) - 0.5) * relief
+        let turn = if z >= NORTH_Z - 4. && z <= f32::from(reach.latitude) + 4. {
+            (x.abs() - JUNCTION_X).abs()
+        } else {
+            100.
+        };
+        let clearance = street.min(pass).min(turn).min(town.max(dz - 80.) + 5.);
+        let relief = ((clearance - 5.) / 19.).clamp(0., 1.);
+        0.5 + (elevation(x, z) - 0.5) * relief * (0.8 + reach.climate as f32 * 0.21)
     };
-    for i in -48..48 {
-        for j in -48..48 {
+    for i in -68..68 {
+        for j in -56..56 {
             if (-31..31).contains(&i) && (-31..31).contains(&j) {
                 continue;
             }
@@ -43,7 +52,7 @@ fn backdrop(m: &mut Mesh, g: &Meadow) {
             let b = p(i, j + 1);
             let d = p(i + 1, j);
             let rock = (a.y - b.y).abs() + (a.y - d.y).abs();
-            let parcel = noise(((i + 48) / 4 * 30 + (j + 48) / 3) as u32 + 971);
+            let parcel = noise(((i + 68) / 4 * 30 + (j + 56) / 3) as u32 + 971);
             let color = if (0.75..6.8).contains(&a.y) && rock < 2.6 && parcel > 0.41 {
                 [16., 0.87, 1.5 + parcel]
             } else if a.y > 13. {
@@ -60,13 +69,18 @@ fn backdrop(m: &mut Mesh, g: &Meadow) {
     }
     // Bands of cypress and field hedges follow the contours, with thinner
     // stands on the ridges and clumps where the tree line reaches the river.
-    for i in 1..3800 {
-        let x = (noise(i + 7800) - 0.5) * 303.;
-        let z = (noise(i + 5678) - 0.5) * 303.;
+    for i in 1..7200 {
+        let x = (noise(i + 7800) - 0.5) * 514.;
+        let z = (noise(i + 5678) - 0.5) * 407.;
         if x.abs().max(z.abs()) < 126. || (x - reach(z).0).abs() < 8. {
             continue;
         }
-        if x.abs() >= 124. && (z - f32::from(realms[usize::from(x > 0.)].latitude)).abs() < 80. {
+        let dz = (z - f32::from(realms[usize::from(x > 0.)].latitude)).abs();
+        if (x.abs() - CAPITAL_X).abs() < 24. && dz < 81.
+            || dz < 4. && x.abs() < CAPITAL_X
+            || (x.abs() - JUNCTION_X).abs() < 5.
+            || (z - NORTH_Z).abs() < 5.
+        {
             continue;
         }
         let p = V::new(x, outer(x, z) - 0.7, z);
@@ -88,7 +102,7 @@ fn river(m: &mut Mesh) {
         let y = 0.526 - drop_at(z);
         [V::new(x - w, y, z), V::new(x + w, y, z)]
     };
-    for i in -176..176 {
+    for i in -220..220 {
         let z = i as f32;
         let [a, b] = cross(z);
         let [c, d] = cross(z + 1.);
@@ -110,8 +124,63 @@ fn river(m: &mut Mesh) {
         }
     }
 }
+fn highway(g: &Meadow, m: &mut Mesh) {
+    let road = [0.53, 0.355, 0.185];
+    let mid = reach(NORTH_Z).0;
+    for side in [-1., 1.] {
+        let edge = mid + side * 12.;
+        let junction = side * JUNCTION_X;
+        let span = (junction - edge).abs();
+        rect(
+            m,
+            V::new((edge + junction) * 0.5, 0.542, NORTH_Z),
+            span + 0.1,
+            2.5,
+            road,
+        );
+        let z = f32::from(g.city.reaches()[usize::from(side > 0.)].latitude);
+        rect(
+            m,
+            V::new(junction, 0.544, (z + NORTH_Z) * 0.5),
+            2.5,
+            z - NORTH_Z + 2.5,
+            road,
+        );
+        rect(
+            m,
+            V::new(side * (CAPITAL_X + 124.) * 0.5, 0.54, z),
+            CAPITAL_X - 124.,
+            2.5,
+            road,
+        );
+        // Relay shelters and timber markers identify the two turnoffs.
+        let shelter = V::new(junction + side * 4., 0.52, NORTH_Z + 4.);
+        block(m, shelter, 3.3, 1.75, 2.5, PLASTER);
+        roof(
+            m,
+            shelter + V::Y * 1.75,
+            3.8,
+            3.,
+            1.05,
+            if side < 0. { SLATE } else { BRICK },
+        );
+        block(m, shelter + V::new(0., 0., -1.26), 0.77, 1.3, 0.08, WOOD);
+        for n in 0..=(span / 12.) as u32 {
+            let at = V::new(edge + side * (n as f32 * 12.), 0.5, NORTH_Z - 1.67);
+            block(m, at, 0.18, 0.59, 0.18, ROCK);
+            block(m, at + V::Y * 0.59, 0.21, 0.14, 0.21, PLASTER);
+        }
+        for j in 0..7 {
+            let at = V::new(junction - side * 1.77, 0.51, z - 6. - j as f32 * 16.);
+            if at.z > NORTH_Z + 2. {
+                block(m, at, 0.16, 0.84, 0.16, WOOD);
+            }
+        }
+    }
+}
 fn bridge(m: &mut Mesh) {
-    let p = V::new(reach(-130.).0, 0.49, -130.);
+    let p = V::new(reach(NORTH_Z).0, 0.49, NORTH_Z);
+    rect(m, p + V::Y * 1.82, 12., 2.74, [0.54, 0.43, 0.32]);
     let stone = [0.48, 0.397, 0.312];
     for x in [-6., -2., 2., 6.] {
         m.ring((p + V::X * x).to_array(), 0.74, 0.51, 1.25, 7, ROCK);
@@ -166,6 +235,7 @@ pub fn land(g: &Meadow) -> Mesh {
     river(&mut m);
     g.relief.hills(&mut m);
     bridge(&mut m);
+    highway(g, &mut m);
     m
 }
 // Two offset rings give each boulder and branch a rounded shoulder.

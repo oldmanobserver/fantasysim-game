@@ -1424,9 +1424,9 @@ impl Meadow {
                     let z = dy / self.camera.pitch.sin().max(0.26);
                     let f = self.camera.radius * 0.00114;
                     self.camera.target.x =
-                        (self.camera.target.x + (dx * c + z * s) * f).clamp(-168., 168.);
-                    self.camera.target.z = (self.camera.target.z + (-dx * s + z * c) * f)
-                        .clamp(-(SIDE as f32), SIDE as f32);
+                        (self.camera.target.x + (dx * c + z * s) * f).clamp(-228., 228.);
+                    self.camera.target.z =
+                        (self.camera.target.z + (-dx * s + z * c) * f).clamp(-158., SIDE as f32);
                 }
                 if self.orbit {
                     self.camera.yaw += dx * 0.007 * self.sensitivity(false);

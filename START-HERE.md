@@ -2,7 +2,7 @@
 
 Open a local coding session with both existing folders accessible. A chat with only an attachment can work on that copy. Confirm the actual workspace before editing. The two repositories stay independent.
 
-For the neighboring cities update, start a fresh game and let the first residents arrive. Open Council > Diplomacy > Neighbors to visit Haven or Copperdeep. Follow a household and use Next member. See [Crossing the border](Alder-Vale.md#crossing-the-border) for weekly trade and food stocks.
+For North Road freight, start a fresh game and let the first residents arrive. Open Council > Diplomacy > Neighbors to visit Haven or Copperdeep. Choose Follow grain or Follow tools to ride with the shipment. North Bridge takes you to the crossing and Find Vale exit marks the eastern road connection. See [Crossing the border](Alder-Vale.md#crossing-the-border) for weekly trade and food stocks.
 
 Open **Tutorial chapters** to practice any of eight core lessons or three optional advanced lessons independently or choose **Continue learning** to pick up a lesson. Press F6 to repeat narration. Each chapter ends with an optional challenge. F1 also offers the chapter list and Advisor and history. See [Alder Vale](Alder-Vale.md#tutorial-chapters) for checkpoint behavior and the three advisor settings.
 

@@ -427,6 +427,28 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
     }
     if g.tray == 30 {
         circuit::chart(c, g);
+        let load = city.world.neighbors.freight;
+        let status = if load.moving() {
+            format!(
+                "{} grain east / {} tools west    {}%    {}",
+                load.lots * 4,
+                load.lots,
+                u32::from(load.elapsed) * 100
+                    / u32::from(observer_sim::meadow::neighbors::TRAVEL_TICKS),
+                if city.freight_closed() {
+                    "Held"
+                } else {
+                    "In transit"
+                }
+            )
+        } else if city.freight_closed() {
+            "Road closed. Reopen trade to resume.".into()
+        } else {
+            "Waiting for weekly orders. Follow either cart to watch.".into()
+        };
+        frame(c, [233., 581., 655., 43.]);
+        c.text(248., 595., 0, "North Road", GOLD);
+        c.text(360., 595., 0, &status, WHITE);
         ledger(c, "Nearby realms", &city.neighbor_lines());
         actions(
             c,
@@ -443,6 +465,10 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                 ("Visit Haven", Region(0)),
                 ("Visit Copperdeep", Region(1)),
                 ("Track caravan", Region(2)),
+                ("Follow grain", Region(8)),
+                ("Follow tools", Region(9)),
+                ("North Bridge", Region(10)),
+                ("Find Vale exit", Region(11)),
                 (
                     if city.reaches()[0].works {
                         "Haven mill built"
@@ -967,7 +993,73 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
     // Focus shortcuts are available while inspecting. Camera motion never changes the build site.
     if g.tool == Inspect && g.tray == 0 {
         if g.region.return_to.is_some() {
-            if g.camera.target.x.abs() > 124. {
+            if g.region.tracking {
+                let train = &city.world.neighbors.circuit;
+                frame(c, [15., 447., 252., 110.]);
+                c.text(25., 457., 1, "Copper Road", GOLD);
+                c.text(25., 489., 0, city.circuit_state(), WHITE);
+                c.text(
+                    25.,
+                    516.,
+                    0,
+                    if city.approach_blocked() {
+                        "Reopen the saved route"
+                    } else if train.approach.is_empty() {
+                        "Border transfer"
+                    } else {
+                        "Market road connected"
+                    },
+                    SOFT,
+                );
+            } else if let Some(tools) = g.region.freight {
+                let load = city.world.neighbors.freight;
+                let stopped = city.freight_closed();
+                frame(c, [15., 340., 213., 221.]);
+                c.text(25., 352., 1, "North Road", GOLD);
+                c.text(
+                    25.,
+                    381.,
+                    0,
+                    if tools {
+                        "Tools to Haven"
+                    } else {
+                        "Grain to Copperdeep"
+                    },
+                    WHITE,
+                );
+                let status = if stopped {
+                    "Border closed"
+                } else if load.moving() {
+                    "On the road"
+                } else {
+                    "Waiting for orders"
+                };
+                c.text(25., 404., 0, status, GOLD);
+                if load.moving() {
+                    let percent = u32::from(load.elapsed) * 100
+                        / u32::from(observer_sim::meadow::neighbors::TRAVEL_TICKS);
+                    let units = if tools { load.lots } else { 4 * load.lots };
+                    c.text(25., 429., 0, &format!("{units} units / {percent}%"), WHITE);
+                    c.rect([25., 453., 190., 6.], PANEL);
+                    if percent > 0 {
+                        c.rect([25., 453., 1.9 * percent as f32, 6.], GOLD);
+                    }
+                } else {
+                    c.text(25., 429., 0, "Weekly surplus trade", WHITE);
+                    c.text(25., 451., 0, "Advance live time", SOFT);
+                }
+                c.button(
+                    [24., 477., 195., 32.],
+                    if tools {
+                        "Follow grain"
+                    } else {
+                        "Follow tools"
+                    },
+                    Region(if tools { 8 } else { 9 }),
+                    false,
+                );
+                c.button([24., 518., 195., 32.], "North Bridge", Region(10), false);
+            } else if g.camera.target.x.abs() > 179. && g.camera.target.z > -110. {
                 let side = usize::from(g.camera.target.x > 0.);
                 let state = city.reaches()[side];
                 let town = city.settlement(state.east);
