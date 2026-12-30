@@ -46,13 +46,19 @@ struct Book {
 }
 
 impl Book {
-    fn fitout(&self) -> i64 {
-        if self.cooperative {
-            COST / 2
-        } else {
-            COST
-        }
+    fn fitout(&self, district: bool) -> i64 {
+        let base = if self.cooperative { COST / 2 } else { COST };
+        base - if district { 20 } else { 0 }
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Premises {
+    pub grade: u8,
+    pub wear: u8,
+    pub closed: bool,
+    pub cooperative: bool,
+    pub district: bool,
 }
 
 impl Enterprises {
@@ -99,6 +105,59 @@ impl Enterprises {
 }
 
 impl City {
+    /// Two thriving peers within six tiles on the same road network
+    /// share fitting costs. Snapshot before daily reviews to avoid ID bias.
+    pub fn premises(&self, id: Id) -> Premises {
+        let w = &self.world;
+        let Some(b) = w.enterprises.books.get(&id) else {
+            return Premises::default();
+        };
+        let closed = !w.enterprises.open(id) || !w.society.open(id);
+        let district = !closed
+            && matches!(b.kind, Commerce | Industry)
+            && self.district(id).is_some_and(|net| {
+                let x = i32::from(id % SIDE);
+                let z = i32::from(id % PLANE / SIDE);
+                let mut peers = 0;
+                for dz in -6i32..=6 {
+                    let radius = 6 - dz.abs();
+                    // Only scan roots in this row, never count every cell of a shop.
+                    let layer = floor(id) * PLANE;
+                    let Some(left) = tile((x - radius).max(0), z + dz) else {
+                        continue;
+                    };
+                    let right = tile((x + radius).min(i32::from(SIDE) - 1), z + dz).unwrap();
+                    for (&other, peer) in w.enterprises.books.range(left + layer..=right + layer) {
+                        if other != id
+                            && peer.kind == b.kind
+                            && peer.expanded
+                            && peer.wear < 2
+                            && w.enterprises.open(other)
+                            && w.society.open(other)
+                            && self.district(other) == Some(net)
+                            && w.finance
+                                .firms
+                                .get(&other)
+                                .is_some_and(|a| a.sales > a.wages + a.levy)
+                        {
+                            peers += 1;
+                            if peers == 2 {
+                                return true;
+                            }
+                        }
+                    }
+                }
+                false
+            });
+        Premises {
+            grade: u8::from(b.expanded) + u8::from(b.large),
+            wear: b.wear,
+            closed,
+            cooperative: b.cooperative,
+            district,
+        }
+    }
+
     /// Open, funded positions by road district. Count each firm only once.
     pub fn vacancies(&self) -> BTreeMap<Id, u32> {
         let w = &self.world;
@@ -165,10 +224,20 @@ impl City {
 
     pub(super) fn enterprises_day(&mut self) {
         let day = self.day();
-        let w = &mut self.world;
+        let w = &self.world;
         if w.ticks % 720 != 480 || w.enterprises.last_tick >= w.ticks {
             return;
         }
+        let discounts: std::collections::BTreeSet<_> = w
+            .enterprises
+            .books
+            .iter()
+            .filter(|(id, b)| {
+                !b.expanded && b.profitable >= RUN - 1 && self.premises(**id).district
+            })
+            .map(|(&id, _)| id)
+            .collect();
+        let w = &mut self.world;
         let mut staffed = BTreeMap::<Id, i64>::new();
         for j in w.economy.residents.values().filter_map(|r| r.job) {
             *staffed.entry(j).or_default() += 1;
@@ -366,7 +435,7 @@ impl City {
                 } else {
                     book.profitable = 0;
                 }
-                let cost = book.fitout();
+                let cost = book.fitout(discounts.contains(&id));
                 if book.profitable == RUN && account.cash >= cost + reserve {
                     account.cash -= cost;
                     f.outside += cost;
@@ -459,7 +528,18 @@ impl City {
                 })
                 .count();
             out.push(format!("{label} {id}   Founded D{}", b.founded));
-            out.push(format!("Local rivals {rivals}"));
+            let site = self.premises(id);
+            let area = if !site.district {
+                "Local"
+            } else if b.kind == Commerce {
+                "Merchant row"
+            } else {
+                "Craft quarter"
+            };
+            out.push(format!("{area}  Rivals {rivals}  Wear {}/6", b.wear));
+            if b.cooperative {
+                out.push("Local cooperative".into());
+            }
             if r.hiring {
                 let jobs = self
                     .world
@@ -491,7 +571,11 @@ impl City {
                 out.push("Restart needs 44 cr or city".into());
                 out.push("Try Bank credit or exports".into());
                 out.push(format!("Trade review in {n} live days"));
-                out.push("Restore road and trade".into());
+                if r.hiring && !b.cooperative && b.kind != Farms {
+                    out.push("Day 14 co-op needs 4 homes + road".into());
+                } else {
+                    out.push("Restore road and trade".into());
+                }
             } else {
                 out.push(
                     if !self.world.society.open(id) {
@@ -528,16 +612,8 @@ impl City {
                     )
                 } else {
                     out.push(format!("Profit run {} / 35 days", b.profitable));
-                    out.push(
-                        if b.cooperative {
-                            "60 + payroll reserve"
-                        } else if r.hiring {
-                            "120 + payroll reserve"
-                        } else {
-                            "Invest 120 at 230 cr cash"
-                        }
-                        .into(),
-                    );
+                    let cost = b.fitout(site.district);
+                    out.push(format!("{cost} cr + payroll reserve"));
                 }
             }
         } else {
@@ -551,6 +627,43 @@ impl City {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn nearby_peers_reduce_investment() {
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        for (x, z, u, v, k) in [
+            (1, 5, 20, 5, Road),
+            (1, 6, 10, 8, Homes),
+            (12, 3, 19, 4, Industry),
+        ] {
+            c.edit(tile(x, z).unwrap(), tile(u, v).unwrap(), k);
+        }
+        for _ in 0..38 * 720 {
+            c.step();
+        }
+        let id = *c
+            .world
+            .enterprises
+            .books
+            .keys()
+            .find(|&&i| c.premises(i).district && c.staffed(i))
+            .unwrap();
+        let b = c.world.enterprises.books.get_mut(&id).unwrap();
+        b.expanded = false;
+        b.profitable = RUN - 1;
+        let a = c.world.finance.firms.get_mut(&id).unwrap();
+        a.cash = 210;
+        a.sales = 50;
+        c.world.ticks += 720 - c.world.ticks % 720 + 480;
+        c.enterprises_day();
+        assert_eq!(c.world.finance.firms[&id].cash, 110);
+        assert_eq!(c.premises(id).grade, 1);
+        for (&other, b) in &mut c.world.enterprises.books {
+            if other != id {
+                b.wear = 2;
+            }
+        }
+        assert!(!c.premises(id).district);
+    }
     #[test]
     fn labour_expansion() -> Result<(), String> {
         let mut c = City::new(46, [36, 12, 16, 30, 24]);
@@ -725,7 +838,7 @@ mod tests {
         }
         let tenant = &local.world.enterprises.books[&id];
         assert!(tenant.cooperative && local.world.enterprises.open(id));
-        assert_eq!((tenant.wear, tenant.fitout()), (0, 60));
+        assert_eq!((tenant.wear, tenant.fitout(false)), (0, 60));
         assert!(local.valid_finance());
         let mut restored = City::new(46, c.capacity);
         restored.restore(&local.encode()?)?;

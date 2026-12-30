@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Business districts 2 | Reward nearby merchants and workshop clusters
+
+Six simulation tests passed. Nearby profitable peers reduce fitting costs. Enterprises reports wear, districts and reuse.
+
 ## 2026-12-30 | Business districts 1 | Track wear and let cooperatives reuse failed premises
 
 Five enterprise tests passed including a 14-day local takeover and save round trip. Ordinary refinancing still takes priority.
