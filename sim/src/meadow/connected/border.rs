@@ -500,8 +500,7 @@ mod tests {
         assert!(w.stage(&c).is_err());
         Ok(())
     }
-    #[test]
-    fn muster_month_of_contested_trade() -> Result<(), String> {
+    fn contested_pair() -> Result<(Realm, City), String> {
         let (mut realm, mut live, _) = trade::tests::security_fixture()?;
         for c in [&mut live, realm.towns[0].as_mut().unwrap()] {
             let shop = trade::market(c).unwrap();
@@ -513,6 +512,38 @@ mod tests {
                 c.muster_policy(order);
             }
         }
+        Ok((realm, live))
+    }
+    #[test]
+    fn muster_unequal_armies_honor_then_outlive_accord() -> Result<(), String> {
+        let (mut realm, mut live) = contested_pair()?;
+        live.muster_policy(Muster::Budget);
+        for _ in 0..20 * DAY {
+            realm.step(&mut live);
+        }
+        let b = &realm.book.security.camps[0].border;
+        let expiry = b.peace.until;
+        let clashes = b.battles;
+        assert_eq!(b.peace.recipient, Some(2));
+        assert!(expiry > realm.book.tick);
+        let (mut realm, mut live) = realm.stage(&live)?.activate(0)?;
+        while realm.book.tick + 1 < expiry {
+            realm.step(&mut live);
+        }
+        let b = &realm.book.security.camps[0].border;
+        assert_eq!(b.battles, clashes);
+        assert_eq!(b.peace.paid, 32);
+        assert_eq!(b.peace.relief, [24, 24]);
+        for _ in 0..2 * DAY {
+            realm.step(&mut live);
+        }
+        assert!(realm.book.security.camps[0].border.battles > clashes);
+        realm.stage(&live)?;
+        Ok(())
+    }
+    #[test]
+    fn muster_month_of_contested_trade() -> Result<(), String> {
+        let (mut realm, mut live) = contested_pair()?;
         let mut last = 0;
         let mut battles = 0;
         for day in 1..=30 {

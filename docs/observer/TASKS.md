@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Peace accords 6 | Validate agreement counters and exercise treaty expiry and payment limits
+
+Sixteen focused checks and strict simulation lint passed. An unequal Watch and Levy pair honored all 28 days, transferred 32 crowns and issued 24 per town in household grants before renewed clashes. The limited cash scenario preserved the reserve and skipped relief during arrears.
+
 ## 2026-12-30 | Peace accords 5 | Show negotiations, war weariness and settlement payments on both maps
 
 Preview action test and GPU settings_offscreen passed. Reviewed connected_peace.png after two clashes and the first relief payments.

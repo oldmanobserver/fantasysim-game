@@ -42,7 +42,11 @@ impl Peace {
                 .is_none_or(|id| ids.contains(&id) && battles > 0)
             && self.damaged.iter().flatten().all(|&a| a < PLANE)
             && self.reviewed <= battles
-            && self.signed.saturating_add(self.rejected) <= self.reviewed
+            && self
+                .signed
+                .checked_add(self.rejected)
+                .and_then(|n| n.checked_add(u64::from(self.proposer.is_some())))
+                .is_some_and(|n| n <= self.reviewed)
             && self.until <= tick.saturating_add(28 * DAY)
             && (self.until == 0) == (self.signed == 0)
             && self
@@ -217,6 +221,31 @@ impl Survey {
             self.support[0] += switch;
         }
     }
+}
+#[test]
+fn muster_rebuilding_respects_limits() {
+    let mut town = trade::tests::village();
+    let mut other = town.clone();
+    town.finance_charge(town.world.finance.cash - 503);
+    let mut p = Peace {
+        until: 28 * DAY,
+        recipient: Some(2),
+        signed: 1,
+        reviewed: 1,
+        ..Default::default()
+    };
+    let before = other.world.finance.cash;
+    other.world.finance.arrears = 1;
+    let mut slots = [None, Some(other)];
+    p.rebuild(0, [1, 2], [0, 1], &mut slots, &mut town);
+    assert_eq!(p.paid, 3);
+    assert_eq!(p.relief, [0, 0]);
+    assert_eq!(town.world.finance.cash, 500);
+    assert_eq!(slots[1].as_ref().unwrap().world.finance.cash, before + 3);
+    p.rebuild(7 * DAY, [1, 2], [0, 1], &mut slots, &mut town);
+    assert_eq!(p.paid, 3);
+    p.proposer = Some(2);
+    assert!(!p.valid(29 * DAY, [1, 2], 1));
 }
 #[test]
 fn muster_weariness_and_ballots() {
