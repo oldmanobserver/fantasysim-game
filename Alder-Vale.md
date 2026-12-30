@@ -201,7 +201,15 @@ Inspect a farm, market or workshop under **Enterprises**. Once the business has 
 
 Training can raise wages. Expanded firms pay one extra crown per employee. A firm's footprint sets its initial capacity. Additional posts require cash for two base payrolls. Without export access, recent sales also limit the roster. Switching back to Single releases additional staff and keeps the existing business.
 
+When a shopper is wounded or on duty, another resident can collect food. The first shopper keeps any meals already carried and brings them back after returning. A resident who lives alone still has to wait for recovery.
+
 With market pricing and crew hiring enabled, households can purchase services from staffed shops and workshops on their road network. Food, taxes and rent come first. Each home keeps 30 days of basket costs and can spend up to 24 crowns a day from wages and surplus savings. Each worker can handle two orders. Orders rotate between households and firms, and sales count toward hiring and profit taxes. Unlimited funds disable these orders.
+
+With exports enabled and customs open, local orders can also pay visiting entertainers through shops or buy furnishings through workshops. The outside fee takes one ninetieth of spare cash after the order and a reserve of at least 1,000 crowns or 30 days of basket costs, whichever is higher. The fee tops out at 64 crowns and can add up to four joy points. Check the household panel for the charge.
+
+When hiring and market prices are active with normal funds, a private employer can expand early at 21 to 34 progress points. The best-funded worker household can cover half the fitout and must keep 1,000 crowns. The firm covers the rest and keeps its payroll reserve. The home can receive a quarter of later profits above reserve until payouts total 125% of the stake. Bankruptcy or demolition can end the claim early. Inspect the business to see the remaining claim.
+
+Under the same settings, each home gets an annual chance after the first year to welcome a 28-year-old settler. A birth takes priority. The home needs a spare bed, enough meals for everyone including the newcomer, good morale, no strain and a job opening on its road network. Recruitment stops once total settlers have caught up with deaths. Look for work recruits within the settler count in Population.
 
 The first expansion normally costs 120 crowns after 35 profitable daily reviews. With both market pricing and crew hiring, a quiet staffed day costs two points of progress. Without those settings the reviews must be consecutive. With crews, the firm must also keep the greater of 110 crowns or three payrolls. Another 35 profitable reviews with at least three employees allow a second investment of 240 crowns with the same reserve rule. Each stage adds half the original capacity, rounded up, subject to funding and a 24-person ceiling. Expansion stays within the existing property. Seven consecutive reviews with losses or no staff remove one stage. A cash-starved firm can still enter bankruptcy earlier.
 

@@ -354,6 +354,28 @@ impl City {
     }
 }
 #[test]
+fn recruitment_reserves_a_single_opening_after_food_and_room_checks() {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let a = tile(44, 46).unwrap();
+    c.author(creator::Action::Village, a, a).unwrap();
+    for _ in 0..480 {
+        c.step();
+    }
+    let home = c.world.economy.residents.values().next().unwrap().home;
+    let net = c.district(home).unwrap();
+    let mut jobs = Some(BTreeMap::from([(net, 1)]));
+    let needs = c.world.society.needs.get_mut(&home).unwrap();
+    needs.joy = 80;
+    needs.strain = 0;
+    c.world.economy.stock.insert(home, 1);
+    assert!(!c.recruit_slot(home, 1, &mut jobs));
+    c.world.economy.stock.insert(home, 8);
+    assert!(!c.recruit_slot(home, c.room(home), &mut jobs));
+    assert!(c.recruit_slot(home, 1, &mut jobs));
+    assert!(!c.recruit_slot(home, 1, &mut jobs));
+}
+
+#[test]
 fn live_cohorts() {
     let mut c = City::new(46, [36, 12, 16, 30, 24]);
     let a = tile(44, 46).unwrap();

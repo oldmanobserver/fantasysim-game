@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Household prosperity 6 | Explain household rules and test recruitment limits
+
+Updated the player guide. A targeted village regression passed for insufficient meals, no spare room and two requests for one opening.
+
 ## 2026-12-30 | Household prosperity 5 | Track household spending, investment and recruitment in the civilization trial
 
 Added six dashboard measures. Read the prior 20-year log and new partial run, and checked all 30 chart options at the first checkpoint. Town event counters are cumulative and regional totals show each year.
