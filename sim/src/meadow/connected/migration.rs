@@ -97,6 +97,17 @@ impl Book {
         })
     }
 }
+// Compare the chances of making a living, not just free beds. Household
+// snapshots are recorded at live midnight, so empty ledgers confer no bonus.
+impl City {
+    pub fn opportunity(&self) -> u32 {
+        let score = self.prosperity().iter().sum::<u32>() / 4;
+        let Some((poor, gini)) = self.world.wealth.inequality() else {
+            return 0;
+        };
+        score.saturating_sub(poor / 4 + gini / 8)
+    }
+}
 fn route(c: &City) -> Option<Vec<Id>> {
     if !c.world.society.permits_migration() || c.world.trade.closed {
         return None;
@@ -174,6 +185,9 @@ impl Realm {
             let Some(out) = route(self.town(live, i)) else {
                 continue;
             };
+            let origin = self.town(live, i);
+            let baseline = (voluntary && origin.cycle().is_some_and(crisis::Cycle::dynamic))
+                .then(|| origin.opportunity());
             let target = self
                 .book
                 .members
@@ -189,7 +203,16 @@ impl Realm {
                         if !m.frontier.voluntary {
                             return None;
                         }
-                        c.lodging()?.0
+                        let lodging = c.lodging()?.0;
+                        if let Some(home) = baseline {
+                            let opportunity = c.opportunity();
+                            if opportunity < home + 5 {
+                                return None;
+                            }
+                            lodging + (opportunity - home) * 2
+                        } else {
+                            lodging
+                        }
                     } else {
                         c.total.open.iter().sum()
                     };
@@ -252,6 +275,40 @@ mod tests {
         assert!(b.host_migrant(&party));
         assert_eq!(before + 1, b.total.people);
         b.restore(&b.encode()?)?;
+        Ok(())
+    }
+    #[test]
+    fn dynamic_migration() -> Result<(), String> {
+        let mut w = Realm::create(71);
+        for id in 1..=3 {
+            let mut c = town();
+            c.finance_action(finance::Action::Markets)?;
+            let mut cycle = crisis::Cycle::new(id);
+            cycle.toggle_events(id);
+            c.world.finance.market.as_mut().unwrap().cycle = Some(cycle);
+            w.add(c, None)?;
+            let f = &mut w.book.members.last_mut().unwrap().frontier;
+            f.migration = true;
+            f.voluntary = true;
+        }
+        let (mut w, mut c) = w.activate(0)?;
+        w.step(&mut c);
+        assert!(w.book.journeys.is_empty());
+        // Map 2 has better prospects than either otherwise identical town.
+        for i in [0, 2] {
+            let town = w.towns[i].as_mut().unwrap_or(&mut c);
+            town.world.finance.hardship = town.world.finance.households.len() as u32;
+        }
+        w.migrate(&mut c);
+        let j = w.book.journeys.first().expect("volunteer");
+        assert!(j.voluntary);
+        assert_eq!((j.from, j.to), (1, 2));
+        let (mut w, mut c) = w.stage(&c)?.activate(1)?;
+        for _ in 0..DAY {
+            w.step(&mut c);
+        }
+        assert_eq!(w.book.members[1].frontier.arrived, 1);
+        w.stage(&c)?;
         Ok(())
     }
     #[test]

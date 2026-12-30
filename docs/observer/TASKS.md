@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Dynamic economy 3 | Route volunteer migration toward better local prospects
+
+Three focused checks passed. Equal towns retained residents. A volunteer chose the more prosperous map and arrived after a checkpoint switch.
+
 ## 2026-12-30 | Dynamic economy 2 | Measure wealth gaps and prioritize persistent household poverty
 
 Verified empty, equal and unequal cash distributions. Dynamic crisis aid considers three days of poverty and pays longest hardship first.

@@ -430,7 +430,15 @@ impl City {
         let p = &w.society.population;
         let staff = self.estate_workers();
         let work = self.employment();
-        let (&id, r) = w.economy.residents.iter().find(|&(&id, r)| {
+        let dynamic = self.cycle().is_some_and(crisis::Cycle::dynamic);
+        let pressure = |h| {
+            if dynamic {
+                w.wealth.hardship_days(h).min(7)
+            } else {
+                0
+            }
+        };
+        let mut eligible = w.economy.residents.iter().filter(|&(&id, r)| {
             let h = r.home;
             let n = self.family(h).0;
             let crowded = n > self.room(h);
@@ -446,9 +454,17 @@ impl City {
                 && !staff.contains(&id)
                 && !w.finance.councils.iter().any(|c| c.governor == Some(id))
                 && w.finance.households.get(&h).is_some_and(|a| a.cash >= 0)
-                && score + if crowded { 20 } else { 0 } + if self.hungry(h) { 15 } else { 0 }
+                && score
+                    + 3 * pressure(h)
+                    + if crowded { 20 } else { 0 }
+                    + if self.hungry(h) { 15 } else { 0 }
                     > work + self.appeal(h) + 10
-        })?;
+        });
+        let (&id, r) = if dynamic {
+            eligible.max_by_key(|(id, r)| (pressure(r.home), std::cmp::Reverse(**id)))
+        } else {
+            eligible.next()
+        }?;
         let home = r.home;
         let n = self.family(home).0;
         let pass = |i| w.society.passport(world, map, i);
