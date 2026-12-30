@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Wilderness 5 | Publish frontier guide and integrated verification
+
+Game e1bdbed through e9b7f3b and items 8b10982 through bba0821. Verify.ps1 passed 453 tests, format, build, lint, replay, graphics and route targets. See target/reviews/20261230-152805-239.zip and separate settings_offscreen capture target/settings-review/vale_guild.png. Surface sites and independent adventurers only. One outstanding contract and fixed rewards are tuning choices. Human acceptance remains open. Next test blocked trails, repeated expeditions and competing uses of guild funds.
+
 ## 2026-12-30 | Wilderness 4 | Show frontier contracts, adventurers and cave encounters
 
 C > Frontiers gains Contracts and Volunteers. Focused UI and GPU tests passed. Inspected target/settings-review/vale_guild.png showing two drakes and a warden and scout on approach.

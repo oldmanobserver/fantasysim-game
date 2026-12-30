@@ -2,6 +2,8 @@
 
 Open a local coding session with both existing folders accessible. A chat with only an attachment can work on that copy. Confirm the actual workspace before editing. The two repositories stay independent.
 
+Open **C > Frontiers** for [guild expeditions](Alder-Vale.md#guild-expeditions). Contracts and hostile encounters are separate choices.
+
 Open **P > Peoples > Associations** to review [civic funding and festivals](Alder-Vale.md#civic-associations-and-festivals). Weekly dues and public grants start off in each town.
 
 For [elections and relief pacts](Alder-Vale.md#elect-a-council-and-negotiate-aid), load a connected map and open **World Atlas > Government**. Enable delegation separately in each participating town. Open **Council and relations** to follow the governor, weekly faction support, alliances and sanctions.

@@ -2,6 +2,10 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Frontier contracts | December 30
+
+See [guild expeditions](../../Alder-Vale.md#guild-expeditions). Weekly association review can spend earmarked merchant funds once per site. Search, retreat, injury and payday belong to street ticks. Volunteers are itinerants and their purses track external bounty payments. Keep the existing mine expedition separate. Check wilderness replay after injury and inspect the vale_guild graphics capture. Player review should compare peaceful and hostile calendars and obstruction of the only open contract.
+
 ## Civic associations | December 30
 
 See [funding and festivals](../../Alder-Vale.md#civic-associations-and-festivals). Live local midnights read attendance after the culture and temple reviews. The association funds are earmarked outside accounts. Dues and grants transfer money out of local accounts. Charity returns two crowns. Service construction charges only the town share. Festival and sponsorship costs consume the earmarked balance directly. Existing service validation and undo cover the whole placement.

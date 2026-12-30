@@ -340,6 +340,19 @@ In **Council > Diplomacy > Neighbors**, choose **North Bridge** to visit the cro
 
 For an optional market-to-market trip, choose **Find Vale exit** and connect the marked eastern square to your trade gate and a staffed market with surface roads. Order weekly trade and select **Track caravan**. The next cart uses the connected route. A break ahead of the cart holds it until you restore its street. Without a complete approach at dispatch, the Vale hands the order over at the eastern boundary. The paid order is independent of the neighbors' grain and tool exchange.
 
+### Guild expeditions
+
+Open **C > Frontiers** and turn on **Contracts**. Leave **Threats** off for peaceful treasure hunting. Resume the town clock.
+
+1. Place a Guild beside a road serving homes. Leave open land along the network. Use normal finances and enable **Dues** or **Grants** under [P > Peoples > Associations](#civic-associations-and-festivals).
+2. Check **Volunteers** for the guild balance. At the weekly review, merchants with members, 10 influence and 12 crowns can sponsor a site. A failed search costs nothing. Contracts and manual scouting share the twelve natural sites.
+3. Choose **Next site** to watch a pair travel. A scout doubles search speed. A warden adds one defense. A medic cuts injury recovery from 720 ticks to 360. These travelers have their own purses and do not occupy local homes or jobs.
+4. The guild spends four crowns on scouting and sets aside eight for the pair. Each volunteer gains four crowns and one renown when the relic reaches town. The town gains six research. Check the history book for the return.
+
+With citywide threats on, packs can reach four beasts at an unexplored site. A staffed Watch house on the trail network helps contain them. A failed guild attempt injures the lead volunteer. The next party can recruit a replacement and receive an escort. The town pays no retreat fee for guild work.
+
+Only one guild contract can be open. If work stalls, clear the site and restore a path to a road. Turning off Contracts stops future postings and leaves the current bounty intact. Caves are surface sites. For underground exploration use the Expedition tab.
+
 ### An expedition without combat
 
 Choose **City > Defense > Frontiers**. Scout up to twelve sites for 40 crowns each. Keep a way open from the nearest street. Three companies choose their own destinations. A successful return brings six research points. Removing a completed castle can leave a ruin with a twelve-point relic. The history book records the site, discovery and return. Building over a route can interrupt retrieval.
