@@ -2,7 +2,7 @@
 
 Open a local coding session with both existing folders accessible. A chat with only an attachment can work on that copy. Confirm the actual workspace before editing. The two repositories stay independent.
 
-For [elections and relief pacts](Alder-Vale.md#elect-a-council-and-negotiate-aid), load a connected map and open **World Atlas > Government**. Enable delegation separately in each participating town.
+For [elections and relief pacts](Alder-Vale.md#elect-a-council-and-negotiate-aid), load a connected map and open **World Atlas > Government**. Enable delegation separately in each participating town. Open **Council and relations** to follow the governor, weekly faction support, alliances and sanctions.
 
 To play [Connected Realms](Alder-Vale.md#connected-realms), open **World Atlas** from the main or pause menu. Link saved towns or start a new connected map. Use **Trade** to set local terms and **Load** to manage the partner. The ordinary Load Game slots remain separate.
 

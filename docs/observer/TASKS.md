@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Political life 5 | Document council decisions and integrated verification
+
+Game afd6cd9 through e476c87 and items 65db260 through a746e0f. Player guide, PLAN, START-HERE and Road-to-1 reflect the new rules. Verify.ps1 passed 446 standard tests, format, build, lint, replay, capture and route targets. Review target/reviews/20261230-145548-206.zip and settings_offscreen output target/settings-review/connected_cabinet.png. Voting thresholds, personality effects and treaty terms are tuning choices. Independent observation remains open. Next measure exclusion, coalition stability and household outcomes over longer runs.
+
 ## 2026-12-30 | Political life 4 | Show governors, faction surveys and diplomatic records in the Atlas
 
 Menu journey and GPU review passed. Inspected six rows on Government and five counterparties on Council and relations at 1280 by 720.

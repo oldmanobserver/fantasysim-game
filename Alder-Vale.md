@@ -13,19 +13,31 @@
 
 Load a connected map. Open **World Atlas > Government** and select **Delegate grants + pacts**. Repeat in each participating town. Manual control is the default. This choice affects only town grants and relief pacts. Supply delegation, crisis relief, trade terms, local village governors and tax settings remain separate.
 
-On the next world day divisible by seven, each household account casts one vote. A council holds its mandate for 28 days. An empty town waits for households. Votes use the first applicable row, with ties settled in table order.
+On the next world day divisible by seven, each household account casts one vote. The council normally serves 28 days. An empty town waits for households. If at least two thirds of households oppose the ruling faction for two weekly surveys in a row, an early election takes place. Ties between factions favor Care, then Work, then Trade.
 
-| Mandate | Household vote | Weekly recipient |
+Open **Council and relations** to compare weekly support with the last election on Government. A household below eight crowns backs Care. Otherwise a household without wages normally backs Work and others back Trade. From 8 through 43 crowns, local participation can change a vote. Hearth worship or festival joy and grove tending favor Care, forge attendance favors Work and guild or library exchange favors Trade. Each influence adds one point, including one for Work without wages. In a tie for first the household keeps its economic preference if possible.
+
+| Faction | Weekly grant recipient |
+| --- | --- |
+| Care | Poorest home below 8 crowns |
+| Work | Least funded firm below 44 crowns, or 60 under a Builder |
+| Trade | Least funded profitable firm below 230 crowns |
+
+An eligible recipient gets six crowns. Towns keep the larger of 500 crowns and 30 days of spending after debt. Unlimited funds or arrears prevent outgoing payments. The governor is an available working-age resident. The council favors a candidate who backs its mandate, then the incumbent. A governor who leaves or becomes unavailable is replaced at the weekly review. Standing policy continues during a vacancy.
+
+| Governor | Governing style | Weekly pact offer |
 | --- | --- | --- |
-| Care | Less than 8 crowns | Poorest home below 8 crowns |
-| Work | No wages | Least funded firm below 44 crowns |
-| Trade | Other households | Least funded profitable firm below 230 crowns |
+| Steward | Keeps 60 extra crowns before local grants | 6 crowns |
+| Builder | Extends eligibility for Work grants | 9 crowns |
+| Envoy | Builds trust and resolves grievances faster | 12 crowns |
 
-A local grant transfers six crowns if a recipient qualifies. Towns keep the larger of 500 crowns and 30 days of spending after debt. Unlimited funds or arrears prevent outgoing payments. Follow the local record for the election, recipient address or reason a payment was held.
+Each eligible council approaches one other town. It compares trust in bands of ten, trading links, compatible mandates, cultural ties and existing partnerships, with the lower map ID breaking a tie. Shared heritage and customs build affinity. Library exchange also rewards contact across different backgrounds. Only mutual choices form a pact. A third town can stay unpaired.
 
-Every week, eligible councils prefer partners with freight in transit or positive unpaused offers and requests. Next they favor Care paired with Trade, or Work paired with Work. An existing partner wins the next tie, then the lowest map ID. Only mutual choices sign a pact. A third town can remain unpaired. Customs must be open and both towns must use normal funds.
+**Relief pacts** require open customs and normal funds. The smaller offer sets the weekly limit, with a vacant office offering 12 crowns. Transfers cover the partner's reserve shortfall up to the donor's available surplus. **End delegation** withdraws immediately.
 
-A pact covers up to 12 crowns of a partner's reserve shortfall each week, limited by donor surplus. Both records show the transfer. Closing customs ends a pact at review. **End delegation** withdraws immediately. Neither action cancels existing freight contracts. Open the other map through the Atlas to see its side of the decision.
+**Trade alliances** require two or more pact reviews, trust of at least 30 on both sides and no grievances. Each completed shipment adds one trust for participating councils. Weekly pact reviews add eight, or twelve with an Envoy. New delegated deals between allies lower the asking price by one crown per unit. Market prices can still exceed that floor. Both towns must also delegate supply to negotiate these purchases.
+
+**Sanctions** apply when a pact partner alone closes customs at review. The other council loses 25 trust in that partner and records five grievance points. At three or more points it blocks new delegated deals and pacts with that town. Reopen both customs gates. Each open review clears one point, or two with an Envoy. Sanctions leave standing orders and loaded cargo intact. Ordinary route closures can still delay a cart.
 
 ### Try a grain order
 
