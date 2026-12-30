@@ -71,6 +71,11 @@ impl Realm {
             let f = &c.world.finance;
             let reserve = 500.max(7 * f.spending) + f.debt + f.arrears;
             let mut budget = (f.cash - reserve).clamp(0, 200) as u32;
+            let council = &self.book.members[i].government;
+            let recovering = council.enabled
+                && council.elected.is_some()
+                && budget < 100
+                && (c.world.economy.relief.missed > 0 || f.hardship > 0 || f.arrears > 0);
             let mut note = if market(c).is_none() {
                 "Connect a cart market"
             } else if c.world.trade.closed {
@@ -89,7 +94,9 @@ impl Realm {
                 }
                 let mut status = format!("{} short by {gap}", g.name());
                 if open && policy == Supply::Delegate {
-                    if budget < 2 {
+                    if recovering && !matches!(g, Cargo::Grain | Cargo::Tools) {
+                        status.push_str(" / saving for grain and tools");
+                    } else if budget < 2 {
                         status.push_str(" / protecting treasury");
                     } else if let Some((supplier, qty, cost)) = self.source(live, i, g, gap, budget)
                     {
@@ -206,10 +213,22 @@ impl Realm {
             if price > ceiling || price > budget {
                 continue;
             }
-            offers.push((price, std::cmp::Reverse(qty), m.id, i, l, carrying));
+            // Prefer a struggling producer only at equal price and quantity.
+            let f = &a.world.finance;
+            let relief = self.book.members[j].government.enabled
+                && self.book.members[j].government.elected.is_some()
+                && f.cash - f.debt - f.arrears < (7 * f.spending).max(500) + 100;
+            offers.push((
+                price,
+                std::cmp::Reverse(qty),
+                (!relief, m.id),
+                i,
+                l,
+                carrying,
+            ));
         }
         offers.sort_by_key(|o| (o.0, o.1, o.2));
-        for (_, _, from, i, mut line, carrying) in offers {
+        for (_, _, (_, from), i, mut line, carrying) in offers {
             let incoming = self.book.incoming(line.key);
             let (lo, hi) = self.towns.split_at_mut(i.max(j));
             let (a, b) = match (lo[i.min(j)].as_mut(), hi[0].as_mut()) {
@@ -304,6 +323,27 @@ mod tests {
         }
         assert_eq!(c.world.economy.spares, 10);
         assert_eq!(w.book.members[0].government.relation(2).deliveries, 1);
+        Ok(())
+    }
+    #[test]
+    fn supply_recovery_breaks_equal_offer_ties() -> Result<(), String> {
+        let mut realm = Realm::create(800);
+        for (tools, cash) in [(100, 5000), (100, 510), (0, 5000)] {
+            let mut c = village();
+            c.world.economy.spares = tools;
+            c.world.economy.tool_use = [1; 7];
+            c.world.finance.cash = cash;
+            realm.add(c, None)?;
+            realm.book.members.last_mut().unwrap().supply = Supply::Delegate;
+        }
+        let (mut w, mut c) = realm.activate(2)?;
+        let g = &mut w.book.members[2].government;
+        g.enabled = true;
+        g.elected = Some(7);
+        assert_eq!(
+            w.source(&mut c, 2, Cargo::Tools, 10, 100),
+            Some((2, 10, 20))
+        );
         Ok(())
     }
     #[test]

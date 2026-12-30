@@ -69,7 +69,10 @@ impl Realm {
             };
             let need =
                 f.hardship.max(chronic) + c.world.economy.relief.missed + (paused + failed) as u32;
-            if distressed && need > 0 {
+            // Once a week, cover gaps that persist outside a named shock.
+            let recovery = self.book.tick.is_multiple_of(7 * DAY)
+                && f.cash - f.debt - f.arrears < (7 * f.spending).max(500) + 100;
+            if (distressed || recovery) && need > 0 {
                 requests.push((need, i));
             } else if !distressed && need == 0 && f.arrears == 0 {
                 let free = f.cash - f.debt - (f.spending * 30).max(500);
@@ -81,7 +84,15 @@ impl Realm {
         // Largest shortfall first, one pairing per town per day.
         requests.sort_unstable();
         donors.sort_unstable();
-        for ((need, to), (free, from)) in requests.into_iter().rev().zip(donors.into_iter().rev()) {
+        for (need, to) in requests.into_iter().rev() {
+            let members = &self.book.members;
+            let Some(index) = donors.iter().rposition(|&(_, from)| {
+                !members[from].government.sanctions(members[to].id)
+                    && !members[to].government.sanctions(members[from].id)
+            }) else {
+                continue;
+            };
+            let (free, from) = donors.remove(index);
             let amount = (12 * i64::from(need)).min(60).min(free);
             grant(self.towns[from].as_mut().unwrap_or(&mut *live), -amount);
             grant(self.towns[to].as_mut().unwrap_or(&mut *live), amount);
@@ -148,6 +159,26 @@ mod tests {
         }
         println!("Score {low} to {high}, grants {grants}, harvest failures {failures} town-days, demand crashes {crashes} town-days");
         assert_eq!((failures, crashes), (42, 84));
+        Ok(())
+    }
+    #[test]
+    fn crisis_aid_between_shocks_respects_reserves() -> Result<(), String> {
+        let (mut w, mut c) = pair()?;
+        c.world.finance.cash = 500;
+        c.world.finance.hardship = 2;
+        let donor = w.towns[1].as_mut().unwrap();
+        donor.world.finance.hardship = 0;
+        donor.world.economy.relief.missed = 0;
+        let f = &mut donor.world.finance;
+        let reserve = f.debt + (30 * f.spending).max(500);
+        f.cash = reserve + 9;
+        w.book.tick = 6 * DAY;
+        w.mutual_aid(&mut c);
+        assert_eq!(c.cycle().unwrap().received, 0);
+        w.book.tick += DAY;
+        w.mutual_aid(&mut c);
+        assert_eq!(c.cycle().unwrap().received, 9);
+        assert_eq!(w.town(&c, 1).world.finance.cash, reserve);
         Ok(())
     }
     #[test]

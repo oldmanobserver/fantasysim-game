@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional strategy 2 | Protect essential imports and extend opt-in recovery aid
+
+Elected buyers protect food and tools in distress and prefer a low-reserve producer on equal terms. Weekly relief honors consent, sanctions and donor reserves. Passed 77 connected tests plus the new supplier preference check.
+
 ## 2026-12-30 | Regional strategy 1 | Divert outmatched elected campaigns to supplied road patrols
 
 Count only columns at the pass. Allies extend patrol cover and past defeats encourage longer protection. Leave manual assaults and defense pacts intact. All 17 muster tests passed.
