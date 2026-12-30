@@ -20,6 +20,10 @@ pub const LIMIT: usize = 6;
 #[serde(deny_unknown_fields)]
 pub struct Member {
     #[serde(default)]
+    pub supply: Supply,
+    #[serde(default)]
+    pub bulletin: String,
+    #[serde(default)]
     pub frontier: Frontier,
     pub id: u64,
     pub source: Option<usize>,
@@ -111,6 +115,8 @@ impl Realm {
         town.undo.clear();
         town.redo.clear();
         self.book.members.push(Member {
+            supply: Supply::Manual,
+            bulletin: String::new(),
             frontier: Default::default(),
             id: self.book.next,
             joined: self.book.tick,

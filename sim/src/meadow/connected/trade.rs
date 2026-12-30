@@ -150,7 +150,9 @@ impl Key {
     }
 }
 mod cargo;
+mod supply;
 pub use cargo::Cargo;
+pub use supply::Supply;
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Event {
     pub tick: u64,
@@ -233,7 +235,8 @@ impl Book {
     pub(super) fn valid_trade(&self) -> bool {
         let known = |id| self.members.iter().any(|m| m.id == id);
         let mut keys = std::collections::BTreeSet::new();
-        self.events.len() <= 256
+        self.members.iter().all(|m| m.bulletin.len() <= 160)
+            && self.events.len() <= 256
             && self
                 .events
                 .iter()
@@ -509,7 +512,10 @@ impl Realm {
                 Cargo::Tools => c.world.economy.spares as u32,
                 g => g.supply(c, shop),
             };
-            let keep = l.local_reserve(c, shop);
+            let mut keep = l.local_reserve(c, shop);
+            if self.book.members[self.book.active].supply != Supply::Manual {
+                keep = keep.max(supply::floor(c, shop, l.key.cargo));
+            }
             format!(
                 "Stock {stock}   /   Auto reserve {keep}   /   Above reserve {}",
                 stock.saturating_sub(keep)
@@ -551,12 +557,23 @@ fn pay_producers(c: &mut City, cargo: Cargo, cost: u32) {
         count -= 1;
     }
 }
+#[cfg(test)]
 fn review(
     l: &mut Line,
     a: &mut City,
     b: &mut City,
     t: u64,
     space: [u32; 2],
+) -> Result<String, &'static str> {
+    settle(l, a, b, t, space, Supply::Manual)
+}
+fn settle(
+    l: &mut Line,
+    a: &mut City,
+    b: &mut City,
+    t: u64,
+    space: [u32; 2],
+    policy: Supply,
 ) -> Result<String, &'static str> {
     let key = l.key;
     if l.load.is_none() {
@@ -602,6 +619,9 @@ fn review(
     if l.load.is_none() {
         if l.adaptive[0] {
             reserve = l.local_reserve(a, src);
+        }
+        if policy != Supply::Manual {
+            reserve = reserve.max(supply::floor(a, src, key.cargo));
         }
         if l.adaptive[1] {
             let (local, target) = l.demand(b, dst);
@@ -815,6 +835,9 @@ impl Realm {
             );
         }
         self.match_orders(live);
+        if daily {
+            self.review_supplies(live);
+        }
         self.migrate(live);
         self.frontier_tick(live);
         changed
@@ -879,7 +902,14 @@ impl Realm {
                 .as_ref()
                 .map(|x| (u64::from(x.qty), u64::from(x.cost)));
             let dest = &mut incoming[j][l.key.cargo as usize];
-            let outcome = review(l, a, b, book.tick, [carrying[i], *dest]);
+            let outcome = settle(
+                l,
+                a,
+                b,
+                book.tick,
+                [carrying[i], *dest],
+                book.members[i].supply,
+            );
             if let Some(x) = &l.load {
                 carrying[i] += x.qty;
                 *dest += x.qty;

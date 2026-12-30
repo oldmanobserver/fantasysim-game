@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Supply resilience 1 | Protect export reserves and detect interrupted supply
+
+Per-town stock reviews distinguish moving and stranded consignments. Reserve checks protect local needs before loading. Release tests passed for tool reserves, stalled loads and policy persistence.
+
 ## 2026-12-30 | Adaptive commerce 4 | Exercise all cargo routes and document replenishment
 
 414 regular tests passed along with strict lint, replay, release graphics, the six-city simulation and a decade of trade. Expanded coverage for all three materials and all seven menu choices. See PLAN.md for results and forecast assumptions.
