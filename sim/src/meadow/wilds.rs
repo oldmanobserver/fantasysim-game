@@ -13,7 +13,7 @@ pub use roster::*;
 #[serde(deny_unknown_fields)]
 pub struct Ruin {
     #[serde(default)]
-    pub job: Job,
+    pub job: QuestKind,
     #[serde(default)]
     pub artisan: bool,
     #[serde(default)]
@@ -54,13 +54,13 @@ pub struct Mission {
     pub rescues: u8,
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Job {
+pub enum QuestKind {
     #[default]
     Relic,
     Patrol,
     Escort,
 }
-impl Job {
+impl QuestKind {
     pub fn pay(self) -> u8 {
         match self {
             Self::Relic => 4,
@@ -82,7 +82,7 @@ impl Job {
 pub const ROOMS: [&str; 3] = ["Entry shaft", "Echo gallery", "Ember vault"];
 impl Ruin {
     pub fn dungeon(&self) -> bool {
-        self.contract && self.job == Job::Relic && self.cave()
+        self.contract && self.job == QuestKind::Relic && self.cave()
     }
     fn search(&mut self, team: &mut Company, heroes: &[Adventurer; 9], seed: u32) {
         if self.dungeon() {
@@ -116,9 +116,9 @@ impl Ruin {
     }
     pub fn relic(&self) -> &'static str {
         match self.job {
-            Job::Escort => return "Lost courier",
-            Job::Patrol => return "Trail report",
-            Job::Relic => {}
+            QuestKind::Escort => return "Lost courier",
+            QuestKind::Patrol => return "Trail report",
+            QuestKind::Relic => {}
         }
         match self.former {
             Some(CastleKind::Keep) => "Watch banner",
@@ -128,7 +128,7 @@ impl Ruin {
         }
     }
     pub fn reward(&self) -> u64 {
-        if self.job != Job::Relic {
+        if self.job != QuestKind::Relic {
             return 2;
         }
         if self.former.is_some() {
@@ -198,7 +198,7 @@ impl City {
             gate: e.gate,
             former: Some(e.kind),
             contract: false,
-            job: Job::Relic,
+            job: QuestKind::Relic,
             artisan: false,
             party: None,
             mission: Mission::default(),
@@ -303,7 +303,7 @@ impl City {
             .into_iter()
             .min()
             .ok_or("Need open land beside a road")?;
-        let mut job = Job::Relic;
+        let mut job = QuestKind::Relic;
         let mut artisan = false;
         if contract {
             let ledger = &self.world.associations;
@@ -311,18 +311,18 @@ impl City {
             let last = sites.iter().rev().find(|r| r.contract).map(|r| r.job);
             if posted > 0 {
                 if self.threats_enabled()
-                    && last != Some(Job::Patrol)
+                    && last != Some(QuestKind::Patrol)
                     && (!self.world.wilds.migrants.is_empty()
                         || sites.iter().any(|r| r.setbacks > 0 || r.beasts > 1))
                 {
-                    job = Job::Patrol;
-                } else if last != Some(Job::Escort)
-                    && (ledger.bid(Job::Escort.cost()).is_some()
+                    job = QuestKind::Patrol;
+                } else if last != Some(QuestKind::Escort)
+                    && (ledger.bid(QuestKind::Escort.cost()).is_some()
                         || (posted % 3 == 1 && self.world.associations.grants))
                 {
-                    job = Job::Escort;
+                    job = QuestKind::Escort;
                 } else if ledger.bid(12).is_none() {
-                    job = Job::Patrol;
+                    job = QuestKind::Patrol;
                 }
             }
             let sponsor = ledger.bid(job.cost()).ok_or("Waiting for guild funds")?;
@@ -431,7 +431,7 @@ impl City {
             .ruins
             .iter()
             .filter(|r| {
-                r.job == Job::Patrol && r.returned.is_some_and(|d| day.saturating_sub(d) < 14)
+                r.job == QuestKind::Patrol && r.returned.is_some_and(|d| day.saturating_sub(d) < 14)
             })
             .map(|r| r.at)
             .collect();
@@ -528,7 +528,7 @@ impl City {
             }
             if t.retreat || r.found.is_some() || r.mission.carrying {
                 if t.progress > 0 {
-                    if r.job == Job::Escort
+                    if r.job == QuestKind::Escort
                         && r.found.is_some()
                         && !self.world.ticks.is_multiple_of(16)
                     {
@@ -554,7 +554,7 @@ impl City {
                     let recall = match w.rescue {
                         Rescue::Recall => true,
                         Rescue::Retry => false,
-                        Rescue::Guild => r.job != Job::Relic && funds < 10 && r.pressure >= 6,
+                        Rescue::Guild => r.job != QuestKind::Relic && funds < 10 && r.pressure >= 6,
                     };
                     if recall || r.mission.rescues >= 2 {
                         r.mission.withdrawn = Some(day);
@@ -598,25 +598,29 @@ impl City {
                 t.retreat = true;
                 r.injury(&mut w.heroes, self.world.ticks);
                 if let Some([lead, _]) = r.party {
+                    r.mission.depth = r.depth(t);
                     r.mission.stranded = Some(lead);
-                    r.mission.depth = if r.dungeon() { t.study.div_ceil(4) } else { 0 };
                     changed = true;
                 }
                 if !r.contract && r.losses < 40 && self.finance_charge(4) {
                     r.losses = r.losses.saturating_add(4);
                 }
             } else {
-                if r.job == Job::Patrol {
+                if r.job == QuestKind::Patrol {
                     r.beasts = r.beasts.saturating_sub(1);
                     r.pressure = r.beasts * 2;
                     t.study = (t.study + 3).min(12);
-                } else if r.job == Job::Escort {
+                } else if r.job == QuestKind::Escort {
                     t.study = (t.study + 4).min(12);
                 } else {
                     r.search(t, &w.heroes, self.world.seed);
                 }
                 if t.study >= 12 {
-                    if hostile && r.job != Job::Patrol && r.beasts > 0 && w.migrants.len() < 12 {
+                    if hostile
+                        && r.job != QuestKind::Patrol
+                        && r.beasts > 0
+                        && w.migrants.len() < 12
+                    {
                         w.migrants.push(Migrant {
                             at: r.at,
                             species: r.kind() as u8,
@@ -660,7 +664,7 @@ impl City {
         let mut occupied = std::collections::BTreeSet::new();
         let mut active = [false; 3];
         for r in &w.ruins {
-            if (!r.contract && (r.artisan || r.job != Job::Relic))
+            if (!r.contract && (r.artisan || r.job != QuestKind::Relic))
                 || r.mission.withdrawn.is_some_and(|d| {
                     d < r.founded
                         || d > self.day()
@@ -951,7 +955,7 @@ mod tests {
                     .sum::<usize>();
                 let wounds = w.heroes.iter().map(|h| h.wounds).sum::<u32>();
                 let equipped = w.heroes.iter().filter(|h| h.equipped()).count();
-                let jobs = [Job::Relic, Job::Patrol, Job::Escort]
+                let jobs = [QuestKind::Relic, QuestKind::Patrol, QuestKind::Escort]
                     .map(|j| w.ruins.iter().filter(|r| r.job == j).count());
                 println!("jobs={jobs:?} hostile={hostile} seed={seed} dues={dues} posted={} done={done} wounds={wounds} rescues={rescues} equipped={equipped} movement_samples={moves} fund={} peak={peak}",w.ruins.len(),c.world.associations.guild_fund());
                 assert!(c.valid_wilds() && c.valid_finance() && done > 0);
@@ -997,6 +1001,10 @@ mod tests {
         assert_eq!(c.world.wilds.ruins[0].mission.mapped, 2);
         let cave = &c.world.wilds.ruins[0];
         assert_eq!(cave.mission.passage, Some(Passage::Cache));
+        assert_eq!(
+            cave.depth(&c.world.wilds.teams[cave.company.unwrap() as usize]),
+            2
+        );
         assert!((0..64).any(|seed| cave.passages(seed).len() != cave.passages(46).len()));
         let mut copy = town();
         copy.restore(&c.encode()?)?;

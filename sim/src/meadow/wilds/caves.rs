@@ -16,6 +16,16 @@ impl Passage {
     }
 }
 impl Ruin {
+    pub fn depth(&self, t: &Company) -> u8 {
+        if !self.dungeon() {
+            return 0;
+        }
+        if t.study == 4 && self.mission.lock > 0 && self.mission.stranded.is_none() {
+            2
+        } else {
+            t.study.div_ceil(4)
+        }
+    }
     pub fn passages(&self, seed: u32) -> Vec<Passage> {
         use Passage::*;
         let roll = (seed ^ u32::from(self.at)).wrapping_mul(2654435761);

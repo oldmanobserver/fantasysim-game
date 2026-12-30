@@ -73,7 +73,7 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
             let q = point(r.at) + V::Z * if r.cave() { 0.82 } else { 0. };
             block(m, q, 0.81, 0.28, 0.81, SLATE);
             block(m, q + V::Y * 0.28, 0.95, 0.12, 0.95, STONE);
-            if r.found.is_none() {
+            if r.found.is_none() && r.job == QuestKind::Relic {
                 block(m, q + V::Y * 0.4, 0.57, 0.28, 0.39, WOOD);
                 for d in [-0.18, 0.18] {
                     block(m, q + V::Y * 0.39 + V::X * d, 0.07, 0.32, 0.42, AMBER);
@@ -124,10 +124,17 @@ pub(super) fn actors(g: &Meadow, m: &mut Mesh) {
             } else {
                 (a + 1).min(t.route.len() - 1)
             };
+            let escort = r.job == QuestKind::Escort && r.found.is_some();
+            let period = if escort { 16 } else { 8 };
             let p = point(t.route[a]).lerp(
                 point(t.route[b]),
-                ((g.city.world.ticks % 8) as f32 + g.clock) / 8.,
+                ((g.city.world.ticks % period) as f32 + g.clock) / period as f32,
             );
+            if escort {
+                block(m, p, 0.23, 0.47, 0.21, AMBER);
+                block(m, p + V::Y * 0.47, 0.18, 0.17, 0.18, PLASTER);
+                block(m, p + V::new(0., 0.16, 0.16), 0.26, 0.22, 0.12, WOOD);
+            }
             if r.mission.carrying {
                 block(m, p + V::Y * 0.31, 0.48, 0.07, 0.94, WOOD);
                 block(m, p + V::Y * 0.38, 0.28, 0.16, 0.7, PLASTER);

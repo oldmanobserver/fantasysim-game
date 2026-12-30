@@ -11,6 +11,7 @@ pub(super) enum Tab {
 pub(super) enum Command {
     Scout,
     NextSite,
+    Aid,
     Contracts,
     Roster,
     Patrol,
@@ -61,6 +62,10 @@ impl Meadow {
         let m = &mut self.breach;
         m.look = false;
         match cmd {
+            Aid => {
+                self.city.rescue_policy();
+                m.look = true;
+            }
             Contracts => {
                 self.city.toggle_contracts();
                 m.look = true;
@@ -233,7 +238,7 @@ impl Meadow {
         self.refresh();
     }
 }
-fn cave_map(c: &mut Canvas<Button>, r: &Ruin, w: &Wilds) {
+fn cave_map(seed: u32, c: &mut Canvas<Button>, r: &Ruin, w: &Wilds) {
     let m = &r.mission;
     let team = r
         .company
@@ -247,59 +252,98 @@ fn cave_map(c: &mut Canvas<Button>, r: &Ruin, w: &Wilds) {
                 && t.progress + 1 == t.route.len()
                 && t.study > 0
         })
-        .map(|t| usize::from((t.study - 1) / 4));
-    c.panel([269., 478., 615., 132.], BG);
-    c.text(285., 490., 1, "BELOW THE DRAKE CAVE", GOLD);
-    c.text(
-        668.,
-        491.,
-        0,
-        &format!("{} of 3 rooms mapped", m.mapped),
-        SOFT,
-    );
-    for (i, name) in ROOMS.iter().enumerate() {
-        let x = 286. + i as f32 * 201.;
-        let known = i < usize::from(m.mapped);
-        let here = active == Some(i);
-        let stranded = m.stranded.is_some() && !m.carrying && usize::from(m.depth) == i + 1;
-        let accent = if stranded {
-            [1., 0.26, 0.09]
-        } else if here {
-            GOLD
-        } else {
-            [0.11, 0.21, 0.21]
-        };
-        if i > 0 && known {
-            c.rect([x - 24., 550., 24., 7.], accent);
+        .map(|t| usize::from(r.depth(t).saturating_sub(1)));
+    let paths = r.passages(seed);
+    let mid = 510.;
+    let base = mid - ((paths.len() - 1) as f32) * 23.;
+    c.panel([269., 383., 615., 226.], BG);
+    c.text(288., 398., 1, "DRAKE CAVE", GOLD);
+    c.text(674., 400., 0, &format!("{} rooms mapped", m.mapped), SOFT);
+    let slate = [0.095, 0.17, 0.19];
+    if m.mapped > 0 {
+        for x in [442., 704.] {
+            c.rect([x, base, 3., 2. * (mid - base) + 3.], slate);
         }
-        c.rect([x, 521., 178., 73.], accent);
-        c.rect([x + 2., 523., 174., 69.], [0.027, 0.05, 0.063]);
-        c.center(
-            x + 89.,
-            534.,
-            0,
-            if known { name } else { "Unexplored" },
-            if known { WHITE } else { SOFT },
-        );
-        let status = if stranded {
-            "Awaiting aid"
-        } else if here {
-            "Party here"
-        } else if !known {
-            "?"
-        } else if i == 2 && r.found.is_some() {
-            "Relic found"
+        for x in [420., 704.] {
+            c.rect([x, mid, 25., 3.], slate);
+        }
+    }
+    let mut node = |x: f32, y: f32, width: f32, label: &str, chosen: bool, here: bool| {
+        let color = if here {
+            GOLD
+        } else if chosen {
+            [0.13, 0.46, 0.38]
         } else {
-            "Charted"
+            slate
         };
+        c.rect([x, y - 18., width, 36.], color);
+        c.rect([x + 2., y - 16., width - 4., 32.], [0.024, 0.05, 0.06]);
         c.center(
-            x + 89.,
-            565.,
+            x + width / 2.,
+            y - 8.,
             0,
-            status,
-            if here || stranded { accent } else { SOFT },
+            label,
+            if here {
+                GOLD
+            } else if chosen {
+                WHITE
+            } else {
+                SOFT
+            },
+        );
+    };
+    node(
+        285.,
+        mid,
+        136.,
+        if m.mapped > 0 { ROOMS[0] } else { "Entrance" },
+        m.mapped > 0,
+        active == Some(0),
+    );
+    node(
+        729.,
+        mid,
+        136.,
+        if m.mapped == 3 {
+            ROOMS[2]
+        } else {
+            "Unexplored"
+        },
+        m.mapped == 3,
+        active == Some(2),
+    );
+    for (i, path) in paths.iter().enumerate() {
+        let chosen = m.passage == Some(*path);
+        let y = base + i as f32 * 46.;
+        node(
+            444.,
+            y,
+            262.,
+            if m.mapped > 0 { path.name() } else { "?" },
+            chosen,
+            chosen && active == Some(1),
         );
     }
+    let status = if let Some(id) = m.stranded {
+        format!(
+            "Rescue   {}   /   Depth {}",
+            VOLUNTEERS[id as usize], m.depth
+        )
+    } else if r.cache() && r.returned.is_some() {
+        "Rare equipment delivered".into()
+    } else if r.found.is_some() {
+        "Vault cleared".into()
+    } else if m.withdrawn.is_some() {
+        "Expedition recalled".into()
+    } else {
+        match m.passage {
+            Some(Passage::Cache) => format!("Armory lock {}/4   /   +1 risk", m.lock),
+            Some(Passage::Gallery) => "Shelter   /   +1 defense".into(),
+            Some(Passage::Chute) => "Shortcut   /   Fast descent".into(),
+            None => "The party chooses a route at the fork.".into(),
+        }
+    };
+    c.center(576., 583., 0, &status, WHITE);
 }
 pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
     let m = &g.breach;
@@ -353,6 +397,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             let threats = g.city.threats_enabled();
             tool("Scout ruins   40", Scout, false);
             tool("Next site", NextSite, false);
+            tool(w.rescue.label(), Aid, w.rescue != Rescue::Guild);
             tool(
                 if w.contracts {
                     "Contracts ON"
@@ -396,7 +441,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 "Free companies seek relics.".into(),
                 "".into(),
                 format!("Guild fund   {} cr", g.city.world.associations.guild_fund()),
-                "Weekly contracts cost 12 cr.".into(),
+                "Contracts cost 10 to 14 cr.".into(),
                 "Serve homes with a Guild.".into(),
                 "Need members, influence 10".into(),
                 "and a limited treasury.".into(),
@@ -426,7 +471,12 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                         "Peaceful survey".into()
                     },
                     if r.contract {
-                        format!("Guild bounty 8   Injuries {}", r.setbacks)
+                        format!(
+                            "{} {}   {} cr each",
+                            if r.artisan { "Artisan" } else { "Merchant" },
+                            r.job.label(),
+                            r.job.pay()
+                        )
                     } else {
                         format!("Retreat costs   {} cr", r.losses)
                     },
@@ -486,13 +536,29 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                         } else if r.mission.stranded.is_some() {
                             "Rescue in progress".into()
                         } else if r.found.is_some() {
-                            "Returning with relic".into()
+                            match r.job {
+                                QuestKind::Escort => "Escorting courier",
+                                QuestKind::Patrol => "Filing trail report",
+                                QuestKind::Relic => "Returning with relic",
+                            }
+                            .into()
                         } else if t.progress + 1 == t.route.len() {
-                            format!("Searching   {}/12", t.study)
+                            format!(
+                                "{}   {}/12",
+                                match r.job {
+                                    QuestKind::Escort => "Finding courier",
+                                    QuestKind::Patrol => "Patrolling",
+                                    QuestKind::Relic => "Searching",
+                                },
+                                t.study
+                            )
                         } else {
                             format!("Trail   {} of {}", t.progress + 1, t.route.len())
                         });
                     }
+                } else if let Some(day) = r.mission.withdrawn {
+                    lines.push(format!("Day {day}   Recalled"));
+                    lines.push("Bounty spent on relief".into());
                 } else if !g.city.ruins_clear(r.at) {
                     lines.push("Buried under development".into());
                 } else {
@@ -500,15 +566,16 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 }
             }
             if let Some(r) = w.ruins.get(m.site).filter(|r| r.dungeon() && !m.roster) {
-                cave_map(c, r, w);
+                cave_map(g.city.world.seed, c, r, w);
             }
             if m.roster {
                 lines = vec![
                     format!(
-                        "Guild {} cr   Cost 12",
-                        g.city.world.associations.guild_fund()
+                        "Merchants {}   Artisans {}",
+                        g.city.world.associations.guild_fund(),
+                        g.city.world.associations.artisan_fund()
                     ),
-                    "Name / Role / Lv / Gear / Fame / cr".into(),
+                    "Name / Role / Lv / Gear / XP / cr".into(),
                 ];
                 for (i, h) in w.heroes.iter().enumerate() {
                     let rest = h.ready.saturating_sub(g.city.world.ticks);
@@ -531,7 +598,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                     );
                 }
                 lines.push("Gear costs 4 on return 2.".into());
-                lines.push("Mastery on return 4.".into());
+                lines.push("Rare gear adds 1 skill.".into());
             }
             (
                 if m.roster {
@@ -541,10 +608,14 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 },
                 lines,
                 [
+                    "Keep rescue trails open.",
+                    match w.rescue {
+                        Rescue::Guild => "Guild decides on a retry.",
+                        Rescue::Recall => "Recall ends work after aid.",
+                        Rescue::Retry => "Retry once after aid.",
+                    },
+                    "Recall spends pay on relief.",
                     "Threats apply citywide.",
-                    "Manual retreat costs 4 cr.",
-                    "Rescue trips are free.",
-                    "Watch houses help by road.",
                 ],
             )
         }
@@ -676,6 +747,8 @@ mod tests {
         g.city.edit(a, a + 12, Road);
         g.act(Breach(Toggle));
         g.act(Breach(Page(Tab::Frontiers)));
+        g.act(Breach(Aid));
+        assert_eq!(g.city.world.wilds.rescue, Rescue::Recall);
         g.act(Breach(Contracts));
         assert!(g.city.world.wilds.contracts);
         g.act(Breach(Roster));
