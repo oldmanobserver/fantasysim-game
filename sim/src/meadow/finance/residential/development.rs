@@ -97,3 +97,86 @@ impl Tenure {
         self.cooldown = 30;
     }
 }
+
+impl HousingMarket {
+    pub(in crate::meadow) fn invested(&self, id: Id) -> bool {
+        self.rentals.values().any(|&i| i == id)
+    }
+    pub(super) fn valid_rentals(&self) -> bool {
+        let mut seen = std::collections::BTreeSet::new();
+        (0..=LIMIT).contains(&self.local_rent)
+            && self.rentals.iter().all(|(&owner, &unit)| {
+                seen.insert(unit)
+                    && self
+                        .contracts
+                        .get(&owner)
+                        .is_some_and(|t| t.owned && t.debt == 0)
+                    && self.contracts.get(&unit).is_some_and(|t| !t.owned)
+            })
+    }
+    pub(super) fn invest(&mut self, accounts: &mut BTreeMap<Id, Account>, outside: &mut i64) {
+        // One additional rental per owner. Match cheapest occupied units
+        // to the most liquid owners, retaining a 500 crown cash cushion.
+        let taken: std::collections::BTreeSet<_> = self.rentals.values().copied().collect();
+        let mut buyers = Vec::new();
+        let mut units = Vec::new();
+        for (&id, t) in &self.contracts {
+            let Some(a) = accounts.get(&id) else { continue };
+            if t.owned && t.debt == 0 && a.cash > 500 && !self.rentals.contains_key(&id) {
+                buyers.push((std::cmp::Reverse(a.cash), id));
+            } else if !t.owned
+                && t.missed == 0
+                && t.cooldown == 0
+                && !taken.contains(&id)
+                && t.price <= t.rent * 240
+            {
+                units.push((t.price, id));
+            }
+        }
+        buyers.sort_unstable();
+        units.sort_unstable();
+        for ((std::cmp::Reverse(cash), buyer), (price, unit)) in buyers.into_iter().zip(units) {
+            if cash < price + 500 {
+                break;
+            }
+            accounts.get_mut(&buyer).unwrap().cash -= price;
+            *outside += price;
+            self.rentals.insert(buyer, unit);
+            self.investments = self.investments.saturating_add(1);
+        }
+    }
+}
+impl City {
+    pub fn sell_home(&mut self, selected: Option<Id>) -> &'static str {
+        let Some(id) = selected.filter(|&i| i < SIZE).map(|i| self.root(i)) else {
+            return "Inspect an owned home first.";
+        };
+        let f = &self.world.finance;
+        let Some(m) = f
+            .housing
+            .as_ref()
+            .filter(|m| m.active && m.development && m.owns(id) && f.households.contains_key(&id))
+        else {
+            return "Select an owner with development enabled.";
+        };
+        let unit = m.rentals.get(&id).copied().unwrap_or(id);
+        let t = &m.contracts[&unit];
+        let proceeds = t.price * 9 / 10 - t.debt;
+        if proceeds < 0 {
+            return "Offer below outstanding mortgage.";
+        }
+        self.checkpoint();
+        let f = &mut self.world.finance;
+        let m = f.housing.as_mut().unwrap();
+        m.rentals.remove(&id);
+        m.contracts.get_mut(&unit).unwrap().release();
+        m.resales = m.resales.saturating_add(1);
+        f.households.get_mut(&id).unwrap().cash += proceeds;
+        f.outside -= proceeds;
+        if id == unit {
+            "Home sold. Family remains as tenants."
+        } else {
+            "Rental sold. Tenants remain."
+        }
+    }
+}

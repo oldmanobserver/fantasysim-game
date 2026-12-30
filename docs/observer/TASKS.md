@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Property development 2 | Match rental investors and transfer resale proceeds
+
+Two focused tests passed including rental income, local tenant buyout, municipal lease exclusion and voluntary sales.
+
 ## 2026-12-30 | Property development 1 | Finance owner occupation and settle distressed sales
 
 Verified mortgage equity, a mid-loan save, full payoff and a seven-payment default with balanced cash.

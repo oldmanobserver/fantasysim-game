@@ -75,9 +75,9 @@ impl City {
                 .finance
                 .housing
                 .as_ref()
-                .is_some_and(|m| m.owns(id))
+                .is_some_and(|m| m.owns(id) || m.invested(id))
         {
-            return "This household owns its home.";
+            return "A local family owns this home.";
         }
         if !(0..=3).contains(&rate) {
             return "Choose a daily rate of 0 to 3 crowns.";

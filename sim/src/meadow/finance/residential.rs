@@ -11,6 +11,12 @@ pub struct HousingMarket {
     pub loans: u64,
     #[serde(default)]
     pub resales: u64,
+    #[serde(default)]
+    rentals: BTreeMap<Id, Id>,
+    #[serde(default)]
+    pub investments: u64,
+    #[serde(default)]
+    pub local_rent: i64,
     pub affordable: bool,
     contracts: BTreeMap<Id, Tenure>,
     pub purchases: u64,
@@ -39,6 +45,8 @@ struct Tenure {
 }
 impl HousingMarket {
     pub(in crate::meadow) fn remove(&mut self, id: Id) {
+        self.rentals.remove(&id);
+        self.rentals.retain(|_, unit| *unit != id);
         self.contracts.remove(&id);
         self.turnover.remove(&id);
     }
@@ -58,6 +66,11 @@ impl HousingMarket {
             .get(&id)
             .filter(|t| t.owned)
             .map_or(0, |t| (t.price - t.debt).max(0))
+            + self
+                .rentals
+                .get(&id)
+                .and_then(|i| self.contracts.get(i))
+                .map_or(0, |t| t.price)
     }
     pub fn asking_rent(&self) -> Option<i64> {
         let count = self.contracts.len() as i64;
@@ -164,14 +177,16 @@ impl City {
     pub(super) fn valid_residential(&self) -> bool {
         let f = &self.world.finance;
         f.housing.as_ref().is_none_or(|m| {
-            m.turnover.iter().all(|(id, until)| {
-                *until <= self.world.ticks + 7 * 720
-                    && self
-                        .world
-                        .lots
-                        .get(id)
-                        .is_some_and(|l| l.kind == Homes && l.progress == 5)
-            }) && (0..=LIMIT).contains(&m.rents)
+            m.valid_rentals()
+                && m.turnover.iter().all(|(id, until)| {
+                    *until <= self.world.ticks + 7 * 720
+                        && self
+                            .world
+                            .lots
+                            .get(id)
+                            .is_some_and(|l| l.kind == Homes && l.progress == 5)
+                })
+                && (0..=LIMIT).contains(&m.rents)
                 && (0..=LIMIT).contains(&m.subsidy)
                 && m.contracts.iter().all(|(&id, t)| {
                     self.world
@@ -218,6 +233,9 @@ impl City {
         let m = f.housing.as_mut().unwrap();
         m.subsidy = 0;
         m.rents = 0;
+        m.local_rent = 0;
+        let landlords: BTreeMap<_, _> = m.rentals.iter().map(|(&a, &b)| (b, a)).collect();
+        let mut credits = Vec::new();
         let mut evict = Vec::new();
         for (each, id, people, rent, price, served) in quotes {
             let t = m.contracts.entry(id).or_default();
@@ -234,6 +252,11 @@ impl City {
                 continue;
             }
             if t.purchase(a, people, m.development, &mut f.outside) {
+                if let Some(&owner) = landlords.get(&id) {
+                    m.rentals.remove(&owner);
+                    credits.push((owner, price));
+                    m.resales = m.resales.saturating_add(1);
+                }
                 m.purchases = m.purchases.saturating_add(1);
                 if t.debt > 0 {
                     m.loans = m.loans.saturating_add(1);
@@ -251,14 +274,34 @@ impl City {
             a.cash -= paid;
             f.outside += paid + subsidy;
             m.rents += paid;
+            if let Some(&owner) = landlords.get(&id) {
+                credits.push((owner, paid + subsidy));
+                m.local_rent += paid + subsidy;
+            }
             t.missed = if paid + subsidy < rent {
                 (t.missed + 1).min(7)
             } else {
                 0
             };
             if t.missed == 7 {
+                if let Some(&owner) = landlords.get(&id) {
+                    m.rentals.remove(&owner);
+                    credits.push((owner, price * 9 / 10));
+                    m.resales = m.resales.saturating_add(1);
+                }
                 evict.push(id);
             }
+        }
+        // Post local receipts after all tenant decisions. Outside backs
+        // the mortgage principal and buys back rentals entering turnover.
+        for (id, n) in credits {
+            if let Some(a) = f.households.get_mut(&id) {
+                a.cash += n;
+                f.outside -= n;
+            }
+        }
+        if m.development {
+            m.invest(&mut f.households, &mut f.outside);
         }
         if !evict.is_empty() {
             // Take vacant units out of service for a week. The standard
@@ -289,6 +332,33 @@ mod tests {
     fn fund(c: &mut City, id: Id, n: i64) {
         let f = &mut c.world.finance;
         f.outside += std::mem::replace(&mut f.households.get_mut(&id).unwrap().cash, n) - n;
+    }
+    #[test]
+    fn property_rental() -> Result<(), String> {
+        let mut c = town()?;
+        let id = *c.world.finance.households.keys().next().unwrap();
+        fund(&mut c, id, 10000);
+        c.development_policy();
+        c.housing_day();
+        let unit = c.world.finance.housing.as_ref().unwrap().rentals[&id];
+        c.restore(&c.encode()?)?;
+        let before = c.world.finance.households[&id].cash;
+        c.housing_day();
+        let m = c.world.finance.housing.as_ref().unwrap();
+        assert_eq!(c.world.finance.households[&id].cash - before, m.local_rent);
+        assert!(m.local_rent > 0);
+        c.lease_rate(Some(unit), 1);
+        assert!(!c.world.finance.leases.contains_key(&unit));
+        let mut sale = c.clone();
+        sale.sell_home(Some(id));
+        assert!(sale.world.finance.housing.as_ref().unwrap().owns(id));
+        sale.sell_home(Some(id));
+        assert!(!sale.world.finance.housing.as_ref().unwrap().owns(id) && sale.valid_finance());
+        fund(&mut c, unit, 5000);
+        c.housing_day();
+        let m = c.world.finance.housing.as_ref().unwrap();
+        assert!(m.owns(unit) && m.resales == 1 && c.valid_finance());
+        Ok(())
     }
     #[test]
     fn property_mortgage() -> Result<(), String> {
