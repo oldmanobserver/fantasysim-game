@@ -514,6 +514,12 @@ impl City {
         if advance && self.world.ticks % (7 * 720) == 480 {
             self.exchange_posts(&mut e);
         }
+        let mut hands = BTreeMap::<Id, u64>::new();
+        if self.world.enterprises.hiring {
+            for job in e.residents.values().filter_map(|r| r.job) {
+                *hands.entry(job).or_default() += 1;
+            }
+        }
         let mut markets = BTreeMap::<Id, Vec<Id>>::new();
         let mut farms = BTreeMap::<Id, Vec<Id>>::new();
         for &id in &active {
@@ -530,6 +536,8 @@ impl City {
                         } else {
                             self.crop_rate()
                         };
+                        let extra = hands.get(&id).copied().unwrap_or(1) - 1;
+                        let rate = rate + rate * extra.min(10) / 10;
                         let phase = (self.world.ticks % 100 * 37 + u64::from(id) * 13) % 100;
                         let yield_units = rate / 100 + u64::from(phase < rate % 100);
                         let harvest = (yield_units as u32
@@ -558,6 +566,7 @@ impl City {
                         u64::from(craft),
                         self.world.ticks / 24 + u64::from(id),
                     );
+                    let kits = kits + (hands.get(&id).copied().unwrap_or(1) - 1) / 3;
                     for _ in 0..kits {
                         let farm = local[(e.repairs % local.len() as u64) as usize];
                         let stock = e.stock.get_mut(&farm).unwrap();

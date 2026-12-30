@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Labor market 2 | Link sector wages and output to staffed crews
+
+Added sector pay, skill premiums, funded jobs, farm yields, market service and workshop production. Three enterprise tests passed including wage reconciliation and contraction after losing exports.
+
 ## 2026-12-30 | Labor market 1 | Hire multiple local workers at funded private firms
 
 Optional crew hiring preserves first posts and existing employees and excludes guards, civic staff and children. Roster, toggle, save and bankruptcy checks passed.

@@ -481,6 +481,9 @@ impl City {
             f.firms = firms;
             for (&rid, r) in &w.economy.residents {
                 if let Some(j) = r.job {
+                    if w.enterprises.hiring && w.lots[&j].kind == Commerce {
+                        *plan.auction.staff.entry(j).or_default() += 1;
+                    }
                     plan.jobs
                         .push((j, r.home, w.careers.premium(rid, w.lots[&j].kind)))
                 } else if guards.contains(&rid) {
@@ -517,16 +520,24 @@ impl City {
             }
         }
         let mut wages = 0;
+        let mut posted = std::collections::BTreeSet::new();
         for &(j, h, skill) in &plan.jobs {
             let Some(home) = f.households.get_mut(&h) else {
                 continue;
             };
             let paid = if let Some(firm) = f.firms.get_mut(&j) {
+                let rate_of_pay = w.enterprises.base_wage(j, w.lots[&j].kind);
+                let extra_worker = w.enterprises.hiring && !posted.insert(j);
                 let sale = if f.exports && !w.society.embargo() {
-                    let base = 13
-                        + 2 * skill
-                        + w.enterprises.industry_bonus(j)
-                        + i64::from(w.cultures.benefit(0));
+                    // Pay the site's export premium only once. Additional workers
+                    // sell their own output and retain a smaller margin.
+                    let base = if extra_worker {
+                        rate_of_pay + 1 + skill * 2
+                    } else {
+                        13 + 2 * skill
+                            + w.enterprises.industry_bonus(j)
+                            + i64::from(w.cultures.benefit(0))
+                    };
                     let rate = if w.lots[&j].kind == Industry {
                         artisan
                     } else {
@@ -539,9 +550,15 @@ impl City {
                 firm.cash += sale;
                 firm.sales += sale;
                 f.outside -= sale;
-                let wage = firm
-                    .cash
-                    .min((11 + if sale > 0 { skill } else { 0 }) * days);
+                let wage = firm.cash.min(
+                    (rate_of_pay
+                        + if sale > 0 || w.enterprises.hiring {
+                            skill
+                        } else {
+                            0
+                        })
+                        * days,
+                );
                 firm.cash -= wage;
                 firm.wages += wage;
                 wage

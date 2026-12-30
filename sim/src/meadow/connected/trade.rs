@@ -15,21 +15,18 @@ fn workshops(c: &mut City, reserved: u64, specialty: Specialty) {
         Specialty::Grain => (0, 4, 8),
         Specialty::Tools => (3, 1, 2),
     };
-    let active: std::collections::BTreeSet<_> = c
-        .world
-        .economy
-        .residents
-        .values()
-        .filter_map(|r| r.job)
-        .collect();
+    let mut active = BTreeMap::<Id, u64>::new();
+    for job in c.world.economy.residents.values().filter_map(|r| r.job) {
+        *active.entry(job).or_default() += 1;
+    }
     let mut tools = 0;
     let mut farms = Vec::new();
-    for i in active {
+    for (i, staff) in active {
         let Some(lot) = c.world.lots.get(&i).filter(|l| l.built()) else {
             continue;
         };
         match lot.kind {
-            Industry => tools += rate,
+            Industry => tools += if rate == 0 { 0 } else { rate + (staff - 1) / 3 },
             Farms => farms.push(i),
             _ => {}
         }

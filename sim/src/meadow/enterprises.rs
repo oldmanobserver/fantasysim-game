@@ -32,6 +32,17 @@ struct Book {
 }
 
 impl Enterprises {
+    pub(super) fn base_wage(&self, id: Id, kind: Use) -> i64 {
+        if !self.hiring {
+            return PAYROLL;
+        }
+        let rate = match kind {
+            Farms => 10,
+            Industry => 12,
+            _ => PAYROLL,
+        };
+        rate + i64::from(self.expanded(id))
+    }
     pub(super) fn open(&self, id: Id) -> bool {
         self.books.get(&id).is_none_or(|b| b.bankrupt.is_none())
     }
@@ -70,11 +81,16 @@ impl City {
             Industry => 3 + area,
             _ => return 1,
         };
-        let funded = w
-            .finance
-            .firms
-            .get(&id)
-            .map_or(1, |a| (a.cash / (2 * PAYROLL)).clamp(1, 24) as usize);
+        let funded = w.finance.firms.get(&id).map_or(1, |a| {
+            let wage = w.enterprises.base_wage(id, w.lots[&id].kind);
+            let funding = (a.cash / (2 * wage)).clamp(1, 24) as usize;
+            // Local receipts must support the extra payroll if exports stop.
+            if w.finance.exports && !w.society.embargo() {
+                funding
+            } else {
+                funding.min((a.sales / wage).clamp(1, 24) as usize)
+            }
+        });
         base.min(funded)
     }
 
@@ -241,6 +257,7 @@ impl City {
                     "Staff {jobs} / {} funded posts",
                     self.job_limit(id)
                 ));
+                out.push(format!("Base wage {} cr + skill", r.base_wage(id, b.kind)));
             }
             if let Some(a) = self.world.finance.firms.get(&id) {
                 out.push(format!("Cash {}   Sales {}", a.cash, a.sales));
@@ -292,6 +309,34 @@ impl City {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn labour_payroll() -> Result<(), String> {
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        let a = tile(44, 46).unwrap();
+        c.author(creator::Action::Village, a, a)?;
+        for _ in 0..720 {
+            c.step();
+        }
+        c.finance_action(finance::Action::Hiring)?;
+        for _ in 0..720 {
+            c.step();
+        }
+        let f = &c.world.finance;
+        assert!(f.firms.values().any(|a| a.wages >= 20));
+        assert_eq!(
+            f.firms.values().map(|a| a.wages).sum::<i64>(),
+            f.households.values().map(|a| a.wages).sum::<i64>()
+        );
+        assert!(c.valid_finance() && c.world.economy.conserved());
+        let before = c.labour().1;
+        c.finance_action(finance::Action::Trade)?;
+        for _ in 0..1440 {
+            c.step();
+        }
+        assert!(c.labour().1 > before);
+        assert!(c.valid_finance() && c.world.economy.conserved());
+        Ok(())
+    }
     #[test]
     fn labour_roster() -> Result<(), String> {
         let mut c = City::new(46, [36, 12, 16, 30, 24]);
