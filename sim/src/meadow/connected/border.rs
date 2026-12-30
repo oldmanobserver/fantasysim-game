@@ -225,6 +225,73 @@ impl Realm {
 mod tests {
     use super::*;
     #[test]
+    fn muster_prioritizes_danger_without_double_counting() -> Result<(), String> {
+        let (mut w, mut live, _) = trade::tests::security_fixture()?;
+        w.add(live.clone(), None)?;
+        w.step(&mut live);
+        for c in w
+            .towns
+            .iter_mut()
+            .flatten()
+            .chain(std::iter::once(&mut live))
+        {
+            c.muster_policy(Muster::Budget);
+            c.muster_policy(Muster::Pact);
+            c.muster_policy(Muster::Claims);
+            c.muster_week();
+        }
+        let mut next = w.book.security.camps[0].clone();
+        next.towns = [2, 3];
+        next.strength = 9;
+        w.book.security.camps.push(next);
+        w.review_borders(&live);
+        assert_eq!(w.book.security.camps[0].border.troops[1], 0);
+        assert_eq!(w.book.security.camps[1].border.troops, [2, 2]);
+        assert!(w.book.security.camps[1].border.pact);
+        let gov = &mut w.book.members[2].government;
+        gov.enabled = true;
+        gov.ties.entry(2).or_default().grievance = 3;
+        w.review_borders(&live);
+        assert!(!w.book.security.camps[1].border.pact);
+        assert_eq!(w.book.security.camps[1].border.control, Control::Disputed);
+        Ok(())
+    }
+    #[test]
+    fn muster_replay_across_maps() -> Result<(), String> {
+        let (mut realm, mut buyer, _) = trade::tests::security_fixture()?;
+        for city in [&mut buyer, realm.towns[0].as_mut().unwrap()] {
+            for order in [Muster::Budget, Muster::Pact, Muster::Campaign] {
+                city.muster_policy(order);
+            }
+            city.muster_week();
+        }
+        for _ in 1..DAY {
+            realm.step(&mut buyer);
+        }
+        realm.book.security.camps[0].strength = 4;
+        realm.step(&mut buyer);
+        assert_eq!(realm.book.security.camps[0].border.campaign.days, 1);
+        let (mut switched, mut seller) = realm.stage(&buyer)?.activate(0)?;
+        for _ in 0..2 * DAY {
+            realm.step(&mut buyer);
+            switched.step(&mut seller);
+        }
+        let camp = &realm.book.security.camps[0];
+        assert_eq!(camp.border.campaign.wins, 1);
+        assert_eq!(camp.border.campaign.secured_until, 17 * DAY);
+        assert_eq!(
+            serde_json::to_vec(camp).unwrap(),
+            serde_json::to_vec(&switched.book.security.camps[0]).unwrap()
+        );
+        switched.stage(&seller)?;
+        switched.book.security.camps[0]
+            .border
+            .campaign
+            .secured_until += 1;
+        assert!(switched.stage(&seller).is_err());
+        Ok(())
+    }
+    #[test]
     fn muster_campaign_defeat_recovery_and_joint_victory() -> Result<(), String> {
         let (mut w, mut live, _) = trade::tests::security_fixture()?;
         w.step(&mut live);

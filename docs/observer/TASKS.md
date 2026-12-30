@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Frontier defense 5 | Verify campaign replay and scarce forces across three towns
+
+All six muster tests and strict simulation lint passed. The extra two regressions compare campaign outcomes after a map switch, reject an invalid protection timer and check allocation under sanctions.
+
 ## 2026-12-30 | Frontier defense 4 | Show muster budgets, pass control and campaign progress
 
 Preview action test and GPU settings_offscreen passed. Reviewed target/settings-review/connected_muster.png with two allied towns in a live campaign.
