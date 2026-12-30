@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Wilderness 2 | Recruit specialist pairs and settle bounties on return
+
+Independent volunteers choose roles, recover from injuries and earn purse and renown once on return. Four focused wilderness tests passed including save continuity.
+
 ## 2026-12-30 | Wilderness 1 | Post funded guild contracts on connected frontier roads
 
 Three frontier tests passed, including single funding, eligibility and save replay. Opt-in weekly scouting uses association funds and preserves player undo.

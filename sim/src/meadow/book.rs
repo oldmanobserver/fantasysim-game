@@ -73,8 +73,14 @@ impl Export {
         for r in &w.wilds.ruins {
             let place = format!(
                 "{} at {}, {}",
-                r.former
-                    .map_or("Ancient ruin".into(), |k| format!("Former {k:?}")),
+                r.former.map_or_else(
+                    || if r.cave() {
+                        "Drake cave".into()
+                    } else {
+                        "Ancient ruin".into()
+                    },
+                    |k| format!("Former {k:?}")
+                ),
                 r.at % super::SIDE,
                 r.at / super::SIDE
             );
@@ -90,6 +96,9 @@ impl Export {
                     ),
                 ));
                 if let Some(day) = r.returned {
+                    if let Some([a, b]) = r.party {
+                        ruins.push((day,format!("{} and {} earned four crowns each on the guild contract at {place}.",super::VOLUNTEERS[a as usize],super::VOLUNTEERS[b as usize])));
+                    }
                     ruins.push((
                         day,
                         format!(

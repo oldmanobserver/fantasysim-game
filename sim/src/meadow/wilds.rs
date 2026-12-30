@@ -2,12 +2,18 @@
 //! including return of the relic. Camera and archive reads are pure.
 use super::*;
 use std::collections::VecDeque;
+mod roster;
+pub use roster::*;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Ruin {
     #[serde(default)]
     pub contract: bool,
+    #[serde(default)]
+    pub party: Option<[u8; 2]>,
+    #[serde(default)]
+    pub setbacks: u8,
     pub at: Id,
     pub former: Option<CastleKind>,
     pub gate: Id,
@@ -65,6 +71,8 @@ pub struct Wilds {
     pub patrols_disabled: bool,
     #[serde(default)]
     pub contracts: bool,
+    #[serde(default)]
+    pub heroes: [Adventurer; 9],
 }
 
 impl City {
@@ -82,6 +90,8 @@ impl City {
             gate: e.gate,
             former: Some(e.kind),
             contract: false,
+            party: None,
+            setbacks: 0,
             founded: day,
             pressure: 0,
             losses: 0,
@@ -187,6 +197,8 @@ impl City {
             gate: at,
             former: None,
             contract,
+            party: None,
+            setbacks: 0,
             founded,
             pressure: 0,
             losses: 0,
@@ -280,6 +292,9 @@ impl City {
                     .find(|(_, t)| t.route.is_empty())
                 {
                     if let Some(path) = self.trail(r.at) {
+                        if !r.recruit(&w.heroes, self.world.ticks, hostile) {
+                            continue;
+                        }
                         t.route = path;
                         r.company = Some(index as u8);
                     }
@@ -304,6 +319,7 @@ impl City {
                         t.progress = 0;
                         t.study = 0;
                         t.retreat = false;
+                        r.party = None;
                         r.company = None;
                     }
                 }
@@ -322,10 +338,12 @@ impl City {
                 }
                 if t.retreat {
                     r.company = None;
+                    r.party = None;
                     t.retreat = false;
                     t.retreats = t.retreats.saturating_add(1);
                 } else {
                     r.returned = Some(day);
+                    r.payday(&mut w.heroes);
                     t.experience = t.experience.saturating_add(1);
                     let points = &mut self.world.services.research;
                     *points = points.saturating_add(r.reward());
@@ -337,11 +355,12 @@ impl City {
                 t.progress += 1;
             } else if hostile && u16::from(r.pressure) > 3 + guard + t.experience.min(5) as u16 {
                 t.retreat = true;
-                if r.losses < 40 && self.finance_charge(4) {
+                r.injury(&mut w.heroes, self.world.ticks);
+                if !r.contract && r.losses < 40 && self.finance_charge(4) {
                     r.losses = r.losses.saturating_add(4);
                 }
             } else {
-                t.study += 1;
+                t.study = (t.study + 1 + u8::from(r.has_role(0))).min(12);
                 if t.study >= 12 {
                     r.found = Some(day);
                     r.pressure = 0;
@@ -363,6 +382,9 @@ impl City {
                 .count()
                 > 1
         {
+            return false;
+        }
+        if !w.valid_roster(self.world.ticks) {
             return false;
         }
         let mut occupied = std::collections::BTreeSet::new();
@@ -423,6 +445,33 @@ mod tests {
             c.step();
         }
         c
+    }
+    #[test]
+    fn guild_return_and_injury() -> Result<(), String> {
+        let mut c = guild_town()?;
+        c.toggle_contracts();
+        for _ in 0..7 * 720 {
+            c.step();
+        }
+        assert!(c.world.wilds.ruins[0].returned.is_some());
+        let heroes = c.world.wilds.heroes;
+        assert_eq!(heroes.iter().map(|h| h.purse).sum::<u8>(), 8);
+        let mut copy = town();
+        copy.restore(&c.encode()?)?;
+        for _ in 0..720 {
+            copy.step();
+        }
+        assert_eq!(heroes, copy.world.wilds.heroes);
+        let mut r = c.world.wilds.ruins[0].clone();
+        let mut roster = heroes;
+        assert!(r.recruit(&roster, 1, true));
+        let injured = r.party.unwrap()[0];
+        r.injury(&mut roster, 1);
+        assert!(r.recruit(&roster, 2, true));
+        assert!(!r.party.unwrap().contains(&injured) && r.has_role(1));
+        c.world.wilds.heroes[0].purse += 1;
+        assert!(!c.valid_wilds());
+        Ok(())
     }
     #[test]
     fn guild_scouting() -> Result<(), String> {
