@@ -161,6 +161,29 @@ fn driver(m: &mut Mesh, pos: V, dir: V, phase: f32, tools: bool, range: f32, mov
 pub(super) fn traffic(g: &Meadow, m: &mut Mesh) {
     if let Some(w) = &g.realm {
         let id = w.book.members[w.book.active].id;
+        if let Some(s) = &w.book.members[w.book.active].frontier.site {
+            let p = point(s.anchor) + V::Y * 0.14;
+            let dye = if s.owner.is_some() {
+                [0.96, 0.69, 0.18]
+            } else {
+                [0.38, 0.92, 0.91]
+            };
+            for x in [-1., 29.] {
+                for z in [-1., 9.] {
+                    let at = p + V::new(x, 0., z);
+                    block(m, at, 0.16, 1.6, 0.16, WOOD);
+                    block(m, at + V::new(0.48, 1.25, 0.), 1., 0.48, 0.07, dye);
+                }
+                for i in 0..10 {
+                    block(m, p + V::new(x, 0., i as f32 - 0.5), 0.11, 0.12, 0.65, dye);
+                }
+            }
+            for z in [-1., 9.] {
+                for i in 0..30 {
+                    block(m, p + V::new(i as f32 - 0.5, 0., z), 0.65, 0.12, 0.11, dye);
+                }
+            }
+        }
         for j in &w.book.journeys {
             if let Some((path, t)) = j.road(id) {
                 let phase = f32::from(j.elapsed) + if j.held { 0. } else { g.clock };

@@ -1,6 +1,8 @@
 //! A connected world is a separate save. Original single-town slots stay independent.
 use super::*;
+mod land;
 mod migration;
+pub use land::*;
 mod trade;
 pub use migration::*;
 use std::fs::{self, File};

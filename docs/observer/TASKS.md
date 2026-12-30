@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | LF-C | Preview and claim clear roadside territory
+
+One 15 by 5 surface site per member. View boundary targets the camera. Tested a funded claim, duplicate charge prevention, persistence and release.
+
 ## 2026-12-30 | LF-B | Move displaced families between consenting towns on live roads
 
 World Atlas > Living Frontiers enables migration. One family at a time per map. A gate and road to the east exit are required on both sides. Tested closure, switching, arrival, rehousing and identity recovery.

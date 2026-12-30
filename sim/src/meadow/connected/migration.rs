@@ -2,6 +2,8 @@ use super::*;
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Frontier {
     pub migration: bool,
+    #[serde(default)]
+    pub site: Option<Site>,
     pub arrived: u64,
     pub left: u64,
     pub note: String,
@@ -35,7 +37,12 @@ impl Book {
     pub(super) fn valid_migration(&self) -> bool {
         let known = |id| self.members.iter().any(|m| m.id == id);
         let mut busy = std::collections::BTreeSet::new();
-        self.journeys.iter().all(|j| {
+        self.members.iter().all(|m| {
+            m.frontier
+                .site
+                .as_ref()
+                .is_none_or(|s| s.valid(m.id, self.tick))
+        }) && self.journeys.iter().all(|j| {
             known(j.from)
                 && known(j.to)
                 && busy.insert(j.from)

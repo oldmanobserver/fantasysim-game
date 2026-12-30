@@ -100,6 +100,69 @@ impl Meadow {
                 );
             }
         }
+        c.text(575., 133., 1, "Frontier territory", GOLD);
+        let site = f.site.as_ref();
+        if site.is_none_or(|s| s.owner.is_none()) {
+            btn(
+                c,
+                [575., 173., 255., 40.],
+                if site.is_some() {
+                    "Next site"
+                } else {
+                    "Find clear land"
+                },
+                Land(Policy::Find),
+            );
+        }
+        if let Some(s) = site {
+            btn(c, [850., 173., 300., 40.], "View boundary", Look);
+            c.text(
+                575.,
+                230.,
+                0,
+                &format!(
+                    "{}   /   East {}   South {}   /   15 x 5",
+                    s.status(),
+                    s.anchor % SIDE,
+                    s.anchor / SIDE
+                ),
+                WHITE,
+            );
+            if s.owner.is_none() {
+                btn(
+                    c,
+                    [575., 268., 255., 40.],
+                    "Claim for 120",
+                    Land(Policy::Claim),
+                );
+            } else {
+                c.text(
+                    575.,
+                    188.,
+                    0,
+                    &format!(
+                        "Map {}   /   Claim day {}",
+                        m.id,
+                        1 + s.claimed.unwrap_or_default() / DAY
+                    ),
+                    WHITE,
+                );
+                btn(
+                    c,
+                    [575., 268., 255., 40.],
+                    "Release claim",
+                    Land(Policy::Release),
+                );
+            }
+        } else {
+            c.text(
+                575.,
+                237.,
+                0,
+                "Extend a road beyond town to open new sites.",
+                SOFT,
+            );
+        }
         c.text(86., 625., 0, &self.menu.note, GOLD);
         c.button(
             [963., 609., 201., 42.],

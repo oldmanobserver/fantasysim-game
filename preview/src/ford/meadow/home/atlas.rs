@@ -3,13 +3,15 @@ mod frontiers;
 #[cfg(test)]
 mod playtest;
 use crate::ford::ui::{Canvas, GOLD, SOFT, WHITE};
-use observer_sim::meadow::connected::{Key, Realm, DAY};
+use observer_sim::meadow::connected::{Key, Policy, Realm, DAY};
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Op {
     Open,
     Frontiers,
     Migration,
+    Land(Policy),
+    Look,
     Trade(Key),
     TrackRealm(Key),
     HistoryPage(usize),
@@ -81,6 +83,38 @@ impl Meadow {
         if op == Frontiers {
             self.menu.frontier_open = true;
             self.enter(Atlas);
+            return Ok(());
+        }
+        if let Land(action) = op {
+            self.menu.note.clear();
+            let w = self.realm.as_mut().ok_or("Load a map first")?;
+            return w.policy(&mut self.city, action);
+        }
+        if op == Look {
+            let w = self.registry().ok_or("Load a map first")?;
+            let site = w.book.members[w.book.active]
+                .frontier
+                .site
+                .as_ref()
+                .ok_or("Find land first")?;
+            let target = point(site.anchor + 7 + 2 * SIDE);
+            self.camera = home();
+            self.camera.target = target;
+            self.zoom = 32.;
+            self.camera.radius = self.zoom;
+            self.layer = 0;
+            self.flight.goal = height(0);
+            self.flight.y = height(0);
+            self.region = Default::default();
+            self.watching = None;
+            self.follow = None;
+            self.ride = None;
+            self.menu.frontier_open = false;
+            self.enter(Closed);
+            self.world = true;
+            self.actors = true;
+            self.mark = true;
+            self.message = "Frontier boundaries   /   Open World Atlas to manage".into();
             return Ok(());
         }
         if op == Migration {
