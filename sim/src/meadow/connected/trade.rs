@@ -66,6 +66,8 @@ pub struct Load {
     pub cost: u32,
     pub revision: u64,
     pub elapsed: u32,
+    #[serde(default)]
+    pub roads: [Vec<Id>; 2],
 }
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Line {
@@ -125,6 +127,7 @@ impl Book {
                             && x.cost <= 10000
                             && x.revision <= l.revision
                             && x.elapsed < DAY as u32
+                            && x.valid_roads()
                     })
             })
     }
@@ -217,6 +220,59 @@ fn market(c: &City) -> Option<Id> {
         .then_some(i)
     })
 }
+impl Load {
+    fn valid_roads(&self) -> bool {
+        self.roads.iter().all(Vec::is_empty)
+            || self.roads.iter().all(|p| {
+                !p.is_empty()
+                    && p.len() <= 2 * usize::from(PLANE)
+                    && p.iter().all(|&i| i < PLANE)
+                    && p.windows(2).all(|a| adjacent(a[0]).any(|id| id == a[1]))
+            })
+    }
+    pub fn leg(&self) -> &'static str {
+        if self.roads[0].is_empty() {
+            "Timed route"
+        } else if self.elapsed < 180 {
+            "Seller road"
+        } else if self.elapsed < 540 {
+            "Between maps"
+        } else {
+            "Buyer road"
+        }
+    }
+    pub fn road(&self, key: Key, id: u64) -> Option<(&[Id], f32)> {
+        let (i, t) = if key.from == id && self.elapsed < 180 {
+            (0, self.elapsed)
+        } else if key.to == id && self.elapsed >= 540 {
+            (1, self.elapsed - 540)
+        } else {
+            return None;
+        };
+        let path = &self.roads[i];
+        (!path.is_empty()).then_some((path, t as f32 / 180.))
+    }
+}
+fn clear(c: &City, path: &[Id]) -> bool {
+    path.is_empty()
+        || c.world.trade.gate.is_some_and(|g| path.contains(&g))
+            && path
+                .iter()
+                .all(|&d| c.freight_net[d as usize] != SIZE && c.cart_open(d))
+}
+fn roads(a: &City, b: &City, src: Id, dst: Id) -> Result<[Vec<Id>; 2], &'static str> {
+    if a.world.trade.gate.is_none() || b.world.trade.gate.is_none() {
+        return Ok(Default::default());
+    }
+    let out = a
+        .approach(src)
+        .ok_or("Seller: connect market, gate and east exit")?;
+    let mut back = b
+        .approach(dst)
+        .ok_or("Buyer: connect market, gate and east exit")?;
+    back.reverse();
+    Ok([out, back])
+}
 fn cash(c: &mut City, n: i64) {
     c.world.finance.cash += n;
     c.world.finance.outside -= n;
@@ -251,11 +307,27 @@ fn review(
             return Err("Disable unlimited funds");
         }
     }
-    if a.world.trade.closed || b.world.trade.closed {
-        return Err("Reopen customs");
+    if a.world.trade.closed {
+        return Err("Reopen seller customs");
+    }
+    if b.world.trade.closed {
+        return Err("Reopen buyer customs");
+    }
+    if let Some(x) = &l.load {
+        if !clear(a, &x.roads[0]) {
+            return Err("Repair seller road or restore gate");
+        }
+        if !clear(b, &x.roads[1]) {
+            return Err("Repair buyer road or restore gate");
+        }
     }
     let src = market(a).ok_or("Seller needs a surface market on a cart road")?;
     let dst = market(b).ok_or("Buyer needs a surface market on a cart road")?;
+    let route = if l.load.is_none() {
+        roads(a, b, src, dst)?
+    } else {
+        Default::default()
+    };
     let e = &mut a.world.economy;
     let dest = &mut b.world.economy;
     let room = if key.tools {
@@ -269,8 +341,12 @@ fn review(
         }
         x.elapsed += 1;
         if x.elapsed < DAY as u32 {
-            if l.status != "In transit" {
+            let resumed = l.status != "In transit";
+            if resumed {
                 l.status = "In transit".into();
+            }
+            if resumed || (!x.roads[0].is_empty() && matches!(x.elapsed, 180 | 540)) {
+                return Ok(format!("r{} {} / {} units", x.revision, x.leg(), x.qty));
             }
             return Ok(String::new());
         }
@@ -330,6 +406,7 @@ fn review(
         cost,
         revision: l.revision,
         elapsed: 0,
+        roads: route,
     });
     l.status = "In transit".into();
     Ok(format!("r{} Held {cost} for {qty} / {reason}", l.revision))
@@ -448,6 +525,100 @@ mod tests {
         e.lost += u64::from(e.stock.insert(m, 120).unwrap_or_default());
         e.produced += 120;
         c
+    }
+    #[test]
+    fn reverse_tools_survive_paused_grain() -> Result<(), String> {
+        let mut w = Realm::create(8);
+        w.add(village(), None)?;
+        let mut c = village();
+        c.world.economy.spares = 40;
+        w.add(c, None)?;
+        let grain = Key {
+            from: 1,
+            to: 2,
+            tools: false,
+        };
+        let tools = Key {
+            from: 2,
+            to: 1,
+            tools: true,
+        };
+        for k in [grain, tools] {
+            w.book.adjust(k, 0, 30)?;
+        }
+        w.book.adjust(grain, 4, 0)?;
+        let (mut w, mut seller) = w.activate(1)?;
+        for k in [grain, tools] {
+            w.book.adjust(k, 0, 30)?;
+        }
+        w.match_orders(&mut seller);
+        assert!(w.book.line(grain).load.is_none());
+        assert_eq!(seller.world.economy.spares, 10);
+        let (mut w, mut buyer) = w.stage(&seller)?.activate(0)?;
+        for _ in 0..DAY {
+            w.match_orders(&mut buyer);
+        }
+        assert_eq!(buyer.world.economy.spares, 30);
+        assert_eq!(w.book.line(tools).status, "Paid 90 for 30");
+        w.stage(&buyer)?;
+        Ok(())
+    }
+    #[test]
+    fn handoff() -> Result<(), String> {
+        let mut c = village();
+        let (a, corner) = (tile(44, 46).unwrap(), tile(123, 46).unwrap());
+        c.edit(a, corner, Road);
+        c.edit(corner, c.east_exit(), Road);
+        c.trade_action(a, TradeAction::Gate)?;
+        let mut w = Realm::create(9);
+        w.add(c.clone(), None)?;
+        w.add(c, None)?;
+        let k = Key {
+            from: 1,
+            to: 2,
+            tools: false,
+        };
+        w.book.adjust(k, 0, 30)?;
+        let (mut w, mut buyer) = w.activate(1)?;
+        w.book.adjust(k, 0, 30)?;
+        let start = buyer.world.finance.cash;
+        w.match_orders(&mut buyer);
+        let x = w.book.line(k).load.unwrap();
+        assert!(x.road(k, 1).is_some() && x.road(k, 2).is_none());
+        assert_eq!(buyer.world.finance.cash, start - 90);
+        for _ in 0..180 {
+            w.match_orders(&mut buyer);
+        }
+        let (mut w, mut seller) = w.stage(&buyer)?.activate(0)?;
+        let x = w.book.line(k).load.unwrap();
+        assert!(x.road(k, 1).is_none() && x.road(k, 2).is_none());
+        let income = seller.world.finance.cash;
+        let cut = x.roads[0][x.roads[0].len() / 2];
+        assert!(seller.edit(cut, cut, Erase) > 0);
+        for _ in 0..30 {
+            w.match_orders(&mut seller);
+        }
+        assert_eq!(w.book.line(k).load.unwrap().elapsed, 180);
+        assert!(seller.edit(cut, cut, Road) > 0);
+        for _ in 0..360 {
+            w.match_orders(&mut seller);
+        }
+        let (mut w, mut buyer) = w.stage(&seller)?.activate(1)?;
+        let x = w.book.line(k).load.unwrap();
+        assert!(x.road(k, 1).is_none() && x.road(k, 2).is_some());
+        let before = w.town(&buyer, 0).world.finance.cash;
+        assert!(before <= income);
+        for _ in 0..180 {
+            w.match_orders(&mut buyer);
+        }
+        let (mut w, mut buyer) = w.stage(&buyer)?.activate(1)?;
+        w.match_orders(&mut buyer);
+        assert_eq!(buyer.world.finance.cash, start - 90);
+        assert_eq!(w.town(&buyer, 0).world.finance.cash, before + 90);
+        assert_eq!(buyer.world.economy.realm_in, 30);
+        assert_eq!(w.town(&buyer, 0).world.economy.realm_out, 30);
+        assert!(w.book.line(k).load.is_none());
+        Ok(())
     }
     #[test]
     fn competition() -> Result<(), String> {

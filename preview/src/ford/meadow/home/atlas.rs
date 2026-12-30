@@ -6,6 +6,7 @@ use observer_sim::meadow::connected::{Key, Realm, DAY};
 pub(super) enum Op {
     Open,
     Trade(Key),
+    TrackRealm(Key),
     HistoryPage(usize),
     Revise(usize, i32),
     NewMap,
@@ -75,6 +76,25 @@ impl Meadow {
         }
         if let HistoryPage(n) = op {
             self.menu.history_offset = n;
+            return Ok(());
+        }
+        if let TrackRealm(k) = op {
+            self.enter(Closed);
+            self.menu.agreement = None;
+            self.watching = Some(k);
+            self.follow = None;
+            self.ride = None;
+            self.region = Default::default();
+            self.camera = home();
+            self.zoom = 15.;
+            self.layer = 0;
+            self.flight.goal = height(0);
+            self.flight.y = height(0);
+            self.track_region();
+            self.message = "Realm cart   /   Drag the map to stop following".into();
+            self.world = true;
+            self.actors = true;
+            self.hud = true;
             return Ok(());
         }
         if let Trade(k) = op {
@@ -282,6 +302,30 @@ impl Meadow {
         .enumerate()
         {
             c.text(608., 173. + i as f32 * 41., 0, msg, WHITE);
+        }
+        if let Some(x) = &l.load {
+            c.text(
+                608.,
+                417.,
+                0,
+                &format!(
+                    "{}   /   {} travel ticks left",
+                    x.leg(),
+                    DAY - u64::from(x.elapsed)
+                ),
+                GOLD,
+            );
+            if x.road(k, me).is_some() {
+                btn(c, [376., 402., 185., 40.], "Follow cart", TrackRealm(k));
+            }
+        } else {
+            c.text(
+                608.,
+                417.,
+                0,
+                "Two customs gates use roads. Otherwise, timed.",
+                SOFT,
+            );
         }
         let start = self.menu.history_offset;
         let n = w.book.events.iter().filter(|e| e.key == k).count();

@@ -111,6 +111,7 @@ enum Button {
 type CityScore = (u64, u32, u64, usize, u32, u32);
 pub struct Meadow {
     visual_detail: [u8; 12],
+    watching: Option<observer_sim::meadow::connected::Key>,
     realm: Option<Box<observer_sim::meadow::connected::Realm>>,
     menu: home::Menu,
     training: tutorial::Training,
@@ -202,6 +203,7 @@ impl Meadow {
     fn from_city(city: City) -> Self {
         Self {
             visual_detail: [2; 12],
+            watching: None,
             realm: None,
             menu: Default::default(),
             training: Default::default(),

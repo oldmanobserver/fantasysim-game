@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | CR-E | Hand off connected freight between gated road networks
+
+One load owns both road legs and the timed crossing. Follow a local cart from Trade. Restore a broken road to release the hold. No gates on one side means a timed journey. Verified switch, repair, reload, one settlement and independent tool orders. Integrated review 20261230-083003-994 passed all six checks and met route targets. Workspace 379 passed. Separate offscreen and ten-year trials passed. Review six mature maps for frame and checkpoint cost, and play both road legs before acceptance.
+
 ## 2026-12-30 | CR-D | Show partner status and paged receipts in the World Atlas
 
 Trade opens the relevant order from either side. Keyboard list, checkpoint indicators, confirmation warnings and dated history. Tested switching, changing each side and restoring terms. Reviewed 1280x720 Atlas and order captures.

@@ -40,7 +40,7 @@ impl City {
         }
         None
     }
-    pub(super) fn approach(&self, shop: Id) -> Option<Vec<Id>> {
+    pub(in crate::meadow) fn approach(&self, shop: Id) -> Option<Vec<Id>> {
         let gate = self.world.trade.gate?;
         let mut path = self.surface_route(self.door(shop)?, gate)?;
         path.extend(

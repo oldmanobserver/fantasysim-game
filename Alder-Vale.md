@@ -1,5 +1,32 @@
 # Alder Vale | Free Build
 
+## Connected Realms
+
+### Start with two towns
+
+1. Save your first town in a manual slot. You can build a second town through New Game and save it in another slot. Save before switching out of an independent town.
+2. Open **World Atlas** on the main or pause menu. Choose the first slot under **Link a saved map** and confirm. A copy joins your local world. The original stays independent.
+3. Open the Atlas again. Link the second slot or choose **New connected map** for a blank, paused town. A profile holds one world of up to six maps. Each map keeps its local date. Only playing a connected town advances the world.
+4. Load Map 2. Select **Trade** beside Map 1. Check the heading for the direction of the shipment. **Edit imports** and **Edit exports** switch directions. **Show tools** and **Show grain** switch goods. Tab or the up and down arrows select a control. Enter activates it. Escape returns to the previous screen.
+
+### Try a grain order
+
+Both towns need a built surface market with an open cart road and normal treasury rules. On Map 2 set a request of 100 grain, a maximum of 4 crowns per unit, a budget of 500 and a seven-day interval. The order waits for an offer. Load Map 1 through the Atlas, open the same trade and set an export cap of 80, a minimum price of 3 and a reserve of 50.
+
+Unpause. With 120 uncommitted grain at the trading market, enough storage and no other loads, 70 grain leave and the buyer sets aside 210 crowns. Lower the cap to 40. That changes future loads. The current shipment still delivers 70. A zero quantity or pause stops future dispatches. The journal records the last 256 events across the world. Use **Older** and **Newer** for a line's history.
+
+One seller can have 100 units on the way across all partners. Orders compete by review time, then map IDs and goods. Carriers take grain from the first eligible surface market, protecting a basket per shopper and the agreed reserve. Each staffed industrial plot supplies two spare tools per world day up to a storage limit of 1,000. A staffed farm uses one available tool daily for four extra grain per town. Tools travel under separate terms. There is no freight fee.
+
+### Follow a load
+
+A normal journey takes one world day, or 720 simulation ticks. With a customs gate in both towns, build a surface cart road from each market through its gate to its east exit. **Follow cart** is available during the local road leg. The seller's cart leaves during the first quarter day. The middle half day is timed between maps. Load the buyer to follow the last quarter day. The same cargo record moves between legs. A road break holds the shipment until you restore the route. If either town lacks a gate the whole trip is timed. Closing customs stops either type of shipment.
+
+### Save and recover
+
+Use **Save Game** in a connected town to checkpoint the whole world. To resume, open **World Atlas** and load the member there. Towns advance together during live play, including local expenses, production and consumption. The return report counts activity while you were away. Crowns held are funds committed at pickup. Earnings arrive on delivery. No time passes while closed.
+
+**Restore previous world** rolls every member and agreement back together. If a checkpoint is unreadable, the game tries the other complete checkpoint. To leave, wait for outstanding shipments, keep one member in the world and use **Disconnect** with a free manual slot. This exports an independent copy and ends that town's agreements. Unlinked slots never receive connected trade.
+
 ## Tutorial chapters
 
 Choose **Tutorial chapters** from the main menu, New Game or the F1 guide. All eleven chapters are unlocked from the start. If you already have a town open, it waits in memory while you practice. Return through **Back > Return to Town**. Save your regular town before quitting the application.

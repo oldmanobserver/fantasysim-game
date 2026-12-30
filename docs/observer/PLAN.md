@@ -2,9 +2,11 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
-## Connected Realms | Planned
+## Connected Realms | CR-A through CR-E
 
-Read the sibling fantasysim-items/2026/Requirements GDD §8.3, requirements CR01–CR08 and roadmap §18. Start with world identity and checkpoint recovery, then demonstrate commerce initiated on Map 2 and adjusted on Map 1. Preserve independent games and the current-build policy. The North Road is a single-map reference. Cross-save trade remains a design target.
+See [player instructions](../../Alder-Vale.md#connected-realms), sibling GDD 8.3, CR01-CR08 and roadmap section 18. The first local implementation uses a separate alternating world bundle with stable member IDs, a shared clock and an in-memory city per member. The active city belongs to Meadow. Each tick runs the remaining cities once before settlement. This favors exact parity over the proposed economic summaries. Profile six large towns before increasing the limit.
+
+Check the connected simulation tests and the Atlas menu test, then run the ignored release trial with `cargo test --release --locked -p observer-sim --lib connected::trade::tests::decade -- --ignored --nocapture`. The two-map trial serializes and reloads each year. Separate disk tests exercise recovery. Use the ignored settings_offscreen test to review connected_atlas and connected_orders. Manual review should cover six developed towns, road visibility at both exits, controller and keyboard usability and the cost of saving large worlds.
 
 ## Player feedback
 

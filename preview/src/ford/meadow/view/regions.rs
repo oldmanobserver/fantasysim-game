@@ -159,6 +159,25 @@ fn driver(m: &mut Mesh, pos: V, dir: V, phase: f32, tools: bool, range: f32, mov
     }
 }
 pub(super) fn traffic(g: &Meadow, m: &mut Mesh) {
+    if let Some(w) = &g.realm {
+        for line in &w.book.lines {
+            if let Some((pos, dir, phase, moving)) =
+                crate::ford::meadow::regions::realm_cart(g, line)
+            {
+                figures::cart(m, pos, dir, phase, !line.key.tools, true);
+                driver(
+                    m,
+                    pos,
+                    dir,
+                    phase,
+                    false,
+                    pos.distance(g.camera.target),
+                    moving,
+                );
+                block(m, pos + V::Y * 0.96, 0.26, 0.17, 0.26, [0.14, 0.78, 0.78]);
+            }
+        }
+    }
     if let Some((p, dir)) = caravan_pose(g) {
         let train = &g.city.world.neighbors.circuit;
         let outbound = train.position < 144;

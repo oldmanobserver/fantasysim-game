@@ -191,6 +191,27 @@ pub(super) fn member_route(
 pub(super) fn caravan(g: &Meadow) -> Option<V> {
     caravan_pose(g).map(|(p, _)| p)
 }
+pub(super) fn realm_cart(
+    g: &Meadow,
+    line: &observer_sim::meadow::connected::Line,
+) -> Option<(V, V, f32, bool)> {
+    let book = &g.realm.as_ref()?.book;
+    let load = line.load.as_ref()?;
+    let (path, t) = load.road(line.key, book.members[book.active].id)?;
+    let moving = line.status == "In transit";
+    let frac = if moving { g.clock.clamp(0., 0.999) } else { 0. };
+    let along = (t + frac / 180.) * (path.len() - 1) as f32;
+    let i = (along as usize).min(path.len() - 1);
+    let a = path[i];
+    let b = path.get(i + 1).copied().unwrap_or(a);
+    let pos = view::travel(g, a, b, along.fract(), true);
+    let dir = if a == b {
+        V::X
+    } else {
+        view::travel(g, b, b, 0., true) - view::travel(g, a, a, 0., true)
+    };
+    Some((pos, dir, load.elapsed as f32 + frac, moving))
+}
 pub(super) fn caravan_pose(g: &Meadow) -> Option<(V, V)> {
     let train = &g.city.world.neighbors.circuit;
     train.origin?;
@@ -327,6 +348,25 @@ impl Meadow {
         self.hud = true;
     }
     pub(super) fn track_region(&mut self) {
+        if let Some(key) = self.watching {
+            let pose = self
+                .realm
+                .as_ref()
+                .and_then(|w| w.book.lines.iter().find(|l| l.key == key))
+                .and_then(|l| realm_cart(self, l));
+            if self.pan || self.in_district || self.follow.is_some() || self.ride.is_some() {
+                self.watching = None;
+            } else if let Some((pos, ..)) = pose {
+                self.camera.target = pos;
+                self.actors = true;
+                self.mark = true;
+                return;
+            } else {
+                self.watching = None;
+                self.message = "Road leg complete. Check World Atlas for delivery.".into();
+                self.hud = true;
+            }
+        }
         if let Some((i, n)) = self.region.household {
             let state = self.city.reaches()[i];
             if self.pan
