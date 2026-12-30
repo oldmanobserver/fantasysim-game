@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Town planning 3 | Specialize settlements and prioritize competing grain shortages
+
+Agriculture and workshops trade off equipment and grain output. Equal-time adaptive orders prioritize relative shortfall. Four policy tests passed including limited stock competition and a tool shortage.
+
 ## 2026-12-30 | Town planning 2 | Share operating surpluses and account for food insecurity in migration
 
 Optional daily household transfers protect arrears, debt and 30 days of spending. Hungry families receive priority and households short of food no longer host voluntary migrants. All 19 regular connected-world tests passed.

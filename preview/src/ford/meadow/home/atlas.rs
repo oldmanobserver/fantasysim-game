@@ -15,6 +15,7 @@ pub(super) enum Op {
     Planning,
     GrowTown,
     Dividend,
+    Specialize,
     Land(Policy),
     Look,
     Trade(Key),
@@ -131,9 +132,13 @@ impl Meadow {
             self.menu.planning_open = true;
             return Ok(());
         }
-        if matches!(op, GrowTown | Dividend) {
+        if matches!(op, GrowTown | Dividend | Specialize) {
             let w = self.realm.as_mut().ok_or("Load a map")?;
             let plan = &mut w.book.members[w.book.active].frontier.plan;
+            if op == Specialize {
+                plan.specialty = plan.specialty.next();
+                return Ok(());
+            }
             if op == Dividend {
                 plan.dividend = !plan.dividend;
                 return Ok(());

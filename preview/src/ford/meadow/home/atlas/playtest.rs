@@ -295,6 +295,11 @@ fn frontier_menu() -> Result<(), String> {
     press(&mut g, RealmOp(Migration));
     press(&mut g, RealmOp(Opportunity));
     press(&mut g, RealmOp(AutoHomes));
+    for op in [Planning, GrowTown, Dividend, Specialize, Frontiers] {
+        press(&mut g, RealmOp(op));
+    }
+    let plan = &g.realm.as_ref().unwrap().book.members[0].frontier.plan;
+    assert!(plan.growth && plan.dividend && plan.specialty.name() == "Agriculture");
     for op in [
         Policy::Find,
         Policy::Survey,

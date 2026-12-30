@@ -9,28 +9,41 @@ pub struct Report {
     pub earned: u64,
     pub spent: u64,
 }
-fn workshops(c: &mut City, reserved: u64) {
+fn workshops(c: &mut City, reserved: u64, specialty: Specialty) {
+    let (rate, limit, yield_per_farm) = match specialty {
+        Specialty::Mixed => (2, 1, 4u32),
+        Specialty::Grain => (0, 4, 8),
+        Specialty::Tools => (3, 1, 2),
+    };
+    let active: std::collections::BTreeSet<_> = c
+        .world
+        .economy
+        .residents
+        .values()
+        .filter_map(|r| r.job)
+        .collect();
     let mut tools = 0;
-    let mut farm = None;
-    for &i in c.world.plots.keys() {
-        let lot = &c.world.lots[&i];
-        if !lot.built() {
+    let mut farms = Vec::new();
+    for i in active {
+        let Some(lot) = c.world.lots.get(&i).filter(|l| l.built()) else {
             continue;
-        }
-        if lot.kind == Industry && c.staffed(i) {
-            tools += 2;
-        }
-        if lot.kind == Farms && c.staffed(i) {
-            farm = Some(i);
+        };
+        match lot.kind {
+            Industry => tools += rate,
+            Farms => farms.push(i),
+            _ => {}
         }
     }
     let e = &mut c.world.economy;
     e.spares = (e.spares + tools).min(1000_u64.saturating_sub(reserved).max(e.spares));
-    if let Some(f) = farm.filter(|_| e.spares > 0) {
-        let n = e.stock.entry(f).or_default();
+    for farm in farms.into_iter().rev().take(limit) {
+        if e.spares == 0 {
+            break;
+        }
+        let n = e.stock.entry(farm).or_default();
         if *n < 999990 {
-            *n += 4;
-            e.produced += 4;
+            *n += yield_per_farm;
+            e.produced += u64::from(yield_per_farm);
             e.spares -= 1;
         }
     }
@@ -513,7 +526,7 @@ impl Realm {
                         let (produced, consumed) = (e.produced, e.consumed);
                         c.step();
                         if daily {
-                            workshops(c, held);
+                            workshops(c, held, m.frontier.plan.specialty);
                         }
                         r.ticks += 1;
                         r.produced += c.world.economy.produced - produced;
@@ -531,7 +544,11 @@ impl Realm {
             live.step()
         });
         if daily {
-            workshops(live, active_held);
+            workshops(
+                live,
+                active_held,
+                book.members[book.active].frontier.plan.specialty,
+            );
         }
         self.match_orders(live);
         self.migrate(live);
@@ -539,9 +556,50 @@ impl Realm {
         changed
     }
     fn match_orders(&mut self, live: &mut City) {
+        // Resolve equal-time adaptive requests by relative shortage. Existing
+        // cargo goes first and fixed contracts keep priority over auto demand.
+        let mut urgency = BTreeMap::new();
+        for l in &self.book.lines {
+            if l.adaptive[1]
+                && l.load.is_none()
+                && l.due <= self.book.tick
+                && l.check_terms().is_ok()
+            {
+                urgency.entry(l.key.to).or_insert_with(|| {
+                    let i = self
+                        .book
+                        .members
+                        .iter()
+                        .position(|m| m.id == l.key.to)
+                        .unwrap();
+                    let c = self.town(live, i);
+                    let Some(shop) = market(c) else { return 0 };
+                    let incoming = self
+                        .book
+                        .lines
+                        .iter()
+                        .filter(|a| a.key.to == l.key.to && !a.key.tools)
+                        .filter_map(|a| a.load.as_ref().map(|x| x.qty))
+                        .sum::<u32>();
+                    let target = grain_target(c, shop, true);
+                    let held = c.world.economy.stock.get(&shop).copied().unwrap_or(0);
+                    1000 * u64::from(target.saturating_sub(held + incoming))
+                        / u64::from(target.max(1))
+                });
+            }
+        }
         let book = &mut self.book;
-        // Stable ordering across saves, independent of the town being viewed.
-        book.lines.sort_by_key(|l| (l.load.is_none(), l.due, l.key));
+        book.lines.sort_by_key(|l| {
+            (
+                l.load.is_none(),
+                l.due,
+                l.adaptive[1],
+                std::cmp::Reverse(
+                    urgency.get(&l.key.to).copied().unwrap_or(0) * u64::from(l.adaptive[1]),
+                ),
+                l.key,
+            )
+        });
         let mut carrying = [0; LIMIT];
         let mut incoming = [[0; 2]; LIMIT];
 
@@ -708,6 +766,53 @@ pub(super) mod tests {
         assert_eq!(buyer.world.economy.realm_in, 30);
         assert_eq!(w.town(&buyer, 0).world.economy.realm_out, 30);
         assert!(w.book.line(k).load.is_none());
+        Ok(())
+    }
+    #[test]
+    fn planning_supply() -> Result<(), String> {
+        let mut c = village();
+        c.world.economy.spares = 0;
+        let base = c.world.economy.produced;
+        workshops(&mut c, 0, Specialty::Grain);
+        assert_eq!(c.world.economy.produced, base);
+        c.world.economy.spares = 1;
+        workshops(&mut c, 0, Specialty::Grain);
+        assert_eq!(c.world.economy.produced, base + 8);
+        assert_eq!(c.world.economy.spares, 0);
+        workshops(&mut c, 0, Specialty::Tools);
+        assert!(c.world.economy.spares >= 2);
+        assert_eq!(c.world.economy.produced, base + 10);
+        assert!(c.world.economy.conserved());
+        Ok(())
+    }
+    #[test]
+    fn planning_rivals() -> Result<(), String> {
+        let mut w = Realm::create(4);
+        for qty in [10, 16, 0] {
+            let mut c = village();
+            let id = market(&c).unwrap();
+            c.world.economy.stock.insert(id, qty);
+            c.world.economy.lost += u64::from(120 - qty);
+            w.add(c, None)?;
+        }
+        for to in [2, 3] {
+            let k = Key {
+                from: 1,
+                to,
+                tools: false,
+            };
+            w.book.active = 0;
+            w.book.adjust(k, 0, 10)?;
+            w.book.active = to as usize - 1;
+            w.book.adjust(k, 0, 10)?;
+            w.book.adjust(k, 5, 0)?;
+        }
+        let (mut w, mut live) = w.activate(0)?;
+        w.match_orders(&mut live);
+        assert_eq!(w.book.lines[0].key.to, 3);
+        assert_eq!(w.book.lines[0].load.as_ref().unwrap().qty, 10);
+        assert!(w.book.lines[1].load.is_none());
+        w.stage(&live)?;
         Ok(())
     }
     #[test]

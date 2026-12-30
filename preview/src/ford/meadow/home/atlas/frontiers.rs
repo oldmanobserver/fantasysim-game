@@ -73,6 +73,27 @@ impl Meadow {
                 ),
                 GOLD,
             );
+            btn(
+                c,
+                [86., 412., 320., 42.],
+                &format!("Focus / {}", f.plan.specialty.name()),
+                Specialize,
+            );
+            c.text(430., 426., 0, f.plan.specialty.details(), SOFT);
+            c.text(
+                86.,
+                479.,
+                0,
+                &format!(
+                    "Staffed farms {}    Industry {}    Spare tools {}    Market grain {}",
+                    self.city.total.staffed[0],
+                    self.city.total.staffed[2],
+                    self.city.world.economy.spares,
+                    Realm::available(&self.city)
+                ),
+                GOLD,
+            );
+            c.text(86.,526.,0,"Each equipped farm consumes one tool per day. Arrange supplies in World Atlas > Trade.",WHITE);
             btn(c, [900., 606., 280., 42.], "Living Frontiers", Frontiers);
             return;
         }

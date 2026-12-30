@@ -4,12 +4,44 @@ use super::*;
 pub struct TownPlan {
     pub growth: bool,
     #[serde(default)]
+    pub specialty: Specialty,
+    #[serde(default)]
     pub dividend: bool,
     #[serde(default)]
     pub paid: i64,
     #[serde(default)]
     pub assisted: u32,
     pub note: String,
+}
+#[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Specialty {
+    #[default]
+    Mixed,
+    Grain,
+    Tools,
+}
+impl Specialty {
+    pub fn next(self) -> Self {
+        match self {
+            Self::Mixed => Self::Grain,
+            Self::Grain => Self::Tools,
+            Self::Tools => Self::Mixed,
+        }
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Mixed => "Mixed",
+            Self::Grain => "Agriculture",
+            Self::Tools => "Workshops",
+        }
+    }
+    pub fn details(self) -> &'static str {
+        match self {
+            Self::Mixed => "2 tools per industry / Equip one farm for 4 grain",
+            Self::Grain => "Import tools / Equip up to four farms for 8 grain each",
+            Self::Tools => "3 tools per industry / Equip one farm for 2 grain",
+        }
+    }
 }
 impl City {
     pub fn labour(&self) -> (u32, u32) {
@@ -111,7 +143,12 @@ impl Frontier {
         let mut plan = c.clone();
         plan.undo.clear();
         plan.redo.clear();
-        for k in [Farms, Commerce, Industry, Homes] {
+        let uses = if self.plan.specialty == Specialty::Tools {
+            [Industry, Farms, Commerce, Homes]
+        } else {
+            [Farms, Commerce, Industry, Homes]
+        };
+        for k in uses {
             if k == Homes && (hungry || idle * 10 > adults * 9 || c.world.society.awaiting()) {
                 reason = "Housing paused / check food, jobs and waiting families";
                 break;
