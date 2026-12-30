@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | LF-D | Survey the frontier and establish supplied outposts
+
+Survey requires 180 live ticks, road access and residents. Tested mid-survey reload, claim eligibility and one-time charges. Watchposts cost 180 plus two crowns per day.
+
 ## 2026-12-30 | LF-C | Preview and claim clear roadside territory
 
 One 15 by 5 surface site per member. View boundary targets the camera. Tested a funded claim, duplicate charge prevention, persistence and release.

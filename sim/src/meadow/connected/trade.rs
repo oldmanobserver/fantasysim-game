@@ -470,6 +470,7 @@ impl Realm {
         }
         self.match_orders(live);
         self.migrate(live);
+        self.frontier_tick(live);
         changed
     }
     fn match_orders(&mut self, live: &mut City) {

@@ -163,6 +163,50 @@ pub(super) fn traffic(g: &Meadow, m: &mut Mesh) {
         let id = w.book.members[w.book.active].id;
         if let Some(s) = &w.book.members[w.book.active].frontier.site {
             let p = point(s.anchor) + V::Y * 0.14;
+            if (1..181).contains(&s.survey) {
+                let d = f32::from(s.survey - 1) * 76. / 180.;
+                let (offset, dir) = if d < 28. {
+                    (V::X * d, V::X)
+                } else if d < 38. {
+                    (V::X * 28. + V::Z * (d - 28.), V::Z)
+                } else if d < 66. {
+                    (V::X * (66. - d) + V::Z * 10., -V::X)
+                } else {
+                    (V::Z * (76. - d), -V::Z)
+                };
+                let pos = p + offset;
+                driver(
+                    m,
+                    pos,
+                    dir,
+                    d * 3.,
+                    true,
+                    pos.distance(g.camera.target),
+                    s.access(&g.city),
+                );
+            }
+            if s.outpost.is_some() {
+                let at = p + V::new(24., 0., 7.);
+                block(m, at, 2.1, 0.65, 2.1, ROCK);
+                for x in [-0.74, 0.74] {
+                    for z in [-0.74, 0.74] {
+                        block(m, at + V::new(x, 0., z), 0.23, 3.3, 0.23, WOOD);
+                    }
+                }
+                block(m, at + V::Y * 2.2, 2.15, 0.5, 2.15, WOOD);
+                roof(
+                    m,
+                    at + V::Y * 3.3,
+                    2.8,
+                    2.8,
+                    1.25,
+                    if s.supplied {
+                        [0.14, 0.42, 0.32]
+                    } else {
+                        BRICK
+                    },
+                );
+            }
             let dye = if s.owner.is_some() {
                 [0.96, 0.69, 0.18]
             } else {

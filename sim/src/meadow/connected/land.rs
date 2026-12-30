@@ -2,6 +2,8 @@ use super::*;
 #[derive(Clone, Copy, PartialEq)]
 pub enum Policy {
     Find,
+    Survey,
+    Outpost,
     Claim,
     Release,
 }
@@ -10,10 +12,20 @@ pub struct Site {
     pub anchor: Id,
     pub owner: Option<u64>,
     pub claimed: Option<u64>,
+    #[serde(default)]
+    pub survey: u16,
+    #[serde(default)]
+    pub outpost: Option<u64>,
+    #[serde(default)]
+    pub supplied: bool,
 }
 impl Site {
     pub(super) fn valid(&self, map: u64, tick: u64) -> bool {
-        self.anchor < PLANE
+        self.survey <= 181
+            && self
+                .outpost
+                .is_none_or(|d| self.claimed.is_some_and(|v| v <= d && d <= tick))
+            && self.anchor < PLANE
             && self.anchor % SIDE <= SIDE - 15
             && self.anchor / SIDE <= SIDE - 5
             && match (self.owner, self.claimed) {
@@ -28,10 +40,40 @@ impl Site {
             && (self.anchor / SIDE..self.anchor / SIDE + 5).contains(&(i / SIDE))
     }
     pub fn status(&self) -> &'static str {
+        if self.outpost.is_some() {
+            return if self.supplied {
+                "Outpost"
+            } else {
+                "Outpost cut off"
+            };
+        }
+        if self.owner.is_none() && self.survey == 181 {
+            return "Surveyed";
+        }
         if self.owner.is_some() {
             "Claimed"
         } else {
             "Unclaimed"
+        }
+    }
+    pub fn access(&self, c: &City) -> bool {
+        [self.anchor, self.anchor + 14]
+            .into_iter()
+            .flat_map(adjacent)
+            .any(|i| {
+                !self.contains(i)
+                    && c.world.lots.get(&i).is_some_and(|l| l.kind.road())
+                    && c.cart_open(i)
+            })
+    }
+    fn advance(&mut self, c: &mut City, t: u64) {
+        if (1..181).contains(&self.survey) && self.access(c) && c.total.people > 0 {
+            self.survey += 1;
+        }
+        if let Some(at) = self.outpost {
+            if (t - at).is_multiple_of(DAY) {
+                self.supplied = self.access(c) && c.finance_charge(2);
+            }
         }
     }
     fn clear(&self, c: &City) -> bool {
@@ -47,6 +89,13 @@ impl Site {
     }
 }
 impl Realm {
+    pub(super) fn frontier_tick(&mut self, live: &mut City) {
+        for (m, slot) in self.book.members.iter_mut().zip(&mut self.towns) {
+            if let Some(site) = &mut m.frontier.site {
+                site.advance(slot.as_mut().unwrap_or(live), self.book.tick);
+            }
+        }
+    }
     pub fn policy(&mut self, c: &mut City, action: Policy) -> Result<(), String> {
         let m = &mut self.book.members[self.book.active];
         let f = &mut m.frontier;
@@ -70,6 +119,9 @@ impl Realm {
                         anchor: tile(u, v).unwrap(),
                         owner: None,
                         claimed: None,
+                        survey: 0,
+                        outpost: None,
+                        supplied: false,
                     };
                     if site.clear(c) {
                         options.push(site);
@@ -87,7 +139,30 @@ impl Realm {
         }
         let site = f.site.as_mut().ok_or("Find clear land first")?;
         match action {
+            Policy::Survey => {
+                if site.survey != 0 || !site.clear(c) || !site.access(c) || c.total.people == 0 {
+                    return Err("Survey needs residents and clear roadside land".into());
+                }
+                site.survey = 1;
+            }
+            Policy::Outpost => {
+                if site.owner != Some(m.id)
+                    || site.outpost.is_some()
+                    || !site.clear(c)
+                    || !site.access(c)
+                {
+                    return Err("Check claim, road and vacant land".into());
+                }
+                if !c.finance_charge(180) {
+                    return Err("Outpost needs 180 crowns".into());
+                }
+                site.outpost = Some(self.book.tick);
+                site.supplied = true;
+            }
             Policy::Claim => {
+                if site.survey != 181 || !site.access(c) {
+                    return Err("Complete the survey and restore access first".into());
+                }
                 if site.owner.is_some() || !site.clear(c) {
                     return Err("Claim unavailable. Check land use.".into());
                 }
@@ -123,6 +198,15 @@ mod tests {
     fn frontier_claim() -> Result<(), String> {
         let (mut w, mut c) = setup();
         w.policy(&mut c, Policy::Find)?;
+        assert!(w.policy(&mut c, Policy::Claim).is_err());
+        w.policy(&mut c, Policy::Survey)?;
+        for _ in 0..90 {
+            w.step(&mut c);
+        }
+        (w, c) = w.stage(&c)?.activate(0)?;
+        for _ in 0..90 {
+            w.step(&mut c);
+        }
         let cash = c.world.finance.cash;
         w.policy(&mut c, Policy::Claim)?;
         assert!(w.policy(&mut c, Policy::Claim).is_err());
@@ -132,6 +216,10 @@ mod tests {
             copy.book.members[0].frontier.site.as_ref().unwrap().owner,
             Some(1)
         );
+        w.policy(&mut c, Policy::Outpost)?;
+        assert!(w.policy(&mut c, Policy::Outpost).is_err());
+        assert_eq!(cash - c.world.finance.cash, 300);
+        w.stage(&c)?;
         w.policy(&mut c, Policy::Release)?;
         assert!(w.book.members[0].frontier.site.is_none());
         Ok(())

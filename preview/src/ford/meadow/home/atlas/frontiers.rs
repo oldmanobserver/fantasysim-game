@@ -128,7 +128,37 @@ impl Meadow {
                 ),
                 WHITE,
             );
-            if s.owner.is_none() {
+            if s.survey == 0 {
+                btn(
+                    c,
+                    [575., 268., 255., 40.],
+                    "Send surveyor",
+                    Land(Policy::Survey),
+                );
+                c.text(
+                    575.,
+                    330.,
+                    0,
+                    "Quarter day   /   Requires residents and road access",
+                    SOFT,
+                );
+            } else if s.survey < 181 {
+                c.text(
+                    575.,
+                    280.,
+                    0,
+                    &format!(
+                        "Survey {} / 180   {}",
+                        s.survey - 1,
+                        if s.access(&self.city) {
+                            "Resume time to continue"
+                        } else {
+                            "Restore access road"
+                        }
+                    ),
+                    GOLD,
+                );
+            } else if s.owner.is_none() {
                 btn(
                     c,
                     [575., 268., 255., 40.],
@@ -150,8 +180,27 @@ impl Meadow {
                 btn(
                     c,
                     [575., 268., 255., 40.],
-                    "Release claim",
+                    if s.outpost.is_some() {
+                        "Abandon post"
+                    } else {
+                        "Release claim"
+                    },
                     Land(Policy::Release),
+                );
+                if s.outpost.is_none() {
+                    btn(
+                        c,
+                        [850., 268., 300., 40.],
+                        "Build outpost   180",
+                        Land(Policy::Outpost),
+                    );
+                }
+                c.text(
+                    575.,
+                    327.,
+                    0,
+                    "Upkeep   2 crowns per day   /   Needs road access",
+                    SOFT,
                 );
             }
         } else {
