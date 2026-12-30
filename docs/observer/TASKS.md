@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Local livelihoods 4 | Compare expansions and locally filled orders in civilization reports
+
+Record completed expansions and local household purchases. Reject inconsistent domestic totals. Verified historical fiscal recovery and household prosperity reports.
+
 ## 2026-12-30 | Local livelihoods 3 | Give residents priority for jobs and revisit family growth each season
 
 After year one, working homes with room and food get more opportunities while keeping the two-year birth interval. Seasonal recruitment excludes districts with idle workers. Eight population tests passed.

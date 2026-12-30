@@ -49,12 +49,16 @@ def summarize(rows):
         pressure = row.get("distress", [[None] * 4 for _ in cities])
         finances = {}
         statements = STATEMENTS + (("comforts",) if "investments" in cities[0] else ())
+        if "expansions" in cities[0]:
+            statements += ("domestic",)
         accounts = row.get("accounts", [[0] * len(statements) for _ in cities])
         if "home_cash" in cities[0]:
             if (year and "accounts" not in row) or len(accounts) != TOWNS or any(
                 len(amounts) != len(statements) for amounts in accounts
             ):
                 raise ValueError(f"Incomplete statements at year {year}")
+            if "domestic" in statements and any(not 0 <= a[-1] <= a[-2] for a in accounts):
+                raise ValueError(f"Invalid local orders at year {year}")
             finances = dict(zip(statements, map(sum, zip(*accounts))))
             for key in ("home_cash", "firm_cash"):
                 finances[key] = sum(t[key] for t in cities)
@@ -80,6 +84,8 @@ def summarize(rows):
         if "investments" in cities[0]:
             for key in ("births", "deaths", "recruits", "investments", "returns"):
                 totals[key] = sum(t[key] for t in cities)
+        if "expansions" in cities[0]:
+            totals["expansions"] = sum(t["expansions"] for t in cities)
         if "aid_received" in cities[0]:
             totals["aid"] = sum(t["aid_received"] for t in cities)
             if totals["aid"] != sum(t["aid_sent"] for t in cities):

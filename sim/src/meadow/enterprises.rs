@@ -17,7 +17,7 @@ pub struct Enterprises {
     books: BTreeMap<Id, Book>,
     last_tick: u64,
     opened: u64,
-    expansions: u64,
+    pub(in crate::meadow) expansions: u64,
     #[serde(default)]
     pub household_investments: u64,
     #[serde(default)]
