@@ -2,6 +2,8 @@
 
 Open a local coding session with both existing folders accessible. A chat with only an attachment can work on that copy. Confirm the actual workspace before editing. The two repositories stay independent.
 
+Open **C > Frontiers > Regional alliances** to [compare council support and treaty renewal](Alder-Vale.md#regional-alliances).
+
 Open **C > Frontiers > Frontier defense** to [train militia, supply campaigns and defend Connected Realms passes](Alder-Vale.md#frontier-defense).
 
 Choose **Peace accords** inside Frontier defense to [compare war weariness, outpost losses and reconstruction payments](Alder-Vale.md#peace-accords).

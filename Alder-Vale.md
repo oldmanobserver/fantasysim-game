@@ -11,7 +11,7 @@
 
 ### Elect a council and negotiate aid
 
-Load a connected map. Open **World Atlas > Government** and select **Delegate grants + pacts**. Repeat in each participating town. Manual control is the default. This choice affects only town grants and relief pacts. Supply delegation, crisis relief, trade terms, local village governors and tax settings remain separate.
+Load a connected map. Open **World Atlas > Government** and select **Delegate grants + pacts**. Repeat in each participating town. Manual control is the default. Delegation authorizes grants, relief pacts, regional alliances and treaty renewal. Supply delegation, crisis relief, trade terms, local village governors and tax settings remain separate.
 
 On the next world day divisible by seven, each household account casts one vote. The council normally serves 28 days. An empty town waits for households. If at least two thirds of households oppose the ruling faction for two weekly surveys in a row, an early election takes place. Ties between factions favor Care, then Work, then Trade.
 
@@ -31,13 +31,25 @@ An eligible recipient gets six crowns. Towns keep the larger of 500 crowns and 3
 | Builder | Extends eligibility for Work grants | 9 crowns |
 | Envoy | Builds trust and resolves grievances faster | 12 crowns |
 
-Each eligible council approaches one other town. It compares trust in bands of ten, trading links, compatible mandates, cultural ties and existing partnerships, with the lower map ID breaking a tie. Shared heritage and customs build affinity. Library exchange also rewards contact across different backgrounds. Only mutual choices form a pact. A third town can stay unpaired.
+Each eligible council approaches one other town. It compares diplomatic affinity in bands of ten, trading links, compatible mandates, cultural ties and existing partnerships, with the lower map ID breaking a tie. Shared heritage and customs build affinity. Library exchange also rewards contact across different backgrounds. Only mutual choices form a pact. A third town can stay unpaired.
 
 **Relief pacts** require open customs and normal funds. The smaller offer sets the weekly limit, with a vacant office offering 12 crowns. Transfers cover the partner's reserve shortfall up to the donor's available surplus. **End delegation** withdraws immediately.
 
 **Trade alliances** require two or more pact reviews, trust of at least 30 on both sides and no grievances. Each completed shipment adds one trust for participating councils. Weekly pact reviews add eight, or twelve with an Envoy, plus two for a shared active tradition. New delegated deals between allies lower the asking price by one crown per unit. Market prices can still exceed that floor. Both towns must also delegate supply to negotiate these purchases.
 
 **Sanctions** apply when a pact partner alone closes customs at review. The other council loses 25 trust in that partner and records five grievance points. At three or more points it blocks new delegated deals and pacts with that town. Reopen both customs gates. Each open review clears one point, or two with an Envoy. Sanctions leave standing orders and loaded cargo intact. Ordinary route closures can still delay a cart.
+
+### Regional alliances
+
+Enable **World Atlas > Government > Delegate grants + pacts** on each participating map. Open **C > Frontiers > Regional alliances** and use **Next town** to compare the selected town with each neighbor, including towns without a physical pass. **Council and relations** also shows pending and active alliances.
+
+Councils remember when each town last sent and received goods. A completed delivery in both directions within 28 days adds 20 to affinity. Prior clashes add 18 resentment for a loss or draw and 10 for victory. A customs sanction adds 12. Resentment fades by two per week after the latest incident. Affinity combines trust, the trade bonus and remaining resentment, bounded between zero and 100.
+
+For renewal and new regional alliances, each council needs 35 support. A shared camp at strength three or above adds 15 when both towns allow threats. An Envoy adds five. Each current grievance subtracts five. Manual rule, a missing election, closed customs or sanctions block consent.
+
+**Renewal** is automatic at expiry if both councils consent. The next 28 days add four trust per side without repeating reparations or household grants. The displayed votes are forecasts. A refusal lets the agreement expire. Existing armed orders can resume unless an alliance or defense pact protects the pass.
+
+**Regional alliances** can include multiple neighbors. Both councils must qualify for two consecutive weekly reviews and have recent two-way trade, a shared threat or a trade alliance. Active fighting and the short post-battle truce block formation until peace. Existing allies need 25 support to continue at weekly review. Ending delegation withdraws immediately. Allied towns share rival claims and stop fighting each other. Their new delegated supply offers receive the same one-crown concession as trade allies, once per unit. A third town allied to both ends reduces crossing risk by one. Only a separate defense pact combines troops against bandits.
 
 ### Try a grain order
 
@@ -401,7 +413,7 @@ Armed deployments, shortages during a conflict and battles raise war weariness. 
 
 After a decisive clash, the winner has priority while both sides maintain rival garrisons during the seven-day truce. The loser can lose supply at its easternmost supplied, undeveloped outpost. Check **Contested outpost** in the Atlas. After seven days the post tries to resume ordinary supply, which needs road access and funding. Villages, developed sites and land ownership stay intact.
 
-After a clash, the more weary town can offer peace at 45% weariness. The other town decides the next day. Weariness, trust and an envoy favor acceptance. Grievances make agreement harder. After refusal, another clash is required to reopen talks. Acceptance improves relations, eases weariness and makes rival claims shared for 28 days. Bandit campaigns remain available. When the treaty expires, unchanged armed orders can lead to another clash.
+After a clash, the more weary town can offer peace at 45% weariness. The other town decides the next day. Weariness, trust and an envoy favor acceptance. Grievances make agreement harder. After refusal, another clash is required to reopen talks. Acceptance improves relations, eases weariness and makes rival claims shared for 28 days. Bandit campaigns remain available. [Regional alliances and renewal](#regional-alliances) can keep the peace beyond the original term.
 
 The agreement schedules four reviews, at signing and every seven days thereafter. A defeated town pays the last victor up to 8 cr each time. A draw requires no reparations. Each town can then share up to 6 cr with its poorest household. Payments preserve 500 cr and stop in arrears. Unlimited treasuries do not participate. Missed amounts expire. The report shows actual totals for the latest agreement.
 
