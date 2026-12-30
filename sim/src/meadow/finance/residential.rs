@@ -1,6 +1,7 @@
 //! Live midnight settlement with outside builders and landlords.
 use super::*;
 mod development;
+mod neighborhoods;
 #[derive(Default, Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HousingMarket {
@@ -15,6 +16,10 @@ pub struct HousingMarket {
     rentals: BTreeMap<Id, Id>,
     #[serde(default)]
     pub investments: u64,
+    #[serde(default)]
+    improvements: BTreeMap<Id, u8>,
+    #[serde(default)]
+    ratings: BTreeMap<Id, u8>,
     #[serde(default)]
     pub local_rent: i64,
     pub affordable: bool,
@@ -178,6 +183,16 @@ impl City {
         let f = &self.world.finance;
         f.housing.as_ref().is_none_or(|m| {
             m.valid_rentals()
+                && m.improvements.iter().all(|(id, n)| {
+                    (1..=2).contains(n)
+                        && self.world.lots.get(id).is_some_and(|l| l.kind == Homes)
+                        && self.world.plots.contains_key(id)
+                })
+                && m.ratings.iter().all(|(id, n)| {
+                    *n <= 100
+                        && self.world.plots.contains_key(id)
+                        && self.world.lots[id].kind == Homes
+                })
                 && m.turnover.iter().all(|(id, until)| {
                     *until <= self.world.ticks + 7 * 720
                         && self
@@ -208,6 +223,10 @@ impl City {
         if !f.housing.as_ref().is_some_and(|m| m.active) {
             return;
         }
+        if f.housing.as_ref().unwrap().development {
+            self.review_blocks();
+        }
+        let f = &self.world.finance;
         let pressure = i64::from(self.short_on_housing());
         let mut quotes = Vec::new();
         for (&id, a) in &f.households {
@@ -224,7 +243,10 @@ impl City {
             let people = i64::from(self.family(id).0);
             let appeal = i64::from(self.appeal(id));
             let rate = (1 + appeal / 30 + pressure + (f.price - 4).max(0)).min(8);
-            let price = (a.value + 30 * rate).max(1);
+            let market = f.housing.as_ref().unwrap();
+            let premium = market.rating(id) as i64 - 50;
+            let price =
+                (a.value + 30 * rate + premium * 2 + 60 * i64::from(market.grade(id))).max(1);
             quotes.push((a.cash / people.max(1), id, people, rate, price, appeal > 0));
         }
         // Limited public support reaches the lowest reserves per resident first.
@@ -332,6 +354,32 @@ mod tests {
     fn fund(c: &mut City, id: Id, n: i64) {
         let f = &mut c.world.finance;
         f.outside += std::mem::replace(&mut f.households.get_mut(&id).unwrap().cash, n) - n;
+    }
+    #[test]
+    fn property_upgrade() -> Result<(), String> {
+        let mut c = town()?;
+        let id = *c
+            .world
+            .finance
+            .households
+            .keys()
+            .find(|&&i| c.room(i) < 6)
+            .unwrap();
+        let before = c.room(id);
+        fund(&mut c, id, 10000);
+        c.housing_day();
+        c.development_policy();
+        for _ in 0..720 * 65 {
+            c.step();
+        }
+        let m = c.world.finance.housing.as_ref().unwrap();
+        assert_eq!(m.grade(id), 2);
+        assert!(c.room(id) > before && m.rating(id) > 50);
+        c.restore(&c.encode()?)?;
+        c.edit(id, id, Erase);
+        assert_eq!(c.world.finance.housing.as_ref().unwrap().grade(id), 0);
+        assert!(c.valid_finance());
+        Ok(())
     }
     #[test]
     fn property_rental() -> Result<(), String> {

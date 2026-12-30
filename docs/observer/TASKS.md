@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Property development 3 | Evolve neighborhoods and expand owner-occupied homes
+
+Three focused checks passed, including two owner-funded upgrades, increased room, improved block score, a reload and cleanup after demolition.
+
 ## 2026-12-30 | Property development 2 | Match rental investors and transfer resale proceeds
 
 Two focused tests passed including rental income, local tenant buyout, municipal lease exclusion and voluntary sales.

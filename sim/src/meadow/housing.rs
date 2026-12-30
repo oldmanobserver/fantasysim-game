@@ -117,16 +117,30 @@ impl Society {
 }
 impl City {
     pub(in crate::meadow) fn room(&self, h: Id) -> u32 {
-        self.world
-            .plots
-            .get(&h)
-            .map_or(0, |p| (1 + u32::from(p.depth) + u32::from(p.width)).min(6))
+        self.world.plots.get(&h).map_or(0, |p| {
+            (1 + u32::from(p.depth)
+                + u32::from(p.width)
+                + self
+                    .world
+                    .finance
+                    .housing
+                    .as_ref()
+                    .map_or(0, |m| u32::from(m.grade(h))))
+            .min(6)
+        })
     }
     pub(in crate::meadow) fn appeal(&self, h: Id) -> u32 {
         let Some(d) = self.district(h).and_then(|id| self.districts.get(&id)) else {
             return 0;
         };
-        20 + 5 * self.room(h)
+        let neighborhood = self
+            .world
+            .finance
+            .housing
+            .as_ref()
+            .map_or(0, |m| (i32::from(m.rating(h)) - 50) / 3);
+        20u32.saturating_add_signed(neighborhood)
+            + 5 * self.room(h)
             + [10, 15, 0, 10, 15]
                 .into_iter()
                 .zip(d.staffed)
