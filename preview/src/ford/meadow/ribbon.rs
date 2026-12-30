@@ -1889,6 +1889,54 @@ impl Meadow {
             self.camera.pitch = 0.135;
             self.zoom = self.camera.radius;
         }
+        if let Some(stage) = name.strip_prefix("vale_block_") {
+            self.city = City::new(self.city.world.seed, self.city.capacity);
+            let a = pos(44, 46);
+            if stage == "before" || stage == "renewed" {
+                self.city.author(creator::Action::Village, a, a).unwrap();
+                self.city.edit(a, a + 6, Road);
+                self.city.finance_action(finance::Action::Markets).unwrap();
+                self.city.finance_action(finance::Action::Hiring).unwrap();
+                self.city.development_policy();
+                let days = if stage == "before" { 2 } else { 330 };
+                for _ in 0..720 * days {
+                    self.city.step();
+                }
+            } else {
+                self.city.edit(a, a + 14, Road);
+                self.city.edit(a + SIDE, a + 2 * SIDE + 6, Homes);
+                for _ in 0..720 {
+                    self.city.step();
+                }
+                // Give alternate homes the same savings shock, keeping
+                // pooled household cash constant in this review fixture.
+                let accounts = &mut self.city.world.finance.households;
+                let mut pool = 0;
+                for (&id, account) in accounts.iter_mut() {
+                    if id % 2 == 0 {
+                        pool += std::mem::take(&mut account.cash);
+                    }
+                }
+                accounts.values_mut().last().unwrap().cash += pool;
+                self.city.development_policy();
+                let days = match stage {
+                    "worn" => 5,
+                    "vacant" => 8,
+                    _ => 12,
+                };
+                for _ in 0..720 * days {
+                    self.city.step();
+                }
+            }
+            self.tray = 0;
+            self.access.immersive = true;
+            self.camera.target = point(a + 3 + SIDE) + V::Y * 1.1;
+            self.camera.radius = 10.4;
+            self.camera.yaw = 2.92;
+            self.camera.pitch = 0.36;
+            self.zoom = self.camera.radius;
+            self.refresh();
+        }
         if name == "vale_faces" {
             self.access.immersive = true;
             self.hover = tile(50, 48);

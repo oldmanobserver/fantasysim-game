@@ -336,7 +336,7 @@ pub(super) fn draw(
             [0.72, 0.51, 0.26],
         );
     }
-    let wood = k == Farms || hash(id.into()).is_multiple_of(3);
+    let wood = state.grade == 0 && (k == Farms || hash(id.into()).is_multiple_of(3));
     for s in [-1., 1.] {
         let edge = (w - 0.07) * s;
         let post = gate + s * 0.31;
@@ -590,7 +590,11 @@ pub(super) fn draw(
     }
     if k == Homes {
         if state.wear >= 2 {
+            disrepair(m, p, w, d, id, state);
             return;
+        }
+        if state.grade > 0 {
+            courtyard(m, p, w, d, id, state.grade);
         }
         if d > 1. {
             // A sheltered entry on deep garden plots. The central opening
@@ -652,6 +656,111 @@ pub(super) fn draw(
             cluster(m, q, V::new(0.089, h * 0.59, 0.099), seed, [15., 1., 1.]);
             landscape::bloom(m, q + V::Y * (h * 0.46), 0.068, seed);
         }
+    }
+}
+
+fn courtyard(m: &mut Mesh, p: V, w: f32, d: f32, id: Id, grade: u8) {
+    let gate = if w >= 2. { 1. - w } else { 0. };
+    for sign in [-1., 1.] {
+        let post = p + V::new(gate + sign * 0.31, 0., 0.91);
+        block(m, post, 0.13, 0.38, 0.13, ROCK);
+        block(m, post + V::Y * 0.38, 0.16, 0.04, 0.16, PLASTER);
+        if grade == 2 {
+            m.ring(
+                (post + V::Y * 0.42).to_array(),
+                0.055,
+                0.069,
+                0.13,
+                6,
+                [19., 1., 0.],
+            );
+            m.ring(
+                (post + V::Y * 0.55).to_array(),
+                0.094,
+                0.,
+                0.09,
+                6,
+                [0.11, 0.29, 0.23],
+            );
+        }
+        let bed = p + V::new(sign * (w - 0.43), 0.02, 0.74);
+        block(m, bed, 0.44, 0.11, 0.17, BRICK);
+        for j in 0..4 {
+            let sprig = bed + V::new(j as f32 * 0.095 - 0.144, 0.17, 0.);
+            cluster(m, sprig, V::new(0.083, 0.11, 0.084), id as u32 + j, LEAF);
+            landscape::bloom(m, sprig + V::Y * 0.105, 0.075, id as u32 + j);
+        }
+        if d >= 2. {
+            let pot = p + V::new(sign * (w - 0.26), 0., 0.27);
+            m.ring(pot.to_array(), 0.096, 0.133, 0.21, 8, BRICK);
+            block(m, pot + V::Y * 0.2, 0.05, 0.28, 0.05, WOOD);
+            for j in 0..grade {
+                cluster(
+                    m,
+                    pot + V::Y * (0.47 + 0.23 * f32::from(j)),
+                    V::new(0.17, 0.19, 0.17),
+                    u32::from(id) + u32::from(j),
+                    [0.036, 0.245, 0.106],
+                );
+            }
+        }
+    }
+}
+fn disrepair(m: &mut Mesh, p: V, w: f32, d: f32, id: Id, state: Facade) {
+    use crate::actors::rod;
+    for j in 0..u32::from(state.wear) * 2 {
+        let seed = u32::from(id) + j * 71;
+        let q = p + V::new(
+            (w - 0.19) * (if j % 2 == 0 { 1. } else { -1. }),
+            0.04,
+            0.76 - noise(seed) * (2. * d - 0.44),
+        );
+        cluster(m, q, V::new(0.109, 0.16, 0.125), seed, [0.32, 0.29, 0.067]);
+    }
+    let Some(rebuilding) = state.vacancy else {
+        return;
+    };
+    let front = p + V::Z * 0.82;
+    if !rebuilding {
+        for sign in [-1., 1.] {
+            rod(
+                m,
+                front + V::new(-0.34, 0.32 + 0.19 * sign, 0.),
+                front + V::new(0.34, 0.32 - 0.19 * sign, 0.),
+                0.047,
+                0.047,
+                WOOD,
+            );
+        }
+        return;
+    }
+    let h = 1.36 + 0.52 * f32::from(state.grade);
+    for x in [-0.8, 0., 0.8] {
+        block(m, front + V::X * x, 0.065, h + 0.37, 0.065, WOOD);
+    }
+    for y in [h * 0.5, h] {
+        block(m, front + V::Y * y, 1.78, 0.057, 0.27, [0.67, 0.41, 0.18]);
+        for s in [-1., 1.] {
+            rod(
+                m,
+                front + V::new(0., y - h * 0.5, 0.039),
+                front + V::new(0.8 * s, y, 0.039),
+                0.029,
+                0.029,
+                WOOD,
+            );
+        }
+    }
+    block(m, front + V::Y * (h + 0.31), 1.74, 0.04, 0.048, WOOD);
+    for j in 0..5 {
+        block(
+            m,
+            front + V::new(0.53, 0.13 * j as f32, 0.102),
+            0.31,
+            0.05,
+            0.07,
+            STRAW,
+        );
     }
 }
 

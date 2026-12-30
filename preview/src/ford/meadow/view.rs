@@ -630,7 +630,12 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
             }
         }
         if layer == 0 {
-            if let Some(plot) = plot.filter(|_| l.built() && !l.kind.road()) {
+            // Empty houses still stand on their original terrace until
+            // construction crews leave. Preserve stairs and retaining walls.
+            let vacant = l.kind == Homes
+                && !l.built()
+                && architecture::Facade::at(&g.city, id).vacancy.is_some();
+            if let Some(plot) = plot.filter(|_| (l.built() || vacant) && !l.kind.road()) {
                 let cells = plot.cells(id);
                 // Plant at the finished garden level, including on raised riverfront lots.
                 for &cell in &cells {

@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Neighborhood evolution 3 | Landscape upgraded frontages and stage autonomous refits
+
+Five offscreen scenes cover the same camera through growth and a separate controlled hardship case. Verified new planting, lamps, dressed paving, boarded homes, scaffolds and preserved hillside terraces.
+
 ## 2026-12-30 | Neighborhood evolution 2 | Show upgraded homes, balconies and boarded windows
 
 Five architecture tests passed. Detailed and distant surface models respect grades and deterioration while retaining the original standard cottages.

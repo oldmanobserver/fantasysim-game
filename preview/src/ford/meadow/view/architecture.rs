@@ -5,7 +5,21 @@ const GLOW: Color = [19., 1., 0.];
 const OAK: Color = [0.122, 0.048, 0.024];
 
 fn way(m: &mut Mesh, p: V, id: Id, k: Use, city: &City) {
-    let stone = k == Stone;
+    // Dressed frontage is cosmetic. Keep the player's transport class,
+    // routing graph and bridge permissions intact.
+    let improved = k == Road
+        && floor(id) == 0
+        && !city.world.bends.contains_key(&id)
+        && city.world.finance.housing.as_ref().is_some_and(|m| {
+            adjacent(id).any(|n| {
+                let h = city.root(n);
+                m.grade(h) > 0
+                    && m.rating(h) >= 50
+                    && m.wear(h) < 2
+                    && city.world.plots.get(&h).is_some_and(|p| p.front == id)
+            })
+        });
+    let stone = k == Stone || improved;
     if city.world.bends.contains_key(&id) {
         let center = roads::center(city, id);
         let ink = [17., 1., if stone { 1. } else { 0. }];
@@ -609,7 +623,7 @@ impl Facade {
             .map_or_else(Self::default, |m| Self {
                 grade: m.grade(id),
                 wear: m.wear(id),
-                vacancy: m.vacancy(id, city.world.ticks),
+                vacancy: m.vacancy(id, city.world.ticks).filter(|_| m.wear(id) > 0),
             })
     }
 }
