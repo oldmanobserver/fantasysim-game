@@ -569,6 +569,7 @@ impl City {
                 *z.stock.entry(i).or_default() += 1;
             }
         }
+        let mut blocked = false;
         for (net, ids) in makers {
             for i in ids {
                 let craft = self.craft(i);
@@ -590,7 +591,14 @@ impl City {
                 {
                     *z.stock.get_mut(&src).unwrap() -= 1;
                     *z.stock.entry(i).or_default() += 1;
+                } else {
+                    blocked = true;
                 }
+            }
+        }
+        if blocked {
+            if let Some(c) = self.cycle_mut() {
+                c.blocked_shift();
             }
         }
         for i in sources.into_values().flatten() {
