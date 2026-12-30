@@ -17,7 +17,7 @@ Game c0fc889 and design 27b6544 before synchronization. The following comparison
 | 7 Economy | Wages, industry, prices, crisis relief and cooperatives in finance and connected/mutual.rs | Stress fiscal reserves and cooperative survival across multiple crises |
 | 8 Logistics | Seven goods, market gates and standing orders in connected/trade.rs and [commerce review](Connected-Realms-Review.md) | Reconcile the return report with receipts across six diverse towns |
 | 9 Services | Lift reserve, mana, water and repairs in Lantern Street and R16 | Verify independent diagnosis of a multi-service outage |
-| 10 Government | Neighbor plans, council factions, frontier governors and host aid in neighbors.rs and connected/council.rs | Verify inter-map mandates and treaties separately from local village rule |
+| 10 Government | Neighbor plans, local governors and connected household mandates. The three-town replay in connected/diplomacy.rs checks reciprocal pacts and switched-map cash | Observe long-term exclusions, negotiated clauses and individual officeholders |
 | 11 Adventure | Patrols, peaceful study, revival and succession in breach_trial.rs and R17 | Compare repeat expeditions and peaceful play with players |
 | 12 History | [Generations](../../Generations.md), artifact evidence, branches and creator export | Separate projected years from lived events and test archive loss and recovery |
 | 13 Presentation | Atlas, street views, optional bells, captions and enterprise inspection | Test keyboard discovery, text scale, listening and visual clarity independently |

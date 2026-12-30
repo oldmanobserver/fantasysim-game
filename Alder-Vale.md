@@ -9,6 +9,24 @@
 3. Open the Atlas again. Link the second slot or choose **New connected map** for a blank, paused town. A profile holds one world of up to six maps. Each map keeps its local date. Only playing a connected town advances the world.
 4. Load Map 2. Select **Trade** beside Map 1. Check the heading for the direction of the shipment. **Edit imports** and **Edit exports** switch directions. The upper-right **Show** button cycles through grain, tools, stone, ore, resin, coats and wares. Tab or the up and down arrows select a control. Enter activates it. Escape returns to the previous screen.
 
+### Elect a council and negotiate aid
+
+Load a connected map. Open **World Atlas > Government** and select **Delegate grants + pacts**. Repeat in each participating town. Manual control is the default. This choice affects only town grants and relief pacts. Supply delegation, crisis relief, trade terms, local village governors and tax settings remain separate.
+
+On the next world day divisible by seven, each household account casts one vote. A council holds its mandate for 28 days. An empty town waits for households. Votes use the first applicable row, with ties settled in table order.
+
+| Mandate | Household vote | Weekly recipient |
+| --- | --- | --- |
+| Care | Less than 8 crowns | Poorest home below 8 crowns |
+| Work | No wages | Least funded firm below 44 crowns |
+| Trade | Other households | Least funded profitable firm below 230 crowns |
+
+A local grant transfers six crowns if a recipient qualifies. Towns keep the larger of 500 crowns and 30 days of spending after debt. Unlimited funds or arrears prevent outgoing payments. Follow the local record for the election, recipient address or reason a payment was held.
+
+Every week, eligible councils prefer partners with freight in transit or positive unpaused offers and requests. Next they favor Care paired with Trade, or Work paired with Work. An existing partner wins the next tie, then the lowest map ID. Only mutual choices sign a pact. A third town can remain unpaired. Customs must be open and both towns must use normal funds.
+
+A pact covers up to 12 crowns of a partner's reserve shortfall each week, limited by donor surplus. Both records show the transfer. Closing customs ends a pact at review. **End delegation** withdraws immediately. Neither action cancels existing freight contracts. Open the other map through the Atlas to see its side of the decision.
+
 ### Try a grain order
 
 Both towns need a built surface market with an open cart road and normal treasury rules. On Map 2 set a request of 100 grain, a maximum of 4 crowns per unit, a budget of 500 and a seven-day interval. The order waits for an offer. Load Map 1 through the Atlas, open the same trade and set an export cap of 80, a minimum price of 3 and a reserve of 50.

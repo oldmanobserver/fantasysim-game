@@ -2,6 +2,12 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Town government | December 30
+
+See the [design audit](Road-to-1.md) and [player guide](../../Alder-Vale.md#elect-a-council-and-negotiate-aid). Member.government owns the optional 28-day mandate, ballot totals, partner ID, duration and last twelve decisions. The Atlas displays eight. A meeting uses world days divisible by seven after crisis aid and before supply delegation. Local grants transfer cash within a city. Reciprocal offers use an immutable snapshot. Settlement posts opposite outside balances. Manual towns stay outside both mechanisms.
+
+Run the government and diplomacy unit tests, commerce_journey and settings_offscreen. Compare the three-town election after an active-map switch and inspect connected_government.png. Remaining risks include persistent exclusion of higher map IDs, frequent mandate ties and repeated grants to enterprises without a recovery path. Named candidates and counteroffers remain open.
+
 ## Business districts | December 30
 
 Keep business history in the enterprise book at the plot root. Track wear from zero to six, the highest built stage and whether a local cooperative has taken over. Compute the district discount from a snapshot before the daily review so an earlier investment cannot trigger another discount that day. Search same-layer roots within six Manhattan steps and require a shared road component. Prices and accounting remain in crowns.
