@@ -49,6 +49,7 @@ impl Book {
                     && c.last <= self.tick
                     && c.strength <= 10
                     && c.border.valid()
+                    && c.border.campaign.valid(self.tick, c.towns)
                     && c.until <= self.tick.saturating_add(7 * DAY)
                     && (c.until == 0 || c.patrols > 0)
                     && c.bids.iter().all(|v| matches!(v, 0 | 2 | 3))
@@ -112,6 +113,9 @@ impl Security {
             });
         }
         let c = self.camps.iter_mut().find(|c| c.towns == towns).unwrap();
+        if c.border.campaign.secured_until > tick {
+            return;
+        }
         let danger = a
             .world
             .wilds
@@ -137,10 +141,9 @@ impl Security {
         if !x.exposed
             || x.rider.is_some()
             || x.company.is_some()
-            || self
-                .camps
-                .iter()
-                .any(|c| c.towns == pair(l.key) && c.until > tick)
+            || self.camps.iter().any(|c| {
+                c.towns == pair(l.key) && c.until.max(c.border.campaign.secured_until) > tick
+            })
             || [a as &City, b as &City]
                 .iter()
                 .any(|town| town.world.wilds.board.safe_until > town.world.ticks)
@@ -181,7 +184,7 @@ impl Security {
             .iter_mut()
             .find(|c| c.towns == pair(key))
             .unwrap();
-        if camp.until > tick {
+        if camp.until.max(camp.border.campaign.secured_until) > tick {
             return;
         }
         let embargo = members.iter().any(|m| {

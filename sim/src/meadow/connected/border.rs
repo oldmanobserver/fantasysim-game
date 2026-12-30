@@ -17,6 +17,59 @@ pub struct Border {
     pub disputed_days: u8,
     pub pact: bool,
     pub disputes: u64,
+    #[serde(default)]
+    pub campaign: Campaign,
+}
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Campaign {
+    pub days: u8,
+    pub side: Option<u64>,
+    pub wins: u64,
+    pub defeats: u64,
+    pub secured_until: u64,
+    pub regroup_until: u64,
+}
+impl Campaign {
+    pub(super) fn valid(&self, tick: u64, ids: [u64; 2]) -> bool {
+        self.days < 3
+            && self.side.is_some() == (self.days > 0)
+            && self.side.is_none_or(|id| ids.contains(&id))
+            && self.secured_until <= tick.saturating_add(14 * DAY)
+            && self.regroup_until <= tick.saturating_add(7 * DAY)
+            && (self.secured_until == 0 || self.wins > 0)
+            && (self.regroup_until == 0 || self.defeats > 0)
+            && (self.secured_until <= tick || self.regroup_until <= tick)
+            && (self.days == 0 || self.secured_until.max(self.regroup_until) <= tick)
+    }
+    fn march(
+        &mut self,
+        tick: u64,
+        risk: u8,
+        leader: Option<u64>,
+        force: u8,
+    ) -> Option<&'static str> {
+        if self.side != leader {
+            self.side = leader;
+            self.days = 0;
+        }
+        leader?;
+        self.days += 1;
+        if self.days < 3 {
+            return None;
+        }
+        self.side = None;
+        self.days = 0;
+        if force * 2 >= risk {
+            self.wins = self.wins.saturating_add(1);
+            self.secured_until = tick.saturating_add(14 * DAY);
+            Some("Stronghold cleared")
+        } else {
+            self.defeats = self.defeats.saturating_add(1);
+            self.regroup_until = tick.saturating_add(7 * DAY);
+            Some("Militia repulsed")
+        }
+    }
 }
 impl Border {
     pub(super) fn valid(&self) -> bool {
@@ -86,7 +139,10 @@ impl Realm {
         for camp in passes {
             let ids = camp.towns;
             let ix = ids.map(|id| book.members.iter().position(|m| m.id == id).unwrap());
+            let risk = camp.risk(tick);
             let b = &mut camp.border;
+            let target =
+                risk >= 3 && tick >= b.campaign.regroup_until.max(b.campaign.secured_until);
             let old = (b.control, b.pact);
             let open = ix.iter().all(|&i| policies[i].0);
             let agree = open
@@ -98,7 +154,9 @@ impl Realm {
                 });
             b.pact = agree;
             b.troops = ix.map(|i| {
-                let n = if open && (policies[i].1.claims || agree) {
+                let n = if open
+                    && (policies[i].1.claims || agree || (target && policies[i].1.campaign))
+                {
                     pool[i].min(3)
                 } else {
                     0
@@ -109,6 +167,33 @@ impl Realm {
             let claims = [0, 1].map(|s| b.troops[s] > 0 && policies[ix[s]].1.claims);
             let power = [0, 1].map(|s| b.troops[s] + policies[ix[s]].2);
             b.settle(claims, power);
+            let forces = [0, 1].map(|s| {
+                if target && policies[ix[s]].1.campaign {
+                    b.troops[s]
+                } else {
+                    0
+                }
+            });
+            let lead = usize::from(forces[1] > forces[0]);
+            let force = if agree {
+                forces.iter().sum()
+            } else {
+                forces[lead]
+            };
+            let leader = (force > 0).then_some(ids[lead]);
+            if let Some(result) = b.campaign.march(tick, risk, leader, force) {
+                if b.campaign.secured_until > tick {
+                    camp.strength = 0;
+                    camp.last = tick;
+                }
+                for s in [0, 1] {
+                    let peer = ids[1 - s];
+                    book.members[ix[s]].government.record(
+                        tick / DAY,
+                        format!("Map {peer} / {result} / {force} troops"),
+                    );
+                }
+            }
             if old != (b.control, b.pact) {
                 let dispute = b.control == Control::Disputed;
                 if dispute {
@@ -139,6 +224,34 @@ impl Realm {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn muster_campaign_defeat_recovery_and_joint_victory() -> Result<(), String> {
+        let (mut w, mut live, _) = trade::tests::security_fixture()?;
+        w.step(&mut live);
+        for c in [&mut live, w.towns[0].as_mut().unwrap()] {
+            c.muster_policy(Muster::Budget);
+            c.muster_policy(Muster::Campaign);
+            c.muster_week();
+        }
+        w.book.security.camps[0].strength = 7;
+        for _ in 0..3 {
+            w.review_borders(&live);
+        }
+        let camp = &w.book.security.camps[0];
+        assert_eq!(camp.border.campaign.defeats, 1);
+        w.book.tick = camp.border.campaign.regroup_until;
+        live.muster_policy(Muster::Pact);
+        w.towns[0].as_mut().unwrap().muster_policy(Muster::Pact);
+        for _ in 0..3 {
+            w.review_borders(&live);
+        }
+        let camp = &w.book.security.camps[0];
+        assert_eq!(camp.strength, 0);
+        assert_eq!(camp.border.campaign.wins, 1);
+        assert!(camp.border.campaign.secured_until > w.book.tick);
+        assert!(w.book.valid_security());
+        Ok(())
+    }
     #[test]
     fn muster_settlement_holds_until_withdrawal() {
         let mut b = Border::default();

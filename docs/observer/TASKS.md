@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Frontier defense 3 | March on strongholds and secure cleared passes
+
+Four muster tests passed including failed solo assault, recovery and combined victory. Cleared routes skip premiums and escorts for fourteen days.
+
 ## 2026-12-30 | Frontier defense 2 | Resolve contested trade passes and mutual defense
 
 Two muster tests passed including switching towns during a dispute. Added a regression for persistent settlement of competing claims for the next run.
