@@ -62,6 +62,71 @@ impl City {
         let m = f.housing.as_ref().filter(|m| m.active)?;
         Some((m.asking_rent()? + f.price) as u32)
     }
+    pub fn residential_lines(&self, selected: Option<Id>) -> Vec<String> {
+        let f = &self.world.finance;
+        let Some(m) = &f.housing else {
+            return vec![
+                "Private housing is off.".into(),
+                "Start to settle at midnight.".into(),
+                "Rent reflects local services,".into(),
+                "crowding and basket prices.".into(),
+                "Savers can buy their home.".into(),
+                "Owners stop paying rent.".into(),
+                "Seven missed rents displace".into(),
+                "a family for rehousing.".into(),
+                "Rent aid helps poor tenants.".into(),
+                "Ground leases stay separate.".into(),
+            ];
+        };
+        let owners = m.contracts.values().filter(|t| t.owned).count();
+        let risk = m.contracts.values().filter(|t| t.missed > 0).count();
+        let mut rows = vec![
+            format!(
+                "{}   Rent aid {}",
+                if m.active { "Live" } else { "Paused" },
+                if m.affordable { "on" } else { "off" }
+            ),
+            format!("Owners {owners}   Renters {}", m.contracts.len() - owners),
+            format!("Purchases {}   At risk {risk}", m.purchases),
+            format!("Evictions {}   Vacant {}", m.evictions, m.turnover.len()),
+            format!("Rent paid {}   Aid {} cr", m.rents, m.subsidy),
+            format!(
+                "Basket {}   Mean rent {} cr",
+                f.price,
+                m.asking_rent().map_or("-".into(), |v| v.to_string())
+            ),
+        ];
+        rows.extend(self.housing_lines(None).into_iter().take(3));
+        let target = selected.filter(|&i| i < SIZE).map(|i| self.root(i));
+        if let Some((&id, t)) = target
+            .and_then(|i| m.contracts.get_key_value(&i))
+            .or_else(|| m.contracts.iter().max_by_key(|(_, t)| t.missed))
+        {
+            rows.push(format!(
+                "Home {id}   {}",
+                if t.owned { "Owner" } else { "Tenant" }
+            ));
+            rows.push(format!(
+                "Cash {}   Value {} cr",
+                f.households.get(&id).map_or(0, |a| a.cash),
+                t.price
+            ));
+            if t.owned {
+                rows.push("Deed held by family".into());
+            } else {
+                rows.push(format!("Rent {} cr   Missed {} / 7", t.rent, t.missed));
+                rows.push(format!(
+                    "Buy with {} cr saved",
+                    t.price + 30 * i64::from(self.family(id).0) + 14 * t.rent
+                ));
+            }
+        } else {
+            rows.push("Awaiting private accounts".into());
+        }
+        rows.push("Aid below 8 cr per person".into());
+        rows.push("Zone homes to rehouse.".into());
+        rows
+    }
     pub fn housing_policy(&mut self, affordable: bool) -> &'static str {
         self.checkpoint();
         let m = self
@@ -71,7 +136,7 @@ impl City {
             .get_or_insert_with(Default::default);
         if affordable {
             m.affordable = !m.affordable;
-            m.active = true;
+            m.active |= m.affordable;
         } else {
             m.active = !m.active;
         }

@@ -58,6 +58,7 @@ enum Button {
     Facility(services::Kind),
     Money(finance::Action),
     Lease(i64),
+    Residential(bool),
     Unit(Id),
     Textile(bool),
     Desk(usize),
@@ -701,6 +702,9 @@ impl Meadow {
                     k.cost(),
                     k.benefit()
                 );
+            }
+            Button::Residential(aid) => {
+                self.message = self.city.housing_policy(aid).into();
             }
             Button::Lease(rate) => {
                 self.message = self.city.lease_rate(self.selected, rate).into();

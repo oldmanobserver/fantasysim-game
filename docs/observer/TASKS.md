@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Housing markets 4 | Expose private housing controls and household accounts in Treasury
+
+Inspected the rendered 1280 by 720 Home market panel with rent aid enabled and a selected owner. Ground leases retain their existing entry.
+
 ## 2026-12-30 | Housing markets 3 | Count home equity in social mobility and compare living costs
 
 Five housing checks passed, including a move to cheaper lodging between equally prosperous towns. Cash poverty stays distinct from asset wealth.

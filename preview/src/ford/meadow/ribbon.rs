@@ -790,6 +790,35 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ],
         );
     }
+    if g.tray == 41 {
+        let market = city.world.finance.housing.as_ref();
+        ledger(c, "Home market", &city.residential_lines(g.selected));
+        actions(
+            c,
+            "Housing",
+            &[
+                (
+                    if market.is_some_and(|m| m.active) {
+                        "Pause market"
+                    } else {
+                        "Start market"
+                    },
+                    Residential(false),
+                ),
+                (
+                    if market.is_some_and(|m| m.affordable) {
+                        "Stop rent aid"
+                    } else {
+                        "Fund rent aid"
+                    },
+                    Residential(true),
+                ),
+                ("Housing needs", Tray(18)),
+                ("Ground leases", Tray(39)),
+                ("Treasury", Tray(6)),
+            ],
+        );
+    }
     if g.tray == 39 {
         ledger(c, "Household leases", &city.lease_lines(g.selected));
         actions(
@@ -804,6 +833,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                 ("Rent 2 / day", Lease(2)),
                 ("Rent 3 / day", Lease(3)),
                 ("End lease", Lease(0)),
+                ("Home market", Tray(41)),
                 ("Treasury", Tray(6)),
             ],
         );
@@ -818,6 +848,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             &[
                 ("Economy", Tray(22)),
                 ("Bank & property", Tray(10)),
+                ("Housing", Tray(41)),
                 ("Leases", Tray(39)),
                 ("Tax  -5%", Money(TaxDown)),
                 ("Tax  +5%", Money(TaxUp)),
@@ -1269,10 +1300,11 @@ fn ledger(c: &mut Canvas<Button>, title: &str, lines: &[String]) {
     }
 }
 fn actions(c: &mut Canvas<Button>, title: &str, list: &[(&str, Button)]) {
-    frame(c, [14., 64., 201., 55. + list.len() as f32 * 39.]);
+    let spacing=if list.len()>13{36.}else{39.};
+    frame(c, [14., 64., 201., 55. + list.len() as f32 * spacing]);
     c.text(27., 79., 2, title, GOLD);
     for (i, (s, b)) in list.iter().enumerate() {
-        c.button([23., 107. + 39. * i as f32, 183., 34.], s, *b, false)
+        c.button([23., 107. + spacing * i as f32, 183., 34.], s, *b, false)
     }
 }
 impl Meadow {
@@ -1437,7 +1469,10 @@ impl Meadow {
             self.camera.pitch = 0.55;
             self.camera.yaw = -0.23;
         }
-        if matches!(name, "vale_advisors" | "vale_leases") {
+        if matches!(
+            name,
+            "vale_advisors" | "vale_leases" | "vale_housing_market"
+        ) {
             self.city = City::new(self.city.world.seed, self.city.capacity);
             let a = pos(44, 46);
             self.city.author(creator::Action::Village, a, a).unwrap();
@@ -1447,7 +1482,13 @@ impl Meadow {
             }
             let id = self.city.nominees(None, 0)[0];
             self.selected = Some(self.city.world.economy.residents[&id].home);
-            if name == "vale_advisors" {
+            if name == "vale_housing_market" {
+                self.tray = 41;
+                self.city.housing_policy(true);
+                for _ in 0..720 * 3 {
+                    self.city.step();
+                }
+            } else if name == "vale_advisors" {
                 self.tray = 40;
                 self.desk = 0;
                 self.nominee = 0;

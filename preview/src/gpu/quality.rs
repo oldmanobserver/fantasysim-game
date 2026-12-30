@@ -129,6 +129,7 @@ fn settings_offscreen() -> Result<(), Box<dyn std::error::Error>> {
     let color = gpu.texture(w, h, false);
     let depth = gpu.texture(w, h, true);
     for name in (0..6).map(|i| i.to_string()).chain([
+        "vale_housing_market".into(),
         "vale_road_choice".into(),
         "vale_road_practice".into(),
         "north_freight".into(),
