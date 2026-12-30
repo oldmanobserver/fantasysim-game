@@ -351,7 +351,17 @@ Open **C > Frontiers** and turn on **Contracts**. Leave **Threats** off for peac
 
 With citywide threats on, packs can reach four beasts at an unexplored site. A staffed Watch house on the trail network helps contain them. A failed guild attempt injures the lead volunteer. The next party can recruit a replacement and receive an escort. The town pays no retreat fee for guild work.
 
-Only one guild contract can be open. If work stalls, clear the site and restore a path to a road. Turning off Contracts stops future postings and leaves the current bounty intact. Caves are surface sites. For underground exploration use the Expedition tab.
+Only one guild contract can be open. If work stalls, clear the site and restore a path to a road. Turning off Contracts stops future postings and leaves the current bounty intact. Guild cave contracts also lead underground. For a mine breach, use the separate Expedition tab.
+
+### Careers and cave rescues
+
+Select a guild cave with **Next site**. The room diagram reveals the entry shaft, Echo Gallery and Ember Vault as the party explores. A medic helps cross the flooded gallery. A trained warden speeds the vault search. The diagram tracks a linear route and the party chooses its own actions.
+
+Check **Volunteers** after a return. The second successful relic trip raises a traveler to level two and spends four of their own crowns on a lamp, medical kit or shield. The fourth earns level three. Each scout level adds one search point, each warden level adds one defense and each medic level halves the recovery time again.
+
+If a volunteer is stranded, a rescue pair retraces the mapped rooms and carries the survivor home. Keep the path open until the stretcher reaches the road. Recovery starts at home. The guild retries the relic mission without charging a second bounty. Frontier volunteers can be injured but cannot die.
+
+With threats on, a surviving animal may leave a cleared site. It moves across open ground every 40 ticks, seeking a matching den. It can join a pack with fewer than four animals. If it cannot settle within 24 moves it leaves the simulation.
 
 ### An expedition without combat
 

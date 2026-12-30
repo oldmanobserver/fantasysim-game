@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Underways 6 | Publish career and rescue guide with annual comparison
+
+Game 11af3a0 through 2659b53 in sim/src/meadow and preview/src/ford/meadow. Items bba0821 through 256a781 in 2026/Requirements and docs/observer/CONTENT.md. Verify.ps1 passed 457 tests, format, build, lint, replay, graphics and route targets. Evidence in target/reviews/20261230-153936-694.zip and target/settings-review/vale_cave.png. See PLAN for the ten additional annual trials. Human review remains open for linear cave exploration, rescue difficulty and funding competition. Next compare rival groups in larger towns.
+
 ## 2026-12-30 | Underways 5 | Reveal cave rooms and display rescue parties and equipment
 
 Frontiers displays mapped chambers, party location, missing volunteers and gear. Wildlife travels on clear ground. Checked focused UI and settings_offscreen, including target/settings-review/vale_cave.png.
