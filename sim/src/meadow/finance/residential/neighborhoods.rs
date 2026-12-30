@@ -1,6 +1,26 @@
 //! Compare homes along nearby streets on the same floor and road network.
 use super::*;
 impl HousingMarket {
+    pub fn wear(&self, id: Id) -> u8 {
+        self.wear.get(&id).copied().unwrap_or(0)
+    }
+    /// None for occupied or new builds, false for boarded, true during refit.
+    pub fn vacancy(&self, id: Id, tick: u64) -> Option<bool> {
+        self.turnover
+            .get(&id)
+            .map(|until| until.saturating_sub(tick) <= 3 * 720)
+    }
+    pub(in crate::meadow) fn reopen(&mut self, id: Id, demand: bool) {
+        if self.turnover.contains_key(&id) && self.wear(id) == 6 {
+            // An outside builder rehabilitates the repossessed unit. Add
+            // space only when families are waiting, preserving higher grades.
+            if demand && self.grade(id) < 1 {
+                self.improvements.insert(id, 1);
+            }
+            self.redeveloped = self.redeveloped.saturating_add(1);
+        }
+        self.remove(id);
+    }
     pub fn grade(&self, id: Id) -> u8 {
         self.improvements.get(&id).copied().unwrap_or(0)
     }
@@ -14,6 +34,48 @@ impl HousingMarket {
     }
 }
 impl City {
+    pub(super) fn maintain_homes(&mut self) {
+        let m = self.world.finance.housing.as_ref().unwrap();
+        let landlords: BTreeMap<_, _> = m
+            .rentals
+            .iter()
+            .map(|(&owner, &unit)| (unit, owner))
+            .collect();
+        let disconnected: std::collections::BTreeSet<_> = m
+            .contracts
+            .keys()
+            .copied()
+            .filter(|&id| self.district(id).is_none())
+            .collect();
+        let f = &mut self.world.finance;
+        let m = f.housing.as_mut().unwrap();
+        for (&id, t) in &m.contracts {
+            let wear = m.wear(id);
+            if t.missed > 0 || t.late > 0 || disconnected.contains(&id) {
+                m.wear.insert(id, (wear + 1).min(6));
+            } else if wear > 0 {
+                // Outside landlords cover their own work. Local owners
+                // retain a cash buffer before commissioning repairs.
+                if let Some(owner) = if t.owned {
+                    Some(&id)
+                } else {
+                    landlords.get(&id)
+                } {
+                    let Some(a) = f.households.get_mut(owner).filter(|a| a.cash >= 56) else {
+                        continue;
+                    };
+                    a.cash -= 6;
+                    f.outside += 6;
+                }
+                if wear == 1 {
+                    m.wear.remove(&id);
+                } else {
+                    m.wear.insert(id, wear - 1);
+                }
+                m.repairs = m.repairs.saturating_add(1);
+            }
+        }
+    }
     pub(super) fn review_blocks(&mut self) {
         let f = &self.world.finance;
         let m = f.housing.as_ref().unwrap();
@@ -45,7 +107,8 @@ impl City {
                 Homes => {
                     let n = self.family(id).0;
                     let crowded = n > self.room(id);
-                    *score += 3 * i32::from(m.grade(id)) - 5 * i32::from(crowded);
+                    *score +=
+                        3 * i32::from(m.grade(id)) - 5 * i32::from(crowded) - i32::from(m.wear(id));
                     if m.contracts
                         .get(&id)
                         .is_some_and(|t| t.missed > 0 || t.late > 0)
@@ -71,6 +134,7 @@ impl City {
             // add space even where resale demand is weak.
             let grade = m.grade(id);
             if grade >= 2
+                || m.wear(id) > 0
                 || day % 30 != u64::from(id) % 30
                 || (!crowded && score < 50)
                 || !m.contracts.get(&id).is_some_and(|t| t.owned && t.debt == 0)

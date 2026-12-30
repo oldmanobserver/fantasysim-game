@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Neighborhood evolution 1 | Track deterioration, repairs and redevelopment of vacant homes
+
+Verified rent-aid recovery, vacancy, renovation and reopening. Serializing each stage preserved the housing and finance ledgers.
+
 ## 2026-12-30 | Property development 5 | Run a connected year and document development policies
 
 435 standard tests passed. Four focused release trials covered mortgages, local rentals, upgrades and a 360-day three-town run with monthly reloads. 21 financed purchases, three investments, three resales, 38 upgrades, 842 crowns in local rent and six arrivals. All purchases used credit in this scenario. Check long-term rental availability across larger and more diverse towns before tuning.

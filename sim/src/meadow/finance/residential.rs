@@ -9,6 +9,12 @@ pub struct HousingMarket {
     #[serde(default)]
     pub development: bool,
     #[serde(default)]
+    wear: BTreeMap<Id, u8>,
+    #[serde(default)]
+    pub redeveloped: u64,
+    #[serde(default)]
+    pub repairs: u64,
+    #[serde(default)]
     pub loans: u64,
     #[serde(default)]
     pub resales: u64,
@@ -52,6 +58,7 @@ impl HousingMarket {
     pub(in crate::meadow) fn remove(&mut self, id: Id) {
         self.rentals.remove(&id);
         self.rentals.retain(|_, unit| *unit != id);
+        self.wear.remove(&id);
         self.contracts.remove(&id);
         self.turnover.remove(&id);
     }
@@ -182,7 +189,9 @@ impl City {
     pub(super) fn valid_residential(&self) -> bool {
         let f = &self.world.finance;
         f.housing.as_ref().is_none_or(|m| {
-            m.valid_rentals()
+            m.wear.iter().all(|(id, n)| {
+                (1..=6).contains(n) && (m.contracts.contains_key(id) || m.turnover.contains_key(id))
+            }) && m.valid_rentals()
                 && m.improvements.iter().all(|(id, n)| {
                     (1..=2).contains(n)
                         && self.world.lots.get(id).is_some_and(|l| l.kind == Homes)
@@ -224,6 +233,7 @@ impl City {
             return;
         }
         if f.housing.as_ref().unwrap().development {
+            self.maintain_homes();
             self.review_blocks();
         }
         let f = &self.world.finance;
@@ -245,8 +255,9 @@ impl City {
             let rate = (1 + appeal / 30 + pressure + (f.price - 4).max(0)).min(8);
             let market = f.housing.as_ref().unwrap();
             let premium = market.rating(id) as i64 - 50;
-            let price =
-                (a.value + 30 * rate + premium * 2 + 60 * i64::from(market.grade(id))).max(1);
+            let price = (a.value + 30 * rate + premium * 2 + 60 * i64::from(market.grade(id))
+                - 15 * i64::from(market.wear(id)))
+            .max(1);
             quotes.push((a.cash / people.max(1), id, people, rate, price, appeal > 0));
         }
         // Limited public support reaches the lowest reserves per resident first.
@@ -330,6 +341,9 @@ impl City {
             // rebuild moves intact households into the resettlement queue.
             for id in evict {
                 m.contracts.remove(&id);
+                if m.development {
+                    m.wear.insert(id, 6);
+                }
                 m.turnover.insert(id, self.world.ticks + 7 * 720);
                 m.evictions = m.evictions.saturating_add(1);
                 self.world.lots.get_mut(&id).unwrap().progress = 5;
@@ -379,6 +393,61 @@ mod tests {
         c.edit(id, id, Erase);
         assert_eq!(c.world.finance.housing.as_ref().unwrap().grade(id), 0);
         assert!(c.valid_finance());
+        Ok(())
+    }
+    #[test]
+    fn neighborhood_recovery() -> Result<(), String> {
+        let mut c = town()?;
+        c.development_policy();
+        let id = *c.world.finance.households.keys().next().unwrap();
+        for _ in 0..5 {
+            fund(&mut c, id, 0);
+            c.housing_day();
+        }
+        assert_eq!(c.world.finance.housing.as_ref().unwrap().wear(id), 4);
+        let mut saved = c.clone();
+        saved.housing_policy(true);
+        for _ in 0..6 {
+            saved.housing_day();
+        }
+        let m = saved.world.finance.housing.as_ref().unwrap();
+        assert_eq!(m.wear(id), 0);
+        assert!(saved.valid_finance() && m.repairs > 0);
+        for _ in 0..2 {
+            fund(&mut c, id, 0);
+            c.housing_day();
+        }
+        assert_eq!(
+            c.world
+                .finance
+                .housing
+                .as_ref()
+                .unwrap()
+                .vacancy(id, c.world.ticks),
+            Some(false)
+        );
+        c.restore(&c.encode()?)?;
+        c.housing_policy(true);
+        for _ in 0..4 * 720 {
+            c.step();
+        }
+        assert_eq!(
+            c.world
+                .finance
+                .housing
+                .as_ref()
+                .unwrap()
+                .vacancy(id, c.world.ticks),
+            Some(true)
+        );
+        c.restore(&c.encode()?)?;
+        for _ in 0..3 * 720 {
+            c.step();
+        }
+        let m = c.world.finance.housing.as_ref().unwrap();
+        assert_eq!((m.wear(id), m.grade(id), m.redeveloped), (0, 1, 1));
+        assert!(c.valid_finance() && c.world.economy.conserved());
+        c.restore(&c.encode()?)?;
         Ok(())
     }
     #[test]

@@ -859,7 +859,7 @@ impl City {
                     if m.unavailable(id, self.world.ticks) {
                         continue;
                     }
-                    m.remove(id);
+                    m.reopen(id, self.world.society.awaiting());
                 }
             }
             if l.progress == 0 && !self.finance_allows(l.kind) {
