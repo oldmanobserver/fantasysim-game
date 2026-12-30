@@ -70,7 +70,8 @@ impl Book {
         let known = |id| self.members.iter().any(|m| m.id == id);
         let mut busy = std::collections::BTreeSet::new();
         self.members.iter().all(|m| {
-            m.frontier.plan.note.len() < 120
+            m.frontier.plan.valid_balances()
+                && m.frontier.plan.note.len() < 120
                 && (0..=m.frontier.plan.paid).contains(&m.frontier.plan.rebates)
                 && (0..=1_000_000_000_000_000).contains(&m.frontier.plan.paid)
                 && m.frontier.housing_note.len() < 100

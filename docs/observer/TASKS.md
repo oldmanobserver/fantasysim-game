@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Fiscal recovery 1 | Use four-week treasury trends to protect elected town reserves
+
+Net cash tracks debt and arrears. Elected towns reduce household distributions during drawdowns, hold dynamic donations, and protect essentials when distressed. Added a trend readout and validation. Seven planning checks passed.
+
 ## 2026-12-30 | Regional strategy 7 | Record four six-city strategy trials and final integration results
 
 Game root fantasysim-game and sibling fantasysim-items through ef3d62d. Verify 20261230-175926-745 passed 494 tests, replay, capture and route targets. Checked the offscreen alliance panel, annual reloads, transfer totals and dashboard measures. See Civilization.md for remaining employment, treasury and campaign balance risks.

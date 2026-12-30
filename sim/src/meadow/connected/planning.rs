@@ -3,6 +3,10 @@ use super::*;
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct TownPlan {
     pub growth: bool,
+    // Same point each shared day, before the local dividend. Borrowing
+    // cannot disguise a cash shortfall.
+    #[serde(default)]
+    balances: std::collections::VecDeque<i64>,
     #[serde(default)]
     pub specialty: Specialty,
     #[serde(default)]
@@ -95,7 +99,28 @@ pub(super) fn needs(c: &City, d: &District, k: Use) -> bool {
     (0..2).all(|i| d.staffed[i] * c.effective_capacity(i) >= d.people)
 }
 impl TownPlan {
-    pub(super) fn distribute(&mut self, c: &mut City) {
+    pub(super) fn valid_balances(&self) -> bool {
+        self.balances.len() <= 29
+            && self
+                .balances
+                .iter()
+                .all(|n| (-2 * finance::LIMIT..=finance::LIMIT).contains(n))
+    }
+    pub fn cash_trend(&self) -> i64 {
+        self.balances.back().copied().unwrap_or(0) - self.balances.front().copied().unwrap_or(0)
+    }
+    pub(super) fn retrenching(&self) -> bool {
+        self.balances.len() >= 8 && self.cash_trend() < 0
+    }
+    pub(super) fn close_day(&mut self, c: &mut City, elected: bool) {
+        let f = &c.world.finance;
+        if self.balances.len() == 29 {
+            self.balances.pop_front();
+        }
+        self.balances.push_back(f.cash - f.debt - f.arrears);
+        self.distribute(c, elected);
+    }
+    fn distribute(&mut self, c: &mut City, elected: bool) {
         self.paid = 0;
         self.rebates = 0;
         self.assisted = 0;
@@ -105,7 +130,8 @@ impl TownPlan {
         }
         // Retain at least a month of operating expenses and all debt principal.
         let reserve = 500.max(30 * f.spending) + f.debt;
-        let mut budget = (f.net * 4 / 5).min(f.cash - reserve);
+        let conserve = elected && (self.retrenching() || f.cash < 2 * reserve);
+        let mut budget = (if conserve { f.net / 5 } else { f.net * 4 / 5 }).min(f.cash - reserve);
         if budget <= 0 {
             return;
         }
@@ -125,7 +151,7 @@ impl TownPlan {
                     return None;
                 }
                 // Refund only the parent town's share of a working home's last levy.
-                if c.world.enterprises.hiring && a.wages > 0 && a.levy > 0 {
+                if !conserve && c.world.enterprises.hiring && a.wages > 0 && a.levy > 0 {
                     let share = if f.councils.iter().any(|v| v.contains(h)) {
                         a.levy - a.levy / 2
                     } else {
@@ -134,6 +160,9 @@ impl TownPlan {
                     rebates.push((a.cash, h, share.min(a.wages)));
                 }
                 let hungry = c.hungry(h);
+                if conserve && !hungry && a.cash >= 7 * f.price {
+                    return None;
+                }
                 let n = idle.get(&h).copied().unwrap_or(0);
                 let cap = 2 * n + if hungry { 6 } else { 0 };
                 (cap > 0).then_some((!hungry, a.cash, h, cap))
@@ -401,6 +430,24 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn planning_cash_trend_tracks_debt_and_recovers() {
+        let mut c = super::super::trade::tests::village();
+        let mut p = TownPlan::default();
+        for day in 0..8 {
+            c.world.finance.cash = 1000 + day;
+            c.world.finance.debt = day * 2;
+            p.close_day(&mut c, true);
+        }
+        assert!(p.retrenching());
+        assert_eq!(p.cash_trend(), -7);
+        for _ in 0..29 {
+            p.close_day(&mut c, true);
+        }
+        assert!(!p.retrenching() && p.valid_balances());
+        p.balances.push_back(0);
+        assert!(!p.valid_balances());
+    }
+    #[test]
     fn labour_rebates() -> Result<(), String> {
         let mut c = City::new(46, [36, 12, 16, 30, 24]);
         let a = tile(44, 46).unwrap();
@@ -424,7 +471,7 @@ mod tests {
         f.revenue = f.spending + 500;
         f.net = 500;
         let cash = f.cash;
-        plan.distribute(&mut c);
+        plan.distribute(&mut c, false);
         assert_eq!(cap, plan.rebates);
         assert_eq!(cash - c.world.finance.cash, plan.paid);
         assert!(plan.paid <= 400 && c.valid_finance());
@@ -455,18 +502,18 @@ mod tests {
                 .sum::<i64>()
         };
         let before = homes(&c);
-        plan.distribute(&mut c);
+        plan.distribute(&mut c, false);
         assert!((1..=8).contains(&plan.paid));
         assert_eq!(cash - c.world.finance.cash, plan.paid);
         assert_eq!(homes(&c) - before, plan.paid);
         assert!(c.valid_finance());
         assert!(c.finance_charge(c.world.finance.cash - 500));
-        plan.distribute(&mut c);
+        plan.distribute(&mut c, false);
         assert_eq!(plan.paid, 0);
         let f = &mut c.world.finance;
         f.net = -1;
         f.spending = f.revenue + 1;
-        plan.distribute(&mut c);
+        plan.distribute(&mut c, false);
         assert_eq!(plan.paid, 0);
         Ok(())
     }

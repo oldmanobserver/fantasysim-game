@@ -304,7 +304,10 @@ impl Realm {
     pub(super) fn frontier_tick(&mut self, live: &mut City) {
         for (m, slot) in self.book.members.iter_mut().zip(&mut self.towns) {
             if self.book.tick.is_multiple_of(DAY) {
-                m.frontier.plan.distribute(slot.as_mut().unwrap_or(live));
+                m.frontier.plan.close_day(
+                    slot.as_mut().unwrap_or(live),
+                    m.government.enabled && m.government.elected.is_some(),
+                );
             }
             if m.frontier.auto_homes && self.book.tick % DAY == DAY / 2 {
                 m.frontier.review_housing(slot.as_mut().unwrap_or(live));

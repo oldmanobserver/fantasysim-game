@@ -87,6 +87,13 @@ impl Realm {
                     // Retain another month for local shocks and spread any
                     // remaining surplus over a season, including projected losses.
                     free = (free - reserve - (-f.monthly_net()).max(0)) / 90;
+                    let m = &self.book.members[i];
+                    if m.government.enabled
+                        && m.government.elected.is_some()
+                        && m.frontier.plan.retrenching()
+                    {
+                        free = 0;
+                    }
                 }
                 if free > 0 {
                     donors.push((free, i));

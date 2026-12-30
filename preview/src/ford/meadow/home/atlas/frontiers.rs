@@ -77,12 +77,13 @@ impl Meadow {
                 356.,
                 0,
                 &format!(
-                    "Aid {} cr / {} homes   Rebates {} cr   Treasury {}   Net {:+}",
+                    "Aid {} / {} homes  Rebates {}  Cash {}  Net {:+}  Trend {:+}",
                     f.plan.paid,
                     f.plan.assisted,
                     f.plan.rebates,
                     self.city.world.finance.cash,
-                    self.city.world.finance.net
+                    self.city.world.finance.net,
+                    f.plan.cash_trend()
                 ),
                 GOLD,
             );

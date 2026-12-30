@@ -74,7 +74,7 @@ impl Realm {
             let council = &self.book.members[i].government;
             let recovering = council.enabled
                 && council.elected.is_some()
-                && budget < 100
+                && (budget < 100 || self.book.members[i].frontier.plan.retrenching())
                 && (c.world.economy.relief.missed > 0 || f.hardship > 0 || f.arrears > 0);
             let mut note = if market(c).is_none() {
                 "Connect a cart market"
