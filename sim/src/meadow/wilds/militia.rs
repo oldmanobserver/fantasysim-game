@@ -15,6 +15,12 @@ pub struct Militia {
     pub claims: bool,
     pub pact: bool,
     pub campaign: bool,
+    #[serde(default)]
+    pub contest: bool,
+    #[serde(default)]
+    pub wounded: std::collections::BTreeMap<u64, u64>,
+    #[serde(default)]
+    pub casualties: u64,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Muster {
@@ -22,6 +28,7 @@ pub enum Muster {
     Claims,
     Pact,
     Campaign,
+    Contest,
 }
 impl Militia {
     pub fn cap(&self) -> u8 {
@@ -50,8 +57,34 @@ impl City {
             }
             Muster::Claims => m.claims = !m.claims,
             Muster::Pact => m.pact = !m.pact,
+            Muster::Contest => m.contest = !m.contest,
             Muster::Campaign => m.campaign = !m.campaign,
         }
+    }
+    pub fn recovering(&self, id: u64) -> bool {
+        self.world
+            .wilds
+            .militia
+            .wounded
+            .get(&id)
+            .is_some_and(|&end| end > self.world.ticks)
+    }
+    pub(in crate::meadow) fn battle_wound(&mut self) -> Option<u64> {
+        let staff = self.estate_workers();
+        let id = self
+            .world
+            .economy
+            .residents
+            .keys()
+            .copied()
+            .find(|&id| self.working_age(id) && !self.on_duty(id) && !staff.contains(&id))?;
+        let m = &mut self.world.wilds.militia;
+        m.wounded
+            .insert(id, self.world.ticks.saturating_add(7 * 720));
+        m.casualties = m.casualties.saturating_add(1);
+        m.ready = m.ready.saturating_sub(1);
+        self.sync_economy();
+        Some(id)
     }
     pub fn militia_capacity(&self) -> u8 {
         // Part-time service, one volunteer per two eligible civilians.
@@ -70,7 +103,9 @@ impl City {
         if cap == 0 || !self.threats_enabled() {
             return;
         }
-        let volunteers = self.militia_capacity().min(cap);
+        let volunteers = self
+            .militia_capacity()
+            .min(cap.saturating_sub(self.world.wilds.militia.wounded.len() as u8));
         let f = &mut self.world.finance;
         let m = &mut self.world.wilds.militia;
         m.ready = 0;

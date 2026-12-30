@@ -115,7 +115,8 @@ impl City {
     }
     pub(super) fn on_duty(&self, id: u64) -> bool {
         let d = &self.world.defense;
-        d.active && (d.team.contains(&id) || d.evacuation && d.civilians.contains(&id))
+        self.recovering(id)
+            || d.active && (d.team.contains(&id) || d.evacuation && d.civilians.contains(&id))
     }
     // A staffed district can organize its own drill. Explicit player orders take precedence.
     fn assemble_district(&self, d: &mut Defense, staff: &BTreeSet<u64>) {
@@ -226,6 +227,7 @@ impl City {
                     .iter()
                     .filter(|(i, p)| {
                         self.working_age(**i)
+                            && !self.recovering(**i)
                             && !staff.contains(i)
                             && self.district(p.home) == Some(district)
                     })

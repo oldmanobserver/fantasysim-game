@@ -656,7 +656,12 @@ impl City {
     }
     pub(super) fn valid_wilds(&self) -> bool {
         let w = &self.world.wilds;
-        if !w.militia.valid(self.threats_enabled())
+        if w.militia.wounded.len() > 6
+            || w.militia
+                .wounded
+                .values()
+                .any(|&end| end > self.world.ticks.saturating_add(7 * 720))
+            || !w.militia.valid(self.threats_enabled())
             || !w
                 .board
                 .valid(w, self.world.ticks, self.world.associations.hunts())

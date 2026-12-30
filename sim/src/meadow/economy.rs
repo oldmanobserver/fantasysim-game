@@ -94,7 +94,9 @@ pub fn shift(id: u64, short: bool) -> std::ops::Range<u16> {
 impl City {
     pub fn activity(&self, id: u64) -> &'static str {
         let r = &self.world.economy.residents[&id];
-        if self.on_duty(id) {
+        if self.recovering(id) {
+            "Recovering"
+        } else if self.on_duty(id) {
             "On duty"
         } else if r.blocked {
             "Blocked"

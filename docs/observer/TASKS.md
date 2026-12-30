@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Field campaigns 3 | Resolve rival clashes and recover injured residents after a truce
+
+Nine muster checks passed. Updated labor assignments immediately on injury and recovery so both save states restore. Closed trade gates halt departures and allow recall.
+
 ## 2026-12-30 | Field campaigns 2 | March companies along market roads and render returning troops
 
 Preview builds. Seven muster checks passed including mid-road map switch, simultaneous arrivals and replay through battle.

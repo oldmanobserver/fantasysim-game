@@ -49,6 +49,7 @@ impl Book {
                     && c.last <= self.tick
                     && c.strength <= 10
                     && c.border.valid()
+                    && c.border.truce_until <= self.tick.saturating_add(7 * DAY)
                     && c.border.campaign.valid(self.tick, c.towns)
                     && c.until <= self.tick.saturating_add(7 * DAY)
                     && (c.until == 0 || c.patrols > 0)

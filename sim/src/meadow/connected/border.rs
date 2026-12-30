@@ -18,6 +18,12 @@ pub struct Border {
     pub pact: bool,
     pub disputes: u64,
     #[serde(default)]
+    pub battles: u64,
+    #[serde(default)]
+    pub truce_until: u64,
+    #[serde(default)]
+    pub contesting: bool,
+    #[serde(default)]
     pub campaign: Campaign,
     #[serde(default)]
     pub shortage: [Shortage; 2],
@@ -196,8 +202,18 @@ impl Realm {
             let claims = [0, 1].map(|s| b.troops[s] > 0 && policies[ix[s]].1.claims);
             let power = [0, 1].map(|s| b.troops[s] + policies[ix[s]].2);
             b.settle(claims, power);
+            let clash = claims == [true, true]
+                && !agree
+                && tick >= b.truce_until
+                && ix.iter().all(|&i| policies[i].1.contest);
+            if clash != b.contesting {
+                for unit in b.columns.iter_mut().flatten() {
+                    unit.returning = true;
+                }
+            }
+            b.contesting = clash;
             let forces = [0, 1].map(|s| {
-                if target && policies[ix[s]].1.campaign {
+                if clash || target && policies[ix[s]].1.campaign {
                     b.troops[s]
                 } else {
                     0
@@ -208,7 +224,8 @@ impl Realm {
             let preferred = usize::from(forces[1] > forces[0]);
             for s in [preferred, 1 - preferred] {
                 if forces[s] == 0
-                    || (!agree
+                    || (!clash
+                        && !agree
                         && s != preferred
                         && b.columns[preferred].as_ref().is_some_and(|u| !u.returning))
                 {
@@ -228,6 +245,34 @@ impl Realm {
                     }
                 }
             }
+            if clash {
+                let fight = !arrived.contains(&0);
+                if fight || b.shortage != [Shortage::None; 2] {
+                    for u in b.columns.iter_mut().flatten() {
+                        u.returning = true;
+                    }
+                    b.contesting = false;
+                }
+                if fight {
+                    b.battles = b.battles.saturating_add(1);
+                    b.truce_until = tick.saturating_add(7 * DAY);
+                    for s in [0, 1] {
+                        let town = self.towns[ix[s]].as_mut().unwrap_or(live);
+                        let peer = ids[1 - s];
+                        let outcome = if power[s] <= power[1 - s] {
+                            town.battle_wound().map_or("Withdrew".to_string(), |id| {
+                                format!("Resident {id} wounded")
+                            })
+                        } else {
+                            "Held ground".into()
+                        };
+                        book.members[ix[s]]
+                            .government
+                            .record(tick / DAY, format!("Map {peer} / Border clash / {outcome}"));
+                    }
+                }
+                arrived = [0; 2];
+            }
             let forces = arrived;
             let lead = usize::from(forces[1] > forces[0]);
             let force = if agree {
@@ -246,6 +291,14 @@ impl Realm {
                 }
                 for s in [0, 1] {
                     let peer = ids[1 - s];
+                    if forces[s] > 0 && (b.campaign.regroup_until > tick || risk >= force * 2) {
+                        let town = self.towns[ix[s]].as_mut().unwrap_or(live);
+                        if let Some(id) = town.battle_wound() {
+                            book.members[ix[s]]
+                                .government
+                                .record(tick / DAY, format!("Map {peer} / Resident {id} wounded"));
+                        }
+                    }
                     book.members[ix[s]].government.record(
                         tick / DAY,
                         format!("Map {peer} / {result} / {force} troops"),
@@ -313,6 +366,65 @@ mod tests {
         w.review_borders(&mut live);
         assert!(!w.book.security.camps[1].border.pact);
         assert_eq!(w.book.security.camps[1].border.control, Control::Disputed);
+        Ok(())
+    }
+    #[test]
+    fn muster_closed_gate_stalls_then_recall() -> Result<(), String> {
+        let (mut realm, mut live, _) = trade::tests::security_fixture()?;
+        realm.step(&mut live);
+        live.world.economy.spares = 10;
+        live.muster_policy(Muster::Budget);
+        live.muster_policy(Muster::Campaign);
+        live.muster_week();
+        realm.book.security.camps[0].strength = 4;
+        realm.review_borders(&mut live);
+        for _ in 0..32 {
+            realm.move_columns(&live);
+        }
+        live.world.trade.closed = true;
+        realm.move_columns(&live);
+        let unit = realm.book.security.camps[0].border.columns[1]
+            .as_ref()
+            .unwrap();
+        assert!(unit.blocked && unit.progress == 32);
+        realm.review_borders(&mut live);
+        for _ in 0..32 {
+            realm.move_columns(&live);
+        }
+        assert!(realm.book.security.camps[0].border.columns[1].is_none());
+        assert_eq!(live.world.wilds.militia.equipment, 2);
+        Ok(())
+    }
+    #[test]
+    fn muster_border_clash_recovery_and_truce() -> Result<(), String> {
+        let (mut w, mut live, _) = trade::tests::security_fixture()?;
+        w.step(&mut live);
+        for c in [&mut live, w.towns[0].as_mut().unwrap()] {
+            c.world.economy.spares = 20;
+            c.muster_policy(Muster::Budget);
+            c.muster_policy(Muster::Claims);
+            c.muster_week();
+        }
+        live.muster_policy(Muster::Contest);
+        w.review_borders(&mut live);
+        assert!(!w.book.security.camps[0].border.contesting);
+        w.towns[0].as_mut().unwrap().muster_policy(Muster::Contest);
+        for _ in 1..2 * DAY {
+            w.step(&mut live);
+        }
+        let b = &w.book.security.camps[0].border;
+        assert_eq!(b.battles, 1);
+        assert!(b.truce_until > w.book.tick);
+        let id = *live.world.wilds.militia.wounded.keys().next().unwrap();
+        assert!(live.on_duty(id));
+        let (mut w, mut live) = w.stage(&live)?.activate(1)?;
+        live.muster_policy(Muster::Contest);
+        for _ in 0..8 * DAY {
+            w.step(&mut live);
+        }
+        assert!(!live.recovering(id));
+        assert_eq!(w.book.security.camps[0].border.battles, 1);
+        w.stage(&live)?;
         Ok(())
     }
     #[test]

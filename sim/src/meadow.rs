@@ -830,6 +830,14 @@ impl City {
     }
     pub fn step(&mut self) -> bool {
         self.world.ticks += 1;
+        let wounds = &mut self.world.wilds.militia.wounded;
+        if !wounds.is_empty() {
+            let before = wounds.len();
+            wounds.retain(|_, end| *end > self.world.ticks);
+            if before != wounds.len() {
+                self.sync_economy();
+            }
+        }
         if self.world.ticks.is_multiple_of(720) {
             self.advance_crisis();
         }

@@ -88,21 +88,24 @@ impl Column {
     }
     fn advance(&mut self, c: &City) -> bool {
         if !c.threats_enabled()
-            || !c.world.wilds.militia.campaign
+            || !(c.world.wilds.militia.campaign
+                || c.world.wilds.militia.contest && c.world.wilds.militia.claims)
             || c.world.wilds.militia.ready <= self.count
         {
             self.returning = true;
         }
-        let i = self.progress as usize / 4;
+
         let next = if self.returning {
             self.progress.saturating_sub(1)
         } else {
             (self.progress + 1).min(self.end())
         };
-        let j = next.div_ceil(4) as usize;
-        self.blocked = ![self.road[i], self.road[j]]
-            .iter()
-            .all(|&id| c.cart_open(id) && c.freight_net[id as usize] != SIZE);
+        let i = self.progress.min(next) as usize / 4;
+        let j = next.max(self.progress).div_ceil(4) as usize;
+        self.blocked = (!self.returning && c.world.trade.closed)
+            || ![self.road[i], self.road[j]]
+                .iter()
+                .all(|&id| c.cart_open(id) && c.freight_net[id as usize] != SIZE);
         if !self.blocked {
             self.progress = next;
         }
@@ -129,6 +132,9 @@ impl Realm {
 }
 impl Border {
     pub(super) fn deploy(&mut self, s: usize, c: &mut City, n: u8) -> Result<u8, Shortage> {
+        if c.world.trade.closed {
+            return Err(Shortage::Road);
+        }
         let slot = &mut self.columns[s];
         if let Some(unit) = slot {
             if unit.returning {
