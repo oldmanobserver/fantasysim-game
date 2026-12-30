@@ -279,7 +279,7 @@ impl City {
         }) {
             return Err("Choose open ground or unclaimed zones, clear of roads.".into());
         }
-        if self.world.finance.available() < i64::from(kind.cost()) {
+        if self.world.finance.available() < i64::from(self.service_price(kind)) {
             return Err("Not enough available crowns.".into());
         }
         Ok(cells)
@@ -306,7 +306,7 @@ impl City {
         );
         let road = street(self, id, kind);
         self.checkpoint();
-        if !self.finance_charge(i64::from(kind.cost())) {
+        if !self.fund_service(kind) {
             return Err("Payment declined".into());
         }
         for i in cells {

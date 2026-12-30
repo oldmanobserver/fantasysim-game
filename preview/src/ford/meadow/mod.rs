@@ -701,7 +701,7 @@ impl Meadow {
                     k.label(),
                     k.size(),
                     k.size(),
-                    k.cost(),
+                    self.city.service_price(k),
                     k.benefit()
                 );
             }

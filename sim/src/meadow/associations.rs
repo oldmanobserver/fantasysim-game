@@ -22,6 +22,7 @@ struct Group {
     raised: u64,
     awards: u64,
     spent: u64,
+    sponsored: u64,
 }
 impl Associations {
     pub(super) fn valid(&self, ticks: u64) -> bool {
@@ -40,6 +41,7 @@ impl Associations {
                 g.members <= u32::from(SIZE)
                     && g.influence <= 100
                     && g.fund <= CAP
+                    && g.sponsored <= g.spent
                     && g.awards <= weeks
                     && g.raised <= weeks * u64::from(CAP)
                     && g.raised + g.awards * u64::from(GRANT)
@@ -81,6 +83,52 @@ impl Associations {
     }
 }
 impl City {
+    fn backer(&self, kind: services::Kind) -> Option<(usize, u32)> {
+        use services::Kind::*;
+        if self.world.finance.unlimited {
+            return None;
+        }
+        let i = match kind {
+            Guild | Exchange | Merchants | Bank | Mint => 0,
+            Forge | GreatForge | Engineering | Masons | Academy => 1,
+            Grove | SacredGrove | Druids | LifeTree | Granary => 2,
+            Temple | Cathedral | Ancestors | Shelter | Kitchen | Hospital => 3,
+            Library => {
+                self.world
+                    .associations
+                    .groups
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, g)| g.members > 0 && g.fund > 0 && g.influence >= 10)
+                    .max_by_key(|(_, g)| (g.influence, g.fund))?
+                    .0
+            }
+            _ => return None,
+        };
+        let g = &self.world.associations.groups[i];
+        let amount = g.fund.min(kind.cost() / 4);
+        (g.members > 0 && g.influence >= 10 && amount > 0).then_some((i, amount))
+    }
+    pub fn service_price(&self, kind: services::Kind) -> u32 {
+        kind.cost() - self.backer(kind).map_or(0, |(_, amount)| amount)
+    }
+    pub fn sponsorship(&self, kind: services::Kind) -> Option<String> {
+        let (i, n) = self.backer(kind)?;
+        Some(format!("{} pledge {n} cr", NAMES[i]))
+    }
+    pub(super) fn fund_service(&mut self, kind: services::Kind) -> bool {
+        let pledge = self.backer(kind);
+        if !self.finance_charge(i64::from(self.service_price(kind))) {
+            return false;
+        }
+        if let Some((i, amount)) = pledge {
+            let g = &mut self.world.associations.groups[i];
+            g.fund -= amount;
+            g.spent += u64::from(amount);
+            g.sponsored += u64::from(amount);
+        }
+        true
+    }
     pub fn association_policy(&mut self, public: bool) -> &'static str {
         self.checkpoint();
         let a = &mut self.world.associations;
@@ -163,6 +211,38 @@ mod tests {
         c.association_policy(false);
         c.association_policy(true);
         Ok(c)
+    }
+    #[test]
+    fn sponsorship_follows_placement() -> Result<(), String> {
+        let mut c = congregation()?;
+        for _ in 0..21 * 720 {
+            c.step();
+        }
+        let kind = services::Kind::Kitchen;
+        let before = c.world.clone();
+        let price = c.service_price(kind);
+        assert!(price < kind.cost());
+        assert!(c.place_service(tile(44, 46).unwrap(), kind).is_err());
+        assert!(c.world == before);
+        let id = (0..PLANE)
+            .find(|&i| c.service_preview(i, kind).is_ok())
+            .unwrap();
+        c.place_service(id, kind)?;
+        assert_eq!(c.world.finance.cash, before.finance.cash - i64::from(price));
+        assert_eq!(
+            c.world.associations.groups[3].sponsored,
+            u64::from(kind.cost() - price)
+        );
+        assert!(c.valid_finance());
+        let mut copy = congregation()?;
+        copy.restore(&c.encode()?)?;
+        assert!(copy.world == c.world);
+        assert!(c.undo(false));
+        assert!(
+            c.world.associations == before.associations
+                && c.world.finance.cash == before.finance.cash
+        );
+        Ok(())
     }
     #[test]
     fn dues_and_grants() -> Result<(), String> {

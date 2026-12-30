@@ -718,7 +718,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             let cost = if g.signatures && city.signature_lock(k).is_some() {
                 "Locked".into()
             } else {
-                k.cost().to_string()
+                city.service_price(k).to_string()
             };
             c.button(
                 [23., y, 251., if g.signatures { 27. } else { 30. }],
@@ -731,9 +731,17 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         if let Some(k) = g.facility {
             let mut lines = vec![
                 k.benefit().into(),
-                format!("{} x {}    {} crowns", k.size(), k.size(), k.cost()),
+                format!(
+                    "{} x {}    {} crowns",
+                    k.size(),
+                    k.size(),
+                    city.service_price(k)
+                ),
                 format!("{} staff    {} upkeep per day", k.required(), k.upkeep()),
             ];
+            if let Some(note) = city.sponsorship(k) {
+                lines.push(note);
+            }
             if k.signature().is_some() {
                 lines.push(
                     city.signature_lock(k)

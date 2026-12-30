@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Civic associations 2 | Apply private sponsorship to civic construction
+
+Kitchen sponsorship test passed for quoted costs, failed placement, save and undo. Player still controls service siting.
+
 ## 2026-12-30 | Civic associations 1 | Track civic influence and fund competing associations
 
 Weekly contribution, protected reserve, save replay and invalid account checks passed. Both revenue policies default off.
