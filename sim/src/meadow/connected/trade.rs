@@ -162,6 +162,10 @@ pub struct Event {
 }
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Load {
+    #[serde(default)]
+    pub rider: Option<u64>,
+    #[serde(default)]
+    pub delay: u8,
     pub qty: u32,
     pub cost: u32,
     #[serde(default)]
@@ -693,6 +697,14 @@ fn settle(
         if room < x.qty {
             return Err("Destination full");
         }
+        if x.delay > 0 {
+            if !a.threats_enabled() || a.world.wilds.board.safe_until > a.world.ticks {
+                x.delay = 0;
+            } else {
+                x.delay -= 1;
+                return Err("Waiting for safe passage");
+            }
+        }
         x.elapsed += 1;
         if x.elapsed < DAY as u32 {
             let resumed = l.status != "In transit";
@@ -773,6 +785,8 @@ fn settle(
     cash(b, -i64::from(cost));
     l.due = t + DAY * u64::from(l.order[3]);
     l.load = Some(Load {
+        rider: None,
+        delay: 0,
         regional: spot.is_some(),
         qty,
         cost,
@@ -946,6 +960,7 @@ impl Realm {
                 .load
                 .as_ref()
                 .map(|x| (u64::from(x.qty), u64::from(x.cost)));
+            let rider = l.load.as_ref().and_then(|x| x.rider);
             let dest = &mut incoming[j][l.key.cargo as usize];
             let outcome = settle(
                 l,
@@ -955,11 +970,14 @@ impl Realm {
                 [carrying[i], *dest],
                 book.members[i].supply,
             );
+            if cargo.is_none() && l.load.is_some() {
+                wardens::dispatch(&mut book.members, l, a, book.tick);
+            }
             if let Some(x) = &l.load {
                 carrying[i] += x.qty;
                 *dest += x.qty;
             }
-            let detail = match outcome {
+            let mut detail = match outcome {
                 Ok(msg) => msg,
                 Err(why) if l.status == why => continue,
                 Err(why) => {
@@ -967,6 +985,17 @@ impl Realm {
                     why.to_string()
                 }
             };
+            if cargo.is_none() {
+                if let Some(id) = l.load.as_ref().and_then(|x| x.rider) {
+                    let m = book.members.iter().find(|m| m.id == id).unwrap();
+                    detail.push_str(&format!(" / {} guarding", m.rider()));
+                }
+            } else if let Some(id) = rider {
+                if l.load.is_none() {
+                    detail.push_str(" / ");
+                    detail.push_str(&wardens::arrive(&mut book.members, id, l.key.to, book.tick));
+                }
+            }
             match (cargo, &l.load) {
                 (None, Some(x)) if j != book.active => {
                     book.members[j].away.spent += u64::from(x.cost)
@@ -1043,6 +1072,54 @@ pub(super) mod tests {
         assert_eq!(buyer.world.economy.spares, 30);
         assert_eq!(w.book.line(tools).status, "Paid 90 for 30");
         w.stage(&buyer)?;
+        Ok(())
+    }
+    #[test]
+    fn warden_caravan() -> Result<(), String> {
+        let mut c = village();
+        let (a, corner) = (tile(44, 46).unwrap(), tile(123, 46).unwrap());
+        c.place_service(a + 2 - 2 * SIDE, services::Kind::Guild)?;
+        c.association_policy(true);
+        for _ in 0..7 * 720 {
+            c.step();
+        }
+        c.edit(a, corner, Road);
+        c.edit(corner, c.east_exit(), Road);
+        c.trade_action(a, TradeAction::Gate)?;
+        c.toggle_bounties();
+        c.defense_action(0, DefenseAction::Threats)?;
+        let market = market(&c).unwrap();
+        *c.world.economy.stock.entry(market).or_default() += 120;
+        c.world.economy.produced += 120;
+        let mut w = Realm::create(9);
+        w.add(c.clone(), None)?;
+        w.add(c, None)?;
+        let k = Key {
+            from: 1,
+            to: 2,
+            cargo: Cargo::Grain,
+        };
+        w.book.adjust(k, 0, 30)?;
+        let (mut w, mut buyer) = w.activate(1)?;
+        w.book.adjust(k, 0, 30)?;
+        w.match_orders(&mut buyer);
+        assert_eq!(w.book.line(k).load.unwrap().rider, Some(1));
+        let (mut w, mut seller) = w.stage(&buyer)?.activate(0)?;
+        let cut = w.book.line(k).load.unwrap().roads[0][5];
+        seller.edit(cut, cut, Erase);
+        for _ in 0..50 {
+            w.match_orders(&mut seller);
+        }
+        assert_eq!(w.book.line(k).load.unwrap().elapsed, 0);
+        seller.edit(cut, cut, Road);
+        for _ in 0..DAY {
+            w.match_orders(&mut seller);
+        }
+        assert_eq!(seller.world.associations.escorts(), 1);
+        assert_eq!(w.book.members[0].warden.trips, 1);
+        assert_eq!(w.book.members[0].station(0), Some(2));
+        assert_eq!(w.book.members[0].station(2 * DAY), Some(1));
+        assert!(w.stage(&seller).is_ok());
         Ok(())
     }
     #[test]

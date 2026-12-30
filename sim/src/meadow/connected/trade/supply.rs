@@ -231,6 +231,7 @@ impl Realm {
             {
                 continue;
             }
+            wardens::dispatch(&mut book.members, &mut line, a, book.tick);
             let x = line.load.as_ref().unwrap();
             let (qty, cost) = (x.qty, x.cost);
             if j != book.active {

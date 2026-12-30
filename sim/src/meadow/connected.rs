@@ -1,5 +1,7 @@
 //! A connected world is a separate save. Original single-town slots stay independent.
 use super::*;
+mod wardens;
+pub use wardens::*;
 mod council;
 mod diplomacy;
 mod factions;
@@ -29,6 +31,8 @@ pub const LIMIT: usize = 6;
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Member {
+    #[serde(default)]
+    pub warden: Warden,
     #[serde(default)]
     pub government: Government,
     #[serde(default)]
@@ -127,6 +131,7 @@ impl Realm {
         town.undo.clear();
         town.redo.clear();
         self.book.members.push(Member {
+            warden: Warden::default(),
             government: Default::default(),
             supply: Supply::Manual,
             bulletin: String::new(),
@@ -162,6 +167,15 @@ impl Realm {
             .any(|l| l.key.includes(id) && l.load.is_some())
         {
             return Err("Wait for delivery before disconnecting".into());
+        }
+        if self.book.members[i].warden.busy {
+            return Err("Wait for the town warden to finish the escort".into());
+        }
+        for m in &mut self.book.members {
+            if m.warden.guest == Some(id) {
+                m.warden.guest = None;
+                m.warden.until = 0;
+            }
         }
         self.book.lines.retain(|l| !l.key.includes(id));
         self.book.withdraw(id);
@@ -230,6 +244,7 @@ impl Realm {
         if !(1..=LIMIT).contains(&n)
             || !book.valid_migration()
             || !book.valid_trade()
+            || !book.valid_wardens()
             || !book.valid_pacts()
             || !book.valid_relations()
             || book.active >= n

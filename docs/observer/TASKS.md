@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Road wardens 2 | Hire traveling wardens for Connected Realms freight
+
+Physical freight retains its escort across blocked roads, map switches and save round trips. Local funding reserves three crowns at dispatch. Both warden tests passed.
+
 ## 2026-12-30 | Road wardens 1 | Pay repeat surveys and hunts along previously explored trails
 
 Opt-in bounties spend four crowns through associations and pay two volunteers once on return. The extended check reached seven sites, ten surveys and nine hunts with blocked trail recovery and reload equality.
