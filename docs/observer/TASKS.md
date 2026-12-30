@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Fiscal recovery 6 | Update the player guide and design references
+
+Documented local spending, assistance limits, risk estimates and alliance priority in Alder-Vale.md and the sibling fantasysim-items requirements, design and technical guides.
+
 ## 2026-12-30 | Fiscal recovery 5 | Track annual payroll and revenue alongside private cash and relief
 
 Added daily statement totals and private balances to town and region tables. Exercised all 24 dashboard measures and regenerated an earlier log without the new fields.
