@@ -12,6 +12,8 @@ pub enum Control {
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Border {
+    #[serde(default)]
+    pub peace: Peace,
     pub control: Control,
     pub troops: [u8; 2],
     pub disputed_days: u8,
@@ -83,7 +85,8 @@ impl Campaign {
 }
 impl Border {
     pub(super) fn valid(&self) -> bool {
-        self.columns.iter().flatten().all(Column::valid)
+        self.peace.weariness.iter().all(|&n| n <= 100)
+            && self.columns.iter().flatten().all(Column::valid)
             && self.troops.iter().all(|&n| n <= 3)
             && (self.control == Control::Disputed) == matches!(self.disputed_days, 1 | 2)
             && self.disputed_days <= 3
@@ -167,6 +170,7 @@ impl Realm {
             let target =
                 risk >= 3 && tick >= b.campaign.regroup_until.max(b.campaign.secured_until);
             let old = (b.control, b.pact);
+            b.peace.review_mood(b.contesting, b.shortage);
             let open = ix.iter().all(|&i| policies[i].0);
             let available = [0, 1].map(|s| {
                 b.columns[s].as_ref().map_or(pool[ix[s]], |u| {
@@ -259,6 +263,7 @@ impl Realm {
                     for s in [0, 1] {
                         let town = self.towns[ix[s]].as_mut().unwrap_or(live);
                         let peer = ids[1 - s];
+                        b.peace.battle(s, power[s] <= power[1 - s], town);
                         let outcome = if power[s] <= power[1 - s] {
                             town.battle_wound().map_or("Withdrew".to_string(), |id| {
                                 format!("Resident {id} wounded")

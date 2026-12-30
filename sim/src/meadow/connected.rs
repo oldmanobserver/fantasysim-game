@@ -2,6 +2,8 @@
 use super::*;
 mod logistics;
 pub use logistics::*;
+mod peace;
+pub use peace::*;
 mod border;
 pub use border::*;
 mod security;

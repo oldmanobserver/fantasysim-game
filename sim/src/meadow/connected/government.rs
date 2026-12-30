@@ -10,6 +10,8 @@ pub enum Mandate {
 #[derive(Default, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Government {
+    #[serde(default)]
+    pub weariness: u8,
     pub enabled: bool,
     #[serde(default)]
     pub survey: Survey,
@@ -48,6 +50,7 @@ impl Government {
                 && day - d < 28
                 && self.mandate == winner(self.votes)
         }) && self.survey.valid()
+            && self.weariness <= 100
             && self.dissent <= 1
             && self.leader.is_none_or(|p| {
                 self.elected.is_some()
@@ -76,6 +79,7 @@ impl Government {
             return;
         }
         self.survey = Survey::collect(c);
+        self.survey.seek_relief(self.weariness);
         if f.households.is_empty() {
             self.leader = None;
             self.dissent = 0;
@@ -190,6 +194,19 @@ impl Realm {
             return;
         }
         for (m, town) in self.book.members.iter_mut().zip(&mut self.towns) {
+            m.government.weariness = self
+                .book
+                .security
+                .camps
+                .iter()
+                .filter_map(|c| {
+                    c.towns
+                        .iter()
+                        .position(|&id| id == m.id)
+                        .map(|s| c.border.peace.weariness[s])
+                })
+                .max()
+                .unwrap_or(0);
             m.government.session(
                 town.as_mut().unwrap_or(&mut *live),
                 day,
