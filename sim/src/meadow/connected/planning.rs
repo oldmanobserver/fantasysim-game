@@ -208,6 +208,21 @@ impl TownPlan {
         f.net -= self.paid;
     }
 }
+// Existing road, demand, plot and treasury checks still govern approval.
+fn project_order(specialty: Specialty, job_gap: bool, shops: usize, workshops: usize) -> [Use; 4] {
+    if job_gap {
+        if shops < workshops {
+            [Commerce, Industry, Farms, Homes]
+        } else {
+            [Industry, Commerce, Farms, Homes]
+        }
+    } else if specialty == Specialty::Tools {
+        [Industry, Farms, Commerce, Homes]
+    } else {
+        [Farms, Commerce, Industry, Homes]
+    }
+}
+
 impl Frontier {
     pub(super) fn develop_town(&mut self, c: &mut City) {
         let (adults, idle) = c.labour();
@@ -218,11 +233,20 @@ impl Frontier {
         let mut plan = c.clone();
         plan.undo.clear();
         plan.redo.clear();
-        let uses = if self.plan.specialty == Specialty::Tools {
-            [Industry, Farms, Commerce, Homes]
-        } else {
-            [Farms, Commerce, Industry, Homes]
-        };
+        let job_gap = !hungry
+            && idle > 0
+            && c.world.enterprises.hiring
+            && c.world.finance.market.is_some()
+            && idle > c.vacancies().values().sum::<u32>();
+        let mut shops = 0;
+        let mut workshops = 0;
+        if job_gap {
+            for lot in c.world.lots.values() {
+                shops += usize::from(lot.kind == Commerce);
+                workshops += usize::from(lot.kind == Industry);
+            }
+        }
+        let uses = project_order(self.plan.specialty, job_gap, shops, workshops);
         for k in uses {
             if k == Homes && (hungry || idle * 10 > adults * 9 || c.world.society.awaiting()) {
                 reason = "Housing paused / check food, jobs and waiting families";
@@ -274,6 +298,14 @@ mod tests {
     fn market_metros() -> Result<(), String> {
         metro_trial(true)
     }
+    #[test]
+    fn new_employers_prioritize_the_smaller_sector() {
+        assert_eq!(project_order(Specialty::Mixed, true, 2, 3)[0], Commerce);
+        assert_eq!(project_order(Specialty::Grain, true, 3, 2)[0], Industry);
+        assert_eq!(project_order(Specialty::Grain, false, 3, 2)[0], Farms);
+        assert_eq!(project_order(Specialty::Tools, false, 2, 3)[0], Industry);
+    }
+
     #[test]
     fn regional_focus() {
         let bids = [21, 12, 17];

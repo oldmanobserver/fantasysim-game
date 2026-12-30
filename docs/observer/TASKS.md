@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Local livelihoods 5 | Prioritize new employers when weekly zoning sees unmet job demand
+
+Food-secure towns with more job seekers than openings consider the less common commercial or industrial use first. All normal development checks apply. Strict simulation lint and eight planning tests passed. Updated Alder-Vale.md.
+
 ## 2026-12-30 | Local livelihoods 4 | Compare expansions and locally filled orders in civilization reports
 
 Record completed expansions and local household purchases. Reject inconsistent domestic totals. Verified historical fiscal recovery and household prosperity reports.
