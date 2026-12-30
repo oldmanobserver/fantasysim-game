@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional strategy 7 | Record four six-city strategy trials and final integration results
+
+Game root fantasysim-game and sibling fantasysim-items through ef3d62d. Verify 20261230-175926-745 passed 494 tests, replay, capture and route targets. Checked the offscreen alliance panel, annual reloads, transfer totals and dashboard measures. See Civilization.md for remaining employment, treasury and campaign balance risks.
+
 ## 2026-12-30 | Regional strategy 6 | Direct dynamic relief to towns with a financing gap
 
 Require an additional cash shortfall before requesting outside support during dynamic shocks. Covered an exhausted deposit in both solvent and underfunded towns. Workspace tests passed.

@@ -49,6 +49,32 @@ The corrected run completed 5,184,000 realm steps and 31,104,000 city steps. All
 
 Stopped the original pre-fix run after five complete checkpoints. Population rose from 84 to 677 in year one and 2,361 in year five. Yearly processing rose from 37.6 to 407.2 seconds. The 95th percentile day rose from 204 to 1,513 ms. At year five, cash totaled 406,227 crowns, but Map 2 held only 1,260. Employment ranged from 27% to 47% and every city was below 75% on every daily sample in years three through five. Map 5 reached only 103 residents while the other five each passed 440. This is evidence of uneven development and a scaling concern. The different code revisions and overlapping verification work limit precise timing comparisons.
 
-## Next experiment
+## Regional strategy follow-up | December 30, 2026
+
+The same six villages ran for 20 years with weekly development off. The baseline is the earlier corrected run. Strategy retains the original voluntary aid setting (off). The third column enables mutual aid in all six towns with the final donor and recipient checks. These are matched scenarios on one seed. They do not isolate the individual effects of military, trade and alliance decisions.
+
+| Measure | Baseline | Strategy | Strategy with aid |
+| --- | ---: | ---: | ---: |
+| End residents | 163 | 158 | 161 |
+| End treasury crowns | 56,676 | 33,692 | 3,619 |
+| Largest treasury share | 95.0% | 91.7% | 24.7% |
+| Completed shipments | 23,353 | 18,768 | 19,283 |
+| Raids | 18,224 | 6,448 | 6,577 |
+| Stolen units | 54,688 | 19,908 | 19,846 |
+| Campaign wins / defeats | 1 / 3,095 | 1,318 / 0 | 1,399 / 0 |
+| Wounds | 3,101 | 642 | 646 |
+| Alliance formations / endings | 19 / 4 | 164 / 159 | 198 / 193 |
+| End alliances | 15 | 5 | 5 |
+| Food shortfall samples | 25,604 | 7,278 | 7,290 |
+| Employment below 75% | 34,563 | 39,443 | 39,519 |
+| Simulation seconds | 249.9 | 253.9 | 217.3 |
+
+Every run had two clashes and one peace agreement with 256 extensions. No sampled treasury arrears or formal household hardship appeared. Overlapping builds and tests affect wall time. Each follow-up completed all save checks. The final aid trial recorded 3,468 patrols and 37,640 crowns in balanced grants.
+
+**Recovery limits.** With the initial aid rules, grants totaled 168,832 and ending cash was 3,948 crowns. Protecting donors alone reduced grants to 76,267 and left 3,514 crowns. Requiring a recipient financing gap kept 30,079 crowns through year ten compared with 3,940 under donor protection alone. By year 20 the six balances were 894, 583, 551, 500, 524 and 567. The smaller gap between treasuries reflects widespread low reserves. Aid includes household payments, so public balances alone cannot measure total wealth.
+
+**Next review.** Trace recurring operating income, purchases, household transfers and hiring before expanding relief. Measure usable freight and wages alongside load counts. Test different seeds, specialties and leadership. Perfect knowledge of current danger lets delegated forces avoid all losing attacks in this fixture. Assess scouting uncertainty and longer commitments to reduce alliance turnover while preserving the separate peace vote.
+
+## Original experiment proposal
 
 Prioritize campaign decisions. A force wins when twice its strength reaches route risk. Record the force and risk at dispatch and arrival, track repeated failures by route, and test regrouping or requesting allied support before retrying. Compare losses, shipments, food shortfalls and treasury concentration against this baseline. The trial alone cannot attribute economic differences to raids. Repeat across seeds and rotate map roles before adjusting economy-wide rates. Profile the weekly growth case separately before extending it to 20 years.

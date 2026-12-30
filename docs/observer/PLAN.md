@@ -2,6 +2,10 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Regional strategy | December 30
+
+Review the [matched twenty-year trials](Civilization.md#regional-strategy-follow-up--december-30-2026) and [player controls](../../Alder-Vale.md#regional-alliances). Next trace employment and the long-run drain on treasuries. Review victory risk and alliance duration across seeds. Use the muster, crisis_aid, supply and alliance filters and inspect connected_allies in settings_offscreen.
+
 ## Six-city endurance | December 30
 
 Read the [trial results and reproduction steps](Civilization.md). The corrected 20-year run passed every annual checkpoint. Investigate repeated campaign losses and treasury concentration, then profile larger settlements using the weekly development setting. Keep the full-clock trial opt-in.
