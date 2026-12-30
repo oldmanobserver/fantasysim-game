@@ -43,9 +43,14 @@ th:first-child,td:first-child{text-align:left}
 const data=/*REPORT*/;
 const el=id=>document.getElementById(id),fmt=n=>n.toLocaleString("en-US",{maximumFractionDigits:1});
 const measures={people:"Residents",cash:"Treasury crowns",alliances:"Active alliances",loads:"Completed shipments",migrants:"Arriving migrants",battles:"Border clashes",renewed:"Treaty renewals",raids:"Raids",defeats:"Campaign defeats",food_days:"Food gaps in town-days",low_job_days:"Low employment in town-days",arrears_days:"Arrears in town-days",median_ms:"Median day in ms",p95_ms:"95th percentile day in ms",bytes:"Save size in bytes",reload_ms:"Round trip in ms"};
+if("aid" in data.annual[0]){
+ measures.aid="Mutual aid in crowns";
+ measures.patrols="Road patrols";
+}
 const count=data.annual.length-1;
 el("duration").textContent=count;
 document.querySelector("header").append(data.zoning ? " / WEEKLY ZONING" : " / HOUSING ASSISTANCE ONLY");
+if(data.aid)document.querySelector("header").append(" / MUTUAL AID");
 if(data.partial)document.querySelector("header").append(" / INTERIM");
 el("year").max=el("year").value=count;
 for(const [key,name] of Object.entries(measures))el("metric").add(new Option(name,key));

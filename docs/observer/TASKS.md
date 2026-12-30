@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional strategy 4 | Measure grants and patrols in opt-in aid trials and explain player controls
+
+The full-clock harness accepts OBSERVER_CIV_AID=on and checks balanced transfers at every annual reload. Verified the dashboard against two years and all 18 metrics. Strict simulation Clippy and formatting passed. Updated the guide and road cover label.
+
 ## 2026-12-30 | Regional strategy 3 | Rank regional allies by mandate and reciprocal council choices
 
 Two picks per council or three for an Envoy. Both parties must select the other from the same weekly snapshot. Show forecasts separately from peace votes. Seven alliance tests passed.

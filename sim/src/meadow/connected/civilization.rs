@@ -5,7 +5,7 @@ use std::time::Instant;
 
 const YEAR: u64 = super::super::lives::YEAR as u64;
 
-fn world(weekly_zoning: bool) -> Result<(Realm, City), String> {
+fn world(weekly_zoning: bool, aid: bool) -> Result<(Realm, City), String> {
     let mut w = Realm::create(204);
     for i in 0..6 {
         let mut c = trade::tests::village();
@@ -18,6 +18,7 @@ fn world(weekly_zoning: bool) -> Result<(Realm, City), String> {
         c.finance_action(finance::Action::Hiring)?;
         c.world.finance.market.as_mut().unwrap().cycle = Some(crisis::Cycle::new(i + 1));
         c.cycle_mut().unwrap().toggle_events(i + 1);
+        c.cycle_mut().unwrap().aid = aid;
         c.world.economy.spares = 80;
         c.defense_action(0, DefenseAction::Threats)?;
         for order in [Muster::Budget, Muster::Claims] {
@@ -119,6 +120,7 @@ fn sample(w: &Realm, c: &City) -> Value {
                 "arrived": m.frontier.arrived, "left": m.frontier.left,
                 "waiting": town.world.society.waiting_families(),
                 "shipments": shipments, "wounds": military.casualties,
+                "aid_sent": town.cycle().unwrap().sent, "aid_received": town.cycle().unwrap().received,
                 "pay": military.spent, "successions": m.government.successions
             })
         })
@@ -134,7 +136,7 @@ fn sample(w: &Realm, c: &City) -> Value {
                 "ids": camp.towns, "battles": b.battles, "signed": b.peace.signed,
                 "renewed": b.peace.renewals, "expired": b.peace.lapses,
                 "declined": b.peace.rejected, "raids": camp.raids, "stolen": camp.stolen,
-                "wins": b.campaign.wins, "defeats": b.campaign.defeats
+                "patrols": camp.patrols, "wins": b.campaign.wins, "defeats": b.campaign.defeats
             })
         })
         .collect();
@@ -145,11 +147,16 @@ fn sample(w: &Realm, c: &City) -> Value {
 }
 
 fn trial(years: usize, weekly_zoning: bool) -> Result<(), String> {
-    let (mut w, mut live) = world(weekly_zoning)?;
+    let aid = match std::env::var("OBSERVER_CIV_AID").as_deref() {
+        Ok("on") => true,
+        Ok("off") | Err(std::env::VarError::NotPresent) => false,
+        _ => return Err("Expected OBSERVER_CIV_AID on or off".into()),
+    };
+    let (mut w, mut live) = world(weekly_zoning, aid)?;
     let mut previous = pairs(&w);
     println!(
         "CIV {}",
-        json!({"year":0,"weekly_zoning":weekly_zoning,"state":sample(&w,&live)})
+        json!({"year":0,"aid":aid,"weekly_zoning":weekly_zoning,"state":sample(&w,&live)})
     );
     for year in 1..=years {
         let mut days = Vec::new();
@@ -179,6 +186,23 @@ fn trial(years: usize, weekly_zoning: bool) -> Result<(), String> {
             }
         }
         assert_eq!(w.book.tick, year as u64 * YEAR * DAY);
+        let transfers = |sent: bool| {
+            (0..6)
+                .map(|i| {
+                    let cycle = w.town(&live, i).cycle().unwrap();
+                    if sent {
+                        cycle.sent
+                    } else {
+                        cycle.received
+                    }
+                })
+                .sum::<u64>()
+        };
+        assert_eq!(
+            transfers(true),
+            transfers(false),
+            "unbalanced aid in year {year}"
+        );
         let save = Instant::now();
         let bytes = w.bytes(&live)?;
         let (again, other) = Realm::parse(&bytes, &live)

@@ -63,6 +63,11 @@ def summarize(rows):
         for key in ("battles", "signed", "renewed", "expired", "declined", "raids",
                     "stolen", "wins", "defeats"):
             totals[key] = sum(p[key] for p in links)
+        if "aid_received" in cities[0]:
+            totals["aid"] = sum(t["aid_received"] for t in cities)
+            if totals["aid"] != sum(t["aid_sent"] for t in cities):
+                raise ValueError(f"Unbalanced grants at year {year}")
+            totals["patrols"] = sum(p["patrols"] for p in links)
         delta = {key: value - previous.get(key, 0) for key, value in totals.items()}
         if min(delta.values()) < 0:
             raise ValueError(f"Counter went backwards at year {year}")
@@ -100,7 +105,7 @@ def main():
     template = Path(__file__).with_suffix(".html").read_text(encoding="utf-8")
     data = json.dumps(dict(annual=annual, towns=towns,
                            edges=[r["state"]["alliances"] for r in rows],
-                           partial=args.partial, zoning=rows[0].get("weekly_zoning", True)), allow_nan=False).replace("<", r"\u003c")
+                           partial=args.partial, aid=rows[0].get("aid", False), zoning=rows[0].get("weekly_zoning", True)), allow_nan=False).replace("<", r"\u003c")
     (out / "index.html").write_text(template.replace("/*REPORT*/", data), encoding="utf-8")
     print(f"{len(rows) - 1} complete years in {out}")
 

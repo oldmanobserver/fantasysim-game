@@ -865,7 +865,7 @@ fn security_panel(c: &mut Canvas<Button>, g: &Meadow, index: usize) -> Vec<Strin
         ),
         format!("Raids {}   Stolen {}", camp.raids, camp.stolen),
         format!("Repelled {}   Patrols {}", camp.repelled, camp.patrols),
-        format!("Joint cover   {} ticks", remaining),
+        format!("Road cover   {} ticks", remaining),
         if sanctioned {
             "Sanctions block renewal".into()
         } else if other.world.wilds.board.joint {
