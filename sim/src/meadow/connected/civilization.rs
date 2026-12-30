@@ -5,7 +5,7 @@ use std::time::Instant;
 
 const YEAR: u64 = super::super::lives::YEAR as u64;
 
-fn world() -> Result<(Realm, City), String> {
+fn world(weekly_zoning: bool) -> Result<(Realm, City), String> {
     let mut w = Realm::create(204);
     for i in 0..6 {
         let mut c = trade::tests::village();
@@ -44,7 +44,7 @@ fn world() -> Result<(Realm, City), String> {
         f.auto_homes = true;
         f.migration = true;
         f.voluntary = true;
-        f.plan.growth = true;
+        f.plan.growth = weekly_zoning;
         f.plan.dividend = true;
         f.plan.specialty = [Specialty::Grain, Specialty::Tools, Specialty::Mixed][i as usize % 3];
     }
@@ -144,10 +144,13 @@ fn sample(w: &Realm, c: &City) -> Value {
     })
 }
 
-fn trial(years: usize) -> Result<(), String> {
-    let (mut w, mut live) = world()?;
+fn trial(years: usize, weekly_zoning: bool) -> Result<(), String> {
+    let (mut w, mut live) = world(weekly_zoning)?;
     let mut previous = pairs(&w);
-    println!("CIV {}", json!({"year":0,"state":sample(&w,&live)}));
+    println!(
+        "CIV {}",
+        json!({"year":0,"weekly_zoning":weekly_zoning,"state":sample(&w,&live)})
+    );
     for year in 1..=years {
         let mut days = Vec::new();
         let mut distress = [[0_u32; 4]; 6];
@@ -216,5 +219,10 @@ fn civilization_decades() -> Result<(), String> {
         .parse()
         .map_err(|_| "Expected years 1 to 50")?;
     assert!((1..=50).contains(&years));
-    trial(years)
+    let zoning = match std::env::var("OBSERVER_CIV_ZONING").as_deref() {
+        Ok("off") => false,
+        Ok("on") | Err(std::env::VarError::NotPresent) => true,
+        _ => return Err("Expected OBSERVER_CIV_ZONING on or off".into()),
+    };
+    trial(years, zoning)
 }

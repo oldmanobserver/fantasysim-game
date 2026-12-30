@@ -100,7 +100,7 @@ def main():
     template = Path(__file__).with_suffix(".html").read_text(encoding="utf-8")
     data = json.dumps(dict(annual=annual, towns=towns,
                            edges=[r["state"]["alliances"] for r in rows],
-                           partial=args.partial), allow_nan=False).replace("<", r"\u003c")
+                           partial=args.partial, zoning=rows[0].get("weekly_zoning", True)), allow_nan=False).replace("<", r"\u003c")
     (out / "index.html").write_text(template.replace("/*REPORT*/", data), encoding="utf-8")
     print(f"{len(rows) - 1} complete years in {out}")
 

@@ -34,7 +34,7 @@ th:first-child,td:first-child{text-align:left}
 <section><h2>Town comparison</h2><div class="scroll"><table>
 <thead><tr><th>Town</th><th>Residents</th><th>Crowns</th><th>Food gaps</th><th>Low jobs</th><th>Hardship</th><th>Arrears</th><th>Arrivals</th></tr></thead>
 <tbody id="cities"></tbody></table></div>
-<small>Residents and cash are year-end balances. The next four columns count days out of 360 with a missed meal, employment below 75%, household hardship or treasury arrears. Arrivals count people since the start.</small></section>
+<small>Residents and cash are year-end balances. The next four columns count daily samples out of 360 with portions missed at the most recent meal, employment below 75%, household hardship or treasury arrears. Arrivals count people since the start.</small></section>
 <section><h2>Trade, security and simulation speed</h2><p id="events"></p><p id="speed"></p>
 <small>Headless release simulation. Each measured day covers 720 ticks across all six maps. Annual checks encode the full save in memory, reload it and switch towns. Performance excludes rendering and disk I/O.</small></section>
 <p><a href="region.csv">Regional data</a><a href="towns.csv">Town data</a><a href="passes.csv">Pass data</a></p>
@@ -45,6 +45,7 @@ const el=id=>document.getElementById(id),fmt=n=>n.toLocaleString("en-US",{maximu
 const measures={people:"Residents",cash:"Treasury crowns",alliances:"Active alliances",loads:"Completed shipments",migrants:"Arriving migrants",battles:"Border clashes",renewed:"Treaty renewals",raids:"Raids",defeats:"Campaign defeats",food_days:"Food gaps in town-days",low_job_days:"Low employment in town-days",arrears_days:"Arrears in town-days",median_ms:"Median day in ms",p95_ms:"95th percentile day in ms",bytes:"Save size in bytes",reload_ms:"Round trip in ms"};
 const count=data.annual.length-1;
 el("duration").textContent=count;
+document.querySelector("header").append(data.zoning ? " / WEEKLY ZONING" : " / HOUSING ASSISTANCE ONLY");
 if(data.partial)document.querySelector("header").append(" / INTERIM");
 el("year").max=el("year").value=count;
 for(const [key,name] of Object.entries(measures))el("metric").add(new Option(name,key));

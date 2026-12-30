@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Civilization trial 3 | Compare weekly zoning with housing assistance alone
+
+OBSERVER_CIV_ZONING=off disables only weekly town development. The original default is on. Compared the initial samples for equality and checked the dashboard across three growth years and 16 measures. Formatting and strict simulation Clippy passed.
+
 ## 2026-12-30 | Civilization trial 2 | Generate an offline civilization dashboard and annual CSV tables
 
 Checked the first two complete annual records and exercised all 16 dashboard views. Reporter checks clock continuity, six map IDs, alliance balances and paired deliveries. A partial report needs an explicit flag.
