@@ -1,0 +1,109 @@
+"""Build a local six-town report from a completed civilization_decades log."""
+import argparse
+import csv
+import json
+from pathlib import Path
+
+TOWNS = 6
+DAYS = 360
+TICKS = DAYS * 720
+PRESSURE = ("food_days", "low_job_days", "hardship_days", "arrears_days")
+SCORES = ("food_pct", "employed_pct", "firms_pct", "affordable_pct")
+
+
+def read_log(path, partial):
+    raw = path.read_bytes()
+    text = raw.decode("utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig")
+    rows = [json.loads(line[4:]) for line in text.splitlines() if line.startswith("CIV ")]
+    if not partial and "test result: ok. 1 passed;" not in text:
+        raise ValueError("Expected one completed endurance test. Use --partial for an interim report.")
+    if len(rows) < 2:
+        raise ValueError("No completed years")
+    for year, row in enumerate(rows):
+        state = row["state"]
+        if row["year"] != year or state["tick"] != year * TICKS:
+            raise ValueError(f"Nonconsecutive sample at year {year}")
+        if [town["id"] for town in state["towns"]] != list(range(1, TOWNS + 1)):
+            raise ValueError(f"Unexpected towns at year {year}")
+        if year:
+            if len(row["distress"]) != TOWNS or any(
+                len(days) != 4 or not all(0 <= d <= DAYS for d in days)
+                for days in row["distress"]
+            ):
+                raise ValueError(f"Invalid daily counts at year {year}")
+            previous = len(rows[year - 1]["state"]["alliances"])
+            if previous + row["formed"] - row["ended"] != len(state["alliances"]):
+                raise ValueError(f"Alliance counts disagree at year {year}")
+    return rows
+
+
+def summarize(rows):
+    annual, towns, passes = [], [], []
+    previous = {}
+    for row in rows:
+        year = row["year"]
+        state = row["state"]
+        cities = state["towns"]
+        links = state["passes"]
+        pressure = row.get("distress", [[None] * 4 for _ in cities])
+        for city, days in zip(cities, pressure):
+            fields = dict(city)
+            fields.update(zip(SCORES, fields.pop("prosperity")))
+            towns.append(dict(year=year, **fields, **dict(zip(PRESSURE, days))))
+        for route in links:
+            fields = dict(route)
+            a, b = fields.pop("ids")
+            passes.append(dict(year=year, a=a, b=b, **fields))
+
+        # Each successful delivery is recorded at both endpoints.
+        loads, unmatched = divmod(sum(t["shipments"] for t in cities), 2)
+        if unmatched:
+            raise ValueError("Missing endpoint for a completed load")
+        totals = dict(loads=loads, migrants=sum(t["arrived"] for t in cities))
+        for key in ("battles", "signed", "renewed", "expired", "declined", "raids",
+                    "stolen", "wins", "defeats"):
+            totals[key] = sum(p[key] for p in links)
+        delta = {key: value - previous.get(key, 0) for key, value in totals.items()}
+        if min(delta.values()) < 0:
+            raise ValueError(f"Counter went backwards at year {year}")
+        previous = totals
+        annual.append(dict(
+            year=year, people=sum(t["people"] for t in cities),
+            cash=sum(t["cash"] for t in cities), debt=sum(t["debt"] for t in cities),
+            alliances=len(state["alliances"]), formed=row.get("formed", 0),
+            ended=row.get("ended", 0), **delta,
+            **{key: sum(counts) if year else None
+               for key, counts in zip(PRESSURE, zip(*pressure))},
+            sim_s=row.get("sim_us", 0) / 1e6,
+            median_ms=row.get("median_day_us", 0) / 1000,
+            p95_ms=row.get("p95_day_us", 0) / 1000,
+            bytes=row.get("bytes", 0), reload_ms=row.get("roundtrip_us", 0) / 1000
+        ))
+    return annual, towns, passes
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("log", type=Path)
+    parser.add_argument("--partial", action="store_true")
+    args = parser.parse_args()
+    rows = read_log(args.log, args.partial)
+    annual, towns, passes = summarize(rows)
+    out = args.log.parent / (args.log.stem + "-report")
+    out.mkdir(exist_ok=True)
+    for name, table in [("region", annual), ("towns", towns), ("passes", passes)]:
+        with (out / (name + ".csv")).open("w", encoding="utf-8", newline="") as stream:
+            if table:
+                writer = csv.DictWriter(stream, fieldnames=list(table[0]))
+                writer.writeheader()
+                writer.writerows(table)
+    template = Path(__file__).with_suffix(".html").read_text(encoding="utf-8")
+    data = json.dumps(dict(annual=annual, towns=towns,
+                           edges=[r["state"]["alliances"] for r in rows],
+                           partial=args.partial), allow_nan=False).replace("<", r"\u003c")
+    (out / "index.html").write_text(template.replace("/*REPORT*/", data), encoding="utf-8")
+    print(f"{len(rows) - 1} complete years in {out}")
+
+
+if __name__ == "__main__":
+    main()

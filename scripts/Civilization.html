@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Connected Realms | Six-city study</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1180px;padding:32px 4%;background:#102327;color:#f1f6eb;font:16px/1.5 system-ui,sans-serif}
+h1,h2,p{margin:0 0 12px}h1{font:normal clamp(30px,5vw,54px) Georgia,serif}
+h2{font-size:19px}p,small,a{color:#b9cece}a{margin-right:15px}
+header{color:#eac582;letter-spacing:2px;font-size:13px;margin-bottom:10px}
+section,.box{background:#193337;padding:20px;border:1px solid #325156;border-radius:9px;margin-bottom:18px}
+nav,.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+nav{grid-template-columns:auto 1fr auto;align-items:center;margin:24px 0}
+input{width:100%;accent-color:#f6c076}
+select{font:inherit;padding:8px;color:#fff;background:#1e4147;border:1px solid #62838a}
+b{font-size:24px;color:#ffcf86;font-variant-numeric:tabular-nums}
+svg{display:block;width:100%;height:auto}text{fill:#ccdcdb;font-size:13px}
+table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}
+td,th{padding:9px;white-space:nowrap;border-bottom:1px solid #355157}
+th{font-weight:500;color:#aad6cd;font-size:14px}
+th:first-child,td:first-child{text-align:left}
+.scroll{overflow:auto}#summary{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+@media(max-width:730px){.grid,nav{grid-template-columns:1fr}.grid{gap:0}section{padding:12px}}
+</style>
+<header>FANTASY OBSERVER &nbsp; / &nbsp; CONNECTED REALMS</header>
+<h1>Six cities over <span id="duration"></span> years</h1>
+<p>Move through the years to compare each town with the region. Choose a measure to see its full history.</p>
+<nav><b id="label"></b><input type="range" id="year" min="1" aria-label="Year"><select aria-label="Measure" id="metric"></select></nav>
+<section id="summary"></section>
+<div class="grid">
+<section><h2 id="title"></h2><svg id="chart" viewBox="0 0 450 228" role="img" aria-label="Yearly trend"></svg><p id="trend"></p></section>
+<section><h2>Regional alliances</h2><svg id="network" viewBox="0 0 450 228" role="img" aria-label="Allies at year end"></svg><p id="ties"></p></section>
+</div>
+<section><h2>Town comparison</h2><div class="scroll"><table>
+<thead><tr><th>Town</th><th>Residents</th><th>Crowns</th><th>Food gaps</th><th>Low jobs</th><th>Hardship</th><th>Arrears</th><th>Arrivals</th></tr></thead>
+<tbody id="cities"></tbody></table></div>
+<small>Residents and cash are year-end balances. The next four columns count days out of 360 with a missed meal, employment below 75%, household hardship or treasury arrears. Arrivals count people since the start.</small></section>
+<section><h2>Trade, security and simulation speed</h2><p id="events"></p><p id="speed"></p>
+<small>Headless release simulation. Each measured day covers 720 ticks across all six maps. Annual checks encode the full save in memory, reload it and switch towns. Performance excludes rendering and disk I/O.</small></section>
+<p><a href="region.csv">Regional data</a><a href="towns.csv">Town data</a><a href="passes.csv">Pass data</a></p>
+<small>Region CSV events are annual. Town and pass counters are cumulative. Year zero is the starting state.</small>
+<script>
+const data=/*REPORT*/;
+const el=id=>document.getElementById(id),fmt=n=>n.toLocaleString("en-US",{maximumFractionDigits:1});
+const measures={people:"Residents",cash:"Treasury crowns",alliances:"Active alliances",loads:"Completed shipments",migrants:"Arriving migrants",battles:"Border clashes",renewed:"Treaty renewals",raids:"Raids",defeats:"Campaign defeats",food_days:"Food gaps in town-days",low_job_days:"Low employment in town-days",arrears_days:"Arrears in town-days",median_ms:"Median day in ms",p95_ms:"95th percentile day in ms",bytes:"Save size in bytes",reload_ms:"Round trip in ms"};
+const count=data.annual.length-1;
+el("duration").textContent=count;
+if(data.partial)document.querySelector("header").append(" / INTERIM");
+el("year").max=el("year").value=count;
+for(const [key,name] of Object.entries(measures))el("metric").add(new Option(name,key));
+function draw(){
+ const i=Number(el("year").value),r=data.annual[i],key=el("metric").value;
+ el("label").textContent="Year "+i;
+ el("summary").innerHTML=[["Residents",r.people],["Crowns",r.cash],["Alliances",r.alliances],["Shipments",r.loads],["Raids",r.raids]].map(([k,v])=>'<div>'+k+'<br><b>'+fmt(v)+'</b></div>').join("");
+ const start=["cash","people","alliances"].includes(key)?0:1;
+ const values=data.annual.slice(start).map(t=>t[key]),max=Math.max(...values,1);
+ const x=j=>22+405*(j-start)/Math.max(1,count-start), y=v=>185-145*v/max;
+ el("title").textContent=measures[key]+" / "+fmt(r[key]);
+ el("chart").innerHTML='<text x="20" y="20">'+fmt(max)+'</text><path d="M22 40H427 M22 185H427" stroke="#4f7477"/>'+
+ '<polyline fill="none" stroke="#75dbbf" stroke-width="3" points="'+values.map((v,j)=>x(j+start)+","+y(v)).join(" ")+'"/>'+
+ '<circle fill="#ffcf86" r="6" cx="'+x(i)+'" cy="'+y(r[key])+'"/><text x="20" y="210">Year '+start+'</text><text x="380" y="210">Year '+count+'</text>';
+ el("trend").textContent="Range over the run  "+fmt(Math.min(...values))+" to "+fmt(Math.max(...values));
+ const pos=n=>[225+154*Math.cos(n*Math.PI/3),114+100*Math.sin(n*Math.PI/3)];
+ el("network").innerHTML=data.edges[i].map(([a,b])=>'<path stroke="#70cfb2" stroke-width="2" d="M'+pos(a)+' L'+pos(b)+'"/>').join("")+
+ [1,2,3,4,5,6].map(n=>'<g transform="translate('+pos(n)+')"><circle fill="#102327" stroke="#ffcf86" r="21"/><text text-anchor="middle" y="5">M'+n+'</text></g>').join("");
+ el("ties").textContent=r.alliances+" of 15 pairs allied. "+r.formed+" formed and "+r.ended+" ended this year.";
+ el("cities").innerHTML=data.towns.filter(t=>t.year===i).map(t=>"<tr><td>Map "+t.id+"</td>"+["people","cash","food_days","low_job_days","hardship_days","arrears_days","arrived"].map(k=>"<td>"+fmt(t[k])+"</td>").join("")+"</tr>").join("");
+ el("events").textContent=fmt(r.loads)+" shipments, "+fmt(r.raids)+" raids and "+fmt(r.stolen)+" goods stolen. "+r.battles+" clashes, "+r.signed+" peace agreements, "+r.renewed+" extensions and "+r.expired+" expirations. Bandit campaigns won "+r.wins+" and lost "+r.defeats+".";
+ el("speed").textContent=fmt(r.median_ms)+" ms median day, "+fmt(r.p95_ms)+" ms at the 95th percentile. "+fmt(r.sim_s)+" seconds for the year. Save and reload took "+fmt(r.reload_ms)+" ms.";
+}
+el("metric").onchange=el("year").oninput=draw;draw();
+</script></html>

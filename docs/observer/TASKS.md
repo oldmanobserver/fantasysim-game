@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Civilization trial 2 | Generate an offline civilization dashboard and annual CSV tables
+
+Checked the first two complete annual records and exercised all 16 dashboard views. Reporter checks clock continuity, six map IDs, alliance balances and paired deliveries. A partial report needs an explicit flag.
+
 ## 2026-12-30 | Civilization trial 1 | Run six linked economies on the full clock with annual reload checks
 
 Added a release endurance test with day-level stress and timing samples, yearly government and pass snapshots, in-memory reloads and rotating active towns. The first year passed all six town checks. Longer run in progress.
