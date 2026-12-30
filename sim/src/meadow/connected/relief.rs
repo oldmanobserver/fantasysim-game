@@ -1,6 +1,6 @@
 //! One town-funded housing permit per day, after the morning migration review.
 use super::*;
-const PERMIT: i64 = 12;
+pub(super) const PERMIT: i64 = 12;
 pub(super) const RESERVE: i64 = 50;
 
 impl Frontier {

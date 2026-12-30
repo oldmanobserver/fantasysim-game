@@ -75,6 +75,8 @@ pub struct Line {
     pub offer: [u32; 4],
     pub order: [u32; 4],
     pub paused: [bool; 2],
+    #[serde(default)]
+    pub adaptive: [bool; 2],
     pub revision: u64,
     pub due: u64,
     pub load: Option<Load>,
@@ -87,6 +89,7 @@ impl Line {
             offer: [0, 3, 0, 0],
             order: [0, 4, 500, 7],
             paused: [false; 2],
+            adaptive: [false; 2],
             revision: 0,
             due: 0,
             load: None,
@@ -133,6 +136,7 @@ impl Book {
                 known(l.key.from)
                     && known(l.key.to)
                     && l.key.from != l.key.to
+                    && (!l.key.tools || l.adaptive == [false; 2])
                     && keys.insert(l.key)
                     && l.order.iter().chain(&l.offer).all(|&v| v <= 10000)
                     && l.order[1] > 0
@@ -165,13 +169,16 @@ impl Book {
                 .members
                 .iter()
                 .any(|m| m.id != me && key.includes(m.id))
-            || field > 4
+            || field > 5
+            || (field == 5 && key.tools)
         {
             return Err("Select another member".into());
         }
         let buy = me == key.to;
         let mut line = self.line(key);
-        if field == 4 {
+        if field == 5 {
+            line.adaptive[buy as usize] ^= true;
+        } else if field == 4 {
             line.paused[buy as usize] ^= true
         } else {
             let terms = if buy {
@@ -195,7 +202,13 @@ impl Book {
         }
         let side = if buy { "Order" } else { "Offer" };
         let [qty, price, limit, days] = line.terms(buy);
-        let condition = if buy {
+        let condition = if field == 5 {
+            if line.adaptive[buy as usize] {
+                "Auto grain on".into()
+            } else {
+                "Auto grain off".into()
+            }
+        } else if buy {
             format!("budget {limit} / {days}d")
         } else {
             format!("keep {limit}")
@@ -296,6 +309,30 @@ fn cash(c: &mut City, n: i64) {
     c.world.finance.cash += n;
     c.world.finance.outside -= n;
 }
+// Stock for the market's walking district. Hold an extra serving for
+// households already low on food and a basket per pending household.
+fn grain_target(c: &City, shop: Id, buy: bool) -> u32 {
+    let Some(net) = c.district(shop) else {
+        return 0;
+    };
+    let e = &c.world.economy;
+    let people = c.districts[&net].people;
+    let mut target = people * if buy { 2 } else { 1 };
+    let mut other = 0u32;
+    for (&id, &n) in &e.stock {
+        if c.district(id) != Some(net) {
+            continue;
+        }
+        match c.world.lots.get(&id).map(|l| l.kind) {
+            Some(Homes) => target += c.family(id).0.saturating_sub(n),
+            Some(Commerce) if id != shop => other = other.saturating_add(n),
+            _ => {}
+        }
+    }
+    target
+        .saturating_sub(other)
+        .saturating_add(12 * c.world.society.waiting_families() as u32)
+}
 fn review(
     l: &mut Line,
     a: &mut City,
@@ -332,6 +369,34 @@ fn review(
     } else {
         Default::default()
     };
+    let mut reserve = l.offer[2];
+    let mut request = l.order[0];
+    let mut funds = b.world.finance.cash;
+    if l.load.is_none() && !key.tools {
+        if l.adaptive[0] {
+            reserve = reserve.max(grain_target(a, src, false));
+        }
+        if l.adaptive[1] {
+            let local = b.world.economy.stock.get(&dst).copied().unwrap_or_default();
+            let gap = grain_target(b, dst, true)
+                .saturating_sub(local)
+                .saturating_sub(space[1]);
+            if gap == 0 {
+                return Err("Grain covered locally or on the way");
+            }
+            request = request.min(gap);
+            funds -= b.world.finance.arrears
+                + super::relief::RESERVE
+                + if b.world.society.awaiting() {
+                    super::relief::PERMIT
+                } else {
+                    0
+                };
+            if funds < i64::from(l.offer[1]) {
+                return Err("Protecting town reserves");
+            }
+        }
+    }
     let e = &mut a.world.economy;
     let dest = &mut b.world.economy;
     let room = if key.tools {
@@ -377,12 +442,12 @@ fn review(
             * 12;
         e.stock.get(&src).copied().unwrap_or(0).saturating_sub(held)
     };
-    let funds = b.world.finance.cash.clamp(0, 10000) as u32;
+    let funds = funds.clamp(0, 10000) as u32;
     let (qty, reason) = [
-        (l.order[0], "Request"),
+        (request, "Request"),
         (l.offer[0], "Export cap"),
         (
-            stock.saturating_sub(l.offer[2]),
+            stock.saturating_sub(reserve),
             "Free stock after shoppers and reserve",
         ),
         (room.saturating_sub(space[1]), "Storage"),
@@ -643,6 +708,55 @@ pub(super) mod tests {
         assert_eq!(buyer.world.economy.realm_in, 30);
         assert_eq!(w.town(&buyer, 0).world.economy.realm_out, 30);
         assert!(w.book.line(k).load.is_none());
+        Ok(())
+    }
+    #[test]
+    fn adaptive_grain() -> Result<(), String> {
+        let mut w = Realm::create(91);
+        w.add(village(), None)?;
+        w.add(village(), None)?;
+        let key = Key {
+            from: 1,
+            to: 2,
+            tools: false,
+        };
+        for i in 0..2 {
+            w.book.active = i;
+            w.book.adjust(key, 0, 100)?;
+            w.book.adjust(key, 5, 0)?;
+        }
+        let (mut w, mut a) = w.activate(0)?;
+        let b = w.towns[1].as_mut().unwrap();
+        let src = market(&a).unwrap();
+        let dst = market(b).unwrap();
+        let mut l = w.book.line(key);
+        assert_eq!(
+            review(&mut l, &mut a, b, 0, [0, 0]),
+            Err("Grain covered locally or on the way")
+        );
+        let target = grain_target(b, dst, true);
+        assert!(target > 5);
+        let take = 120 - (target - 5);
+        b.world.economy.lost += u64::from(take);
+        b.world.economy.stock.insert(dst, target - 5);
+        assert!(review(&mut l, &mut a, b, 0, [0, 5]).is_err());
+        let mut poor = b.clone();
+        assert!(poor.finance_charge(poor.world.finance.cash - 52));
+        assert_eq!(
+            review(&mut l, &mut a, &mut poor, 0, [0, 0]),
+            Err("Protecting town reserves")
+        );
+        let mut low = a.clone();
+        let floor = grain_target(&low, src, false);
+        assert!(floor > 0);
+        low.world.economy.stock.insert(src, floor);
+        assert!(review(&mut l, &mut low, b, 0, [0, 0]).is_err());
+        w.match_orders(&mut a);
+        assert_eq!(w.book.line(key).load.unwrap().qty, 5);
+        w.book.adjust(key, 5, 0)?;
+        let (w, _) = w.stage(&a)?.activate(1)?;
+        assert_eq!(w.book.line(key).adaptive, [false, true]);
+        assert_eq!(w.book.line(key).load.unwrap().qty, 5);
         Ok(())
     }
     #[test]

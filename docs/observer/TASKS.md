@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional balance 2 | Balance grain shipments against pantry needs and treasury reserves
+
+Independent buyer and seller switches respect signed terms, inbound grain, arrears and housing funds. Five trade tests passed including shortage caps, low cash and saving committed cargo.
+
 ## 2026-12-30 | Regional balance 1 | Fund automatic roadside homes for waiting households
 
 Opt-in daily infill uses normal construction and protects settlements, already zoned land and town reserves. Recovery test passed with an unfunded check, reload and resident identity verification.

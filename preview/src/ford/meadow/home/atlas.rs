@@ -404,6 +404,18 @@ impl Meadow {
             },
             Revise(4, 0),
         );
+        if !k.tools {
+            btn(
+                c,
+                [329., 108., 232., 40.],
+                if l.adaptive[buy as usize] {
+                    "Auto grain / On"
+                } else {
+                    "Auto grain / Off"
+                },
+                Revise(5, 0),
+            );
+        }
         c.text(608., 121., 1, "Shared agreement", GOLD);
         for (i, msg) in [
             format!(
@@ -496,7 +508,13 @@ impl Meadow {
             86.,
             626.,
             0,
-            "Changes affect new loads only. Set quantity to zero to stop.",
+            if !k.tools && buy {
+                "Auto grain buys shortfalls, counts incoming carts and keeps 50 crowns."
+            } else if !k.tools {
+                "Auto grain protects local meals. Keep home remains the minimum."
+            } else {
+                "Changes affect new loads only. Set quantity to zero to stop."
+            },
             SOFT,
         );
         c.button(
