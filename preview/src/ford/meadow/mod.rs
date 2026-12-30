@@ -1587,10 +1587,11 @@ impl Meadow {
                 let day = self.city.day();
                 let sound_before = bells::State::from(&self.city);
                 let trees = self.city.world.strata.trees.len();
-                let changed = self.city.step();
-                if let Some(r) = self.realm.as_mut() {
-                    r.advance(&mut self.city);
-                }
+                let changed = if let Some(r) = self.realm.as_mut() {
+                    r.step(&mut self.city)
+                } else {
+                    self.city.step()
+                };
                 self.vegetation |= trees != self.city.world.strata.trees.len();
                 self.access.bells.compare(sound_before, &self.city);
                 self.world |= self.city.day() != day;

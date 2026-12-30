@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Connected Realms commerce playtest and six-city performance
+
+See [the benchmark and reproduction steps](Connected-Realms-Review.md). Automated commerce, stale switch recovery and opposite-view replay passed. The six-city run used 68,256 residents. Median switches fell from 2,341 to 446.5 ms. Integrated review 20261230-090600-625 passed format, build, lint, tests, replay and capture. Route targets met. Workspace 381 passed. Release executable rebuilt. Next review should measure autosave interruptions in longer sessions with different city layouts and observe a new player setting up a trade.
+
 ## 2026-12-30 | CR-E | Hand off connected freight between gated road networks
 
 One load owns both road legs and the timed crossing. Follow a local cart from Trade. Restore a broken road to release the hold. No gates on one side means a timed journey. Verified switch, repair, reload, one settlement and independent tool orders. Integrated review 20261230-083003-994 passed all six checks and met route targets. Workspace 379 passed. Separate offscreen and ten-year trials passed. Review six mature maps for frame and checkpoint cost, and play both road legs before acceptance.

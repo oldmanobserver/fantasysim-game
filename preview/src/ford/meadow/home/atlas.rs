@@ -1,4 +1,6 @@
 use super::*;
+#[cfg(test)]
+mod playtest;
 use crate::ford::ui::{Canvas, GOLD, SOFT, WHITE};
 use observer_sim::meadow::connected::{Key, Realm, DAY};
 
@@ -45,8 +47,7 @@ impl Meadow {
         w.book.adjust(k, 1, 2).unwrap();
         let (mut w, mut city) = w.activate(1).unwrap();
         w.book.adjust(k, 0, 100).unwrap();
-        city.step();
-        w.advance(&mut city);
+        w.step(&mut city);
         self.install(city, false);
         self.realm = Some(Box::new(w));
         self.enter(Atlas);
@@ -128,6 +129,36 @@ impl Meadow {
             self.enter(Closed);
             self.message = "All connected maps saved".into();
             return Ok(());
+        }
+        // Keep the live world installed until its checkpoint succeeds. A visit
+        // changes only the active member and its report, so no staging copy is needed.
+        if let Visit(index) = op {
+            if let Some(w) = self.realm.as_mut() {
+                let old = w.book.active;
+                if index == old {
+                    self.enter(Closed);
+                    return Ok(());
+                }
+                if !w.towns.get(index).is_some_and(Option::is_some) {
+                    return Err("Missing member".into());
+                }
+                let saved = w.book.clone();
+                w.visit(index);
+                if let Err(e) = w.save(&root, &self.city) {
+                    w.book = saved;
+                    return Err(e);
+                }
+                let mut world = self.realm.take().unwrap();
+                let next = world.towns[index].take().unwrap();
+                world.park(old, self.replace_town(next, false));
+                self.message = format!(
+                    "Connected Realms   /   Map {}   /   Paused",
+                    world.book.members[index].id
+                );
+                self.realm = Some(world);
+                self.paused = true;
+                return Ok(());
+            }
         }
         let mut w = if op == Recover {
             Realm::load(&root, &self.blank(), true)?.ok_or("No backup")?
@@ -281,13 +312,12 @@ impl Meadow {
                 l.order[0], l.order[1], l.order[2]
             ),
             format!("Every {} days   /   no freight fee", l.order[3]),
-            format!("Next review in {} ticks", l.due.saturating_sub(w.book.tick)),
-            if l.load.is_none() && l.paused.contains(&true) {
-                if l.paused[0] {
-                    "Seller paused".into()
-                } else {
-                    "Buyer paused".into()
-                }
+            match l.check_terms() {
+                Err(why) => format!("Next order: {why}"),
+                Ok(()) => format!("Next review in {} ticks", l.due.saturating_sub(w.book.tick)),
+            },
+            if l.load.is_none() && l.check_terms().is_err() {
+                format!("Map {me} treasury: {} crowns", self.city.world.finance.cash)
             } else {
                 l.status.clone()
             },

@@ -231,6 +231,9 @@ impl Meadow {
         self.enter(if save { Save } else { Load });
     }
     fn install(&mut self, city: City, guided: bool) {
+        self.replace_town(city, guided);
+    }
+    fn replace_town(&mut self, city: City, guided: bool) -> City {
         let mut next = Self::from_city(city);
         next.load_advice(&self.menu.root);
         next.menu = std::mem::take(&mut self.menu);
@@ -248,7 +251,7 @@ impl Meadow {
         if guided {
             next.start_tutorial();
         }
-        *self = next;
+        std::mem::replace(self, next).city
     }
     pub(super) fn open_chapters(&mut self) {
         self.menu.progress = std::array::from_fn(|i| {

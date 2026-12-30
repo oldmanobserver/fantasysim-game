@@ -4,7 +4,7 @@ Read the current block in [TASKS.md](TASKS.md) for the active review and [START-
 
 ## Connected Realms | CR-A through CR-E
 
-See [player instructions](../../Alder-Vale.md#connected-realms), sibling GDD 8.3, CR01-CR08 and roadmap section 18. The first local implementation uses a separate alternating world bundle with stable member IDs, a shared clock and an in-memory city per member. The active city belongs to Meadow. Each tick runs the remaining cities once before settlement. This favors exact parity over the proposed economic summaries. Profile six large towns before increasing the limit.
+See [player instructions](../../Alder-Vale.md#connected-realms), sibling GDD 8.3, CR01-CR08 and roadmap section 18. The first local implementation uses a separate alternating world bundle with stable member IDs, a shared clock and an in-memory city per member. The active city belongs to Meadow. Each tick runs the remaining cities once before settlement. This favors exact parity over the proposed economic summaries. The [six-city review](Connected-Realms-Review.md) measures parallel city steps and checkpoint costs. Test mixed layouts and longer sessions before increasing the limit.
 
 Check the connected simulation tests and the Atlas menu test, then run the ignored release trial with `cargo test --release --locked -p observer-sim --lib connected::trade::tests::decade -- --ignored --nocapture`. The two-map trial serializes and reloads each year. Separate disk tests exercise recovery. Use the ignored settings_offscreen test to review connected_atlas and connected_orders. Manual review should cover six developed towns, road visibility at both exits, controller and keyboard usability and the cost of saving large worlds.
 

@@ -93,6 +93,25 @@ impl Line {
             status: "Waiting for terms".into(),
         }
     }
+    pub fn check_terms(&self) -> Result<(), &'static str> {
+        if self.paused.contains(&true) {
+            return Err(if self.paused[0] {
+                "Seller paused"
+            } else {
+                "Buyer paused"
+            });
+        }
+        if self.order[0] == 0 {
+            return Err("Buyer must request goods");
+        }
+        if self.offer[0] == 0 {
+            return Err("Seller must set export cap");
+        }
+        if self.order[1] < self.offer[1] {
+            return Err("Ask above buyer ceiling");
+        }
+        Ok(())
+    }
     pub fn terms(&self, buy: bool) -> [u32; 4] {
         if buy {
             self.order
@@ -287,22 +306,7 @@ fn review(
     let key = l.key;
     if l.load.is_none() {
         l.due = t + DAY;
-        if l.paused.contains(&true) {
-            return Err(if l.paused[0] {
-                "Seller paused"
-            } else {
-                "Buyer paused"
-            });
-        }
-        if l.order[0] == 0 {
-            return Err("Buyer must request goods");
-        }
-        if l.offer[0] == 0 {
-            return Err("Seller must set export cap");
-        }
-        if l.order[1] < l.offer[1] {
-            return Err("Ask above buyer ceiling");
-        }
+        l.check_terms()?;
         if a.world.finance.unlimited || b.world.finance.unlimited {
             return Err("Disable unlimited funds");
         }
@@ -417,36 +421,55 @@ impl Realm {
             .and_then(|id| c.world.economy.stock.get(&id).copied())
             .unwrap_or_default()
     }
-    pub fn advance(&mut self, live: &mut City) {
+    /// Finish all independent city work before matching any orders. Small
+    /// settlements stay on the calling thread to avoid thread startup costs.
+    pub fn step(&mut self, live: &mut City) -> bool {
         let book = &mut self.book;
         book.tick += 1;
         let daily = book.tick.is_multiple_of(DAY);
-        for (i, slot) in self.towns.iter_mut().enumerate() {
-            let reserved = || {
-                book.lines
-                    .iter()
-                    .filter(|l| l.key.tools && l.key.to == book.members[i].id)
-                    .filter_map(|l| l.load.as_ref())
-                    .map(|x| u64::from(x.qty))
-                    .sum()
-            };
-            if let Some(c) = slot {
-                let held = if daily { reserved() } else { 0 };
-                let r = &mut book.members[i].away;
-                let e = &c.world.economy;
-                let (produced, consumed) = (e.produced, e.consumed);
-                c.step();
-                if daily {
-                    workshops(c, held);
+        let mut active_held = 0;
+        let changed = std::thread::scope(|scope| {
+            for (slot, m) in self.towns.iter_mut().zip(&mut book.members) {
+                let held = if daily {
+                    book.lines
+                        .iter()
+                        .filter(|l| l.key.tools && l.key.to == m.id)
+                        .filter_map(|l| l.load.as_ref())
+                        .map(|x| u64::from(x.qty))
+                        .sum()
+                } else {
+                    0
+                };
+                if let Some(c) = slot {
+                    let large = c.total.people >= 1000;
+                    let mut run = move || {
+                        let r = &mut m.away;
+                        let e = &c.world.economy;
+                        let (produced, consumed) = (e.produced, e.consumed);
+                        c.step();
+                        if daily {
+                            workshops(c, held);
+                        }
+                        r.ticks += 1;
+                        r.produced += c.world.economy.produced - produced;
+                        r.consumed += c.world.economy.consumed - consumed;
+                    };
+                    if large {
+                        scope.spawn(run);
+                    } else {
+                        run();
+                    }
+                } else {
+                    active_held = held;
                 }
-                r.ticks += 1;
-                r.produced += c.world.economy.produced - produced;
-                r.consumed += c.world.economy.consumed - consumed;
-            } else if daily {
-                workshops(live, reserved());
             }
+            live.step()
+        });
+        if daily {
+            workshops(live, active_held);
         }
         self.match_orders(live);
+        changed
     }
     fn match_orders(&mut self, live: &mut City) {
         let book = &mut self.book;
@@ -646,10 +669,8 @@ mod tests {
         assert_eq!(r.book.lines[0].load.as_ref().unwrap().qty, 70);
         assert!(r.book.lines[1].load.is_none());
         for _ in 0..DAY {
-            a.step();
-            r.advance(&mut a);
-            b.step();
-            other.advance(&mut b);
+            r.step(&mut a);
+            other.step(&mut b);
         }
         assert_eq!(
             r.book
@@ -670,8 +691,7 @@ mod tests {
         *a.world.economy.stock.entry(m).or_default() += 150;
         a.world.economy.produced += 150;
         for _ in 0..DAY {
-            a.step();
-            r.advance(&mut a);
+            r.step(&mut a);
         }
         assert!(
             r.book
@@ -710,8 +730,7 @@ mod tests {
         let (mut w, mut live) = r.activate(1)?;
         for year in 1..=10 {
             for _ in 0..360 * DAY {
-                live.step();
-                w.advance(&mut live);
+                w.step(&mut live);
             }
             (w, live) = w.stage(&live)?.activate((year + 1) % 2)?;
             assert_eq!(w.book.tick, year as u64 * 360 * DAY);
@@ -746,7 +765,7 @@ mod tests {
         assert!(w.detach(0).is_err());
         assert_eq!(w.book.line(key).load.unwrap().qty, 70);
         for _ in 0..DAY {
-            w.advance(&mut b);
+            w.step(&mut b);
         }
         assert!(w.book.line(key).load.is_none());
         assert_eq!(w.book.line(key).offer[0], 40);

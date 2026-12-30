@@ -2,7 +2,7 @@
 use super::*;
 mod trade;
 use std::fs::{self, File};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 pub use trade::*;
 
@@ -43,6 +43,27 @@ fn io(e: std::io::Error) -> String {
     format!("Realm storage: {e}")
 }
 const MAX: usize = 400_000_000;
+// The registry bounds each batch to six members. Join in registry order.
+fn map_members<T: Send, U: Send>(
+    items: Vec<T>,
+    parallel: bool,
+    f: impl Fn(T) -> Result<U, String> + Sync,
+) -> Result<Vec<U>, String> {
+    if !parallel || items.len() < 2 {
+        return items.into_iter().map(f).collect();
+    }
+    std::thread::scope(|scope| {
+        let f = &f;
+        let tasks: Vec<_> = items
+            .into_iter()
+            .map(|item| scope.spawn(move || f(item)))
+            .collect();
+        tasks
+            .into_iter()
+            .map(|t| t.join().map_err(|_| "Member processing failed")?)
+            .collect()
+    })
+}
 impl Realm {
     pub fn create(id: u64) -> Self {
         Self {
@@ -99,6 +120,11 @@ impl Realm {
         self.book.active = 0;
         Ok(())
     }
+    pub fn park(&mut self, i: usize, mut city: City) {
+        city.undo.clear();
+        city.redo.clear();
+        self.towns[i] = Some(city);
+    }
     pub fn visit(&mut self, index: usize) {
         if index != self.book.active {
             let m = &mut self.book.members[index];
@@ -116,12 +142,9 @@ impl Realm {
         Ok((self, city))
     }
     fn bytes(&self, live: &City) -> Result<Vec<u8>, String> {
-        let maps = self
-            .towns
-            .iter()
-            .enumerate()
-            .map(|(i, _)| self.town(live, i).encode())
-            .collect::<Result<Vec<_>, _>>()?;
+        let cities: Vec<_> = (0..self.towns.len()).map(|i| self.town(live, i)).collect();
+        let large = cities.iter().any(|c| c.total.people >= 1000);
+        let maps = map_members(cities, large, City::encode)?;
         let mut book = self.book.clone();
         book.sizes = maps.iter().map(Vec::len).collect();
         let head = serde_json::to_vec(&book).map_err(|e| e.to_string())?;
@@ -162,7 +185,7 @@ impl Realm {
         {
             return Err(bad.into());
         }
-        let mut towns = Vec::new();
+        let mut slices = Vec::with_capacity(n);
         for (i, m) in book.members.iter().enumerate() {
             if m.id == 0
                 || m.id >= book.next
@@ -175,24 +198,46 @@ impl Realm {
                 return Err(bad.into());
             }
             let size = book.sizes[i];
-            let mut city = City::new(base.world.seed, base.capacity);
-            city.civic = base.civic;
-            city.restore(rest.get(..size).ok_or(bad)?)?;
+            slices.push(rest.get(..size).ok_or(bad)?);
             rest = &rest[size..];
-            towns.push(Some(city));
         }
         if !rest.is_empty() {
             return Err(bad.into());
         }
+        let towns = map_members(slices, data.len() > 2_000_000, |bytes| {
+            let mut city = City::new(base.world.seed, base.capacity);
+            city.civic = base.civic;
+            city.restore(bytes)?;
+            Ok(Some(city))
+        })?;
         Ok(Self { book, towns })
     }
     fn paths(dir: &Path) -> [PathBuf; 2] {
         [dir.join("realms-a.sav"), dir.join("realms-b.sav")]
     }
-    fn candidates(dir: &Path, base: &City) -> Result<Vec<(PathBuf, Self)>, String> {
+    // Read a bounded generation hint to order the two files. A hint is never
+    // evidence of validity. Always verify the complete selected checkpoint.
+    fn hint(path: &Path) -> Option<u64> {
+        let mut f = File::open(path).ok()?;
+        let mut header = [0; 16];
+        f.read_exact(&mut header).ok()?;
+        let len = u64::from_le_bytes(header[8..].try_into().ok()?);
+        if len > 1_000_000 {
+            return None;
+        }
+        let mut bytes = vec![0; len as usize];
+        f.read_exact(&mut bytes).ok()?;
+        Some(serde_json::from_slice::<Book>(&bytes).ok()?.generation)
+    }
+    fn candidates(dir: &Path, base: &City, previous: bool) -> Result<Vec<(PathBuf, Self)>, String> {
         let mut list = vec![];
         let mut exists = false;
-        for path in Self::paths(dir) {
+        let mut paths = Self::paths(dir);
+        let hints = paths.each_ref().map(|p| Self::hint(p));
+        if hints[1] > hints[0] {
+            paths.swap(0, 1);
+        }
+        for path in paths {
             if !path.try_exists().map_err(io)? {
                 continue;
             }
@@ -201,7 +246,12 @@ impl Realm {
                 continue;
             }
             if let Ok(world) = Self::parse(&fs::read(&path).map_err(io)?, base) {
+                let newest = Some(world.book.generation) == hints[0].max(hints[1])
+                    && hints.iter().all(Option::is_some);
                 list.push((path, world));
+                if newest && !previous {
+                    break;
+                }
             }
         }
         if exists && list.is_empty() {
@@ -211,7 +261,7 @@ impl Realm {
         Ok(list)
     }
     pub fn load(dir: &Path, base: &City, previous: bool) -> Result<Option<Self>, String> {
-        let mut list = Self::candidates(dir, base)?;
+        let mut list = Self::candidates(dir, base, previous)?;
         if previous {
             let (_, latest) = list.pop().ok_or("No checkpoint")?;
             let (_, mut old) = list.pop().ok_or("No previous checkpoint")?;
@@ -233,7 +283,7 @@ impl Realm {
             .open(dir.join("realms.lock"))
             .map_err(io)?;
         lock.try_lock().map_err(|_| "Another session is saving")?;
-        let latest = Self::candidates(dir, live)?.pop();
+        let latest = Self::candidates(dir, live, false)?.pop();
         let [a, b] = Self::paths(dir);
         let dest = match latest {
             Some((path, r))
@@ -289,7 +339,13 @@ mod tests {
         w.save(&root, &base)?;
         assert!(stale.save(&root, &base).is_err());
         assert_eq!(Realm::load(&root, &base, true)?.unwrap().towns.len(), 1);
-        fs::write(root.join("realms-b.sav"), b"broken").map_err(io)?;
+        // A readable, newer header alone cannot win over an intact backup.
+        let file = root.join("realms-b.sav");
+        let mut bytes = fs::read(&file).map_err(io)?;
+        *bytes.last_mut().unwrap() ^= 1;
+        fs::write(&file, bytes).map_err(io)?;
+        assert_eq!(Realm::load(&root, &base, false)?.unwrap().towns.len(), 1);
+        fs::write(file, b"broken").map_err(io)?;
         assert_eq!(Realm::load(&root, &base, false)?.unwrap().towns.len(), 1);
         fs::remove_dir_all(root).map_err(io)?;
         Ok(())
