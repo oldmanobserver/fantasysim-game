@@ -2,6 +2,8 @@
 //! including return of the relic. Camera and archive reads are pure.
 use super::*;
 use std::collections::VecDeque;
+mod militia;
+pub use militia::*;
 mod board;
 pub use board::*;
 mod caves;
@@ -172,6 +174,8 @@ impl Rescue {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Wilds {
+    #[serde(default)]
+    pub militia: Militia,
     #[serde(default)]
     pub board: Board,
     #[serde(default)]
@@ -514,7 +518,7 @@ impl City {
                 }
                 continue;
             }
-            let guard = self.guard_bonus(t.route[0]);
+            let guard = self.guard_bonus(t.route[0]) + u16::from(w.militia.ready > 0);
             if hostile && r.found.is_none() && census {
                 let network = self.network[t.route[0] as usize];
                 let watch = self.world.services.sites.values().any(|s| {
@@ -652,9 +656,10 @@ impl City {
     }
     pub(super) fn valid_wilds(&self) -> bool {
         let w = &self.world.wilds;
-        if !w
-            .board
-            .valid(w, self.world.ticks, self.world.associations.hunts())
+        if !w.militia.valid(self.threats_enabled())
+            || !w
+                .board
+                .valid(w, self.world.ticks, self.world.associations.hunts())
             || w.migrants.len() > 12
             || w.migrants
                 .iter()
@@ -1095,6 +1100,30 @@ mod tests {
         let mut copy = town();
         copy.restore(&c.encode()?)?;
         assert!(copy.world == c.world);
+        Ok(())
+    }
+    #[test]
+    fn muster_weekly_budget_and_peace() -> Result<(), String> {
+        let mut c = guild_town()?;
+        c.muster_policy(Muster::Budget);
+        c.muster_week();
+        assert_eq!(c.world.wilds.militia.ready, 0);
+        c.defense_action(0, DefenseAction::Threats)?;
+        for _ in 0..5040 {
+            c.step();
+        }
+        let m = &c.world.wilds.militia;
+        assert!(m.ready > 0 && m.ready <= 3);
+        assert_eq!(m.spent, u64::from(m.ready) * 2);
+        c.restore(&c.encode()?)?;
+        let cash = c.world.finance.cash;
+        c.finance_charge(cash - 502);
+        c.muster_week();
+        assert_eq!(c.world.finance.cash, 500);
+        assert_eq!(c.world.wilds.militia.ready, 1);
+        c.defense_action(0, DefenseAction::Threats)?;
+        assert_eq!(c.world.wilds.militia.ready, 0);
+        assert!(c.valid_finance() && c.valid_wilds());
         Ok(())
     }
     fn guild_town() -> Result<City, String> {

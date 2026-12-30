@@ -666,6 +666,7 @@ impl City {
                 self.association_day();
                 if ((self.world.ticks + 240) / 720).is_multiple_of(7) {
                     self.guild_review();
+                    self.muster_week();
                 }
                 self.objectives_day();
             }

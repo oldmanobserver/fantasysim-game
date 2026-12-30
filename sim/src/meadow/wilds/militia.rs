@@ -1,0 +1,87 @@
+//! One reservist stays home. Remaining companies can hold regional passes.
+use super::*;
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Militia {
+    pub budget: u8,
+    pub ready: u8,
+    pub spent: u64,
+    pub claims: bool,
+    pub pact: bool,
+    pub campaign: bool,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Muster {
+    Budget,
+    Claims,
+    Pact,
+    Campaign,
+}
+impl Militia {
+    pub fn cap(&self) -> u8 {
+        self.budget.saturating_mul(3)
+    }
+    pub(super) fn valid(&self, threats: bool) -> bool {
+        self.budget <= 2
+            && self.ready <= self.cap()
+            && (threats || self.ready == 0)
+            && self.spent >= 2 * u64::from(self.ready)
+            && self.spent.is_multiple_of(2)
+    }
+}
+impl City {
+    pub fn muster_policy(&mut self, order: Muster) {
+        self.checkpoint();
+        let m = &mut self.world.wilds.militia;
+        match order {
+            Muster::Budget => {
+                m.budget = (m.budget + 1) % 3;
+                m.ready = m.ready.min(m.cap());
+            }
+            Muster::Claims => m.claims = !m.claims,
+            Muster::Pact => m.pact = !m.pact,
+            Muster::Campaign => m.campaign = !m.campaign,
+        }
+    }
+    pub fn militia_capacity(&self) -> u8 {
+        // Part-time service, one volunteer per two eligible civilians.
+        (self
+            .world
+            .economy
+            .residents
+            .keys()
+            .filter(|&&id| self.working_age(id) && !self.on_duty(id))
+            .take(12)
+            .count()
+            / 2) as u8
+    }
+    pub(in crate::meadow) fn muster_week(&mut self) {
+        let cap = self.world.wilds.militia.cap();
+        if cap == 0 || !self.threats_enabled() {
+            return;
+        }
+        let volunteers = self.militia_capacity().min(cap);
+        let f = &mut self.world.finance;
+        let m = &mut self.world.wilds.militia;
+        m.ready = 0;
+        if f.arrears > 0 {
+            return;
+        }
+        let available = if f.unlimited {
+            cap
+        } else {
+            (f.cash.saturating_sub(500) / 2).clamp(0, 6) as u8
+        };
+        let ready = volunteers.min(available);
+        let fee = u64::from(ready) * 2;
+        let Some(total) = m.spent.checked_add(fee) else {
+            return;
+        };
+        if !f.unlimited {
+            f.cash -= fee as i64;
+            f.outside += fee as i64;
+        }
+        m.ready = ready;
+        m.spent = total;
+    }
+}

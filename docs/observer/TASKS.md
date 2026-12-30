@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Frontier defense 1 | Fund weekly volunteer militia
+
+Weekly muster test passed including reserve floor, save restore and stand down. Home watch supports wilderness patrols.
+
 ## 2026-12-30 | Route security 6 | Publish route security guide and verification results
 
 Game 5c79a2c through b81b146 in sim/src/meadow and preview/src/ford/meadow. Items d4b7426 through 4a68d03 in 2026/Requirements and docs/observer/CONTENT.md. Verify.ps1 passed 466 tests, format, build, lint, replay, graphics and route targets. The additional two-way claim test passed with all six focused checks and strict lint. See target/reviews/20261230-162527-405.zip and target/settings-review/connected_security.png. Camps are between maps. Player review remains open for danger thresholds and first-processed claim priority. Next compare insurance pool sustainability across multiple corridors.

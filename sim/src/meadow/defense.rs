@@ -184,6 +184,9 @@ impl City {
                     return Err("Finish the drill before enabling threats".into());
                 }
                 d.threats = !d.threats;
+                if !d.threats {
+                    self.world.wilds.militia.ready = 0;
+                }
             }
             Rally | Shelter | Depot => {
                 if self.network[id as usize] == SIZE {
