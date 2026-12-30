@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional crises 2 | Suspend loss-making firms and measure prosperity
+
+During the workshop demand test two private businesses suspended operations and reopened in recovery after a reload. Added food, formal employment, operating business and household payment measures.
+
 ## 2026-12-30 | Regional crises 1 | Model failed harvests, depleted deposits and price shocks
 
 Optional live town cycles constrain physical harvests, market supply and orders. Extraction consumes a site allowance. Release tests cover harvest recovery across save and reload, and deposit exhaustion.

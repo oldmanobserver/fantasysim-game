@@ -5,6 +5,8 @@ use super::*;
 #[serde(deny_unknown_fields)]
 pub struct Cycle {
     phase: u16,
+    #[serde(default)]
+    pub low: Option<u32>,
     seams: BTreeMap<Id, Deposit>,
 }
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -16,12 +18,14 @@ impl Cycle {
     pub fn new(town: u64) -> Self {
         let delay = 10 + 12 * (town.saturating_sub(1) % 6) as u16;
         Self {
+            low: None,
             phase: 180 - delay,
             seams: BTreeMap::new(),
         }
     }
     pub(super) fn valid(&self) -> bool {
-        self.phase < 180
+        self.low.is_none_or(|n| n <= 100)
+            && self.phase < 180
             && self.seams.iter().all(|(&i, d)| {
                 i < SIZE && d.left <= 300 && d.rest <= 8 && (d.left == 0) == (d.rest > 0)
             })
@@ -75,6 +79,19 @@ impl Cycle {
     }
 }
 impl City {
+    /// Food, formal employment, active firms and household affordability.
+    pub fn prosperity(&self) -> [u32; 4] {
+        let (adults, idle) = self.labour();
+        let (firms, paused, failed) = self.world.enterprises.health();
+        let homes = self.world.finance.households.len() as u32;
+        let ratio = |n: u32, bad: u32| 100 * n.saturating_sub(bad) / n.max(1);
+        [
+            ratio(self.total.people, self.world.economy.relief.missed),
+            ratio(adults, idle),
+            ratio(firms as u32, (paused + failed) as u32),
+            ratio(homes, self.world.finance.hardship),
+        ]
+    }
     pub fn cycle(&self) -> Option<&Cycle> {
         self.world.finance.market.as_ref()?.cycle.as_ref()
     }
@@ -82,10 +99,17 @@ impl City {
         self.cycle().map_or(100, Cycle::crop)
     }
     pub(super) fn advance_crisis(&mut self) {
+        if self.cycle().is_none() {
+            return;
+        }
+        let score = self.prosperity().iter().sum::<u32>() / 4;
         let w = &mut self.world;
         let Some(c) = w.finance.market.as_mut().and_then(|m| m.cycle.as_mut()) else {
             return;
         };
+        if self.total.people > 0 && !w.finance.households.is_empty() {
+            c.low = Some(c.low.unwrap_or(100).min(score));
+        }
         c.phase = (c.phase + 1) % 180;
         c.seams.retain(|id, d| {
             if d.rest > 0 {
@@ -141,6 +165,35 @@ mod tests {
             );
         }
         assert!(copy.world == c.world);
+        Ok(())
+    }
+    #[test]
+    fn crisis_closures() -> Result<(), String> {
+        // A diversified town has enough competing workshops to lose
+        // customers even when food purchases still support its farms.
+        let mut c = metro(1)?;
+        c.finance_action(finance::Action::Markets)?;
+        c.finance_action(finance::Action::Hiring)?;
+        for _ in 0..1440 {
+            c.step();
+        }
+        let mut cycle = Cycle::new(1);
+        cycle.phase = 90;
+        c.world.finance.market.as_mut().unwrap().cycle = Some(cycle);
+        for _ in 0..720 * 5 {
+            c.step();
+        }
+        let (_, paused, _) = c.world.enterprises.health();
+        println!("Temporary closures {paused} / {:?}", c.prosperity());
+        assert!(paused > 0);
+        assert!(c.prosperity()[2] < 100);
+        let mut copy = City::new(46, c.capacity);
+        copy.restore(&c.encode()?)?;
+        for _ in 0..720 * 11 {
+            copy.step();
+        }
+        assert_eq!(copy.world.enterprises.health().1, 0);
+        assert!(copy.valid_finance() && copy.cycle().unwrap().low.is_some());
         Ok(())
     }
     #[test]

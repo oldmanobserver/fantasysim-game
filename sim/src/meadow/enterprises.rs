@@ -2,6 +2,9 @@
 //! and auctions while preserving the building, inventory and existing debts.
 use super::*;
 
+fn no_interruptions(n: &u8) -> bool {
+    *n == 0
+}
 const COST: i64 = 120;
 const RUN: u8 = 35;
 const PAYROLL: i64 = 11;
@@ -33,6 +36,8 @@ struct Book {
     growth: u8,
     #[serde(default)]
     losses: u8,
+    #[serde(default, skip_serializing_if = "no_interruptions")]
+    interrupted: u8,
     bankrupt: Option<u64>,
 }
 
@@ -48,8 +53,17 @@ impl Enterprises {
         };
         rate + i64::from(self.expanded(id))
     }
+    pub fn health(&self) -> (usize, usize, usize) {
+        (
+            self.books.len(),
+            self.books.values().filter(|b| b.interrupted == 3).count(),
+            self.books.values().filter(|b| b.bankrupt.is_some()).count(),
+        )
+    }
     pub(super) fn open(&self, id: Id) -> bool {
-        self.books.get(&id).is_none_or(|b| b.bankrupt.is_none())
+        self.books
+            .get(&id)
+            .is_none_or(|b| b.bankrupt.is_none() && b.interrupted < 3)
     }
     pub(super) fn expanded(&self, id: Id) -> bool {
         self.books.get(&id).is_some_and(|b| b.expanded)
@@ -169,9 +183,28 @@ impl City {
                     large: false,
                     growth: 0,
                     losses: 0,
+                    interrupted: 0,
                     bankrupt: None,
                 }
             });
+            // Private firms furlough staff after three loss-making reviews
+            // in their affected sector. A cash failure still takes priority.
+            let shock = f
+                .market
+                .as_ref()
+                .and_then(|m| m.cycle.as_ref())
+                .is_some_and(|c| match lot.kind {
+                    Farms => c.crop() == 0,
+                    _ => c.demand() == 20,
+                })
+                && !w.banking.city_owned(id);
+            if book.interrupted == 3 {
+                if !shock {
+                    book.interrupted = 0;
+                    rebuild = true;
+                }
+                continue;
+            }
             if let Some(since) = book.bankrupt {
                 // Underwriters advance four payrolls after seven idle days
                 // only if exports and road access have returned.
@@ -198,6 +231,7 @@ impl City {
                 && (staffed.contains_key(&id) || book.short > 0 || !w.society.open(id));
             book.short = if short { book.short + 1 } else { 0 };
             if book.short == 3 {
+                book.interrupted = 0;
                 book.bankrupt = Some(now);
                 book.short = 0;
                 book.expanded = false;
@@ -208,6 +242,20 @@ impl City {
                 roll.failures += 1;
                 rebuild = true;
                 continue;
+            }
+            if shock && account.sales < account.wages && staffed.contains_key(&id) {
+                book.interrupted += 1;
+                if book.interrupted == 3 {
+                    book.short = 0;
+                    book.growth = 0;
+                    if !book.expanded {
+                        book.profitable = 0;
+                    }
+                    rebuild = true;
+                    continue;
+                }
+            } else {
+                book.interrupted = 0;
             }
             let staff = staffed.get(&id).copied().unwrap_or(0);
             let payroll = account.wages.max(staff * PAYROLL);
@@ -287,6 +335,8 @@ impl City {
                         .get(&id)
                         .is_some_and(|l| l.built() && l.kind == b.kind)
                     && (1..=self.day()).contains(&b.founded)
+                    && b.interrupted <= 3
+                    && (b.interrupted == 0 || b.bankrupt.is_none())
                     && b.short < 3
                     && b.losses < 7
                     && b.growth <= RUN
@@ -319,7 +369,7 @@ impl City {
             .or_else(|| {
                 r.books
                     .iter()
-                    .find(|(_, b)| b.bankrupt.is_some() || b.short > 0)
+                    .find(|(_, b)| b.interrupted == 3 || b.bankrupt.is_some() || b.short > 0)
             })
             .or_else(|| r.books.iter().next());
         if let Some((&id, b)) = focus {
@@ -338,6 +388,7 @@ impl City {
                         && district.is_some()
                         && self.district(**i) == district
                         && p.bankrupt.is_none()
+                        && p.interrupted < 3
                         && self.world.society.open(**i)
                 })
                 .count();
@@ -365,7 +416,10 @@ impl City {
                 out.push(format!("Cash {}   Sales {}", a.cash, a.sales));
                 out.push(format!("Pay {}   Levy {}", a.wages, a.levy));
             }
-            if let Some(since) = b.bankrupt {
+            if b.interrupted == 3 {
+                out.push("Closed during crisis".into());
+                out.push("Reopens in recovery".into());
+            } else if let Some(since) = b.bankrupt {
                 let n = 7u64.saturating_sub((self.world.ticks + 240) / 720 - since);
                 out.push("Bankrupt / payroll failed".into());
                 out.push("Restart needs 44 cr or city".into());
