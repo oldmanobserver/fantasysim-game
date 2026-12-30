@@ -71,6 +71,31 @@ impl Enterprises {
 }
 
 impl City {
+    /// Open, funded positions by road district. Count each firm only once.
+    pub fn vacancies(&self) -> BTreeMap<Id, u32> {
+        let w = &self.world;
+        let mut occupied = BTreeMap::<Id, u32>::new();
+        for j in w.economy.residents.values().filter_map(|r| r.job) {
+            *occupied.entry(j).or_default() += 1;
+        }
+        let mut net = BTreeMap::<Id, u32>::new();
+        for &id in w.finance.firms.keys() {
+            if !w
+                .lots
+                .get(&id)
+                .is_some_and(|l| l.built() && matches!(l.kind, Farms | Commerce | Industry))
+                || !w.enterprises.open(id)
+                || !w.society.open(id)
+            {
+                continue;
+            }
+            if let Some(d) = self.district(id) {
+                *net.entry(d).or_default() += (self.job_limit(id) as u32)
+                    .saturating_sub(occupied.get(&id).copied().unwrap_or(0));
+            }
+        }
+        net
+    }
     pub fn job_limit(&self, id: Id) -> usize {
         let w = &self.world;
         if !w.enterprises.hiring {

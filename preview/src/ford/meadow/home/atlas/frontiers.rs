@@ -94,6 +94,34 @@ impl Meadow {
                 GOLD,
             );
             c.text(86.,526.,0,"Each equipped farm consumes one tool per day. Arrange supplies in World Atlas > Trade.",WHITE);
+            btn(
+                c,
+                [86., 565., 320., 42.],
+                if self.city.world.enterprises.hiring {
+                    "Hiring / Crews"
+                } else {
+                    "Hiring / Single"
+                },
+                Crews,
+            );
+            c.text(
+                430.,
+                578.,
+                0,
+                &format!(
+                    "Open firm jobs {}    Last payroll {} crowns",
+                    self.city.vacancies().values().sum::<u32>(),
+                    self.city.world.finance.wages
+                ),
+                GOLD,
+            );
+            c.text(
+                86.,
+                628.,
+                0,
+                "Crews grow with demand and cash. Inspect firms under Enterprises.",
+                SOFT,
+            );
             btn(c, [900., 606., 280., 42.], "Living Frontiers", Frontiers);
             return;
         }

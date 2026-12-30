@@ -394,6 +394,7 @@ impl City {
     pub(in crate::meadow) fn lodging(&self) -> Option<(u32, Id)> {
         let w = &self.world;
         let work = self.employment();
+        let openings = w.enterprises.hiring.then(|| self.vacancies());
         w.finance
             .households
             .keys()
@@ -405,7 +406,17 @@ impl City {
                     && self.appeal(h) > 0
                     && w.society.arrival(h) == 0
                     && w.finance.households[&h].cash >= 0)
-                    .then(|| (work + self.appeal(h) + 5 * (self.room(h) - n), h))
+                    .then(|| {
+                        let posts = openings
+                            .as_ref()
+                            .and_then(|nets| self.district(h).and_then(|net| nets.get(&net)))
+                            .copied()
+                            .unwrap_or(0);
+                        (
+                            work + self.appeal(h) + 5 * (self.room(h) - n) + posts.min(5) * 4,
+                            h,
+                        )
+                    })
             })
             .max()
     }

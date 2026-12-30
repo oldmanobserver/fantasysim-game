@@ -196,6 +196,8 @@ mod tests {
         for _ in 0..1440 {
             c.step();
         }
+        let (_, baseline) = c.labour();
+        c.finance_action(finance::Action::Hiring)?;
         let mut w = Realm::create(204);
         for specialty in [Specialty::Mixed, Specialty::Grain, Specialty::Tools] {
             w.add(c.clone(), None)?;
@@ -224,6 +226,12 @@ mod tests {
             let c = w.town(&live, i);
             let (adults, idle) = c.labour();
             assert!(c.valid_finance() && c.world.economy.conserved() && idle <= adults);
+            assert!(idle < baseline && c.world.enterprises.hiring);
+            println!(
+                "Baseline idle {baseline}, open jobs {}, wages {}",
+                c.vacancies().values().sum::<u32>(),
+                c.world.finance.wages
+            );
             println!("{}: start {start}, end {}, adults {adults}, idle {idle}, cash {}, tools {}, aid {}, {}",m.frontier.plan.specialty.name(),c.total.people,c.world.finance.cash,c.world.economy.spares,m.frontier.plan.paid,m.frontier.plan.note);
         }
         assert!(w.book.members[2].away.outgoing > 0);

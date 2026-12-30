@@ -14,6 +14,7 @@ pub(super) enum Op {
     AutoHomes,
     Planning,
     GrowTown,
+    Crews,
     Dividend,
     Specialize,
     Land(Policy),
@@ -128,6 +129,10 @@ impl Meadow {
         let root = self.menu.root.clone();
         if root.as_os_str().is_empty() {
             return Err("No profile folder".into());
+        }
+        if op == Crews {
+            self.city.finance_action(finance::Action::Hiring)?;
+            return Ok(());
         }
         if op == Planning {
             self.menu.planning_open = true;

@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Labor market 4 | Expose vacancies in Town planning and measure the employment change
+
+Menu and metro tests passed. With crews each large map ended at 420 adults without a formal post compared with 985 before. The ongoing decade trial showed faster tax accumulation, reaching 260343 crowns by year two.
+
 ## 2026-12-30 | Labor market 3 | Invest retained earnings in two expansion stages and downsize after losses
 
 Firms with expanding payrolls keep operating reserves. An 80-day growth and 16-day contraction test passed with reload parity. All four enterprise checks passed.

@@ -37,6 +37,22 @@ Use **Save Game** in a connected town to checkpoint the whole world. To resume, 
 
 Open **World Atlas**, load a connected town and return to **World Atlas > Living Frontiers**. You can found a village with just one map. Migration needs two. Normal independent games still start empty and paused.
 
+### Hire crews and expand businesses
+
+Open **B > Economy > Enterprises** in a standalone or connected town. Select **Hiring / Single** to switch to **Hiring / Crews**. The setting starts at Single and is saved with each town. Connected towns also have the same switch under **World Atlas > Living Frontiers > Town planning**. That panel shows funded vacancies and the latest payroll.
+
+Inspect a farm, market or workshop under **Enterprises**. Once the business has a daily account, you can see its staff, funded positions, base wage, sales and growth progress. Residents need a route within their own road district. Minors and workers on duty or assigned to civic institutions and estates are unavailable. The town fills a first position at each active workplace before distributing additional workers in rounds. Vacancies near available lodgings help attract voluntary migrants.
+
+| Business | Base daily wage | Effect of more workers |
+| --- | ---: | --- |
+| Farm | 10 crowns | Each additional worker raises the harvest rate by 10% of the base up to twice the base, subject to storage. |
+| Market | 11 crowns | More employees shorten the queues used when households choose suppliers. |
+| Workshop | 12 crowns | Each three additional workers add repair capacity and one spare tool per day where the map makes tools. |
+
+Training can raise wages. Expanded firms pay one extra crown per employee. A firm's footprint sets its initial capacity. Additional posts require cash for two base payrolls. Without export access, recent sales also limit the roster. Switching back to Single releases additional staff and keeps the existing business.
+
+The first expansion costs 120 crowns after 35 consecutive profitable daily reviews. With crews, the firm must also keep the greater of 110 crowns or three payrolls. Another 35 profitable reviews with at least three employees allow a second investment of 240 crowns with the same reserve rule. Each stage adds half the original capacity, rounded up, subject to funding and a 24-person ceiling. Expansion uses the existing building. Seven consecutive reviews with losses or no staff remove one stage. A cash-starved firm can still enter bankruptcy earlier.
+
 ### Plan the town economy
 
 Choose **World Atlas > Living Frontiers > Town planning** on a connected map. Each map starts with growth and aid off and a Mixed economy. Policies run while you visit other maps. The panel counts working-age residents without formal jobs separately from employed residents. Households can still earn cottage income. A household short of food cannot host a voluntary migrant, and hungry adults have a stronger reason to move.
