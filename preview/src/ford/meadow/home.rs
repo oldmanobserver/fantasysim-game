@@ -60,6 +60,7 @@ struct Slot {
 }
 #[derive(Default)]
 pub(super) struct Menu {
+    history_offset: usize,
     agreement: Option<observer_sim::meadow::connected::Key>,
     preview: Option<Box<observer_sim::meadow::connected::Realm>>,
     page: Page,

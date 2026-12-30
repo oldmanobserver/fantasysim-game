@@ -23,6 +23,9 @@ impl Meadow {
         self.camera.pitch = 0.76;
         self.camera.yaw = 0.25;
         match name {
+            "connected_atlas" | "connected_orders" => {
+                self.capture_atlas(name == "connected_orders")
+            }
             "copper_exit" | "freight_map" => {
                 self.city = City::new(46, [36, 12, 16, 30, 24]);
                 let a = tile(44, 46).unwrap();

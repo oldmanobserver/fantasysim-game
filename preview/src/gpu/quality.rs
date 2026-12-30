@@ -134,6 +134,8 @@ fn settings_offscreen() -> Result<(), Box<dyn std::error::Error>> {
         "north_freight".into(),
         "freight_map".into(),
         "copper_exit".into(),
+        "connected_atlas".into(),
+        "connected_orders".into(),
         "neighbor_haven".into(),
         "neighbor_copperdeep".into(),
     ]) {

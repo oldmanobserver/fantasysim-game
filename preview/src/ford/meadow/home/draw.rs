@@ -334,7 +334,32 @@ impl Meadow {
                             Quit if !m.playing => "Close Fantasy Observer?".into(),
                             _ => "Unsaved progress will be lost.".into(),
                         };
-                        c.center(305., 308., 2, &message, WHITE);
+                        c.center(
+                            305.,
+                            308.,
+                            if matches!(a, RealmOp(_)) { 1 } else { 2 },
+                            &message,
+                            WHITE,
+                        );
+                        if let RealmOp(op) = a {
+                            let detail = match op {
+                                atlas::Op::Recover => "All towns and payments roll back together.",
+                                atlas::Op::Remove(_) => "Agreements end. Loads must finish first.",
+                                atlas::Op::Link(_) => "The original save will stay independent.",
+                                _ => "All linked towns share one clock.",
+                            };
+                            c.center(
+                                305.,
+                                352.,
+                                0,
+                                if m.playing && self.realm.is_none() {
+                                    "Unsaved town changes will be lost."
+                                } else {
+                                    detail
+                                },
+                                GOLD,
+                            );
+                        }
                         row(
                             &mut c,
                             405.,

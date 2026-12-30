@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | CR-D | Show partner status and paged receipts in the World Atlas
+
+Trade opens the relevant order from either side. Keyboard list, checkpoint indicators, confirmation warnings and dated history. Tested switching, changing each side and restoring terms. Reviewed 1280x720 Atlas and order captures.
+
 ## 2026-12-30 | CR-C | Advance linked economies together and reconcile competing buyers
 
 Shared live ticks run each full city once. Daily staffed workshops make tools and staffed farms use them. Outbound carrying capacity is 100 per seller. Verified equal city snapshots from two viewpoints, contention and recovery, plus a separate 3600-day release trial with annual serialization and switching.

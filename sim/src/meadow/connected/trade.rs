@@ -335,6 +335,11 @@ fn review(
     Ok(format!("r{} Held {cost} for {qty} / {reason}", l.revision))
 }
 impl Realm {
+    pub fn available(c: &City) -> u32 {
+        market(c)
+            .and_then(|id| c.world.economy.stock.get(&id).copied())
+            .unwrap_or_default()
+    }
     pub fn advance(&mut self, live: &mut City) {
         let book = &mut self.book;
         book.tick += 1;

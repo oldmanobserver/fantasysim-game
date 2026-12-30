@@ -6,6 +6,7 @@ use observer_sim::meadow::connected::{Key, Realm, DAY};
 pub(super) enum Op {
     Open,
     Trade(Key),
+    HistoryPage(usize),
     Revise(usize, i32),
     NewMap,
     Link(usize),
@@ -27,7 +28,32 @@ impl Op {
     }
 }
 impl Meadow {
-    fn registry(&self) -> Option<&Realm> {
+    pub(in crate::ford::meadow) fn capture_atlas(&mut self, editor: bool) {
+        self.title_scene();
+        let mut w = Realm::create(12);
+        for _ in 0..6 {
+            w.add(self.city.clone(), None).unwrap();
+        }
+        let k = Key {
+            from: 1,
+            to: 2,
+            tools: false,
+        };
+        w.book.adjust(k, 0, 80).unwrap();
+        w.book.adjust(k, 2, 50).unwrap();
+        w.book.adjust(k, 1, 2).unwrap();
+        let (mut w, mut city) = w.activate(1).unwrap();
+        w.book.adjust(k, 0, 100).unwrap();
+        city.step();
+        w.advance(&mut city);
+        self.install(city, false);
+        self.realm = Some(Box::new(w));
+        self.enter(Atlas);
+        if editor {
+            self.menu.agreement = Some(k);
+        }
+    }
+    pub(super) fn registry(&self) -> Option<&Realm> {
         self.realm.as_deref().or(self.menu.preview.as_deref())
     }
     pub(in crate::ford::meadow) fn save_realm(&mut self) -> Result<(), String> {
@@ -47,12 +73,18 @@ impl Meadow {
         if root.as_os_str().is_empty() {
             return Err("No profile folder".into());
         }
+        if let HistoryPage(n) = op {
+            self.menu.history_offset = n;
+            return Ok(());
+        }
         if let Trade(k) = op {
+            self.menu.history_offset = 0;
             self.enter(Atlas);
             self.menu.agreement = Some(k);
             return Ok(());
         }
         if let Revise(field, delta) = op {
+            self.menu.history_offset = 0;
             let k = self.menu.agreement.ok_or("Select a partner")?;
             self.realm
                 .as_mut()
@@ -121,7 +153,9 @@ impl Meadow {
             return Err("Missing member".into());
         }
         w.visit(index);
-        w.save(&root, &self.city)?;
+        if !matches!(op, Visit(_)) || self.realm.is_some() {
+            w.save(&root, &self.city)?;
+        }
         let (w, town) = w.activate(index)?;
         self.install(town, false);
         self.realm = Some(Box::new(w));
@@ -228,7 +262,15 @@ impl Meadow {
             ),
             format!("Every {} days   /   no freight fee", l.order[3]),
             format!("Next review in {} ticks", l.due.saturating_sub(w.book.tick)),
-            l.status.clone(),
+            if l.load.is_none() && l.paused.contains(&true) {
+                if l.paused[0] {
+                    "Seller paused".into()
+                } else {
+                    "Buyer paused".into()
+                }
+            } else {
+                l.status.clone()
+            },
             l.load.as_ref().map_or("No cargo in transit".into(), |x| {
                 format!(
                     "r{}   {} units   /   {} crowns held",
@@ -241,13 +283,27 @@ impl Meadow {
         {
             c.text(608., 173. + i as f32 * 41., 0, msg, WHITE);
         }
-        c.text(86., 470., 1, "Recent activity   /   World day", GOLD);
+        let start = self.menu.history_offset;
+        let n = w.book.events.iter().filter(|e| e.key == k).count();
+        c.text(86., 470., 1, &format!("History   /   {} entries", n), GOLD);
+        if start > 0 {
+            btn(
+                c,
+                [782., 456., 173., 37.],
+                "Newer",
+                HistoryPage(start.saturating_sub(3)),
+            );
+        }
+        if n > start + 3 {
+            btn(c, [966., 456., 173., 37.], "Older", HistoryPage(start + 3));
+        }
         for (i, e) in w
             .book
             .events
             .iter()
             .rev()
             .filter(|e| e.key == k)
+            .skip(start)
             .take(3)
             .enumerate()
         {
@@ -255,7 +311,7 @@ impl Meadow {
                 86.,
                 513. + i as f32 * 30.,
                 0,
-                &format!("Day {}    {}", 1 + e.tick / DAY, e.detail),
+                &format!("Day {} +{}    {}", 1 + e.tick / DAY, e.tick % DAY, e.detail),
                 WHITE,
             );
         }
@@ -288,6 +344,20 @@ impl Meadow {
             WHITE,
         );
         c.text(88., 154., 1, "World Atlas", GOLD);
+        if let Some(w) = w {
+            c.text(
+                271.,
+                157.,
+                0,
+                &format!(
+                    "Day {}   /   checkpoint {}   /   {} loads",
+                    1 + w.book.tick / DAY,
+                    w.book.generation,
+                    w.book.lines.iter().filter(|l| l.load.is_some()).count()
+                ),
+                WHITE,
+            );
+        }
         c.text(810., 154., 1, "Link a saved map", GOLD);
         let control = |c: &mut Canvas<Action>, r, label: &str, action| {
             c.button(r, label, action, self.menu.focus == Some(c.buttons.len()));
@@ -296,12 +366,48 @@ impl Meadow {
             for (i, m) in w.book.members.iter().enumerate() {
                 let y = 193. + i as f32 * 55.;
                 let city = w.town(&self.city, i);
-                c.text(88., y + 10., 1, &format!("Map {}", m.id), WHITE);
+                let active = w.book.members[w.book.active].id;
+                let line = w
+                    .book
+                    .lines
+                    .iter()
+                    .filter(|l| l.key.includes(active) && l.key.includes(m.id))
+                    .max_by_key(|l| (l.load.is_some(), l.revision));
                 c.text(
-                    214.,
-                    y + 12.,
+                    88.,
+                    y,
                     0,
-                    &format!("Day {}   /   {} people", city.day(), city.total.people),
+                    &format!(
+                        "Map {}   /   Day {}   /   {} people",
+                        m.id,
+                        city.day(),
+                        city.total.people
+                    ),
+                    WHITE,
+                );
+                let info = if m.id == active || line.is_none() {
+                    format!(
+                        "{} grain   /   {} tools",
+                        Realm::available(city),
+                        city.world.economy.spares
+                    )
+                } else {
+                    line.map(|l| {
+                        format!(
+                            "{} {}>{}  {}",
+                            l.key.goods(),
+                            l.key.from,
+                            l.key.to,
+                            l.status
+                        )
+                    })
+                    .unwrap_or_default()
+                };
+                c.text(
+                    88.,
+                    y + 21.,
+                    0,
+                    &info.chars().take(34).collect::<String>(),
                     SOFT,
                 );
                 let label = if i == w.book.active && self.realm.is_some() {
@@ -315,11 +421,11 @@ impl Meadow {
                         c,
                         [527., y, 116., 37.],
                         "Trade",
-                        RealmOp(Trade(Key {
+                        RealmOp(Trade(line.map(|l| l.key).unwrap_or(Key {
                             from: m.id,
                             to: w.book.members[w.book.active].id,
                             tools: false,
-                        })),
+                        }))),
                     );
                 }
                 if w.towns.len() > 1 {
@@ -357,7 +463,9 @@ impl Meadow {
                     &format!("Slot {}", i + 1),
                     RealmOp(Link(i)),
                 );
-                c.text(928., y + 10., 0, &slot.summary, WHITE);
+                let mut parts = slot.summary.split("    ");
+                c.text(928., y, 0, parts.next().unwrap_or_default(), WHITE);
+                c.text(928., y + 19., 0, parts.next().unwrap_or_default(), SOFT);
             } else {
                 c.text(
                     810.,
@@ -419,6 +527,24 @@ fn link_switch_export() -> Result<(), String> {
     g.realm_change(Link(0))?;
     g.realm_change(Link(1))?;
     g.realm_change(Visit(0))?;
+    let k = Key {
+        from: 2,
+        to: 1,
+        tools: false,
+    };
+    g.realm_change(Open)?;
+    g.choose_home(RealmOp(Trade(k)));
+    g.choose_home(RealmOp(Revise(0, 10)));
+    g.choose_home(Back);
+    assert!(g.menu.agreement.is_none());
+    g.realm_change(Visit(1))?;
+    assert_eq!(g.registry().unwrap().book.line(k).order[0], 10);
+    g.realm_change(Trade(k))?;
+    g.realm_change(Revise(0, 20))?;
+    g.realm_change(Visit(0))?;
+    assert_eq!(g.registry().unwrap().book.line(k).offer[0], 20);
+    g.realm_change(Recover)?;
+    assert_eq!(g.registry().unwrap().book.line(k).offer[0], 0);
     g.realm_change(Remove(1))?;
     assert_eq!(g.registry().unwrap().towns.len(), 1);
     for i in 0..3 {
