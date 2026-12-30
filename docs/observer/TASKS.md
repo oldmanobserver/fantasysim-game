@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Household prosperity 4 | Recruit adult settlers into food-secure homes near vacancies
+
+Annual recruitment in hiring markets needs a willing household, space, food and an open job. Births have priority and prior deaths limit recruitment. Six population tests passed.
+
 ## 2026-12-30 | Household prosperity 3 | Let worker households invest in profitable expansions
 
 Workers can fund half a fitout while protecting household savings. Returns depend on profits and payroll protection. Closure can wipe out the claim. Seven enterprise tests passed.

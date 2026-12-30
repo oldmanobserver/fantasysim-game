@@ -17,6 +17,8 @@ pub struct Population {
     deaths: u64,
     memorials: BTreeMap<u64, Memorial>,
     settlers: u64,
+    #[serde(default)]
+    recruits: u64,
     families: BTreeMap<Id, kin::Family>,
     weddings: u64,
     successions: u64,
@@ -108,6 +110,30 @@ impl City {
         w.society.population.ages.insert(id, age);
         id
     }
+    #[cfg(test)]
+    pub(in crate::meadow) fn demographics(&self) -> [u64; 3] {
+        let p = &self.world.society.population;
+        [p.births, p.deaths, p.recruits]
+    }
+    fn recruit_slot(&self, home: Id, size: u32, jobs: &mut Option<BTreeMap<Id, u32>>) -> bool {
+        let w = &self.world;
+        if size >= self.room(home)
+            || w.economy.stock.get(&home).copied().unwrap_or_default() <= size
+            || !w.society.needs.get(&home).is_some_and(Needs::willing)
+        {
+            return false;
+        }
+        let Some(net) = self.district(home) else {
+            return false;
+        };
+        if let Some(n) = jobs.get_or_insert_with(|| self.vacancies()).get_mut(&net) {
+            if *n > 0 {
+                *n -= 1;
+                return true;
+            }
+        }
+        false
+    }
     pub(super) fn population_day(&mut self) {
         if self.world.ticks % 720 != 480 {
             return;
@@ -152,6 +178,7 @@ impl City {
             w.society.population.remember(id, day, &guest);
             changed = true;
         }
+        let mut openings = None;
         for (home, mut members) in groups {
             let original = members.len();
             let deceased: Vec<_> = members
@@ -221,6 +248,20 @@ impl City {
                 self.world.society.population.births += 1;
                 changed = true;
             }
+            // One annual review per deed. A birth takes priority over a lodger.
+            else if day >= u64::from(YEAR)
+                && (day + u64::from(home) * 17).is_multiple_of(u64::from(YEAR))
+                && self.world.enterprises.hiring
+                && self.world.finance.market.is_some()
+                && !self.world.finance.unlimited
+                && s.population.deaths > s.population.settlers
+                && self.recruit_slot(home, members.len() as u32 + s.arrival(home), &mut openings)
+            {
+                members.push(self.settle(home, 28 * YEAR));
+                self.world.society.population.settlers += 1;
+                self.world.society.population.recruits += 1;
+                changed = true;
+            }
             if members.len() != original {
                 self.world
                     .society
@@ -266,6 +307,7 @@ impl City {
                     && m.day > 0
                     && m.day <= (self.world.ticks + 240) / 720
             })
+            && p.recruits <= p.settlers.min(p.deaths)
             && p.settlers <= self.world.economy.next_id
     }
     pub fn population_lines(&self, selected: Option<Id>) -> Vec<String> {
@@ -281,6 +323,7 @@ impl City {
             format!("Children {kids}   Seniors {elders}"),
             format!("Births {}   Deaths {}", p.births, p.deaths),
             format!("New guardians / settlers {}", p.settlers),
+            format!("Recruited for work {}", p.recruits),
             "Ages update at live midnight".into(),
             format!(
                 "Mixed ancestry   {}",
@@ -332,6 +375,7 @@ fn live_cohorts() {
         .iter()
         .any(|s| s.contains("Old age")));
     assert_eq!(c.total.people as usize, c.world.economy.residents.len());
+    assert_eq!(c.demographics(), [0, 1, 0]);
     assert!(!c.world.finance.unlimited);
     c.restore(&c.encode().unwrap()).unwrap();
 }
