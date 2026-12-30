@@ -164,7 +164,15 @@ impl Realm {
             }
         }
         let mut passes: Vec<_> = book.security.camps.iter_mut().collect();
-        passes.sort_by_key(|c| (std::cmp::Reverse(c.risk(tick)), c.towns));
+        passes.sort_by_key(|c| {
+            let protected = c.until.max(c.border.campaign.secured_until) > tick;
+            (
+                protected,
+                std::cmp::Reverse(c.risk(tick)),
+                std::cmp::Reverse(c.raids),
+                c.towns,
+            )
+        });
         for camp in passes {
             let ids = camp.towns;
             let ix = ids.map(|id| book.members.iter().position(|m| m.id == id).unwrap());
@@ -263,7 +271,12 @@ impl Realm {
             }
             b.contesting = clash;
             let forces = [0, 1].map(|s| {
-                if clash || target && policies[ix[s]].1.campaign {
+                let delegated = &book.members[ix[s]].government;
+                if clash
+                    || target
+                        && policies[ix[s]].1.campaign
+                        && (camp.until <= tick || !delegated.enabled || delegated.elected.is_none())
+                {
                     b.troops[s]
                 } else {
                     0
@@ -352,7 +365,38 @@ impl Realm {
                 forces[lead]
             };
             let leader = (force > 0).then_some(ids[lead]);
-            if let Some(result) = b.campaign.march(tick, risk, leader, force) {
+            // Only provisioned troops physically at the pass can screen freight.
+            // Joint operations need consent from every contributing council.
+            let screen = force > 0
+                && force * 2 < risk
+                && [0, 1].iter().all(|&s| {
+                    let g = &book.members[ix[s]].government;
+                    forces[s] == 0 || g.enabled && g.elected.is_some()
+                });
+            if screen {
+                b.campaign.days = 0;
+                b.campaign.side = None;
+                let watch = allied
+                    && ix.iter().all(|&i| !closed[i])
+                    && ix.iter().all(|&i| book.members[i].government.enabled);
+                let days = 2 + u64::from(watch) + u64::from(b.campaign.defeats > 0);
+                camp.until = camp.until.max(tick + days * DAY);
+                camp.patrols = camp.patrols.saturating_add(1);
+                camp.strength = risk.saturating_sub(force);
+                camp.last = tick;
+                for unit in b.columns.iter_mut().flatten() {
+                    unit.returning = true;
+                }
+                for s in [0, 1] {
+                    book.members[ix[s]].government.record(
+                        tick / DAY,
+                        format!(
+                            "Map {} / Patrol {days} days / {force} troops vs risk {risk}",
+                            ids[1 - s]
+                        ),
+                    );
+                }
+            } else if let Some(result) = b.campaign.march(tick, risk, leader, force) {
                 for u in b.columns.iter_mut().flatten() {
                     u.returning = true;
                 }
@@ -673,6 +717,35 @@ mod tests {
             .campaign
             .secured_until += DAY;
         assert!(switched.stage(&seller).is_err());
+        Ok(())
+    }
+    #[test]
+    fn muster_elected_patrol_requires_arrival() -> Result<(), String> {
+        let (mut w, mut live, _) = trade::tests::security_fixture()?;
+        w.step(&mut live);
+        for m in &mut w.book.members {
+            m.government.enabled = true;
+            m.government.elected = Some(7);
+        }
+        live.muster_policy(Muster::Budget);
+        live.muster_policy(Muster::Campaign);
+        live.world.economy.spares = 40;
+        live.muster_week();
+        w.book.tick = 7 * DAY;
+        w.book.security.camps[0].strength = 10;
+        w.review_borders(&mut live);
+        assert_eq!(w.book.security.camps[0].patrols, 0);
+        for _ in 0..DAY {
+            w.move_columns(&live);
+        }
+        w.book.tick += DAY;
+        w.review_borders(&mut live);
+        let camp = &w.book.security.camps[0];
+        assert_eq!(camp.patrols, 1);
+        assert_eq!(camp.until, 10 * DAY);
+        assert_eq!(camp.border.campaign.defeats, 0);
+        assert!(camp.border.columns.iter().flatten().any(|u| u.returning));
+        assert!(w.book.valid_security());
         Ok(())
     }
     #[test]
