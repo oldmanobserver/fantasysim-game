@@ -67,7 +67,7 @@ impl City {
         let (n, homes) = self.workforce();
         (n, homes.len() as u32)
     }
-    fn workforce(&self) -> (u32, Vec<Id>) {
+    pub(in crate::meadow) fn workforce(&self) -> (u32, Vec<Id>) {
         let estate = self.estate_workers();
         let mut adults = 0;
         let mut idle = Vec::new();

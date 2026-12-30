@@ -31,6 +31,8 @@ pub struct Enterprises {
 struct Book {
     kind: Use,
     founded: u64,
+    #[serde(default)]
+    normal_sales: i64,
     profitable: u8,
     short: u8,
     expanded: bool,
@@ -67,6 +69,18 @@ impl Stake {
         paid
     }
 }
+// Bridge a quiet day only when a week of payroll is already in the bank.
+fn stable_jobs(normal: i64, cash: i64, wage: i64) -> i64 {
+    (normal / wage).min(cash / (7 * wage))
+}
+
+#[test]
+fn workforce_buffer_respects_both_demand_and_cash() {
+    assert_eq!(stable_jobs(60, 210, 10), 3);
+    assert_eq!(stable_jobs(20, 700, 10), 2);
+    assert_eq!(stable_jobs(0, 700, 10), 0);
+}
+
 impl Book {
     fn fitout(&self, district: bool) -> i64 {
         let base = if self.cooperative { COST / 2 } else { COST };
@@ -235,9 +249,13 @@ impl City {
             if w.finance.market.is_some() {
                 // Let a profitable site try one extra hire. Unsold output
                 // cannot finance a whole crew out of accumulated reserves.
-                funding.min(
-                    (a.sales / wage + i64::from(a.sales > a.wages + a.levy)).clamp(1, 24) as usize,
-                )
+                let buffered = w
+                    .enterprises
+                    .books
+                    .get(&id)
+                    .map_or(0, |b| stable_jobs(b.normal_sales, a.cash, wage));
+                let current = a.sales / wage + i64::from(a.sales > a.wages + a.levy);
+                funding.min(current.max(buffered).clamp(1, 24) as usize)
             } else if w.finance.exports && !w.society.embargo() {
                 funding
             } else {
@@ -252,12 +270,25 @@ impl City {
         (base + stage * base.div_ceil(2)).min(funded)
     }
 
+    pub(in crate::meadow) fn idle_districts(&self) -> std::collections::BTreeSet<Id> {
+        self.workforce()
+            .1
+            .into_iter()
+            .filter_map(|home| self.district(home))
+            .collect()
+    }
+
     pub(super) fn enterprises_day(&mut self) {
         let day = self.day();
         let w = &self.world;
         if w.ticks % 720 != 480 || w.enterprises.last_tick >= w.ticks {
             return;
         }
+        let idle = if w.enterprises.hiring && w.finance.market.is_some() && !w.finance.unlimited {
+            self.idle_districts()
+        } else {
+            Default::default()
+        };
         let discounts: std::collections::BTreeSet<_> = w
             .enterprises
             .books
@@ -297,6 +328,7 @@ impl City {
                 Book {
                     kind: lot.kind,
                     founded: day,
+                    normal_sales: 0,
                     profitable: 0,
                     short: 0,
                     expanded: false,
@@ -322,6 +354,16 @@ impl City {
                     _ => c.demand() == 20,
                 })
                 && !w.banking.city_owned(id);
+            book.normal_sales = if roll.hiring
+                && f.market.is_some()
+                && !f.unlimited
+                && !shock
+                && book.bankrupt.is_none()
+            {
+                (6 * book.normal_sales + account.sales.clamp(0, 10000)) / 7
+            } else {
+                0
+            };
             let commercial = matches!(book.kind, Commerce | Industry);
             if commercial {
                 if book.bankrupt.is_some()
@@ -427,6 +469,18 @@ impl City {
             } else {
                 10 * PAYROLL
             };
+            // Bring a funded expansion forward when the area has job seekers.
+            let progress = if !shock
+                && account.cash >= reserve + COST
+                && !w.banking.city_owned(id)
+                && w.plots
+                    .get(&id)
+                    .is_some_and(|p| idle.contains(&self.network[p.front as usize]))
+            {
+                2
+            } else {
+                1
+            };
             if let Some(stake) = &mut book.stake {
                 if let Some(home) = f.households.get_mut(&stake.home) {
                     let amount = stake.dividend(
@@ -462,7 +516,7 @@ impl City {
                     continue;
                 }
                 book.growth = if !book.large && profit > 0 && staff >= 3 {
-                    (book.growth + 1).min(RUN)
+                    (book.growth + progress).min(RUN)
                 } else if f.market.is_some() && staff >= 3 {
                     book.growth.saturating_sub(2)
                 } else {
@@ -482,7 +536,7 @@ impl City {
             }
             if !book.expanded {
                 if account.sales > account.wages + account.levy && staffed.contains_key(&id) {
-                    book.profitable = (book.profitable + 1).min(RUN);
+                    book.profitable = (book.profitable + progress).min(RUN);
                 } else if roll.hiring && f.market.is_some() && staffed.contains_key(&id) {
                     // A quiet day delays investment without wiping out weeks of gains.
                     book.profitable = book.profitable.saturating_sub(2);
@@ -574,6 +628,7 @@ impl City {
                     && (b.interrupted == 0 || b.bankrupt.is_none())
                     && b.short < 3
                     && b.losses < 7
+                    && (0..=10000).contains(&b.normal_sales)
                     && b.growth <= RUN
                     && (b.expanded || (!b.large && b.growth == 0 && b.losses == 0))
                     && (!b.large || b.growth == 0)

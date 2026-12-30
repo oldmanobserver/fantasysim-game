@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Local livelihoods 1 | Accelerate expansion near job seekers and buffer funded positions
+
+Private firms with spare cash earn faster expansion progress near available labor. Smoothed receipts can support crews with a week of payroll. Eight enterprise tests passed.
+
 ## 2026-12-30 | Household prosperity 7 | Record matched household trials and desktop verification
 
 Both twenty-year runs passed. All 30 dashboard options rendered in the script check across 20 years. Verify passed 500 tests, replay and capture with route targets met. One additional recruitment regression passed separately. Design updates in the items repository are at dd95d5f.
