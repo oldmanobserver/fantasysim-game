@@ -2,6 +2,7 @@ use super::*;
 #[derive(Clone, Copy, PartialEq)]
 pub enum Policy {
     Find,
+    Charter,
     Survey,
     Outpost,
     Claim,
@@ -18,10 +19,25 @@ pub struct Site {
     pub outpost: Option<u64>,
     #[serde(default)]
     pub supplied: bool,
+    #[serde(default)]
+    pub charter: bool,
+    #[serde(default)]
+    pub zoned: Option<u64>,
+    #[serde(default)]
+    pub founded: Option<u64>,
+    #[serde(default)]
+    pub founders: Vec<society::Passport>,
+    #[serde(default)]
+    pub reason: String,
 }
 impl Site {
     pub(super) fn valid(&self, map: u64, tick: u64) -> bool {
-        self.survey <= 181
+        self.zoned
+            .is_none_or(|z| self.outpost.is_some_and(|o| o <= z && z <= tick))
+            && self.founded.is_none_or(|d| {
+                self.zoned.is_some_and(|z| z <= d && d <= tick) && !self.founders.is_empty()
+            })
+            && self.survey <= 181
             && self
                 .outpost
                 .is_none_or(|d| self.claimed.is_some_and(|v| v <= d && d <= tick))
@@ -40,6 +56,12 @@ impl Site {
             && (self.anchor / SIDE..self.anchor / SIDE + 5).contains(&(i / SIDE))
     }
     pub fn status(&self) -> &'static str {
+        if self.founded.is_some() {
+            return "Village";
+        }
+        if self.zoned.is_some() {
+            return "Building";
+        }
         if self.outpost.is_some() {
             return if self.supplied {
                 "Outpost"
@@ -76,6 +98,69 @@ impl Site {
             }
         }
     }
+    pub fn population(&self, c: &City) -> usize {
+        c.world
+            .economy
+            .residents
+            .values()
+            .filter(|r| self.contains(r.home))
+            .count()
+    }
+    fn develop(&mut self, c: &mut City, t: u64, world: u64, map: u64) -> Result<(), &'static str> {
+        if !self.charter || self.founded.is_some() {
+            return Ok(());
+        }
+        if self.zoned.is_some() {
+            let people = c
+                .world
+                .economy
+                .residents
+                .iter()
+                .filter(|(_, r)| self.contains(r.home))
+                .map(|(&id, _)| c.world.society.passport(world, map, id))
+                .collect::<Vec<_>>();
+            if people.is_empty() {
+                return Err("Waiting for the first occupied home");
+            }
+            self.founders = people;
+            self.founded = Some(t);
+            self.reason.clear();
+            return Ok(());
+        }
+        if !self.supplied || !self.access(c) {
+            return Err("Restore access and daily supply");
+        }
+        if c.total.people < 18 && !c.short_on_housing() {
+            return Err("Needs housing pressure or 18 residents");
+        }
+        if !self.clear(c) {
+            return Err("Survey land is occupied");
+        }
+        // Publish only a complete, paid layout. Ordinary construction still
+        // decides when each property opens and which households move in.
+        let mut candidate = c.clone();
+        candidate.undo.clear();
+        candidate.redo.clear();
+        let a = self.anchor;
+        for (x, z, u, v, kind) in [
+            (0, 0, 14, 0, Road),
+            (0, 1, 6, 2, Homes),
+            (7, 1, 10, 4, Farms),
+            (11, 1, 12, 2, Commerce),
+            (13, 1, 14, 2, Industry),
+        ] {
+            let start = a + x + z * SIDE;
+            let end = a + u + v * SIDE;
+            if candidate.edit(start, end, kind) != area(start, end, kind).len() {
+                return Err("Check zoning or funds for the road");
+            }
+            candidate.undo.clear();
+        }
+        *c = candidate;
+        self.zoned = Some(t);
+        self.reason = "Building the first homes".into();
+        Ok(())
+    }
     fn clear(&self, c: &City) -> bool {
         (0..5).all(|z| {
             (0..15).all(|x| {
@@ -92,7 +177,13 @@ impl Realm {
     pub(super) fn frontier_tick(&mut self, live: &mut City) {
         for (m, slot) in self.book.members.iter_mut().zip(&mut self.towns) {
             if let Some(site) = &mut m.frontier.site {
-                site.advance(slot.as_mut().unwrap_or(live), self.book.tick);
+                let c = slot.as_mut().unwrap_or(live);
+                site.advance(c, self.book.tick);
+                if self.book.tick.is_multiple_of(60) && site.charter && site.founded.is_none() {
+                    if let Err(reason) = site.develop(c, self.book.tick, self.book.world_id, m.id) {
+                        site.reason = reason.into();
+                    }
+                }
             }
         }
     }
@@ -122,6 +213,11 @@ impl Realm {
                         survey: 0,
                         outpost: None,
                         supplied: false,
+                        charter: false,
+                        zoned: None,
+                        founded: None,
+                        founders: vec![],
+                        reason: String::new(),
                     };
                     if site.clear(c) {
                         options.push(site);
@@ -139,6 +235,17 @@ impl Realm {
         }
         let site = f.site.as_mut().ok_or("Find clear land first")?;
         match action {
+            Policy::Charter => {
+                if site.outpost.is_none() || site.zoned.is_some() {
+                    return Err("Needs an undeveloped outpost".into());
+                }
+                site.charter = !site.charter;
+                site.reason = if site.charter {
+                    "Review every 60 ticks".into()
+                } else {
+                    String::new()
+                };
+            }
             Policy::Survey => {
                 if site.survey != 0 || !site.clear(c) || !site.access(c) || c.total.people == 0 {
                     return Err("Survey needs residents and clear roadside land".into());
@@ -173,6 +280,9 @@ impl Realm {
                 site.claimed = Some(self.book.tick);
             }
             Policy::Release => {
+                if site.zoned.is_some() {
+                    return Err("Cannot abandon an established settlement".into());
+                }
                 f.site = None;
             }
             Policy::Find => unreachable!(),
@@ -193,6 +303,31 @@ mod tests {
         let mut w = Realm::create(91);
         w.add(c, None).unwrap();
         w.activate(0).unwrap()
+    }
+    #[test]
+    fn frontier_village() -> Result<(), String> {
+        let (mut w, mut c) = setup();
+        establish(&mut w, &mut c)?;
+        let site = w.book.members[0].frontier.site.as_ref().unwrap();
+        assert!(site.founded.is_some(), "{}", site.reason);
+        assert!(site.population(&c) > 0);
+        assert!(w.policy(&mut c, Policy::Release).is_err());
+        w.stage(&c)?;
+        Ok(())
+    }
+    fn establish(w: &mut Realm, c: &mut City) -> Result<(), String> {
+        w.policy(c, Policy::Find)?;
+        w.policy(c, Policy::Survey)?;
+        for _ in 0..180 {
+            w.step(c);
+        }
+        w.policy(c, Policy::Claim)?;
+        w.policy(c, Policy::Outpost)?;
+        w.policy(c, Policy::Charter)?;
+        for _ in 0..240 {
+            w.step(c);
+        }
+        Ok(())
     }
     #[test]
     fn frontier_claim() -> Result<(), String> {

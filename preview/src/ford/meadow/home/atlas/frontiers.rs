@@ -177,16 +177,62 @@ impl Meadow {
                     ),
                     WHITE,
                 );
-                btn(
-                    c,
-                    [575., 268., 255., 40.],
-                    if s.outpost.is_some() {
-                        "Abandon post"
-                    } else {
-                        "Release claim"
-                    },
-                    Land(Policy::Release),
-                );
+                if s.zoned.is_none() {
+                    btn(
+                        c,
+                        [575., 268., 255., 40.],
+                        if s.outpost.is_some() {
+                            "Abandon post"
+                        } else {
+                            "Release claim"
+                        },
+                        Land(Policy::Release),
+                    );
+                } else {
+                    c.text(
+                        575.,
+                        280.,
+                        1,
+                        &format!("{} residents", s.population(&self.city)),
+                        WHITE,
+                    );
+                }
+                if s.outpost.is_some() && s.zoned.is_none() {
+                    btn(
+                        c,
+                        [850., 268., 300., 40.],
+                        if s.charter {
+                            "Pause settlement"
+                        } else {
+                            "Allow village   30"
+                        },
+                        Land(Policy::Charter),
+                    );
+                    c.text(
+                        575.,
+                        395.,
+                        0,
+                        "Needs 18 residents or housing pressure.",
+                        WHITE,
+                    );
+                }
+                if let Some(day) = s.founded {
+                    c.text(
+                        575.,
+                        363.,
+                        0,
+                        &format!(
+                            "Founded day {}   /   {} pioneers   /   First: Map {} #{}",
+                            1 + day / DAY,
+                            s.founders.len(),
+                            s.founders[0].map,
+                            s.founders[0].person
+                        ),
+                        GOLD,
+                    );
+                } else {
+                    c.text(575., 363., 0, &s.reason, GOLD);
+                }
                 if s.outpost.is_none() {
                     btn(
                         c,
