@@ -223,6 +223,13 @@ impl Line {
     }
 }
 impl Book {
+    fn incoming(&self, key: Key) -> u32 {
+        self.lines
+            .iter()
+            .filter(|l| l.key.to == key.to && l.key.cargo == key.cargo)
+            .filter_map(|l| l.load.as_ref().map(|x| x.qty))
+            .sum()
+    }
     pub(super) fn valid_trade(&self) -> bool {
         let known = |id| self.members.iter().any(|m| m.id == id);
         let mut keys = std::collections::BTreeSet::new();
@@ -439,31 +446,33 @@ fn grain_target(c: &City, shop: Id, buy: bool) -> u32 {
         .saturating_add(7 * shifts)
         .saturating_add(12 * c.world.society.waiting_families() as u32)
 }
+impl Line {
+    fn demand(&self, c: &City, shop: Id) -> (u32, u32) {
+        let days = self.order[3] + 1;
+        match self.key.cargo {
+            Cargo::Grain => (Realm::available(c), grain_target(c, shop, true)),
+            Cargo::Tools => (c.world.economy.spares as u32, tool_target(c, days)),
+            g => (g.stored(c, shop), g.target(c, shop, days)),
+        }
+    }
+    fn local_reserve(&self, c: &City, shop: Id) -> u32 {
+        self.offer[2].max(match self.key.cargo {
+            Cargo::Grain => grain_target(c, shop, false),
+            Cargo::Tools => tool_target(c, 2),
+            g => g.target(c, shop, 2),
+        })
+    }
+}
 // Unit price for a new shipment only. Contract bounds remain binding.
 fn quote(l: &Line, a: &City, b: &City, incoming: u32) -> Option<u32> {
     a.world.finance.market.as_ref()?;
     b.world.finance.market.as_ref()?;
-    let (have, need, stock) = if l.key.cargo.extra() {
-        let g = l.key.cargo;
-        let dst = market(b)?;
-        (
-            g.stored(b, dst),
-            g.target(b, dst, l.order[3] + 1).max(1),
-            g.supply(a, market(a)?),
-        )
-    } else if l.key.kits() {
-        (
-            b.world.economy.spares as u32,
-            tool_target(b, l.order[3] + 1).max(1),
-            a.world.economy.spares as u32,
-        )
-    } else {
-        let dst = market(b)?;
-        (
-            Realm::available(b),
-            grain_target(b, dst, true).max(1),
-            Realm::available(a),
-        )
+    let (have, need) = l.demand(b, market(b)?);
+    let need = need.max(1);
+    let stock = match l.key.cargo {
+        Cargo::Grain => Realm::available(a),
+        Cargo::Tools => a.world.economy.spares as u32,
+        g => g.supply(a, market(a)?),
     };
     let covered = have.saturating_add(incoming);
     let demand = if covered == 0 {
@@ -486,15 +495,30 @@ fn quote(l: &Line, a: &City, b: &City, incoming: u32) -> Option<u32> {
     Some(l.offer[1].max(1 + demand + scarcity))
 }
 impl Realm {
+    pub fn inventory_line(&self, c: &City, l: &Line, buy: bool) -> String {
+        let Some(shop) = market(c) else {
+            return "Connect a surface market to a cart road".into();
+        };
+        if buy {
+            let (stock, target) = l.demand(c, shop);
+            let incoming = self.book.incoming(l.key);
+            format!("Stock {stock}   /   Inbound {incoming}   /   Auto target {target}   /   Shortfall {}",target.saturating_sub(stock+incoming))
+        } else {
+            let stock = match l.key.cargo {
+                Cargo::Grain => Self::available(c),
+                Cargo::Tools => c.world.economy.spares as u32,
+                g => g.supply(c, shop),
+            };
+            let keep = l.local_reserve(c, shop);
+            format!(
+                "Stock {stock}   /   Auto reserve {keep}   /   Above reserve {}",
+                stock.saturating_sub(keep)
+            )
+        }
+    }
     pub fn next_price(&self, live: &City, l: &Line) -> Option<u32> {
         let find = |id| self.book.members.iter().position(|m| m.id == id);
-        let incoming = self
-            .book
-            .lines
-            .iter()
-            .filter(|r| r.key.to == l.key.to && r.key.cargo == l.key.cargo)
-            .filter_map(|r| r.load.as_ref().map(|x| x.qty))
-            .sum();
+        let incoming = self.book.incoming(l.key);
         quote(
             l,
             self.town(live, find(l.key.from)?),
@@ -577,28 +601,10 @@ fn review(
     let mut funds = b.world.finance.cash;
     if l.load.is_none() {
         if l.adaptive[0] {
-            reserve = reserve.max(if key.cargo.extra() {
-                key.cargo.target(a, src, 2)
-            } else if key.kits() {
-                tool_target(a, 2)
-            } else {
-                grain_target(a, src, false)
-            });
+            reserve = l.local_reserve(a, src);
         }
         if l.adaptive[1] {
-            let (local, target) = if key.cargo.extra() {
-                (
-                    key.cargo.stored(b, dst),
-                    key.cargo.target(b, dst, l.order[3] + 1),
-                )
-            } else if key.kits() {
-                (
-                    b.world.economy.spares as u32,
-                    tool_target(b, l.order[3] + 1),
-                )
-            } else {
-                (Realm::available(b), grain_target(b, dst, true))
-            };
+            let (local, target) = l.demand(b, dst);
             let gap = target.saturating_sub(local).saturating_sub(space[1]);
             if gap == 0 {
                 return Err(if key.cargo.extra() {
@@ -819,12 +825,11 @@ impl Realm {
         let mut urgency = BTreeMap::new();
         for l in &self.book.lines {
             if l.adaptive[1]
-                && l.key.grain()
                 && l.load.is_none()
                 && l.due <= self.book.tick
                 && l.check_terms().is_ok()
             {
-                urgency.entry(l.key.to).or_insert_with(|| {
+                urgency.entry(l.key).or_insert_with(|| {
                     let i = self
                         .book
                         .members
@@ -833,15 +838,8 @@ impl Realm {
                         .unwrap();
                     let c = self.town(live, i);
                     let Some(shop) = market(c) else { return 0 };
-                    let incoming = self
-                        .book
-                        .lines
-                        .iter()
-                        .filter(|a| a.key.to == l.key.to && a.key.grain())
-                        .filter_map(|a| a.load.as_ref().map(|x| x.qty))
-                        .sum::<u32>();
-                    let target = grain_target(c, shop, true);
-                    let held = c.world.economy.stock.get(&shop).copied().unwrap_or(0);
+                    let incoming = self.book.incoming(l.key);
+                    let (held, target) = l.demand(c, shop);
                     1000 * u64::from(target.saturating_sub(held + incoming))
                         / u64::from(target.max(1))
                 });
@@ -854,7 +852,7 @@ impl Realm {
                 l.due,
                 l.adaptive[1],
                 std::cmp::Reverse(
-                    urgency.get(&l.key.to).copied().unwrap_or(0) * u64::from(l.adaptive[1]),
+                    urgency.get(&l.key).copied().unwrap_or(0) * u64::from(l.adaptive[1]),
                 ),
                 l.key,
             )
@@ -1161,6 +1159,44 @@ pub(super) mod tests {
             "Grain received {} tools forged {} delivered {delivered} stocks {} and {}",
             works.realm_in, forged, farms.spares, works.spares
         );
+        Ok(())
+    }
+    #[test]
+    fn cargo_multiple_routes() -> Result<(), String> {
+        let mut w = Realm::create(9);
+        let mut a = factory();
+        let works = tile(44, 46).unwrap() + SIDE + 11;
+        a.world.zoning.stock.insert(works, 8);
+        a.world.zoning.stock.insert(works - 1, 8);
+        w.add(a, None)?;
+        w.add(factory(), None)?;
+        for cargo in [Cargo::Stone, Cargo::Wares] {
+            let k = Key {
+                from: 1,
+                to: 2,
+                cargo,
+            };
+            for i in 0..2 {
+                w.book.active = i;
+                w.book.adjust(k, 0, 4)?;
+            }
+            w.book.adjust(k, 5, 0)?;
+        }
+        let (mut w, mut live) = w.activate(0)?;
+        w.match_orders(&mut live);
+        assert!(w
+            .book
+            .lines
+            .iter()
+            .all(|l| l.load.as_ref().is_some_and(|x| x.qty == 4)));
+        (w, live) = w.stage(&live)?.activate(1)?;
+        for _ in 0..DAY {
+            w.step(&mut live);
+        }
+        let shop = market(&live).unwrap();
+        assert_eq!(Cargo::Stone.buffer(&live, shop), 4);
+        assert_eq!(Cargo::Wares.buffer(&live, shop), 4);
+        assert!(live.valid_finance());
         Ok(())
     }
     #[test]

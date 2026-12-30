@@ -1055,7 +1055,8 @@ impl City {
             }
             *counts.entry(r.home).or_default() += 1;
         }
-        if e.spares > 1000
+        if e.tool_use.iter().any(|&n| n > 4)
+            || e.spares > 1000
             || e.realm_in > u64::MAX / 4
             || e.realm_out > u64::MAX / 4
             || e.shift_harvest > e.produced

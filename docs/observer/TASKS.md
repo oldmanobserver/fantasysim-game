@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Adaptive commerce 3 | Expose inventory targets and prioritize uncovered demand
+
+All seven cargo types use separate inbound totals, inventory diagnostics and shortage priority. Concurrent material and wares contracts survived handoff and delivery. All 15 regular connected trade tests and strict lint passed.
+
 ## 2026-12-30 | Adaptive commerce 2 | Ship raw materials, coats and wares through connected markets
 
 Added separate contracts and physical inventory for stone, ore, resin, coats and wares. Receiving markets feed local workshops and retailers. Atlas and release cargo tests passed including old key decoding, settlement, inventory transfer and save round trips.

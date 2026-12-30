@@ -558,9 +558,10 @@ impl Meadow {
                 WHITE,
             );
         }
+        c.text(86., 600., 0, &w.inventory_line(&self.city, &l, buy), GOLD);
         c.text(
             86.,
-            626.,
+            633.,
             0,
             match (k.cargo,buy){
                 (Cargo::Grain,true)=>"Auto grain buys shortfalls, counts incoming carts and keeps 50 crowns.",
