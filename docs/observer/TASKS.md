@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Field campaigns 2 | March companies along market roads and render returning troops
+
+Preview builds. Seven muster checks passed including mid-road map switch, simultaneous arrivals and replay through battle.
+
 ## 2026-12-30 | Field campaigns 1 | Train levies and charge tools and grain to field operations
 
 Seven muster checks passed including protected civilian supplies and two weekly training reviews.

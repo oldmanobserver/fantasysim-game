@@ -21,6 +21,8 @@ pub struct Border {
     pub campaign: Campaign,
     #[serde(default)]
     pub shortage: [Shortage; 2],
+    #[serde(default)]
+    pub columns: [Option<Column>; 2],
 }
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -75,7 +77,8 @@ impl Campaign {
 }
 impl Border {
     pub(super) fn valid(&self) -> bool {
-        self.troops.iter().all(|&n| n <= 5)
+        self.columns.iter().flatten().all(Column::valid)
+            && self.troops.iter().all(|&n| n <= 3)
             && (self.control == Control::Disputed) == matches!(self.disputed_days, 1 | 2)
             && self.disputed_days <= 3
             && (self.disputed_days == 0
@@ -136,6 +139,18 @@ impl Realm {
             .collect();
         let book = &mut self.book;
         let tick = book.tick;
+        for camp in &book.security.camps {
+            for (s, unit) in camp.border.columns.iter().enumerate() {
+                if let Some(unit) = unit {
+                    let i = book
+                        .members
+                        .iter()
+                        .position(|m| m.id == camp.towns[s])
+                        .unwrap();
+                    pool[i] = pool[i].saturating_sub(unit.count);
+                }
+            }
+        }
         let mut passes: Vec<_> = book.security.camps.iter_mut().collect();
         passes.sort_by_key(|c| (std::cmp::Reverse(c.risk(tick)), c.towns));
         for camp in passes {
@@ -147,23 +162,35 @@ impl Realm {
                 risk >= 3 && tick >= b.campaign.regroup_until.max(b.campaign.secured_until);
             let old = (b.control, b.pact);
             let open = ix.iter().all(|&i| policies[i].0);
+            let available = [0, 1].map(|s| {
+                b.columns[s].as_ref().map_or(pool[ix[s]], |u| {
+                    if u.returning || u.count >= policies[ix[s]].1.ready {
+                        0
+                    } else {
+                        u.count
+                    }
+                })
+            });
             let agree = open
                 && [0, 1].iter().all(|&s| {
                     let i = ix[s];
                     policies[i].1.pact
-                        && pool[i] > 0
+                        && available[s] > 0
                         && !book.members[i].government.sanctions(ids[1 - s])
                 });
             b.pact = agree;
-            b.troops = ix.map(|i| {
+            b.troops = [0, 1].map(|s| {
+                let i = ix[s];
                 let n = if open
                     && (policies[i].1.claims || agree || (target && policies[i].1.campaign))
                 {
-                    pool[i].min(3)
+                    available[s].min(3)
                 } else {
                     0
                 };
-                pool[i] -= n;
+                if b.columns[s].is_none() {
+                    pool[i] -= n;
+                }
                 n
             });
             let claims = [0, 1].map(|s| b.troops[s] > 0 && policies[ix[s]].1.claims);
@@ -176,23 +203,32 @@ impl Realm {
                     0
                 }
             });
-            let mut forces = forces;
+            let mut arrived = [0; 2];
             b.shortage = [Shortage::None; 2];
             let preferred = usize::from(forces[1] > forces[0]);
             for s in [preferred, 1 - preferred] {
-                if forces[s] == 0 {
-                    continue;
-                }
-                if !agree && s != preferred && forces[preferred] > 0 {
-                    forces[s] = 0;
+                if forces[s] == 0
+                    || (!agree
+                        && s != preferred
+                        && b.columns[preferred].as_ref().is_some_and(|u| !u.returning))
+                {
+                    if let Some(u) = &mut b.columns[s] {
+                        u.returning = true;
+                    }
                     continue;
                 }
                 let town = self.towns[ix[s]].as_mut().unwrap_or(live);
-                if let Err(reason) = town.provision(forces[s], b.campaign.days == 0) {
-                    b.shortage[s] = reason;
-                    forces[s] = 0;
+                match b.deploy(s, town, forces[s]) {
+                    Ok(n) => arrived[s] = n,
+                    Err(reason) => {
+                        b.shortage[s] = reason;
+                        if let Some(u) = &mut b.columns[s] {
+                            u.returning = true;
+                        }
+                    }
                 }
             }
+            let forces = arrived;
             let lead = usize::from(forces[1] > forces[0]);
             let force = if agree {
                 forces.iter().sum()
@@ -201,6 +237,9 @@ impl Realm {
             };
             let leader = (force > 0).then_some(ids[lead]);
             if let Some(result) = b.campaign.march(tick, risk, leader, force) {
+                for u in b.columns.iter_mut().flatten() {
+                    u.returning = true;
+                }
                 if b.campaign.secured_until > tick {
                     camp.strength = 0;
                     camp.last = tick;
@@ -291,15 +330,20 @@ mod tests {
         }
         realm.book.security.camps[0].strength = 4;
         realm.step(&mut buyer);
-        assert_eq!(realm.book.security.camps[0].border.campaign.days, 1);
+        for _ in 0..60 {
+            realm.step(&mut buyer);
+        }
+        let b = &realm.book.security.camps[0].border;
+        assert_eq!(b.campaign.days, 0);
+        assert_eq!(b.columns[0].as_ref().unwrap().progress, 60);
         let (mut switched, mut seller) = realm.stage(&buyer)?.activate(0)?;
-        for _ in 0..2 * DAY {
+        for _ in 0..3 * DAY {
             realm.step(&mut buyer);
             switched.step(&mut seller);
         }
         let camp = &realm.book.security.camps[0];
         assert_eq!(camp.border.campaign.wins, 1);
-        assert_eq!(camp.border.campaign.secured_until, 17 * DAY);
+        assert_eq!(camp.border.campaign.secured_until, 18 * DAY);
         assert_eq!(
             serde_json::to_vec(camp).unwrap(),
             serde_json::to_vec(&switched.book.security.camps[0]).unwrap()
@@ -308,7 +352,7 @@ mod tests {
         switched.book.security.camps[0]
             .border
             .campaign
-            .secured_until += 1;
+            .secured_until += DAY;
         assert!(switched.stage(&seller).is_err());
         Ok(())
     }
@@ -323,16 +367,22 @@ mod tests {
             c.muster_week();
         }
         w.book.security.camps[0].strength = 7;
-        for _ in 0..3 {
+        for _ in 0..4 {
             w.review_borders(&mut live);
+            for _ in 0..DAY {
+                w.move_columns(&live);
+            }
         }
         let camp = &w.book.security.camps[0];
         assert_eq!(camp.border.campaign.defeats, 1);
         w.book.tick = camp.border.campaign.regroup_until;
         live.muster_policy(Muster::Pact);
         w.towns[0].as_mut().unwrap().muster_policy(Muster::Pact);
-        for _ in 0..3 {
+        for _ in 0..4 {
             w.review_borders(&mut live);
+            for _ in 0..DAY {
+                w.move_columns(&live);
+            }
         }
         let camp = &w.book.security.camps[0];
         assert_eq!(camp.strength, 0);

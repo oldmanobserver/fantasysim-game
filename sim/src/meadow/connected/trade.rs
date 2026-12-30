@@ -906,6 +906,7 @@ impl Realm {
                 book.members[book.active].frontier.plan.specialty,
             );
         }
+        self.move_columns(live);
         if daily {
             self.review_borders(live);
         }

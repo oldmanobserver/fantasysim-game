@@ -231,6 +231,59 @@ pub(super) fn traffic(g: &Meadow, m: &mut Mesh) {
                 }
             }
         }
+        for camp in &w.book.security.camps {
+            let Some(s) = camp.towns.iter().position(|&town| town == id) else {
+                continue;
+            };
+            let Some(unit) = &camp.border.columns[s] else {
+                continue;
+            };
+            let moving = !unit.blocked && (unit.returning || unit.progress < unit.end());
+            let sign = if unit.returning { -1. } else { 1. };
+            let t = unit.progress as f32
+                + if moving {
+                    sign * g.clock.clamp(0., 0.999)
+                } else {
+                    0.
+                };
+            for n in 0..unit.count {
+                let along = (t / 4. - sign * f32::from(n) * 0.8).clamp(0., unit.end() as f32 / 4.);
+                let i = along as usize;
+                let a = unit.road[i];
+                let b = unit.road.get(i + 1).copied().unwrap_or(a);
+                let dir = (point(b) - point(a)).normalize_or(V::X) * sign;
+                let pos = travel(g, a, b, along.fract(), true)
+                    + V::new(-dir.z, 0., dir.x) * (f32::from(n) - 1.) * 0.24;
+                let range = pos.distance(g.camera.target);
+                if range > 90. {
+                    continue;
+                }
+                driver(
+                    m,
+                    pos - dir * 0.63,
+                    dir,
+                    t + f32::from(n),
+                    true,
+                    range,
+                    moving,
+                );
+                if n == 0 {
+                    block(m, pos + V::Y * 0.72, 0.035, 1.44, 0.035, WOOD);
+                    block(
+                        m,
+                        pos + V::Y * 1.34,
+                        0.4,
+                        0.22,
+                        0.06,
+                        if unit.blocked {
+                            [0.95, 0.15, 0.05]
+                        } else {
+                            [0.98, 0.68, 0.1]
+                        },
+                    );
+                }
+            }
+        }
         for j in &w.book.journeys {
             if let Some((path, t)) = j.road(id) {
                 let phase = f32::from(j.elapsed) + if j.held { 0. } else { g.clock };
