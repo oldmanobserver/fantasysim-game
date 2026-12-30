@@ -186,8 +186,10 @@ impl Realm {
                 continue;
             };
             let origin = self.town(live, i);
-            let baseline = (voluntary && origin.cycle().is_some_and(crisis::Cycle::dynamic))
-                .then(|| origin.opportunity());
+            let cost = origin.living_cost();
+            let baseline = (voluntary
+                && (cost.is_some() || origin.cycle().is_some_and(crisis::Cycle::dynamic)))
+            .then(|| origin.opportunity());
             let target = self
                 .book
                 .members
@@ -205,7 +207,12 @@ impl Realm {
                         }
                         let lodging = c.lodging()?.0;
                         if let Some(home) = baseline {
-                            let opportunity = c.opportunity();
+                            // Compare like-for-like quotes only. Disabled markets
+                            // and towns awaiting a first quote are not rent-free.
+                            let difference = cost
+                                .zip(c.living_cost())
+                                .map_or(0, |(a, b)| a as i32 - b as i32);
+                            let opportunity = c.opportunity().saturating_add_signed(4 * difference);
                             if opportunity < home + 5 {
                                 return None;
                             }
@@ -330,6 +337,28 @@ mod tests {
             "Severe town-days {events:?}, grants {grants}, peak Gini {peak}, arrivals {arrived}"
         );
         assert!(events.len() > 1);
+        Ok(())
+    }
+    #[test]
+    fn housing_market_move() -> Result<(), String> {
+        let mut w = Realm::create(71);
+        for price in [7, 2, 7] {
+            let mut c = town();
+            c.housing_policy(false);
+            c.world.finance.price = price;
+            c.housing_day();
+            w.add(c, None)?;
+            let f = &mut w.book.members.last_mut().unwrap().frontier;
+            f.migration = true;
+            f.voluntary = true;
+        }
+        let (mut w, mut c) = w.activate(0)?;
+        assert_eq!(c.opportunity(), w.town(&c, 1).opportunity());
+        assert!(c.living_cost() > w.town(&c, 1).living_cost());
+        w.step(&mut c);
+        let j = w.book.journeys.first().expect("cheaper lodging");
+        assert_eq!((j.from, j.to), (1, 2));
+        w.stage(&c)?;
         Ok(())
     }
     #[test]

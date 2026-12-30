@@ -1,4 +1,4 @@
-//! Household class follows liquid reserves per resident at each live midnight.
+//! Class includes home equity. Poverty and cash inequality use liquid reserves only.
 //! Property valuations and loans are shown separately in the treasury.
 use super::*;
 use std::cmp::Reverse;
@@ -10,6 +10,8 @@ const LABELS: [&str; 4] = ["Poor", "Working", "Middle", "Affluent"];
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Snapshot {
+    #[serde(default)]
+    equity: i64,
     tenant: u64,
     cash: i64,
     people: u32,
@@ -22,7 +24,8 @@ impl Snapshot {
         self.cash / i64::from(self.people)
     }
     fn class(&self) -> usize {
-        [POVERTY, 30, AFFLUENT].partition_point(|&n| n <= self.per_head())
+        let net = (self.cash + self.equity) / i64::from(self.people);
+        [POVERTY, 30, AFFLUENT].partition_point(|&n| n <= net)
     }
 }
 
@@ -77,6 +80,7 @@ impl City {
             if let Some(a) = accounts.get(&id) {
                 now.entry(id)
                     .or_insert(Snapshot {
+                        equity: w.finance.housing.as_ref().map_or(0, |m| m.equity(id)),
                         tenant,
                         cash: a.cash,
                         people: 0,
@@ -101,7 +105,7 @@ impl City {
                     .map_or(0, |old| old.poor_days);
                 if surplus > 0 {
                     donors.push((Reverse(surplus), id));
-                } else if days >= 2 && h.class() == 0 {
+                } else if days >= 2 && h.per_head() < POVERTY {
                     recipients.push((Reverse(days), h.per_head(), id));
                 }
             }
@@ -120,7 +124,7 @@ impl City {
         }
         for (&id, h) in &mut now {
             let old = roll.homes.get(&id).filter(|old| old.tenant == h.tenant);
-            if h.class() == 0 {
+            if h.per_head() < POVERTY {
                 h.poor_days = old.map_or(0, |a| a.poor_days).saturating_add(1);
             }
             if let Some(previous) = old {
@@ -143,6 +147,7 @@ impl City {
             && r.homes.values().map(|a| i128::from(a.gift)).sum::<i128>() == 0
             && r.homes.iter().all(|(&id, h)| {
                 id < SIZE
+                    && (0..=1_000_000_000_000_000).contains(&h.equity)
                     && h.tenant > 0
                     && h.tenant <= self.world.economy.next_id
                     && (1..=u32::from(SIZE)).contains(&h.people)
@@ -150,7 +155,7 @@ impl City {
                     && (-GIFT..=GIFT).contains(&h.gift)
                     && (0..=3).contains(&(h.class() as i16 - i16::from(h.change)))
                     && (-3..=3).contains(&h.change)
-                    && (h.poor_days > 0) == (h.class() == 0)
+                    && (h.poor_days > 0) == (h.per_head() < POVERTY)
                     && u64::from(h.poor_days) <= r.day
             })
     }
@@ -182,7 +187,7 @@ impl City {
             "off"
         };
         vec![
-            format!("Day {}   Cash per person", w.day),
+            format!("Day {}   Cash + home per head", w.day),
             format!("Poor {}   Working {}", groups[0], groups[1]),
             format!("Middle {}   Affluent {}", groups[2], groups[3]),
             format!("Top fifth owns {share}% of cash"),
@@ -190,7 +195,8 @@ impl City {
             format!("Mutual aid {aid}   {gifts} cr given"),
             format!("Home {id}   {}   {:+} tiers", LABELS[h.class()], h.change),
             format!("{} cr each   Aid {:+}", h.per_head(), h.gift),
-            format!("Days below 8 cr   {}", h.poor_days),
+            format!("Home equity {} cr", h.equity),
+            format!("Days below 8 cr cash   {}", h.poor_days),
         ]
     }
 }
@@ -200,6 +206,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn housing_market_equity() {
+        let mut h = Snapshot {
+            tenant: 1,
+            people: 2,
+            cash: 6,
+            equity: 0,
+            change: 0,
+            gift: 0,
+            poor_days: 1,
+        };
+        assert_eq!(h.class(), 0);
+        h.equity = 200;
+        assert_eq!(h.class(), 3);
+        assert_eq!(h.per_head(), 3);
+    }
+    #[test]
     fn dynamic_inequality() {
         let mut w = Wealth::default();
         assert_eq!(w.inequality(), None);
@@ -207,6 +229,7 @@ mod tests {
             w.homes.insert(
                 i,
                 Snapshot {
+                    equity: 0,
                     cash: 0,
                     people: 2,
                     tenant: i.into(),

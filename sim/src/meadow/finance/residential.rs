@@ -30,11 +30,38 @@ impl HousingMarket {
     pub(in crate::meadow) fn unavailable(&self, id: Id, tick: u64) -> bool {
         self.turnover.get(&id).is_some_and(|until| tick < *until)
     }
+    pub(in crate::meadow) fn pressure(&self, id: Id) -> u32 {
+        if !self.active {
+            return 0;
+        }
+        self.contracts
+            .get(&id)
+            .map_or(0, |t| u32::from(t.missed) * 4)
+    }
+    pub(in crate::meadow) fn equity(&self, id: Id) -> i64 {
+        self.contracts
+            .get(&id)
+            .filter(|t| t.owned)
+            .map_or(0, |t| t.price)
+    }
+    pub fn asking_rent(&self) -> Option<i64> {
+        let count = self.contracts.len() as i64;
+        self.contracts
+            .values()
+            .map(|t| t.rent)
+            .sum::<i64>()
+            .checked_div(count)
+    }
     pub(super) fn owns(&self, id: Id) -> bool {
         self.contracts.get(&id).is_some_and(|t| t.owned)
     }
 }
 impl City {
+    pub fn living_cost(&self) -> Option<u32> {
+        let f = &self.world.finance;
+        let m = f.housing.as_ref().filter(|m| m.active)?;
+        Some((m.asking_rent()? + f.price) as u32)
+    }
     pub fn housing_policy(&mut self, affordable: bool) -> &'static str {
         self.checkpoint();
         let m = self

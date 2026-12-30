@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Housing markets 3 | Count home equity in social mobility and compare living costs
+
+Five housing checks passed, including a move to cheaper lodging between equally prosperous towns. Cash poverty stays distinct from asset wealth.
+
 ## 2026-12-30 | Housing markets 2 | Rehouse displaced renters through existing family queues
 
 Three tests passed, including removal after seven unpaid settlements, reload while homeless and rehousing after turnover.

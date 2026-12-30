@@ -431,6 +431,7 @@ impl City {
         let staff = self.estate_workers();
         let work = self.employment();
         let dynamic = self.cycle().is_some_and(crisis::Cycle::dynamic);
+        let rent = |id| w.finance.housing.as_ref().map_or(0, |m| m.pressure(id));
         let pressure = |h| {
             if dynamic {
                 w.wealth.hardship_days(h).min(7)
@@ -456,12 +457,15 @@ impl City {
                 && w.finance.households.get(&h).is_some_and(|a| a.cash >= 0)
                 && score
                     + 3 * pressure(h)
+                    + rent(h)
                     + if crowded { 20 } else { 0 }
                     + if self.hungry(h) { 15 } else { 0 }
                     > work + self.appeal(h) + 10
         });
-        let (&id, r) = if dynamic {
-            eligible.max_by_key(|(id, r)| (pressure(r.home), std::cmp::Reverse(**id)))
+        let (&id, r) = if dynamic || self.living_cost().is_some() {
+            eligible.max_by_key(|(id, r)| {
+                (3 * pressure(r.home) + rent(r.home), std::cmp::Reverse(**id))
+            })
         } else {
             eligible.next()
         }?;
