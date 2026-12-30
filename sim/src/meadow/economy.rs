@@ -273,7 +273,17 @@ impl City {
     fn run_economy(&mut self, advance: bool) {
         let mut e = std::mem::take(&mut self.world.economy);
         let mut sites = BTreeMap::new();
-        for &id in self.world.plots.keys() {
+        // The plot roster is fixed through the resident passes. Large towns
+        // can share one direct lookup per address across workers and shoppers.
+        let mut fronts = if e.residents.len() >= 256 {
+            vec![SIZE; usize::from(SIZE)]
+        } else {
+            Vec::new()
+        };
+        for (&id, plot) in &self.world.plots {
+            if !fronts.is_empty() {
+                fronts[id as usize] = plot.front;
+            }
             let l = self.world.lots[&id];
             if l.built() {
                 sites.insert(id, l.kind);
@@ -322,6 +332,14 @@ impl City {
                 }
             }
         }
+        let entrance = |city: &City, id: Id| {
+            let Some(&front) = fronts.get(id as usize).filter(|&&v| v != SIZE) else {
+                return city.door(id);
+            };
+            (city.network[front as usize] != SIZE).then_some(front)
+        };
+        let network_for =
+            |city: &City, id| entrance(city, id).map(|road| city.network[road as usize]);
         let mut jobs = BTreeMap::<Id, Vec<Id>>::new();
         let mut openings = Vec::new();
         if self.world.society.awaiting() {
@@ -406,7 +424,7 @@ impl City {
                     e.consumed += u64::from(meals);
                 }
             } else if self.world.society.open(id) && self.world.enterprises.open(id) {
-                if let Some(d) = self.district(id) {
+                if let Some(d) = network_for(self, id) {
                     jobs.entry(d).or_default().push(id);
                 }
             }
@@ -438,7 +456,7 @@ impl City {
                     .as_ref()
                     .is_some_and(|workers| workers.contains(&id))
             {
-                self.district(r.home)
+                network_for(self, r.home)
             } else {
                 None
             };
@@ -449,7 +467,8 @@ impl City {
         }
         // Assign a first post to each active site before filling further rounds.
         // Only districts with spare adults can open extra positions.
-        let mut available: BTreeMap<Id, usize> = active.iter().map(|&j| (j, 1)).collect();
+        let mut available = active.clone();
+        let mut additional = BTreeMap::<Id, usize>::new();
         if self.world.enterprises.hiring {
             let mut spare = BTreeMap::<Id, usize>::new();
             for &d in districts.iter().flatten() {
@@ -457,7 +476,7 @@ impl City {
             }
             let mut sites = Vec::new();
             for &j in &active {
-                let d = self.district(j).unwrap();
+                let d = network_for(self, j).unwrap();
                 *spare.get_mut(&d).unwrap() -= 1;
                 let limit = self.job_limit(j);
                 if limit > 1 {
@@ -471,7 +490,7 @@ impl City {
                         return false;
                     }
                     *left -= 1;
-                    *available.get_mut(&j).unwrap() += 1;
+                    *additional.entry(j).or_default() += 1;
                     true
                 });
                 if sites.is_empty() {
@@ -486,22 +505,33 @@ impl City {
             }
             r.job = r.job.filter(|&j| {
                 active.contains(&j)
-                    && self.district(j) == district
-                    && available.get_mut(&j).is_some_and(|left| {
-                        if *left == 0 {
-                            return false;
-                        }
-                        *left -= 1;
-                        true
-                    })
+                    && network_for(self, j) == district
+                    && (available.remove(&j)
+                        || additional.get_mut(&j).is_some_and(|left| {
+                            if *left == 0 {
+                                return false;
+                            }
+                            *left -= 1;
+                            true
+                        }))
             });
         }
         jobs.clear();
-        for (job, count) in available {
+        for job in available {
+            jobs.entry(network_for(self, job).unwrap())
+                .or_default()
+                .push(job);
+        }
+        for (job, count) in additional {
             if count > 0 {
-                jobs.entry(self.district(job).unwrap())
+                jobs.entry(network_for(self, job).unwrap())
                     .or_default()
                     .extend(std::iter::repeat_n(job, count));
+            }
+        }
+        if self.world.enterprises.hiring {
+            for list in jobs.values_mut() {
+                list.sort_unstable();
             }
         }
         for (r, district) in e.residents.values_mut().zip(districts) {
@@ -523,7 +553,7 @@ impl City {
         let mut markets = BTreeMap::<Id, Vec<Id>>::new();
         let mut farms = BTreeMap::<Id, Vec<Id>>::new();
         for &id in &active {
-            let district = self.district(id).unwrap();
+            let district = network_for(self, id).unwrap();
             match sites[&id] {
                 Commerce => markets.entry(district).or_default().push(id),
                 Farms => {
@@ -556,11 +586,14 @@ impl City {
                 if sites[&id] != Industry || self.extraction(id) {
                     continue;
                 }
-                if let Some(local) = farms.get(&self.district(id).unwrap()) {
+                if let Some(local) = farms.get(&network_for(self, id).unwrap()) {
                     // A workshop commissions one repair kit every 24 ticks. A repaired
                     // harvester recovers three additional meals, subject to storage space.
-                    let craft =
-                        self.district_effect(self.district(id).unwrap(), services::Kind::Guild, 2);
+                    let craft = self.district_effect(
+                        network_for(self, id).unwrap(),
+                        services::Kind::Guild,
+                        2,
+                    );
                     let kits = 1 + specialties::distributed(
                         1,
                         u64::from(craft),
@@ -574,7 +607,8 @@ impl City {
                             + 2 * u32::from(self.world.cultures.benefit(1))
                             + u32::from(self.world.ambitions.metallurgy())
                             + u32::from(self.world.ambitions.wonder());
-                        if *stock <= self.storage_limit(self.district(farm).unwrap()) - yield_bonus
+                        if *stock
+                            <= self.storage_limit(network_for(self, farm).unwrap()) - yield_bonus
                         {
                             e.tools += 1;
                             e.repairs += 1;
@@ -596,7 +630,7 @@ impl City {
         let mut needs = BTreeMap::<Id, [u32; 2]>::new();
         if advance {
             for (&home, head) in &heads {
-                if let Some(net) = self.district(home) {
+                if let Some(net) = network_for(self, home) {
                     let held = e.stock[&home] + e.residents[head].basket;
                     let count = self.family(home).0;
                     let row = needs.entry(net).or_default();
@@ -617,8 +651,7 @@ impl City {
         let allowance = |home: Id, stock: &BTreeMap<Id, u32>| {
             let count = self.family(home).0;
             if e.relief.ordered > 0
-                || self
-                    .district(home)
+                || network_for(self, home)
                     .and_then(|d| needs.get(&d))
                     .is_some_and(|row| row[0] > 0)
             {
@@ -657,11 +690,12 @@ impl City {
             });
             if let Some(t) = visiting {
                 if r.job.is_some()
-                    || self.district(home).is_none()
-                    || self.district(t) != self.district(home)
+                    || network_for(self, home).is_none()
+                    || network_for(self, t) != network_for(self, home)
                     || (advance
                         && (self.minute() >= evening
-                            || (self.door(t) == Some(r.at) && self.world.ticks.is_multiple_of(3))))
+                            || (entrance(self, t) == Some(r.at)
+                                && self.world.ticks.is_multiple_of(3))))
                 {
                     r.target = Some(home);
                 }
@@ -671,7 +705,7 @@ impl City {
                     && !((r.shopping || r.leisure)
                         && active.contains(&t)
                         && sites[&t] == Commerce
-                        && self.district(t) == self.district(home))
+                        && network_for(self, t) == network_for(self, home))
             }) {
                 r.target = Some(home);
                 r.leisure = false;
@@ -693,7 +727,7 @@ impl City {
                     r.leisure = false;
                 }
                 if let Some(t) = r.target {
-                    if self.door(t) == Some(r.at) {
+                    if entrance(self, t) == Some(r.at) {
                         if t == home {
                             *e.stock.get_mut(&home).unwrap() += r.basket;
                             r.basket = 0;
@@ -707,7 +741,8 @@ impl City {
                         } else if !r.shopping {
                             if sites[&t] == Farms && self.world.ticks.is_multiple_of(4) {
                                 let stock = e.stock.entry(t).or_default();
-                                if *stock < self.storage_limit(self.district(t).unwrap_or(SIZE)) {
+                                if *stock < self.storage_limit(network_for(self, t).unwrap_or(SIZE))
+                                {
                                     *stock += 1;
                                     e.produced += 1;
                                     e.shift_harvest += 1;
@@ -748,7 +783,7 @@ impl City {
                             let back = distance(self.world.plots[&home].front);
                             (distance(r.at) + back, back)
                         };
-                        let shop = self.district(home).filter(|_| want > 0).and_then(|d| {
+                        let shop = network_for(self, home).filter(|_| want > 0).and_then(|d| {
                             markets
                                 .get(&d)?
                                 .iter()
@@ -801,7 +836,9 @@ impl City {
                             && r.leisure_day != self.day()
                             && e.stock[&home] >= self.family(home).0
                         {
-                            if let Some(shops) = self.district(home).and_then(|d| markets.get(&d)) {
+                            if let Some(shops) =
+                                network_for(self, home).and_then(|d| markets.get(&d))
+                            {
                                 r.target = Some(shops[id as usize % shops.len()]);
                                 r.leisure = true;
                             }
@@ -809,7 +846,9 @@ impl City {
                     }
                 }
             }
-            let next = r.target.and_then(|t| self.hop(r.at, t, false));
+            let next = r
+                .target
+                .and_then(|t| self.route_step(r.at, entrance(self, t)?, false));
             r.blocked = r.target.is_some() && next.is_none();
             r.next = next.unwrap_or(r.at);
         }

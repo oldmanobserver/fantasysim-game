@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional markets 1 | Reuse plot entrances and simplify workplace matching
+
+Large towns share entrance lookups during resident passes. Single-post allocation skips the extra crew capacity map. Repeated six-city benchmarks passed including synchronized clocks and saved-world replay.
+
 ## 2026-12-30 | Labor market 5 | Return remaining surplus aid to working households within tax limits
 
 Priority aid remains first. Crew rebates respect town tax shares and operating reserves. All 402 regular tests, graphics, release replay, specialized towns, decade and six-city checks passed. Documented higher public balances and slower 12x frame times in PLAN.md.
