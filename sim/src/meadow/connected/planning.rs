@@ -10,6 +10,8 @@ pub struct TownPlan {
     #[serde(default)]
     pub paid: i64,
     #[serde(default)]
+    pub rebates: i64,
+    #[serde(default)]
     pub assisted: u32,
     pub note: String,
 }
@@ -82,6 +84,7 @@ pub(super) fn needs(c: &City, d: &District, k: Use) -> bool {
 impl TownPlan {
     pub(super) fn distribute(&mut self, c: &mut City) {
         self.paid = 0;
+        self.rebates = 0;
         self.assisted = 0;
         let f = &c.world.finance;
         if !self.dividend || f.unlimited || f.net <= 0 || f.arrears > 0 {
@@ -97,6 +100,7 @@ impl TownPlan {
         for h in c.workforce().1 {
             *idle.entry(h).or_default() += 1;
         }
+        let mut rebates = Vec::new();
         let mut homes: Vec<_> = f
             .households
             .iter()
@@ -107,6 +111,15 @@ impl TownPlan {
                 {
                     return None;
                 }
+                // Refund only the parent town's share of a working home's last levy.
+                if c.world.enterprises.hiring && a.wages > 0 && a.levy > 0 {
+                    let share = if f.councils.iter().any(|v| v.contains(h)) {
+                        a.levy - a.levy / 2
+                    } else {
+                        a.levy
+                    };
+                    rebates.push((a.cash, h, share.min(a.wages)));
+                }
                 let hungry = c.hungry(h);
                 let n = idle.get(&h).copied().unwrap_or(0);
                 let cap = 2 * n + if hungry { 6 } else { 0 };
@@ -114,6 +127,7 @@ impl TownPlan {
             })
             .collect();
         homes.sort_unstable();
+        let mut recipients = std::collections::BTreeSet::new();
         let f = &mut c.world.finance;
         for (_, cash, h, cap) in homes {
             if budget <= 0 {
@@ -124,10 +138,29 @@ impl TownPlan {
                 continue;
             }
             f.households.get_mut(&h).unwrap().cash += grant;
-            self.assisted += 1;
+            recipients.insert(h);
             self.paid += grant;
             budget -= grant;
         }
+        if budget > 0 {
+            rebates.sort_unstable();
+            for (_, h, limit) in rebates {
+                if budget == 0 {
+                    break;
+                }
+                let account = f.households.get_mut(&h).unwrap();
+                let refund = budget.min(limit).min(1_000_000_000_000_000 - account.cash);
+                if refund <= 0 {
+                    continue;
+                }
+                account.cash += refund;
+                self.rebates += refund;
+                self.paid += refund;
+                budget -= refund;
+                recipients.insert(h);
+            }
+        }
+        self.assisted = recipients.len() as u32;
         f.cash -= self.paid;
         f.spending += self.paid;
         f.net -= self.paid;
@@ -235,6 +268,36 @@ mod tests {
             println!("{}: start {start}, end {}, adults {adults}, idle {idle}, cash {}, tools {}, aid {}, {}",m.frontier.plan.specialty.name(),c.total.people,c.world.finance.cash,c.world.economy.spares,m.frontier.plan.paid,m.frontier.plan.note);
         }
         assert!(w.book.members[2].away.outgoing > 0);
+        Ok(())
+    }
+    #[test]
+    fn labour_rebates() -> Result<(), String> {
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        let a = tile(44, 46).unwrap();
+        c.author(creator::Action::Village, a, a)?;
+        c.finance_action(finance::Action::Hiring)?;
+        for _ in 0..1440 {
+            c.step();
+        }
+        let mut plan = TownPlan {
+            dividend: true,
+            ..Default::default()
+        };
+        let f = &mut c.world.finance;
+        let cap = f
+            .households
+            .values()
+            .filter(|a| a.wages > 0)
+            .map(|a| a.levy)
+            .sum::<i64>();
+        assert!(cap > 0);
+        f.revenue = f.spending + 500;
+        f.net = 500;
+        let cash = f.cash;
+        plan.distribute(&mut c);
+        assert_eq!(cap, plan.rebates);
+        assert_eq!(cash - c.world.finance.cash, plan.paid);
+        assert!(plan.paid <= 400 && c.valid_finance());
         Ok(())
     }
     #[test]

@@ -57,7 +57,7 @@ impl Meadow {
                 430.,
                 305.,
                 0,
-                "Share up to 80% of daily surplus / Food first, then low cash",
+                "Up to 80% of surplus / Food and job gaps before crew tax rebates",
                 SOFT,
             );
             c.text(
@@ -65,9 +65,10 @@ impl Meadow {
                 356.,
                 0,
                 &format!(
-                    "Last review   {} crowns to {} homes    Treasury {}    Daily net {:+}",
+                    "Aid {} cr / {} homes   Rebates {} cr   Treasury {}   Net {:+}",
                     f.plan.paid,
                     f.plan.assisted,
+                    f.plan.rebates,
                     self.city.world.finance.cash,
                     self.city.world.finance.net
                 ),

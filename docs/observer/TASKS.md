@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Labor market 5 | Return remaining surplus aid to working households within tax limits
+
+Priority aid remains first. Crew rebates respect town tax shares and operating reserves. All 402 regular tests, graphics, release replay, specialized towns, decade and six-city checks passed. Documented higher public balances and slower 12x frame times in PLAN.md.
+
 ## 2026-12-30 | Labor market 4 | Expose vacancies in Town planning and measure the employment change
 
 Menu and metro tests passed. With crews each large map ended at 420 adults without a formal post compared with 985 before. The ongoing decade trial showed faster tax accumulation, reaching 260343 crowns by year two.

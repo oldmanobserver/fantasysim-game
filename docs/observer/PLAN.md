@@ -14,11 +14,29 @@ See the [player guide](../../Alder-Vale.md#living-frontiers). Connected maps sup
 
 Run the frontier tests in both simulation and preview, including the menu journey. The ignored settings_offscreen test includes lf_council and lf_village. Run `cargo test --release --locked -p observer-sim --lib frontier_endurance -- --ignored --nocapture` for the ten-year regional trial. The default suite includes a one-year version.
 
-### Town planning trials
+### Crew hiring and business expansion
+
+The [player guide](../../Alder-Vale.md#hire-crews-and-expand-businesses) describes the switch, wages, growth stages and downsizing. Hiring belongs to each city's enterprise ledger. It defaults to a single worker per site. Employment matching reserves the first position at each active workplace before assigning extra posts by road district. The additional workers use the resident commute, career and payroll paths. Physical output bonuses use actual filled posts. The town counts cash-backed vacancies to score voluntary migration destinations.
+
+Run `cargo test --locked -p observer-sim --lib labour` for hiring, payroll, expansion and rebate checks. Run `cargo test --release --locked -p observer-sim --lib connected:: -- --ignored --nocapture --skip decade --skip frontier_endurance` for the crew-enabled metropolitan and ten-year trials. The existing frontier_endurance trial keeps Single hiring. The preview frontier_menu test exercises the Town planning switch.
+
+| Eight-day metropolitan sample, per town | Single | Crews |
+| --- | ---: | ---: |
+| Residents at the end | 1,121 | 1,121 |
+| Adults with formal roles | 136 | 701 |
+| Adults without formal roles | 985 | 420 |
+
+The comparison uses the prior single-post trial and the same three two-level layouts. Each crew town ended with zero funded vacancies and 7,564 crowns on its last payroll. Residents with cottage income can lack a formal job. This is a staffing comparison, with little change in population.
+
+The ten-year trial with crews and priority aid initially accumulated 1,102,451 public crowns and paid 1,308 to households. After adding rebates within the existing aid budget, the trial ended with 558,722 public crowns and 545,037 total transfers including rebates. Both runs ended with 244 residents, 100 grain delivered and no waiting families. Public balances still grew faster than in the previous Single trial. The current export model assumes that each additional worker can sell output externally when exports are open. Test limited outside demand before making crews the default.
+
+The six_metros release benchmark with default Single hiring passed replay and checkpoint checks at 68,256 residents. A separate run after the decade test measured 34.41 ms median and 37.89 ms at the 95th percentile for 12x frames. The earlier planning benchmark measured 29.75 ms at the 95th percentile. This run also measured 338–545 ms saves and a 133 ms reload. Investigate the timing difference with a controlled same-session comparison before drawing conclusions about its cause.
+
+### Previous town planning trials
 
 The [player guide](../../Alder-Vale.md#plan-the-town-economy) explains the opt-in policies. Planning state belongs to the connected member. Weekly zoning uses actual district demand and existing construction. Daily surplus aid transfers funds from town cash to household accounts and updates operating spending. Production bonuses require staffed sites. Trade priority uses relative grain shortage after incoming cargo for simultaneous adaptive requests.
 
-Run `cargo test --release --locked -p observer-sim --lib connected:: -- --ignored --nocapture --skip decade` for the two planning trials. The simulation tests also cover depleted tools, unequal shortages competing for ten grain, low reserves and negative operating income.
+These earlier trials used the single-post staffing model. The simulation tests also cover depleted tools, unequal shortages competing for ten grain, low reserves and negative operating income.
 
 - With aid enabled on all three maps, the ten-year trial transferred 156,904 crowns to households and ended with 152,426 in public treasuries, compared with 309,330 in the previous run. Year one ended at 67,798. Public balances still rose. The trial kept Mixed focus and weekly town zoning off to isolate aid from new construction. Final population was 245, Map 2 recorded two arrivals, the annual housing queues were empty and 100 grain were delivered.
 - The eight-day trial enabled growth and aid in three two-level towns, each starting with 1,120 residents. All three approved two projects and ended with 1,121 residents, 985 without formal jobs. This counts adults without assigned roles, including people with cottage income. Mixed, Agriculture and Workshops ended with 586, 16 and 843 tools, respectively. The workshop town supplied the agricultural town. This short run checks the first weekly review and highlights limited job capacity. It does not establish sustained population growth.
