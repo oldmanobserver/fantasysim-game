@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Civilization trial 4 | Reconcile jobs when council grants fund new positions
+
+Replayed year seven from the sixth annual checkpoint and isolated a stale job roster in Map 4 after a firm grant. The new grant regression passed and the corrected simulation cleared years seven and eight with full save validation.
+
 ## 2026-12-30 | Civilization trial 3 | Compare weekly zoning with housing assistance alone
 
 OBSERVER_CIV_ZONING=off disables only weekly town development. The original default is on. Compared the initial samples for equality and checked the dashboard across three growth years and 16 measures. Formatting and strict simulation Clippy passed.

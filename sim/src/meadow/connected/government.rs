@@ -160,6 +160,11 @@ impl Government {
         };
         a.cash += 6;
         f.cash -= 6;
+        // A grant can fund a new post after the regular hiring pass.
+        // Resolve it before migration and same-tick save validation.
+        if self.mandate != Care && c.world.enterprises.hiring {
+            c.sync_economy();
+        }
         let label = if self.mandate == Care { "home" } else { "firm" };
         self.record(
             day,
@@ -223,6 +228,56 @@ impl Realm {
 mod tests {
     use super::super::trade::tests::village;
     use super::*;
+    #[test]
+    fn grant_funds_a_post_before_the_next_tick() -> Result<(), String> {
+        let mut c = village();
+        c.finance_action(finance::Action::Markets)?;
+        c.finance_action(finance::Action::Hiring)?;
+        for _ in 0..DAY {
+            c.step();
+        }
+        let f = &mut c.world.finance;
+        f.cash = 20000;
+        f.spending = 0;
+        let (&site, account) = f
+            .firms
+            .iter_mut()
+            .find(|(id, _)| c.world.lots[id].kind == Farms)
+            .unwrap();
+        let wage = c.world.enterprises.base_wage(site, Farms) + account.bid;
+        account.cash = 4 * wage - 6;
+        account.sales = 3 * wage;
+        account.wages = 0;
+        account.levy = 0;
+        for (&id, other) in &mut f.firms {
+            if id != site {
+                other.sales = 0;
+            }
+        }
+        c.sync_economy();
+        assert_eq!(c.job_limit(site), 1);
+        assert!(c.validate_economy());
+        let mut g = Government {
+            enabled: true,
+            mandate: Mandate::Trade,
+            elected: Some(7),
+            ..Government::default()
+        };
+        g.session(&mut c, 14, 1, 1);
+        assert_eq!(c.job_limit(site), 2);
+        assert_eq!(
+            c.world
+                .economy
+                .residents
+                .values()
+                .filter(|r| r.job == Some(site))
+                .count(),
+            2
+        );
+        assert!(c.validate_economy());
+        Ok(())
+    }
+
     #[test]
     fn ballots_and_budgets() {
         let mut c = village();
