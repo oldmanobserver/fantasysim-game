@@ -51,6 +51,11 @@ if("wages" in data.annual[0])Object.assign(measures,{
  revenue:"Operating revenue",spending:"Operating expenses",wages:"Wages paid",
  dividends:"Local surplus aid",home_cash:"Household cash",firm_cash:"Business cash"
 });
+if("investments" in data.annual[0])Object.assign(measures,{
+ births:"Births",deaths:"Deaths",recruits:"Settlers recruited for work",
+ investments:"Expansions backed by households",returns:"Investor payouts in crowns",
+ comforts:"Entertainment and furnishings in crowns"
+});
 const count=data.annual.length-1;
 el("duration").textContent=count;
 document.querySelector("header").append(data.zoning ? " / WEEKLY ZONING" : " / HOUSING ASSISTANCE ONLY");

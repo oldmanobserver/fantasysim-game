@@ -48,19 +48,20 @@ def summarize(rows):
         links = state["passes"]
         pressure = row.get("distress", [[None] * 4 for _ in cities])
         finances = {}
-        accounts = row.get("accounts", [[0] * 4 for _ in cities])
+        statements = STATEMENTS + (("comforts",) if "investments" in cities[0] else ())
+        accounts = row.get("accounts", [[0] * len(statements) for _ in cities])
         if "home_cash" in cities[0]:
             if (year and "accounts" not in row) or len(accounts) != TOWNS or any(
-                len(amounts) != len(STATEMENTS) for amounts in accounts
+                len(amounts) != len(statements) for amounts in accounts
             ):
                 raise ValueError(f"Incomplete statements at year {year}")
-            finances = dict(zip(STATEMENTS, map(sum, zip(*accounts))))
+            finances = dict(zip(statements, map(sum, zip(*accounts))))
             for key in ("home_cash", "firm_cash"):
                 finances[key] = sum(t[key] for t in cities)
         for city, days, amounts in zip(cities, pressure, accounts):
             fields = dict(city)
             if finances:
-                fields.update(zip(STATEMENTS, amounts))
+                fields.update(zip(statements, amounts))
             fields.update(zip(SCORES, fields.pop("prosperity")))
             towns.append(dict(year=year, **fields, **dict(zip(PRESSURE, days))))
         for route in links:
@@ -76,6 +77,9 @@ def summarize(rows):
         for key in ("battles", "signed", "renewed", "expired", "declined", "raids",
                     "stolen", "wins", "defeats"):
             totals[key] = sum(p[key] for p in links)
+        if "investments" in cities[0]:
+            for key in ("births", "deaths", "recruits", "investments", "returns"):
+                totals[key] = sum(t[key] for t in cities)
         if "aid_received" in cities[0]:
             totals["aid"] = sum(t["aid_received"] for t in cities)
             if totals["aid"] != sum(t["aid_sent"] for t in cities):

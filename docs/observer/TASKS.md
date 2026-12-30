@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Household prosperity 5 | Track household spending, investment and recruitment in the civilization trial
+
+Added six dashboard measures. Read the prior 20-year log and new partial run, and checked all 30 chart options at the first checkpoint. Town event counters are cumulative and regional totals show each year.
+
 ## 2026-12-30 | Household prosperity 4 | Recruit adult settlers into food-secure homes near vacancies
 
 Annual recruitment in hiring markets needs a willing household, space, food and an open job. Births have priority and prior deaths limit recruitment. Six population tests passed.

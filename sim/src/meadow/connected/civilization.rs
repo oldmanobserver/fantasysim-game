@@ -113,7 +113,11 @@ fn sample(w: &Realm, c: &City) -> Value {
                 .values()
                 .map(|r| u64::from(r.deliveries))
                 .sum::<u64>();
+            let [births,deaths,recruits]=town.demographics();
             json!({
+                "births":births,"deaths":deaths,"recruits":recruits,
+                "investments":town.world.enterprises.household_investments,
+                "returns":town.world.enterprises.distributions,
                 "id": m.id, "people": e.residents.len(), "cash": f.cash,
                 "home_cash": f.households.values().map(|a|a.cash).sum::<i64>(),
                 "firm_cash": f.firms.values().map(|a|a.cash).sum::<i64>(),
@@ -162,7 +166,7 @@ fn trial(years: usize, weekly_zoning: bool) -> Result<(), String> {
     );
     for year in 1..=years {
         let mut days = Vec::new();
-        let mut accounts = [[0_i64; 4]; 6];
+        let mut accounts = [[0_i64; 5]; 6];
         let mut distress = [[0_u32; 4]; 6];
         let (mut joined, mut ended) = (0, 0);
         for _ in 0..YEAR {
@@ -183,6 +187,11 @@ fn trial(years: usize, weekly_zoning: bool) -> Result<(), String> {
                     f.spending,
                     f.wages,
                     w.book.members[i].frontier.plan.paid,
+                    f.households
+                        .values()
+                        .flat_map(|a| a.comforts)
+                        .map(i64::from)
+                        .sum(),
                 ]) {
                     *total += amount;
                 }
