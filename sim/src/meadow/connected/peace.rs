@@ -4,6 +4,14 @@ use super::*;
 #[serde(deny_unknown_fields)]
 pub struct Peace {
     #[serde(default)]
+    pub recipient: Option<u64>,
+    #[serde(default)]
+    pub paid: u8,
+    #[serde(default)]
+    pub relief: [u8; 2],
+    #[serde(default)]
+    pub rounds: u8,
+    #[serde(default)]
     pub proposer: Option<u64>,
     #[serde(default)]
     pub offered: u64,
@@ -23,8 +31,15 @@ pub struct Peace {
 }
 impl Peace {
     pub(super) fn valid(&self, tick: u64, ids: [u64; 2], battles: u64) -> bool {
-        self.victor
-            .is_none_or(|id| ids.contains(&id) && battles > 0)
+        self.rounds <= 4
+            && (self.signed > 0 || self.rounds == 0 && self.recipient.is_none())
+            && self.paid <= 8 * self.rounds
+            && (self.paid == 0 || self.recipient.is_some())
+            && self.recipient.is_none_or(|id| ids.contains(&id))
+            && self.relief.iter().all(|&n| n <= 6 * self.rounds)
+            && self
+                .victor
+                .is_none_or(|id| ids.contains(&id) && battles > 0)
             && self.damaged.iter().flatten().all(|&a| a < PLANE)
             && self.reviewed <= battles
             && self.signed.saturating_add(self.rejected) <= self.reviewed
@@ -62,6 +77,10 @@ impl Peace {
             self.proposer = None;
             if consent {
                 self.signed += 1;
+                self.recipient = self.victor;
+                self.paid = 0;
+                self.rounds = 0;
+                self.relief = [0; 2];
                 self.until = tick + 28 * DAY;
                 for s in [0, 1] {
                     let tie = members[ix[s]]
@@ -112,6 +131,61 @@ impl Peace {
         let strain = town.world.finance.arrears > 0 || town.world.finance.cash < 750;
         self.weariness[s] =
             (self.weariness[s] + 22 + 10 * u8::from(loss) + 6 * u8::from(strain)).min(100);
+    }
+}
+impl Peace {
+    pub(super) fn rebuild(
+        &mut self,
+        tick: u64,
+        ids: [u64; 2],
+        ix: [usize; 2],
+        slots: &mut [Option<City>],
+        live: &mut City,
+    ) {
+        if tick >= self.until || self.rounds >= 4 {
+            return;
+        }
+        let due = self
+            .until
+            .saturating_sub((28 - 7 * u64::from(self.rounds)) * DAY);
+        if tick < due {
+            return;
+        }
+        self.rounds += 1;
+        if let Some(id) = self.recipient {
+            let to = usize::from(ids[1] == id);
+            let from = 1 - to;
+            let receiver = &slots[ix[to]].as_ref().unwrap_or(live).world.finance;
+            let room = if receiver.unlimited {
+                0
+            } else {
+                finance::LIMIT - receiver.cash
+            };
+            let payer = slots[ix[from]].as_mut().unwrap_or(live);
+            let n = spare(payer).min(8).min(room).max(0);
+            trade::cash(payer, -n);
+            trade::cash(slots[ix[to]].as_mut().unwrap_or(live), n);
+            self.paid += n as u8;
+        }
+        for s in [0, 1] {
+            let town = slots[ix[s]].as_mut().unwrap_or(live);
+            let n = spare(town).min(6);
+            let f = &mut town.world.finance;
+            if let Some(home) = f.households.values_mut().min_by_key(|a| a.cash) {
+                let aid = n.min(finance::LIMIT - home.cash);
+                home.cash += aid;
+                f.cash -= aid;
+                self.relief[s] += aid as u8;
+            }
+        }
+    }
+}
+fn spare(town: &City) -> i64 {
+    let f = &town.world.finance;
+    if f.unlimited || f.arrears > 0 {
+        0
+    } else {
+        (f.cash - 500).max(0)
     }
 }
 impl Member {

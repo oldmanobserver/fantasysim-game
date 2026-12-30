@@ -26,7 +26,7 @@ fn is_zero(n: &i64) -> bool {
 }
 const CREDIT: i64 = 6000;
 const OPENING: i64 = 20000;
-const LIMIT: i64 = 1_000_000_000_000_000;
+pub(super) const LIMIT: i64 = 1_000_000_000_000_000;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Action {
     TaxUp,

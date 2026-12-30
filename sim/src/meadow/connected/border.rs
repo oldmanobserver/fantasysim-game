@@ -174,6 +174,7 @@ impl Realm {
             b.peace.talks(tick, b.battles, ix, &mut book.members);
             let peace = b.peace.until > tick;
             if peace {
+                b.peace.rebuild(tick, ids, ix, &mut self.towns, live);
                 b.peace.weariness = b.peace.weariness.map(|n| n.saturating_sub(2));
             }
             let open = ix.iter().all(|&i| policies[i].0);
@@ -434,6 +435,38 @@ mod tests {
         }
         assert!(realm.book.security.camps[0].border.columns[1].is_none());
         assert_eq!(live.world.wilds.militia.equipment, 2);
+        Ok(())
+    }
+    #[test]
+    fn muster_reparations_and_reconstruction() -> Result<(), String> {
+        let (mut w, mut c, _) = trade::tests::security_fixture()?;
+        w.step(&mut c);
+        let b = &mut w.book.security.camps[0].border;
+        b.battles = 2;
+        b.peace.victor = Some(1);
+        b.peace.weariness = [50, 70];
+        w.review_borders(&mut c);
+        for _ in 0..DAY {
+            w.step(&mut c);
+        }
+        let b = &w.book.security.camps[0].border;
+        // The first regular review precedes the response by one tick in this fixture.
+        assert_eq!(b.peace.paid, 0);
+        for _ in 0..DAY {
+            w.step(&mut c);
+        }
+        let p = &w.book.security.camps[0].border.peace;
+        assert_eq!((p.paid, p.relief, p.recipient), (8, [6, 6], Some(1)));
+        assert!(c.valid_finance() && w.town(&c, 0).valid_finance());
+        let (mut w, mut c) = w.stage(&c)?.activate(0)?;
+        w.review_borders(&mut c);
+        assert_eq!(w.book.security.camps[0].border.peace.paid, 8);
+        for _ in 0..22 * DAY {
+            w.step(&mut c);
+        }
+        let p = &w.book.security.camps[0].border.peace;
+        assert_eq!((p.paid, p.relief, p.rounds), (32, [24, 24], 4));
+        w.stage(&c)?;
         Ok(())
     }
     #[test]

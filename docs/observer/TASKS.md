@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Peace accords 4 | Fund four weekly rounds of reparations and civilian recovery
+
+Fourteen muster checks passed, including balanced town ledgers and four payments across a save and map switch with duplicate review protection.
+
 ## 2026-12-30 | Peace accords 3 | Contest exposed outposts and preserve inhabited territory
 
 Thirteen focused tests passed including saving a disrupted outpost and restoring its supply after seven days. A garrisoned victor has priority over rival claims during the short truce.
