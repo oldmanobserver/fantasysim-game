@@ -2,8 +2,10 @@
 use super::*;
 mod council;
 mod diplomacy;
+mod factions;
 mod government;
 mod office;
+pub use factions::*;
 pub use government::*;
 pub use office::*;
 mod land;

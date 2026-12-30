@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Political life 2 | Connect faction support to worship and local traditions
+
+Household survey test passed for hardship, competing customs and library exchange. Ancestry informs diplomatic affinity and attendance determines civic preferences.
+
 ## 2026-12-30 | Political life 1 | Elect resident governors and hold early confidence votes
 
 43 connected tests passed. Governors use resident passports, ambitions and temperaments. Weekly review handles vacancies and two successive weeks of opposition.

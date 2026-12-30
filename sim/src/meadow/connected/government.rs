@@ -12,6 +12,8 @@ pub enum Mandate {
 pub struct Government {
     pub enabled: bool,
     #[serde(default)]
+    pub survey: Survey,
+    #[serde(default)]
     pub leader: Option<Governor>,
     #[serde(default)]
     pub successions: u32,
@@ -43,7 +45,8 @@ impl Government {
                 && d.is_multiple_of(7)
                 && day - d < 28
                 && self.mandate == winner(self.votes)
-        }) && self.dissent <= 1
+        }) && self.survey.valid()
+            && self.dissent <= 1
             && self.leader.is_none_or(|p| {
                 self.elected.is_some()
                     && p.since > 0
@@ -70,6 +73,7 @@ impl Government {
         if !self.enabled {
             return;
         }
+        self.survey = Survey::collect(c);
         if f.households.is_empty() {
             self.leader = None;
             self.dissent = 0;
@@ -77,16 +81,7 @@ impl Government {
             self.votes = [0; 3];
             return;
         }
-        let mut votes = [0; 3];
-        for a in f.households.values() {
-            votes[if a.cash < 8 {
-                0
-            } else if a.wages == 0 {
-                1
-            } else {
-                2
-            }] += 1;
-        }
+        let votes = self.survey.support;
         // Two consecutive weeks of two-thirds opposition trigger an early vote.
         let opposition = votes.iter().sum::<u32>() - votes[self.mandate as usize];
         if self.elected.is_some() && opposition * 3 >= votes.iter().sum::<u32>() * 2 {
@@ -172,6 +167,7 @@ impl Realm {
         self.book.withdraw(self.book.members[self.book.active].id);
         let g = &mut self.book.members[self.book.active].government;
         g.enabled = !g.enabled;
+        g.survey = Survey::default();
         g.leader = None;
         g.dissent = 0;
         g.elected = None;

@@ -84,6 +84,7 @@ impl Realm {
                         (
                             route,
                             complementary,
+                            m.government.survey.affinity(&p.government.survey),
                             m.government.partner == Some(p.id),
                             std::cmp::Reverse(p.id),
                         )

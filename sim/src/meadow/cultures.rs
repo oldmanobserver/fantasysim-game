@@ -9,9 +9,19 @@ pub struct Cultures {
     population: [u32; 3],
     served: [u32; 3],
     pub(super) exchange: u32,
+    #[serde(default)]
+    attendance: BTreeMap<Id, u8>,
     homes: BTreeMap<Id, ([u32; 3], u32, u32)>,
 }
 impl Cultures {
+    pub(super) fn participation(&self, id: Id) -> u8 {
+        self.attendance.get(&id).copied().unwrap_or_default()
+            | if self.homes.get(&id).is_some_and(|h| h.2 > 0) {
+                8
+            } else {
+                0
+            }
+    }
     pub(super) fn benefit(&self, i: usize) -> bool {
         self.patron == Some(i) && self.seasons[i] == 90 && self.served[i] > 0
     }
@@ -84,6 +94,9 @@ impl City {
             for (i, &n) in people.iter().enumerate() {
                 let take = n.min(left[i]);
                 left[i] -= take;
+                if take > 0 {
+                    *review.attendance.entry(home).or_default() |= 1 << i;
+                }
                 review.served[i] += take;
                 *local += take;
             }
@@ -106,6 +119,17 @@ impl City {
     }
     pub(super) fn valid_cultures(&self) -> bool {
         let c = &self.world.cultures;
+        if c.attendance.iter().any(|(id, &mask)| {
+            !(1..=7).contains(&mask)
+                || !c.homes.get(id).is_some_and(|(p, local, _)| {
+                    *local >= mask.count_ones()
+                        && p.iter()
+                            .enumerate()
+                            .all(|(i, &n)| n > 0 || mask & (1 << i) == 0)
+                })
+        }) {
+            return false;
+        }
         let mut pop = [0; 3];
         let mut local = 0;
         let mut shared = 0;
