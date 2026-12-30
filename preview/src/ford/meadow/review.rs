@@ -42,6 +42,7 @@ impl Meadow {
                     e.produced += 120;
                 }
                 if name == "connected_muster" {
+                    city.world.economy.spares = 40;
                     for order in [
                         Muster::Budget,
                         Muster::Claims,
@@ -64,7 +65,7 @@ impl Meadow {
                 realm.book.adjust(k, 0, 30).unwrap();
                 city.toggle_insurance();
                 for _ in 0..if name == "connected_muster" {
-                    5040
+                    5216
                 } else {
                     550
                 } {
@@ -79,8 +80,13 @@ impl Meadow {
                 } else {
                     breach::Command::Routes
                 });
-                self.camera.target = point(a + 5);
-                self.camera.radius = 19.;
+                if name == "connected_muster" {
+                    self.breach_command(breach::Command::Locate);
+                    assert_eq!(self.camera.radius, 9.);
+                } else {
+                    self.camera.target = point(a + 5);
+                    self.camera.radius = 19.;
+                }
             }
             "connected_government" | "connected_cabinet" => {
                 let cabinet = name == "connected_cabinet";

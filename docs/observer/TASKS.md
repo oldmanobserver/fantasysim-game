@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Field campaigns 4 | Locate marching troops and inspect supply and casualty reports
+
+Checked controls and GPU settings_offscreen. Locate troops centered the local company at 42 percent travel on the connected_muster capture. Final preview strict lint passed.
+
 ## 2026-12-30 | Field campaigns 3 | Resolve rival clashes and recover injured residents after a truce
 
 Nine muster checks passed. Updated labor assignments immediately on injury and recovery so both save states restore. Closed trade gates halt departures and allow recall.

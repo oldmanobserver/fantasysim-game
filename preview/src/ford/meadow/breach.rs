@@ -12,6 +12,7 @@ pub(super) enum Command {
     Scout,
     NextSite,
     Forces,
+    Locate,
     Recruit(Muster),
     Routes,
     Insurance,
@@ -63,6 +64,9 @@ impl Menu {
     pub fn hint(&self) -> &'static str {
         match self.tab {
             Some(Tab::Expedition) => "Choose Mine in Land to build stairs, then survey.",
+            Some(Tab::Frontiers) if self.forces => {
+                "Choose a pass. Locate troops centers the view on your company."
+            }
             Some(Tab::Frontiers) => {
                 "Keep a road near each ruin. Free companies choose their own trails."
             }
@@ -78,6 +82,16 @@ impl Meadow {
         let m = &mut self.breach;
         m.look = false;
         match cmd {
+            Locate => {
+                m.look = true;
+                if let Some(unit) = local_column(self.realm.as_deref(), m.corridor) {
+                    self.layer = 0;
+                    self.flight = Default::default();
+                    self.camera.target = point(unit.road[unit.progress as usize / 4]);
+                    self.camera.radius = 9.;
+                    self.zoom = 9.;
+                }
+            }
             Forces => {
                 m.forces ^= true;
                 m.look = true;
@@ -411,12 +425,24 @@ fn cave_map(seed: u32, c: &mut Canvas<Button>, r: &Ruin, w: &Wilds) {
     };
     c.center(576., 583., 0, &status, WHITE);
 }
+fn local_column(realm: Option<&connected::Realm>, index: usize) -> Option<&connected::Column> {
+    let book = &realm?.book;
+    let id = book.members[book.active].id;
+    let mut passes = book.security.camps.iter().filter(|c| c.towns.contains(&id));
+    let pass = passes.nth(index.checked_rem(passes.clone().count())?)?;
+    pass.border.columns[usize::from(pass.towns[1] == id)].as_ref()
+}
 fn muster_panel(c: &mut Canvas<Button>, g: &Meadow, index: usize) -> Vec<String> {
     let m = &g.city.world.wilds.militia;
     let mut lines = vec![
         format!("Muster   {} / {} ready", m.ready, m.cap()),
-        format!("Volunteers   {}", g.city.militia_capacity()),
-        format!("Total upkeep   {} cr", m.spent),
+        format!(
+            "Training {}/2   Eligible {}",
+            m.training,
+            g.city.militia_capacity()
+        ),
+        format!("Pay {} cr   Wounded {}", m.spent, m.wounded.len()),
+        format!("Used {} grain / {} tools", m.rations, m.equipment),
         if !g.city.threats_enabled() {
             "Peaceful / stood down"
         } else if m.budget == 0 {
@@ -460,24 +486,30 @@ fn muster_panel(c: &mut Canvas<Button>, g: &Meadow, index: usize) -> Vec<String>
         Disputed => format!("Dispute   day {} / 3", b.disputed_days),
     };
     let days = |t: u64| t.saturating_sub(book.tick).div_ceil(connected::DAY);
-    let status = if days(march.secured_until) > 0 {
+    let status = if b.contesting {
+        "Armed claim underway".into()
+    } else if days(march.secured_until) > 0 {
         format!("Safe for {} days", days(march.secured_until))
     } else if days(march.regroup_until) > 0 {
         format!("Regroup for {} days", days(march.regroup_until))
     } else if let Some(leader) = march.side {
         format!("Map {leader} leads   day {} / 3", march.days)
     } else {
-        "No active campaign".into()
+        if b.columns.iter().flatten().any(|u| !u.returning) {
+            "March to stronghold"
+        } else {
+            "No active campaign"
+        }
+        .into()
     };
     lines.extend([
-        String::new(),
         format!(
             "Pass {} of {}   /   {a} - {z}",
             index % passes.len() + 1,
             passes.len()
         ),
         state,
-        format!("Disputes   {}", b.disputes),
+        format!("Disputes {}   Battles {}", b.disputes, b.battles),
         if b.pact {
             "Defense pact active"
         } else {
@@ -486,7 +518,11 @@ fn muster_panel(c: &mut Canvas<Button>, g: &Meadow, index: usize) -> Vec<String>
         .into(),
         status,
         format!("Won {}   Lost {}", march.wins, march.defeats),
-        "Reviewed daily".into(),
+        if days(b.truce_until) > 0 {
+            format!("Truce   {} days", days(b.truce_until))
+        } else {
+            format!("Total wounded   {}", m.casualties)
+        },
     ]);
     c.panel([265., 416., 620., 193.], BG);
     c.text(290., 435., 2, camp.faction(), GOLD);
@@ -511,6 +547,23 @@ fn muster_panel(c: &mut Canvas<Button>, g: &Meadow, index: usize) -> Vec<String>
             &format!("Map {town}   /   {} troops", b.troops[i]),
             WHITE,
         );
+        let label = if b.shortage[i] != connected::Shortage::None {
+            format!("Need {:?}", b.shortage[i])
+        } else if let Some(unit) = &b.columns[i] {
+            let pct = 100 * unit.progress / unit.end().max(1);
+            if unit.blocked {
+                "Road blocked".into()
+            } else if unit.returning {
+                format!("Returning   {}%", 100 - pct)
+            } else if unit.progress == unit.end() {
+                "At pass".into()
+            } else {
+                format!("Marching   {pct}%")
+            }
+        } else {
+            "At home".into()
+        };
+        c.text(x, 581., 0, &label, SOFT);
         for k in 0..3 {
             c.rect(
                 [x + k as f32 * 86., 561., 80., 12.],
@@ -707,6 +760,9 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             let local = &g.city.world.wilds.militia;
             tool("Back to frontiers", Forces, false);
             tool("Next pass", NextRoad, false);
+            if local_column(g.realm.as_deref(), m.corridor).is_some() {
+                tool("Locate troops", Locate, false);
+            }
             tool(
                 ["Funding OFF", "Watch   6 cr/wk", "Levy   12 cr/wk"][local.budget as usize],
                 Recruit(Muster::Budget),
@@ -716,6 +772,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 ("Claims", Muster::Claims, local.claims),
                 ("Defense pact", Muster::Pact, local.pact),
                 ("Campaigns", Muster::Campaign, local.campaign),
+                ("Armed claims", Muster::Contest, local.contest),
             ] {
                 tool(
                     &format!("{label} {}", if on { "ON" } else { "OFF" }),
@@ -734,9 +791,9 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 muster_panel(c, g, m.corridor),
                 [
                     "Weekly pay   2 cr per guard",
-                    "One guard stays home.",
-                    "Pacts need both towns.",
-                    "Campaigns start at risk 3.",
+                    "1 tool per departing guard",
+                    "1 grain per guard per day",
+                    "Armed claims need both.",
                 ],
             )
         }
@@ -1262,6 +1319,8 @@ mod tests {
         g.act(Breach(Page(Tab::Frontiers)));
         g.act(Breach(Forces));
         g.act(Breach(Recruit(Muster::Budget)));
+        g.act(Breach(Recruit(Muster::Contest)));
+        assert!(g.city.world.wilds.militia.contest);
         assert!(g.city.world.wilds.militia.cap() == 3 && !panel::draw(&mut g).is_empty());
         g.act(Breach(Forces));
         g.act(Breach(Routes));
