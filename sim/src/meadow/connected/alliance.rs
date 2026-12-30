@@ -115,6 +115,142 @@ impl Peace {
         }
     }
 }
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Regional {
+    pub pending: bool,
+    pub since: u64,
+}
+impl Regional {
+    pub fn active(self) -> bool {
+        self.since != 0
+    }
+    pub(super) fn valid(self, tick: u64) -> bool {
+        if self.active() {
+            !self.pending
+                && self.since >= 14 * DAY
+                && self.since <= tick
+                && self.since.is_multiple_of(7 * DAY)
+        } else {
+            !self.pending || tick >= 7 * DAY
+        }
+    }
+}
+pub fn shared_watch(members: &[Member], ids: [u64; 2]) -> bool {
+    members.iter().any(|m| {
+        !ids.contains(&m.id)
+            && ids
+                .iter()
+                .all(|&id| m.government.relation(id).regional.active())
+    })
+}
+impl Realm {
+    pub(super) fn regional_review(&mut self, live: &City) {
+        let tick = self.book.tick;
+        let conditions: Vec<_> = (0..self.book.members.len())
+            .map(|i| {
+                let town = self.town(live, i);
+                (town.world.trade.closed, town.threats_enabled())
+            })
+            .collect();
+        let members = &mut self.book.members;
+        for i in 0..members.len() {
+            for j in i + 1..members.len() {
+                let ids = [members[i].id, members[j].id];
+                let prev = members[i].government.relation(ids[1]).regional;
+                let camp = self.book.security.camps.iter().find(|c| c.towns == ids);
+                let risk = if conditions[i].1 && conditions[j].1 {
+                    camp.map_or(0, |c| c.risk(tick))
+                } else {
+                    0
+                };
+                let conflict = camp.is_some_and(|c| {
+                    c.border.contesting
+                        || c.border.truce_until > tick && c.border.peace.until <= tick
+                });
+                let support = [(i, j), (j, i)].iter().all(|&(a, b)| {
+                    let g = &members[a].government;
+                    let peer = members[b].id;
+                    let r = g.relation(peer);
+                    let vote = g.outlook(peer, tick, risk, conditions[a].0);
+                    vote.blocker.is_none()
+                        && if prev.active() {
+                            vote.score >= 25
+                        } else {
+                            vote.consents() && (r.memory.mutual(tick) || risk >= 3 || r.alliance)
+                        }
+                });
+                let next = if conflict || !support {
+                    Regional::default()
+                } else if prev.active() {
+                    prev
+                } else if prev.pending {
+                    Regional {
+                        pending: false,
+                        since: tick,
+                    }
+                } else {
+                    Regional {
+                        pending: true,
+                        since: 0,
+                    }
+                };
+                if next == prev {
+                    continue;
+                }
+                for (a, b) in [(i, j), (j, i)] {
+                    let peer = members[b].id;
+                    let g = &mut members[a].government;
+                    g.ties.entry(peer).or_default().regional = next;
+                    if next.active() != prev.active() {
+                        let action = if next.active() { "joined" } else { "ended" };
+                        g.record(
+                            tick / DAY,
+                            format!("Regional alliance {action} / Map {peer}"),
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+#[test]
+fn alliance_three_towns_share_watch_and_withdraw() -> Result<(), String> {
+    let (mut w, mut c, _) = trade::tests::security_fixture()?;
+    w.add(c.clone(), None)?;
+    for m in &mut w.book.members {
+        m.government.enabled = true;
+    }
+    w.step(&mut c);
+    for (i, j) in [(0, 3), (1, 3), (2, 1), (2, 2)] {
+        let r = w.book.members[i].government.ties.entry(j).or_default();
+        r.trust = 45;
+        r.memory.import = 1;
+        r.memory.export = 1;
+    }
+    for _ in 1..7 * DAY {
+        w.step(&mut c);
+    }
+    assert!(w.book.members[0].government.relation(3).regional.pending);
+    let (mut w, mut c) = w.stage(&c)?.activate(2)?;
+    for _ in 0..7 * DAY {
+        w.step(&mut c);
+    }
+    assert!(shared_watch(&w.book.members, [1, 2]));
+    assert!(w.book.valid_relations());
+    let mut broken = w.stage(&c)?;
+    broken.book.members[0]
+        .government
+        .ties
+        .get_mut(&3)
+        .unwrap()
+        .regional = Regional::default();
+    assert!(!broken.book.valid_relations());
+    w.toggle_government();
+    assert!(!shared_watch(&w.book.members, [1, 2]));
+    w.stage(&c)?;
+    Ok(())
+}
 #[test]
 fn alliance_renewal_needs_both_councils() -> Result<(), String> {
     let (mut w, mut c, _) = trade::tests::security_fixture()?;

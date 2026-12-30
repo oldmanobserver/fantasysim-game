@@ -215,6 +215,7 @@ impl Realm {
             );
         }
         self.diplomacy(live, day);
+        self.regional_review(live);
     }
 }
 

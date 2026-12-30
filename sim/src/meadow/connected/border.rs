@@ -227,7 +227,12 @@ impl Realm {
             });
             let claims = [0, 1].map(|s| b.troops[s] > 0 && policies[ix[s]].1.claims);
             let power = [0, 1].map(|s| b.troops[s] + policies[ix[s]].2);
-            if peace && claims == [true, true] {
+            let allied = book.members[ix[0]]
+                .government
+                .relation(ids[1])
+                .regional
+                .active();
+            if (peace || allied) && claims == [true, true] {
                 b.disputed_days = 0;
                 b.control = Control::Shared;
             } else {
@@ -247,6 +252,7 @@ impl Realm {
             let clash = claims == [true, true]
                 && !agree
                 && !peace
+                && !allied
                 && b.peace.proposer.is_none()
                 && tick >= b.truce_until
                 && ix.iter().all(|&i| policies[i].1.contest);

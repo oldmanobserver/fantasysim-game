@@ -993,7 +993,7 @@ impl Realm {
                 book.security
                     .dispatch(&mut book.members, l, a, b, book.tick);
             } else if outcome.is_ok() {
-                if let Some(msg) = book.security.crossing(l, a, b, book.tick) {
+                if let Some(msg) = book.security.crossing(l, a, b, book.tick, &book.members) {
                     if j != book.active {
                         book.members[j].away.earned +=
                             u64::from(l.load.as_ref().unwrap().indemnity);

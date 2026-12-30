@@ -25,6 +25,16 @@ impl Book {
     pub(super) fn withdraw(&mut self, id: u64) {
         for m in &mut self.members {
             let g = &mut m.government;
+            if m.id == id {
+                for r in g.ties.values_mut() {
+                    r.regional = Regional::default();
+                }
+            } else if let Some(r) = g.ties.get_mut(&id) {
+                if r.regional.active() {
+                    g.record(self.tick / DAY, format!("Map {id} left regional alliance"));
+                }
+                g.ties.get_mut(&id).unwrap().regional = Regional::default();
+            }
             if (m.id == id || g.partner == Some(id)) && g.partner.is_some() {
                 g.cancel_alliance();
                 g.partner = None;

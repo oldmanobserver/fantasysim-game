@@ -192,7 +192,8 @@ impl Realm {
                 5
             };
             // Alliance concessions apply only to new autonomous offers.
-            let ask = if m.government.relation(to).alliance {
+            let relation = m.government.relation(to);
+            let ask = if relation.alliance || relation.regional.active() {
                 ask - 1
             } else {
                 ask

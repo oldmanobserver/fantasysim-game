@@ -3,6 +3,8 @@ use super::*;
 #[serde(deny_unknown_fields)]
 pub struct Relation {
     #[serde(default)]
+    pub regional: Regional,
+    #[serde(default)]
     pub memory: Memory,
     pub trust: u8,
     pub grievance: u8,
@@ -56,6 +58,10 @@ impl Book {
                     && r.grievance <= 6
                     && self.members.iter().any(|p| {
                         p.id == id
+                            && r.regional.valid(self.tick)
+                            && r.regional == p.government.relation(m.id).regional
+                            && (r.regional == Regional::default()
+                                || m.government.enabled && p.government.enabled)
                             && (!r.alliance
                                 || (m.government.partner == Some(id)
                                     && p.government.relation(m.id).alliance

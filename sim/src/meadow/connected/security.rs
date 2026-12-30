@@ -230,6 +230,7 @@ impl Security {
         a: &City,
         b: &mut City,
         tick: u64,
+        members: &[Member],
     ) -> Option<String> {
         let x = l.load.as_mut()?;
         if !x.exposed || x.elapsed != 360 || !a.threats_enabled() || !b.threats_enabled() {
@@ -255,6 +256,11 @@ impl Security {
             Control::Disputed => (risk + 1).min(10),
             Control::Open if !camp.border.pact => risk,
             _ => risk.saturating_sub(1),
+        };
+        let risk = if shared_watch(members, camp.towns) {
+            risk.saturating_sub(1)
+        } else {
+            risk
         };
         let bonus = match camp.kind() {
             0 => x.cost >= 60,

@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional alliances 3 | Form regional alliances and share early warnings and supply concessions
+
+Five focused checks passed. Three-town checks covered reciprocal ratification, common ally protection, map switching, invalid one-sided state and immediate withdrawal.
+
 ## 2026-12-30 | Regional alliances 2 | Require both elected councils to extend a peace treaty
 
 Four focused checks passed. A map switch at expiry renewed peace for 28 days without repeating settlement payments. Manual rule let it lapse on the next review.
