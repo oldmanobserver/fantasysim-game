@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Civic life 1 | Elect household mandates and fund weekly local grants
+
+Ballot, budget and frontier government tests passed. Government is disabled until the player delegates.
+
 ## 2026-12-30 | Audit 2 | Cross-check fourteen design chapters and CR01-08
 
 See Road-to-1.md for working paths, acceptance checks and remaining release risks. Historical implementation snapshots retained.

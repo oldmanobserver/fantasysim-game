@@ -240,7 +240,9 @@ impl Book {
     pub(super) fn valid_trade(&self) -> bool {
         let known = |id| self.members.iter().any(|m| m.id == id);
         let mut keys = std::collections::BTreeSet::new();
-        self.members.iter().all(|m| m.bulletin.len() <= 160)
+        self.members
+            .iter()
+            .all(|m| m.bulletin.len() <= 160 && m.government.valid(self.tick / DAY))
             && self.events.len() <= 256
             && self
                 .events
@@ -878,6 +880,7 @@ impl Realm {
         self.match_orders(live);
         if daily {
             self.mutual_aid(live);
+            self.govern_towns(live);
             self.review_supplies(live);
         }
         self.migrate(live);

@@ -1,6 +1,8 @@
 //! A connected world is a separate save. Original single-town slots stay independent.
 use super::*;
 mod council;
+mod government;
+pub use government::*;
 mod land;
 mod mutual;
 mod planning;
@@ -20,6 +22,8 @@ pub const LIMIT: usize = 6;
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Member {
+    #[serde(default)]
+    pub government: Government,
     #[serde(default)]
     pub supply: Supply,
     #[serde(default)]
@@ -116,6 +120,7 @@ impl Realm {
         town.undo.clear();
         town.redo.clear();
         self.book.members.push(Member {
+            government: Default::default(),
             supply: Supply::Manual,
             bulletin: String::new(),
             frontier: Default::default(),
