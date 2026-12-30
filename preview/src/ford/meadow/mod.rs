@@ -111,6 +111,7 @@ enum Button {
 type CityScore = (u64, u32, u64, usize, u32, u32);
 pub struct Meadow {
     visual_detail: [u8; 12],
+    realm: Option<Box<observer_sim::meadow::connected::Realm>>,
     menu: home::Menu,
     training: tutorial::Training,
     lesson: Option<usize>,
@@ -201,6 +202,7 @@ impl Meadow {
     fn from_city(city: City) -> Self {
         Self {
             visual_detail: [2; 12],
+            realm: None,
             menu: Default::default(),
             training: Default::default(),
             lesson: None,
@@ -507,6 +509,28 @@ impl Meadow {
         Ok(())
     }
     fn act(&mut self, b: Button) {
+        if self.realm.is_some()
+            && matches!(
+                b,
+                Button::Undo
+                    | Button::Redo
+                    | Button::Studio(_)
+                    | Button::History(
+                        history::Action::Review(_)
+                            | history::Action::Jump(_)
+                            | history::Action::Rewind
+                            | history::Action::Wedding
+                            | history::Action::Pin
+                            | history::Action::Fork
+                            | history::Action::Return
+                    )
+            )
+        {
+            self.message =
+                "Connected maps use shared time. Restore all maps in World Atlas.".into();
+            self.hud = true;
+            return;
+        }
         if !self.in_district {
             match b {
                 Button::Elevate(n) => {

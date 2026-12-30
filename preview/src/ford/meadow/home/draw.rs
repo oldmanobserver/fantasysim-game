@@ -61,6 +61,11 @@ impl Meadow {
         );
         let m = &self.menu;
         let f = m.focus;
+        if m.page == Atlas {
+            self.atlas_draw(&mut c);
+            self.menu.buttons = c.buttons;
+            return c.mesh;
+        }
         if m.page == Lessons {
             c.rect([150., 33., 980., 654.], GOLD);
             c.panel([152., 35., 976., 650.], PINE);
@@ -193,6 +198,8 @@ impl Meadow {
                 }
             }
             let title = match m.page {
+                Atlas => "World Atlas",
+                Confirm(RealmOp(_)) => "Connected Realms",
                 Root => "Alder Vale",
                 New => "New Game",
                 Load => "Load Game",
@@ -318,6 +325,10 @@ impl Meadow {
                     Confirm(a) => {
                         crest(&mut c, 305., 215.);
                         let message = match a {
+                            RealmOp(op) => op.prompt(),
+                            _ if self.realm.is_some() && matches!(a, Quit | Read(_) | Start(_)) => {
+                                "Save all maps and leave?".into()
+                            }
                             Launch(..) => "Replace this checkpoint?".into(),
                             Write(i) => format!("Replace the town in slot {}?", i + 1),
                             Quit if !m.playing => "Close Fantasy Observer?".into(),
@@ -330,6 +341,7 @@ impl Meadow {
                             match a {
                                 Quit => "Quit to Desktop",
                                 Launch(..) => "Replay chapter",
+                                RealmOp(_) => "Confirm",
                                 Write(_) => "Overwrite",
                                 Read(_) => "Load Game",
                                 _ => "Start New Game",
@@ -359,6 +371,22 @@ impl Meadow {
                     f,
                 );
             }
+        }
+        if matches!(m.page, Root | New | Load)
+            && !self.in_district
+            && self.training.previous.is_none()
+            && !self.guided()
+            && self.studio.draft.is_none()
+        {
+            c.panel([632., 261., 470., 153.], PINE);
+            c.text(656., 282., 1, "Connected Realms", GOLD);
+            c.text(656., 315., 0, "Build and link independent towns.", WHITE);
+            c.button(
+                [656., 351., 418., 43.],
+                "World Atlas",
+                RealmOp(atlas::Op::Open),
+                f == Some(c.buttons.len()),
+            );
         }
         if let Some(([x, y, w, h], _)) = f
             .filter(|_| matches!(m.page, Settings(_)))

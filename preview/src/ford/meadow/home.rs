@@ -1,6 +1,7 @@
 //! Front door and pause menu. A title tableau is never the player's city.
 use super::*;
 use std::path::Path;
+mod atlas;
 mod draw;
 mod options;
 mod preferences;
@@ -15,6 +16,7 @@ enum Page {
     #[default]
     Closed,
     Root,
+    Atlas,
     Lessons,
     New,
     Save,
@@ -24,6 +26,7 @@ enum Page {
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Action {
+    RealmOp(atlas::Op),
     Go(PageLink),
     Resume,
     Browse,
@@ -57,6 +60,7 @@ struct Slot {
 }
 #[derive(Default)]
 pub(super) struct Menu {
+    preview: Option<Box<observer_sim::meadow::connected::Realm>>,
     page: Page,
     back: Page,
     playing: bool,
@@ -217,6 +221,10 @@ impl Meadow {
         self.enter(Root);
     }
     pub(super) fn slots(&mut self, save: bool) {
+        if save && self.realm.is_some() {
+            self.realm_op(atlas::Op::SaveAll);
+            return;
+        }
         self.scan();
         self.enter(if save { Save } else { Load });
     }
@@ -225,6 +233,7 @@ impl Meadow {
         next.load_advice(&self.menu.root);
         next.menu = std::mem::take(&mut self.menu);
         next.menu.session.elapsed = 0.;
+        next.menu.preview = None;
         next.menu.playing = true;
         next.menu.show(Closed);
         next.size = self.size;
@@ -305,6 +314,10 @@ impl Meadow {
         }
         let confirm = match action {
             Launch(n, false) => self.menu.progress[n as usize - 1].step.is_some(),
+            RealmOp(
+                atlas::Op::Link(_) | atlas::Op::NewMap | atlas::Op::Recover | atlas::Op::Remove(_),
+            ) => true,
+            RealmOp(atlas::Op::Visit(_)) => self.menu.playing && self.realm.is_none(),
             Start(_) | Read(_) => self.menu.playing,
             Write(i) => self.menu.slots[i].occupied,
             Quit => true,
@@ -320,7 +333,15 @@ impl Meadow {
         } else {
             action
         };
+        if self.realm.is_some() && matches!(action, Start(_) | Read(_) | Quit) {
+            if let Err(e) = self.save_realm() {
+                self.enter(Atlas);
+                self.menu.note = e;
+                return;
+            }
+        }
         match action {
+            RealmOp(op) => self.realm_op(op),
             Browse => self.open_chapters(),
             Launch(n, resume) => self.launch_chapter(n, resume),
             Skip(n) => {

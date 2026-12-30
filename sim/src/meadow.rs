@@ -69,6 +69,7 @@ pub mod book;
 pub mod budgets;
 pub mod campaign;
 pub mod careers;
+pub mod connected;
 pub mod creator;
 pub mod crises;
 pub mod cultures;

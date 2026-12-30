@@ -513,7 +513,11 @@ impl Meadow {
             s.elapsed += dt;
             if s.elapsed >= 300. * interval as f32 {
                 s.elapsed = 0.;
-                if let Err(e) = self.city.save_verified(&self.menu.root.join("autosave")) {
+                if let Err(e) = if self.realm.is_some() {
+                    self.save_realm()
+                } else {
+                    self.city.save_verified(&self.menu.root.join("autosave"))
+                } {
                     self.message = e;
                     self.hud = true
                 }

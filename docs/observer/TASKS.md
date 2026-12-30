@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | CR-A | Link and switch maps with verified world checkpoints
+
+One local world per profile, six compatible members. Link, switch and export test preserved three independent slots. Core tests cover stale writes and corrupt checkpoint recovery.
+
 ## 2026-12-30 | Connected Realms design review
 
 Documentation only. In fantasysim-items, docs/observer/CONTENT.md indexes the eight live documents in 2026/Requirements. The GDD §8.3 and CR01–CR03 record the requested two-map workflow. CR04–CR08, data, technical, simulation, interface, feasibility and roadmap sections propose how to deliver and verify it. In fantasysim-game, docs/observer/PLAN.md records the implementation entry point. No runtime or historical baseline changes for this review.
