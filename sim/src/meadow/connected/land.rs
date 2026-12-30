@@ -287,6 +287,9 @@ impl Site {
 impl Realm {
     pub(super) fn frontier_tick(&mut self, live: &mut City) {
         for (m, slot) in self.book.members.iter_mut().zip(&mut self.towns) {
+            if m.frontier.auto_homes && self.book.tick % DAY == DAY / 2 {
+                m.frontier.review_housing(slot.as_mut().unwrap_or(live));
+            }
             if self.book.tick.is_multiple_of(7 * DAY) {
                 let c = slot.as_mut().unwrap_or(live);
                 for i in 0..m.frontier.sites.len() {

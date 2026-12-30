@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional balance 1 | Fund automatic roadside homes for waiting households
+
+Opt-in daily infill uses normal construction and protects settlements, already zoned land and town reserves. Recovery test passed with an unfunded check, reload and resident identity verification.
+
 ## 2026-12-30 | LFX-5 | Exercise a decade of regional trade and population change
 
 Added annual reloads, a one-year regression, menu coverage, player guidance and ten-year results in PLAN.md. Workspace verification, offscreen controls and release trial passed. One family remained in the annual housing queue.

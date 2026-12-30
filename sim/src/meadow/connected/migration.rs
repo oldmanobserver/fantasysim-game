@@ -4,6 +4,10 @@ pub struct Frontier {
     pub migration: bool,
     #[serde(default)]
     pub voluntary: bool,
+    #[serde(default)]
+    pub auto_homes: bool,
+    #[serde(default)]
+    pub housing_note: String,
     #[serde(default, alias = "site", deserialize_with = "members")]
     pub sites: Vec<Site>,
     #[serde(default)]
@@ -64,7 +68,8 @@ impl Book {
         let known = |id| self.members.iter().any(|m| m.id == id);
         let mut busy = std::collections::BTreeSet::new();
         self.members.iter().all(|m| {
-            m.frontier.arrived < u64::MAX / 2
+            m.frontier.housing_note.len() < 100
+                && m.frontier.arrived < u64::MAX / 2
                 && m.frontier.left < u64::MAX / 2
                 && m.frontier.settlers.len() <= 6
                 && m.frontier.selected < m.frontier.sites.len().max(1)

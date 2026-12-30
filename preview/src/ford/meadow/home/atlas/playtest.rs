@@ -291,6 +291,7 @@ fn frontier_menu() -> Result<(), String> {
     press(&mut g, RealmOp(Frontiers));
     press(&mut g, RealmOp(Migration));
     press(&mut g, RealmOp(Opportunity));
+    press(&mut g, RealmOp(AutoHomes));
     for op in [
         Policy::Find,
         Policy::Survey,

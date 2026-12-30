@@ -23,6 +23,29 @@ impl Meadow {
         c.text(86., 133., 1, "Households", GOLD);
         btn(
             c,
+            [242., 115., 230., 40.],
+            if f.auto_homes {
+                "Auto homes / On"
+            } else {
+                "Auto homes / Off"
+            },
+            AutoHomes,
+        );
+        if f.auto_homes {
+            c.text(
+                86.,
+                595.,
+                0,
+                if f.housing_note.is_empty() {
+                    "Daily review / 12 crowns per home"
+                } else {
+                    &f.housing_note
+                },
+                SOFT,
+            );
+        }
+        btn(
+            c,
             [86., 173., 386., 42.],
             if f.migration {
                 "Stop new migrations"
@@ -115,7 +138,7 @@ impl Meadow {
                     });
                 c.text(
                     86.,
-                    419. + i as f32 * 26.,
+                    416. + i as f32 * 23.,
                     0,
                     &format!("Map {}   /   #{}   /   {}{}", id.map, id.person, home, kin),
                     WHITE,
@@ -125,7 +148,7 @@ impl Meadow {
         c.text(575., 133., 1, "Frontier territory", GOLD);
         btn(
             c,
-            [86., 566., 386., 40.],
+            [86., 549., 386., 38.],
             if f.voluntary {
                 "Voluntary moves / On"
             } else {
