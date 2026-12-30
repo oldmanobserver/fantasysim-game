@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Wilderness 4 | Show frontier contracts, adventurers and cave encounters
+
+C > Frontiers gains Contracts and Volunteers. Focused UI and GPU tests passed. Inspected target/settings-review/vale_guild.png showing two drakes and a warden and scout on approach.
+
 ## 2026-12-30 | Wilderness 3 | Grow wilderness packs and mobilize escorts after casualties
 
 Optional threats grow to four beasts even without a company. Linked watch houses and wardens help expeditions. Five wilderness tests passed including a hostile rescue replay from an injury.

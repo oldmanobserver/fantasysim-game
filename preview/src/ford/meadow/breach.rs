@@ -11,6 +11,8 @@ pub(super) enum Tab {
 pub(super) enum Command {
     Scout,
     NextSite,
+    Contracts,
+    Roster,
     Patrol,
     Toggle,
     Page(Tab),
@@ -23,6 +25,7 @@ use Command::*;
 pub(super) struct Menu {
     pub tab: Option<Tab>,
     pub look: bool,
+    roster: bool,
     site: usize,
     party: ExpeditionAction,
     defense: DefenseAction,
@@ -32,6 +35,7 @@ impl Default for Menu {
         Self {
             tab: None,
             look: false,
+            roster: false,
             site: 0,
             party: ExpeditionAction::Survey,
             defense: DefenseAction::Rally,
@@ -57,8 +61,17 @@ impl Meadow {
         let m = &mut self.breach;
         m.look = false;
         match cmd {
+            Contracts => {
+                self.city.toggle_contracts();
+                m.look = true;
+            }
+            Roster => {
+                m.roster ^= true;
+                m.look = true;
+            }
             Scout | NextSite | Page(Tab::Frontiers) => {
                 m.tab = Some(Tab::Frontiers);
+                m.roster = false;
                 m.look = true;
                 let n = self.city.world.wilds.ruins.len();
                 if cmd == Scout {
@@ -271,7 +284,25 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             let w = &g.city.world.wilds;
             let threats = g.city.threats_enabled();
             tool("Scout ruins   40", Scout, false);
-            tool("Next ruin", NextSite, false);
+            tool("Next site", NextSite, false);
+            tool(
+                if w.contracts {
+                    "Contracts ON"
+                } else {
+                    "Contracts OFF"
+                },
+                Contracts,
+                w.contracts,
+            );
+            tool(
+                if m.roster {
+                    "Site journal"
+                } else {
+                    "Volunteers"
+                },
+                Roster,
+                m.roster,
+            );
             tool(
                 if threats {
                     "Threats   ON"
@@ -295,6 +326,13 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 "Scout open land near a road.".into(),
                 "Or clear a completed castle.".into(),
                 "Free companies seek relics.".into(),
+                "".into(),
+                format!("Guild fund   {} cr", g.city.world.associations.guild_fund()),
+                "Weekly contracts cost 12 cr.".into(),
+                "Serve homes with a Guild.".into(),
+                "Need members, influence 10".into(),
+                "and a limited treasury.".into(),
+                "P > Peoples > Associations".into(),
             ];
             if let Some(r) = w.ruins.get(m.site) {
                 lines = vec![
@@ -304,16 +342,45 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                         w.ruins.len(),
                         r.founded
                     ),
-                    r.former
-                        .map_or("Ancient ruin".into(), |k| format!("Your former {k:?}")),
+                    r.former.map_or(
+                        if r.cave() {
+                            "Drake cave"
+                        } else {
+                            "Ancient ruin"
+                        }
+                        .into(),
+                        |k| format!("Your former {k:?}"),
+                    ),
                     format!("Location {}, {}", r.at % SIDE, r.at / SIDE),
                     if threats && r.found.is_none() {
-                        format!("{}   Risk {}/8", r.beast(), r.pressure)
+                        format!("{} x{}  Risk {}/8", r.beast(), r.beasts, r.pressure)
                     } else {
                         "Peaceful survey".into()
                     },
-                    format!("Retreat costs   {} cr", r.losses),
+                    if r.contract {
+                        format!("Guild bounty 8   Injuries {}", r.setbacks)
+                    } else {
+                        format!("Retreat costs   {} cr", r.losses)
+                    },
                 ];
+                if let Some([a, b]) = r.party {
+                    lines.push(format!(
+                        "{} and {}",
+                        VOLUNTEERS[a as usize], VOLUNTEERS[b as usize]
+                    ));
+                    lines.push(format!(
+                        "{} / {}",
+                        CALLINGS[a as usize % 3],
+                        CALLINGS[b as usize % 3]
+                    ));
+                }
+                if threats && r.found.is_none() {
+                    lines.push(format!(
+                        "Escort +{}   Warden +{}",
+                        r.response,
+                        u8::from(r.has_role(2))
+                    ));
+                }
                 if let Some(i) = r.company {
                     let t = &w.teams[i as usize];
                     lines.push(format!("{}   XP {}", COMPANIES[i as usize], t.experience));
@@ -347,14 +414,43 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                     lines.push("Awaiting a company and road".into());
                 }
             }
+            if m.roster {
+                lines = vec![
+                    format!(
+                        "Guild {} cr   Cost 12",
+                        g.city.world.associations.guild_fund()
+                    ),
+                    "Name / Role / Fame / Purse".into(),
+                ];
+                for (i, h) in w.heroes.iter().enumerate() {
+                    let rest = h.ready.saturating_sub(g.city.world.ticks);
+                    lines.push(if rest > 0 {
+                        format!("{} rests {} ticks", VOLUNTEERS[i], rest)
+                    } else {
+                        format!(
+                            "{}  {}  {}  {} cr",
+                            VOLUNTEERS[i],
+                            CALLINGS[i % 3],
+                            h.renown,
+                            h.purse
+                        )
+                    });
+                }
+                lines.push("Scout speeds the search.".into());
+                lines.push("Medic halves recovery.".into());
+            }
             (
-                "Frontier journal",
+                if m.roster {
+                    "Volunteers"
+                } else {
+                    "Frontier journal"
+                },
                 lines,
                 [
                     "Threats apply citywide.",
-                    "High risk costs 4 per retreat",
-                    "up to 40 per site. A staffed",
-                    "Keep protects linked roads.",
+                    "Manual retreat costs 4 cr.",
+                    "Guild parties get free aid.",
+                    "Watch houses help by road.",
                 ],
             )
         }
@@ -486,6 +582,10 @@ mod tests {
         g.city.edit(a, a + 12, Road);
         g.act(Breach(Toggle));
         g.act(Breach(Page(Tab::Frontiers)));
+        g.act(Breach(Contracts));
+        assert!(g.city.world.wilds.contracts);
+        g.act(Breach(Roster));
+        assert!(g.breach.roster && !panel::draw(&mut g).is_empty());
         let cash = g.city.world.finance.cash;
         let before = view::buildings(&g).0.len();
         g.act(Breach(Scout));

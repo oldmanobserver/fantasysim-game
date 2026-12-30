@@ -1687,6 +1687,37 @@ impl Meadow {
             self.camera.target = point(pos(51, 46));
             self.camera.radius = 20.;
         }
+        if name == "vale_guild" {
+            self.city = City::new(46, [36, 12, 16, 30, 24]);
+            let a = pos(44, 46);
+            self.city.author(creator::Action::Village, a, a).unwrap();
+            self.city
+                .place_service(a + 2 - 2 * SIDE, services::Kind::Guild)
+                .unwrap();
+            self.city.association_policy(true);
+            self.city.toggle_contracts();
+            self.city.defense_action(0, DefenseAction::Threats).unwrap();
+            for _ in 0..7 * 720 {
+                self.city.step();
+                if self
+                    .city
+                    .world
+                    .wilds
+                    .ruins
+                    .first()
+                    .is_some_and(|r| r.beasts >= 2 && r.company.is_some())
+                {
+                    break;
+                }
+            }
+            self.breach_command(breach::Command::Page(breach::Tab::Frontiers));
+            self.camera.target = point(self.city.world.wilds.ruins[0].at) + V::Y * 0.8;
+            self.camera.radius = 9.;
+            self.camera.yaw = 0.18;
+            self.camera.pitch = 0.48;
+            self.zoom = self.camera.radius;
+            self.refresh();
+        }
         if name == "vale_associations" {
             self.city = City::new(self.city.world.seed, self.city.capacity);
             let a = pos(44, 46);
