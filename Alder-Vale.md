@@ -361,6 +361,18 @@ With citywide threats on, packs can reach four beasts at an unexplored site. A s
 
 Only one guild contract can be open. If work stalls, clear the site and restore a path to a road. Turning off Contracts stops future postings and leaves the current bounty intact. Guild cave contracts also lead underground. For a mine breach, use the separate Expedition tab.
 
+### Bounty board and caravan guards
+
+Open **C > Frontiers > Bounty board** to inspect local work and Connected Realms wardens. **Bounties** starts off in each town. Turn it on to authorize merchant and artisan funds for repeat jobs and caravan guards. Contributions still need **Dues** or **Grants** under **P > Peoples > Associations**. A sponsor needs members and at least ten influence. Switching off Bounties stops new hires and lets paid work finish.
+
+**Repeat work.** Complete a natural site through scouting or a Guild contract. At the weekly review a new discovery takes priority. If no guild expedition is open, four crowns can send two available volunteers back along an explored trail. They each earn two on return. The Volunteers purse includes this pay. Repeat jobs grant no new relics or career levels. Leave Contracts off and Bounties on to concentrate on old trails.
+
+**Hunting.** With threats enabled a pack can resettle an explored site. An unattended pack grows from two up to four. A trained warden helps the pair clear it faster. With threats off the party surveys the trail peacefully. Clear a blocked path to let them return. Completing either job protects departures across the town for seven days.
+
+**Caravan guards.** Connect two maps and provide a market, gate and working cart roads on both ends. When the seller enables threats, physical shipments outside road cover wait 90 to 180 ticks before departing unguarded. The seller can spend three association crowns to hire an available warden and skip the delay. Cargo, prices and buyer payments follow the trade agreement. A closed gate or broken road still stops a guarded cart. Timed routes without physical road legs are exempt.
+
+Each connected town supplies one regional warden. They travel with paid cargo, earn three crowns on delivery and can take another escort from the destination for one day. Visiting wardens have hiring priority. Without another job they spend one day returning home. The board shows their town or journey and lifetime earnings. These wardens are separate from the nine local volunteers.
+
 ### Careers and cave rescues
 
 Select a guild cave with **Next site**. The diagram reveals a fork between the shaft and the vault. In danger, parties favor the Echo Gallery for one extra defense. A scout can open the Sealed Armory at one extra risk. Some caves have a Crystal Chute that skips the longer search. The party remembers its chosen passage on a retry.

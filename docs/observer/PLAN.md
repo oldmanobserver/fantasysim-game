@@ -2,6 +2,12 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Road wardens | December 30
+
+See [bounty board and caravan guards](../../Alder-Vale.md#bounty-board-and-caravan-guards). Run `cargo test --locked -p observer-sim --lib warden -- --nocapture`. The seed 46 village reaches seven natural sites in the repeat-work fixture. Over 120 peaceful days, a switch to threats, a blocked return and 60 further days, the two copies converge with ten surveys and nine hunts. No extra site is consumed. The two-map freight check exercises advance payment, one rider reservation, a severed road, visiting hires, return cargo and early release from an unguarded delay.
+
+The town clock governs local wages and seven-day coverage. The realm clock governs travel between towns. Review competing demand from multiple trading partners and watch for local spending crowding out construction or new commissions.
+
 ## Guild commissions and rescue policies | December 30
 
 Read [Careers and cave rescues](../../Alder-Vale.md#careers-and-cave-rescues). Validate a partial armory unlock and reload, blocked stretcher, gear debit, den arrival and live map. The existing mine breach remains separate.
@@ -17,7 +23,7 @@ Run the extended comparison with `cargo test --locked -p observer-sim --lib year
 
 Across ten trials the Guild policy produced 26 relic commissions, 22 patrols and 20 courier escorts. It completed 58 of 68 jobs and recalled ten after evacuation. The earlier relic-only comparison completed 62 of 62. Job mix and funding changed, so the difference cannot be attributed to danger alone.
 
-These small settlements have a single funding association. Across the four grant seeds the outcomes repeated. The separate rival_sponsors test develops homes, commerce, industry and farms beside a Guild and Forge. It confirms both sponsors win work over 120 days and catches a changed sponsor. Next test demand after roadside locations fill and repeated work along established trade routes. Counts describe recovery and completion. Fatal encounters are outside the frontier model.
+These small settlements have a single funding association. Across the four grant seeds the outcomes repeated. The separate rival_sponsors test develops homes, commerce, industry and farms beside a Guild and Forge. It confirms both sponsors win work over 120 days and catches a changed sponsor. Counts describe recovery and completion. Fatal encounters are outside the frontier model.
 
 ## Frontier contracts | December 30
 

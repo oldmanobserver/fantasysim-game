@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Road wardens 5 | Publish bounty guide and integrated verification
+
+Game 7acbb3e through 5ef4d44 in sim/src/meadow and preview/src/ford/meadow. Items 3aadffa through d4b7426 in 2026/Requirements and docs/observer/CONTENT.md. Verify.ps1 passed 461 tests, format, build, lint, replay, graphics and route targets. See target/reviews/20261230-161153-312.zip and target/settings-review/vale_bounty.png. Rechecked preview lint and all 176 preview tests after adjusting hunter placement. Human acceptance remains open for expedition spending and townwide road cover. Next stress simultaneous freight and guild budgets.
+
 ## 2026-12-30 | Road wardens 4 | Display bounty work, traveling wardens and guarded carts
 
 Frontiers presents funding, wages, assignments, road cover and visitor locations. Focused controls and GPU checks passed. Inspected target/settings-review/vale_bounty.png after moving both hunters outside the cave entrance.
