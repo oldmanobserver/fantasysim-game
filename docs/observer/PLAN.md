@@ -2,11 +2,21 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Property development | December 30
+
+Development is a separate opt-in within private housing. Settle owner loans before collecting rents, without also charging rent on sale day. Outside lenders fund the principal. Round deposits, fees and installments up to whole crowns. A voluntary offer covers 90% of the current quote and must cover outstanding principal plus financed fees. Forced sales after seven short installments are non-recourse. Preserve occupants, apply a 30-settlement repurchase delay and count resales separately from evictions.
+
+Track one rental address per debt-free owner. Pair owners in descending cash order with available current rentals in ascending price order, up to 240 daily rents. Credit local landlords after all household decisions. Subsidies go toward the same payment. A tenant buyout pays the landlord the full quote, and a unit entering turnover sells back at 90%. Municipal leases exclude local deeds. Equity includes the primary home less remaining debt plus rental value. Ceasing development does not cancel debt, rental income or existing upgrades.
+
+Rate each 10 by 10 block by floor and connected road district. Begin at 50, add 8 per staffed shop, 10 per school or clinic and 3 per improvement, subtract 6 per staffed industry, 5 per crowded home and 4 per delinquent address. Clamp to 0 through 100. Reassess before midnight settlement. Add twice the difference from 50 and 60 per grade to the home quote. Monthly upgrade eligibility is staggered by address. Require at least 50 or a crowded home. Retain grades through resale and clear them on demolition.
+
+Run the ignored property_year trial with release tests to check three towns over 360 days. Check cash and goods each day and rotate through serialized saves monthly.
+
 ## Housing markets | December 30
 
 Use an optional Finance housing ledger per city. Settle at live midnight after ordinary finance and before the wealth snapshot. Municipal leases and private tenure exclude each other. Private rent is one crown plus one per 30 appeal points, one for town housing pressure and the basket premium over four crowns, capped at eight. Pay outside landlords and builders through the existing outside balance. Sort subsidy requests by cash per head and address. Require no arrears and protect debt plus 500 crowns.
 
-At purchase retain 30 crowns per resident plus 14 daily rents. The household owns the current unit until it is removed. The assessed value plus 30 rents sets both the purchase quote and the subsequent equity estimate. Social class uses liquid cash plus home equity. Cash poverty and Gini exclude home equity. This version has no mortgages or secondary resale market.
+At purchase retain 30 crowns per resident plus 14 daily rents. The household owns the current unit until it is removed. The assessed value plus 30 rents sets both the purchase quote and the subsequent equity estimate. Social class uses liquid cash plus home equity. Cash poverty and Gini exclude home equity. Enable property development separately for financing and resale.
 
 After seven missed settlements put the unit into turnover at construction stage five for 5040 ticks. Use normal displacement, travel and rehousing so displaced residents cannot simultaneously work in town. Ground leases keep their original waiver rules. Allow volunteer migration from an active housing market without requiring dynamic crises. Compare basket plus mean rent across quoted markets, four opportunity points per crown, and prioritize missed payments alongside persistent poverty.
 

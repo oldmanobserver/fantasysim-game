@@ -50,6 +50,18 @@ Press **B** and choose **Housing > Start market**. This is optional in each town
 - Seven consecutive unpaid or partially paid rents displace a family. The empty unit takes a week to return to service. **Housing needs** shows waiting families. Zone more homes along roads or allow migration to connected towns.
 - Volunteers compare the basket price plus mean asking rent when both maps have active housing quotes. Each crown saved adds four points to the destination comparison. Missed rent increases pressure to leave. Normal lodging, migration permissions and route requirements still apply.
 
+### Real estate and neighborhoods
+
+Choose **B > Housing > Real estate > Develop homes** separately in each town. This starts private housing too. **Stop projects** suspends new mortgages, investments and improvements. Existing loans and local rent payments continue while the home market runs. **Pause market** freezes private settlements.
+
+Inspect a private home and open **Real estate**. The top rows summarize the town. The lower rows show that address. Prices and payments are in crowns.
+
+- **Mortgage**. A tenant who cannot buy outright can put down 25% if they have no missed rent, can keep the usual cash reserve and earn three times the daily installment in wages. The lender adds a one-time 5% fee on the financed balance. Payments end within 180 paid days. Seven consecutive short payments force a sale. The family stays as tenants and keeps any surplus after payoff.
+- **Rental investment**. A debt-free owner may buy one other occupied rental for cash while keeping 500 crowns. The local owner receives rent, including any city subsidy. A tenant who later buys pays the local owner. The wealth ledger counts the family's home and rental equity after mortgage debt.
+- **Resale**. Select an owner's home and check the sale address and net offer before pressing **Sell at offer**. The rental sells first if the family holds one. An outside buyer offers 90% of current value less outstanding debt. A voluntary sale cannot leave a shortfall. Selling the family home returns it to rental status with a 30-day wait before repurchase.
+- **Improvements**. Debt-free owners review their homes monthly. They can buy two upgrades for 120 and 200 crowns while retaining 200 plus 30 per resident. Each adds one bed up to six, increases assessed value and helps the block. These are simulated improvements shown in the property ledger.
+- **Neighborhoods**. Nearby homes on the same floor and road network share a block rating. Schools, clinics, staffed shops and upgrades raise the score. Crowding, late payments and staffed industry reduce it. The score affects property values, rents and lodging appeal.
+
 ### Compare household wealth and migration
 
 **Poor** shows the percentage of households with fewer than eight crowns per resident at the last live midnight. **Gini** measures how unevenly liquid savings per resident are distributed among homes. Equal reserves give zero even when everyone is poor. A blank means no household report yet. With dynamic events, three consecutive poor days count toward emergency need during distress. Help goes first to homes with the longest hardship.

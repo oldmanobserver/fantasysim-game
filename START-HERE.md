@@ -6,6 +6,8 @@ To play [Connected Realms](Alder-Vale.md#connected-realms), open **World Atlas**
 
 For [regional pricing and limited export orders](Alder-Vale.md#trade-at-market-prices), switch **Markets / On** under **B > Economy > Enterprises**. Enable it at both ends of a trade route for variable cart prices.
 
+For [mortgages and neighborhood upgrades](Alder-Vale.md#real-estate-and-neighborhoods), select **B > Housing > Real estate > Develop homes**. Inspect a home to see its financing and sale offer.
+
 Open **B > Housing** for [private rents and home purchases](Alder-Vale.md#private-housing). Start the market separately in each town. **Fund rent aid** also starts it.
 
 Compare [wealth and migration](Alder-Vale.md#compare-household-wealth-and-migration) in **World Atlas > Prosperity**. New crises use dynamic events. Enable voluntary migration separately under **Living Frontiers**.

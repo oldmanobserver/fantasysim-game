@@ -287,14 +287,19 @@ mod tests {
     #[test]
     #[ignore = "360 live days of weather, commerce and migration"]
     fn dynamic_year() -> Result<(), String> {
-        run_year(false)
+        run_year(false, false)
     }
     #[test]
     #[ignore = "Housing markets across three connected towns"]
     fn housing_market_year() -> Result<(), String> {
-        run_year(true)
+        run_year(true, false)
     }
-    fn run_year(housing: bool) -> Result<(), String> {
+    #[test]
+    #[ignore = "One live year with property development in three towns"]
+    fn property_year() -> Result<(), String> {
+        run_year(true, true)
+    }
+    fn run_year(housing: bool, development: bool) -> Result<(), String> {
         let mut realm = Realm::create(721);
         for id in 1..=3 {
             let mut c = town();
@@ -302,6 +307,9 @@ mod tests {
             c.finance_action(finance::Action::Hiring)?;
             if housing {
                 c.housing_policy(id != 1);
+                if development {
+                    c.development_policy();
+                }
             }
             let mut cycle = crisis::Cycle::new(id);
             cycle.toggle_events(id);
@@ -316,6 +324,7 @@ mod tests {
         let (mut w, mut c) = realm.activate(0)?;
         let mut events = BTreeMap::new();
         let mut totals = [[0i64; 4]; 3];
+        let mut local = 0;
         let (mut grants, mut peak) = (0, 0);
         for day in 1..=360 {
             for _ in 0..DAY {
@@ -326,6 +335,7 @@ mod tests {
                 let town = w.town(&c, i);
                 if housing {
                     let m = town.world.finance.housing.as_ref().unwrap();
+                    local += m.local_rent;
                     row[0] += m.rents;
                     row[1] += m.subsidy;
                     row[2] = m.purchases as i64;
@@ -359,6 +369,23 @@ mod tests {
             println!("Rent, aid, purchases and evictions {totals:?}");
             assert!(totals.iter().all(|r| r[0] > 0));
             assert_eq!(totals[0][1], 0);
+        }
+        if development {
+            let mut data = [0u64; 4];
+            for i in 0..3 {
+                let town = w.town(&c, i);
+                let m = town.world.finance.housing.as_ref().unwrap();
+                data[0] += m.loans;
+                data[1] += m.investments;
+                data[2] += m.resales;
+                data[3] += town
+                    .world
+                    .plots
+                    .keys()
+                    .map(|&id| u64::from(m.grade(id)))
+                    .sum::<u64>();
+            }
+            println!("Mortgages, investments, resales, upgrades {data:?}, local rent {local}");
         }
         assert!(events.len() > 1);
         Ok(())
