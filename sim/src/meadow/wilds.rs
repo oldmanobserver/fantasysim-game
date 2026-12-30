@@ -390,7 +390,7 @@ impl City {
                 && u16::from(r.pressure)
                     > 3 + guard
                         + u16::from(r.response)
-                        + u16::from(r.has_role(2))
+                        + u16::from(r.skill(&w.heroes, 2))
                         + t.experience.min(5) as u16
             {
                 t.retreat = true;
@@ -399,7 +399,7 @@ impl City {
                     r.losses = r.losses.saturating_add(4);
                 }
             } else {
-                t.study = (t.study + 1 + u8::from(r.has_role(0))).min(12);
+                t.study = (t.study + 1 + r.skill(&w.heroes, 0)).min(12);
                 if t.study >= 12 {
                     r.found = Some(day);
                     r.beasts = 0;
@@ -490,6 +490,23 @@ mod tests {
             c.step();
         }
         c
+    }
+    #[test]
+    fn career_gear_and_training() -> Result<(), String> {
+        let mut c = town();
+        c.scout_ruin()?;
+        let w = &mut c.world.wilds;
+        let r = &mut w.ruins[0];
+        r.party = Some([0, 1]);
+        for _ in 0..4 {
+            r.payday(&mut w.heroes);
+        }
+        assert_eq!(w.heroes[0].gear(0), "Lamp");
+        assert_eq!(w.heroes[1].purse, 12);
+        assert_eq!(r.skill(&w.heroes, 0), 3);
+        r.injury(&mut w.heroes, 100);
+        assert_eq!(w.heroes[0].ready, 190);
+        Ok(())
     }
     #[test]
     fn guild_return_and_injury() -> Result<(), String> {

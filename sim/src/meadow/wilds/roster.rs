@@ -12,6 +12,21 @@ pub struct Adventurer {
     pub wounds: u32,
     pub ready: u64,
 }
+impl Adventurer {
+    pub fn level(&self) -> u8 {
+        1 + (self.renown / 2).min(2)
+    }
+    pub fn equipped(&self) -> bool {
+        self.level() >= 2
+    }
+    pub fn gear(&self, id: usize) -> &'static str {
+        if self.equipped() {
+            ["Lamp", "Kit", "Shield"][id % 3]
+        } else {
+            "-"
+        }
+    }
+}
 impl Wilds {
     pub(super) fn valid_roster(&self, now: u64) -> bool {
         let mut earned = [0u8; 9];
@@ -30,7 +45,7 @@ impl Wilds {
             }
         }
         self.heroes.iter().zip(earned).all(|(h, n)| {
-            h.purse == 4 * n
+            h.purse == 4 * n - 4 * u8::from(n >= 2)
                 && h.renown == n
                 && h.ready <= now.saturating_add(720)
                 && (h.wounds > 0 || h.ready == 0)
@@ -38,6 +53,11 @@ impl Wilds {
     }
 }
 impl Ruin {
+    pub fn skill(&self, heroes: &[Adventurer; 9], role: u8) -> u8 {
+        self.party
+            .and_then(|p| p.into_iter().find(|i| i % 3 == role))
+            .map_or(0, |i| heroes[i as usize].level())
+    }
     pub fn has_role(&self, role: u8) -> bool {
         self.party.is_some_and(|p| p.iter().any(|n| n % 3 == role))
     }
@@ -76,9 +96,10 @@ impl Ruin {
     pub(super) fn injury(&mut self, heroes: &mut [Adventurer; 9], now: u64) {
         if let Some([a, _]) = self.party {
             self.setbacks = self.setbacks.saturating_add(1);
+            let rest = 720 >> self.skill(heroes, 1);
             let h = &mut heroes[a as usize];
             h.wounds = h.wounds.saturating_add(1);
-            h.ready = now.saturating_add(if self.has_role(1) { 360 } else { 720 });
+            h.ready = now.saturating_add(rest);
         }
     }
     pub(super) fn payday(&self, heroes: &mut [Adventurer; 9]) {
@@ -87,6 +108,10 @@ impl Ruin {
                 let h = &mut heroes[i as usize];
                 h.renown += 1;
                 h.purse += 4;
+                // Second bounty buys permanent trade equipment from itinerant suppliers.
+                if h.renown == 2 {
+                    h.purse -= 4;
+                }
             }
         }
     }

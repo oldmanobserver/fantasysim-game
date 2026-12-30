@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Underways 1 | Train returning volunteers and equip them from earnings
+
+Six wilderness tests passed. Two returns fund permanent role equipment and four grant mastery. Purse validation includes the purchase.
+
 ## 2026-12-30 | Wilderness 5 | Publish frontier guide and integrated verification
 
 Game e1bdbed through e9b7f3b and items 8b10982 through bba0821. Verify.ps1 passed 453 tests, format, build, lint, replay, graphics and route targets. See target/reviews/20261230-152805-239.zip and separate settings_offscreen capture target/settings-review/vale_guild.png. Surface sites and independent adventurers only. One outstanding contract and fixed rewards are tuning choices. Human acceptance remains open. Next test blocked trails, repeated expeditions and competing uses of guild funds.
