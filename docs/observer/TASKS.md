@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional balance 3 | Verify housing recovery and grain demand over ten years
+
+All 394 standard tests, release verification, offscreen menus and the ten-year regional run passed. Both queues cleared before the next daily sample. Recorded trial assumptions and remaining limitations in PLAN.md.
+
 ## 2026-12-30 | Regional balance 2 | Balance grain shipments against pantry needs and treasury reserves
 
 Independent buyer and seller switches respect signed terms, inbound grain, arrears and housing funds. Five trade tests passed including shortage caps, low cash and saving committed cargo.

@@ -241,7 +241,7 @@ fn record(log: &mut VecDeque<Event>, tick: u64, key: Key, detail: String) {
     }
     log.push_back(Event { tick, key, detail });
 }
-fn market(c: &City) -> Option<Id> {
+pub(super) fn market(c: &City) -> Option<Id> {
     c.world.lots.iter().find_map(|(&i, l)| {
         (l.kind == Commerce
             && l.built()

@@ -201,6 +201,9 @@ fn commerce_journey() -> Result<(), String> {
     let line = |g: &Meadow| g.registry().unwrap().book.line(key);
     atlas(&mut g);
     press(&mut g, RealmOp(Trade(key)));
+    press(&mut g, RealmOp(Revise(5, 0)));
+    assert!(line(&g).adaptive[1]);
+    press(&mut g, RealmOp(Revise(5, 0)));
     press(&mut g, RealmOp(Revise(0, 10)));
     press(&mut g, Back);
     press(&mut g, Back);

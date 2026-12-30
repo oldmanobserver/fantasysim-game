@@ -613,14 +613,57 @@ mod tests {
             w.book.adjust(k, 0, 10)?;
             w.book.members[i].frontier.migration = true;
             w.book.members[i].frontier.voluntary = true;
+            w.book.members[i].frontier.auto_homes = true;
+            w.book.adjust(k, 5, 0)?;
         }
         let start = w.book.tick;
         let mut delivered = 0;
+        let mut waiting_days = 0;
+        let mut longest = 0;
+        let mut streak = 0;
+        let mut permits = 0;
         for year in 1..=years {
             let days = 360;
-            for _ in 0..days * DAY {
+            let previous = delivered;
+            for tick in 0..days * DAY {
+                // First check the fully stocked market. Then simulate spoilage
+                // before a review, recording the loss in the grain ledger.
+                if year == 1 && tick == 1 {
+                    assert!(w.book.lines[0].load.is_none());
+                    assert_eq!(
+                        w.book.lines[0].status,
+                        "Grain covered locally or on the way"
+                    );
+                }
+                if (DAY..2 * DAY).contains(&tick)
+                    && w.book.lines[0].due <= w.book.tick + 1
+                    && w.book.lines[0].load.is_none()
+                {
+                    let buyer = w.towns[2].as_mut().unwrap_or(&mut live);
+                    let shop = trade::market(buyer).unwrap();
+                    let e = &mut buyer.world.economy;
+                    e.lost += u64::from(e.stock.insert(shop, 0).unwrap_or_default());
+                }
                 let cargo = w.book.lines[0].load.as_ref().map_or(0, |x| x.qty);
                 w.step(&mut live);
+                if w.book.tick % DAY == DAY / 2 {
+                    let count = (0..3)
+                        .map(|i| w.town(&live, i).world.society.waiting_families())
+                        .sum::<usize>();
+                    permits += w
+                        .book
+                        .members
+                        .iter()
+                        .filter(|m| m.frontier.housing_note.starts_with("Home approved"))
+                        .count();
+                    if count > 0 {
+                        waiting_days += 1;
+                        streak += 1;
+                        longest = longest.max(streak);
+                    } else {
+                        streak = 0;
+                    }
+                }
                 if w.book.lines[0].load.is_none() {
                     delivered += cargo;
                 }
@@ -657,8 +700,11 @@ mod tests {
                 .iter()
                 .map(|s| s.blocks().count())
                 .sum::<usize>();
-            println!("Period {year}: residents {people}, waiting families {waiting}, treasuries {cash}, blocks {blocks}, arrivals {}, grain {delivered}, trade events {}",w.book.members[1].frontier.arrived,w.book.events.len());
-            assert!(delivered > 0, "{}", w.book.lines[0].status);
+            println!("Period {year}: residents {people}, waiting families {waiting}, treasuries {cash}, blocks {blocks}, arrivals {}, grain {delivered}, permits {permits}, days waiting {waiting_days}, longest {longest}, trade events {}",w.book.members[1].frontier.arrived,w.book.events.len());
+            assert_eq!(waiting, 0);
+            assert!(permits > 0);
+            assert!(longest <= 2);
+            assert!(delivered > previous, "{}", w.book.lines[0].status);
         }
         Ok(())
     }

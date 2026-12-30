@@ -14,7 +14,15 @@ See the [player guide](../../Alder-Vale.md#living-frontiers). Connected maps sup
 
 Run the frontier tests in both simulation and preview, including the menu journey. The ignored settings_offscreen test includes lf_council and lf_village. Run `cargo test --release --locked -p observer-sim --lib frontier_endurance -- --ignored --nocapture` for the ten-year regional trial. The default suite includes a one-year version.
 
-### Regional trial results
+### Automatic housing and grain trial
+
+The updated regional trial enables Auto homes in the trading towns and Auto grain on both sides of their grain agreement. The first review must skip a fully supplied market. Each year the fixture records the loss of the buyer’s trading-market stock before a review to test recovery. This simulated spoilage is confined to the test. The original fixed-order trial below used different demand conditions.
+
+The release run on 30 December 2026 passed ten yearly reloads in 170.16 seconds. Two permits cost 24 crowns. A household was waiting at two midday checks out of 3,600, never on consecutive days. All ten annual samples had empty queues. Map 2 received two people. The region ended with 245 live residents, four village blocks and 309,330 treasury crowns. The route delivered 10 grain each year after the simulated loss. An initial one-year run without spoilage required no imports.
+
+The run demonstrates recovery under light migration with clear roadside land. Check dense districts, several simultaneous arrivals, scarce land and sustained deficits separately. Treasury balances continued to rise.
+
+### Original regional trial results
 
 On 2026-12-30 the release simulation advanced three linked maps by 2,592,000 ticks in 171.46 seconds. One map hosted two villages, including an independent council with an aid pact. The other two maps traded grain and permitted migration. Each yearly checkpoint switched the active town and checked clock offsets, household population against live residents, goods conservation, treasury reconciliation and departures against arrivals plus travelers.
 

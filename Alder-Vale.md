@@ -15,6 +15,12 @@ Both towns need a built surface market with an open cart road and normal treasur
 
 Unpause. With 120 uncommitted grain at the trading market, enough storage and no other loads, 70 grain leave and the buyer sets aside 210 crowns. Lower the cap to 40. That changes future loads. The current shipment still delivers 70. A zero quantity or pause stops future dispatches. The journal records the last 256 events across the world. Use **Older** and **Newer** for a line's history.
 
+**Auto grain** is optional for each side of each grain route. Use the switch on the order or offer screen for the map you are playing. The other map can choose independently. Existing cargo, prices, caps, budgets and pauses still apply.
+
+- Sellers protect one serving per resident in the trading district, plus pantry shortfalls and a basket per waiting family. The larger of the local requirement and **Keep home** sets the reserve.
+- Buyers aim for two servings per district resident plus the same shortfall and waiting allowance. Local market stocks and incoming carts count toward that goal. The town keeps 50 crowns after arrears and another 12 while households await homes.
+- If demand is covered, the route waits and checks again the next day. Check the shared agreement for the reason. Manual quantities and tool shipments work as before.
+
 One seller can have 100 units on the way across all partners. Orders compete by review time, then map IDs and goods. Carriers take grain from the first eligible surface market, protecting a basket per shopper and the agreed reserve. Each staffed industrial plot supplies two spare tools per world day up to a storage limit of 1,000. A staffed farm uses one available tool daily for four extra grain per town. Tools travel under separate terms. There is no freight fee.
 
 ### Follow a load
@@ -42,6 +48,14 @@ Open **World Atlas**, load a connected town and return to **World Atlas > Living
 ### Expand a village
 
 Turn on **Growth** and give the council at least 44 crowns. Once a week a supplied village with at least three residents per block or housing pressure on the map looks east and west along its road. Each new 15 by 5 block costs 30 crowns from local funds and leaves 14 for upkeep. The council can add two blocks. Occupied, unsuitable or already surveyed land blocks growth. Flags and tax collection follow the new boundary.
+
+### Let the town house waiting families
+
+Turn on **Auto homes** in **World Atlas > Living Frontiers** for each connected town where you want automatic housing. It works with one connected map and does not require migration. The switch starts off.
+
+Each day at midday, the town checks for waiting households. It lets eligible construction finish first. A new permit costs 12 crowns and requires 50 more after arrears. The town zones one empty three-tile strip beside an open road in a populated district, favoring districts with staffed services and streets with neighbors. It leaves existing zoning and frontier sites alone. Normal construction and household resettlement follow.
+
+Check the status below **Voluntary moves** for the last review. If no site fits, extend a road from an inhabited neighborhood into clear land or zone homes yourself. Switching off future permits leaves approved projects in place.
 
 ### Help a family resettle
 
