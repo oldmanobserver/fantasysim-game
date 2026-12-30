@@ -11,6 +11,10 @@ pub(super) enum Tab {
 pub(super) enum Command {
     Scout,
     NextSite,
+    Routes,
+    Insurance,
+    Joint,
+    NextRoad,
     Aid,
     Contracts,
     Roster,
@@ -30,6 +34,8 @@ pub(super) struct Menu {
     pub look: bool,
     roster: bool,
     ledger: bool,
+    security: bool,
+    corridor: usize,
     site: usize,
     party: ExpeditionAction,
     defense: DefenseAction,
@@ -41,6 +47,8 @@ impl Default for Menu {
             look: false,
             roster: false,
             ledger: false,
+            security: false,
+            corridor: 0,
             site: 0,
             party: ExpeditionAction::Survey,
             defense: DefenseAction::Rally,
@@ -66,6 +74,22 @@ impl Meadow {
         let m = &mut self.breach;
         m.look = false;
         match cmd {
+            Routes => {
+                m.security ^= true;
+                m.look = true;
+            }
+            Insurance => {
+                self.city.toggle_insurance();
+                m.look = true;
+            }
+            Joint => {
+                self.city.toggle_joint();
+                m.look = true;
+            }
+            NextRoad => {
+                m.corridor = m.corridor.wrapping_add(1);
+                m.look = true;
+            }
             Aid => {
                 self.city.rescue_policy();
                 m.look = true;
@@ -103,6 +127,7 @@ impl Meadow {
             }
             Scout | NextSite | Page(Tab::Frontiers) => {
                 m.tab = Some(Tab::Frontiers);
+                m.security = false;
                 m.ledger = false;
                 m.roster = false;
                 m.look = true;
@@ -373,6 +398,138 @@ fn cave_map(seed: u32, c: &mut Canvas<Button>, r: &Ruin, w: &Wilds) {
     };
     c.center(576., 583., 0, &status, WHITE);
 }
+fn security_panel(c: &mut Canvas<Button>, g: &Meadow, index: usize) -> Vec<String> {
+    let Some(realm) = &g.realm else {
+        return vec![
+            "Link towns in World Atlas.".into(),
+            "Connect markets and gates.".into(),
+            "Enable threats in both towns".into(),
+            "to allow bandit attacks.".into(),
+        ];
+    };
+    let book = &realm.book;
+    let here = book.members[book.active].id;
+    let s = &book.security;
+    let mut lines = vec![
+        format!("Shared pool   {} cr", s.pool()),
+        format!("Premiums {}   Claims {}", s.premiums, s.claims),
+    ];
+    let list: Vec<_> = s
+        .camps
+        .iter()
+        .filter(|camp| camp.towns.contains(&here))
+        .collect();
+    if list.is_empty() {
+        lines.extend([
+            "No contested roads yet.".into(),
+            "Connect both market gates.".into(),
+            "Start trade with threats".into(),
+            "enabled at both ends.".into(),
+        ]);
+        return lines;
+    }
+    let camp = list[index % list.len()];
+    let [a, b] = camp.towns;
+    let risk = camp.risk(book.tick);
+    let peer = if here == a { b } else { a };
+    let j = book.members.iter().position(|m| m.id == peer).unwrap();
+    let other = realm.town(&g.city, j);
+    let sanctioned = book.members[j].government.sanctions(here)
+        || book.members[book.active].government.sanctions(peer);
+    let remaining = camp.until.saturating_sub(book.tick);
+    lines.extend([
+        format!(
+            "Route {} of {}   /   {} - {}",
+            index % list.len() + 1,
+            list.len(),
+            a,
+            b
+        ),
+        format!("Raids {}   Stolen {}", camp.raids, camp.stolen),
+        format!("Repelled {}   Patrols {}", camp.repelled, camp.patrols),
+        format!("Joint cover   {} ticks", remaining),
+        if sanctioned {
+            "Sanctions block renewal".into()
+        } else if other.world.wilds.board.joint {
+            "Partner agrees to patrols".into()
+        } else {
+            "Partner patrols off".into()
+        },
+        if g.city.threats_enabled() && other.threats_enabled() {
+            "Both towns allow threats".into()
+        } else {
+            "Threats suspended".into()
+        },
+        "Last bids / contracts won".into(),
+    ]);
+    for i in 0..2 {
+        let price = if camp.bids[i] == 0 {
+            "-".to_string()
+        } else {
+            format!("{} cr", camp.bids[i])
+        };
+        lines.push(format!(
+            "{}   {} / {}",
+            connected::COMPANIES_ON_ROAD[i],
+            price,
+            camp.wins[i]
+        ));
+    }
+    lines.push("Town warden   3 cr".into());
+    let load = book
+        .lines
+        .iter()
+        .filter(|l| l.key.includes(a) && l.key.includes(b))
+        .find_map(|l| l.load.as_ref());
+    if let Some(x) = load {
+        lines.push(format!("Cargo {}   Lost {}", x.qty, x.stolen));
+    }
+    let gold = GOLD;
+    c.panel([265., 416., 620., 193.], BG);
+    c.text(288., 434., 2, camp.faction(), gold);
+    c.text(677., 439., 0, &format!("Camp strength   {risk}/10"), WHITE);
+    for k in 0..10 {
+        c.rect(
+            [290. + k as f32 * 57.2, 477., 53., 9.],
+            if k < risk {
+                [0.89, 0.22, 0.08]
+            } else {
+                [0.09, 0.14, 0.16]
+            },
+        );
+    }
+    c.rect(
+        [378., 528., 393., 4.],
+        if remaining > 0 {
+            [0.07, 0.58, 0.43]
+        } else {
+            [0.29, 0.25, 0.17]
+        },
+    );
+    c.text(290., 521., 0, &format!("Town {a}"), WHITE);
+    c.text(785., 521., 0, &format!("Town {b}"), WHITE);
+    for dx in [-32., 0., 32.] {
+        let x = 574. + dx;
+        c.triangle(
+            [[x - 17., 539.], [x, 507.], [x + 17., 539.]],
+            if risk > 0 { [0.73, 0.18, 0.05] } else { SOFT },
+        );
+        c.triangle([[x - 6., 539.], [x, 521.], [x + 6., 539.]], BG);
+    }
+    let event = book.events.iter().rev().find(|e| {
+        e.key.includes(a)
+            && e.key.includes(b)
+            && (e.detail.contains("stole") || e.detail.contains("repelled"))
+    });
+    c.center(
+        575.,
+        564.,
+        0,
+        event.map_or("No reported encounters", |e| e.detail.as_str()),
+        SOFT,
+    );
+    lines
+}
 pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
     let m = &g.breach;
     let Some(tab) = m.tab else {
@@ -420,11 +577,61 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
     };
     let id = g.selected.unwrap_or(0);
     let (title, lines, tips) = match tab {
+        Tab::Frontiers if m.security => {
+            let b = &g.city.world.wilds.board;
+            tool("Back to frontiers", Routes, false);
+            tool("Next route", NextRoad, false);
+            tool(
+                if b.insure {
+                    "Insurance ON"
+                } else {
+                    "Insurance OFF"
+                },
+                Insurance,
+                b.insure,
+            );
+            tool(
+                if b.joint {
+                    "Joint patrols ON"
+                } else {
+                    "Joint patrols OFF"
+                },
+                Joint,
+                b.joint,
+            );
+            tool(
+                if b.enabled {
+                    "Bounties ON"
+                } else {
+                    "Bounties OFF"
+                },
+                Bounties,
+                b.enabled,
+            );
+            let hostile = g.city.threats_enabled();
+            tool(
+                if hostile { "Threats ON" } else { "Threats OFF" },
+                Order(DefenseAction::Threats),
+                hostile,
+            );
+            let lines = security_panel(c, g, m.corridor);
+            (
+                "Route security",
+                lines,
+                [
+                    "Insurance costs 5% extra.",
+                    "Claims use pooled funds.",
+                    "Patrols need both towns.",
+                    "Each pays 2 cr for 7 days.",
+                ],
+            )
+        }
         Tab::Frontiers => {
             let w = &g.city.world.wilds;
             let threats = g.city.threats_enabled();
             tool("Scout ruins   40", Scout, false);
             tool("Next site", NextSite, false);
+            tool("Route security", Routes, false);
             tool(
                 if m.ledger {
                     "Site journal"
@@ -889,6 +1096,15 @@ mod tests {
         g.city.edit(a, a + 12, Road);
         g.act(Breach(Toggle));
         g.act(Breach(Page(Tab::Frontiers)));
+        g.act(Breach(Routes));
+        g.act(Breach(Insurance));
+        g.act(Breach(Joint));
+        assert!(
+            g.city.world.wilds.board.insure
+                && g.city.world.wilds.board.joint
+                && !panel::draw(&mut g).is_empty()
+        );
+        g.act(Breach(Routes));
         g.act(Breach(Bounties));
         assert!(
             g.city.world.wilds.board.enabled && g.breach.ledger && !panel::draw(&mut g).is_empty()

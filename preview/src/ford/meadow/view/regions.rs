@@ -272,7 +272,11 @@ pub(super) fn traffic(g: &Meadow, m: &mut Mesh) {
                 crate::ford::meadow::regions::realm_cart(g, line)
             {
                 figures::cart(m, pos, dir, phase, line.key.grain(), true);
-                if line.load.as_ref().is_some_and(|x| x.rider.is_some()) {
+                if line
+                    .load
+                    .as_ref()
+                    .is_some_and(|x| x.rider.is_some() || x.company.is_some())
+                {
                     let side = V::new(-dir.z, 0., dir.x).normalize_or(V::X);
                     let p = pos + side * 0.66;
                     driver(

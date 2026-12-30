@@ -24,6 +24,46 @@ impl Meadow {
         self.camera.yaw = 0.25;
         match name {
             "lf_council" | "lf_village" | "lf_planning" => self.capture_frontier(name),
+            "connected_security" => {
+                let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
+                let a = tile(44, 46).unwrap();
+                city.author(creator::Action::Village, a, a).unwrap();
+                for _ in 0..64 {
+                    city.step();
+                }
+                let corner = tile(123, 46).unwrap();
+                city.edit(a, corner, Road);
+                city.edit(corner, city.east_exit(), Road);
+                city.trade_action(a, TradeAction::Gate).unwrap();
+                city.defense_action(0, DefenseAction::Threats).unwrap();
+                let e = &mut city.world.economy;
+                for amount in e.stock.values_mut() {
+                    *amount += 120;
+                    e.produced += 120;
+                }
+                let mut realm = connected::Realm::create(12);
+                realm.add(city.clone(), None).unwrap();
+                realm.add(city, None).unwrap();
+                let k = connected::Key {
+                    from: 1,
+                    to: 2,
+                    cargo: connected::Cargo::Grain,
+                };
+                realm.book.adjust(k, 0, 30).unwrap();
+                let (mut realm, mut city) = realm.activate(1).unwrap();
+                realm.book.adjust(k, 0, 30).unwrap();
+                city.toggle_insurance();
+                for _ in 0..550 {
+                    realm.step(&mut city);
+                }
+                assert!(!realm.book.security.camps.is_empty());
+                self.city = city;
+                self.realm = Some(Box::new(realm));
+                self.breach_command(breach::Command::Page(breach::Tab::Frontiers));
+                self.breach_command(breach::Command::Routes);
+                self.camera.target = point(a + 5);
+                self.camera.radius = 19.;
+            }
             "connected_government" | "connected_cabinet" => {
                 let cabinet = name == "connected_cabinet";
                 self.capture_atlas(false);

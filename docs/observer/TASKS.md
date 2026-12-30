@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Route security 4 | Expose route security and insurance in Frontiers
+
+Focused controls and GPU tests passed. Inspected target/settings-review/connected_security.png showing the Mist Wolves raid, cargo remaining, treasury insurance payment, bid history and patrol status.
+
 ## 2026-12-30 | Route security 3 | Coordinate bilateral patrols and award competing freight guard bids
 
 Five tests passed covering theft, limited insurance, weaker and stronger routes, bilateral contributions, sanctions and peaceful buyers. Protected dispatches skip insurance premiums.
