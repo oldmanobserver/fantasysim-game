@@ -227,6 +227,8 @@ fn alliance_three_towns_share_watch_and_withdraw() -> Result<(), String> {
         m.government.enabled = true;
     }
     w.step(&mut c);
+    let mut shipment = w.book.lines[0].clone();
+    shipment.load.as_mut().unwrap().elapsed = 360;
     for (i, j) in [(0, 3), (1, 3), (2, 1), (2, 2)] {
         let r = w.book.members[i].government.ties.entry(j).or_default();
         r.trust = 45;
@@ -251,7 +253,27 @@ fn alliance_three_towns_share_watch_and_withdraw() -> Result<(), String> {
         .unwrap()
         .regional = Regional::default();
     assert!(!broken.book.valid_relations());
+    // Replay one crossing with identical cargo, exposure and camp strength.
+    let losses = |w: &Realm| {
+        let mut security = w.book.security.clone();
+        security.camps[0].strength = 5;
+        security.camps[0].last = w.book.tick;
+        let mut buyer = w.town(&c, 1).clone();
+        let mut line = shipment.clone();
+        security.crossing(
+            &mut line,
+            w.town(&c, 0),
+            &mut buyer,
+            w.book.tick,
+            &w.book.members,
+        );
+        line.load.unwrap().stolen
+    };
+    let guarded = losses(&w);
     w.toggle_government();
+    let alone = losses(&w);
+    eprintln!("Common watch lost {guarded} grain vs {alone} after withdrawal");
+    assert!(guarded < alone);
     assert!(!shared_watch(&w.book.members, [1, 2]));
     w.stage(&c)?;
     Ok(())
@@ -302,6 +324,22 @@ fn alliance_renewal_needs_both_councils() -> Result<(), String> {
     assert_eq!((p.lapses, p.renewals, p.until), (1, 1, 56 * DAY));
     w.stage(&c)?;
     Ok(())
+}
+#[test]
+fn alliance_threat_and_grievance_change_vote() {
+    let mut g = Government {
+        enabled: true,
+        elected: Some(7),
+        ..Default::default()
+    };
+    g.ties.entry(2).or_default().trust = 22;
+    assert!(!g.outlook(2, 7 * DAY, 0, false).consents());
+    assert!(g.outlook(2, 7 * DAY, 3, false).consents());
+    g.ties.get_mut(&2).unwrap().memory.resent(7 * DAY, 10);
+    assert!(!g.outlook(2, 7 * DAY, 3, false).consents());
+    assert!(g.outlook(2, 42 * DAY, 3, false).consents());
+    g.ties.get_mut(&2).unwrap().grievance = 3;
+    assert_eq!(g.outlook(2, 42 * DAY, 3, false).blocker, Some("Sanctions"));
 }
 #[test]
 fn alliance_trade_memory_and_reconciliation() {

@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional alliances 5 | Check shared route protection and diplomatic voting thresholds
+
+All six alliance tests and strict preview and sim lint passed. On identical crossings the common watch lost 7 grain compared with 9 after withdrawal. Threats, resentment, reconciliation and sanctions changed council consent as expected.
+
 ## 2026-12-30 | Regional alliances 4 | Show regional partners and renewal forecasts for both councils
 
 Rendered a two-way trade run with both elected towns allied from day 14. Reviewed target/settings-review/connected_allies.png. Preview action and settings_offscreen checks passed.
