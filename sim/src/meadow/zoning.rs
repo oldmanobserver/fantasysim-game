@@ -61,7 +61,7 @@ pub(super) struct Zoning {
     roads: BTreeMap<Id, ZoneRule>,
     groups: BTreeMap<u8, String>,
     pub(super) operators: BTreeMap<Id, u8>,
-    stock: BTreeMap<Id, u16>,
+    pub(super) stock: BTreeMap<Id, u16>,
 }
 impl Zoning {
     pub(super) fn remove(&mut self, id: Id) {

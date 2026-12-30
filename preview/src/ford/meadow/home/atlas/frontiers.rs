@@ -14,6 +14,18 @@ impl Meadow {
         c.panel([53., 36., 1174., 649.], [0.012, 0.048, 0.053]);
         if self.menu.planning_open {
             c.text(86., 60., 3, "Town planning", GOLD);
+            use observer_sim::meadow::connected::Specialty;
+            let market = self.city.world.finance.market.as_ref();
+            btn(
+                c,
+                [900., 55., 280., 42.],
+                if market.is_some() {
+                    "Markets / On"
+                } else {
+                    "Markets / Off"
+                },
+                Markets,
+            );
             let (adults, idle) = self.city.labour();
             c.text(
                 86.,
@@ -80,7 +92,22 @@ impl Meadow {
                 &format!("Focus / {}", f.plan.specialty.name()),
                 Specialize,
             );
-            c.text(430., 426., 0, f.plan.specialty.details(), SOFT);
+            let focus = if market.is_none() {
+                f.plan.specialty.details()
+            } else {
+                match f.plan.specialty {
+                    Specialty::Mixed => {
+                        "Balanced orders / 2 tools per works / Equip one farm for 4 grain"
+                    }
+                    Specialty::Grain => {
+                        "More farm orders / Import tools for up to 4 farms at 8 grain each"
+                    }
+                    Specialty::Tools => {
+                        "More craft orders / 1 grain per shift / Local parts add 2 tools"
+                    }
+                }
+            };
+            c.text(430., 426., 0, focus, SOFT);
             c.text(
                 86.,
                 479.,
@@ -94,7 +121,21 @@ impl Meadow {
                 ),
                 GOLD,
             );
-            c.text(86.,526.,0,"Each equipped farm consumes one tool per day. Arrange supplies in World Atlas > Trade.",WHITE);
+            let line=match market{
+                Some(m) if m.focus!=f.plan.specialty=>"New focus starts on the next tick. Production updates daily.".to_owned(),
+                Some(m) if m.focus==Specialty::Tools=>{
+                    let [shifts,grain,parts,made]=m.mill;
+                    let hint=if shifts==0{"Connect staffed works to the cart market"}
+                        else if self.city.world.economy.spares>=995{"Export spare tools"}
+                        else if grain<shifts{"Import grain above household needs"}
+                        else if parts==0{"Connect matching extractors for extra output"}
+                        else{"Supply farms through Trade"};
+                    format!("Last day   Shifts {grain}/{shifts}   Parts {parts}   Tools +{made}   /   {hint}")
+                }
+                Some(m)=>format!("Last orders   Farms {}   Shops {}   Industry {}   /   Each equipped farm uses one tool daily",m.bids[0],m.bids[1],m.bids[2]),
+                None=>"Each equipped farm consumes one tool per day. Arrange supplies in World Atlas > Trade.".to_owned()
+            };
+            c.text(86., 526., 0, &line, WHITE);
             btn(
                 c,
                 [86., 565., 320., 42.],

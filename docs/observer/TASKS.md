@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional industry 2 | Provision workshop shifts from grain and crafted components
+
+Workshop towns with Markets feed reachable shifts from surplus grain and turn local components into extra tools. Added diagnostics, reciprocal grain and tool tests, and a three-day six-town benchmark. Forge, planning UI and release trials passed.
+
 ## 2026-12-30 | Regional industry 1 | Shift buyer orders toward each connected town focus
 
 The eight-day release trial now distinguishes all three labour markets. Farms sold 256 batches in Agriculture and 112 in Workshops. The order shift conserves total customers.

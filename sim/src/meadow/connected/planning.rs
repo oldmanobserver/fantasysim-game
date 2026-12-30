@@ -252,6 +252,70 @@ mod tests {
         assert_eq!(Specialty::Grain.orders(bids), [29, 12, 9]);
         assert_eq!(Specialty::Tools.orders(bids), [11, 12, 27]);
     }
+    #[test]
+    #[ignore = "Six metropolitan economies over three full daily settlements"]
+    fn sustained_industry() -> Result<(), String> {
+        let mut city = metro(19)?;
+        city.finance_action(finance::Action::Hiring)?;
+        city.finance_action(finance::Action::Markets)?;
+        for _ in 0..2 * DAY {
+            city.step();
+        }
+        assert!(city.total.people >= 10000);
+        let mut w = Realm::create(477);
+        for i in 0..6 {
+            w.add(city.clone(), None)?;
+            w.book.members[i].frontier.plan.specialty =
+                [Specialty::Mixed, Specialty::Grain, Specialty::Tools][i % 3];
+        }
+        for i in 0..6 {
+            let k = Key {
+                from: i + 1,
+                to: (i + 1) % 6 + 1,
+                tools: i % 3 == 2,
+            };
+            for j in [i, (i + 1) % 6] {
+                w.book.active = j as usize;
+                w.book.adjust(k, 0, 10)?;
+            }
+            w.book.adjust(k, 1, 3)?;
+        }
+        let (mut w, mut live) = w.activate(0)?;
+        let mut samples = Vec::new();
+        let mut midnight = Vec::new();
+        for t in 1..=3 * DAY {
+            let start = std::time::Instant::now();
+            w.step(&mut live);
+            let us = start.elapsed().as_micros();
+            if t % DAY == 0 {
+                midnight.push(us);
+            }
+            samples.push(us);
+        }
+        samples.sort_unstable();
+        println!(
+            "2160 ticks total ms {} median us {} p95 us {} max us {} midnight us {:?}",
+            samples.iter().sum::<u128>() / 1000,
+            samples[1080],
+            samples[2051],
+            samples[2159],
+            midnight
+        );
+        let (again, other) = w.stage(&live)?.activate(4)?;
+        for i in 0..6 {
+            let c = w.town(&live, i);
+            assert!(c.valid_finance() && c.world.economy.conserved());
+            assert!(c.world == again.town(&other, i).world);
+            println!(
+                "town {i} people {} treasury {} tools {} sales {:?}",
+                c.total.people,
+                c.world.finance.cash,
+                c.world.economy.spares,
+                c.world.finance.market.as_ref().unwrap().sold
+            );
+        }
+        Ok(())
+    }
     fn metro_trial(markets: bool) -> Result<(), String> {
         let mut c = metro(2)?;
         for _ in 0..1440 {
@@ -278,6 +342,18 @@ mod tests {
         for i in [1, 2] {
             w.book.active = i;
             w.book.adjust(k, 0, 40)?;
+        }
+        if markets {
+            let grain = Key {
+                from: 2,
+                to: 3,
+                tools: false,
+            };
+            for i in [1, 2] {
+                w.book.active = i;
+                w.book.adjust(grain, 0, 40)?;
+            }
+            w.book.adjust(grain, 1, 3)?;
         }
         let (mut w, mut live) = w.activate(0)?;
         let start = live.total.people;
@@ -307,7 +383,13 @@ mod tests {
             println!("{}: start {start}, end {}, adults {adults}, idle {idle}, cash {}, tools {}, aid {}, {}",m.frontier.plan.specialty.name(),c.total.people,c.world.finance.cash,c.world.economy.spares,m.frontier.plan.paid,m.frontier.plan.note);
         }
         if markets {
+            assert!(w.book.members[2].away.incoming > 0);
             let stats = |i| w.town(&live, i).world.finance.market.as_ref().unwrap();
+            println!(
+                "Last workshop shifts, grain, parts and output {:?}",
+                stats(2).mill
+            );
+            assert!(stats(2).mill[0] > 0);
             assert!(stats(1).bids[0] > stats(0).bids[0] && stats(2).bids[2] > stats(0).bids[2]);
             assert!(stats(1).sold[0] > stats(2).sold[0] && stats(2).sold[2] > stats(1).sold[2]);
         }

@@ -4,6 +4,9 @@ use super::*;
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Market {
+    /// Last shared day: reachable shifts, grain used, components used, tools made.
+    #[serde(default)]
+    pub mill: [u32; 4],
     #[serde(default)]
     pub focus: connected::Specialty,
     pub bids: [u32; 3],
@@ -14,6 +17,7 @@ pub struct Market {
 impl Default for Market {
     fn default() -> Self {
         Self {
+            mill: [0; 4],
             focus: Default::default(),
             bids: [0; 3],
             supply: [0; 3],
@@ -24,9 +28,15 @@ impl Default for Market {
 }
 impl Market {
     pub(super) fn valid(&self) -> bool {
-        (0..3).all(|i| {
-            (8..=24).contains(&self.price[i]) && self.sold[i] == self.bids[i].min(self.supply[i])
-        })
+        let [shifts, grain, parts, made] = self.mill;
+        shifts <= u32::from(SIZE)
+            && grain <= shifts
+            && parts <= grain
+            && made <= 1000
+            && (0..3).all(|i| {
+                (8..=24).contains(&self.price[i])
+                    && self.sold[i] == self.bids[i].min(self.supply[i])
+            })
     }
     pub fn line(&self, i: usize) -> String {
         format!(

@@ -9,6 +9,46 @@ pub struct Report {
     pub earned: u64,
     pub spent: u64,
 }
+// Workshop towns reserve household grain first. Each reachable shop can
+// provision one shift per works. A finished component from the local
+// extractor -> maker chain increases yield without being sold again.
+fn forge(c: &mut City, makers: &[(Id, u64)], room: u64) -> [u32; 4] {
+    let Some(shop) = market(c) else { return [0; 4] };
+    let district = c.freight_district(shop);
+    let reserve = grain_target(c, shop, false);
+    let mut free = Realm::available(c).saturating_sub(reserve);
+    let mut report = [0; 4];
+    for &(id, staff) in makers {
+        if c.freight_district(id) != district || c.extraction(id) {
+            continue;
+        }
+        report[0] += 1;
+        if free == 0 {
+            continue;
+        }
+        let batch = 3 + (staff - 1) / 3;
+        let space = room - u64::from(report[3]);
+        if space < batch {
+            continue;
+        }
+        free -= 1;
+        report[1] += 1;
+        report[3] += batch as u32;
+        if space >= batch + 2 {
+            if let Some(n) = c.world.zoning.stock.get_mut(&id).filter(|n| **n > 0) {
+                *n -= 1;
+                report[2] += 1;
+                report[3] += 2;
+            }
+        }
+    }
+    if report[1] > 0 {
+        let e = &mut c.world.economy;
+        *e.stock.get_mut(&shop).unwrap() -= report[1];
+        e.consumed += u64::from(report[1]);
+    }
+    report
+}
 fn workshops(c: &mut City, reserved: u64, specialty: Specialty) {
     let (rate, limit, yield_per_farm) = match specialty {
         Specialty::Mixed => (2, 1, 4u32),
@@ -19,6 +59,8 @@ fn workshops(c: &mut City, reserved: u64, specialty: Specialty) {
     for job in c.world.economy.residents.values().filter_map(|r| r.job) {
         *active.entry(job).or_default() += 1;
     }
+    let industrial = specialty == Specialty::Tools && c.world.finance.market.is_some();
+    let mut makers = Vec::new();
     let mut tools = 0;
     let mut farms = Vec::new();
     for (i, staff) in active {
@@ -26,10 +68,22 @@ fn workshops(c: &mut City, reserved: u64, specialty: Specialty) {
             continue;
         };
         match lot.kind {
+            Industry if industrial => makers.push((i, staff)),
             Industry => tools += if rate == 0 { 0 } else { rate + (staff - 1) / 3 },
             Farms => farms.push(i),
             _ => {}
         }
+    }
+    let mill = if industrial {
+        let room = 1000u64.saturating_sub(reserved + c.world.economy.spares);
+        let report = forge(c, &makers, room);
+        tools = u64::from(report[3]);
+        report
+    } else {
+        [0; 4]
+    };
+    if let Some(m) = &mut c.world.finance.market {
+        m.mill = mill;
     }
     let e = &mut c.world.economy;
     e.spares = (e.spares + tools).min(1000_u64.saturating_sub(reserved).max(e.spares));
@@ -341,8 +395,17 @@ fn grain_target(c: &City, shop: Id, buy: bool) -> u32 {
             _ => {}
         }
     }
+    // A buying workshop town also orders a week of shift rations.
+    let shifts = c
+        .world
+        .finance
+        .market
+        .as_ref()
+        .filter(|m| buy && m.focus == Specialty::Tools)
+        .map_or(0, |m| m.mill[0]);
     target
         .saturating_sub(other)
+        .saturating_add(7 * shifts)
         .saturating_add(12 * c.world.society.waiting_families() as u32)
 }
 // Unit price for a new shipment only. Contract bounds remain binding.
@@ -869,6 +932,43 @@ pub(super) mod tests {
         assert_eq!(buyer.world.economy.realm_in, 30);
         assert_eq!(w.town(&buyer, 0).world.economy.realm_out, 30);
         assert!(w.book.line(k).load.is_none());
+        Ok(())
+    }
+    #[test]
+    fn regional_forge() -> Result<(), String> {
+        let mut c = village();
+        c.finance_action(finance::Action::Markets)?;
+        c.world.finance.market.as_mut().unwrap().focus = Specialty::Tools;
+        let shop = market(&c).unwrap();
+        let works = c
+            .world
+            .economy
+            .residents
+            .values()
+            .filter_map(|r| r.job)
+            .find(|id| c.world.lots[id].kind == Industry && !c.extraction(*id))
+            .unwrap();
+        let e = &mut c.world.economy;
+        e.spares = 0;
+        let grain = e.stock.remove(&shop).unwrap();
+        e.lost += u64::from(grain);
+        c.world.zoning.stock.insert(works, 1);
+        workshops(&mut c, 0, Specialty::Tools);
+        assert_eq!(c.world.economy.spares, 0);
+        assert_eq!(c.world.zoning.stock[&works], 1);
+        let need = grain_target(&c, shop, false);
+        let e = &mut c.world.economy;
+        e.stock.insert(shop, need + 1);
+        e.realm_in += u64::from(need + 1);
+        workshops(&mut c, 1000, Specialty::Tools);
+        assert_eq!(Realm::available(&c), need + 1);
+        workshops(&mut c, 0, Specialty::Tools);
+        assert_eq!(Realm::available(&c), need);
+        assert_eq!(c.world.zoning.stock[&works], 0);
+        let [shifts, used, parts, made] = c.world.finance.market.as_ref().unwrap().mill;
+        assert!(shifts >= 1);
+        assert_eq!((used, parts, made), (1, 1, 5));
+        assert!(c.world.economy.conserved());
         Ok(())
     }
     #[test]
