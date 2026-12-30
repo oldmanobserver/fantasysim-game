@@ -304,6 +304,9 @@ impl City {
             format!("Founded {}   Expanded {}", r.opened, r.expansions),
             format!("Failures {}   Restarts {}", r.failures, r.rescues),
         ];
+        if let Some(m) = &self.world.finance.market {
+            out.extend((0..3).map(|i| m.line(i)));
+        }
         let focus = selected
             .filter(|&i| i < SIZE)
             .and_then(|h| r.books.get_key_value(&self.root(h)))

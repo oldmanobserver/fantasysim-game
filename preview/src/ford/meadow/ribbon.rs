@@ -273,6 +273,14 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             "Businesses",
             &[
                 (
+                    if city.world.finance.market.is_some() {
+                        "Markets / On"
+                    } else {
+                        "Markets / Off"
+                    },
+                    Money(finance::Action::Markets),
+                ),
+                (
                     if city.world.enterprises.hiring {
                         "Hiring / Crews"
                     } else {

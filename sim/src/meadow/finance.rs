@@ -4,6 +4,8 @@ use super::*;
 #[path = "competition.rs"]
 mod competition;
 mod leases;
+mod market;
+pub use market::Market;
 // Scratch space for one uninterrupted projection. Only the street layout,
 // staff and district memberships stay fixed. Never persist across edits.
 #[derive(Default)]
@@ -34,6 +36,7 @@ pub enum Action {
     Unlimited,
     FairPrice,
     Hiring,
+    Markets,
 }
 pub fn cost(k: Use) -> i64 {
     match k {
@@ -64,6 +67,8 @@ pub struct Account {
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Finance {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub market: Option<Market>,
     #[serde(
         default,
         alias = "village",
@@ -102,6 +107,7 @@ impl Default for Finance {
     fn default() -> Self {
         Self {
             councils: vec![],
+            market: None,
             cash: OPENING,
             net: 0,
             recent: VecDeque::new(),
@@ -224,6 +230,14 @@ impl City {
         let f = &mut self.world.finance;
         let msg = match action {
             Hiring => unreachable!(),
+            Markets => {
+                if f.market.take().is_some() {
+                    "Standard export income restored."
+                } else {
+                    f.market = Some(Market::default());
+                    "Regional markets on. Export orders are limited."
+                }
+            }
             TaxUp | TaxDown => {
                 f.tax = if action == TaxUp {
                     (f.tax + 5).min(30)
@@ -519,16 +533,28 @@ impl City {
                     .push(plan.auction.choose(district, &mut f.firms));
             }
         }
+        let awards = f.market.as_mut().map(|market| {
+            market.clear(
+                &plan.jobs,
+                &f.firms,
+                &w.lots,
+                f.households.len(),
+                day,
+                f.exports && !w.society.embargo(),
+            )
+        });
         let mut wages = 0;
         let mut posted = std::collections::BTreeSet::new();
-        for &(j, h, skill) in &plan.jobs {
+        for (index, &(j, h, skill)) in plan.jobs.iter().enumerate() {
             let Some(home) = f.households.get_mut(&h) else {
                 continue;
             };
             let paid = if let Some(firm) = f.firms.get_mut(&j) {
                 let rate_of_pay = w.enterprises.base_wage(j, w.lots[&j].kind);
                 let extra_worker = w.enterprises.hiring && !posted.insert(j);
-                let sale = if f.exports && !w.society.embargo() {
+                let sale = if let Some(prices) = &awards {
+                    prices[index] * days
+                } else if f.exports && !w.society.embargo() {
                     // Pay the site's export premium only once. Additional workers
                     // sell their own output and retain a smaller margin.
                     let base = if extra_worker {
@@ -754,7 +780,8 @@ impl City {
     }
     pub fn valid_finance(&self) -> bool {
         let f = &self.world.finance;
-        f.councils.iter().all(|v| v.valid())
+        f.market.as_ref().is_none_or(Market::valid)
+            && f.councils.iter().all(|v| v.valid())
             && self.valid_leases()
             && f.through <= self.day()
             && f.through == self.world.archive.through
