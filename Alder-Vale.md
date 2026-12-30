@@ -157,7 +157,15 @@ Inspect a farm, market or workshop under **Enterprises**. Once the business has 
 
 Training can raise wages. Expanded firms pay one extra crown per employee. A firm's footprint sets its initial capacity. Additional posts require cash for two base payrolls. Without export access, recent sales also limit the roster. Switching back to Single releases additional staff and keeps the existing business.
 
-The first expansion costs 120 crowns after 35 consecutive profitable daily reviews. With crews, the firm must also keep the greater of 110 crowns or three payrolls. Another 35 profitable reviews with at least three employees allow a second investment of 240 crowns with the same reserve rule. Each stage adds half the original capacity, rounded up, subject to funding and a 24-person ceiling. Expansion uses the existing building. Seven consecutive reviews with losses or no staff remove one stage. A cash-starved firm can still enter bankruptcy earlier.
+The first expansion normally costs 120 crowns after 35 consecutive profitable daily reviews. With crews, the firm must also keep the greater of 110 crowns or three payrolls. Another 35 profitable reviews with at least three employees allow a second investment of 240 crowns with the same reserve rule. Each stage adds half the original capacity, rounded up, subject to funding and a 24-person ceiling. Expansion stays within the existing property. Seven consecutive reviews with losses or no staff remove one stage. A cash-starved firm can still enter bankruptcy earlier.
+
+### Watch a business district change
+
+Select a shop or workshop and open **B > Economy > Enterprises**. A **Merchant row** or **Craft quarter** forms around a business with two successful peers of the same kind within six tiles on the same road network. Each peer must be open, expanded, profitable and below two wear. The first expansion then costs 20 crowns less. A distant rival on the same network can count in the ledger without qualifying for this discount.
+
+Look for striped awnings, extra floors, twin chimneys and district banners. At two wear, boards appear over the windows. A closed business shutters its door. Profitable days with enough cash gradually reverse wear. Lost jobs and bankruptcy leave the building standing. These visual changes apply to ordinary surface shops and workshops. Mines and regional architectural variants keep their own models.
+
+With **Hiring / Crews**, a private shop or workshop still bankrupt after 14 days can reopen as a local cooperative. It needs road access to at least four household accounts, an end to the sector shock and permission to trade locally. Ordinary refinancing takes priority. Outside investors restore cash to 44 crowns. A green banner marks the cooperative, which pays 60 crowns for its first expansion or 40 in a district. This conversion happens once per address and preserves zoning, stock and liabilities. It does not guarantee continued profitability.
 
 ### Plan the town economy
 

@@ -6,6 +6,8 @@ To play [Connected Realms](Alder-Vale.md#connected-realms), open **World Atlas**
 
 For [regional pricing and limited export orders](Alder-Vale.md#trade-at-market-prices), switch **Markets / On** under **B > Economy > Enterprises**. Enable it at both ends of a trade route for variable cart prices.
 
+Inspect [merchant rows and craft quarters](Alder-Vale.md#watch-a-business-district-change) in **B > Economy > Enterprises**. Switch to **Hiring / Crews** for cooperative reuse of vacant businesses.
+
 Watch [neighborhoods change](Alder-Vale.md#watch-a-neighborhood-change) at street level. Inspect a home in **B > Housing > Real estate** to see its grade and wear.
 
 For [mortgages and neighborhood upgrades](Alder-Vale.md#real-estate-and-neighborhoods), select **B > Housing > Real estate > Develop homes**. Inspect a home to see its financing and sale offer.

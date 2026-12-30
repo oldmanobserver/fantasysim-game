@@ -2,6 +2,12 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Business districts | December 30
+
+Keep business history in the enterprise book at the plot root. Track wear from zero to six, the highest built stage and whether a local cooperative has taken over. Compute the district discount from a snapshot before the daily review so an earlier investment cannot trigger another discount that day. Search same-layer roots within six Manhattan steps and require a shared road component. Prices and accounting remain in crowns.
+
+Three failed payroll reviews can close a business. A conventional trade restart can still occur after seven days. A qualifying private site can convert once after fourteen idle days with crew hiring enabled. Credit the existing account through the outside ledger and retain all obligations. No new zoning, authored content or map migration is required. Test the same street with the four vale_trades captures and check the Enterprises panel.
+
 ## Neighborhood evolution | December 30
 
 Run maintenance at live midnight before pricing and development decisions. An unpaid rent, delinquent mortgage or disconnected address adds a point of wear, capped at six. Each point reduces the home quote by 15 crowns and the local rating by one. Occupied properties must clear wear before improving. Owner and investor repairs settle through outside accounts. Outside landlords maintain their own units. Store nonzero wear and cumulative repairs and refits in the housing ledger.

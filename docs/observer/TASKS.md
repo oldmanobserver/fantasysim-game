@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Business districts 5 | Document business districts and record the release review
+
+Game aefe164 through 68c4b76, items 27b6544 unchanged. Updated Alder-Vale, START-HERE and PLAN. Verify.ps1 passed format, build, strict lint, 439 tests, replay and capture with route targets met. See target/reviews/20261230-135522-593.zip and separate settings_offscreen test captures in target/settings-review/vale_trades_*.png. The six-tile radius, 20 crown discount and day 14 takeover are tuning choices. Human review pending. Next check long-run co-op survival across connected towns.
+
 ## 2026-12-30 | Business districts 4 | Preserve built floors and chimneys through closure and reuse
 
 Retain the physical shell separately from funded jobs. Verified the same street through closure and reopening with the offscreen graphics test.
