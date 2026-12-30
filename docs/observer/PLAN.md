@@ -2,6 +2,10 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Player feedback
+
+Keep the default executable independent of storefronts. The game library accepts an optional platform implementation from a separate distribution. F9 reports and images go only to fantasyobserver.com. Keep identity optional and handle failed verification without losing the draft.
+
 ## Road to 1.0
 
 Use section 15 of the items Development Roadmap and [the design audit](Road-to-1.md). Record funded evidence at each step. Section 16 follows the R13 hold with R14 through R25. Section 17 covers R26, the larger valley, guided settlement, riverbanks, slopes and resident-led growth. R27 tests the whole guided town through both family settlements, repair and funded play. See the current audit for residuals. Review all six rows before revisiting the hold.

@@ -1,5 +1,11 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-29 | F9 reporting
+
+Game base 41115cd and items 7a45710. Items unchanged. The requested public game library and standalone entry point are in preview/src/lib.rs and main.rs. Platform adapters stay outside the game. The report module captures the game before displaying the form, submits asynchronously through fantasyobserver.com, and retains the retry ID on uncertain responses. Insert replaces the old binding, including saved preferences, with Ctrl+L also available during normal Alder Vale play. See Alder-Vale.md.
+
+Verified with cargo build --release --locked -p observer-preview, cargo test --locked -p observer-preview (169 passed), the separate Windows feedback_offscreen test and strict package Clippy. The hidden window test saves target/f9-review.jpg locally. Other ignored GPU tests and full distribution verification remain outside this check. Next verify real submissions and optional account verification against the configured service. Human UX acceptance remains open.
+
 ## Civic road frontage
 
 School and clinic previews and placement prefer a connected entrance while retaining the clicked tile. On load and road edits, unstarted disconnected reservations can reorient on their existing footprint without a new charge. Sites without a valid entrance still wait. Verified 183 simulation tests, three civic preview tests, strict Clippy and a local release build. Manual review of the reported town remains open.

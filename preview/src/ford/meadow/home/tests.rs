@@ -43,12 +43,21 @@ fn front_door_round_trip() {
     g.change_pref(7);
     g.choose_home(Bind(0));
     g.bind_key(KeyCode::KeyQ);
+    // Old profiles saved the physical F9 key. Preserve all unrelated customizations.
+    let saved = dir.join("options.json");
+    fs::write(
+        &saved,
+        fs::read_to_string(&saved).unwrap().replace("Insert", "F9"),
+    )
+    .unwrap();
     g.menu.prefs = Prefs::default();
     g.access.bells.music_off = false;
     g.read_prefs();
     assert!(g.fullscreen() && g.access.bells.music_off && !g.access.bells.ambience_off);
     assert_eq!(g.menu.translate(KeyCode::KeyQ), Some(KeyCode::Space));
     assert_eq!(g.menu.translate(KeyCode::Space), Some(KeyCode::KeyQ));
+    assert!(g.menu.prefs.keys.contains(&KeyCode::Insert));
+    assert!(!g.menu.prefs.keys.contains(&KeyCode::F9));
     g.choose_home(Start(false));
     assert!(g.paused && !g.guided() && !g.city.world.finance.unlimited);
     assert_eq!(g.city.total.people, 0);

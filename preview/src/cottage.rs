@@ -446,7 +446,7 @@ impl Studio {
                     Err(e) => format!("Save failed {e}"),
                 }
             }
-            F9 => match self.row.reload(&dir) {
+            Insert => match self.row.reload(&dir) {
                 Ok(p) => {
                     self.row = p.row;
                     self.slot = p.slot;

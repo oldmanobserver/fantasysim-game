@@ -359,7 +359,7 @@ impl Game {
             }
             Save => {
                 self.notice = match self.town.save(&saves()) {
-                    Ok(_) => "Saved East Ford   /   F9 to restore".into(),
+                    Ok(_) => "Saved East Ford   /   Insert to restore".into(),
                     Err(e) => format!("Save failed  {e}"),
                 }
             }
@@ -497,7 +497,7 @@ impl Game {
                     let action = match (self.page, k) {
                         (Page::Review, Enter) => Start,
                         (Page::Review, KeyS) | (Page::Arrival, Space | Enter | Escape) => Skip,
-                        (Page::Review | Page::Map, F9) => Load,
+                        (Page::Review | Page::Map, Insert) => Load,
                         (Page::Review | Page::Map, KeyF) => Families,
                         (Page::Families | Page::Ledger, Escape | Enter | KeyF | KeyL) => Back,
                         (Page::Map, Digit1) => Dirt,
@@ -662,6 +662,10 @@ impl Game {
             g.overlay(&ui::draw(self));
             self.redraw = false
         }
+    }
+    pub fn suspend_input(&mut self) {
+        self.drag = false;
+        self.stroke = None;
     }
     pub fn refresh(&mut self) {
         self.base_dirty = true;

@@ -263,6 +263,15 @@ impl Meadow {
             actors: true,
         }
     }
+    pub fn suspend_input(&mut self) {
+        self.flight.held = [false; 6];
+        self.orbit = false;
+        self.pan = false;
+        self.control = false;
+        self.shift = false;
+        self.stroke = None;
+        self.mark = true;
+    }
     pub fn refresh(&mut self) {
         self.base = true;
         self.world = true;
@@ -1373,6 +1382,7 @@ impl Meadow {
                         KeyI => Tool(Inspect),
                         KeyH => History(history::Action::Toggle),
                         KeyC => Breach(breach::Command::Toggle),
+                        KeyL if self.control => Load,
                         KeyL => Lantern(lantern::Command::Toggle),
                         KeyQ => Turn(-1),
                         KeyE => Turn(1),
@@ -1388,7 +1398,7 @@ impl Meadow {
                         }
                         KeyT => Speed,
                         F5 => Save,
-                        F9 => Load,
+                        Insert => Load,
                         Escape => {
                             self.release_focus();
                             self.zoom = self.zoom.max(15.);

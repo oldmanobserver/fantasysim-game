@@ -160,7 +160,15 @@ Choose **New Game** for a guided First Settlement or empty Free Play. Both start
 
 In town, click **Menu** or press **Home** to hold the simulation, change settings or return to play. **Quit** and closing the Alder Vale window ask for confirmation. Save before quitting or switching towns. Autosave is off by default. In Settings > Gameplay, choose 5, 10 or 15 minutes of active town play. Load autosave has its own entry alongside the six manual slots.
 
-In free play, **F5** opens six save slots. **F9** opens the load list. Check the day, time and population before choosing. Replacing an occupied slot requires confirmation. Slot 1 keeps your original save. Slots 2 through 6 each have their own folder and previous verified backup. A Backup label means the game can recover that copy. Loading starts paused. Cloud saves are unavailable.
+### Sending feedback
+
+Press **F9** from any scene. The simulation stops while you write. Review the captured game image, choose a bug report or feature request, and enter a summary and description. Clear the screenshot checkbox to omit the image. If a distribution supplies your account identity, clear the account checkbox to send anonymously. Standalone builds send anonymously. Keep sensitive information out of your text and screenshots.
+
+Nothing is submitted until you choose Send. Your report includes game version, operating system, resolution, scene, simulation time and camera position. The client sends it to [fantasyobserver.com](https://fantasyobserver.com/privacy) and uploads the optional image separately. A report number confirms receipt of the text. If the image fails, retry before closing the dialog. Closing discards the local draft. Network access is only needed to submit.
+
+### Saving and loading
+
+In free play, **F5** opens six save slots. **Insert** opens the load list. Ctrl+L also opens it during ordinary Alder Vale play. Check the day, time and population before choosing. Replacing an occupied slot requires confirmation. Slot 1 keeps your original save. Slots 2 through 6 each have their own folder and previous verified backup. A Backup label means the game can recover that copy. Loading starts paused. Cloud saves are unavailable.
 
 ## Settings
 
@@ -303,12 +311,12 @@ Try a straight road 16 squares long. Paint green homes three squares deep on one
 
 1. Draw a road about 30 cells long. Paint 8–10 homes along one side, three cells deep. Across the road, put a 4×4 farm near one end, a 2×2 market near the other and a workshop near the farm. Add a clinic and school beside the road. Leave the middle road free of entrances.
 2. Resume at 4×. Press I and inspect a home or workplace. Choose **Follow resident** for a worker or shopper. A shopper brings the basket home before the family can eat. Pan or change tools to stop following.
-3. Inspect the farm. Choose **Follow delivery**. While the loaded cart is moving, pause and erase one road cell ahead of it. Inspect the farm again. Check the blocked load, save with F5 and reload with F9.
+3. Inspect the farm. Choose **Follow delivery**. While the loaded cart is moving, pause and erase one road cell ahead of it. Inspect the farm again. Check the blocked load, save with F5 and reload with Insert.
 4. Repaint the missing link and resume. Watch the cart reach the market and inspect the stored meals. The first delivery can sell out quickly. Try a separate residential street to see which services it lacks.
 
 ### Current saves
 
-F1 opens the guide. J opens [Creator](Creator.md) and H opens [Generations](Generations.md). F5 lets you choose where to write FO-LANDG and retains the last valid save as a backup. F9 validates the map, sites, residents and food ledger before replacing the city. Start fresh for this build.
+F1 opens the guide. J opens [Creator](Creator.md) and H opens [Generations](Generations.md). F5 lets you choose where to write FO-LANDG and retains the last valid save as a backup. Insert validates the map, sites, residents and food ledger before replacing the city. Start fresh for this build.
 
 ## Controls
 
@@ -323,14 +331,14 @@ F1 opens the guide. J opens [Creator](Creator.md) and H opens [Generations](Gene
 | Right drag / wheel | Pan or zoom |
 | G or Ctrl+R / Esc | Reset camera / pull back and inspect |
 | Space / T | Pause or resume, cycle 1x, 4x and 12x |
-| F5 / F9 | Save the current meadow or load it paused |
+| F5 / Insert | Save the current meadow or load it paused |
 | WASD / R / F | Move horizontally / rise / descend |
 | Home or F6 / F7 / F8 | Street height / visit dwarf hall / visit treehouse |
 | B / F10 | Treasury / magnifier |
 | F3 | Switch to East Ford or back |
 | F2 | Toggle the scenery preview |
 
-Undo pauses the game and restores the entire map and clock to just before the edit, including intervening construction. Redo restores the later state. Up to 64 edits are retained in memory. A new edit clears redo. Loading clears both histories. F5 opens the local save slots in %LOCALAPPDATA%\FantasyObserver\Meadow-v16. F3 then F9 opens an older East Ford save separately.
+Undo pauses the game and restores the entire map and clock to just before the edit, including intervening construction. Redo restores the later state. Up to 64 edits are retained in memory. A new edit clears redo. Loading clears both histories. F5 opens the local save slots in %LOCALAPPDATA%\FantasyObserver\Meadow-v16. F3 then Insert opens an older East Ford save separately.
 
 ## Trial rules
 

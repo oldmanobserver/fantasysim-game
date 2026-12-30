@@ -4,12 +4,12 @@ Close the game and extract both folders over City Construction. Keep the existin
 
 ## First neighborhood
 
-1. Start a fresh settlement with S or Enter. To continue an older town press F9, then Space. Unfinished City Construction work resumes automatically with its original funding.
+1. Start a fresh settlement with S or Enter. To continue an older town press Insert, then Space. Unfinished City Construction work resumes automatically with its original funding.
 2. Press 1. Click the gold camp tile and then the store tile. The road appears immediately. Space pauses time while you plan.
 3. Press 4. Drag a strip of green Homes along the road. Leave some frontage for food and trade. Try four lots on each side.
 4. Press 5 to paint a gold farm lot and 6 for blue commerce. Keep each next to the road. A single click paints one lot. Dragging fills a rectangle. Right-click cancels a stroke. E erases unclaimed zones. Painting a different zone changes unused land.
 5. Resume time and watch the neighborhood grow. T cycles 1x, 4x and 12x. Hover shows the current brush. I inspects a parcel, project or open building. F opens the family list. Click a family and then a name to follow someone. R returns to the map.
-6. Drag with the right button to pan. Scroll to zoom. F5 saves the committed town and queued work. F9 restores it paused. F2 switches to the older scenery preview.
+6. Drag with the right button to pan. Scroll to zoom. F5 saves the committed town and queued work. Insert restores it paused. F2 switches to the older scenery preview.
 
 ## What drives growth
 

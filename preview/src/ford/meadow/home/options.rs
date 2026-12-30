@@ -8,7 +8,7 @@ pub(super) const KEYS: [(KeyCode, &str); 8] = [
     (KeyG, "Reset camera"),
     (KeyI, "Inspect"),
     (F5, "Save game"),
-    (F9, "Load game"),
+    (Insert, "Load game"),
 ];
 const EXTRA: [KeyCode; 4] = [ArrowLeft, ArrowRight, ArrowDown, ArrowUp];
 pub(super) fn label(k: KeyCode) -> String {
@@ -77,6 +77,7 @@ impl Meadow {
         let mut keys = Vec::new();
         for i in 0..KEYS.len() {
             let saved = match v["keys"][i].as_str() {
+                Some("F9") => "Insert",
                 Some("R") => "G",
                 Some("W") => "ArrowUp",
                 Some("S") => "ArrowDown",

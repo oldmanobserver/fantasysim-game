@@ -391,7 +391,7 @@ impl Meadow {
             false,
         );
         c.button([754., 16., 115., 40.], "F5   Save", Button::Save, false);
-        c.button([876., 16., 115., 40.], "F9   Load", Button::Load, false);
+        c.button([876., 16., 115., 40.], "Ins   Load", Button::Load, false);
         c.button(
             [1006., 16., 252., 40.],
             "F4   Return to Free Build",

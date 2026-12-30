@@ -152,7 +152,7 @@ pub struct Gpu {
     pub gallery: u32,
     hud: Option<Batch>,
     pub device: Device,
-    queue: Queue,
+    pub(crate) queue: Queue,
     tiles: BTreeMap<Cell, Batch>,
     recent: std::collections::VecDeque<(Cell, Batch)>,
     pub reuse: bool,

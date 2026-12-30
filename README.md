@@ -1,5 +1,7 @@
 # Fantasy Observer
 
+Press **F9** to report a bug or suggest a feature. **Insert** now loads a save. See [feedback and privacy](Alder-Vale.md#sending-feedback).
+
 On Windows, double-click `fantasy-observer.exe`. The default terrain is embedded at build time.
 To build from source, place `fantasysim-items` beside `fantasysim-game` and run
 `cargo build --locked --release -p observer-preview` from the game root.

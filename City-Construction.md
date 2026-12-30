@@ -4,7 +4,7 @@ Close the game. Extract both repository folders over First Playable and replace 
 
 ## House and feed a family
 
-1. Press S to skip arrival, or F9 to load a First Playable save. Restored games start paused. Space resumes. Orders commit on the next tick.
+1. Press S to skip arrival, or Insert to load a First Playable save. Restored games start paused. Space resumes. Orders commit on the next tick.
 2. Select 1 and click the gold camp tile, then the gold store tile. A working road links them. If you already have a connected road, keep it.
 3. Press 4 and click a vacant dot immediately beside the road. Leave the center line to the well free. The right panel names the family and shows the reserved cost. Approve the foundation and then completion. Wait one tick after each click.
 4. Build a farm with 5 and a market with 6 the same way. Put them near the center so both are easy to inspect. The first outside shipment can come from the store before the first harvest. Check the market with I and a click on its base. T cycles speed. At the next meal, reachable families take market food first and draw on camp reserves if needed.

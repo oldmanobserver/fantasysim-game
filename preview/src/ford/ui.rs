@@ -201,7 +201,7 @@ pub fn draw(g: &mut Game) -> Vec<[f32; 6]> {
                 true,
             );
             c.button([68., 585., 178., 38.], "Families  [F]", Families, false);
-            c.button([256., 585., 180., 38.], "Load  [F9]", Load, false);
+            c.button([256., 585., 180., 38.], "Load  [Insert]", Load, false);
             c.text(
                 68.,
                 639.,
@@ -351,7 +351,7 @@ pub fn draw(g: &mut Game) -> Vec<[f32; 6]> {
                 false,
             );
             c.button([1077., 13., 88., 39.], "Save F5", Save, false);
-            c.button([1172., 13., 90., 39.], "Load F9", Load, false);
+            c.button([1172., 13., 90., 39.], "Load Ins", Load, false);
             city_panel(&mut c, g);
             c.panel([0., 609., 1280., 111.], BG);
             let mut x = 17.;

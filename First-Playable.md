@@ -9,7 +9,7 @@ Extract both folders over Engine Validation. Keep the existing Verify.cmd and Ca
 3. Press 2 for cobblestone. Click the middle of the new road directly below the well, then the well tile. A gold disc marks a junction. The wall still blocks entry.
 4. Open the well gate with G. Once the well reads LINKED, press C. A scout carrying a green flag will visit the well and then the store.
 5. To test a closure, press 3 and click a road ahead of the scout. Click the same tile again to reopen it. A scout facing a disconnected route waits. An available detour is used automatically. Select 1 to return to the ordinary route hints.
-6. Press Space to pause, queue a gate or road action and save with F5. F9 restores the latest save and pauses. Open Orders to inspect the pending action. Close Orders and resume. The action should appear once in the commit history.
+6. Press Space to pause, queue a gate or road action and save with F5. Insert restores the latest save and pauses. Open Orders to inspect the pending action. Close Orders and resume. The action should appear once in the commit history.
 
 ## Controls
 
@@ -23,7 +23,7 @@ Extract both folders over Engine Validation. Keep the existing Verify.cmd and Ca
 | Space / T | Pause or resume, cycle 1x, 4x and 12x |
 | Wheel / right drag | Zoom or pan. Right-click also cancels an unfinished road |
 | R / Esc | Reset the map view and cancel the preview |
-| F5 / F9 | Save a revision or restore the latest |
+| F5 / Insert | Save a revision or restore the latest |
 | F2 | Switch to the earlier preview and back. P and F7 remain available there |
 
 ## Scope and saves
@@ -32,7 +32,7 @@ This prototype uses a fixed 13 by 9 meadow grid at two metres per cell. A public
 
 The roster uses the world seed and local IDs 01 to 24 in family order. One scout temporarily leaves the camp. Other founders remain at their assigned spots after the arrival. The six-second arrival is presentation only. The clock begins after arrival and stops in review panels and the separate village preview.
 
-Save manually before quitting. Revisions are stored under %LOCALAPPDATA%\FantasyObserver\EastFord-v1 on Windows. F9 loads the newest numbered .sav. A save contains the seed, versioned starting rules, clock, committed inputs and queued actions. A checksum and replay check guard publication. Incomplete .part files are ignored. Keep the same seed and founding configuration. The prototype supports up to 10,000 orders, 32 pending actions and a restore horizon of 10 million ticks. No save migration, revision picker or autosave is provided.
+Save manually before quitting. Revisions are stored under %LOCALAPPDATA%\FantasyObserver\EastFord-v1 on Windows. Insert loads the newest numbered .sav. A save contains the seed, versioned starting rules, clock, committed inputs and queued actions. A checksum and replay check guard publication. Incomplete .part files are ignored. Keep the same seed and founding configuration. The prototype supports up to 10,000 orders, 32 pending actions and a restore horizon of 10 million ticks. No save migration, revision picker or autosave is provided.
 
 ## Review evidence
 
