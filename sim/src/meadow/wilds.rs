@@ -18,6 +18,10 @@ pub struct Ruin {
     pub former: Option<CastleKind>,
     pub gate: Id,
     pub founded: u64,
+    #[serde(default)]
+    pub beasts: u8,
+    #[serde(default)]
+    pub response: u8,
     pub pressure: u8,
     pub losses: u32,
     pub found: Option<u64>,
@@ -94,6 +98,8 @@ impl City {
             setbacks: 0,
             founded: day,
             pressure: 0,
+            beasts: 0,
+            response: 0,
             losses: 0,
             found: None,
             returned: None,
@@ -201,6 +207,8 @@ impl City {
             setbacks: 0,
             founded,
             pressure: 0,
+            beasts: 0,
+            response: 0,
             losses: 0,
             found: None,
             returned: None,
@@ -278,8 +286,19 @@ impl City {
             if r.returned.is_some() {
                 continue;
             }
+            let census = self.world.ticks.is_multiple_of(40);
             if !hostile {
                 r.pressure = 0;
+                r.beasts = 0;
+                r.response = 0;
+            } else if census && r.found.is_none() {
+                // Packs grow even while all companies are busy.
+                r.beasts = if self.ruins_clear(r.at) {
+                    (r.beasts + 1).min(4)
+                } else {
+                    0
+                };
+                r.pressure = r.beasts * 2;
             }
             if r.company.is_none()
                 && self.world.ticks.is_multiple_of(80)
@@ -326,10 +345,24 @@ impl City {
                 continue;
             }
             let guard = self.guard_bonus(t.route[0]);
-            if hostile && r.found.is_none() && self.world.ticks.is_multiple_of(40) {
-                r.pressure = (r.pressure + 1 + (r.at % 2) as u8)
-                    .min(8)
-                    .saturating_sub(guard as u8);
+            if hostile && r.found.is_none() && census {
+                let network = self.network[t.route[0] as usize];
+                let watch = self.world.services.sites.values().any(|s| {
+                    s.kind == services::Kind::Watch
+                        && s.staff > 0
+                        && s.road.is_some_and(|i| self.network[i as usize] == network)
+                });
+                // Volunteers escort the next attempt after a guild casualty.
+                let escort = if !t.retreat && !self.world.economy.residents.is_empty() {
+                    r.setbacks.saturating_mul(2)
+                } else {
+                    0
+                };
+                r.response = (escort.saturating_add(2 * u8::from(watch))).min(5);
+                if guard + u16::from(r.response) >= 2 {
+                    r.beasts = r.beasts.saturating_sub(1);
+                }
+                r.pressure = r.beasts * 2;
             }
             if t.retreat || r.found.is_some() {
                 if t.progress > 0 {
@@ -353,7 +386,13 @@ impl City {
                 t.study = 0;
             } else if t.progress + 1 < t.route.len() {
                 t.progress += 1;
-            } else if hostile && u16::from(r.pressure) > 3 + guard + t.experience.min(5) as u16 {
+            } else if hostile
+                && u16::from(r.pressure)
+                    > 3 + guard
+                        + u16::from(r.response)
+                        + u16::from(r.has_role(2))
+                        + t.experience.min(5) as u16
+            {
                 t.retreat = true;
                 r.injury(&mut w.heroes, self.world.ticks);
                 if !r.contract && r.losses < 40 && self.finance_charge(4) {
@@ -363,6 +402,7 @@ impl City {
                 t.study = (t.study + 1 + u8::from(r.has_role(0))).min(12);
                 if t.study >= 12 {
                     r.found = Some(day);
+                    r.beasts = 0;
                     r.pressure = 0;
                     changed = true;
                 }
@@ -384,13 +424,18 @@ impl City {
         {
             return false;
         }
-        if !w.valid_roster(self.world.ticks) {
+        if w.ruins.iter().any(|r| r.contract && r.former.is_some())
+            || !w.valid_roster(self.world.ticks)
+        {
             return false;
         }
         let mut occupied = std::collections::BTreeSet::new();
         let mut active = [false; 3];
         for r in &w.ruins {
-            if (r.contract && r.former.is_some())
+            if r.beasts > 4
+                || r.response > 5
+                || (r.found.is_some() && r.beasts > 0)
+                || (!r.contract && r.setbacks != 0)
                 || r.losses > 40
                 || r.at >= PLANE
                 || r.gate >= PLANE
@@ -471,6 +516,31 @@ mod tests {
         assert!(!r.party.unwrap().contains(&injured) && r.has_role(1));
         c.world.wilds.heroes[0].purse += 1;
         assert!(!c.valid_wilds());
+        Ok(())
+    }
+    #[test]
+    fn rescue_after_guild_injury() -> Result<(), String> {
+        let mut c = guild_town()?;
+        c.toggle_contracts();
+        c.defense_action(0, DefenseAction::Threats)?;
+        for _ in 0..8 * 720 {
+            c.step();
+            if c.world.wilds.heroes.iter().any(|h| h.wounds > 0) {
+                break;
+            }
+        }
+        assert!(c.world.wilds.ruins[0].setbacks > 0);
+        let mut copy = town();
+        copy.restore(&c.encode()?)?;
+        for _ in 0..1440 {
+            c.step();
+            copy.step();
+        }
+        assert!(c.world == copy.world);
+        let r = &c.world.wilds.ruins[0];
+        assert!(r.returned.is_some() && r.response > 0);
+        assert_eq!((r.beasts, r.losses), (0, 0));
+        assert_eq!(c.world.wilds.heroes.iter().map(|h| h.purse).sum::<u8>(), 8);
         Ok(())
     }
     #[test]

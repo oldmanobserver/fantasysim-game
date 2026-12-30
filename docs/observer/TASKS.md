@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Wilderness 3 | Grow wilderness packs and mobilize escorts after casualties
+
+Optional threats grow to four beasts even without a company. Linked watch houses and wardens help expeditions. Five wilderness tests passed including a hostile rescue replay from an injury.
+
 ## 2026-12-30 | Wilderness 2 | Recruit specialist pairs and settle bounties on return
 
 Independent volunteers choose roles, recover from injuries and earn purse and renown once on return. Four focused wilderness tests passed including save continuity.
