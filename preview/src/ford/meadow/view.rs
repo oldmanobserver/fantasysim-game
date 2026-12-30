@@ -226,6 +226,7 @@ mod garlands;
 #[path = "grounds.rs"]
 mod grounds;
 mod institutions;
+mod premises;
 pub(super) mod public_sites;
 use architecture::build;
 pub fn occluders(g: &Meadow) -> Vec<Id> {
@@ -506,6 +507,16 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
             _ => 0,
         };
         let extract = l.kind == Industry && l.built() && g.city.extraction(id);
+        let site = if private
+            && matches!(l.kind, Commerce | Industry)
+            && layer == 0
+            && !extract
+            && style == 0
+        {
+            g.city.premises(id)
+        } else {
+            Default::default()
+        };
         if l.built()
             && !l.kind.road()
             && !l.kind.special()
@@ -555,8 +566,8 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
             } else {
                 Default::default()
             };
-            let height = height + 0.56 * f32::from(state.grade);
-            let walls = if state.wear >= 2 {
+            let height = height + 0.56 * f32::from(state.grade.max(site.grade));
+            let walls = if state.wear >= 2 || site.wear >= 2 || site.closed {
                 [0.39, 0.315, 0.225]
             } else {
                 walls
@@ -593,6 +604,13 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
             public_sites::local(&mut m, p, l.kind, id, (w, d), g.city.civic_style(id));
         } else if private && l.kind != Homes && (extract || style != 0) {
             trades::workplace(&mut m, p, (w, d), id, l.kind, style, extract);
+        } else if site.grade > 0
+            || site.closed
+            || site.wear >= 2
+            || site.cooperative
+            || site.district
+        {
+            premises::draw(&mut m, p, l.kind, (w, d), site);
         } else if squares.contains(&id) {
             grounds::square(&mut m, p, id, w, d);
         } else {

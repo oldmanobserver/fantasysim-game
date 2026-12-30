@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Business districts 3 | Render growing shops and workshops within plot boundaries
+
+Geometry test passed after trimming the eaves on shallow lots. Offscreen views show growth, closure and cooperative reuse.
+
 ## 2026-12-30 | Business districts 2 | Reward nearby merchants and workshop clusters
 
 Six simulation tests passed. Nearby profitable peers reduce fitting costs. Enterprises reports wear, districts and reuse.

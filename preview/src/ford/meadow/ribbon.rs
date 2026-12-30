@@ -1889,6 +1889,39 @@ impl Meadow {
             self.camera.pitch = 0.135;
             self.zoom = self.camera.radius;
         }
+        if let Some(stage) = name.strip_prefix("vale_trades_") {
+            self.city = City::new(self.city.world.seed, self.city.capacity);
+            let a = pos(44, 46);
+            self.city.edit(a, a + 25, Road);
+            self.city.edit(a + SIDE, a + 2 * SIDE + 3, Commerce);
+            self.city.edit(a + SIDE + 4, a + 2 * SIDE + 9, Industry);
+            self.city.edit(a + SIDE + 10, a + 3 * SIDE + 24, Homes);
+            self.city.edit(a + 10 - 2 * SIDE, a + 24 - SIDE, Homes);
+            let days = if stage == "early" { 2 } else { 38 };
+            for _ in 0..720 * days {
+                self.city.step();
+            }
+            if stage == "closed" || stage == "reuse" {
+                self.city.finance_action(finance::Action::Trade).unwrap();
+                for _ in 0..720 * 80 {
+                    self.city.step();
+                }
+                if stage == "reuse" {
+                    self.city.finance_action(finance::Action::Hiring).unwrap();
+                    for _ in 0..720 {
+                        self.city.step();
+                    }
+                }
+            }
+            self.tray = 0;
+            self.access.immersive = true;
+            self.camera.target = point(a + 4 + SIDE) + V::Y * 1.1;
+            self.camera.radius = 13.4;
+            self.camera.yaw = 2.97;
+            self.camera.pitch = 0.36;
+            self.zoom = self.camera.radius;
+            self.refresh();
+        }
         if let Some(stage) = name.strip_prefix("vale_block_") {
             self.city = City::new(self.city.world.seed, self.city.capacity);
             let a = pos(44, 46);
