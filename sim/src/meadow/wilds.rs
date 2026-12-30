@@ -11,6 +11,10 @@ pub use roster::*;
 #[serde(deny_unknown_fields)]
 pub struct Ruin {
     #[serde(default)]
+    pub job: Job,
+    #[serde(default)]
+    pub artisan: bool,
+    #[serde(default)]
     pub contract: bool,
     #[serde(default)]
     pub party: Option<[u8; 2]>,
@@ -41,10 +45,36 @@ pub struct Mission {
     pub carrying: bool,
     pub rescues: u8,
 }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Job {
+    #[default]
+    Relic,
+    Patrol,
+    Escort,
+}
+impl Job {
+    pub fn pay(self) -> u8 {
+        match self {
+            Self::Relic => 4,
+            Self::Patrol => 3,
+            Self::Escort => 5,
+        }
+    }
+    pub fn cost(self) -> u32 {
+        4 + 2 * u32::from(self.pay())
+    }
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Relic => "Relic",
+            Self::Patrol => "Patrol",
+            Self::Escort => "Escort",
+        }
+    }
+}
 pub const ROOMS: [&str; 3] = ["Entry shaft", "Echo gallery", "Ember vault"];
 impl Ruin {
     pub fn dungeon(&self) -> bool {
-        self.contract && self.cave()
+        self.contract && self.job == Job::Relic && self.cave()
     }
     fn search(&mut self, team: &mut Company, heroes: &[Adventurer; 9]) {
         let mut limit = 12;
@@ -83,6 +113,11 @@ impl Ruin {
         ["Mire wolf", "Cave drake", "Thorn boar"][self.kind() as usize]
     }
     pub fn relic(&self) -> &'static str {
+        match self.job {
+            Job::Escort => return "Lost courier",
+            Job::Patrol => return "Trail report",
+            Job::Relic => {}
+        }
         match self.former {
             Some(CastleKind::Keep) => "Watch banner",
             Some(CastleKind::Refuge) => "Refuge bell",
@@ -91,6 +126,9 @@ impl Ruin {
         }
     }
     pub fn reward(&self) -> u64 {
+        if self.job != Job::Relic {
+            return 2;
+        }
         if self.former.is_some() {
             12
         } else {
@@ -140,6 +178,8 @@ impl City {
             gate: e.gate,
             former: Some(e.kind),
             contract: false,
+            job: Job::Relic,
+            artisan: false,
             party: None,
             mission: Mission::default(),
             setbacks: 0,
@@ -174,7 +214,7 @@ impl City {
     pub(super) fn guild_review(&mut self) {
         if !self.world.wilds.contracts
             || self.world.finance.unlimited
-            || !self.world.associations.ready_for_quest()
+            || self.world.associations.bid(10).is_none()
             || self
                 .world
                 .wilds
@@ -235,8 +275,31 @@ impl City {
             .into_iter()
             .min()
             .ok_or("Need open land beside a road")?;
+        let mut job = Job::Relic;
+        let mut artisan = false;
         if contract {
-            self.world.associations.post_quest();
+            let ledger = &self.world.associations;
+            let posted = ledger.quest_count();
+            let last = sites.iter().rev().find(|r| r.contract).map(|r| r.job);
+            if posted > 0 {
+                if self.threats_enabled()
+                    && last != Some(Job::Patrol)
+                    && (!self.world.wilds.migrants.is_empty()
+                        || sites.iter().any(|r| r.setbacks > 0 || r.beasts > 1))
+                {
+                    job = Job::Patrol;
+                } else if last != Some(Job::Escort)
+                    && (ledger.bid(Job::Escort.cost()).is_some()
+                        || (posted % 3 == 1 && self.world.associations.grants))
+                {
+                    job = Job::Escort;
+                } else if ledger.bid(12).is_none() {
+                    job = Job::Patrol;
+                }
+            }
+            let sponsor = ledger.bid(job.cost()).ok_or("Waiting for guild funds")?;
+            self.world.associations.post_quest(sponsor, job.cost());
+            artisan = sponsor == 1;
         } else {
             if self.world.finance.available() < 40 {
                 return Err("Need 40 crowns to scout".into());
@@ -250,6 +313,8 @@ impl City {
             gate: at,
             former: None,
             contract,
+            job,
+            artisan,
             party: None,
             mission: Mission::default(),
             setbacks: 0,
@@ -334,6 +399,14 @@ impl City {
         // Rotate contract priority to prevent repeated retreats at the
         // first three sites from starving every later discovery.
         let start = (self.world.ticks / 80 % w.ruins.len() as u64) as usize;
+        let patrols: Vec<_> = w
+            .ruins
+            .iter()
+            .filter(|r| {
+                r.job == Job::Patrol && r.returned.is_some_and(|d| day.saturating_sub(d) < 14)
+            })
+            .map(|r| r.at)
+            .collect();
         let (a, b) = w.ruins.split_at_mut(start);
         for r in b.iter_mut().chain(a) {
             if r.returned.is_some() {
@@ -411,7 +484,12 @@ impl City {
                 } else {
                     0
                 };
-                r.response = (escort.saturating_add(2 * u8::from(watch))).min(5);
+                let patrol = patrols.iter().any(|&at| {
+                    (at % SIDE).abs_diff(r.at % SIDE) + (at / SIDE).abs_diff(r.at / SIDE) <= 14
+                });
+                r.response = escort
+                    .saturating_add(2 * u8::from(watch) + u8::from(patrol))
+                    .min(5);
                 if guard + u16::from(r.response) >= 2 {
                     r.beasts = r.beasts.saturating_sub(1);
                 }
@@ -419,6 +497,12 @@ impl City {
             }
             if t.retreat || r.found.is_some() || r.mission.carrying {
                 if t.progress > 0 {
+                    if r.job == Job::Escort
+                        && r.found.is_some()
+                        && !self.world.ticks.is_multiple_of(16)
+                    {
+                        continue;
+                    }
                     t.progress -= 1;
                     continue;
                 }
@@ -474,9 +558,17 @@ impl City {
                     r.losses = r.losses.saturating_add(4);
                 }
             } else {
-                r.search(t, &w.heroes);
+                if r.job == Job::Patrol {
+                    r.beasts = r.beasts.saturating_sub(1);
+                    r.pressure = r.beasts * 2;
+                    t.study = (t.study + 3).min(12);
+                } else if r.job == Job::Escort {
+                    t.study = (t.study + 4).min(12);
+                } else {
+                    r.search(t, &w.heroes);
+                }
                 if t.study >= 12 {
-                    if hostile && r.beasts > 0 && w.migrants.len() < 12 {
+                    if hostile && r.job != Job::Patrol && r.beasts > 0 && w.migrants.len() < 12 {
                         w.migrants.push(Migrant {
                             at: r.at,
                             species: r.kind() as u8,
@@ -502,8 +594,7 @@ impl City {
         {
             return false;
         }
-        if w.ruins.iter().filter(|r| r.contract).count() as u64
-            != self.world.associations.quest_count()
+        if !self.world.associations.balanced_quests(&w.ruins)
             || w.ruins.iter().filter(|r| r.former.is_none()).count() > 12
             || w.ruins
                 .iter()
@@ -521,7 +612,8 @@ impl City {
         let mut occupied = std::collections::BTreeSet::new();
         let mut active = [false; 3];
         for r in &w.ruins {
-            if !r.valid_mission()
+            if (!r.contract && (r.artisan || r.job != Job::Relic))
+                || !r.valid_mission()
                 || r.beasts > 4
                 || r.response > 5
                 || (r.found.is_some() && r.beasts > 0)
@@ -689,6 +781,37 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn rival_sponsors() -> Result<(), String> {
+        use services::Kind::{Forge, Guild};
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        let a = tile(12, 44).unwrap();
+        c.edit(a, a + 44, Road);
+        c.edit(a + SIDE, a + SIDE + 25, Homes);
+        for (i, k) in [Guild, Forge].into_iter().enumerate() {
+            c.place_service(a + 4 * i as Id - k.size() * SIDE, k)?;
+        }
+        c.edit(a + 10 - 2 * SIDE, a + 15 - SIDE, Commerce);
+        c.edit(a + 17 - SIDE, a + 21 - SIDE, Industry);
+        c.edit(a + 23 - 4 * SIDE, a + 34 - SIDE, Farms);
+        c.association_policy(true);
+        c.association_policy(false);
+        c.toggle_contracts();
+        for _ in 0..120 * 720 {
+            c.step();
+        }
+        let sites = &c.world.wilds.ruins;
+        assert!(
+            sites.iter().any(|r| r.artisan) && sites.iter().any(|r| !r.artisan),
+            "{:?} {}",
+            c.world.associations.lines(),
+            sites.len()
+        );
+        assert!(c.valid_wilds() && c.valid_finance());
+        c.world.wilds.ruins[0].artisan ^= true;
+        assert!(!c.valid_wilds());
+        Ok(())
+    }
+    #[test]
     fn displaced_pack_finds_a_den() -> Result<(), String> {
         let mut c = town();
         c.scout_ruin()?;
@@ -748,7 +871,9 @@ mod tests {
                     .sum::<usize>();
                 let wounds = w.heroes.iter().map(|h| h.wounds).sum::<u32>();
                 let equipped = w.heroes.iter().filter(|h| h.equipped()).count();
-                println!("hostile={hostile} seed={seed} dues={dues} posted={} done={done} wounds={wounds} rescues={rescues} equipped={equipped} movement_samples={moves} fund={} peak={peak}",w.ruins.len(),c.world.associations.guild_fund());
+                let jobs = [Job::Relic, Job::Patrol, Job::Escort]
+                    .map(|j| w.ruins.iter().filter(|r| r.job == j).count());
+                println!("jobs={jobs:?} hostile={hostile} seed={seed} dues={dues} posted={} done={done} wounds={wounds} rescues={rescues} equipped={equipped} movement_samples={moves} fund={} peak={peak}",w.ruins.len(),c.world.associations.guild_fund());
                 assert!(c.valid_wilds() && c.valid_finance() && done > 0);
                 assert_eq!(wounds as usize, rescues);
                 assert_eq!(w.ruins.len(), done);
@@ -757,7 +882,10 @@ mod tests {
                         .iter()
                         .map(|h| usize::from(h.purse) + 4 * usize::from(h.equipped()))
                         .sum::<usize>(),
-                    8 * done
+                    w.ruins
+                        .iter()
+                        .map(|r| 2 * usize::from(r.job.pay()))
+                        .sum::<usize>()
                 );
             }
         }

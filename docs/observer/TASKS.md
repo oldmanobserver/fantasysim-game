@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Guild board 1 | Let merchants and artisans bid for patrols, escorts and relic hunts
+
+Ten focused checks passed. A developed town supports both sponsors and rejects altered commissions. Patrols reduce local pressure and support nearby expeditions for fourteen days. Couriers slow the return trip.
+
 ## 2026-12-30 | Underways 6 | Publish career and rescue guide with annual comparison
 
 Game 11af3a0 through 2659b53 in sim/src/meadow and preview/src/ford/meadow. Items bba0821 through 256a781 in 2026/Requirements and docs/observer/CONTENT.md. Verify.ps1 passed 457 tests, format, build, lint, replay, graphics and route targets. Evidence in target/reviews/20261230-153936-694.zip and target/settings-review/vale_cave.png. See PLAN for the ten additional annual trials. Human review remains open for linear cave exploration, rescue difficulty and funding competition. Next compare rival groups in larger towns.

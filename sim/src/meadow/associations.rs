@@ -25,6 +25,8 @@ struct Group {
     sponsored: u64,
     #[serde(default)]
     quests: u64,
+    #[serde(default)]
+    commissions: u64,
     feasts: u64,
     relief: u64,
     days_left: u8,
@@ -33,18 +35,43 @@ impl Associations {
     pub fn guild_fund(&self) -> u32 {
         self.groups[0].fund
     }
+    pub fn artisan_fund(&self) -> u32 {
+        self.groups[1].fund
+    }
     pub(super) fn quest_count(&self) -> u64 {
-        self.groups[0].quests
+        self.groups[0].quests.saturating_add(self.groups[1].quests)
     }
-    pub(super) fn ready_for_quest(&self) -> bool {
-        let g = &self.groups[0];
-        g.members > 0 && g.influence >= 10 && g.fund >= 12
+    pub(super) fn bid(&self, cost: u32) -> Option<usize> {
+        (0..2)
+            .filter(|&i| {
+                let g = &self.groups[i];
+                g.members > 0 && g.influence >= 10 && g.fund >= cost
+            })
+            .max_by_key(|&i| {
+                let g = &self.groups[i];
+                (std::cmp::Reverse(g.quests), g.influence, g.fund)
+            })
     }
-    pub(super) fn post_quest(&mut self) {
-        let g = &mut self.groups[0];
+    pub(super) fn post_quest(&mut self, i: usize, cost: u32) {
+        let g = &mut self.groups[i];
         g.quests += 1;
-        g.spent += 12;
-        g.fund -= 12;
+        g.commissions += u64::from(cost);
+        g.spent += u64::from(cost);
+        g.fund -= cost;
+    }
+    pub(super) fn balanced_quests(&self, sites: &[Ruin]) -> bool {
+        self.groups.iter().enumerate().all(|(i, g)| {
+            let mut count = 0;
+            let mut spent = 0;
+            for r in sites
+                .iter()
+                .filter(|r| r.contract && usize::from(r.artisan) == i)
+            {
+                count += 1;
+                spent += u64::from(r.job.cost());
+            }
+            (count, spent) == (g.quests, g.commissions)
+        })
     }
     pub fn lines(&self) -> Vec<String> {
         let mut lines = vec![self.award.map_or_else(
@@ -120,7 +147,7 @@ impl Associations {
                     && u128::from(g.sponsored)
                         + u128::from(g.feasts) * 8
                         + u128::from(g.relief)
-                        + u128::from(g.quests) * 12
+                        + u128::from(g.commissions)
                         == u128::from(g.spent)
                     && g.awards <= weeks
                     && g.raised <= weeks * u64::from(CAP)

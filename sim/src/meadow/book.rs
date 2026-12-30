@@ -97,7 +97,16 @@ impl Export {
                 ));
                 if let Some(day) = r.returned {
                     if let Some([a, b]) = r.party {
-                        ruins.push((day,format!("{} and {} earned four crowns each on the guild contract at {place}.",super::VOLUNTEERS[a as usize],super::VOLUNTEERS[b as usize])));
+                        ruins.push((
+                            day,
+                            format!(
+                                "{} and {} earned {} crowns each for {} at {place}.",
+                                super::VOLUNTEERS[a as usize],
+                                super::VOLUNTEERS[b as usize],
+                                r.job.pay(),
+                                r.job.label()
+                            ),
+                        ));
                     }
                     ruins.push((
                         day,

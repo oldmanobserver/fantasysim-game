@@ -29,6 +29,7 @@ impl Adventurer {
 }
 impl Wilds {
     pub(super) fn valid_roster(&self, now: u64) -> bool {
+        let mut pay = [0u8; 9];
         let mut earned = [0u8; 9];
         for site in &self.ruins {
             if site.party.is_some() != (site.contract && site.company.is_some()) {
@@ -39,17 +40,23 @@ impl Wilds {
                     return false;
                 }
                 if site.returned.is_some() {
+                    pay[a as usize] += site.job.pay();
+                    pay[b as usize] += site.job.pay();
                     earned[a as usize] += 1;
                     earned[b as usize] += 1;
                 }
             }
         }
-        self.heroes.iter().zip(earned).all(|(h, n)| {
-            h.purse == 4 * n - 4 * u8::from(n >= 2)
-                && h.renown == n
-                && h.ready <= now.saturating_add(720)
-                && (h.wounds > 0 || h.ready == 0)
-        })
+        self.heroes
+            .iter()
+            .zip(earned)
+            .zip(pay)
+            .all(|((h, n), amount)| {
+                h.purse == amount - 4 * u8::from(n >= 2)
+                    && h.renown == n
+                    && h.ready <= now.saturating_add(720)
+                    && (h.wounds > 0 || h.ready == 0)
+            })
     }
 }
 impl Ruin {
@@ -111,7 +118,7 @@ impl Ruin {
             for i in party {
                 let h = &mut heroes[i as usize];
                 h.renown += 1;
-                h.purse += 4;
+                h.purse += self.job.pay();
                 // Second bounty buys permanent trade equipment from itinerant suppliers.
                 if h.renown == 2 {
                     h.purse -= 4;
