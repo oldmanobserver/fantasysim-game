@@ -12,6 +12,12 @@ pub enum Mandate {
 pub struct Government {
     pub enabled: bool,
     #[serde(default)]
+    pub leader: Option<Governor>,
+    #[serde(default)]
+    pub successions: u32,
+    #[serde(default)]
+    pub dissent: u8,
+    #[serde(default)]
     pub partner: Option<u64>,
     #[serde(default)]
     pub weeks: u32,
@@ -37,7 +43,15 @@ impl Government {
                 && d.is_multiple_of(7)
                 && day - d < 28
                 && self.mandate == winner(self.votes)
-        }) && self.history.len() <= 12
+        }) && self.dissent <= 1
+            && self.leader.is_none_or(|p| {
+                self.elected.is_some()
+                    && p.since > 0
+                    && p.since <= day
+                    && p.since.is_multiple_of(7)
+                    && p.identity.map > 0
+            })
+            && self.history.len() <= 12
             && self
                 .history
                 .iter()
@@ -50,28 +64,42 @@ impl Government {
         }
         self.history.push_back(format!("D{day}  {detail}"));
     }
-    fn session(&mut self, c: &mut City, day: u64) {
+    fn session(&mut self, c: &mut City, day: u64, world: u64, map: u64) {
         use Mandate::*;
-        let f = &mut c.world.finance;
+        let f = &c.world.finance;
         if !self.enabled {
             return;
         }
         if f.households.is_empty() {
+            self.leader = None;
+            self.dissent = 0;
             self.elected = None;
             self.votes = [0; 3];
             return;
         }
-        if self.elected.is_none_or(|d| day >= d + 28) {
-            let mut votes = [0; 3];
-            for a in f.households.values() {
-                votes[if a.cash < 8 {
-                    0
-                } else if a.wages == 0 {
-                    1
-                } else {
-                    2
-                }] += 1;
+        let mut votes = [0; 3];
+        for a in f.households.values() {
+            votes[if a.cash < 8 {
+                0
+            } else if a.wages == 0 {
+                1
+            } else {
+                2
+            }] += 1;
+        }
+        // Two consecutive weeks of two-thirds opposition trigger an early vote.
+        let opposition = votes.iter().sum::<u32>() - votes[self.mandate as usize];
+        if self.elected.is_some() && opposition * 3 >= votes.iter().sum::<u32>() * 2 {
+            self.dissent += 1;
+        } else {
+            self.dissent = 0;
+        }
+        let election = self.elected.is_none_or(|d| day >= d + 28) || self.dissent == 2;
+        if election {
+            if self.dissent == 2 {
+                self.record(day, "Council lost confidence / early vote".into());
             }
+            self.dissent = 0;
             self.votes = votes;
             self.mandate = winner(votes);
             self.elected = Some(day);
@@ -83,7 +111,18 @@ impl Government {
                 ),
             );
         }
-        if f.unlimited || f.arrears > 0 || f.cash - f.debt < (30 * f.spending).max(500) + 6 {
+        self.select_governor(c, world, map, day, election);
+        let f = &mut c.world.finance;
+        // Stewards protect an extra payroll buffer. Builders can reach
+        // struggling workshops earlier, within the same weekly grant cap.
+        let temper = self.leader.map(Governor::temper);
+        let buffer = if temper == Some(Temper::Steward) {
+            60
+        } else {
+            0
+        };
+        if f.unlimited || f.arrears > 0 || f.cash - f.debt < (30 * f.spending).max(500) + buffer + 6
+        {
             self.record(
                 day,
                 "Local grants held / check funds, debt and reserves".into(),
@@ -99,7 +138,14 @@ impl Government {
             Work => f
                 .firms
                 .iter_mut()
-                .filter(|(_, a)| a.cash < 44)
+                .filter(|(_, a)| {
+                    a.cash
+                        < if temper == Some(Temper::Builder) {
+                            60
+                        } else {
+                            44
+                        }
+                })
                 .min_by_key(|(i, a)| (a.cash, **i)),
             Trade => f
                 .firms
@@ -126,6 +172,8 @@ impl Realm {
         self.book.withdraw(self.book.members[self.book.active].id);
         let g = &mut self.book.members[self.book.active].government;
         g.enabled = !g.enabled;
+        g.leader = None;
+        g.dissent = 0;
         g.elected = None;
         g.votes = [0; 3];
         g.record(
@@ -144,8 +192,12 @@ impl Realm {
             return;
         }
         for (m, town) in self.book.members.iter_mut().zip(&mut self.towns) {
-            m.government
-                .session(town.as_mut().unwrap_or(&mut *live), day);
+            m.government.session(
+                town.as_mut().unwrap_or(&mut *live),
+                day,
+                self.book.world_id,
+                m.id,
+            );
         }
         self.diplomacy(live, day);
     }
@@ -170,10 +222,10 @@ mod tests {
             a.cash = 0;
         }
         let mut g = Government::default();
-        g.session(&mut c, 7);
+        g.session(&mut c, 7, 1, 1);
         assert_eq!(c.world.finance.cash, 1000);
         g.enabled = true;
-        g.session(&mut c, 7);
+        g.session(&mut c, 7, 1, 1);
         assert_eq!(g.mandate, Mandate::Care);
         assert_eq!(c.world.finance.cash, 994);
         assert_eq!(
@@ -189,15 +241,16 @@ mod tests {
             a.cash = 10;
             a.wages = 0;
         }
-        g.session(&mut c, 28);
+        g.session(&mut c, 14, 1, 1);
         assert_eq!(g.mandate, Mandate::Care);
-        g.session(&mut c, 35);
+        g.session(&mut c, 21, 1, 1);
+        assert_eq!(g.elected, Some(21));
         assert_eq!(g.mandate, Mandate::Work);
         c.world.finance.cash = 500;
         for a in c.world.finance.households.values_mut() {
             a.wages = 3;
         }
-        g.session(&mut c, 63);
+        g.session(&mut c, 63, 1, 1);
         assert_eq!(g.mandate, Mandate::Trade);
         assert_eq!(c.world.finance.cash, 500);
         assert!(g.valid(63) && !g.valid(62));

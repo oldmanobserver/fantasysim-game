@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Political life 1 | Elect resident governors and hold early confidence votes
+
+43 connected tests passed. Governors use resident passports, ambitions and temperaments. Weekly review handles vacancies and two successive weeks of opposition.
+
 ## 2026-12-30 | Civic life 4 | Publish government guide and record integrated results
 
 Game c0fc889 through 756ef62 and items 27b6544 through 65db260. Updated Alder-Vale, START-HERE, PLAN and Road-to-1. Verify.ps1 passed 442 tests, format, build, lint, release replay, capture and route targets. Evidence in target/reviews/20261230-144059-407.zip and separate settings_offscreen output target/settings-review/connected_government.png. Election timing, grants and pact rules are initial tuning choices. Human review and long-run balance remain open. Next measure recurring partner exclusion and fiscal effects.
