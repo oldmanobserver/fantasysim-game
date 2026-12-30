@@ -54,6 +54,8 @@ pub fn cost(k: Use) -> i64 {
 #[serde(deny_unknown_fields)]
 pub struct Account {
     #[serde(default, skip_serializing_if = "is_zero")]
+    pub(in crate::meadow) bid: i64,
+    #[serde(default, skip_serializing_if = "is_zero")]
     pub(in crate::meadow) carts: i64,
     pub cash: i64,
     pub value: i64,
@@ -223,6 +225,11 @@ impl City {
             _ => {}
         }
         self.checkpoint();
+        if matches!(action, Hiring | Markets) {
+            for a in self.world.finance.firms.values_mut() {
+                a.bid = 0;
+            }
+        }
         if action == Hiring {
             self.world.enterprises.hiring = !self.world.enterprises.hiring;
             self.rebuild();
@@ -449,6 +456,7 @@ impl City {
                     f.firms.remove(&id)
                 };
                 let levy_fraction = old.as_ref().map_or(0, |a| a.levy_fraction);
+                let bid = old.as_ref().map_or(0, |a| a.bid);
                 let delivered = old.as_ref().map_or(0, |a| a.carts);
                 let prior = old.as_ref().map_or(0, |a| a.quote);
                 let fraction = old.as_ref().map_or(0, |a| a.fraction);
@@ -467,6 +475,7 @@ impl City {
                     )
                 };
                 let acct = Account {
+                    bid,
                     sales: delivered,
                     cash,
                     value,
@@ -557,7 +566,7 @@ impl City {
                 continue;
             };
             let paid = if let Some(firm) = f.firms.get_mut(&j) {
-                let rate_of_pay = w.enterprises.base_wage(j, w.lots[&j].kind);
+                let rate_of_pay = firm.bid + w.enterprises.base_wage(j, w.lots[&j].kind);
                 let extra_worker = w.enterprises.hiring && !posted.insert(j);
                 let sale = if let Some(prices) = &awards {
                     prices[index] * days
@@ -676,6 +685,18 @@ impl City {
             let levy = firm.assess((firm.sales - firm.wages).max(0), rate);
             firm.levy = levy.min(firm.cash);
             firm.cash -= firm.levy;
+            // Compete for tomorrow's crews with a share of realized margin.
+            // Keep two payrolls in reserve before promising a premium.
+            firm.bid = if f.market.is_some()
+                && w.enterprises.hiring
+                && firm.wages > 0
+                && firm.cash >= 2 * firm.wages
+            {
+                let profit = firm.sales - firm.wages - firm.levy;
+                (profit * 4 / firm.wages).clamp(0, 3)
+            } else {
+                0
+            };
             taxes += firm.levy;
             if let Some(v) = local {
                 taxes -= v.collect(firm.levy);
@@ -819,6 +840,8 @@ impl City {
             && f.households.iter().chain(f.firms.iter()).all(|(&i, a)| {
                 i < SIZE
                     && (0..100).contains(&a.levy_fraction)
+                    && (0..=3).contains(&a.bid)
+                    && (a.bid == 0 || (f.market.is_some() && self.world.enterprises.hiring))
                     && [a.cash, a.levy, a.sales, a.wages, a.value, a.carts]
                         .iter()
                         .all(|n| (0..=LIMIT).contains(n))

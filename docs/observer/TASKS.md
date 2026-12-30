@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional markets 4 | Compete for local crews with funded wage offers
+
+Realized margins and reserves drive wage premiums. Sales limit extra positions and better offers win scarce extra labour in each district. Four targeted tests passed including payroll and reload.
+
 ## 2026-12-30 | Regional markets 3 | Quote regional carts and settle producer receipts
 
 When both partners enable Markets, grain and tools respond to inventory and orders. The dispatch price survives edits and eligible producers share payment at arrival. Contract and replay tests passed.

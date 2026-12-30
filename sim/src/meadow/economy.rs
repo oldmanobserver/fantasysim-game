@@ -483,6 +483,17 @@ impl City {
                     sites.push((j, d, limit));
                 }
             }
+            // First posts are protected. In each subsequent hiring round
+            // the highest offers get first choice of scarce district labour.
+            if self.world.finance.market.is_some() {
+                sites.sort_by_cached_key(|&(j, _, _)| {
+                    let wage = self
+                        .world
+                        .enterprises
+                        .base_wage(j, self.world.lots[&j].kind);
+                    std::cmp::Reverse(wage + self.world.finance.firms[&j].bid)
+                });
+            }
             for n in 1..24 {
                 sites.retain(|&(j, d, limit)| {
                     let left = spare.get_mut(&d).unwrap();

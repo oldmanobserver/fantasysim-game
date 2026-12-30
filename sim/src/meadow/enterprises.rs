@@ -112,10 +112,16 @@ impl City {
             _ => return 1,
         };
         let funded = w.finance.firms.get(&id).map_or(1, |a| {
-            let wage = w.enterprises.base_wage(id, w.lots[&id].kind);
+            let wage = a.bid + w.enterprises.base_wage(id, w.lots[&id].kind);
             let funding = (a.cash / (2 * wage)).clamp(1, 24) as usize;
             // Local receipts must support the extra payroll if exports stop.
-            if w.finance.exports && !w.society.embargo() {
+            if w.finance.market.is_some() {
+                // Let a profitable site try one extra hire. Unsold output
+                // cannot finance a whole crew out of accumulated reserves.
+                funding.min(
+                    (a.sales / wage + i64::from(a.sales > a.wages + a.levy)).clamp(1, 24) as usize,
+                )
+            } else if w.finance.exports && !w.society.embargo() {
                 funding
             } else {
                 funding.min((a.sales / wage).clamp(1, 24) as usize)
@@ -349,7 +355,11 @@ impl City {
                     "Staff {jobs} / {} funded posts",
                     self.job_limit(id)
                 ));
-                out.push(format!("Base wage {} cr + skill", r.base_wage(id, b.kind)));
+                let bid = self.world.finance.firms.get(&id).map_or(0, |a| a.bid);
+                out.push(format!(
+                    "Wage {} + {bid} bid + skill",
+                    r.base_wage(id, b.kind)
+                ));
             }
             if let Some(a) = self.world.finance.firms.get(&id) {
                 out.push(format!("Cash {}   Sales {}", a.cash, a.sales));
@@ -482,6 +492,43 @@ mod tests {
         }
         assert!(c.labour().1 > before);
         assert!(c.valid_finance() && c.world.economy.conserved());
+        Ok(())
+    }
+    #[test]
+    fn market_payroll() -> Result<(), String> {
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        let a = tile(44, 46).unwrap();
+        c.author(creator::Action::Village, a, a)?;
+        c.finance_action(finance::Action::Hiring)?;
+        c.finance_action(finance::Action::Markets)?;
+        for _ in 0..720 * 4 {
+            c.step();
+        }
+        assert!(c.world.finance.firms.values().any(|a| a.bid > 0));
+        let mut copy = City::new(46, c.capacity);
+        copy.restore(&c.encode()?)?;
+        for town in [&mut c, &mut copy] {
+            for _ in 0..720 {
+                town.step();
+            }
+            let f = &town.world.finance;
+            assert_eq!(
+                f.firms.values().map(|a| a.wages).sum::<i64>(),
+                f.households.values().map(|a| a.wages).sum::<i64>()
+            );
+            assert!(town.valid_finance());
+        }
+        assert!(c.world == copy.world);
+        c.finance_action(finance::Action::Trade)?;
+        for _ in 0..1440 {
+            c.step();
+        }
+        for (&id, a) in &c.world.finance.firms {
+            if a.sales == 0 {
+                assert_eq!(a.bid, 0);
+                assert_eq!(c.job_limit(id), 1);
+            }
+        }
         Ok(())
     }
     #[test]
