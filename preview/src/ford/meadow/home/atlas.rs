@@ -15,6 +15,7 @@ pub(super) enum Op {
     Planning,
     GrowTown,
     Crews,
+    Markets,
     Dividend,
     Specialize,
     Land(Policy),
@@ -129,6 +130,10 @@ impl Meadow {
         let root = self.menu.root.clone();
         if root.as_os_str().is_empty() {
             return Err("No profile folder".into());
+        }
+        if op == Markets {
+            self.city.finance_action(finance::Action::Markets)?;
+            return Ok(());
         }
         if op == Crews {
             self.city.finance_action(finance::Action::Hiring)?;
@@ -446,6 +451,16 @@ impl Meadow {
                 Revise(5, 0),
             );
         }
+        btn(
+            c,
+            [532., 56., 225., 40.],
+            if self.city.world.finance.market.is_some() {
+                "Markets / On"
+            } else {
+                "Markets / Off"
+            },
+            Markets,
+        );
         c.text(608., 121., 1, "Shared agreement", GOLD);
         for (i, msg) in [
             format!(
@@ -456,7 +471,12 @@ impl Meadow {
                 "Buyer   {} @ up to {}   /   budget {}",
                 l.order[0], l.order[1], l.order[2]
             ),
-            format!("Every {} days   /   no freight fee", l.order[3]),
+            match w.next_price(&self.city, &l) {
+                Some(price) => {
+                    format!("Every {} days   /   Spot {} cr per unit", l.order[3], price)
+                }
+                None => format!("Every {} days   /   Seller price", l.order[3]),
+            },
             match l.check_terms() {
                 Err(why) => format!("Next order: {why}"),
                 Ok(()) => format!("Next review in {} ticks", l.due.saturating_sub(w.book.tick)),

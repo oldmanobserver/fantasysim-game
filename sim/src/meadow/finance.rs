@@ -19,6 +19,9 @@ pub(super) struct Projection {
     auction: competition::Auction,
     baskets: Vec<([Option<Id>; 2], [i64; 2])>,
 }
+fn is_zero(n: &i64) -> bool {
+    *n == 0
+}
 const CREDIT: i64 = 6000;
 const OPENING: i64 = 20000;
 const LIMIT: i64 = 1_000_000_000_000_000;
@@ -50,6 +53,8 @@ pub fn cost(k: Use) -> i64 {
 #[derive(Clone, Default, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Account {
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub(in crate::meadow) carts: i64,
     pub cash: i64,
     pub value: i64,
     pub wages: i64,
@@ -444,6 +449,7 @@ impl City {
                     f.firms.remove(&id)
                 };
                 let levy_fraction = old.as_ref().map_or(0, |a| a.levy_fraction);
+                let delivered = old.as_ref().map_or(0, |a| a.carts);
                 let prior = old.as_ref().map_or(0, |a| a.quote);
                 let fraction = old.as_ref().map_or(0, |a| a.fraction);
                 let cash = if let Some(n) = household.then(|| w.society.take_purse(id)).flatten() {
@@ -461,6 +467,7 @@ impl City {
                     )
                 };
                 let acct = Account {
+                    sales: delivered,
                     cash,
                     value,
                     fraction,
@@ -812,7 +819,7 @@ impl City {
             && f.households.iter().chain(f.firms.iter()).all(|(&i, a)| {
                 i < SIZE
                     && (0..100).contains(&a.levy_fraction)
-                    && [a.cash, a.levy, a.sales, a.wages, a.value]
+                    && [a.cash, a.levy, a.sales, a.wages, a.value, a.carts]
                         .iter()
                         .all(|n| (0..=LIMIT).contains(n))
             })

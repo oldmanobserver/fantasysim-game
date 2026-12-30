@@ -74,6 +74,8 @@ pub struct Event {
 pub struct Load {
     pub qty: u32,
     pub cost: u32,
+    #[serde(default)]
+    pub regional: bool,
     pub revision: u64,
     pub elapsed: u32,
     #[serde(default)]
@@ -343,6 +345,87 @@ fn grain_target(c: &City, shop: Id, buy: bool) -> u32 {
         .saturating_sub(other)
         .saturating_add(12 * c.world.society.waiting_families() as u32)
 }
+// Unit price for a new shipment only. Contract bounds remain binding.
+fn quote(l: &Line, a: &City, b: &City, incoming: u32) -> Option<u32> {
+    a.world.finance.market.as_ref()?;
+    b.world.finance.market.as_ref()?;
+    let (have, need, stock) = if l.key.tools {
+        (
+            b.world.economy.spares as u32,
+            (b.total.staffed[0] * 7).max(7),
+            a.world.economy.spares as u32,
+        )
+    } else {
+        let dst = market(b)?;
+        (
+            Realm::available(b),
+            grain_target(b, dst, true).max(1),
+            Realm::available(a),
+        )
+    };
+    let covered = have.saturating_add(incoming);
+    let demand = if covered == 0 {
+        3
+    } else if covered < need {
+        2
+    } else if covered < 2 * need {
+        1
+    } else {
+        0
+    };
+    let free = stock.saturating_sub(l.offer[2]);
+    let scarcity = if free < l.order[0] {
+        2
+    } else if free < l.order[0] * 2 {
+        1
+    } else {
+        0
+    };
+    Some(l.offer[1].max(1 + demand + scarcity))
+}
+impl Realm {
+    pub fn next_price(&self, live: &City, l: &Line) -> Option<u32> {
+        let find = |id| self.book.members.iter().position(|m| m.id == id);
+        let incoming = self
+            .book
+            .lines
+            .iter()
+            .filter(|r| r.key.to == l.key.to && r.key.tools == l.key.tools)
+            .filter_map(|r| r.load.as_ref().map(|x| x.qty))
+            .sum();
+        quote(
+            l,
+            self.town(live, find(l.key.from)?),
+            self.town(live, find(l.key.to)?),
+            incoming,
+        )
+    }
+}
+// Split proceeds among working producers when the cart arrives. The remainder
+// stays with the exporting town and the buyer pays exactly once.
+fn pay_producers(c: &mut City, tools: bool, cost: u32) {
+    let kind = if tools { Industry } else { Farms };
+    let producers: std::collections::BTreeSet<_> = c
+        .world
+        .economy
+        .residents
+        .values()
+        .filter_map(|r| r.job)
+        .filter(|id| c.world.lots[id].kind == kind && c.world.finance.firms.contains_key(id))
+        .collect();
+    let mut remaining = i64::from(cost / 2);
+    let mut count = producers.len() as i64;
+    let f = &mut c.world.finance;
+    for id in producers {
+        let amount = remaining / count;
+        let account = f.firms.get_mut(&id).unwrap();
+        account.cash += amount;
+        account.carts += amount;
+        f.cash -= amount;
+        remaining -= amount;
+        count -= 1;
+    }
+}
 fn review(
     l: &mut Line,
     a: &mut City,
@@ -379,6 +462,15 @@ fn review(
     } else {
         Default::default()
     };
+    let spot = if l.load.is_none() {
+        quote(l, a, b, space[1])
+    } else {
+        None
+    };
+    let price = spot.unwrap_or(l.offer[1]);
+    if spot.is_some() && price > l.order[1] {
+        return Err("Market price above buyer ceiling");
+    }
     let mut reserve = l.offer[2];
     let mut request = l.order[0];
     let mut funds = b.world.finance.cash;
@@ -402,7 +494,7 @@ fn review(
                 } else {
                     0
                 };
-            if funds < i64::from(l.offer[1]) {
+            if funds < i64::from(price) {
                 return Err("Protecting town reserves");
             }
         }
@@ -437,6 +529,9 @@ fn review(
             dest.realm_in += u64::from(x.qty);
         }
         cash(a, i64::from(x.cost));
+        if x.regional {
+            pay_producers(a, key.tools, x.cost);
+        }
         l.status = format!("Paid {} for {}", x.cost, x.qty);
         return Ok(format!("r{} {}", x.revision, l.status));
     }
@@ -462,8 +557,8 @@ fn review(
         ),
         (room.saturating_sub(space[1]), "Storage"),
         (100u32.saturating_sub(space[0]), "Carriers busy"),
-        (funds / l.offer[1], "Treasury"),
-        (l.order[2] / l.offer[1], "Budget"),
+        (funds / price, "Treasury"),
+        (l.order[2] / price, "Budget"),
     ]
     .into_iter()
     .min_by_key(|p| p.0)
@@ -471,7 +566,7 @@ fn review(
     if qty == 0 {
         return Err(reason);
     }
-    let cost = qty * l.offer[1];
+    let cost = qty * price;
     if key.tools {
         e.spares -= u64::from(qty)
     } else {
@@ -481,6 +576,7 @@ fn review(
     cash(b, -i64::from(cost));
     l.due = t + DAY * u64::from(l.order[3]);
     l.load = Some(Load {
+        regional: spot.is_some(),
         qty,
         cost,
         revision: l.revision,
@@ -810,6 +906,55 @@ pub(super) mod tests {
         assert_eq!(w.book.lines[0].load.as_ref().unwrap().qty, 10);
         assert!(w.book.lines[1].load.is_none());
         w.stage(&live)?;
+        Ok(())
+    }
+    #[test]
+    fn market_contract() -> Result<(), String> {
+        let (mut a, mut b) = (village(), village());
+        for c in [&mut a, &mut b] {
+            c.finance_action(finance::Action::Markets)?;
+            for _ in 0..DAY {
+                c.step();
+            }
+        }
+        for (c, n) in [(&mut a, 120u32), (&mut b, 0)] {
+            let shop = market(c).unwrap();
+            let e = &mut c.world.economy;
+            e.lost += u64::from(e.stock.insert(shop, n).unwrap_or_default());
+            e.produced += u64::from(n);
+        }
+        let mut l = Line::new(Key {
+            from: 1,
+            to: 2,
+            tools: false,
+        });
+        l.offer[0] = 10;
+        l.order[0] = 10;
+        l.order[1] = 3;
+        assert_eq!(
+            review(&mut l, &mut a, &mut b, 0, [0, 0]),
+            Err("Market price above buyer ceiling")
+        );
+        let before = (a.world.finance.cash, b.world.finance.cash);
+        l.order[1] = 4;
+        review(&mut l, &mut a, &mut b, 0, [0, 0])?;
+        assert_eq!(l.load.as_ref().unwrap().cost, 40);
+        l.offer[1] = 8;
+        b.finance_action(finance::Action::Markets)?;
+        for i in 1..=DAY {
+            review(&mut l, &mut a, &mut b, i, [0, 0])?;
+        }
+        assert_eq!(b.world.finance.cash, before.1 - 40);
+        assert_eq!(
+            a.world.finance.firms.values().map(|f| f.carts).sum::<i64>(),
+            20
+        );
+        assert_eq!(a.world.finance.cash, before.0 + 20);
+        for _ in 0..DAY {
+            a.step();
+        }
+        assert!(a.world.finance.firms.values().all(|f| f.carts == 0));
+        assert!(a.valid_finance());
         Ok(())
     }
     #[test]

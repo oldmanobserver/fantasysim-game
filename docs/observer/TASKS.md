@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional markets 3 | Quote regional carts and settle producer receipts
+
+When both partners enable Markets, grain and tools respond to inventory and orders. The dispatch price survives edits and eligible producers share payment at arrival. Contract and replay tests passed.
+
 ## 2026-12-30 | Regional markets 2 | Limit export orders and adapt sector prices
 
 Optional Markets clears finite daily orders across staffed producers. Unsold batches earn nothing. Price and save replay tests passed.
