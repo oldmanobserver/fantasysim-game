@@ -10,6 +10,7 @@ pub(super) enum Op {
     Open,
     Frontiers,
     Migration,
+    Opportunity,
     Land(Policy),
     Look,
     Trade(Key),
@@ -161,10 +162,14 @@ impl Meadow {
             self.message = "Frontier boundaries   /   Open World Atlas to manage".into();
             return Ok(());
         }
-        if op == Migration {
+        if matches!(op, Migration | Opportunity) {
             let w = self.realm.as_mut().ok_or("Load a map first")?;
             let f = &mut w.book.members[w.book.active].frontier;
-            f.migration = !f.migration;
+            if op == Migration {
+                f.migration = !f.migration;
+            } else {
+                f.voluntary = !f.voluntary;
+            }
             self.menu.note.clear();
             return Ok(());
         }

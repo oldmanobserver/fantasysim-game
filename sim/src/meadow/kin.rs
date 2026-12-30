@@ -11,6 +11,10 @@ pub(super) struct Family {
     inheritance: Option<(u64, u64, i64)>,
 }
 impl Family {
+    pub(super) fn mobile(&self, id: u64) -> bool {
+        self.head != id && self.partner.is_none_or(|(i, _)| i != id)
+    }
+
     pub(super) fn can_move(&self, members: &[(u64, u32)], roots: &[u8], max: u64) -> bool {
         let present = |id| {
             members

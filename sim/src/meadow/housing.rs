@@ -387,6 +387,119 @@ impl Society {
     }
 }
 impl City {
+    fn employment(&self) -> u32 {
+        let residents = &self.world.economy.residents;
+        (100 * residents.values().filter(|r| r.job.is_some()).count() / residents.len().max(1))
+            as u32
+    }
+    pub(in crate::meadow) fn lodging(&self) -> Option<(u32, Id)> {
+        let w = &self.world;
+        let work = self.employment();
+        w.finance
+            .households
+            .keys()
+            .filter_map(|&h| {
+                let n = self.family(h).0;
+                (n > 0
+                    && n < self.room(h)
+                    && self.appeal(h) > 0
+                    && w.society.arrival(h) == 0
+                    && w.finance.households[&h].cash >= 0)
+                    .then(|| (work + self.appeal(h) + 5 * (self.room(h) - n), h))
+            })
+            .max()
+    }
+    pub(in crate::meadow) fn volunteer(
+        &mut self,
+        world: u64,
+        map: u64,
+        score: u32,
+    ) -> Option<Party> {
+        let w = &self.world;
+        let p = &w.society.population;
+        let staff = self.estate_workers();
+        let work = self.employment();
+        let (&id, r) = w.economy.residents.iter().find(|&(&id, r)| {
+            let h = r.home;
+            let n = self.family(h).0;
+            let crowded = n > self.room(h);
+            n > 1
+                && w.society.arrival(h) == 0
+                && p.families.get(&h).is_some_and(|f| f.mobile(id))
+                && self.can_work(id, r.ancestry)
+                && p.ages.contains_key(&id)
+                && r.basket == 0
+                && (r.job.is_none() || crowded)
+                && !self.on_duty(id)
+                && self.institution_job(id).is_none()
+                && !staff.contains(&id)
+                && !w.finance.councils.iter().any(|c| c.governor == Some(id))
+                && w.finance.households.get(&h).is_some_and(|a| a.cash >= 0)
+                && score + if crowded { 20 } else { 0 } > work + self.appeal(h) + 10
+        })?;
+        let home = r.home;
+        let n = self.family(home).0;
+        let pass = |i| w.society.passport(world, map, i);
+        let identity = pass(id);
+        let kin = w
+            .society
+            .parents_of(home, id)
+            .map(|a| (identity, a.map(pass)))
+            .into_iter()
+            .collect();
+        let age = p.ages[&id];
+        let root = r.ancestry;
+        let w = &mut self.world;
+        let account = w.finance.households.get_mut(&home)?;
+        let cash = account.cash / i64::from(n);
+        account.cash -= cash;
+        w.finance.outside += cash;
+        w.society.population.sizes.insert(home, n - 1);
+        w.economy.residents.remove(&id);
+        let training = w.careers.records.remove(&id);
+        self.rebuild();
+        Some(Party {
+            identities: vec![identity],
+            kin,
+            group: Displaced {
+                home,
+                cash: Some(cash),
+                arriving: false,
+                members: vec![(id, age)],
+                roots: vec![root],
+                training: vec![training],
+                family: None,
+            },
+        })
+    }
+    pub(in crate::meadow) fn host_migrant(&mut self, party: &Party) -> bool {
+        let Some((_, home)) = self.lodging() else {
+            return false;
+        };
+        let g = &party.group;
+        if g.members.len() != 1 {
+            return false;
+        }
+        let n = self.family(home).0;
+        let id = self.settle(home, g.members[0].1);
+        let w = &mut self.world;
+        w.economy.residents.get_mut(&id).unwrap().ancestry = g.roots[0];
+        w.society.population.sizes.insert(home, n + 1);
+        w.society
+            .population
+            .housing
+            .identities
+            .insert(id, party.identities[0]);
+        if let Some(mut r) = g.training[0].clone() {
+            careers::Careers::import(&mut r);
+            w.careers.records.insert(id, r);
+        }
+        let cash = g.cash.unwrap_or_default();
+        w.finance.households.get_mut(&home).unwrap().cash += cash;
+        w.finance.outside -= cash;
+        self.rebuild();
+        true
+    }
     pub(in crate::meadow) fn receive(&mut self, party: Party) {
         let mut g = party.group;
         g.arriving = true;

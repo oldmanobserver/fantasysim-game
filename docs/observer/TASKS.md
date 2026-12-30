@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | LFX-2 | Let adults seek work and lodging across consenting maps
+
+Weekly optional moves compare employment, available space and services. Protect household heads and partners and carry passports, savings, kin and training. Volunteer and displaced crossing tests passed.
+
 ## 2026-12-30 | LFX-1 | Support multiple village councils and sites per map
 
 Separate sites, treasuries, selection, save migration and boundary checks. Nine focused tests passed including two villages on one map.

@@ -2,6 +2,8 @@ use super::*;
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Frontier {
     pub migration: bool,
+    #[serde(default)]
+    pub voluntary: bool,
     #[serde(default, alias = "site", deserialize_with = "members")]
     pub sites: Vec<Site>,
     #[serde(default)]
@@ -17,6 +19,8 @@ pub struct Journey {
     pub to: u64,
     pub elapsed: u16,
     pub held: bool,
+    #[serde(default)]
+    pub voluntary: bool,
     roads: [Vec<Id>; 2],
     party: society::Party,
 }
@@ -128,12 +132,20 @@ impl Realm {
                 j.roots().len(),
                 j.from
             );
-            self.towns[k].as_mut().unwrap_or(live).receive(j.party);
+            let city = self.towns[k].as_mut().unwrap_or(live);
+            if j.voluntary && city.host_migrant(&j.party) {
+                f.note = format!("Volunteer from Map {} found lodging", j.from);
+            } else {
+                city.receive(j.party);
+            }
         }
         if self.book.tick % DAY != 1 {
             return;
         }
-        for i in 0..self.towns.len() {
+        // Do not allocate the last route to a volunteer ahead of displaced families.
+        let mut order: Vec<_> = (0..self.towns.len()).collect();
+        order.sort_by_key(|&i| !self.town(live, i).world.society.awaiting());
+        for i in order {
             let free = |m: &Member| {
                 m.frontier.migration
                     && !self
@@ -143,7 +155,9 @@ impl Realm {
                         .any(|j| j.from == m.id || j.to == m.id)
             };
             let m = &self.book.members[i];
-            if !free(m) || !self.town(live, i).world.society.awaiting() {
+            let voluntary = !self.town(live, i).world.society.awaiting();
+            if !free(m) || (voluntary && (!m.frontier.voluntary || self.book.tick % (7 * DAY) != 1))
+            {
                 continue;
             }
             let from = m.id;
@@ -161,19 +175,26 @@ impl Realm {
                     if c.world.society.awaiting() || c.total.people == 0 {
                         return None;
                     }
-                    Some((k, m.id, route(c)?, c.total.open.iter().sum::<u32>()))
+                    let score = if voluntary {
+                        if !m.frontier.voluntary {
+                            return None;
+                        }
+                        c.lodging()?.0
+                    } else {
+                        c.total.open.iter().sum()
+                    };
+                    Some((k, m.id, route(c)?, score))
                 })
                 .max_by_key(|r| r.3);
-            let Some((k, to, mut back, _)) = target else {
+            let Some((k, to, mut back, score)) = target else {
                 continue;
             };
-            let Some(party) = self.towns[i]
-                .as_mut()
-                .unwrap_or(live)
-                .world
-                .society
-                .depart(self.book.world_id, from)
-            else {
+            let city = self.towns[i].as_mut().unwrap_or(live);
+            let Some(party) = (if voluntary {
+                city.volunteer(self.book.world_id, from, score)
+            } else {
+                city.world.society.depart(self.book.world_id, from)
+            }) else {
                 continue;
             };
             back.reverse();
@@ -186,6 +207,7 @@ impl Realm {
                 to,
                 elapsed: 0,
                 held: false,
+                voluntary,
                 roads: [out, back],
                 party,
             });
@@ -207,6 +229,20 @@ mod tests {
             c.step();
         }
         c
+    }
+    #[test]
+    fn frontier_volunteer() -> Result<(), String> {
+        let mut a = town();
+        let before = a.total.people;
+        assert!(a.volunteer(71, 1, 0).is_none());
+        let party = a.volunteer(71, 1, 500).expect("adult");
+        assert_eq!(before, a.total.people + 1);
+        a.restore(&a.encode()?)?;
+        let mut b = town();
+        assert!(b.host_migrant(&party));
+        assert_eq!(before + 1, b.total.people);
+        b.restore(&b.encode()?)?;
+        Ok(())
     }
     #[test]
     fn frontier_crossing() -> Result<(), String> {

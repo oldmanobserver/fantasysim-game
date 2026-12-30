@@ -85,7 +85,7 @@ impl Meadow {
                 "Displaced families seek a settled partner",
                 "once per world day. A crossing takes one day.",
                 "Zone homes at their destination.",
-                "Closing customs pauses a crossing.",
+                "Weekly volunteers seek work and spare rooms.",
             ]
             .iter()
             .enumerate()
@@ -123,6 +123,16 @@ impl Meadow {
             }
         }
         c.text(575., 133., 1, "Frontier territory", GOLD);
+        btn(
+            c,
+            [86., 566., 386., 40.],
+            if f.voluntary {
+                "Voluntary moves / On"
+            } else {
+                "Voluntary moves / Off"
+            },
+            Opportunity,
+        );
         let site = f.site();
         if !f.sites.is_empty() {
             btn(
