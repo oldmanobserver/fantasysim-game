@@ -6,6 +6,8 @@ To play [Connected Realms](Alder-Vale.md#connected-realms), open **World Atlas**
 
 For [regional pricing and limited export orders](Alder-Vale.md#trade-at-market-prices), switch **Markets / On** under **B > Economy > Enterprises**. Enable it at both ends of a trade route for variable cart prices.
 
+Compare [wealth and migration](Alder-Vale.md#compare-household-wealth-and-migration) in **World Atlas > Prosperity**. New crises use dynamic events. Enable voluntary migration separately under **Living Frontiers**.
+
 To [manage economic crises](Alder-Vale.md#weather-an-economic-crisis), open **World Atlas > Prosperity** in a connected town. Start crises on each participating map and enable **Mutual aid** on at least two maps to share emergency funds.
 
 For [emergency reserves and autonomous trade](Alder-Vale.md#protect-reserves-and-negotiate-supplies), open **World Atlas** while playing a connected town. Select **Delegate** separately on each participating map.

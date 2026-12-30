@@ -2,6 +2,16 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Dynamic events, inequality and migration | December 30
+
+New crisis activations start in dynamic mode. A missing events record preserves scheduled mode. Switching modes resets event timing only. Daily rolls use map identity, seed and calendar day, so loading a checkpoint does not reroll exposure. While stable and outside the 21-day recovery buffer, adverse weather has a 6.5% daily failure risk unless seasonal cover is funded. The independent range of the same roll reserved for weak orders is 0.7%, rising to 4% when homes miss payments. Weather takes priority over industrial shortages. Use the existing price, delivery, employment and recovery rules.
+
+Count one blocked shift when at least half the active workshops requesting materials cannot source local or imported inputs. At 15 such shifts a day for three consecutive days, a persistent shortage can trigger one orders slump. A day below threshold clears the latch and advances an ongoing shortage slump into recovery. The limits allow for 30 shifts per live day.
+
+Midnight snapshots supply equally weighted household cash per head, integer Gini on a 0 to 100 scale and the percentage below eight crowns per head. Dynamic relief uses the larger of missed household payments and chronic poor home count, plus missed meals and closures. Prioritize longer hardship before wages, cash and address.
+
+Dynamic origins require a five-point opportunity gain for weekly volunteers. Double the gain in lodging comparisons and add three points per poor day up to seven days to the individual's willingness to move. Existing protections for workers, families and displaced groups remain. The dynamic_year release test checks daily conservation and twelve serialized map switches over 360 live days.
+
 ## Economic crises and recovery | December 30
 
 Each connected town may enable a deterministic 180-day cycle under Markets. Save its phase, per-site extraction balances and recovery timers, lowest populated daily prosperity, grant totals and mutual aid choice. Older saves start with no cycle. Stagger the first failure by map ID. Crop shocks affect production and grain pricing. Respect seller price floors and existing cart terms. A separate slump reduces external orders for shops and manufacturers. Track private firms through three losing reviews and reopen temporarily closed sites in recovery, subject to normal insolvency rules.

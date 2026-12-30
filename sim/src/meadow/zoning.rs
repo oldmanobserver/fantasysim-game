@@ -569,7 +569,7 @@ impl City {
                 *z.stock.entry(i).or_default() += 1;
             }
         }
-        let mut blocked = false;
+        let (mut blocked, mut requesting) = (0usize, 0usize);
         for (net, ids) in makers {
             for i in ids {
                 let craft = self.craft(i);
@@ -577,6 +577,7 @@ impl City {
                 if z.stock.get(&i).copied().unwrap_or_default() >= 96 {
                     continue;
                 }
+                requesting += 1;
                 if let Some(&dock) = docks
                     .get(&net)
                     .and_then(|ids| ids.iter().find(|id| z.imports[id][craft] > 0))
@@ -592,11 +593,11 @@ impl City {
                     *z.stock.get_mut(&src).unwrap() -= 1;
                     *z.stock.entry(i).or_default() += 1;
                 } else {
-                    blocked = true;
+                    blocked += 1;
                 }
             }
         }
-        if blocked {
+        if requesting > 0 && blocked * 2 >= requesting {
             if let Some(c) = self.cycle_mut() {
                 c.blocked_shift();
             }

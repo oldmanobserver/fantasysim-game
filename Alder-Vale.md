@@ -27,7 +27,11 @@ One seller can have 100 units on the way across all partners. Cargo already aboa
 
 Open **World Atlas > Prosperity**. Compare all connected towns and inspect the highlighted map. Its score averages food coverage, formal employment, open businesses and households paying their bills. A category with no records counts as zero, so give a new town time to establish its accounts.
 
-Choose **Start crises** on each map you want to challenge. This also starts regional markets if necessary. The first harvest fails after 10 live days on Map 1, 22 on Map 2 and 34 on Map 3. The cycle repeats every 180 days. Watch **Days left** for the next change.
+Choose **Start crises** on each map you want to challenge. This also starts regional markets if necessary. Newly enabled crises use **Events / Dynamic**. Existing scheduled towns keep their setting. Select the Events button to change modes. Doing so resets the current event and its timing, keeping site reserves, aid history and the low score.
+
+In dynamic mode **Open** means the next shock has no fixed date. Heavy rain, drought, storms and hard frost can cause crop failure. Fund farm relief in advance to protect against this risk. Household difficulty paying bills raises the chance of an orders slump. A shift is short when at least half the workshops requesting inputs cannot source them. Fifteen short shifts a day for three consecutive days can start an industrial downturn. Each continuous shortage triggers once. Resume local supply or import the right materials to bring recovery forward. After recovery towns get 21 days without a new shock.
+
+**Events / Scheduled** follows a fixed calendar. The first harvest fails after 10 live days on Map 1, 22 on Map 2 and 34 on Map 3. The cycle repeats every 180 days. Watch **Days left** for the next change.
 
 - Stock grain or arrange imports before a harvest failure. Farms stop for seven days and then produce at half yield for seven days. Basket prices and new grain quotes can rise by up to two crowns.
 - Diversify raw material suppliers. After 300 successful extractions a site rests until the eighth daily boundary and then replenishes.
@@ -35,6 +39,14 @@ Choose **Start crises** on each map you want to challenge. This also starts regi
 - Turn **Mutual aid** on separately in each town willing to give or receive. Keep customs open and use normal funds. A healthy town can send up to 60 crowns a day, keeping debt coverage and at least 500 crowns or 30 days of spending, whichever is higher. Up to half the grant goes directly to low-income households. The rest goes to the town treasury. Grain still needs a trade route.
 
 Turning off crises clears the local cycle, deposit records, low score and aid history. Markets remain on. Turning off Markets also clears the cycle. Switch off only **Mutual aid** to stop grants and keep the crisis records.
+
+### Compare household wealth and migration
+
+**Poor** shows the percentage of households with fewer than eight crowns per resident at the last live midnight. **Gini** measures how unevenly liquid savings per resident are distributed among homes. Equal reserves give zero even when everyone is poor. A blank means no household report yet. With dynamic events, three consecutive poor days count toward emergency need during distress. Help goes first to homes with the longest hardship.
+
+For migration, enable **Allow migration** and **Voluntary moves** under **World Atlas > Living Frontiers** in both towns. Keep customs open and connect each gate by road to the east exit. A destination needs suitable lodging.
+
+In dynamic towns volunteers compare **Opportunity** weekly. It starts with prosperity and subtracts a quarter of the poverty percentage and an eighth of Gini, rounded down separately. A destination must lead by at least five points. Jobs, spare rooms and local appeal still matter. Adults from homes in prolonged poverty are more willing to move. Displaced families keep priority. The arrival and departure totals include both groups.
 
 ### Protect reserves and negotiate supplies
 

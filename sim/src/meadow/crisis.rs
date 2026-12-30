@@ -87,7 +87,13 @@ impl Cycle {
         // At most one missed input per production shift. A single late cart
         // should not trigger a slump.
         e.short = if std::mem::take(&mut e.blocked) >= 15 {
-            (e.short + 1).min(3)
+            // Four marks a shortage already priced into orders. It must
+            // clear before a fresh interruption can shock the town again.
+            if e.short == 4 {
+                4
+            } else {
+                (e.short + 1).min(3)
+            }
         } else {
             0
         };
@@ -126,6 +132,7 @@ impl Cycle {
         } else if e.short == 3 || roll >= if hardship { 960 } else { 993 } {
             self.phase = 90;
             e.cause = Some(if e.short == 3 {
+                e.short = 4;
                 Cause::Materials
             } else {
                 Cause::Orders
@@ -150,7 +157,7 @@ impl Cycle {
             && self.low.is_none_or(|n| n <= 100)
             && self.events.as_ref().is_none_or(|e| {
                 e.blocked <= 30
-                    && e.short <= 3
+                    && e.short <= 4
                     && e.cooldown <= 21
                     && (self.phase < 14 || (90..=111).contains(&self.phase))
             })
@@ -345,6 +352,16 @@ mod tests {
             c.advance(day, 46, false, false);
         }
         assert_eq!(c.cause(), "Input shortage");
+        let mut sustained = c.clone();
+        for day in 4..=80 {
+            for _ in 0..15 {
+                sustained.blocked_shift();
+            }
+            sustained.advance(day, 46, false, false);
+            if day > 24 {
+                assert_ne!(sustained.cause(), "Input shortage");
+            }
+        }
         c.advance(4, 46, false, false);
         assert_eq!(c.demand(), 60);
         let mut safe = c.clone();

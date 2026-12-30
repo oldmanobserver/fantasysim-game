@@ -278,6 +278,61 @@ mod tests {
         Ok(())
     }
     #[test]
+    #[ignore = "360 live days of weather, commerce and migration"]
+    fn dynamic_year() -> Result<(), String> {
+        let mut realm = Realm::create(721);
+        for id in 1..=3 {
+            let mut c = town();
+            c.finance_action(finance::Action::Markets)?;
+            c.finance_action(finance::Action::Hiring)?;
+            let mut cycle = crisis::Cycle::new(id);
+            cycle.toggle_events(id);
+            cycle.aid = true;
+            c.world.finance.market.as_mut().unwrap().cycle = Some(cycle);
+            realm.add(c, None)?;
+            let m = realm.book.members.last_mut().unwrap();
+            m.frontier.migration = true;
+            m.frontier.voluntary = true;
+            m.supply = Supply::Delegate;
+        }
+        let (mut w, mut c) = realm.activate(0)?;
+        let mut events = BTreeMap::new();
+        let (mut grants, mut peak) = (0, 0);
+        for day in 1..=360 {
+            for _ in 0..DAY {
+                w.step(&mut c);
+            }
+            let mut net = 0;
+            for i in 0..3 {
+                let town = w.town(&c, i);
+                assert!(town.valid_finance() && town.world.economy.conserved());
+                let state = town.cycle().unwrap();
+                assert!(state.dynamic());
+                net += state.transfer;
+                grants += state.transfer.max(0);
+                peak = peak.max(town.world.wealth.inequality().unwrap().1);
+                if state.crop() == 0 || state.demand() == 20 {
+                    *events.entry(state.cause()).or_insert(0usize) += 1;
+                }
+            }
+            assert_eq!(net, 0);
+            if day % 30 == 0 {
+                (w, c) = w.stage(&c)?.activate((day / 30) % 3)?;
+            }
+        }
+        let arrived = w
+            .book
+            .members
+            .iter()
+            .map(|m| m.frontier.arrived)
+            .sum::<u64>();
+        println!(
+            "Severe town-days {events:?}, grants {grants}, peak Gini {peak}, arrivals {arrived}"
+        );
+        assert!(events.len() > 1);
+        Ok(())
+    }
+    #[test]
     fn dynamic_migration() -> Result<(), String> {
         let mut w = Realm::create(71);
         for id in 1..=3 {
