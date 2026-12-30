@@ -396,6 +396,46 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn muster_month_of_contested_trade() -> Result<(), String> {
+        let (mut realm, mut live, _) = trade::tests::security_fixture()?;
+        for c in [&mut live, realm.towns[0].as_mut().unwrap()] {
+            let shop = trade::market(c).unwrap();
+            let e = &mut c.world.economy;
+            e.spares = 100;
+            *e.stock.get_mut(&shop).unwrap() += 900;
+            e.produced += 900;
+            for order in [Muster::Budget, Muster::Claims, Muster::Contest] {
+                c.muster_policy(order);
+            }
+        }
+        let mut last = 0;
+        let mut battles = 0;
+        for day in 1..=30 {
+            for _ in 0..DAY {
+                realm.step(&mut live);
+            }
+            let b = &realm.book.security.camps[0].border;
+            if b.battles != battles {
+                assert!(day >= last + 7 && b.battles == battles + 1);
+                battles = b.battles;
+                last = day;
+            }
+            if day % 5 == 0 {
+                let index = 1 - realm.book.active;
+                (realm, live) = realm.stage(&live)?.activate(index)?;
+            }
+        }
+        let m = &live.world.wilds.militia;
+        eprintln!(
+            "30 days / {battles} clashes / {} local wounds / {} tools / {} grain",
+            m.casualties, m.equipment, m.rations
+        );
+        assert!(
+            battles >= 2 && m.casualties > 0 && m.rations >= m.equipment && m.equipment >= battles
+        );
+        Ok(())
+    }
+    #[test]
     fn muster_border_clash_recovery_and_truce() -> Result<(), String> {
         let (mut w, mut live, _) = trade::tests::security_fixture()?;
         w.step(&mut live);

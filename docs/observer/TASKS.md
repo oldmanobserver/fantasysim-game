@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Field campaigns 5 | Exercise recurring border conflict across thirty days
+
+Ten focused tests and strict sim lint passed. A provisioned two-town fixture switched maps every five days. Three clashes produced three local wound events, consuming four tools and eight grain in the observed town.
+
 ## 2026-12-30 | Field campaigns 4 | Locate marching troops and inspect supply and casualty reports
 
 Checked controls and GPU settings_offscreen. Locate troops centered the local company at 42 percent travel on the connected_muster capture. Final preview strict lint passed.
