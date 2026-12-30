@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Road wardens 4 | Display bounty work, traveling wardens and guarded carts
+
+Frontiers presents funding, wages, assignments, road cover and visitor locations. Focused controls and GPU checks passed. Inspected target/settings-review/vale_bounty.png after moving both hunters outside the cave entrance.
+
 ## 2026-12-30 | Road wardens 3 | Regrow unattended dens and let visitors take return freight
 
 Active threats expose physical departures to 90 to 180 ticks of delay. Patrol clearance or a paid warden avoids the wait. Replay tests cover a return hire, a malformed rider reservation and clearing the delay.

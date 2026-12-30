@@ -1687,7 +1687,7 @@ impl Meadow {
             self.camera.target = point(pos(51, 46));
             self.camera.radius = 20.;
         }
-        if name == "vale_guild" || name == "vale_cave" {
+        if name == "vale_guild" || name == "vale_cave" || name == "vale_bounty" {
             self.city = City::new(46, [36, 12, 16, 30, 24]);
             let a = pos(44, 46);
             self.city.author(creator::Action::Village, a, a).unwrap();
@@ -1708,6 +1708,27 @@ impl Meadow {
                 }
             }
             self.breach_command(breach::Command::Page(breach::Tab::Frontiers));
+            if name == "vale_bounty" {
+                self.city.toggle_contracts();
+                self.city.toggle_bounties();
+                self.city.defense_action(0, DefenseAction::Threats).unwrap();
+                for _ in 0..9 * 720 {
+                    self.city.step();
+                    if self
+                        .city
+                        .world
+                        .wilds
+                        .board
+                        .active
+                        .as_ref()
+                        .is_some_and(|b| b.position + 1 == b.route.len())
+                    {
+                        break;
+                    }
+                }
+                assert!(self.city.world.wilds.board.active.is_some());
+                self.breach_command(breach::Command::Ledger);
+            }
             self.camera.target = point(self.city.world.wilds.ruins[0].at) + V::Y * 0.8;
             self.camera.radius = 9.;
             self.camera.yaw = 0.18;

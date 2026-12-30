@@ -14,6 +14,8 @@ pub(super) enum Command {
     Aid,
     Contracts,
     Roster,
+    Bounties,
+    Ledger,
     Patrol,
     Toggle,
     Page(Tab),
@@ -27,6 +29,7 @@ pub(super) struct Menu {
     pub tab: Option<Tab>,
     pub look: bool,
     roster: bool,
+    ledger: bool,
     site: usize,
     party: ExpeditionAction,
     defense: DefenseAction,
@@ -37,6 +40,7 @@ impl Default for Menu {
             tab: None,
             look: false,
             roster: false,
+            ledger: false,
             site: 0,
             party: ExpeditionAction::Survey,
             defense: DefenseAction::Rally,
@@ -70,12 +74,36 @@ impl Meadow {
                 self.city.toggle_contracts();
                 m.look = true;
             }
+            Ledger | Bounties => {
+                if cmd == Bounties {
+                    self.city.toggle_bounties();
+                    m.ledger = true;
+                } else {
+                    m.ledger ^= true;
+                }
+                m.roster = false;
+                m.look = true;
+                let b = &self.city.world.wilds.board;
+                if let Some(at) = b
+                    .active
+                    .as_ref()
+                    .map(|q| q.site)
+                    .or_else(|| b.den.map(|d| d.0))
+                    .filter(|_| m.ledger)
+                {
+                    self.selected = Some(at);
+                    self.focus_property(at, true);
+                    self.zoom = 13.;
+                }
+            }
             Roster => {
+                m.ledger = false;
                 m.roster ^= true;
                 m.look = true;
             }
             Scout | NextSite | Page(Tab::Frontiers) => {
                 m.tab = Some(Tab::Frontiers);
+                m.ledger = false;
                 m.roster = false;
                 m.look = true;
                 let n = self.city.world.wilds.ruins.len();
@@ -397,6 +425,24 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             let threats = g.city.threats_enabled();
             tool("Scout ruins   40", Scout, false);
             tool("Next site", NextSite, false);
+            tool(
+                if m.ledger {
+                    "Site journal"
+                } else {
+                    "Bounty board"
+                },
+                Ledger,
+                m.ledger,
+            );
+            tool(
+                if w.board.enabled {
+                    "Bounties ON"
+                } else {
+                    "Bounties OFF"
+                },
+                Bounties,
+                w.board.enabled,
+            );
             tool(w.rescue.label(), Aid, w.rescue != Rescue::Guild);
             tool(
                 if w.contracts {
@@ -565,7 +611,11 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                     lines.push("Awaiting a company and road".into());
                 }
             }
-            if let Some(r) = w.ruins.get(m.site).filter(|r| r.dungeon() && !m.roster) {
+            if let Some(r) = w
+                .ruins
+                .get(m.site)
+                .filter(|r| r.dungeon() && !m.roster && !m.ledger)
+            {
                 cave_map(g.city.world.seed, c, r, w);
             }
             if m.roster {
@@ -592,7 +642,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                                 h.level(),
                                 h.gear(i),
                                 h.renown,
-                                h.purse
+                                u64::from(h.purse) + w.board.wages[i]
                             )
                         },
                     );
@@ -600,24 +650,116 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 lines.push("Gear costs 4 on return 2.".into());
                 lines.push("Rare gear adds 1 skill.".into());
             }
-            (
-                if m.roster {
-                    "Volunteers"
+            if m.ledger {
+                let board = &w.board;
+                let a = &g.city.world.associations;
+                lines = vec![
+                    format!(
+                        "Merchants {}   Artisans {}",
+                        a.guild_fund(),
+                        a.artisan_fund()
+                    ),
+                    format!("Hunts {}   Surveys {}", board.hunts, board.surveys),
+                    format!("Escorts hired   {}", a.escorts()),
+                    format!(
+                        "Road cover   {} ticks",
+                        board.safe_until.saturating_sub(g.city.world.ticks)
+                    ),
+                ];
+                if let Some(b) = &board.active {
+                    lines.push(format!(
+                        "{}   4 cr held",
+                        if b.artisan { "Artisans" } else { "Merchants" }
+                    ));
+                    lines.push(format!(
+                        "{} and {}",
+                        VOLUNTEERS[b.pair[0] as usize], VOLUNTEERS[b.pair[1] as usize]
+                    ));
+                    lines.push(if !g.city.passable_trail(&b.route) {
+                        "Trail blocked".into()
+                    } else if b.returning {
+                        "Returning for pay".into()
+                    } else if b.pack > 0 {
+                        format!("Hunt   {} left", b.pack)
+                    } else {
+                        "Surveying trail".into()
+                    });
+                } else if let Some((at, n)) = board.den {
+                    lines.push(format!("Pack of {n} at {}, {}", at % SIDE, at / SIDE));
+                } else if !w
+                    .ruins
+                    .iter()
+                    .any(|r| r.returned.is_some() && r.former.is_none())
+                {
+                    lines.push("Complete a site for repeats.".into());
                 } else {
-                    "Frontier journal"
-                },
-                lines,
-                [
-                    "Keep rescue trails open.",
-                    match w.rescue {
-                        Rescue::Guild => "Guild decides on a retry.",
-                        Rescue::Recall => "Recall ends work after aid.",
-                        Rescue::Retry => "Retry once after aid.",
+                    lines.push("No trail team away".into());
+                }
+                if let Some(realm) = &g.realm {
+                    let book = &realm.book;
+                    for member in &book.members {
+                        let location =
+                            if let Some(l) = book.lines.iter().find(|l| {
+                                l.load.as_ref().is_some_and(|x| x.rider == Some(member.id))
+                            }) {
+                                format!("{} > {}", l.key.from, l.key.to)
+                            } else if let Some(at) = member.station(book.tick) {
+                                format!("Town {at}")
+                            } else {
+                                "Going home".into()
+                            };
+                        lines.push(format!(
+                            "{}  {}  {} cr",
+                            member.rider(),
+                            location,
+                            member.warden.trips * 3
+                        ));
+                    }
+                    let here = book.members[book.active].id;
+                    let held = book
+                        .lines
+                        .iter()
+                        .filter(|l| l.key.from == here)
+                        .filter_map(|l| l.load.as_ref())
+                        .map(|x| x.delay)
+                        .max()
+                        .unwrap_or(0);
+                    if held > 0 {
+                        lines[3] = format!("Cart waiting   {held} ticks");
+                    }
+                } else {
+                    lines.push("Link maps for caravan work.".into());
+                }
+                (
+                    "Bounty board",
+                    lines,
+                    [
+                        "Weekly trails cost 4 cr.",
+                        "Caravan guards cost 3 cr.",
+                        "Threats can delay carts.",
+                        "Clear trails cover 7 days.",
+                    ],
+                )
+            } else {
+                (
+                    if m.roster {
+                        "Volunteers"
+                    } else {
+                        "Frontier journal"
                     },
-                    "Recall spends pay on relief.",
-                    "Threats apply citywide.",
-                ],
-            )
+                    lines,
+                    [
+                        "Keep rescue trails open.",
+                        match w.rescue {
+                            Rescue::Guild => "Guild decides on a retry.",
+                            Rescue::Recall => "Recall ends work after aid.",
+                            Rescue::Retry => "Retry once after aid.",
+                        },
+                        "Recall spends pay on relief.",
+                        "Threats apply citywide.",
+                    ],
+                )
+            }
         }
         Tab::Expedition => {
             for &(a, label) in EXPEDITION_ACTIONS {
@@ -747,6 +889,10 @@ mod tests {
         g.city.edit(a, a + 12, Road);
         g.act(Breach(Toggle));
         g.act(Breach(Page(Tab::Frontiers)));
+        g.act(Breach(Bounties));
+        assert!(
+            g.city.world.wilds.board.enabled && g.breach.ledger && !panel::draw(&mut g).is_empty()
+        );
         g.act(Breach(Aid));
         assert_eq!(g.city.world.wilds.rescue, Rescue::Recall);
         g.act(Breach(Contracts));

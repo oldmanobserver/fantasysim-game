@@ -95,6 +95,51 @@ pub(super) fn actors(g: &Meadow, m: &mut Mesh) {
             }
         }
     }
+    if let Some(b) = &w.board.active {
+        let a = b.position;
+        let next = if b.returning {
+            a.saturating_sub(1)
+        } else {
+            (a + 1).min(b.route.len() - 1)
+        };
+        let fraction = if g.city.passable_trail(&b.route) {
+            ((g.city.world.ticks % 8) as f32 + g.clock) / 8.
+        } else {
+            0.
+        };
+        // Stand in front of the ruin plinth on the final approach.
+        let waypoint =
+            |i: usize| point(b.route[i]) + V::Z * if b.route[i] == b.site { 1.85 } else { 0. };
+        let p = waypoint(a).lerp(waypoint(next), fraction);
+        for dx in [-0.31, 0.31] {
+            let q = p + V::X * dx;
+            block(m, q, 0.26, 0.48, 0.24, [0.05, 0.38, 0.36]);
+            block(m, q + V::Y * 0.48, 0.2, 0.2, 0.2, PLASTER);
+            roof(m, q + V::Y * 0.68, 0.36, 0.36, 0.18, SLATE);
+            block(m, q + V::new(0., 0.13, 0.16), 0.27, 0.32, 0.07, AMBER);
+        }
+    }
+    if g.city.threats_enabled() {
+        let board = &w.board;
+        if let Some((at, n)) = board
+            .active
+            .as_ref()
+            .map(|b| (b.site, b.pack))
+            .or(board.den)
+        {
+            if g.city.ruins_clear(at) {
+                for i in 0..n {
+                    let t = phase + std::f32::consts::TAU * f32::from(i) / f32::from(n);
+                    creature(
+                        m,
+                        point(at) + V::new(t.sin() * 1.3, 0., 1.1 + t.cos() * 0.8),
+                        t,
+                        at % 3,
+                    );
+                }
+            }
+        }
+    }
     for r in &w.ruins {
         if r.returned.is_some() {
             continue;
