@@ -12,7 +12,7 @@ if ($LASTEXITCODE) { throw 'Inspect target/civ-housing.log' }
 python scripts/Civilization.py target/civ-housing.log
 ```
 
-Open target/civ-housing-report/index.html. Set OBSERVER_CIV_AID to on to opt all six cities into mutual aid or off for the original baseline (default). Use a separate log such as target/civ-aid.log. The trial verifies equal aid sent and received each year. New dashboards include annual patrols and transferred crowns. Older logs omit those series. Set zoning to `on` (default) to enable weekly development. Allow substantially more time for this setting. Use `--partial` on the report builder for an unfinished log. Only completed years are displayed.
+Open target/civ-housing-report/index.html. Set OBSERVER_CIV_AID to on to opt all six cities into mutual aid or off for the original baseline (default). Use a separate log such as target/civ-aid.log. The trial verifies equal aid sent and received each year. Current logs include year-end household and firm cash, plus sums of daily operating revenue, spending, wages and local surplus aid in crowns. Local surplus aid is already included in spending. Operating statements exclude some direct cash movements such as intercity settlement and borrowing. Wages include firm payroll. Do not add the categories together as a cash-flow reconciliation. New dashboards include annual patrols and transferred crowns. Older logs omit those series. Set zoning to `on` (default) to enable weekly development. Allow substantially more time for this setting. Use `--partial` on the report builder for an unfinished log. Only completed years are displayed.
 
 ## Design
 

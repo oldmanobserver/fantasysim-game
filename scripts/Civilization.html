@@ -47,6 +47,10 @@ if("aid" in data.annual[0]){
  measures.aid="Mutual aid in crowns";
  measures.patrols="Road patrols";
 }
+if("wages" in data.annual[0])Object.assign(measures,{
+ revenue:"Operating revenue",spending:"Operating expenses",wages:"Wages paid",
+ dividends:"Local surplus aid",home_cash:"Household cash",firm_cash:"Business cash"
+});
 const count=data.annual.length-1;
 el("duration").textContent=count;
 document.querySelector("header").append(data.zoning ? " / WEEKLY ZONING" : " / HOUSING ASSISTANCE ONLY");

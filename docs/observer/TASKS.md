@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Fiscal recovery 5 | Track annual payroll and revenue alongside private cash and relief
+
+Added daily statement totals and private balances to town and region tables. Exercised all 24 dashboard measures and regenerated an earlier log without the new fields.
+
 ## 2026-12-30 | Fiscal recovery 4 | Give eligible alliances twelve weeks of priority
 
 Keep eligible new alliances ahead of challengers for 84 days even through changes of governor. Sanctions and other blockers still apply. Increased the incumbent preference after the initial term. Updated the forecast and passed seven alliance checks.

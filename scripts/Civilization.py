@@ -7,6 +7,7 @@ from pathlib import Path
 TOWNS = 6
 DAYS = 360
 TICKS = DAYS * 720
+STATEMENTS = ("revenue", "spending", "wages", "dividends")
 PRESSURE = ("food_days", "low_job_days", "hardship_days", "arrears_days")
 SCORES = ("food_pct", "employed_pct", "firms_pct", "affordable_pct")
 
@@ -46,8 +47,20 @@ def summarize(rows):
         cities = state["towns"]
         links = state["passes"]
         pressure = row.get("distress", [[None] * 4 for _ in cities])
-        for city, days in zip(cities, pressure):
+        finances = {}
+        accounts = row.get("accounts", [[0] * 4 for _ in cities])
+        if "home_cash" in cities[0]:
+            if (year and "accounts" not in row) or len(accounts) != TOWNS or any(
+                len(amounts) != len(STATEMENTS) for amounts in accounts
+            ):
+                raise ValueError(f"Incomplete statements at year {year}")
+            finances = dict(zip(STATEMENTS, map(sum, zip(*accounts))))
+            for key in ("home_cash", "firm_cash"):
+                finances[key] = sum(t[key] for t in cities)
+        for city, days, amounts in zip(cities, pressure, accounts):
             fields = dict(city)
+            if finances:
+                fields.update(zip(STATEMENTS, amounts))
             fields.update(zip(SCORES, fields.pop("prosperity")))
             towns.append(dict(year=year, **fields, **dict(zip(PRESSURE, days))))
         for route in links:
@@ -79,6 +92,7 @@ def summarize(rows):
             ended=row.get("ended", 0), **delta,
             **{key: sum(counts) if year else None
                for key, counts in zip(PRESSURE, zip(*pressure))},
+            **finances,
             sim_s=row.get("sim_us", 0) / 1e6,
             median_ms=row.get("median_day_us", 0) / 1000,
             p95_ms=row.get("p95_day_us", 0) / 1000,

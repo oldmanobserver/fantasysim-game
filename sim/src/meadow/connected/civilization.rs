@@ -115,6 +115,8 @@ fn sample(w: &Realm, c: &City) -> Value {
                 .sum::<u64>();
             json!({
                 "id": m.id, "people": e.residents.len(), "cash": f.cash,
+                "home_cash": f.households.values().map(|a|a.cash).sum::<i64>(),
+                "firm_cash": f.firms.values().map(|a|a.cash).sum::<i64>(),
                 "debt": f.debt, "arrears": f.arrears, "tools": e.spares,
                 "grain": Realm::available(town), "prosperity": town.prosperity(),
                 "arrived": m.frontier.arrived, "left": m.frontier.left,
@@ -160,6 +162,7 @@ fn trial(years: usize, weekly_zoning: bool) -> Result<(), String> {
     );
     for year in 1..=years {
         let mut days = Vec::new();
+        let mut accounts = [[0_i64; 4]; 6];
         let mut distress = [[0_u32; 4]; 6];
         let (mut joined, mut ended) = (0, 0);
         for _ in 0..YEAR {
@@ -174,6 +177,15 @@ fn trial(years: usize, weekly_zoning: bool) -> Result<(), String> {
             previous = next;
             for (i, pressure) in distress.iter_mut().enumerate() {
                 let town = w.town(&live, i);
+                let f = &town.world.finance;
+                for (total, amount) in accounts[i].iter_mut().zip([
+                    f.revenue,
+                    f.spending,
+                    f.wages,
+                    w.book.members[i].frontier.plan.paid,
+                ]) {
+                    *total += amount;
+                }
                 let [food, jobs, _, homes] = town.prosperity();
                 for (n, flag) in pressure.iter_mut().zip([
                     food < 100,
@@ -225,7 +237,7 @@ fn trial(years: usize, weekly_zoning: bool) -> Result<(), String> {
         println!(
             "CIV {}",
             json!({
-                "year": year, "state": sample(&w, &live), "distress": distress,
+                "year": year, "state": sample(&w, &live), "distress": distress,"accounts":accounts,
                 "formed": joined, "ended": ended, "sim_us": days.iter().sum::<u64>(),
                 "median_day_us": days[days.len() / 2],
                 "p95_day_us": days[days.len() * 95 / 100 - 1],
