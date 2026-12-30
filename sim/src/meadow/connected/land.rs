@@ -292,6 +292,9 @@ impl Realm {
             }
             if self.book.tick.is_multiple_of(7 * DAY) {
                 let c = slot.as_mut().unwrap_or(live);
+                if m.frontier.plan.growth {
+                    m.frontier.develop_town(c);
+                }
                 for i in 0..m.frontier.sites.len() {
                     let mut site = m.frontier.sites[i].clone();
                     if site.expand && site.founded.is_some() {

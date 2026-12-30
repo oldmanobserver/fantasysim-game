@@ -2,8 +2,10 @@
 use super::*;
 mod council;
 mod land;
+mod planning;
 mod relief;
 pub use council::*;
+pub use planning::*;
 mod migration;
 pub use land::*;
 mod trade;

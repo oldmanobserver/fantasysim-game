@@ -17,7 +17,7 @@ impl Frontier {
             "Waiting for construction"
         } else if c.world.finance.available() - c.world.finance.arrears < RESERVE + PERMIT {
             "Need 12 crowns plus 50 in reserve"
-        } else if let Some((a, b)) = self.frontage(c) {
+        } else if let Some((a, b)) = self.frontage(c, Homes, false) {
             // Use the normal zoning and construction paths. Don't leave a partial
             // permit or create a player undo point for an autonomous project.
             let mut plan = c.clone();
@@ -38,7 +38,7 @@ impl Frontier {
         }
         .into();
     }
-    fn frontage(&self, c: &City) -> Option<(Id, Id)> {
+    pub(super) fn frontage(&self, c: &City, kind: Use, planned: bool) -> Option<(Id, Id)> {
         let mut best = None;
         for (&front, lot) in &c.world.lots {
             if front >= PLANE || !lot.kind.road() || !c.cart_open(front) {
@@ -47,29 +47,35 @@ impl Frontier {
             let Some(d) = c.districts.get(&c.network[front as usize]) else {
                 continue;
             };
-            if d.people == 0 {
+            if d.people == 0 || (planned && !super::planning::needs(c, d, kind)) {
                 continue;
             }
             for a in adjacent(front) {
                 let plot = Plot {
                     front,
-                    width: 1,
-                    depth: 3,
+                    width: if kind == Farms { 3 } else { 1 },
+                    depth: if kind == Commerce || kind == Industry {
+                        2
+                    } else {
+                        3
+                    },
                     reverse: false,
                 };
                 let cells = plot.cells(a);
-                if cells.len() != 3
+                if cells.is_empty()
                     || cells.iter().any(|&i| {
                         c.world.lots.contains_key(&i)
                             || river_tile(i)
-                            || !c.can_zone(i, Homes)
+                            || !c.can_zone(i, kind)
                             || !c.vertical_clear(i)
                             || self.sites.iter().any(|s| s.contains(i))
                     })
                 {
                     continue;
                 }
-                let b = if cells[0] == a { cells[2] } else { cells[0] };
+                let b = *cells.iter().max_by_key(|&&i| {
+                    (i % SIDE).abs_diff(a % SIDE) + (i / SIDE).abs_diff(a / SIDE)
+                }).unwrap();
                 let score = (
                     d.staffed[..2].iter().filter(|&&n| n > 0).count(),
                     adjacent(front)

@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Town planning 1 | Scale town growth to local demand and working-age employment
+
+Opt-in weekly zoning prioritizes farm, shop and workshop shortages and pauses residential growth under stress. Added Town planning and adult labour counts. Growth and treasury floor test passed.
+
 ## 2026-12-30 | Regional balance 3 | Verify housing recovery and grain demand over ten years
 
 All 394 standard tests, release verification, offscreen menus and the ten-year regional run passed. Both queues cleared before the next daily sample. Recorded trial assumptions and remaining limitations in PLAN.md.

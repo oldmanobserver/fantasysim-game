@@ -12,12 +12,47 @@ impl Meadow {
             );
         };
         c.panel([53., 36., 1174., 649.], [0.012, 0.048, 0.053]);
+        if self.menu.planning_open {
+            c.text(86., 60., 3, "Town planning", GOLD);
+            let (adults, idle) = self.city.labour();
+            c.text(
+                86.,
+                133.,
+                1,
+                &format!(
+                    "Population {}    Adults {}    No formal job {}",
+                    self.city.total.people, adults, idle
+                ),
+                WHITE,
+            );
+            btn(
+                c,
+                [86., 185., 320., 42.],
+                if f.plan.growth {
+                    "Town growth / On"
+                } else {
+                    "Town growth / Off"
+                },
+                GrowTown,
+            );
+            c.text(
+                430.,
+                197.,
+                0,
+                "Weekly roadside zoning / 12 per home, 24 per business / Keep 500",
+                SOFT,
+            );
+            c.text(86., 250., 0, &f.plan.note, GOLD);
+            btn(c, [900., 606., 280., 42.], "Living Frontiers", Frontiers);
+            return;
+        }
         c.text(86., 60., 3, "Living Frontiers", GOLD);
+        btn(c, [965., 58., 224., 42.], "Town planning", Planning);
         c.text(
-            823.,
+            748.,
             76.,
             1,
-            &format!("Map {}   /   World day {}", m.id, 1 + w.book.tick / DAY),
+            &format!("Map {} / Day {}", m.id, 1 + w.book.tick / DAY),
             WHITE,
         );
         c.text(86., 133., 1, "Households", GOLD);

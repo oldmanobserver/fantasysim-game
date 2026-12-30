@@ -388,9 +388,8 @@ impl Society {
 }
 impl City {
     fn employment(&self) -> u32 {
-        let residents = &self.world.economy.residents;
-        (100 * residents.values().filter(|r| r.job.is_some()).count() / residents.len().max(1))
-            as u32
+        let (workers, idle) = self.labour();
+        100 * (workers - idle) / workers.max(1)
     }
     pub(in crate::meadow) fn lodging(&self) -> Option<(u32, Id)> {
         let w = &self.world;

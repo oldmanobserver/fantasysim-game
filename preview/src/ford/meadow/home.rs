@@ -61,6 +61,7 @@ struct Slot {
 #[derive(Default)]
 pub(super) struct Menu {
     frontier_open: bool,
+    planning_open: bool,
     history_offset: usize,
     agreement: Option<observer_sim::meadow::connected::Key>,
     preview: Option<Box<observer_sim::meadow::connected::Realm>>,

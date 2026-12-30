@@ -12,6 +12,8 @@ pub(super) enum Op {
     Migration,
     Opportunity,
     AutoHomes,
+    Planning,
+    GrowTown,
     Land(Policy),
     Look,
     Trade(Key),
@@ -124,7 +126,19 @@ impl Meadow {
         if root.as_os_str().is_empty() {
             return Err("No profile folder".into());
         }
+        if op == Planning {
+            self.menu.planning_open = true;
+            return Ok(());
+        }
+        if op == GrowTown {
+            let w = self.realm.as_mut().ok_or("Load a map")?;
+            let plan = &mut w.book.members[w.book.active].frontier.plan;
+            plan.growth = !plan.growth;
+            plan.note.clear();
+            return Ok(());
+        }
         if op == Frontiers {
+            self.menu.planning_open = false;
             self.menu.frontier_open = true;
             self.enter(Atlas);
             return Ok(());
