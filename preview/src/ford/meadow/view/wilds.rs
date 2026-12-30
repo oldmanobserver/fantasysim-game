@@ -88,6 +88,13 @@ pub(super) fn actors(g: &Meadow, m: &mut Mesh) {
     }
     let w = &g.city.world.wilds;
     let phase = (g.city.world.ticks % 120) as f32 * std::f32::consts::TAU / 120.;
+    if g.city.threats_enabled() {
+        for a in &w.migrants {
+            if g.city.ruins_clear(a.at) {
+                creature(m, point(a.at), phase, Id::from(a.species));
+            }
+        }
+    }
     for r in &w.ruins {
         if r.returned.is_some() {
             continue;
@@ -95,7 +102,7 @@ pub(super) fn actors(g: &Meadow, m: &mut Mesh) {
         if g.city.threats_enabled() && r.found.is_none() && g.city.ruins_clear(r.at) {
             for n in 0..r.beasts {
                 let phase = phase + std::f32::consts::TAU * f32::from(n) / f32::from(r.beasts);
-                let c = [SLATE, BRICK, WOOD][(r.at % 3) as usize];
+
                 let q = point(r.at)
                     + V::new(
                         phase.sin() * 1.18,
@@ -106,31 +113,13 @@ pub(super) fn actors(g: &Meadow, m: &mut Mesh) {
                             phase.cos() * 1.18
                         },
                     );
-                block(m, q + V::Y * 0.22, 0.58, 0.37, 0.86, c);
-                block(m, q + V::Y * 0.45 + V::Z * 0.35, 0.41, 0.33, 0.4, c);
-                for d in [-1., 1.] {
-                    block(m, q + V::new(d * 0.13, 0.62, 0.56), 0.08, 0.06, 0.05, AMBER);
-                    block(m, q + V::new(d * 0.15, 0.75, 0.33), 0.11, 0.18, 0.12, c);
-                    for a in [-0.3, 0.3] {
-                        block(m, q + V::new(d * 0.2, 0., a), 0.14, 0.28, 0.16, c);
-                    }
-                    if r.at % 3 == 1 {
-                        block(
-                            m,
-                            q + V::new(d * 0.47, 0.42 + phase.sin() * 0.12, 0.),
-                            0.53,
-                            0.1,
-                            0.51,
-                            BRICK,
-                        );
-                    }
-                }
+                creature(m, q, phase, r.at % 3);
             }
         }
         if let Some(k) = r.company {
             let t = &w.teams[k as usize];
             let a = t.progress;
-            let b = if t.retreat || r.found.is_some() {
+            let b = if t.retreat || r.found.is_some() || r.mission.carrying {
                 a.saturating_sub(1)
             } else {
                 (a + 1).min(t.route.len() - 1)
@@ -139,6 +128,11 @@ pub(super) fn actors(g: &Meadow, m: &mut Mesh) {
                 point(t.route[b]),
                 ((g.city.world.ticks % 8) as f32 + g.clock) / 8.,
             );
+            if r.mission.carrying {
+                block(m, p + V::Y * 0.31, 0.48, 0.07, 0.94, WOOD);
+                block(m, p + V::Y * 0.38, 0.28, 0.16, 0.7, PLASTER);
+                block(m, p + V::Y * 0.54, 0.1, 0.02, 0.3, BRICK);
+            }
             for d in [-0.31, 0.31] {
                 let q = p + V::X * d;
                 block(m, q, 0.21, 0.46, 0.2, [SLATE, BRICK, LICHEN][k as usize]);
@@ -147,6 +141,29 @@ pub(super) fn actors(g: &Meadow, m: &mut Mesh) {
                 block(m, q + V::X * 0.18, 0.04, 0.68, 0.04, WOOD);
                 block(m, q + V::X * 0.18 + V::Y * 0.64, 0.1, 0.14, 0.1, AMBER);
             }
+        }
+    }
+}
+
+fn creature(m: &mut Mesh, q: V, phase: f32, species: Id) {
+    let c = [SLATE, BRICK, WOOD][species as usize];
+    block(m, q + V::Y * 0.22, 0.58, 0.37, 0.86, c);
+    block(m, q + V::Y * 0.45 + V::Z * 0.35, 0.41, 0.33, 0.4, c);
+    for d in [-1., 1.] {
+        block(m, q + V::new(d * 0.13, 0.62, 0.56), 0.08, 0.06, 0.05, AMBER);
+        block(m, q + V::new(d * 0.15, 0.75, 0.33), 0.11, 0.18, 0.12, c);
+        for a in [-0.3, 0.3] {
+            block(m, q + V::new(d * 0.2, 0., a), 0.14, 0.28, 0.16, c);
+        }
+        if species == 1 {
+            block(
+                m,
+                q + V::new(d * 0.47, 0.42 + phase.sin() * 0.12, 0.),
+                0.53,
+                0.1,
+                0.51,
+                BRICK,
+            );
         }
     }
 }

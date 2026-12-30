@@ -233,6 +233,74 @@ impl Meadow {
         self.refresh();
     }
 }
+fn cave_map(c: &mut Canvas<Button>, r: &Ruin, w: &Wilds) {
+    let m = &r.mission;
+    let team = r
+        .company
+        .filter(|_| r.returned.is_none())
+        .map(|k| &w.teams[k as usize]);
+    let active = team
+        .filter(|t| {
+            !t.retreat
+                && !m.carrying
+                && r.found.is_none()
+                && t.progress + 1 == t.route.len()
+                && t.study > 0
+        })
+        .map(|t| usize::from((t.study - 1) / 4));
+    c.panel([269., 478., 615., 132.], BG);
+    c.text(285., 490., 1, "BELOW THE DRAKE CAVE", GOLD);
+    c.text(
+        668.,
+        491.,
+        0,
+        &format!("{} of 3 rooms mapped", m.mapped),
+        SOFT,
+    );
+    for (i, name) in ROOMS.iter().enumerate() {
+        let x = 286. + i as f32 * 201.;
+        let known = i < usize::from(m.mapped);
+        let here = active == Some(i);
+        let stranded = m.stranded.is_some() && !m.carrying && usize::from(m.depth) == i + 1;
+        let accent = if stranded {
+            [1., 0.26, 0.09]
+        } else if here {
+            GOLD
+        } else {
+            [0.11, 0.21, 0.21]
+        };
+        if i > 0 && known {
+            c.rect([x - 24., 550., 24., 7.], accent);
+        }
+        c.rect([x, 521., 178., 73.], accent);
+        c.rect([x + 2., 523., 174., 69.], [0.027, 0.05, 0.063]);
+        c.center(
+            x + 89.,
+            534.,
+            0,
+            if known { name } else { "Unexplored" },
+            if known { WHITE } else { SOFT },
+        );
+        let status = if stranded {
+            "Awaiting aid"
+        } else if here {
+            "Party here"
+        } else if !known {
+            "?"
+        } else if i == 2 && r.found.is_some() {
+            "Relic found"
+        } else {
+            "Charted"
+        };
+        c.center(
+            x + 89.,
+            565.,
+            0,
+            status,
+            if here || stranded { accent } else { SOFT },
+        );
+    }
+}
 pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
     let m = &g.breach;
     let Some(tab) = m.tab else {
@@ -378,8 +446,21 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                     lines.push(format!(
                         "Escort +{}   Warden +{}",
                         r.response,
-                        u8::from(r.has_role(2))
+                        r.skill(&w.heroes, 2)
                     ));
+                }
+                if let Some(id) = r.mission.stranded {
+                    lines.push(format!(
+                        "{}  {}",
+                        if r.mission.carrying {
+                            "Evacuating"
+                        } else {
+                            "Rescue needed"
+                        },
+                        VOLUNTEERS[id as usize]
+                    ));
+                } else if r.mission.rescues > 0 {
+                    lines.push(format!("Rescues   {}", r.mission.rescues));
                 }
                 if let Some(i) = r.company {
                     let t = &w.teams[i as usize];
@@ -400,6 +481,10 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                         ));
                         lines.push(if t.retreat {
                             "Withdrawing".into()
+                        } else if r.mission.carrying {
+                            "Carrying survivor home".into()
+                        } else if r.mission.stranded.is_some() {
+                            "Rescue in progress".into()
                         } else if r.found.is_some() {
                             "Returning with relic".into()
                         } else if t.progress + 1 == t.route.len() {
@@ -414,30 +499,39 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                     lines.push("Awaiting a company and road".into());
                 }
             }
+            if let Some(r) = w.ruins.get(m.site).filter(|r| r.dungeon() && !m.roster) {
+                cave_map(c, r, w);
+            }
             if m.roster {
                 lines = vec![
                     format!(
                         "Guild {} cr   Cost 12",
                         g.city.world.associations.guild_fund()
                     ),
-                    "Name / Role / Fame / Purse".into(),
+                    "Name / Role / Lv / Gear / Fame / cr".into(),
                 ];
                 for (i, h) in w.heroes.iter().enumerate() {
                     let rest = h.ready.saturating_sub(g.city.world.ticks);
-                    lines.push(if rest > 0 {
-                        format!("{} rests {} ticks", VOLUNTEERS[i], rest)
-                    } else {
-                        format!(
-                            "{}  {}  {}  {} cr",
-                            VOLUNTEERS[i],
-                            CALLINGS[i % 3],
-                            h.renown,
-                            h.purse
-                        )
-                    });
+                    lines.push(
+                        if w.ruins.iter().any(|r| r.mission.stranded == Some(i as u8)) {
+                            format!("{} needs rescue", VOLUNTEERS[i])
+                        } else if rest > 0 {
+                            format!("{} rests {} ticks", VOLUNTEERS[i], rest)
+                        } else {
+                            format!(
+                                "{} {} {} {} {} {}",
+                                VOLUNTEERS[i],
+                                CALLINGS[i % 3],
+                                h.level(),
+                                h.gear(i),
+                                h.renown,
+                                h.purse
+                            )
+                        },
+                    );
                 }
-                lines.push("Scout speeds the search.".into());
-                lines.push("Medic halves recovery.".into());
+                lines.push("Gear costs 4 on return 2.".into());
+                lines.push("Mastery on return 4.".into());
             }
             (
                 if m.roster {
@@ -449,7 +543,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 [
                     "Threats apply citywide.",
                     "Manual retreat costs 4 cr.",
-                    "Guild parties get free aid.",
+                    "Rescue trips are free.",
                     "Watch houses help by road.",
                 ],
             )

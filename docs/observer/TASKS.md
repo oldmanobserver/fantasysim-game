@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Underways 5 | Reveal cave rooms and display rescue parties and equipment
+
+Frontiers displays mapped chambers, party location, missing volunteers and gear. Wildlife travels on clear ground. Checked focused UI and settings_offscreen, including target/settings-review/vale_cave.png.
+
 ## 2026-12-30 | Underways 4 | Exercise blocked rescues and compare dues against grants
 
 Ten focused tests passed with ignored annual runs included. Ten 365-day trials delivered 62 relics and 15 rescues. Dues alone on seed 97 delivered 3 versus 7 with grants, ending at 5 versus 140 crowns.
