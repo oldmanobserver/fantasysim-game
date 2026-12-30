@@ -4,6 +4,8 @@ Open a local coding session with both existing folders accessible. A chat with o
 
 Open **C > Frontiers > Frontier defense** to [train militia, supply campaigns and defend Connected Realms passes](Alder-Vale.md#frontier-defense).
 
+Choose **Peace accords** inside Frontier defense to [compare war weariness, outpost losses and reconstruction payments](Alder-Vale.md#peace-accords).
+
 Open **C > Frontiers > Route security** to inspect [bandit camps, guard bids and insurance](Alder-Vale.md#route-security). Joint patrols require approval in each participating town.
 
 Open **C > Frontiers > Bounty board** for [repeat hunts and Connected Realms guards](Alder-Vale.md#bounty-board-and-caravan-guards). Enable Bounties separately in each paying town.

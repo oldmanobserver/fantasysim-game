@@ -2,6 +2,10 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Peace accords | December 30
+
+See [Peace accords](../../Alder-Vale.md#peace-accords). connected/peace.rs owns daily pressure, negotiations, four weekly transfers and relief. The corridor stores the agreement in map ID order. The Atlas samples the most weary front weekly. Site disruption in connected/land.rs only affects undeveloped outposts. Run the muster filter and review connected_peace.png. Compare both maps after a treaty and check how the recovery window affects the next election. Human review of the 45% threshold and duration remains open.
+
 ## Field campaigns | December 30
 
 See [Field campaigns](../../Alder-Vale.md#field-campaigns). Connected logistics advances columns each tick before the daily border review. One pass slot per endpoint reserves returning as well as outbound troops. A company needs a traversable market approach and supplies before departure. Injury and recovery both resynchronize the workforce for save validation. Run muster tests and inspect connected_muster.png. Human review should compare week-two levy strength, interrupted routes and repeated clashes against a peaceful trade control.

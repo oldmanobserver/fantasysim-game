@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Peace accords 7 | Publish the peace guide and release verification results
+
+Game 036fe56 through 8897ef4 in sim/src/meadow and preview/src/ford/meadow. Items 01de198 through 2b49982 in 2026/Requirements and docs/observer/CONTENT.md. Verify.ps1 passed 482 tests, format, build, lint, replay, release graphics and route targets. All 16 focused checks and strict simulation lint passed including the added unequal treaty scenario. See target/reviews/20261230-170338-875.zip and target/settings-review/connected_peace.png. Human review of terms and thresholds remains open. Next explore treaty renewal and lasting peace through mutual trade.
+
 ## 2026-12-30 | Peace accords 6 | Validate agreement counters and exercise treaty expiry and payment limits
 
 Sixteen focused checks and strict simulation lint passed. An unequal Watch and Levy pair honored all 28 days, transferred 32 crowns and issued 24 per town in household grants before renewed clashes. The limited cash scenario preserved the reserve and skipped relief during arrears.

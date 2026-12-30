@@ -393,6 +393,18 @@ Choose **Next pass** and then **Locate troops** to center the camera on a deploy
 
 Defeat or a narrow victory against bandits can also wound a resident in each participating town. A wounded working-age resident spends seven days recovering outside the labor pool. Inspect their activity for **Recovering** and read government history for the resident ID. Wounds reduce available militia. Casualties in this version are nonfatal.
 
+#### Peace accords
+
+Open **C > Frontiers > Frontier defense > Peace accords**. Choose **Next pass** to compare the two towns. The marker on each bar is the threshold for opening talks. Both maps show the same treaty and payments.
+
+Armed deployments, shortages during a conflict and battles raise war weariness. Losing or drawing a battle costs more public support, especially when money is tight. Quiet days reduce weariness. Where autonomous government is enabled, each weekly survey uses the town's most strained front to shift votes from work and trade toward care.
+
+After a decisive clash, the winner has priority while both sides maintain rival garrisons during the seven-day truce. The loser can lose supply at its easternmost supplied, undeveloped outpost. Check **Contested outpost** in the Atlas. After seven days the post tries to resume ordinary supply, which needs road access and funding. Villages, developed sites and land ownership stay intact.
+
+After a clash, the more weary town can offer peace at 45% weariness. The other town decides the next day. Weariness, trust and an envoy favor acceptance. Grievances make agreement harder. After refusal, another clash is required to reopen talks. Acceptance improves relations, eases weariness and makes rival claims shared for 28 days. Bandit campaigns remain available. When the treaty expires, unchanged armed orders can lead to another clash.
+
+The agreement schedules four reviews, at signing and every seven days thereafter. A defeated town pays the last victor up to 8 cr each time. A draw requires no reparations. Each town can then share up to 6 cr with its poorest household. Payments preserve 500 cr and stop in arrears. Unlimited treasuries do not participate. Missed amounts expire. The report shows actual totals for the latest agreement.
+
 ### Route security
 
 Open **C > Frontiers > Route security**. Choose **Next route** to inspect the current town's contested roads. This covers Connected Realms freight with cart roads and gates at both ends. Both towns must have **Threats** on at departure and at the crossing for a raid. Either town can turn threats off before the crossing. The seller's existing departure delays are separate.
