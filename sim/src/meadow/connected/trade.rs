@@ -448,7 +448,7 @@ pub(super) fn cash(c: &mut City, n: i64) {
 }
 // Stock for the market's walking district. Hold an extra serving for
 // households already low on food and a basket per pending household.
-fn grain_target(c: &City, shop: Id, buy: bool) -> u32 {
+pub(super) fn grain_target(c: &City, shop: Id, buy: bool) -> u32 {
     let Some(net) = c.district(shop) else {
         return 0;
     };

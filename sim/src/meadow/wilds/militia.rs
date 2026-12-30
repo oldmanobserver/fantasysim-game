@@ -4,6 +4,12 @@ use super::*;
 #[serde(deny_unknown_fields)]
 pub struct Militia {
     pub budget: u8,
+    #[serde(default)]
+    pub training: u8,
+    #[serde(default)]
+    pub rations: u64,
+    #[serde(default)]
+    pub equipment: u64,
     pub ready: u8,
     pub spent: u64,
     pub claims: bool,
@@ -23,6 +29,7 @@ impl Militia {
     }
     pub(super) fn valid(&self, threats: bool) -> bool {
         self.budget <= 2
+            && self.training <= 2
             && self.ready <= self.cap()
             && (threats || self.ready == 0)
             && self.spent >= 2 * u64::from(self.ready)
@@ -37,6 +44,9 @@ impl City {
             Muster::Budget => {
                 m.budget = (m.budget + 1) % 3;
                 m.ready = m.ready.min(m.cap());
+                if m.budget == 0 {
+                    m.training = 0;
+                }
             }
             Muster::Claims => m.claims = !m.claims,
             Muster::Pact => m.pact = !m.pact,
@@ -64,6 +74,11 @@ impl City {
         let f = &mut self.world.finance;
         let m = &mut self.world.wilds.militia;
         m.ready = 0;
+        m.training = if f.arrears > 0 || volunteers == 0 {
+            0
+        } else {
+            (m.training + 1).min(2)
+        };
         if f.arrears > 0 {
             return;
         }
@@ -72,7 +87,10 @@ impl City {
         } else {
             (f.cash.saturating_sub(500) / 2).clamp(0, 6) as u8
         };
-        let ready = volunteers.min(available);
+        let ready = volunteers.min(available).min(m.training * 3);
+        if ready == 0 {
+            m.training = 0;
+        }
         let fee = u64::from(ready) * 2;
         let Some(total) = m.spent.checked_add(fee) else {
             return;

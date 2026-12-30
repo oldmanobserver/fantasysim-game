@@ -19,6 +19,8 @@ pub struct Border {
     pub disputes: u64,
     #[serde(default)]
     pub campaign: Campaign,
+    #[serde(default)]
+    pub shortage: [Shortage; 2],
 }
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -108,7 +110,7 @@ impl Border {
     }
 }
 impl Realm {
-    pub(super) fn review_borders(&mut self, live: &City) {
+    pub(super) fn review_borders(&mut self, live: &mut City) {
         let policies: Vec<_> = self
             .book
             .members
@@ -174,6 +176,23 @@ impl Realm {
                     0
                 }
             });
+            let mut forces = forces;
+            b.shortage = [Shortage::None; 2];
+            let preferred = usize::from(forces[1] > forces[0]);
+            for s in [preferred, 1 - preferred] {
+                if forces[s] == 0 {
+                    continue;
+                }
+                if !agree && s != preferred && forces[preferred] > 0 {
+                    forces[s] = 0;
+                    continue;
+                }
+                let town = self.towns[ix[s]].as_mut().unwrap_or(live);
+                if let Err(reason) = town.provision(forces[s], b.campaign.days == 0) {
+                    b.shortage[s] = reason;
+                    forces[s] = 0;
+                }
+            }
             let lead = usize::from(forces[1] > forces[0]);
             let force = if agree {
                 forces.iter().sum()
@@ -238,20 +257,21 @@ mod tests {
             c.muster_policy(Muster::Budget);
             c.muster_policy(Muster::Pact);
             c.muster_policy(Muster::Claims);
+            c.world.economy.spares = 40;
             c.muster_week();
         }
         let mut next = w.book.security.camps[0].clone();
         next.towns = [2, 3];
         next.strength = 9;
         w.book.security.camps.push(next);
-        w.review_borders(&live);
+        w.review_borders(&mut live);
         assert_eq!(w.book.security.camps[0].border.troops[1], 0);
         assert_eq!(w.book.security.camps[1].border.troops, [2, 2]);
         assert!(w.book.security.camps[1].border.pact);
         let gov = &mut w.book.members[2].government;
         gov.enabled = true;
         gov.ties.entry(2).or_default().grievance = 3;
-        w.review_borders(&live);
+        w.review_borders(&mut live);
         assert!(!w.book.security.camps[1].border.pact);
         assert_eq!(w.book.security.camps[1].border.control, Control::Disputed);
         Ok(())
@@ -263,6 +283,7 @@ mod tests {
             for order in [Muster::Budget, Muster::Pact, Muster::Campaign] {
                 city.muster_policy(order);
             }
+            city.world.economy.spares = 40;
             city.muster_week();
         }
         for _ in 1..DAY {
@@ -298,11 +319,12 @@ mod tests {
         for c in [&mut live, w.towns[0].as_mut().unwrap()] {
             c.muster_policy(Muster::Budget);
             c.muster_policy(Muster::Campaign);
+            c.world.economy.spares = 40;
             c.muster_week();
         }
         w.book.security.camps[0].strength = 7;
         for _ in 0..3 {
-            w.review_borders(&live);
+            w.review_borders(&mut live);
         }
         let camp = &w.book.security.camps[0];
         assert_eq!(camp.border.campaign.defeats, 1);
@@ -310,7 +332,7 @@ mod tests {
         live.muster_policy(Muster::Pact);
         w.towns[0].as_mut().unwrap().muster_policy(Muster::Pact);
         for _ in 0..3 {
-            w.review_borders(&live);
+            w.review_borders(&mut live);
         }
         let camp = &w.book.security.camps[0];
         assert_eq!(camp.strength, 0);
@@ -337,18 +359,19 @@ mod tests {
         for c in [&mut live, w.towns[0].as_mut().unwrap()] {
             c.muster_policy(Muster::Budget);
             c.muster_policy(Muster::Claims);
+            c.world.economy.spares = 40;
             c.muster_week();
         }
-        w.review_borders(&live);
+        w.review_borders(&mut live);
         assert_eq!(w.book.security.camps[0].border.control, Control::Disputed);
         let (mut w, mut live) = w.stage(&live)?.activate(0)?;
         live.muster_policy(Muster::Pact);
         w.towns[1].as_mut().unwrap().muster_policy(Muster::Pact);
-        w.review_borders(&live);
+        w.review_borders(&mut live);
         let b = &w.book.security.camps[0].border;
         assert!(b.pact && b.control == Control::Shared && b.valid());
         live.defense_action(0, DefenseAction::Threats)?;
-        w.review_borders(&live);
+        w.review_borders(&mut live);
         assert_eq!(w.book.security.camps[0].border.troops, [0, 0]);
         Ok(())
     }

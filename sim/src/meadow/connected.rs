@@ -1,5 +1,7 @@
 //! A connected world is a separate save. Original single-town slots stay independent.
 use super::*;
+mod logistics;
+pub use logistics::*;
 mod border;
 pub use border::*;
 mod security;

@@ -186,6 +186,7 @@ impl City {
                 d.threats = !d.threats;
                 if !d.threats {
                     self.world.wilds.militia.ready = 0;
+                    self.world.wilds.militia.training = 0;
                 }
             }
             Rally | Shelter | Depot => {
