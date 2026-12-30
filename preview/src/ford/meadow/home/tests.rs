@@ -216,3 +216,102 @@ fn continue_learning_preserves_other_lessons() {
     assert!(g.menu.progress[0].mastered && g.menu.progress[0].completed);
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn settings_commit_cancel_and_timeout() {
+    use settings::Edit::*;
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    let dir = std::env::temp_dir().join(format!(
+        "vale-display-test-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    g.menu.root = dir.clone();
+    g.menu.session.monitors = vec!["Automatic".into(), "Second".into()];
+    g.enter(Settings(0));
+    g.edit(Mode, 1);
+    g.edit(Monitor, 1);
+    g.edit(Size, 3);
+    assert_eq!(g.display().0, 0);
+    g.edit(Apply, 1);
+    assert_eq!(g.display(), (1, 1, 3, 0, true));
+    assert!(!dir.join("options.json").exists());
+    g.menu.session.deadline = Some(std::time::Instant::now() - std::time::Duration::from_secs(16));
+    g.check_preview();
+    assert_eq!(g.display(), (0, 0, 0, 0, false));
+    g.edit(Mode, 1);
+    g.edit(Apply, 1);
+    g.choose_home(Back);
+    assert_eq!(g.display().0, 0);
+    g.edit(Mode, 2);
+    g.edit(Cap, 3);
+    g.edit(Idle, -1);
+    g.edit(Scale, 2);
+    g.enter(Settings(1));
+    g.slide(1, preferences::TRACK + preferences::LENGTH / 2.);
+    g.access.bells.music_off = true;
+    g.edit(Mute(1), 1);
+    assert!(!g.menu.prefs.data.mute[1] && !g.access.bells.music_off);
+    g.edit(Mute(2), 1);
+    g.edit(Pace, 2);
+    g.edit(Sample, 1);
+    g.enter(Settings(4));
+    assert_eq!(g.menu.session.sample, 0);
+    g.edit(Detail(8), 1);
+    g.edit(Apply, 1);
+    g.edit(Keep, 1);
+    assert_eq!(g.display(), (2, 0, 0, 0, false));
+    assert_eq!(g.rendering(true).3, 120);
+    assert_eq!(g.rendering(false).3, 5);
+    assert_eq!(g.menu.prefs.data.levels[1], 50);
+    let saved = g.menu.prefs.data.clone();
+    g.edit(ResetTab, 1);
+    g.edit(Cancel, 1);
+    assert_eq!(g.menu.prefs.data, saved);
+    g.choose_home(Back);
+    g.menu.prefs = Default::default();
+    g.read_prefs();
+    assert_eq!(g.menu.prefs.data, saved);
+    g.enter(Settings(0));
+    g.edit(Reset, 1);
+    g.edit(Apply, 1);
+    assert_eq!(g.display(), (0, 0, 0, 1, false));
+    g.title_scene();
+    g.choose_home(Start(false));
+    g.menu.prefs.data.autosave = 1;
+    g.menu.session.elapsed = 299.9;
+    g.paused = true;
+    g.preferences_tick(0.2);
+    assert!(!dir.join("autosave").exists());
+    g.paused = false;
+    g.preferences_tick(0.2);
+    assert!(dir.join("autosave/meadow.sav").exists(), "{}", g.message);
+    let saved_city = g.city.encode().unwrap();
+    g.city.step();
+    g.slots(false);
+    g.choose_home(Read(6));
+    g.choose_home(Accept);
+    assert_eq!(g.city.encode().unwrap(), saved_city);
+    assert!(g.menu.latest().is_none());
+    fs::remove_dir_all(dir).unwrap();
+}
+#[test]
+fn settings_layout_and_targets() {
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    for size in [(960, 540), (3840, 2160), (1280, 1024), (3440, 1440)] {
+        g.size = size;
+        for tab in 0..6 {
+            g.enter(Settings(tab));
+            g.menu.prefs.data.ui = tab;
+            let mesh = g.home_draw();
+            assert!(mesh.iter().all(|v| v[0].abs() <= 1. && v[1].abs() <= 1.));
+            for (i, ([x, y, w, h], _)) in g.menu.buttons.clone().into_iter().enumerate() {
+                g.cursor = (x + w / 2., y + h / 2.);
+                assert_eq!(g.menu_hit(), Some(i));
+            }
+        }
+    }
+}

@@ -13,6 +13,9 @@ pub(super) struct Speech {
     pub(super) take: u64,
     pub(super) volume: u8,
     pub(super) slow: bool,
+    pub(super) fast: bool,
+    pub(super) gain: u8,
+    pub(super) output: usize,
 }
 impl Default for Speech {
     fn default() -> Self {
@@ -21,6 +24,9 @@ impl Default for Speech {
             take: 0,
             volume: 80,
             slow: false,
+            fast: false,
+            gain: 100,
+            output: 0,
         }
     }
 }
@@ -28,6 +34,8 @@ impl Speech {
     pub(super) fn rate(self) -> f64 {
         if self.slow {
             0.8
+        } else if self.fast {
+            1.2
         } else {
             1.0
         }
@@ -45,7 +53,7 @@ pub(super) struct Voice {
     pub(super) ended: Arc<AtomicU64>,
 }
 impl Voice {
-    fn finished(&self) -> bool {
+    pub(super) fn finished(&self) -> bool {
         // Allow a little decoding headroom if a device never reports MediaEnded.
         self.command.line.is_none_or(|i| {
             self.elapsed >= duration(i) + 0.6
@@ -88,17 +96,44 @@ impl Bells {
     }
     pub(in crate::ford::meadow) fn cycle_voice_volume(&mut self) {
         let volume = &mut self.voice.command.volume;
-        *volume = if *volume >= 100 { 20 } else { *volume + 20 };
+        *volume = if *volume >= 100 {
+            20
+        } else {
+            (*volume + 20).min(100)
+        };
     }
     pub(in crate::ford::meadow) fn cycle_voice_rate(&mut self) {
         self.voice.command.slow = !self.voice.command.slow;
+        self.voice.command.fast = false;
+    }
+    pub(crate) fn voice_settings(&self) -> (u8, u8) {
+        let cmd = self.voice.command;
+        (cmd.volume, if cmd.fast { 2 } else { u8::from(cmd.slow) })
+    }
+    pub(super) fn set_voice_settings(&mut self, volume: u8, pace: u8, output: usize) {
+        self.voice.command.volume = volume;
+        self.voice.command.slow = pace == 1;
+        self.voice.command.fast = pace == 2;
+        self.voice.command.output = output;
+    }
+    pub(super) fn speaking(&self) -> bool {
+        !self.voice.finished()
+    }
+    pub(super) fn voice_gain(&mut self, gain: u8) {
+        self.voice.command.gain = gain;
+    }
+    pub(super) fn audible(&self) -> bool {
+        self.voice.command.volume > 0
+            && !self.voice_off
+            && self.level > 0
+            && self.voice.command.gain > 0
     }
     pub(in crate::ford::meadow) fn voice_label(&self) -> String {
         let settings = self.voice.command;
         format!("{}% {}x", settings.volume, settings.rate())
     }
     pub(in crate::ford::meadow) fn voice_fraction(&self) -> f32 {
-        if self.voice_off || self.level == 0 {
+        if !self.audible() {
             return 0.;
         }
         self.voice.command.line.map_or(0., |i| {

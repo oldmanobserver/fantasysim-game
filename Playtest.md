@@ -2,7 +2,7 @@
 
 ## First session
 
-Extract the whole folder on a Windows machine without a development checkout. Open Play.cmd. Keep the starting budget and avoid the unlimited option. Before opening the other documents, try to house a family and feed it from local supplies. Allow ten minutes of active play. The in-game help is available. An observer should record pauses, unclear terms, wrong turns and requests for help without coaching.
+Extract the whole folder on a Windows machine without a development checkout. Double-click fantasy-observer.exe. Keep the starting budget and avoid the unlimited option. Before opening the other documents, try to house a family and feed it from local supplies. Allow ten minutes of active play. The in-game help is available. An observer should record pauses, unclear terms, wrong turns and requests for help without coaching.
 
 Record the build, Windows version, graphics device, display scale, elapsed time and first point of confusion. Record whether the game starts, the first meal succeeds and the player can explain where it came from.
 

@@ -14,7 +14,9 @@ const EXTRA: [KeyCode; 4] = [ArrowLeft, ArrowRight, ArrowDown, ArrowUp];
 pub(super) fn label(k: KeyCode) -> String {
     format!("{k:?}").trim_start_matches("Key").to_owned()
 }
+#[derive(Clone)]
 pub(super) struct Prefs {
+    pub(super) data: settings::SettingsData,
     pub(super) full: bool,
     pub(super) speed: u32,
     pub(super) keys: [KeyCode; 8],
@@ -22,6 +24,7 @@ pub(super) struct Prefs {
 impl Default for Prefs {
     fn default() -> Self {
         Self {
+            data: Default::default(),
             full: false,
             speed: 1,
             keys: KEYS.map(|k| k.0),
@@ -52,6 +55,13 @@ impl Meadow {
             return;
         };
         self.menu.prefs.full = v["fullscreen"] == true;
+        let mut d: settings::SettingsData =
+            serde_json::from_value(v["preferences"].clone()).unwrap_or_default();
+        d.validate();
+        if self.menu.prefs.full {
+            d.mode = 2
+        }
+        self.menu.prefs.data = d;
         self.access.gray = v["gray"] == true;
         self.access.large = v["lens"] == true;
         self.access.still = v["steady"] == true;
@@ -90,10 +100,10 @@ impl Meadow {
         }
         self.menu.prefs.keys.copy_from_slice(&keys);
     }
-    fn persist(&mut self) {
+    pub(in crate::ford::meadow) fn persist(&mut self) {
         let p = &self.menu.prefs;
         let a = &self.access;
-        let data = serde_json::json!({"fullscreen":p.full,"gray":a.gray,"lens":a.large,"steady":a.still,"mute_music":a.bells.music_off,"mute_ambience":a.bells.ambience_off,"mute_voice":a.bells.voice_off,"audio":a.bells.level,"speed":p.speed,"keys":p.keys.map(label)});
+        let data = serde_json::json!({"preferences":p.data,"fullscreen":p.full,"gray":a.gray,"lens":a.large,"steady":a.still,"mute_music":a.bells.music_off,"mute_ambience":a.bells.ambience_off,"mute_voice":a.bells.voice_off,"audio":a.bells.level,"speed":p.speed,"keys":p.keys.map(label)});
         let dir = &self.menu.root;
         let tmp = dir.join(format!("options-{}.tmp", std::process::id()));
         self.menu.note = if fs::create_dir_all(dir)
@@ -103,14 +113,17 @@ impl Meadow {
         {
             String::new()
         } else {
-            "Settings apply this session only. Could not write options.".into()
+            "Could not save options. Previous settings restored.".into()
         };
         self.hud = true;
     }
     pub(super) fn change_pref(&mut self, i: usize) {
         let p = &mut self.menu.prefs;
         match i {
-            0 => p.full ^= true,
+            0 => {
+                p.full ^= true;
+                p.data.mode = if p.full { 2 } else { 0 }
+            }
             1 => self.access.gray ^= true,
             2 => self.access.bells.cycle(),
             3 => self.access.bells.voice_off ^= true,
@@ -127,7 +140,9 @@ impl Meadow {
             }
             _ => return,
         }
-        self.persist();
+        if self.menu.session.original.is_none() {
+            self.persist();
+        }
     }
     pub(super) fn bind_key(&mut self, k: KeyCode) {
         self.hud = true;
@@ -145,11 +160,8 @@ impl Meadow {
             keys[i] = k;
         }
         self.menu.binding = None;
-        self.persist();
-    }
-    pub(super) fn reset_keys(&mut self) {
-        self.menu.binding = None;
-        self.menu.prefs.keys = Prefs::default().keys;
-        self.persist();
+        if self.menu.session.original.is_none() {
+            self.persist();
+        }
     }
 }

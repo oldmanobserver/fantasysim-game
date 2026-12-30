@@ -156,11 +156,20 @@ Start fresh with the normal 20,000 crowns. The save folder is Meadow-v16 and the
 
 Choose **New Game** for a guided First Settlement or empty Free Play. Both start paused. The village behind the title is a preview. **Continue** opens the latest verified local town. Use the mouse or arrow keys and Enter. Esc goes back.
 
-In town, click **Menu** or press **Home** to hold the simulation, change settings or return to play. **Quit** and closing the Alder Vale window ask for confirmation. Save before quitting or switching towns. The game does not autosave.
+In town, click **Menu** or press **Home** to hold the simulation, change settings or return to play. **Quit** and closing the Alder Vale window ask for confirmation. Save before quitting or switching towns. Autosave is off by default. In Settings > Gameplay, choose 5, 10 or 15 minutes of active town play. Load autosave has its own entry alongside the six manual slots.
 
-In free play, **F5** opens six save slots. **F9** opens the load list. Check the day, time and population before choosing. Replacing an occupied slot requires confirmation. Slot 1 keeps your original save. Slots 2 through 6 each have their own folder and previous verified backup. A Backup label means the game can recover that copy. Loading starts paused. Steam Cloud is not connected.
+In free play, **F5** opens six save slots. **F9** opens the load list. Check the day, time and population before choosing. Replacing an occupied slot requires confirmation. Slot 1 keeps your original save. Slots 2 through 6 each have their own folder and previous verified backup. A Backup label means the game can recover that copy. Loading starts paused. Cloud saves are unavailable.
 
-**Settings** saves changes on this PC. Video controls fullscreen and grayscale. Audio controls master level, music, ambience and narration. Gameplay controls pulsing hints, magnification and starting speed in free play. Under Keys, select one of eight actions and press another listed key or an arrow key. Assigned keys swap. Esc cancels a pending change. The shortcuts in this guide are defaults.
+## Settings
+
+**Apply** saves changes across tabs. **Cancel** discards pending changes. When asked to confirm a display change, keep it within 15 seconds or the previous settings return.
+
+- **Display** defaults to Windowed, Automatic monitor and Remember last. Move or resize the window and quit normally. Your next session restores the window, including whether it was maximized. Reset window position recenters it. Fixed sizes, borderless and desktop fullscreen are also available.
+- Lower **3D resolution** to reduce rendering work while keeping text sharp. Set separate frame limits for play and background use. **Graphics** offers four presets and individual quality controls. Use recommended picks a preset and resolution scale based on GPU type.
+- **Audio** offers ten volume sliders, individual mute buttons, sample playback, output selection and narration controls. Pick whether to lower other sounds during speech and what to hear when the game loses focus.
+- **Accessibility** includes interface scale, contrast, grayscale, magnification, captions and pulsing hints. **Gameplay** includes the advisor and starting speed.
+
+Under **Controls**, select one of eight actions and press another listed key or an arrow key. Assigned keys swap. Esc cancels a pending change. The shortcuts in this guide are defaults.
 
 ## Planting trees
 
@@ -184,7 +193,7 @@ After the town grows, inspect a human cottage and turn on Community overlay. Loo
 
 The next button or unfinished tiles pulse in gold, even while paused. Press the backtick key to switch between pulsing and steady outlines. F12 turns the bundled English tutorial voice off or on. Turning it back on repeats the current instruction. Esc ends narration when you skip.
 
-F11 cycles through soft, clear and muted audio, including speech. You can also use F1 > Audio after the lesson. The score plays quietly under spoken guidance. The guide uses pre-rendered neural narration and works offline. Listen for birds in the canopy, carts in town and echoing tools in the mine. Switching away silences playback. Use Settings on the home screen to save preferences for future sessions.
+F11 cycles through soft, clear and muted audio, including speech. You can also use F1 > Audio after the lesson. The score plays quietly under spoken guidance. The guide uses pre-rendered neural narration and works offline. Listen for birds in the canopy, carts in town and echoing tools in the mine. Switching away silences playback by default. Use Settings on the home screen to save preferences for future sessions.
 
 All controls stay visible. Select the gold-outlined button or press Enter to activate it. For roads, hold the left mouse button at one end and drag to the other. For zones, drag between opposite corners. Release inside the outline to paint the preview. Short drags leave the remaining tiles outlined. You can overlap painted tiles to finish a single gap. Click once on the marked square to place the clinic or inspect a home. Esc skips the lesson and leaves the same town paused. Check Treasury for the cost of growth and Goals for research and living objectives.
 
@@ -202,7 +211,7 @@ With Inspect, use **F7** to visit a dwarf hall and **F8** to visit a treehouse. 
 
 ## Opening
 
-Open Play.cmd. Alder Vale starts paused with 15,376 cells per level, zero residents and no buildings. No founding action or starting connection is required. The road can begin anywhere.
+Double-click fantasy-observer.exe. Alder Vale starts paused with 15,376 cells per level, zero residents and no buildings. No founding action or starting connection is required. The road can begin anywhere.
 
 Choose Keep (9), Refuge (0) or Citadel (K) from Civic on the surface. Click once and let the city build and staff the castle. Press C for [expeditions and defense](The-Breach.md). Threats start off. Press L for [Lantern Street](Lantern-Street.md). Build the market, trade route and utility network directly in this town.
 

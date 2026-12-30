@@ -970,6 +970,7 @@ dependencies = [
  "observer-sim",
  "png",
  "pollster",
+ "serde",
  "serde_json",
  "wgpu",
  "windows",

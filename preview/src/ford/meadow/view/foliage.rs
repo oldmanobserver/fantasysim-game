@@ -82,9 +82,13 @@ pub(super) fn spray(m: &mut Mesh, p: V, r: f32, hue: f32, light: f32, seed: u32)
 }
 
 pub(super) fn tree(m: &mut Mesh, p: V, i: u32) {
+    wild_tree(m, p, i, 2)
+}
+
+pub(super) fn wild_tree(m: &mut Mesh, p: V, i: u32, detail: u8) {
     let i = i % 100000;
     let h = 2.28 + noise(i + 3) * 2.19;
-    tree_at_height(m, p, i, h);
+    tree_at_height(m, p, i, h, detail);
 }
 
 pub(super) fn planted(m: &mut Mesh, p: V, id: Id, garden: bool, protected: bool) {
@@ -94,7 +98,7 @@ pub(super) fn planted(m: &mut Mesh, p: V, id: Id, garden: bool, protected: bool)
     } else {
         2.08 + noise(i + 3) * 1.06
     };
-    tree_at_height(m, p, i, h);
+    tree_at_height(m, p, i, h, 2);
     if protected {
         m.ring(
             (p + V::Y * 0.34).to_array(),
@@ -107,7 +111,7 @@ pub(super) fn planted(m: &mut Mesh, p: V, id: Id, garden: bool, protected: bool)
     }
 }
 
-fn tree_at_height(m: &mut Mesh, p: V, i: u32, h: f32) {
+fn tree_at_height(m: &mut Mesh, p: V, i: u32, h: f32, detail: u8) {
     let leaf = noise(i + 72);
     if leaf < 0.265 {
         m.ring(p.to_array(), h * 0.045, h * 0.019, h * 0.58, 6, WOOD);
@@ -134,7 +138,8 @@ fn tree_at_height(m: &mut Mesh, p: V, i: u32, h: f32) {
         6,
         spin,
     );
-    let close = p.x.abs().max(p.z.abs()) < 55.;
+    // Thin decorative sprays only. Every harvestable trunk stays visible.
+    let close = p.x.abs().max(p.z.abs()) < [0., 32., 55., 95.][detail as usize];
     let width = h * (0.202 + noise(i + 23) * 0.046);
     for b in 0..3 {
         let seed = i + 53 * b;

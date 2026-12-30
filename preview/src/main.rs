@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 mod actors;
 mod cottage;
 mod density;
@@ -7,6 +8,7 @@ mod ford;
 mod gpu;
 mod hud;
 mod paint;
+mod placement;
 mod route;
 mod scene;
 mod survey;
@@ -20,12 +22,15 @@ use winit::{
     window::WindowBuilder,
 };
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut args = std::env::args_os().skip(1);
-    let path = args
-        .next()
-        .map(PathBuf::from)
-        .unwrap_or_else(|| "../fantasysim-items/fixtures/observer/v1/terrain.json".into());
-    let terrain = observer_content::load(&path)?;
+    let mut args = std::env::args_os().skip(1).peekable();
+    let terrain = match args.peek() {
+        Some(path) if path != "--capture" && path != "--metro-check" => {
+            observer_content::load(&PathBuf::from(args.next().ok_or("missing terrain path")?))?
+        }
+        _ => observer_content::read_terrain(
+            &include_bytes!("../../../fantasysim-items/fixtures/observer/v1/terrain.json")[..],
+        )?,
+    };
     let seed = terrain.seed;
     let instance = wgpu::Instance::default();
     if let Some(flag) = args.next() {
@@ -52,14 +57,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &terrain.materials,
     ));
     let events = EventLoop::new()?;
+    let mut placement = placement::Placement::new(&events, meadow.profile());
     let window = Arc::new(
-        WindowBuilder::new()
-            .with_title(TITLE)
-            .with_inner_size(winit::dpi::PhysicalSize::new(1280, 720))
+        placement
+            .builder(WindowBuilder::new().with_title(TITLE))
             .build(&events)?,
     );
     let surface = instance.create_surface(window.clone())?;
     let mut gpu = pollster::block_on(gpu::Gpu::new(&instance, Some(&surface), terrain))?;
+    meadow.hardware(placement.names(), gpu.adapter.get_info());
+    let mut display = meadow.display();
+    placement.apply(&window, display.0, display.1, display.2, false, false);
+    let mut next_frame = std::time::Instant::now();
     let size = window.inner_size();
     let mut cfg = surface
         .get_default_config(&gpu.adapter, size.width.max(1), size.height.max(1))
@@ -85,15 +94,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut keys = std::collections::HashSet::new();
     let (mut orbit, mut pan, mut last) = (false, false, None::<(f32, f32)>);
     let handler = move |event: Event<()>, el: &winit::event_loop::EventLoopWindowTarget<()>| {
+        if matches!(event, Event::LoopExiting) {
+            placement.save();
+            return;
+        }
+        if matches!(event, Event::AboutToWait) && game.active && !legacy {
+            if std::time::Instant::now() >= next_frame {
+                window.request_redraw();
+                el.set_control_flow(winit::event_loop::ControlFlow::Wait)
+            } else {
+                el.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(next_frame))
+            }
+            return;
+        }
         let Event::WindowEvent { event, .. } = event else {
             return;
         };
+        placement.track(&window, &event);
+        meadow.check_preview();
         match &event {
-            WindowEvent::Focused(false) | WindowEvent::CloseRequested => meadow.live_audio(false),
+            WindowEvent::Focused(focused) => meadow.audio_focus(*focused),
+            WindowEvent::CloseRequested => meadow.live_audio(false),
             WindowEvent::RedrawRequested => meadow.live_audio(
                 game.active
                     && !legacy
-                    && window.has_focus()
+                    && !window.is_minimized().unwrap_or(false)
                     && window.inner_size().width > 0
                     && window.inner_size().height > 0,
             ),
@@ -170,17 +195,45 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if matches!(event, WindowEvent::CloseRequested) {
                     return;
                 }
-                if meadow.fullscreen() != window.fullscreen().is_some() {
-                    window.set_fullscreen(
-                        meadow
-                            .fullscreen()
-                            .then_some(winit::window::Fullscreen::Borderless(None)),
+                let request = meadow.display();
+                if request != display {
+                    placement.apply(
+                        &window,
+                        request.0,
+                        request.1,
+                        request.2,
+                        request.3 != display.3,
+                        request.4,
                     );
+                    display = request;
                 }
             }
             match event {
                 WindowEvent::RedrawRequested => {
                     let s = window.inner_size();
+                    let (scale, detail, sync, cap) = meadow.rendering(window.has_focus());
+                    next_frame = std::time::Instant::now()
+                        + if cap == 0 {
+                            std::time::Duration::ZERO
+                        } else {
+                            std::time::Duration::from_secs_f64(1. / cap as f64)
+                        };
+                    if game.active && !legacy {
+                        el.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(next_frame));
+                    }
+                    if !legacy && s.width > 0 && s.height > 0 {
+                        let mode = if sync {
+                            wgpu::PresentMode::AutoVsync
+                        } else {
+                            wgpu::PresentMode::AutoNoVsync
+                        };
+                        if cfg.present_mode != mode {
+                            cfg.present_mode = mode;
+                            surface.configure(&gpu.device, &cfg);
+                        }
+                        gpu.quality(scale, detail);
+                        meadow.visual_detail(detail);
+                    }
                     if s.width == 0 || s.height == 0 {
                         return;
                     }
@@ -196,7 +249,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         meadow.render(&mut gpu, s.width, s.height);
                         (meadow.surface_camera(), meadow.hour(), meadow.time())
                     };
-                    window.request_redraw();
+                    if legacy {
+                        window.request_redraw();
+                    }
                     match surface.get_current_texture() {
                         Ok(frame) => {
                             gpu.draw(&frame.texture, &depth, &camera, hour, time);

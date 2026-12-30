@@ -3,6 +3,8 @@ use super::*;
 use std::path::Path;
 mod draw;
 mod options;
+mod preferences;
+mod settings;
 #[cfg(test)]
 mod tests;
 use options::Prefs;
@@ -35,7 +37,7 @@ enum Action {
     Back,
     Change(usize),
     Bind(usize),
-    Defaults,
+    Adjust(settings::Edit, i32),
 }
 #[derive(Clone, Copy, PartialEq)]
 enum PageLink {
@@ -64,13 +66,16 @@ pub(super) struct Menu {
     note: String,
     slots: [Slot; 6],
     prefs: Prefs,
+    session: settings::Session,
     binding: Option<usize>,
     pub(super) root: PathBuf,
     progress: [tutorial::Progress; 11],
     seed: u32,
 }
 fn slot_path(base: &Path, index: usize) -> PathBuf {
-    if index == 0 {
+    if index == 6 {
+        base.join("autosave")
+    } else if index == 0 {
         base.to_owned()
     } else {
         base.join(format!("slot-{}", index + 1))
@@ -100,6 +105,7 @@ impl Meadow {
     pub fn quitting(&self) -> bool {
         self.menu.exit
     }
+    #[cfg(test)]
     pub fn fullscreen(&self) -> bool {
         self.menu.prefs.full
     }
@@ -134,6 +140,10 @@ impl Meadow {
         self.menu.show(Root);
         self.refresh();
     }
+    #[cfg(test)]
+    pub(crate) fn review_options(&mut self, tab: usize) {
+        self.enter(Settings(tab))
+    }
     pub(super) fn capture_options(&mut self) {
         self.title_scene();
         self.enter(Settings(3));
@@ -141,7 +151,9 @@ impl Meadow {
     pub fn start_home(&mut self) {
         self.title_scene();
         self.menu.root = directory();
+        self.access.bells.level = 2;
         self.read_prefs();
+        self.load_advice(&self.menu.root.clone());
         self.scan();
     }
     fn scan(&mut self) {
@@ -188,6 +200,17 @@ impl Meadow {
         self.shift = false;
         self.hud = true;
         self.mark = true;
+        if !matches!(page, Settings(_)) && self.menu.session.original.is_some() {
+            self.rollback()
+        }
+        if matches!(page, Settings(_)) && self.menu.session.original.is_none() {
+            self.begin_options()
+        }
+        if !matches!(page, Settings(1)) && self.menu.session.sample != 0 {
+            self.menu.session.sample = 0;
+            self.mix()
+        }
+        self.menu.session.drag = None;
         self.menu.show(page);
     }
     pub(super) fn open_menu(&mut self) {
@@ -201,6 +224,7 @@ impl Meadow {
         let mut next = Self::from_city(city);
         next.load_advice(&self.menu.root);
         next.menu = std::mem::take(&mut self.menu);
+        next.menu.session.elapsed = 0.;
         next.menu.playing = true;
         next.menu.show(Closed);
         next.size = self.size;
@@ -263,6 +287,13 @@ impl Meadow {
             if self.menu.binding.take().is_some() {
                 self.menu.note.clear();
                 return;
+            }
+            if matches!(page, Settings(_)) {
+                if self.menu.session.deadline.is_some() {
+                    self.edit(settings::Edit::Revert, 1);
+                    return;
+                }
+                self.rollback()
             }
             match page {
                 Confirm(_) => self.enter(self.menu.back),
@@ -332,13 +363,16 @@ impl Meadow {
             Quit => self.menu.exit = true,
             Change(i) => self.change_pref(i),
             Bind(i) => self.menu.binding = Some(i),
-            Defaults => self.reset_keys(),
+            Adjust(op, step) => self.edit(op, step),
             _ => {}
         }
     }
     pub(super) fn home_event(&mut self, event: &WindowEvent) -> bool {
         use KeyCode::*;
         if matches!(event, WindowEvent::CloseRequested) {
+            if matches!(self.menu.page, Settings(_)) {
+                self.rollback()
+            }
             self.checkpoint();
             if self.menu.page == Confirm(Quit) {
                 return true;
@@ -354,6 +388,7 @@ impl Meadow {
         }
         match event {
             WindowEvent::Focused(false) => {
+                self.menu.session.drag = None;
                 self.paused = true;
                 self.menu.binding = None;
                 self.hud = true;
@@ -362,6 +397,9 @@ impl Meadow {
                 let x = 640. + (position.x as f32 - self.size.0 as f32 / 2.) / self.scale();
                 let y = 360. + (position.y as f32 - self.size.1 as f32 / 2.) / self.scale();
                 self.cursor = (x, y);
+                if let Some(i) = self.menu.session.drag {
+                    self.slide(i, x)
+                }
                 let focus = self
                     .menu_hit()
                     .or_else(|| matches!(self.menu.page, Root | Lessons).then_some(0));
@@ -376,9 +414,18 @@ impl Meadow {
                 ..
             } if state.is_pressed() => {
                 if let Some(i) = self.menu_hit() {
-                    self.choose_home(self.menu.buttons[i].1);
+                    if let Adjust(settings::Edit::Volume(j), _) = self.menu.buttons[i].1 {
+                        self.menu.session.drag = Some(j);
+                        self.slide(j, self.cursor.0)
+                    } else {
+                        self.choose_home(self.menu.buttons[i].1);
+                    }
                 }
             }
+            WindowEvent::MouseInput {
+                button: MouseButton::Left,
+                ..
+            } => self.menu.session.drag = None,
             WindowEvent::KeyboardInput { event: key, .. }
                 if key.state.is_pressed() && !key.repeat =>
             {
@@ -387,6 +434,23 @@ impl Meadow {
                     match k {
                         Escape => self.choose_home(Back),
                         _ if self.menu.binding.is_some() => self.bind_key(k),
+                        ArrowLeft | ArrowRight => {
+                            if let Some(&(_, Adjust(op, _))) =
+                                self.menu.focus.and_then(|i| self.menu.buttons.get(i))
+                            {
+                                if !matches!(
+                                    op,
+                                    settings::Edit::Apply
+                                        | settings::Edit::Cancel
+                                        | settings::Edit::Keep
+                                        | settings::Edit::Revert
+                                        | settings::Edit::Reset
+                                        | settings::Edit::ResetTab
+                                ) {
+                                    self.edit(op, if k == ArrowLeft { -1 } else { 1 })
+                                }
+                            }
+                        }
                         ArrowUp | ArrowDown | Tab if n > 0 => {
                             self.menu.focus = Some(if k == ArrowUp {
                                 (self.menu.focus.unwrap_or(0) + n - 1) % n
@@ -409,6 +473,13 @@ impl Meadow {
             _ => {}
         }
         true
+    }
+    fn slide(&mut self, i: usize, x: f32) {
+        let target = ((x - preferences::TRACK) * 100. / preferences::LENGTH).round() as i32;
+        self.edit(
+            settings::Edit::Volume(i),
+            target.clamp(0, 100) - self.menu.prefs.data.levels[i] as i32,
+        )
     }
     fn menu_hit(&self) -> Option<usize> {
         let (x, y) = self.cursor;

@@ -110,6 +110,7 @@ enum Button {
 }
 type CityScore = (u64, u32, u64, usize, u32, u32);
 pub struct Meadow {
+    visual_detail: [u8; 12],
     menu: home::Menu,
     training: tutorial::Training,
     lesson: Option<usize>,
@@ -199,6 +200,7 @@ impl Meadow {
     }
     fn from_city(city: City) -> Self {
         Self {
+            visual_detail: [2; 12],
             menu: Default::default(),
             training: Default::default(),
             lesson: None,
@@ -279,7 +281,8 @@ impl Meadow {
         self.city.world.ticks as f32 + self.clock
     }
     fn scale(&self) -> f32 {
-        (self.size.0 as f32 / 1280.).min(self.size.1 as f32 / 720.)
+        let fit = (self.size.0 as f32 / 1280.).min(self.size.1 as f32 / 720.);
+        fit * self.ui_factor()
     }
     pub fn surface_camera(&self) -> Camera {
         let mut c = self.camera;
@@ -1416,8 +1419,9 @@ impl Meadow {
                         .clamp(-(SIDE as f32), SIDE as f32);
                 }
                 if self.orbit {
-                    self.camera.yaw += dx * 0.007;
-                    self.camera.pitch = (self.camera.pitch - dy * 0.005).clamp(0.10, 1.52);
+                    self.camera.yaw += dx * 0.007 * self.sensitivity(false);
+                    self.camera.pitch = (self.camera.pitch - dy * 0.005 * self.sensitivity(false))
+                        .clamp(0.10, 1.52);
                     // Raise the aim to eye level for shallow street views, while picking
                     // still traces the actual ray to the fixed road plane.
                     if !self.in_district {
@@ -1444,7 +1448,7 @@ impl Meadow {
                     MouseScrollDelta::LineDelta(_, n) => *n,
                     MouseScrollDelta::PixelDelta(p) => p.y as f32 / 100.,
                 };
-                self.zoom_by(n);
+                self.zoom_by(n * self.sensitivity(true));
             }
             WindowEvent::MouseInput { button, state, .. } => {
                 let down = state.is_pressed();
@@ -1482,6 +1486,9 @@ impl Meadow {
             .lesson
             .filter(|_| !self.menu_open())
             .map(|i| self.lesson_line(i));
+        self.access
+            .bells
+            .weather(matches!(self.city.weather(), "Heavy rain" | "Storm"));
         self.access.bells.update(
             active,
             self.reading_floor(),
@@ -1491,6 +1498,7 @@ impl Meadow {
         );
     }
     pub fn tick(&mut self, dt: f32) {
+        self.preferences_tick(dt);
         if self.menu_open() {
             return;
         }
@@ -1604,6 +1612,7 @@ impl Meadow {
             self.hud = true
         }
         g.vale = true;
+        g.weather(self.city.weather());
         g.vale_level = 0;
         g.altitude = (!self.in_district).then_some(self.elevation());
         g.grayscale = self.access.gray;
@@ -1632,7 +1641,7 @@ impl Meadow {
             self.vegetation = false;
         }
         let hidden = view::world_occluders(self);
-        let center = (self.city.world.plots.len() > 600).then(|| {
+        let center = (self.city.world.plots.len() > 600 || self.visual_detail[4] < 2).then(|| {
             let v = self.camera.target;
             V::new((v.x / 8.).round() * 8., 0., (v.z / 8.).round() * 8.)
         });
@@ -1661,9 +1670,11 @@ impl Meadow {
         }
         if self.hud {
             if self.menu_open() {
-                g.overlay(&self.home_draw());
+                let mesh = self.home_draw();
+                self.show_interface(g, mesh);
             } else {
-                g.overlay(&panel::draw(self));
+                let mesh = panel::draw(self);
+                self.show_interface(g, mesh);
             }
             self.hud = false
         }

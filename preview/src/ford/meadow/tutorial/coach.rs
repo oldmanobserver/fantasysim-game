@@ -113,8 +113,14 @@ impl Meadow {
                 }
                 self.access.bells.replay();
             }
-            Volume => self.access.bells.cycle_voice_volume(),
-            Rate => self.access.bells.cycle_voice_rate(),
+            Volume => {
+                self.access.bells.cycle_voice_volume();
+                self.remember_voice()
+            }
+            Rate => {
+                self.access.bells.cycle_voice_rate();
+                self.remember_voice()
+            }
             Answer(choice) if final_step && self.training.answered != Some(true) => {
                 let ok = choice == CHECKS[n as usize - 1].correct;
                 self.training.answered = Some(ok);

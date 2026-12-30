@@ -1,6 +1,9 @@
 struct Frame {
  vp:mat4x4f, light:mat4x4f, inverse:mat4x4f,
- eye:vec4f, sun:vec4f, stream:vec4f, wind:vec4f, focus:vec4f
+ eye:vec4f, sun:vec4f, stream:vec4f, wind:vec4f, focus:vec4f,
+ // Shadows, shadow distance, foliage, grass. Buildings, people, water,
+ // weather. Particles, lighting, edge filter, ambient occlusion.
+ nature:vec4f, town:vec4f, effects:vec4f, climate:vec4f
 }
 @group(0) @binding(0) var<uniform> f:Frame;
 @group(0) @binding(1) var shadows:texture_depth_2d;
@@ -57,7 +60,19 @@ fn position(local:vec3f,plant:Plant)->vec3f{
 fn visibility(p:vec3f)->f32{
  let lp=(f.light*vec4f(p,1.)).xyz;
  let uv=lp.xy*vec2f(0.5,-0.5)+0.5;
- let lit=textureSampleCompareLevel(shadows,compare,uv,lp.z-0.00026);
+ if f.stream.w< -1.5 && f.nature.x<0.5{return 1.;}
+ let z=lp.z-0.00026;
+ var lit=textureSampleCompareLevel(shadows,compare,uv,z);
+ if f.stream.w< -1.5 {
+    if f.nature.x<1.5 {lit=step(0.5,lit);}
+    if f.nature.x>2.5 {
+       let d=vec2f(0.86,-0.86)/vec2f(textureDimensions(shadows));
+       lit=0.2*(lit+textureSampleCompareLevel(shadows,compare,uv+d,z)
+                   +textureSampleCompareLevel(shadows,compare,uv-d,z)
+                   +textureSampleCompareLevel(shadows,compare,uv+d.xx,z)
+                   +textureSampleCompareLevel(shadows,compare,uv-d.xx,z));
+    }
+ }
  return mix(lit,1.,smoothstep(0.87,1.,max(abs(lp.x),abs(lp.y))));
 }
 @fragment fn fs(v:Vertex)->@location(0) vec4f{
@@ -267,9 +282,12 @@ fn vale(v:Vertex)->vec4f{
  let sky=mix(horizon,zenith,up);
  if v.tint.x< -1.5 {
    if mine{return vec4f(0.037,0.073,0.088,1.);}
+   if f.town.w<0.5{return vec4f(sky,1.);}
    let cloud=ray.xz/(0.24+max(0.,ray.y));
    let w=wash(cloud*2.)+wash(cloud*5.)*0.46+wash(cloud*18.)*0.12;
-   let vapour=w+wash(cloud*37.)*0.062;
+   var vapour=w;
+   if f.town.w>=2.{vapour+=wash(cloud*37.)*0.062;}
+   if f.town.w>=3.{vapour+=wash(cloud*68.)*0.031;}
    let rim=wash(cloud*4.+vec2f(0.2,-0.24));
    let cotton=mix(vec3f(0.645,0.609,0.805),vec3f(1.14,1.018,0.917),smoothstep(0.34,0.87,rim*0.53+vapour*0.48));
    let cumulus=mix(cotton,horizon+0.12,night);
@@ -289,6 +307,7 @@ fn vale(v:Vertex)->vec4f{
     return vec4f(mix(road,vec3f(0.138,0.899,0.395),0.41),1.);
  }
  if v.tint.x>19.5{
+    if f.effects.x<0.5 && v.tint.x>20.5 {return vec4f(0.35,0.64,0.73,1.);}
     let glitter=wash(uv*12.+p.y*3.+f.eye.w*vec2f(0.26,0.59));
     let crest=pow(0.5+0.5*sin(18.*p.y+f.eye.w*4.+p.x*5.),3.);
     let jet=mix(vec3f(0.13,0.605,0.731),vec3f(1.),crest);
@@ -306,6 +325,9 @@ fn vale(v:Vertex)->vec4f{
      case 4:{roof=vec3f(0.64,0.32,0.078);}
      default:{}
    }
+   if distance(p,f.eye.xyz)>24.+f.town.x*28.{
+      base=roof*v.tint.y;
+   }else{
    let along=select(p.x,p.z,abs(n.x)>abs(n.z));
    let course=p.y*6.;
    let column=along*5.5+0.5*(floor(course)%2.);
@@ -317,6 +339,7 @@ fn vale(v:Vertex)->vec4f{
    roof*=mix(vec3f(0.76,0.66,0.72),vec3f(1.21,1.38,1.16),clay);
    roof*=1.+(0.09-0.55*lap*lap)*(1.-smoothstep(0.02,0.11,footprint));
    base=roof*v.tint.y*tile*(0.84+0.26*fract(p.y*6.)*(1.-smoothstep(0.02,0.09,footprint)));
+   }
  }else if v.tint.x>16.5{
    let gravel=wash(uv*1.5)*0.25+0.84;
    let scuff=mix(0.77+0.44*grain(floor(uv*21.)),1.,smoothstep(0.025,0.09,footprint));
@@ -351,21 +374,24 @@ fn vale(v:Vertex)->vec4f{
        base=field*(0.81+0.29*turf+0.08*furrow);
    }
    // Short directional strokes gather in clumps and taper into the hills.
+   if f.nature.w>=1.{
    let twist=uv.x+0.41*uv.y+turf*0.23;
    let cut=wash(vec2f(twist*44.,uv.y*13.)+fleck*2.);
-   let near=1.-smoothstep(0.015,0.064,footprint);
+   let near=1.-smoothstep(0.015,0.032*f.nature.w,footprint);
    let blade=mix(0.5,cut,near);
    base*=1.+(smoothstep(0.35,0.72,blade)-0.48)*near*0.31;
    base+=vec3f(0.125,0.084,0.016)*near*smoothstep(0.73,0.94,cut);
    base*=0.75+0.36*fleck+0.08*turf+0.1*blade;
    base+=vec3f(0.13,0.047,0.006)*smoothstep(0.51,0.94,turf)*blade;
+   }
  }else if v.tint.x>14.5{
    // Four scales of broken color, locked to the crown in world space.
    let sprig=vec2f(p.x+p.z*0.73,p.y-p.z*0.54+p.x*0.22)+vec2f(wash(p.xz*9.),wash(p.zy*9.))*0.094;
    let mass=wash(sprig*3.7);
    let spray=wash(sprig*vec2f(11.,16.)+mass);
-   let cut=wash(sprig*vec2f(29.,47.)+spray);
-   let falloff=smoothstep(0.035,0.15,footprint);
+   var cut=0.5;
+   if f.nature.z>=1.{cut=wash(sprig*vec2f(29.,47.)+spray);}
+   let falloff=smoothstep(0.035,0.05+0.05*f.nature.z,footprint);
    let leaf=mix(cut,0.5,falloff);
    let dapples=smoothstep(0.34,0.72,0.42*mass+0.34*spray+0.24*leaf);
    var shadow=vec3f(0.007,0.064,0.043);
@@ -413,7 +439,8 @@ fn vale(v:Vertex)->vec4f{
    }
  }
  // Broken sunlight from broad bands of cloud shadow.
- let sunwash=wash(uv*0.053+vec2f(0.013,0.009)*f.eye.w);
+ var sunwash=0.48;
+ if f.town.w>0.{sunwash=wash(uv*0.053+vec2f(0.013,0.009)*f.eye.w);}
  let shade=visibility(p)*(0.72+0.34*smoothstep(0.12,0.69,sunwash));
  let fill=mix(vec3f(0.266,0.302,0.433),vec3f(0.347,0.40,0.565),max(n.y,0.));
  let direct=mix(vec3f(1.29,1.048,0.74),vec3f(1.73,0.58,0.17),dusk);
@@ -422,7 +449,7 @@ fn vale(v:Vertex)->vec4f{
  let bounce=(1.-abs(n.y))*vec3f(0.225,0.142,0.068);
  // Sunlight through the outside of a crown, especially on the riverbank.
  let foliage=v.tint.x>14.5 && v.tint.x<15.5;
- if foliage {
+ if foliage && f.effects.y>0. {
    let halo=pow(1.-abs(clamp(dot(n,ray),-1.,1.)),2.);
    base*=1.+halo*vec3f(0.71,0.46,0.12)*shade;
  }
@@ -445,14 +472,16 @@ fn vale(v:Vertex)->vec4f{
     let bend=wash(uv*0.54+vec2f(0.,-0.17)*t);
     let line=uv*vec2f(1.28,6.8)+vec2f(0.16,-0.54)*t+vec2f(0.13,1.36)*bend;
     let swell=wash(line);
-    let ripple=wash(line*vec2f(2.41,2.13)+vec2f(0.,1.)*t+0.58*swell);
+    var ripple=0.5;
+    if f.town.z>0.5{ripple=wash(line*vec2f(2.41,2.13)+vec2f(0.,1.)*t+0.58*swell);}
+    if f.town.z>2.5{ripple=mix(ripple,wash(line*4.31+vec2f(0.29,0.97)*t),0.18);}
     let wave=0.57*swell+0.43*ripple;
     let stream=mix(vec3f(0.003,0.069,0.101),vec3f(0.012,0.396,0.292),0.41*wave+0.59*bend);
     let fresnel=pow(1.-abs(ray.y),3.);
     color=mix(stream,sky,fresnel*(0.13+0.44*wave));
     color*=mix(0.34+shade*0.64,0.23,night);
     // Broken green reflections where a reach bends close to either bank.
-    if p.y<0.5{
+    if p.y<0.5 && f.town.z>=2.{
         let bank=-21.+6.*sin(p.z*0.071)+2.7*cos(p.z*0.153);
         let width=3.7+0.73*sin(p.z*0.19)+0.62*cos(p.z*0.069);
         let rim=smoothstep(0.36,1.04,abs(p.x-bank)/width+0.18*(wave-0.5));
@@ -476,13 +505,13 @@ fn vale(v:Vertex)->vec4f{
  if v.tint.x>18.5{
     color=lamp*mix(0.86,2.1,night)+night*vec3f(0.45,0.193,0.052);
  }
- if dusk>0.001 && all(abs(uv)<vec2f(95.75)){
+ if f.effects.y>0. && dusk>0.001 && all(abs(uv)<vec2f(95.75)){
     let spill=textureSampleLevel(glow,paint_sampler,clamp((uv+96.)/192.,vec2f(0.001),vec2f(0.999)),0.).rgb;
     let warm=spill*(0.11+base*0.74)*(1.-smoothstep(1.56,3.58,p.y));
     color+=warm*dusk;
     // Glancing reflections on the crowns of polished paving. Project the
     // sight line up to lamp height rather than sliding noise past the eye.
-    if v.tint.x>=16.99 && v.tint.x<17.5 && v.tint.z>0.5 {
+    if f.effects.y>1. && v.tint.x>=16.99 && v.tint.x<17.5 && v.tint.z>0.5 {
         let polish=wash(uv*vec2f(4.5,5.7));
         let trace=uv+ray.xz*min(3.4,0.98/max(0.12,-ray.y))*(0.67+0.52*polish);
         let reflected=textureSampleLevel(glow,paint_sampler,clamp((trace+96.)/192.,vec2f(0.001),vec2f(0.999)),0.).rgb;
@@ -495,7 +524,7 @@ fn vale(v:Vertex)->vec4f{
  if distance(v.tint,vec3f(0.011,0.99,0.982))<0.002{color=vec3f(0.05,1.68,2.4);}
  let depth=distance(p,f.eye.xyz);
  if mine{
-   let dust=1.-exp(-0.021*max(depth-8.,0.));
+   let dust=1.-exp(-(0.011+0.005*f.effects.x)*max(depth-8.,0.));
    let strata=wash(p.xz*1.87+p.y*vec2f(1.5,4.1));
    if v.tint.r<0.33 && v.tint.b>v.tint.r && v.tint.g<0.32 {
      color=base*vec3f(0.49,0.62,0.7)*(0.29+0.76*max(0.,n.y)+0.35*strata)*(0.57+0.52*wash(p.xz*10.+p.y*17.));
@@ -503,6 +532,10 @@ fn vale(v:Vertex)->vec4f{
    if p.y< -10.51 {color=vec3f(0.012,0.12,0.13)*(0.64+0.66*wash(p.xz*vec2f(3.,12.)));}
    let pool=smoothstep(0.,2.65,-7.46-p.y);
    color*=mix(vec3f(1.2,1.1,1.07),vec3f(0.23,0.47,0.57),pool);
+   if f.effects.y>=2.{
+     let local=textureSampleLevel(glow,paint_sampler,clamp((uv+96.)/192.,vec2f(0.001),vec2f(0.999)),0.);
+     color+=local.rgb*base*0.08*(f.effects.y-1.);
+   }
    return vec4f(mix(color,vec3f(0.037,0.073,0.088),dust),1.);
  }
  if bough{
@@ -528,6 +561,24 @@ struct Screen{ @builtin(position) pos:vec4f, @location(0) uv:vec2f }
  return Screen(vec4f(uv*vec2f(2.,-2.)+vec2f(-1.,1.),0.,1.),uv);
 }
 @group(0) @binding(2) var scene_depth:texture_depth_2d;
+@group(0) @binding(3) var<uniform> settings:Frame;
+
+// Composite on the world only. Use virtual screen units so rain density
+// stays independent of both desktop DPI and the internal render scale.
+fn precipitation(uv:vec2f,amount:f32,snow:bool)->f32{
+ let rate=select(8.5,1.7,snow);
+ let t=settings.eye.w*rate;
+ let size=vec2f(textureDimensions(scene_image));
+ let density=16.+settings.effects.x*6.;
+ let v=uv*vec2f(size.x/size.y,1.)*density;
+ let grid=vec2f(v.x+0.21*v.y,v.y-t);
+ let cell=floor(grid);
+ let seed=grain(cell);
+ if seed>0.33*amount{return 0.;}
+ let local=fract(grid)-vec2f(0.16+0.68*grain(cell+12.),0.5);
+ let radius=select(vec2f(0.026,0.30),vec2f(0.066),snow);
+ return 1.-smoothstep(0.12,1.,length(local/radius));
+}
 fn view_z(at:vec2i,limit:vec2i)->f32{
  let z=textureLoad(scene_depth,clamp(at,vec2i(0),limit),0);
  // Mat4::perspective_rh in Camera::project, near 0.08 and far 175.
@@ -542,6 +593,7 @@ fn horizon_pair(p:vec2i,axis:vec2i,limit:vec2i,z:f32,span:f32)->f32{
  return clamp(dot(slopes,weight)-0.12,0.,1.);
 }
 fn contact(uv:vec2f)->f32{
+ if settings.effects.w<0.5{return 0.;}
  let size=vec2i(textureDimensions(scene_depth));
  let limit=size-1;
  let p=vec2i(uv*vec2f(size));
@@ -553,8 +605,14 @@ fn contact(uv:vec2f)->f32{
  let small=f32(a)*step_size;
  let big=f32(b)*step_size*1.414;
  let close=horizon_pair(p,vec2i(a,0),limit,z,small)+horizon_pair(p,vec2i(0,a),limit,z,small);
+ if settings.effects.w<1.5{return close*0.14*(1.-smoothstep(30.,60.,z));}
  let far=horizon_pair(p,vec2i(b,b),limit,z,big)+horizon_pair(p,vec2i(-b,b),limit,z,big);
- return (close*0.15+far*0.13)*(1.-smoothstep(40.,78.,z));
+ var ao=close*0.15+far*0.13;
+ if settings.effects.w>2.5{
+    let axis=vec2i(b,0);
+    ao=ao*0.86+0.068*(horizon_pair(p,axis,limit,z,big)+horizon_pair(p,axis.yx,limit,z,big));
+ }
+ return ao*(1.-smoothstep(40.,78.,z));
 }
 @fragment fn resolve(s:Screen)->@location(0) vec4f{
  // Filter high contrast steps and scatter light around hot lanterns before UI.
@@ -566,7 +624,7 @@ fn contact(uv:vec2f)->f32{
            textureSample(scene_image,linear_filter,s.uv+q*0.63).rgb+
            textureSample(scene_image,linear_filter,s.uv-q*0.63).rgb)*0.25;
  let contrast=length(c-near);
- let paint=mix(c,near,0.44*smoothstep(0.09,0.49,contrast));
+ let paint=mix(c,near,0.22*settings.effects.z*smoothstep(0.09,0.49,contrast));
  let spread=(textureSample(scene_image,linear_filter,s.uv+d*2.2).rgb+
              textureSample(scene_image,linear_filter,s.uv-d*2.2).rgb+
              textureSample(scene_image,linear_filter,s.uv+q*2.2).rgb+
@@ -581,7 +639,16 @@ fn contact(uv:vec2f)->f32{
  let key=smoothstep(0.055,0.48,luminance);
  let split=mix(vec3f(0.98,0.96,1.086),vec3f(1.063,1.017,0.977),key);
  let mist=vec3f(0.013,0.008,0.022)*(1.-key);
- let exposed=pigment*split*(1.-ao)+light+bloom*0.18+mist;
+ var exposed=pigment*split*(1.-ao)+(light+bloom*0.18)*settings.effects.y*0.5+mist;
+ let storm=settings.climate.x;
+ if settings.town.w>0. && storm!=0. && settings.focus.w>=0. {
+    let amount=abs(storm);
+    exposed*=1.-0.036*amount*settings.town.w;
+    if settings.effects.x>0. {
+       let drops=precipitation(s.uv,amount,storm<0.);
+       exposed+=vec3f(drops*select(0.12,0.32,storm<0.));
+    }
+ }
  let peaks=max(vec3f(0.),exposed-0.72);
  let graded=exposed-peaks+peaks/(1.+peaks*1.58);
  return vec4f(max(vec3f(0.),graded)*vignette,1.);

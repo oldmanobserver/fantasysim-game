@@ -1,12 +1,19 @@
 //! Interactive soundscape, spoken directions and captioned events. Playback stays off the game thread.
+#[cfg(any(windows, test))]
+use super::score;
 use super::score::Sound;
 use super::City;
 use std::sync::mpsc::Sender;
 type Line = Option<usize>;
+#[cfg(any(windows, test))]
+mod foley;
+mod mixer;
 mod voice;
+use mixer::Controls;
 use voice::{Speech, Voice};
 #[derive(Clone, Copy, PartialEq)]
 struct Mix {
+    controls: Controls,
     music: bool,
     ambience: bool,
     level: u8,
@@ -90,12 +97,32 @@ mod device {
         atomic::{AtomicU64, Ordering},
         Arc,
     };
+    use windows::Devices::Enumeration::{DeviceClass, DeviceInformation};
     use windows::Foundation::TypedEventHandler;
     use windows::{
         core::Result,
         Media::{Core::MediaSource, Playback::MediaPlayer},
         Storage::Streams::{DataWriter, InMemoryRandomAccessStream},
     };
+    pub(super) fn devices() -> &'static [DeviceInformation] {
+        static DEVICES: std::sync::OnceLock<Vec<DeviceInformation>> = std::sync::OnceLock::new();
+        DEVICES.get_or_init(|| {
+            std::thread::spawn(|| {
+                DeviceInformation::FindAllAsyncDeviceClass(DeviceClass::AudioRender)
+                    .and_then(|a| a.get())
+                    .map(|collection| collection.into_iter().collect())
+                    .unwrap_or_default()
+            })
+            .join()
+            .unwrap_or_default()
+        })
+    }
+    fn route(player: &MediaPlayer, index: usize) {
+        let output = index.checked_sub(1).and_then(|i| devices().get(i));
+        if player.SetAudioDevice(output).is_err() {
+            let _ = player.SetAudioDevice(None::<&DeviceInformation>);
+        }
+    }
     fn source(bytes: &[u8]) -> Result<MediaSource> {
         media(bytes, "audio/wav")
     }
@@ -113,12 +140,18 @@ mod device {
     }
     pub(super) fn narrate(rx: Receiver<Speech>, ended: Arc<AtomicU64>) -> Result<()> {
         let player = MediaPlayer::new()?;
+        player.SetAutoPlay(false)?;
         #[cfg(test)]
         player.SetIsMuted(true)?;
         let mut prior = None;
+        let mut output = 0;
         let mut token = None;
         while let Ok(command) = rx.recv() {
             let command = rx.try_iter().last().unwrap_or(command);
+            if output != command.output {
+                output = command.output;
+                route(&player, output);
+            }
             let changed = prior != Some(command.take);
             if changed {
                 if let Some(id) = token.take() {
@@ -128,7 +161,7 @@ mod device {
                 prior = Some(command.take);
             }
             let Some(i) = command.line else { continue };
-            player.SetVolume(f64::from(command.volume) / 100.)?;
+            player.SetVolume(f64::from(command.volume) * f64::from(command.gain) / 10000.)?;
             if changed {
                 let take = command.take;
                 let notify = ended.clone();
@@ -147,54 +180,87 @@ mod device {
         player.Close()
     }
     pub(super) fn play(rx: Receiver<Message>) -> Result<()> {
-        let music = MediaPlayer::new()?;
-        let town = MediaPlayer::new()?;
-        let effects = MediaPlayer::new()?;
-        let bells = MediaPlayer::new()?;
+        let players = (0..8)
+            .map(|_| MediaPlayer::new())
+            .collect::<Result<Vec<_>>>()?;
         #[cfg(test)]
-        for p in [&music, &town, &effects, &bells] {
+        for p in &players {
             p.SetIsMuted(true)?;
         }
-        music.SetIsLoopingEnabled(true)?;
-        town.SetIsLoopingEnabled(true)?;
-        music.SetSource(&source(&score::wave(Sound::Music))?)?;
-        let mut place = None;
-        let mut level = 0;
+        for p in &players {
+            p.SetAutoPlay(false)?;
+        }
+        for p in &players[..5] {
+            p.SetIsLoopingEnabled(true)?;
+        }
+        players[0].SetSource(&source(&score::wave(Sound::Music))?)?;
+        players[2].SetSource(&source(&score::wave(Sound::Town))?)?;
+        players[3].SetSource(&source(&score::wave(Sound::Forest))?)?;
+        players[4].SetSource(&source(&super::foley::environment(Sound::Forest, 6))?)?;
+        let mut scene = None;
+        let mut gain = [0.; 8];
+        let mut output = 0;
+        let mut preview = 0;
         while let Ok(msg) = rx.recv() {
             match msg {
                 Message::State(state) => {
-                    level = state.level;
-                    if level == 0 {
-                        for p in [&music, &town, &effects, &bells] {
-                            p.Pause()?;
+                    if output != state.controls.output {
+                        output = state.controls.output;
+                        for player in &players {
+                            route(player, output);
                         }
-                        continue;
                     }
-                    if place != Some(state.place) {
-                        town.SetSource(&source(&score::wave(state.place))?)?;
-                        place = Some(state.place);
+                    let next = state.controls.preview;
+                    let location = (
+                        state.place,
+                        match next {
+                            4 | 5 => next,
+                            0 if state.controls.canopy => 4,
+                            _ => 0,
+                        },
+                    );
+                    let changed = scene != Some(location);
+                    if changed {
+                        players[1].SetSource(&source(&super::foley::environment(
+                            location.0, location.1,
+                        ))?)?;
+                        scene = Some(location);
                     }
-                    let gain = if level == 1 { 0.55 } else { 1. };
-                    let bed = gain * if state.guide { 0.42 } else { 1. };
-                    music.SetVolume(if state.music { 0.19 * bed } else { 0. })?;
-                    town.SetVolume(if state.ambience { 0.56 * bed } else { 0. })?;
-                    effects.SetVolume(0.65 * gain)?;
-                    bells.SetVolume(0.44 * gain)?;
-                    music.Play()?;
-                    town.Play()?;
+                    let values = state.gains();
+                    for (i, p) in players.iter().enumerate() {
+                        p.SetVolume(values[i])?;
+                        if values[i] == 0. {
+                            p.Pause()?;
+                        } else if i < 5 && (gain[i] == 0. || (changed && i == 1)) {
+                            p.Play()?;
+                        }
+                    }
+                    gain = values;
+                    if preview != next {
+                        if next == 8 && gain[7] > 0. {
+                            players[7].SetSource(&source(&super::Cue::Hunger.wave())?)?;
+                            players[7].Play()?;
+                        } else if preview == 8 {
+                            players[7].Pause()?;
+                        }
+                        preview = next;
+                    }
                 }
-                Message::Effect(sound) if level > 0 => {
-                    effects.SetSource(&source(&score::wave(sound))?)?;
-                    effects.Play()?;
+                Message::Effect(sound) => {
+                    let i = if sound == Sound::Select { 6 } else { 5 };
+                    if gain[i] > 0. {
+                        players[i].SetSource(&source(&score::wave(sound))?)?;
+                        players[i].Play()?;
+                    }
                 }
-                Message::Bell(cue) if level > 0 => {
-                    bells.SetSource(&source(&cue.wave())?)?;
-                    bells.Play()?;
+                Message::Bell(cue) if gain[7] > 0. => {
+                    players[7].SetSource(&source(&cue.wave())?)?;
+                    players[7].Play()?;
                 }
                 _ => {}
             }
         }
-        for p in [music, town, effects, bells] {
+        for p in players {
             p.Close()?;
         }
         Ok(())
@@ -206,6 +272,7 @@ mod device {
         let (tx, rx) = std::sync::mpsc::channel();
         for level in [1, 0, 2] {
             tx.send(Message::State(super::Mix {
+                controls: super::Controls::default(),
                 music: true,
                 ambience: true,
                 level,
@@ -266,6 +333,7 @@ mod device {
 
 #[derive(Default)]
 pub(super) struct Bells {
+    controls: Controls,
     tx: Option<Sender<Message>>,
     speech: Option<Sender<Speech>>,
     last: Option<Mix>,
@@ -347,27 +415,28 @@ impl Bells {
                 self.voice_off = true;
             }
         }
-        let place = if layer == 1 {
-            Sound::Mine
-        } else if layer == 2 || up || !populated {
-            Sound::Forest
-        } else {
-            Sound::Town
-        };
+        self.controls.canopy = layer == 2 || up;
+        let place = self.controls.scene(layer, up, populated);
         let level = if active { self.level } else { 0 };
-        let line = line.filter(|_| level > 0 && !self.voice_off);
+        self.voice_gain((self.controls.master(level) * 100.).round() as u8);
+        let line = if self.controls.preview == 7 {
+            Some(56)
+        } else {
+            line
+        };
+        self.update_voice(line.filter(|_| self.audible()));
         let state = Mix {
+            controls: self.controls,
             music: !self.music_off,
             ambience: !self.ambience_off,
             level,
             place,
-            guide: line.is_some(),
+            guide: self.speaking(),
         };
         if self.last != Some(state) {
             self.send(Message::State(state));
             self.last = Some(state);
         }
-        self.update_voice(line);
     }
     pub(super) fn elapse(&mut self, dt: f32) -> bool {
         let speaking = self.voice.elapse(dt);
@@ -465,6 +534,7 @@ fn directions_only_change_with_the_lesson_and_focus() {
         level: 1,
         speech: Some(tx),
         last: Some(Mix {
+            controls: Controls::default(),
             music: true,
             ambience: true,
             level: 0,

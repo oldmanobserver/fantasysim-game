@@ -511,7 +511,7 @@ Verified with normal funds, strict Clippy and locked workspace tests. 287 tests 
 
 ## R33 Open Alder Vale on Home with local save slots and settings
 
-Home shows a preview village, Continue for the newest verified save, two new game choices and six local slots. Slot one keeps the original save. Confirm replacement and quit. Settings persist display, audio, gameplay and eight shortcut assignments. Steam Cloud remains deferred.
+Home shows a preview village, Continue for the newest verified save, two new game choices and six local slots. Slot one keeps the original save. Confirm replacement and quit. Settings persist display, audio, gameplay and eight shortcut assignments. Cloud saves remain deferred.
 
 Verified with normal funds, strict Clippy and locked workspace tests. 288 tests and the muted device check passed, including a new menu round trip with damaged primary recovery. See target/reviews/20261221-101320-908.zip. The extracted package matched 209 captures, passed SHA256 verification and replayed 11,376 residents. See target/packages/20261221-101451-269/candidate.json.
 

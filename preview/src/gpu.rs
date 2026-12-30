@@ -2,6 +2,7 @@ use crate::scene::{self, Camera, Cell};
 use glam::{Mat4, Vec3};
 use observer_content::Terrain;
 use std::collections::BTreeMap;
+mod quality;
 type Batch = (Buffer, u32);
 fn upload(device: &Device, data: &[[f32; 6]]) -> Batch {
     (
@@ -127,6 +128,9 @@ fn lamp_light_crosses_street_but_window_light_does_not() {
     assert!(lit[c + 40] > 0 && glass[c + 40] == 0 && lit[c + 56] == 0);
 }
 pub struct Gpu {
+    scale: Option<u32>,
+    detail: [u8; 12],
+    weather: f32,
     lighting: Option<Mat4>,
     scaled: Option<SceneTarget>,
     resolve: RenderPipeline,
@@ -198,7 +202,7 @@ impl Gpu {
         );
         let camera = device.create_buffer(&BufferDescriptor {
             label: None,
-            size: 272,
+            size: 336,
             usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -383,6 +387,9 @@ impl Gpu {
             ],
         });
         Ok(Self {
+            scale: None,
+            detail: [2; 12],
+            weather: 0.,
             resolve,
             format,
             scaled: None,
@@ -601,6 +608,10 @@ impl Gpu {
             layout: &self.resolve.get_bind_group_layout(0),
             entries: &[
                 BindGroupEntry {
+                    binding: 3,
+                    resource: self.camera.as_entire_binding(),
+                },
+                BindGroupEntry {
                     binding: 2,
                     resource: BindingResource::TextureView(&depth.create_view(&Default::default())),
                 },
@@ -670,9 +681,16 @@ impl Gpu {
         } else {
             46.
         };
+        let span = if self.vale {
+            span * [0.55, 0.75, 1., 1.4][self.detail[1] as usize]
+        } else {
+            span
+        };
         let light = Mat4::orthographic_rh(-span, span, -span, span, 1., 200.)
             * Mat4::look_at_rh(center + sun * 95., center, Vec3::Y);
-        let mut data = [0f32; 68];
+        let mut data = [0f32; 84];
+        data[68..80].copy_from_slice(&self.detail.map(f32::from));
+        data[80] = self.weather;
         if self.vale {
             if let Some(y) = self.altitude {
                 data[64..68].copy_from_slice(&cam.target.extend(y).to_array());
@@ -719,6 +737,8 @@ impl Gpu {
         let mut enc = self.device.create_command_encoder(&Default::default());
         let (w, h) = if self.native_scene {
             (target.width(), target.height())
+        } else if let Some(scale) = self.scale {
+            quality::scaled_size(target.width(), target.height(), scale)
         } else {
             scene_size(target.width(), target.height())
         };
@@ -727,7 +747,7 @@ impl Gpu {
         } else {
             self.scaled = None;
         }
-        if !self.reduced && (!self.vale || self.lighting != Some(light)) {
+        if !self.reduced && (!self.vale || (self.detail[0] > 0 && self.lighting != Some(light))) {
             self.lighting = self.vale.then_some(light);
             let mut pass = enc.begin_render_pass(&RenderPassDescriptor {
                 depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {

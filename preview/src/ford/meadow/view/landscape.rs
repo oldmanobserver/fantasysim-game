@@ -751,7 +751,7 @@ pub fn groves(g: &Meadow) -> Mesh {
         if (1.18..5.2).contains(&dist) {
             // A ribbon of seed heads, star flowers and trailing grasses
             // follows the high-water mark on otherwise unclaimed parcels.
-            for k in 0..8 {
+            for k in 0..[1, 4, 8, 12][g.visual_detail[3] as usize] {
                 let seed = i + 47 * k;
                 let pos = p + V::new(noise(seed + 24) - 0.5, 0., noise(seed + 84) - 0.5) * 1.47;
                 let palette = [
@@ -871,8 +871,8 @@ pub fn groves(g: &Meadow) -> Mesh {
             continue;
         }
         if g.city.wild_tree(id) {
-            foliage::tree(&mut m, p, i);
-            if noise(i + 323) > 0.54 {
+            foliage::wild_tree(&mut m, p, i, g.visual_detail[2]);
+            if noise(i + 323) > [1., 0.78, 0.54, 0.24][g.visual_detail[2] as usize] {
                 crown(&mut m, p + V::Y * 0.17, 0.39, [0.143, 0.29, 0.032]);
                 meadow(&mut m, p + V::X * 0.36, i, false);
             }
@@ -883,7 +883,9 @@ pub fn groves(g: &Meadow) -> Mesh {
                 0.25 + 0.27 * noise(i + 91),
                 [0.356, 0.315, 0.218],
             );
-        } else if noise(i + 630) > 0.85 || dist < 1.6 {
+        } else if noise(i + 630) > [0.99, 0.94, 0.85, 0.75][g.visual_detail[3] as usize]
+            || dist < 1.6
+        {
             meadow(&mut m, p, i, dist < 1.6)
         }
     }

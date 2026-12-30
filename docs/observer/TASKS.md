@@ -1,5 +1,11 @@
 # Fantasy Observer | Session tracker
 
+## Desktop settings and window restoration
+
+See [Settings](../../Alder-Vale.md#settings). The Meadow-v16 profile stores normal window bounds in window.json separately from options.json. Windowed Remember last restores the monitor, DPI-adjusted position, client size and maximized flag. Monitor bounds limit restoration. The six settings pages share Apply and Cancel. The optional autosave has a separate directory.
+
+Background verification includes placement fixtures, menu input and persistence tests, silent mixer checks and two GPU tests. Run `cargo test -p observer-preview offscreen -- --ignored --test-threads=1` for offscreen renders. Native monitor switching, taskbar clearance and listening on physical devices remain manual checks.
+
 ## Independent tutorials and optional advisor
 
 Eight directly selectable chapters have 124 narrated steps. Each rebuilds a dedicated practice city from a fixed start, accepted strokes, step and simulation time. Checkpoints live in lessons/1.json through lessons/8.json under the profile. Starting over confirms replacement of that chapter alone. Active towns stay in memory until the player returns or quits. The original continuous First Settlement remains available. Advisor settings, per-topic mute flags and encounter history live in advice.json. See [player controls](../../Alder-Vale.md#tutorial-chapters).
@@ -77,7 +83,7 @@ Started on game ae1c715 and items 43f7f65 on main. Homes and shops now get curve
 
 ## 21 December 2026 | R33 Open Alder Vale on Home with local save slots and settings
 
-Started on game 891b718 and items fb33ae6 on main. Home shows a preview village, Continue for the newest verified save, two new game choices and six local slots. Slot one keeps the original save. Confirm replacement and quit. Settings persist display, audio, gameplay and eight shortcut assignments. Steam Cloud remains deferred.
+Started on game 891b718 and items fb33ae6 on main. Home shows a preview village, Continue for the newest verified save, two new game choices and six local slots. Slot one keeps the original save. Confirm replacement and quit. Settings persist display, audio, gameplay and eight shortcut assignments. Cloud saves remain deferred.
 
 288 tests and the muted device check passed, including a new menu round trip with damaged primary recovery. See target/reviews/20261221-101320-908.zip. The extracted package matched 209 captures, passed SHA256 verification and replayed 11,376 residents. See target/packages/20261221-101451-269/candidate.json.
 
@@ -907,3 +913,12 @@ Stay in free build. Multi-cell plots have a fixed entrance, one project and one 
 Changed Play.cmd, scripts/Verify.ps1, Alder-Vale.md, this log, content/src/lib.rs, sim/src/meadow.rs and meadow/parcel.rs, preview/src/gpu.rs and ford/meadow/{mod,panel,view,grounds}.rs, target/properties-win64/{observer-preview,observer-runner}.exe and companion items fixtures/observer/v1/terrain.json and docs/observer/CONTENT.md.
 
 Formatting, strict Clippy, 43 tests, Windows GNU release cross-build and MSVC target checks passed. The clean overlay with Linux equivalents passed PowerShell replay and 74 captures. Parcel checks include erase, undo, reload, counts and access. Windows play remains unverified. Software rendering missed the legacy route timing targets.
+
+## Windows standalone launch
+
+fantasysim-game builds fantasy-observer.exe with the default terrain embedded from
+../fantasysim-items/fixtures/observer/v1/terrain.json. The sibling repository was unchanged.
+Run the executable directly with no arguments.
+Explicit terrain paths remain available for development. The Windows release opened from
+a separate working directory with only the EXE staged. Four content tests passed and
+--metro-check matched at 11,376 residents. Clean-machine testing remains open.

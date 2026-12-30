@@ -2,7 +2,6 @@
 param([ValidatePattern('^[0-9]{8}-[0-9]{6}-[0-9]{3}$')][string]$Review)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
-$items=Join-Path (Split-Path -Parent $root) 'fantasysim-items'
 Push-Location $root
 try {
     cargo build --locked --release -p observer-preview
@@ -12,15 +11,15 @@ try {
     $check=Join-Path $run 'Extracted copy'
     $zip=Join-Path $run "Alder-Vale-0.2.0-rc.3.zip"
     New-Item -ItemType Directory -Path $stage | Out-Null
-    Copy-Item -LiteralPath 'target/release/observer-preview.exe' -Destination $stage
-    Copy-Item -LiteralPath (Join-Path $items 'fixtures/observer/v1/terrain.json') -Destination $stage
+    Copy-Item -LiteralPath 'target/release/fantasy-observer.exe' -Destination $stage
+    Copy-Item -LiteralPath 'preview/Font-License.txt' -Destination $stage
     foreach ($doc in 'Playtest.md','Alder-Vale.md','Generations.md','Creator.md','Three-Neighborhoods.md','Lantern-Street.md','The-Breach.md') {
         Copy-Item -LiteralPath $doc -Destination $stage
     }
     @'
 @echo off
 setlocal
-"%~dp0observer-preview.exe" "%~dp0terrain.json"
+"%~dp0fantasy-observer.exe"
 if errorlevel 1 (
   echo Alder Vale could not start. Keep the extracted files together.
   pause
@@ -30,7 +29,7 @@ if errorlevel 1 (
     @'
 Fantasy Observer   /   Alder Vale   /   Windows playtest 0.2.0-rc.3
 
-Extract the whole ZIP and run Play.cmd. The game starts empty and paused.
+Extract the ZIP and double-click fantasy-observer.exe. The game starts empty and paused.
 Left-drag roads and zones. Click gold controls or skip with Esc. After the lesson,
 press F1 for the guide, accessibility and a village start. Space runs time.
 Your treasury starts with 20,000 crowns. L opens supply and O opens goals.
@@ -51,7 +50,7 @@ See Playtest.md for independent evaluation and Alder-Vale.md for the full guide.
     New-Item -ItemType Directory -Path $proof | Out-Null
     Push-Location $check
     try {
-        & (Join-Path $copy 'observer-preview.exe') (Join-Path $copy 'terrain.json') --capture $proof
+        & (Join-Path $copy 'fantasy-observer.exe') --capture $proof | Out-Host
         if ($LASTEXITCODE) { throw 'Extracted runtime failed' }
         foreach ($name in 'meadow','lantern_food','history_family','creator_access','vale_seasons') {
             if (!(Test-Path -LiteralPath (Join-Path $proof "$name.png"))) { throw "Missing $name" }
@@ -67,7 +66,7 @@ See Playtest.md for independent evaluation and Alder-Vale.md for the full guide.
             if ((Get-FileHash -LiteralPath $image.FullName).Hash -ne (Get-FileHash -LiteralPath (Join-Path $proof $image.Name)).Hash) {throw "Image mismatch $($image.Name)"}
         }
         $metro=Join-Path $run 'metro.json'
-        & (Join-Path $copy 'observer-preview.exe') (Join-Path $copy 'terrain.json') --metro-check > $metro
+        & (Join-Path $copy 'fantasy-observer.exe') --metro-check > $metro
         if ($LASTEXITCODE) {throw 'Extracted metropolitan check failed'}
         $m=Get-Content -LiteralPath $metro -Raw | ConvertFrom-Json
         if (!$m.matched -or $m.people -lt 10000 -or $m.unlimited -ne $false -or $m.runs.Count -ne 3) {throw 'Invalid metropolitan results'}

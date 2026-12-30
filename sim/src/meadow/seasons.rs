@@ -23,6 +23,9 @@ pub(super) fn climate(day: u64, seed: u32) -> (&'static str, &'static str, u64) 
     }
 }
 impl City {
+    pub fn weather(&self) -> &'static str {
+        climate(self.day(), self.world.seed).1
+    }
     pub fn season_action(&mut self) -> Result<&'static str, String> {
         self.checkpoint();
         let s = &mut self.world.seasons;

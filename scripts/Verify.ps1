@@ -122,7 +122,7 @@ try {
         $report.status='headless passed'
     } else {
         if ($portable) {
-            Invoke-Check capture @($fixture,'--capture',$out) (Join-Path $bin 'observer-preview.exe')
+            Invoke-Check capture @($fixture,'--capture',$out) (Join-Path $bin 'fantasy-observer.exe')
         } else {
             Invoke-Check capture @('run','--release','--locked','-p','observer-preview','--',$fixture,'--capture',$out)
         }

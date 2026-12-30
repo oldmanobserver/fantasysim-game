@@ -787,7 +787,9 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
         },
         WHITE,
     );
-    c.text(x + 12., 142. + dy, 0, detail, SOFT);
+    if g.captions() {
+        c.text(x + 12., 142. + dy, 0, detail, SOFT);
+    }
     c.buttons.push(([x, 64. + dy, 626., 113.], Ignore));
     if g.training.number > 0 {
         coach::audio(g, c, x, dy);

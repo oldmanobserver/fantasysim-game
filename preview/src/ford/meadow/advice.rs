@@ -443,6 +443,12 @@ impl Meadow {
             .advisor
             .advance(&self.city, speed, dt, !self.paused);
     }
+    pub(in crate::ford::meadow) fn advice_mode(&self) -> u8 {
+        self.access.advisor.mode
+    }
+    pub(in crate::ford::meadow) fn set_advice_mode(&mut self, m: u8) {
+        self.advisor_action(Mode(m))
+    }
     pub(super) fn advisor_action(&mut self, cmd: Command) {
         self.access.focus = None;
         let a = &mut self.access.advisor;

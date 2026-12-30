@@ -510,8 +510,10 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
             && !l.kind.road()
             && !l.kind.special()
             && !(layer == 2 && dedicated(g, id))
-            && g.detail_center
-                .is_some_and(|center| p.distance_squared(center) > 32. * 32.)
+            && g.detail_center.is_some_and(|center| {
+                p.distance_squared(center)
+                    > [16.0_f32, 24., 32., 56.][g.visual_detail[4] as usize].powi(2)
+            })
         {
             if matches!(layer, 1 | 2) && l.kind == Homes {
                 realms::distant(&mut m, p, layer);
@@ -1057,6 +1059,16 @@ pub(super) fn pasture_view(g: &Meadow) -> Option<Camera> {
 mod harbor;
 mod mount;
 mod smooth;
+impl Meadow {
+    pub(crate) fn visual_detail(&mut self, detail: [u8; 12]) {
+        let detail = detail.map(|v| v.min(3));
+        self.vegetation |= detail[2..4] != self.visual_detail[2..4];
+        self.world |= detail[4] != self.visual_detail[4];
+        self.actors |= detail[5] != self.visual_detail[5];
+        self.visual_detail = detail;
+    }
+}
+
 pub fn people(g: &Meadow) -> Mesh {
     crowd(g, None, g.layer)
 }
@@ -1356,6 +1368,12 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
             list.push((pos, V::new(c, 0., s)));
             continue;
         }
+        // Cull only after pose collection, so changing quality does not
+        // move other walkers or affect the resident camera.
+        let detail = g.visual_detail[5] as usize;
+        if !followed && range > [48., 76., 125., 175.][detail] {
+            continue;
+        }
         let first = m.0.len();
         if g.follow == Some(Focus::Person(id)) {
             m.ring(
@@ -1391,7 +1409,7 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
             if large && !followed && range > 14. {
                 27.
             } else {
-                range
+                range * [1.8, 1.35, 1., 0.75][detail]
             },
             r.at != r.next,
         );

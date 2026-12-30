@@ -226,11 +226,14 @@ fn service_capacity() -> [u32; 5] {
     [36, 12, 16, 30, 24]
 }
 pub fn load(path: &Path) -> Result<Terrain, String> {
+    let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    read_terrain(file).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+pub fn read_terrain(source: impl Read) -> Result<Terrain, String> {
     let read = || -> Result<Terrain, Box<dyn std::error::Error>> {
         let mut data = Vec::new();
-        std::fs::File::open(path)?
-            .take(4097)
-            .read_to_end(&mut data)?;
+        source.take(4097).read_to_end(&mut data)?;
         if data.len() > 4096 {
             return Err("definition exceeds 4096 bytes".into());
         }
@@ -321,7 +324,7 @@ pub fn load(path: &Path) -> Result<Terrain, String> {
         }
         Ok(t)
     };
-    read().map_err(|e| format!("{}: {e}", path.display()))
+    read().map_err(|e| e.to_string())
 }
 #[test]
 fn rejects_bad_content() {
