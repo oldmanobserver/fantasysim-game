@@ -11,6 +11,7 @@ pub(super) enum Tab {
 pub(super) enum Command {
     Scout,
     NextSite,
+    Accords,
     Forces,
     Locate,
     Recruit(Muster),
@@ -37,6 +38,7 @@ pub(super) struct Menu {
     pub look: bool,
     roster: bool,
     ledger: bool,
+    accords: bool,
     forces: bool,
     security: bool,
     corridor: usize,
@@ -51,6 +53,7 @@ impl Default for Menu {
             look: false,
             roster: false,
             ledger: false,
+            accords: false,
             forces: false,
             security: false,
             corridor: 0,
@@ -64,6 +67,9 @@ impl Menu {
     pub fn hint(&self) -> &'static str {
         match self.tab {
             Some(Tab::Expedition) => "Choose Mine in Land to build stairs, then survey.",
+            Some(Tab::Frontiers) if self.accords => {
+                "Towns negotiate after repeated clashes. Quiet days ease public pressure."
+            }
             Some(Tab::Frontiers) if self.forces => {
                 "Choose a pass. Locate troops centers the view on your company."
             }
@@ -92,7 +98,12 @@ impl Meadow {
                     self.zoom = 9.;
                 }
             }
+            Accords => {
+                m.accords ^= true;
+                m.look = true;
+            }
             Forces => {
+                m.accords = false;
                 m.forces ^= true;
                 m.look = true;
             }
@@ -155,6 +166,7 @@ impl Meadow {
                 m.tab = Some(Tab::Frontiers);
                 m.security = false;
                 m.forces = false;
+                m.accords = false;
                 m.ledger = false;
                 m.roster = false;
                 m.look = true;
@@ -432,6 +444,90 @@ fn local_column(realm: Option<&connected::Realm>, index: usize) -> Option<&conne
     let pass = passes.nth(index.checked_rem(passes.clone().count())?)?;
     pass.border.columns[usize::from(pass.towns[1] == id)].as_ref()
 }
+fn peace_panel(c: &mut Canvas<Button>, g: &Meadow, index: usize) -> Vec<String> {
+    let Some(realm) = &g.realm else {
+        return vec!["Link towns in World Atlas.".into()];
+    };
+    let book = &realm.book;
+    let id = book.members[book.active].id;
+    let mut passes = book.security.camps.iter().filter(|c| c.towns.contains(&id));
+    let total = passes.clone().count();
+    if total == 0 {
+        return vec![
+            "No frontier passes.".into(),
+            "Trade through market gates".into(),
+            "with threats on both sides.".into(),
+        ];
+    }
+    let camp = passes.nth(index % total).unwrap();
+    let b = &camp.border;
+    let p = &b.peace;
+    let [a, z] = camp.towns;
+    let status = if let Some(sender) = p.proposer {
+        format!("Map {sender} offers peace")
+    } else if p.until > book.tick {
+        format!(
+            "Peace   /   {} days left",
+            (p.until - book.tick).div_ceil(connected::DAY)
+        )
+    } else if b.truce_until > book.tick {
+        "Short truce".into()
+    } else if b.contesting {
+        "Armed dispute".into()
+    } else {
+        "No active treaty".into()
+    };
+    let mut lines = vec![
+        format!("Pass {} of {total}   /   {a} - {z}", index % total + 1),
+        status,
+        format!("Clashes {}   Signed {}", b.battles, p.signed),
+        format!("Declined {}", p.rejected),
+        p.victor.map_or_else(
+            || {
+                if b.battles == 0 {
+                    "No battle yet".into()
+                } else {
+                    "Last battle drawn".into()
+                }
+            },
+            |v| format!("Map {v} held ground"),
+        ),
+        "Last outpost disruption".into(),
+        match p.damaged.iter().position(Option::is_some) {
+            Some(s) => format!("Map {} / site {}", camp.towns[s], p.damaged[s].unwrap()),
+            None => "None".into(),
+        },
+        "Latest agreement".into(),
+        format!("Payments reviewed {}/4", p.rounds),
+        p.recipient.map_or_else(
+            || "No reparations".into(),
+            |r| format!("Map {r} received {} cr", p.paid),
+        ),
+    ];
+    c.panel([265., 416., 620., 193.], BG);
+    c.text(290., 434., 2, "War weariness", GOLD);
+    c.text(675., 441., 0, "Talks at 45 / 100", SOFT);
+    for (s, map) in camp.towns.iter().enumerate() {
+        let w = p.weariness[s];
+        let y = 487. + s as f32 * 54.;
+        c.text(290., y, 1, &format!("Map {map}"), WHITE);
+        c.rect([401., y + 3., 378., 14.], [0.12, 0.18, 0.19]);
+        if w > 0 {
+            c.rect(
+                [401., y + 3., 3.78 * f32::from(w), 14.],
+                if w >= 45 {
+                    [0.94, 0.41, 0.21]
+                } else {
+                    [0.29, 0.76, 0.63]
+                },
+            );
+        }
+        c.rect([571., y, 2., 20.], GOLD);
+        c.text(799., y, 1, &format!("{w}%"), WHITE);
+        lines.push(format!("Map {map} relief   {} cr", p.relief[s]));
+    }
+    lines
+}
 fn muster_panel(c: &mut Canvas<Button>, g: &Meadow, index: usize) -> Vec<String> {
     let m = &g.city.world.wilds.militia;
     let mut lines = vec![
@@ -486,7 +582,11 @@ fn muster_panel(c: &mut Canvas<Button>, g: &Meadow, index: usize) -> Vec<String>
         Disputed => format!("Dispute   day {} / 3", b.disputed_days),
     };
     let days = |t: u64| t.saturating_sub(book.tick).div_ceil(connected::DAY);
-    let status = if b.contesting {
+    let status = if b.peace.proposer.is_some() {
+        "Peace talks underway".into()
+    } else if b.peace.until > book.tick {
+        format!("Peace   {} days left", days(b.peace.until))
+    } else if b.contesting {
         "Armed claim underway".into()
     } else if days(march.secured_until) > 0 {
         format!("Safe for {} days", days(march.secured_until))
@@ -756,10 +856,25 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
     };
     let id = g.selected.unwrap_or(0);
     let (title, lines, tips) = match tab {
+        Tab::Frontiers if m.accords => {
+            tool("Back to defense", Accords, false);
+            tool("Next pass", NextRoad, false);
+            (
+                "Peace accords",
+                peace_panel(c, g, m.corridor),
+                [
+                    "Talks at 45% weariness.",
+                    "Peace lasts 28 days.",
+                    "Relief goes to poor homes.",
+                    "Towns retain 500 cr.",
+                ],
+            )
+        }
         Tab::Frontiers if m.forces => {
             let local = &g.city.world.wilds.militia;
             tool("Back to frontiers", Forces, false);
             tool("Next pass", NextRoad, false);
+            tool("Peace accords", Accords, false);
             if local_column(g.realm.as_deref(), m.corridor).is_some() {
                 tool("Locate troops", Locate, false);
             }
@@ -1318,6 +1433,9 @@ mod tests {
         g.act(Breach(Toggle));
         g.act(Breach(Page(Tab::Frontiers)));
         g.act(Breach(Forces));
+        g.act(Breach(Accords));
+        assert!(!panel::draw(&mut g).is_empty());
+        g.act(Breach(Accords));
         g.act(Breach(Recruit(Muster::Budget)));
         g.act(Breach(Recruit(Muster::Contest)));
         assert!(g.city.world.wilds.militia.contest);

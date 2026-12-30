@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Peace accords 5 | Show negotiations, war weariness and settlement payments on both maps
+
+Preview action test and GPU settings_offscreen passed. Reviewed connected_peace.png after two clashes and the first relief payments.
+
 ## 2026-12-30 | Peace accords 4 | Fund four weekly rounds of reparations and civilian recovery
 
 Fourteen muster checks passed, including balanced town ledgers and four payments across a save and map switch with duplicate review protection.

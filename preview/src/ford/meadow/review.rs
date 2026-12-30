@@ -24,7 +24,8 @@ impl Meadow {
         self.camera.yaw = 0.25;
         match name {
             "lf_council" | "lf_village" | "lf_planning" => self.capture_frontier(name),
-            "connected_security" | "connected_muster" => {
+            "connected_security" | "connected_muster" | "connected_peace" => {
+                let peace = name == "connected_peace";
                 let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
                 let a = tile(44, 46).unwrap();
                 city.author(creator::Action::Village, a, a).unwrap();
@@ -38,10 +39,16 @@ impl Meadow {
                 city.defense_action(0, DefenseAction::Threats).unwrap();
                 let e = &mut city.world.economy;
                 for amount in e.stock.values_mut() {
-                    *amount += 120;
-                    e.produced += 120;
+                    let stock = if peace { 900 } else { 120 };
+                    *amount += stock;
+                    e.produced += u64::from(stock);
                 }
-                if name == "connected_muster" {
+                if peace {
+                    city.world.economy.spares = 100;
+                    for order in [Muster::Budget, Muster::Claims, Muster::Contest] {
+                        city.muster_policy(order);
+                    }
+                } else if name == "connected_muster" {
                     city.world.economy.spares = 40;
                     for order in [
                         Muster::Budget,
@@ -64,7 +71,9 @@ impl Meadow {
                 let (mut realm, mut city) = realm.activate(1).unwrap();
                 realm.book.adjust(k, 0, 30).unwrap();
                 city.toggle_insurance();
-                for _ in 0..if name == "connected_muster" {
+                for _ in 0..if peace {
+                    20 * connected::DAY
+                } else if name == "connected_muster" {
                     5216
                 } else {
                     550
@@ -75,12 +84,23 @@ impl Meadow {
                 self.city = city;
                 self.realm = Some(Box::new(realm));
                 self.breach_command(breach::Command::Page(breach::Tab::Frontiers));
-                self.breach_command(if name == "connected_muster" {
+                self.breach_command(if peace || name == "connected_muster" {
                     breach::Command::Forces
                 } else {
                     breach::Command::Routes
                 });
-                if name == "connected_muster" {
+                if peace {
+                    assert_eq!(
+                        self.realm.as_ref().unwrap().book.security.camps[0]
+                            .border
+                            .peace
+                            .signed,
+                        1
+                    );
+                    self.breach_command(breach::Command::Accords);
+                    self.camera.target = point(a);
+                    self.camera.radius = 19.;
+                } else if name == "connected_muster" {
                     self.breach_command(breach::Command::Locate);
                     assert_eq!(self.camera.radius, 9.);
                 } else {
