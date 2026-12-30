@@ -2,6 +2,8 @@
 
 Open a local coding session with both existing folders accessible. A chat with only an attachment can work on that copy. Confirm the actual workspace before editing. The two repositories stay independent.
 
+Open **C > Frontiers > Route security** to inspect [bandit camps, guard bids and insurance](Alder-Vale.md#route-security). Joint patrols require approval in each participating town.
+
 Open **C > Frontiers > Bounty board** for [repeat hunts and Connected Realms guards](Alder-Vale.md#bounty-board-and-caravan-guards). Enable Bounties separately in each paying town.
 
 Open **C > Frontiers** for [guild expeditions](Alder-Vale.md#guild-expeditions). Set **Aid** to choose who decides whether to retry after a rescue. Contracts and hostile encounters are separate choices. Follow [cave rescues and equipment](Alder-Vale.md#careers-and-cave-rescues) from the same panel.

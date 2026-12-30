@@ -369,9 +369,25 @@ Open **C > Frontiers > Bounty board** to inspect local work and Connected Realms
 
 **Hunting.** With threats enabled a pack can resettle an explored site. An unattended pack grows from two up to four. A trained warden helps the pair clear it faster. With threats off the party surveys the trail peacefully. Clear a blocked path to let them return. Completing either job protects departures across the town for seven days.
 
-**Caravan guards.** Connect two maps and provide a market, gate and working cart roads on both ends. When the seller enables threats, physical shipments outside road cover wait 90 to 180 ticks before departing unguarded. The seller can spend three association crowns to hire an available warden and skip the delay. Cargo, prices and buyer payments follow the trade agreement. A closed gate or broken road still stops a guarded cart. Timed routes without physical road legs are exempt.
+**Caravan guards.** Connect two maps and provide a market, gate and working cart roads on both ends. When the seller enables threats, physical shipments outside road cover wait 90 to 180 ticks before departing unguarded. The seller can spend three association crowns to hire an available warden and skip the delay. Prices and buyer payments follow the trade agreement. When both towns enable threats the cargo can also face a raid. A closed gate or broken road still stops a guarded cart. Timed routes without physical road legs are exempt.
 
 Each connected town supplies one regional warden. They travel with paid cargo, earn three crowns on delivery and can take another escort from the destination for one day. Visiting wardens have hiring priority. Without another job they spend one day returning home. The board shows their town or journey and lifetime earnings. These wardens are separate from the nine local volunteers.
+
+### Route security
+
+Open **C > Frontiers > Route security**. Choose **Next route** to inspect the current town's contested roads. This covers Connected Realms freight with cart roads and gates at both ends. Both towns must have **Threats** on at departure and at the crossing for a raid. Either town can turn threats off before the crossing. The seller's existing departure delays are separate.
+
+Each pair of towns shares one camp across all cargo and both directions. Frequent traffic, valuable loads and local monster packs raise camp strength. A quiet week reduces it by one. Ash Jackals target cargo worth at least 60 crowns, Red Talons prefer loads of at least 20 units and Mist Wolves favor grain. A strong enough camp can attack other cargo too. The diagram shows current strength and the latest encounter retained in the trade log.
+
+At the midpoint an unprotected cart can lose up to half its cargo. The buyer gets the remainder and the seller receives the full agreed price on delivery. Successful guards weaken the camp. Road closures still stop freight.
+
+| Control | Who pays | Effect |
+| --- | --- | --- |
+| Bounties | Selling association | A warden costs three crowns. On established dangerous routes Field Guard offers two for grain and Iron Guard offers two for other goods. A free warden wins a tie. Companies can also fill in for an unavailable warden. |
+| Joint patrols | One eligible association per town | Both towns must agree. The next eligible shipment starts seven days of protection for two crowns per town. Sanctions block new patrols. Neither side pays if the other cannot contribute. |
+| Insurance | Buying treasury | Uncovered shipments can buy insurance at dispatch for 5% of the order value rounded up. The premium is extra. No policy is issued during arrears or if it would leave fewer than 50 crowns. |
+
+Insurance and joint patrols start off. An insurance policy stays with its shipment. At a robbery the buyer receives the lesser of the stolen goods' value and the available shared fund. Claims restore money only. The pool contains premiums from all linked towns less earlier claims. Check the trade log for the actual payment.
 
 ### Careers and cave rescues
 

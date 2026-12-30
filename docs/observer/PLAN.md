@@ -2,6 +2,14 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Regional security | December 30
+
+Read [Route security](../../Alder-Vale.md#route-security). The connected book owns one camp per trading pair and one shared insurance balance. Both dispatch paths decide cover after reserving cargo. Trade settlement resolves a raid on successful progress to tick 360. Remaining goods count against inbound capacity and the original payment is still due to the seller. Closure and storage checks run before progress.
+
+Run `cargo test --locked -p observer-sim --lib security` for theft, peaceful and sanctioned towns, two-way claims, insurance, guard contracts and patrols. The two-way fixture crosses 30 grain and 30 tools in opposite directions. Ten premium crowns are available to both claims together. It verifies both surviving quantities, combined treasury value and the saved camp after switching towns. Inspect connected_security in settings_offscreen. The capture shows five grain stolen and five crowns reimbursed.
+
+The current design models camps between maps. No settlement tile is occupied. Test whether the first processed load exhausting the pool leaves later claims too exposed and compare alternative allocation methods before changing policy. Faction targeting and prices await player review.
+
 ## Road wardens | December 30
 
 See [bounty board and caravan guards](../../Alder-Vale.md#bounty-board-and-caravan-guards). Run `cargo test --locked -p observer-sim --lib warden -- --nocapture`. The seed 46 village reaches seven natural sites in the repeat-work fixture. Over 120 peaceful days, a switch to threats, a blocked return and 60 further days, the two copies converge with ten surveys and nine hunts. No extra site is consumed. The two-map freight check exercises advance payment, one rider reservation, a severed road, visiting hires, return cargo and early release from an unguarded delay.
