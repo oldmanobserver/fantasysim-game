@@ -24,7 +24,7 @@ impl Meadow {
         self.camera.yaw = 0.25;
         match name {
             "lf_council" | "lf_village" | "lf_planning" => self.capture_frontier(name),
-            "connected_security" => {
+            "connected_security" | "connected_muster" => {
                 let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
                 let a = tile(44, 46).unwrap();
                 city.author(creator::Action::Village, a, a).unwrap();
@@ -41,6 +41,16 @@ impl Meadow {
                     *amount += 120;
                     e.produced += 120;
                 }
+                if name == "connected_muster" {
+                    for order in [
+                        Muster::Budget,
+                        Muster::Claims,
+                        Muster::Pact,
+                        Muster::Campaign,
+                    ] {
+                        city.muster_policy(order);
+                    }
+                }
                 let mut realm = connected::Realm::create(12);
                 realm.add(city.clone(), None).unwrap();
                 realm.add(city, None).unwrap();
@@ -53,14 +63,22 @@ impl Meadow {
                 let (mut realm, mut city) = realm.activate(1).unwrap();
                 realm.book.adjust(k, 0, 30).unwrap();
                 city.toggle_insurance();
-                for _ in 0..550 {
+                for _ in 0..if name == "connected_muster" {
+                    5040
+                } else {
+                    550
+                } {
                     realm.step(&mut city);
                 }
                 assert!(!realm.book.security.camps.is_empty());
                 self.city = city;
                 self.realm = Some(Box::new(realm));
                 self.breach_command(breach::Command::Page(breach::Tab::Frontiers));
-                self.breach_command(breach::Command::Routes);
+                self.breach_command(if name == "connected_muster" {
+                    breach::Command::Forces
+                } else {
+                    breach::Command::Routes
+                });
                 self.camera.target = point(a + 5);
                 self.camera.radius = 19.;
             }

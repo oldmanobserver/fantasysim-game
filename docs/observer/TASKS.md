@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Frontier defense 4 | Show muster budgets, pass control and campaign progress
+
+Preview action test and GPU settings_offscreen passed. Reviewed target/settings-review/connected_muster.png with two allied towns in a live campaign.
+
 ## 2026-12-30 | Frontier defense 3 | March on strongholds and secure cleared passes
 
 Four muster tests passed including failed solo assault, recovery and combined victory. Cleared routes skip premiums and escorts for fourteen days.

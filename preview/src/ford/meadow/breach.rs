@@ -11,6 +11,8 @@ pub(super) enum Tab {
 pub(super) enum Command {
     Scout,
     NextSite,
+    Forces,
+    Recruit(Muster),
     Routes,
     Insurance,
     Joint,
@@ -34,6 +36,7 @@ pub(super) struct Menu {
     pub look: bool,
     roster: bool,
     ledger: bool,
+    forces: bool,
     security: bool,
     corridor: usize,
     site: usize,
@@ -47,6 +50,7 @@ impl Default for Menu {
             look: false,
             roster: false,
             ledger: false,
+            forces: false,
             security: false,
             corridor: 0,
             site: 0,
@@ -74,6 +78,14 @@ impl Meadow {
         let m = &mut self.breach;
         m.look = false;
         match cmd {
+            Forces => {
+                m.forces ^= true;
+                m.look = true;
+            }
+            Recruit(order) => {
+                self.city.muster_policy(order);
+                m.look = true;
+            }
             Routes => {
                 m.security ^= true;
                 m.look = true;
@@ -128,6 +140,7 @@ impl Meadow {
             Scout | NextSite | Page(Tab::Frontiers) => {
                 m.tab = Some(Tab::Frontiers);
                 m.security = false;
+                m.forces = false;
                 m.ledger = false;
                 m.roster = false;
                 m.look = true;
@@ -398,6 +411,119 @@ fn cave_map(seed: u32, c: &mut Canvas<Button>, r: &Ruin, w: &Wilds) {
     };
     c.center(576., 583., 0, &status, WHITE);
 }
+fn muster_panel(c: &mut Canvas<Button>, g: &Meadow, index: usize) -> Vec<String> {
+    let m = &g.city.world.wilds.militia;
+    let mut lines = vec![
+        format!("Muster   {} / {} ready", m.ready, m.cap()),
+        format!("Volunteers   {}", g.city.militia_capacity()),
+        format!("Total upkeep   {} cr", m.spent),
+        if !g.city.threats_enabled() {
+            "Peaceful / stood down"
+        } else if m.budget == 0 {
+            "Choose funding to recruit"
+        } else if g.city.world.finance.unlimited {
+            "Free muster in sandbox"
+        } else {
+            "Treasury floor   500 cr"
+        }
+        .into(),
+    ];
+    let Some(realm) = &g.realm else {
+        lines.push("Link towns in World Atlas.".into());
+        return lines;
+    };
+    let book = &realm.book;
+    let id = book.members[book.active].id;
+    let passes: Vec<_> = book
+        .security
+        .camps
+        .iter()
+        .filter(|camp| camp.towns.contains(&id))
+        .collect();
+    if passes.is_empty() {
+        lines.extend([
+            "Trade through market gates.".into(),
+            "Enable threats at both ends.".into(),
+        ]);
+        return lines;
+    }
+    let camp = passes[index % passes.len()];
+    let b = &camp.border;
+    let march = &b.campaign;
+    let [a, z] = camp.towns;
+    use connected::Control::*;
+    let state = match b.control {
+        First => format!("Map {a} holds the pass"),
+        Second => format!("Map {z} holds the pass"),
+        Open => "Unclaimed pass".into(),
+        Shared => "Shared pass".into(),
+        Disputed => format!("Dispute   day {} / 3", b.disputed_days),
+    };
+    let days = |t: u64| t.saturating_sub(book.tick).div_ceil(connected::DAY);
+    let status = if days(march.secured_until) > 0 {
+        format!("Safe for {} days", days(march.secured_until))
+    } else if days(march.regroup_until) > 0 {
+        format!("Regroup for {} days", days(march.regroup_until))
+    } else if let Some(leader) = march.side {
+        format!("Map {leader} leads   day {} / 3", march.days)
+    } else {
+        "No active campaign".into()
+    };
+    lines.extend([
+        String::new(),
+        format!(
+            "Pass {} of {}   /   {a} - {z}",
+            index % passes.len() + 1,
+            passes.len()
+        ),
+        state,
+        format!("Disputes   {}", b.disputes),
+        if b.pact {
+            "Defense pact active"
+        } else {
+            "No defense pact"
+        }
+        .into(),
+        status,
+        format!("Won {}   Lost {}", march.wins, march.defeats),
+        "Reviewed daily".into(),
+    ]);
+    c.panel([265., 416., 620., 193.], BG);
+    c.text(290., 435., 2, camp.faction(), GOLD);
+    let risk = camp.risk(book.tick);
+    c.text(670., 440., 0, &format!("Camp strength   {risk}/10"), WHITE);
+    for k in 0..10 {
+        c.rect(
+            [290. + k as f32 * 57., 479., 53., 9.],
+            if k < risk {
+                [0.89, 0.22, 0.08]
+            } else {
+                [0.09, 0.14, 0.16]
+            },
+        );
+    }
+    for (i, town) in camp.towns.iter().enumerate() {
+        let x = 290. + i as f32 * 305.;
+        c.text(
+            x,
+            517.,
+            1,
+            &format!("Map {town}   /   {} troops", b.troops[i]),
+            WHITE,
+        );
+        for k in 0..3 {
+            c.rect(
+                [x + k as f32 * 86., 561., 80., 12.],
+                if k < b.troops[i] {
+                    [0.21, 0.72, 0.55]
+                } else {
+                    [0.09, 0.14, 0.16]
+                },
+            );
+        }
+    }
+    lines
+}
 fn security_panel(c: &mut Canvas<Button>, g: &Meadow, index: usize) -> Vec<String> {
     let Some(realm) = &g.realm else {
         return vec![
@@ -577,6 +703,43 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
     };
     let id = g.selected.unwrap_or(0);
     let (title, lines, tips) = match tab {
+        Tab::Frontiers if m.forces => {
+            let local = &g.city.world.wilds.militia;
+            tool("Back to frontiers", Forces, false);
+            tool("Next pass", NextRoad, false);
+            tool(
+                ["Funding OFF", "Watch   6 cr/wk", "Levy   12 cr/wk"][local.budget as usize],
+                Recruit(Muster::Budget),
+                local.budget > 0,
+            );
+            for (label, order, on) in [
+                ("Claims", Muster::Claims, local.claims),
+                ("Defense pact", Muster::Pact, local.pact),
+                ("Campaigns", Muster::Campaign, local.campaign),
+            ] {
+                tool(
+                    &format!("{label} {}", if on { "ON" } else { "OFF" }),
+                    Recruit(order),
+                    on,
+                );
+            }
+            let hostile = g.city.threats_enabled();
+            tool(
+                if hostile { "Threats ON" } else { "Threats OFF" },
+                Order(DefenseAction::Threats),
+                hostile,
+            );
+            (
+                "Frontier defense",
+                muster_panel(c, g, m.corridor),
+                [
+                    "Weekly pay   2 cr per guard",
+                    "One guard stays home.",
+                    "Pacts need both towns.",
+                    "Campaigns start at risk 3.",
+                ],
+            )
+        }
         Tab::Frontiers if m.security => {
             let b = &g.city.world.wilds.board;
             tool("Back to frontiers", Routes, false);
@@ -632,6 +795,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             tool("Scout ruins   40", Scout, false);
             tool("Next site", NextSite, false);
             tool("Route security", Routes, false);
+            tool("Frontier defense", Forces, false);
             tool(
                 if m.ledger {
                     "Site journal"
@@ -1096,6 +1260,10 @@ mod tests {
         g.city.edit(a, a + 12, Road);
         g.act(Breach(Toggle));
         g.act(Breach(Page(Tab::Frontiers)));
+        g.act(Breach(Forces));
+        g.act(Breach(Recruit(Muster::Budget)));
+        assert!(g.city.world.wilds.militia.cap() == 3 && !panel::draw(&mut g).is_empty());
+        g.act(Breach(Forces));
         g.act(Breach(Routes));
         g.act(Breach(Insurance));
         g.act(Breach(Joint));
