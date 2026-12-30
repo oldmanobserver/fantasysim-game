@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Dynamic economy 2 | Measure wealth gaps and prioritize persistent household poverty
+
+Verified empty, equal and unequal cash distributions. Dynamic crisis aid considers three days of poverty and pays longest hardship first.
+
 ## 2026-12-30 | Dynamic economy 1 | Tie harvest failures and industrial slumps to local conditions
 
 Added optional weather exposure, funded farm protection, workshop input tracking and recovery. The focused 720-day event test passed.

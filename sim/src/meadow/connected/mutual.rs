@@ -2,13 +2,26 @@
 use super::*;
 
 fn grant(c: &mut City, amount: i64) {
+    let dynamic = c.cycle().is_some_and(crisis::Cycle::dynamic);
+    let wealth = &c.world.wealth;
     let f = &mut c.world.finance;
     f.outside -= amount;
     let mut cash = amount;
     if amount > 0 {
         // Half reaches the lowest-income households, up to six crowns each.
         let mut poor = f.households.iter_mut().collect::<Vec<_>>();
-        poor.sort_by_key(|(id, h)| (h.wages, h.cash, **id));
+        poor.sort_by_key(|(id, h)| {
+            (
+                std::cmp::Reverse(if dynamic {
+                    wealth.hardship_days(**id)
+                } else {
+                    0
+                }),
+                h.wages,
+                h.cash,
+                **id,
+            )
+        });
         let mut left = amount / 2;
         for (_, home) in poor {
             if left == 0 {
@@ -46,7 +59,16 @@ impl Realm {
                 continue;
             }
             let (_, paused, failed) = c.world.enterprises.health();
-            let need = f.hardship + c.world.economy.relief.missed + (paused + failed) as u32;
+            let chronic = if c.cycle().is_some_and(crisis::Cycle::dynamic) {
+                f.households
+                    .keys()
+                    .filter(|&&id| c.world.wealth.hardship_days(id) >= 3)
+                    .count() as u32
+            } else {
+                0
+            };
+            let need =
+                f.hardship.max(chronic) + c.world.economy.relief.missed + (paused + failed) as u32;
             if distressed && need > 0 {
                 requests.push((need, i));
             } else if !distressed && need == 0 && f.arrears == 0 {

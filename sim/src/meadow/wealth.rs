@@ -35,6 +35,32 @@ pub struct Wealth {
     falls: u64,
 }
 
+impl Wealth {
+    pub(super) fn hardship_days(&self, home: Id) -> u32 {
+        self.homes.get(&home).map_or(0, |h| h.poor_days)
+    }
+    /// Percent of households in poverty and Gini (0..100) across homes,
+    /// using each home's liquid crowns per resident at last midnight.
+    pub fn inequality(&self) -> Option<(u32, u32)> {
+        if self.homes.is_empty() {
+            return None;
+        }
+        let mut values: Vec<_> = self.homes.values().map(Snapshot::per_head).collect();
+        values.sort_unstable();
+        let n = values.len() as i128;
+        let poor = values.partition_point(|v| *v < POVERTY);
+        let mut weighted = 0;
+        let mut total = 0;
+        for (i, v) in values.into_iter().enumerate() {
+            weighted += (2 * i as i128 + 1 - n) * i128::from(v);
+            total += i128::from(v);
+        }
+        Some((
+            (100 * poor as i128 / n) as u32,
+            (100 * weighted).checked_div(n * total).unwrap_or(0) as u32,
+        ))
+    }
+}
 impl City {
     pub(super) fn wealth_day(&mut self) {
         let day = self.day();
@@ -173,6 +199,29 @@ impl City {
 mod tests {
     use super::*;
 
+    #[test]
+    fn dynamic_inequality() {
+        let mut w = Wealth::default();
+        assert_eq!(w.inequality(), None);
+        for i in 1..=2 {
+            w.homes.insert(
+                i,
+                Snapshot {
+                    cash: 0,
+                    people: 2,
+                    tenant: i.into(),
+                    gift: 0,
+                    change: 0,
+                    poor_days: 1,
+                },
+            );
+        }
+        assert_eq!(w.inequality(), Some((100, 0)));
+        w.homes.get_mut(&1).unwrap().cash = 16;
+        assert_eq!(w.inequality(), Some((50, 50)));
+        w.homes.get_mut(&2).unwrap().cash = 16;
+        assert_eq!(w.inequality(), Some((0, 0)));
+    }
     #[test]
     fn private_aid_conserves_cash_and_tracks_mobility() {
         let mut city = City::new(46, [36, 12, 16, 30, 24]);
