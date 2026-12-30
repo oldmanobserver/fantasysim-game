@@ -49,6 +49,25 @@ The corrected run completed 5,184,000 realm steps and 31,104,000 city steps. All
 
 Stopped the original pre-fix run after five complete checkpoints. Population rose from 84 to 677 in year one and 2,361 in year five. Yearly processing rose from 37.6 to 407.2 seconds. The 95th percentile day rose from 204 to 1,513 ms. At year five, cash totaled 406,227 crowns, but Map 2 held only 1,260. Employment ranged from 27% to 47% and every city was below 75% on every daily sample in years three through five. Map 5 reached only 103 residents while the other five each passed 440. This is evidence of uneven development and a scaling concern. The different code revisions and overlapping verification work limit precise timing comparisons.
 
+## Household prosperity trials
+
+Two 20-year runs used the fiscal recovery fixture with housing assistance and weekly zoning off. The only switch between them was mutual aid. No grants were needed. Annual town and pass records matched across runs, including 120 town reload comparisons per run. This one starting region cannot show how aid changes a poorer economy. The comparison below measures the combined changes.
+
+| Measure | Fiscal recovery | Household prosperity |
+| --- | ---: | ---: |
+| Peak population at annual checkpoints | 187 | 215 |
+| Final population | 156 | 185 |
+| City-days with missed meals | 9,771 | 3,508 |
+| City-days below 75% employment | 6,670 | 10,788 |
+| Deliveries | 18,837 | 21,017 |
+| Final household crowns | 7,559,788 | 129,288 |
+| Final business crowns | 149,203 | 31,357 |
+| Final treasury crowns | 281,205 | 285,294 |
+
+Each trial samples 43,200 city-days. A missed meal counts once per city-day regardless of the number of portions missed. Employment was 95 to 100% in each town at the final checkpoint despite more frequent shortfalls over the full run. Neither formal hardship nor public arrears appeared in daily samples. Simulation time was 244 and 245 seconds with overlapping verification and builds.
+
+The dashboard reports annual flows. Town CSVs retain cumulative event counters and annual spending. Each new trial recorded 63 births, 44 deaths, eight recruits, 44 household-backed expansions and 3,300 crowns returned. Recruitment excludes replacement guardians and ordinary migration. Entertainment and furnishing fees sent 7,456,272 crowns outside the region. These fees model purchases without physical cargo. Lower savings alone cannot establish better living standards. Test local production and spending limits alongside job creation, especially in towns 1 and 5. Population still declined from its peak.
+
 ## Fiscal recovery trials
 
 Two more 20-year runs used the same six cities, housing assistance and no weekly development. Both completed 120 city reload comparisons each. With or without mutual aid, all annual town and pass CSV rows matched. No intercity grant was needed under the financing rules. These runs do not measure the impact of emergency transfers on poorer starts. The prior columns below refer to the regional strategy trials immediately before these changes.

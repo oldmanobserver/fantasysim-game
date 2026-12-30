@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Household prosperity 7 | Record matched household trials and desktop verification
+
+Both twenty-year runs passed. All 30 dashboard options rendered in the script check across 20 years. Verify passed 500 tests, replay and capture with route targets met. One additional recruitment regression passed separately. Design updates in the items repository are at dd95d5f.
+
 ## 2026-12-30 | Household prosperity 6 | Explain household rules and test recruitment limits
 
 Updated the player guide. A targeted village regression passed for insufficient meals, no spare room and two requests for one opening.
