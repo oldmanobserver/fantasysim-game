@@ -5,9 +5,11 @@ mod diplomacy;
 mod factions;
 mod government;
 mod office;
+mod relations;
 pub use factions::*;
 pub use government::*;
 pub use office::*;
+pub use relations::*;
 mod land;
 mod mutual;
 mod planning;
@@ -164,6 +166,9 @@ impl Realm {
         self.book.lines.retain(|l| !l.key.includes(id));
         self.book.withdraw(id);
         self.book.members.remove(i);
+        for member in &mut self.book.members {
+            member.government.ties.remove(&id);
+        }
         self.towns.remove(i);
         self.book.active = 0;
         Ok(())
@@ -226,6 +231,7 @@ impl Realm {
             || !book.valid_migration()
             || !book.valid_trade()
             || !book.valid_pacts()
+            || !book.valid_relations()
             || book.active >= n
             || book.sizes.len() != n
             || book.world_id == 0
@@ -240,6 +246,9 @@ impl Realm {
             if m.id == 0
                 || m.id >= book.next
                 || m.joined > book.tick
+                || m.government
+                    .leader
+                    .is_some_and(|g| g.identity.world == 0 || g.since * DAY < m.joined)
                 || m.source.is_some_and(|v| v >= LIMIT)
                 || book.members[..i]
                     .iter()

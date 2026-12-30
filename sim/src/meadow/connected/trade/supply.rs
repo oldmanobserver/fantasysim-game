@@ -134,7 +134,11 @@ impl Realm {
         };
         let mut offers = Vec::new();
         for (i, m) in self.book.members.iter().enumerate() {
-            if i == j || m.supply != Supply::Delegate {
+            if i == j
+                || m.supply != Supply::Delegate
+                || m.government.sanctions(to)
+                || self.book.members[j].government.sanctions(m.id)
+            {
                 continue;
             }
             let key = Key {
@@ -186,6 +190,12 @@ impl Realm {
                 3
             } else {
                 5
+            };
+            // Alliance concessions apply only to new autonomous offers.
+            let ask = if m.government.relation(to).alliance {
+                ask - 1
+            } else {
+                ask
             };
             l.negotiated = true;
             l.revision += 1;
@@ -249,6 +259,50 @@ impl Realm {
 mod tests {
     use super::super::tests::village;
     use super::*;
+    #[test]
+    fn alliance_prices_and_sanctions() -> Result<(), String> {
+        let mut realm = Realm::create(88);
+        for spare in [100, 0] {
+            let mut c = village();
+            c.world.economy.spares = spare;
+            c.world.economy.tool_use = [1; 7];
+            realm.add(c, None)?;
+            let m = realm.book.members.last_mut().unwrap();
+            m.supply = Supply::Delegate;
+            m.government.enabled = true;
+        }
+        let (mut w, mut c) = realm.activate(1)?;
+        w.book.members[1]
+            .government
+            .ties
+            .entry(1)
+            .or_default()
+            .grievance = 5;
+        assert!(w.source(&mut c, 1, Cargo::Tools, 10, 100).is_none());
+        w.book.members[1].government.ties.clear();
+        w.book.members[0]
+            .government
+            .ties
+            .entry(2)
+            .or_default()
+            .alliance = true;
+        assert_eq!(
+            w.source(&mut c, 1, Cargo::Tools, 10, 100),
+            Some((1, 10, 10))
+        );
+        w.book.members[1]
+            .government
+            .ties
+            .entry(1)
+            .or_default()
+            .grievance = 5;
+        for _ in 0..DAY {
+            w.match_orders(&mut c);
+        }
+        assert_eq!(c.world.economy.spares, 10);
+        assert_eq!(w.book.members[0].government.relation(2).deliveries, 1);
+        Ok(())
+    }
     #[test]
     fn supply_fallback() -> Result<(), String> {
         let mut w = Realm::create(122);

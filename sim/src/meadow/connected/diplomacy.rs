@@ -26,6 +26,7 @@ impl Book {
         for m in &mut self.members {
             let g = &mut m.government;
             if (m.id == id || g.partner == Some(id)) && g.partner.is_some() {
+                g.cancel_alliance();
                 g.partner = None;
                 g.weeks = 0;
                 g.record(self.tick / DAY, format!("Pact ended / Map {id} withdrew"));
@@ -52,6 +53,7 @@ impl Realm {
     }
 
     pub(super) fn diplomacy(&mut self, live: &mut City, day: u64) {
+        self.grievances(live, day);
         let members = &self.book.members;
         if !members.iter().any(|m| m.government.enabled) {
             return;
@@ -64,7 +66,12 @@ impl Realm {
                 }
                 let m = &members[i];
                 (0..members.len())
-                    .filter(|&j| j != i && eligible(j))
+                    .filter(|&j| {
+                        j != i
+                            && eligible(j)
+                            && !m.government.sanctions(members[j].id)
+                            && !members[j].government.sanctions(m.id)
+                    })
                     .max_by_key(|&j| {
                         let p = &members[j];
                         let route = self.book.lines.iter().any(|l| {
@@ -82,6 +89,7 @@ impl Realm {
                                 | (Mandate::Work, Mandate::Work)
                         );
                         (
+                            m.government.relation(p.id).trust / 10,
                             route,
                             complementary,
                             m.government.survey.affinity(&p.government.survey),
@@ -103,6 +111,7 @@ impl Realm {
                 if let Some(old) = g.partner {
                     g.record(day, format!("Pact with Map {old} ended"));
                 }
+                g.cancel_alliance();
                 g.partner = partner;
                 g.weeks = 0;
                 if let Some(id) = partner {
@@ -120,6 +129,19 @@ impl Realm {
                 );
             }
         }
+        for i in 0..self.book.members.len() {
+            let Some(cap) = self.book.pact_limit(i) else {
+                continue;
+            };
+            let g = &mut self.book.members[i].government;
+            if g.weeks == 1 {
+                g.record(
+                    day,
+                    format!("Proposed {} cr / agreed {cap} cr weekly", g.proposal()),
+                );
+            }
+        }
+        self.review_alliances(day);
         for (i, &bid) in bids.iter().enumerate() {
             let Some(j) = bid.filter(|&j| i < j && bids[j] == Some(i)) else {
                 continue;
@@ -133,7 +155,9 @@ impl Realm {
             } else {
                 (j, i)
             };
-            let amount = balance(from).min(-balance(to)).min(12);
+            let amount = balance(from)
+                .min(-balance(to))
+                .min(self.book.pact_limit(i).unwrap());
             if amount <= 0 || self.town(live, from).world.finance.arrears > 0 {
                 continue;
             }

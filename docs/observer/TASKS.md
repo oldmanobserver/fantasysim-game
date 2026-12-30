@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Political life 3 | Negotiate aid limits and remember alliances and sanctions
+
+Verified alliance formation, customs rupture, recovery and reload. A separate trade test confirms the alliance discount, rejected new business and completion of prior cargo.
+
 ## 2026-12-30 | Political life 2 | Connect faction support to worship and local traditions
 
 Household survey test passed for hardship, competing customs and library exchange. Ancestry informs diplomatic affinity and attendance determines civic preferences.

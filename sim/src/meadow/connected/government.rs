@@ -14,6 +14,8 @@ pub struct Government {
     #[serde(default)]
     pub survey: Survey,
     #[serde(default)]
+    pub ties: BTreeMap<u64, Relation>,
+    #[serde(default)]
     pub leader: Option<Governor>,
     #[serde(default)]
     pub successions: u32,
