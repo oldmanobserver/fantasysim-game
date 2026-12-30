@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Underways 2 | Explore three cave chambers and retrieve stranded volunteers
+
+Guild parties chart the shaft, gallery and vault. Rescuers retrace mapped chambers and carry the casualty back before another relic attempt. Seven focused tests passed including save continuity underground and after injury.
+
 ## 2026-12-30 | Underways 1 | Train returning volunteers and equip them from earnings
 
 Six wilderness tests passed. Two returns fund permanent role equipment and four grant mastery. Purse validation includes the purchase.

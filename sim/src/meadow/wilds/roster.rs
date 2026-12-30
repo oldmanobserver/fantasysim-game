@@ -75,7 +75,11 @@ impl Ruin {
         };
         let choose = |role, exclude| {
             (0..9u8)
-                .filter(|&n| n != exclude && heroes[n as usize].ready <= now)
+                .filter(|&n| {
+                    Some(n) != self.mission.stranded
+                        && n != exclude
+                        && heroes[n as usize].ready <= now
+                })
                 .max_by_key(|&n| {
                     (
                         n % 3 == role,

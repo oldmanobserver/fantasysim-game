@@ -14,6 +14,8 @@ pub struct Ruin {
     pub party: Option<[u8; 2]>,
     #[serde(default)]
     pub setbacks: u8,
+    #[serde(default)]
+    pub mission: Mission,
     pub at: Id,
     pub former: Option<CastleKind>,
     pub gate: Id,
@@ -28,7 +30,43 @@ pub struct Ruin {
     pub returned: Option<u64>,
     pub company: Option<u8>,
 }
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Mission {
+    pub mapped: u8,
+    pub stranded: Option<u8>,
+    pub depth: u8,
+    pub carrying: bool,
+    pub rescues: u8,
+}
+pub const ROOMS: [&str; 3] = ["Entry shaft", "Echo gallery", "Ember vault"];
 impl Ruin {
+    pub fn dungeon(&self) -> bool {
+        self.contract && self.cave()
+    }
+    fn search(&mut self, team: &mut Company, heroes: &[Adventurer; 9]) {
+        let mut limit = 12;
+        if self.dungeon() {
+            let room = team.study / 4;
+            self.mission.mapped = self.mission.mapped.max(room + 1);
+            limit = 4 * (room + 1);
+        }
+        team.study = (team.study + 1 + self.skill(heroes, 0)).min(limit);
+    }
+    fn valid_mission(&self) -> bool {
+        let m = &self.mission;
+        if !self.contract {
+            return *m == Mission::default();
+        }
+        m.mapped <= if self.dungeon() { 3 } else { 0 }
+            && m.depth <= m.mapped
+            && m.stranded.is_none_or(|i| i < 9 && self.found.is_none())
+            && (m.stranded.is_some() || m.depth == 0)
+            && (!m.carrying || (m.stranded.is_some() && self.company.is_some()))
+            && self.setbacks == m.rescues.saturating_add(u8::from(m.stranded.is_some()))
+            && (!self.dungeon() || self.found.is_none() || m.mapped == 3)
+    }
+
     pub fn cave(&self) -> bool {
         self.former.is_none() && self.at % 3 == 1
     }
@@ -95,6 +133,7 @@ impl City {
             former: Some(e.kind),
             contract: false,
             party: None,
+            mission: Mission::default(),
             setbacks: 0,
             founded: day,
             pressure: 0,
@@ -204,6 +243,7 @@ impl City {
             former: None,
             contract,
             party: None,
+            mission: Mission::default(),
             setbacks: 0,
             founded,
             pressure: 0,
@@ -326,14 +366,14 @@ impl City {
             if !self.passable_trail(&t.route) {
                 if self.world.ticks.is_multiple_of(80) {
                     if let Some(route) = self.trail(r.at) {
-                        t.progress = if r.found.is_some() {
+                        t.progress = if r.found.is_some() || r.mission.carrying {
                             route.len() - 1
                         } else {
                             0
                         };
                         t.route = route;
                         t.study = 0;
-                    } else if r.found.is_none() {
+                    } else if r.found.is_none() && !r.mission.carrying {
                         t.route.clear();
                         t.progress = 0;
                         t.study = 0;
@@ -364,12 +404,22 @@ impl City {
                 }
                 r.pressure = r.beasts * 2;
             }
-            if t.retreat || r.found.is_some() {
+            if t.retreat || r.found.is_some() || r.mission.carrying {
                 if t.progress > 0 {
                     t.progress -= 1;
                     continue;
                 }
-                if t.retreat {
+                if r.mission.carrying {
+                    let id = r.mission.stranded.take().expect("validated rescue");
+                    let rest = 720 >> r.skill(&w.heroes, 1);
+                    w.heroes[id as usize].ready = self.world.ticks.saturating_add(rest);
+                    r.mission.depth = 0;
+                    r.mission.carrying = false;
+                    r.mission.rescues = r.mission.rescues.saturating_add(1);
+                    r.company = None;
+                    r.party = None;
+                    changed = true;
+                } else if t.retreat {
                     r.company = None;
                     r.party = None;
                     t.retreat = false;
@@ -386,6 +436,13 @@ impl City {
                 t.study = 0;
             } else if t.progress + 1 < t.route.len() {
                 t.progress += 1;
+            } else if r.mission.stranded.is_some() {
+                // The relief party retraces known chambers. No second bounty.
+                if t.study < r.mission.depth * 4 {
+                    t.study += 2;
+                } else {
+                    r.mission.carrying = true;
+                }
             } else if hostile
                 && u16::from(r.pressure)
                     > 3 + guard
@@ -395,11 +452,16 @@ impl City {
             {
                 t.retreat = true;
                 r.injury(&mut w.heroes, self.world.ticks);
+                if let Some([lead, _]) = r.party {
+                    r.mission.stranded = Some(lead);
+                    r.mission.depth = if r.dungeon() { t.study.div_ceil(4) } else { 0 };
+                    changed = true;
+                }
                 if !r.contract && r.losses < 40 && self.finance_charge(4) {
                     r.losses = r.losses.saturating_add(4);
                 }
             } else {
-                t.study = (t.study + 1 + r.skill(&w.heroes, 0)).min(12);
+                r.search(t, &w.heroes);
                 if t.study >= 12 {
                     r.found = Some(day);
                     r.beasts = 0;
@@ -432,7 +494,8 @@ impl City {
         let mut occupied = std::collections::BTreeSet::new();
         let mut active = [false; 3];
         for r in &w.ruins {
-            if r.beasts > 4
+            if !r.valid_mission()
+                || r.beasts > 4
                 || r.response > 5
                 || (r.found.is_some() && r.beasts > 0)
                 || (!r.contract && r.setbacks != 0)
@@ -456,7 +519,10 @@ impl City {
                     return false;
                 }
                 if r.returned.is_none() {
-                    if active[k] || w.teams[k].route.last() != Some(&r.at) {
+                    if (w.teams[k].study == 12 && r.found.is_none() && r.mission.stranded.is_none())
+                        || active[k]
+                        || w.teams[k].route.last() != Some(&r.at)
+                    {
                         return false;
                     }
                     active[k] = true;
@@ -556,8 +622,39 @@ mod tests {
         assert!(c.world == copy.world);
         let r = &c.world.wilds.ruins[0];
         assert!(r.returned.is_some() && r.response > 0);
+        assert!(r.mission.rescues > 0 && r.mission.stranded.is_none());
+        assert_eq!(r.mission.mapped, 3);
         assert_eq!((r.beasts, r.losses), (0, 0));
         assert_eq!(c.world.wilds.heroes.iter().map(|h| h.purse).sum::<u8>(), 8);
+        Ok(())
+    }
+    #[test]
+    fn underground_replay() -> Result<(), String> {
+        let mut c = guild_town()?;
+        c.toggle_contracts();
+        for _ in 0..5040 {
+            c.step();
+            if c.world
+                .wilds
+                .ruins
+                .first()
+                .is_some_and(|r| r.mission.mapped == 2)
+            {
+                break;
+            }
+        }
+        assert_eq!(c.world.wilds.ruins[0].mission.mapped, 2);
+        let mut copy = town();
+        copy.restore(&c.encode()?)?;
+        for _ in 0..240 {
+            c.step();
+            copy.step();
+        }
+        assert!(copy.world == c.world);
+        let r = &mut c.world.wilds.ruins[0];
+        assert!(r.returned.is_some() && r.mission.mapped == 3);
+        r.mission.stranded = Some(9);
+        assert!(!c.valid_wilds());
         Ok(())
     }
     #[test]
