@@ -73,7 +73,12 @@ impl Realm {
             // Once a week, cover gaps that persist outside a named shock.
             let recovery = self.book.tick.is_multiple_of(7 * DAY)
                 && f.cash - f.debt - f.arrears < (7 * f.spending).max(500) + 100;
-            if (distressed || recovery) && need > 0 {
+            // A dynamic shock can affect affluent towns too. Reserve external
+            // funds for towns unable to cover a month and projected losses.
+            let gap =
+                (30 * f.spending).max(500) + f.debt + f.arrears + (-f.monthly_net()).max(0) + 100
+                    - f.cash;
+            if (distressed || recovery) && need > 0 && (!dynamic || gap > 0) {
                 requests.push((need, i));
             } else if !distressed && need == 0 && f.arrears == 0 {
                 let reserve = (f.spending * 30).max(500);
@@ -166,6 +171,28 @@ mod tests {
         }
         println!("Score {low} to {high}, grants {grants}, harvest failures {failures} town-days, demand crashes {crashes} town-days");
         assert_eq!((failures, crashes), (42, 84));
+        Ok(())
+    }
+    #[test]
+    fn crisis_aid_dynamic_requests_require_a_financing_gap() -> Result<(), String> {
+        let (mut w, mut c) = pair()?;
+        c.cycle_mut().unwrap().toggle_events(1);
+        for _ in 0..300 {
+            assert!(c.cycle_mut().unwrap().extract(1));
+        }
+        assert_eq!(c.cycle().unwrap().resting(), 1);
+        c.world.finance.hardship = 2;
+        c.world.finance.cash = 20000;
+        let donor = w.towns[1].as_mut().unwrap();
+        donor.world.finance.hardship = 0;
+        donor.world.economy.relief.missed = 0;
+        w.book.tick = 7 * DAY;
+        w.mutual_aid(&mut c);
+        assert_eq!(c.cycle().unwrap().received, 0);
+        c.world.finance.cash = 500;
+        w.book.tick += 7 * DAY;
+        w.mutual_aid(&mut c);
+        assert!(c.cycle().unwrap().received > 0);
         Ok(())
     }
     #[test]

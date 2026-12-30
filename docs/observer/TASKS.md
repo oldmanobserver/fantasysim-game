@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional strategy 6 | Direct dynamic relief to towns with a financing gap
+
+Require an additional cash shortfall before requesting outside support during dynamic shocks. Covered an exhausted deposit in both solvent and underfunded towns. Workspace tests passed.
+
 ## 2026-12-30 | Regional strategy 5 | Protect donors against repeated relief costs during dynamic shocks
 
 The first six-town aid trial ended with 3948 treasury crowns. Dynamic donors now cover a second reserve and monthly losses and release up to one ninetieth of surplus daily. All three aid checks passed, including the new donor threshold regression.
