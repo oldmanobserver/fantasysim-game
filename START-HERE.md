@@ -2,6 +2,8 @@
 
 Open a local coding session with both existing folders accessible. A chat with only an attachment can work on that copy. Confirm the actual workspace before editing. The two repositories stay independent.
 
+Open **C > Frontiers > Frontier defense** to [fund militia and defend Connected Realms passes](Alder-Vale.md#frontier-defense).
+
 Open **C > Frontiers > Route security** to inspect [bandit camps, guard bids and insurance](Alder-Vale.md#route-security). Joint patrols require approval in each participating town.
 
 Open **C > Frontiers > Bounty board** for [repeat hunts and Connected Realms guards](Alder-Vale.md#bounty-board-and-caravan-guards). Enable Bounties separately in each paying town.

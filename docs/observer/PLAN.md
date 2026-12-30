@@ -2,6 +2,10 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Frontier defense | December 30
+
+Read [Frontier defense](../../Alder-Vale.md#frontier-defense). Local weekly recruitment lives in wilds/militia.rs. The daily connected review in connected/border.rs allocates the remaining volunteers by risk, settles claims and advances campaigns before dispatch. Each pass shares a single security record across directions. Defense offers and commercial alliances have separate consent. Test with the muster filter and review connected_muster.png. Human review should compare switching sides, interrupted campaigns and scarce troops across several passes.
+
 ## Regional security | December 30
 
 Read [Route security](../../Alder-Vale.md#route-security). The connected book owns one camp per trading pair and one shared insurance balance. Both dispatch paths decide cover after reserving cargo. Trade settlement resolves a raid on successful progress to tick 360. Remaining goods count against inbound capacity and the original payment is still due to the seller. Closure and storage checks run before progress.

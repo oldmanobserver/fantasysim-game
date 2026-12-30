@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Frontier defense 6 | Publish frontier defense guide and verification results
+
+Game f924c0e through d055358 in sim/src/meadow and preview/src/ford/meadow. Items 4a68d03 through 121fefd in 2026/Requirements and docs/observer/CONTENT.md. Verify.ps1 passed 471 tests, format, build, lint, replay, graphics and route targets. Two extra regressions passed in the six focused checks with strict simulation lint. See target/reviews/20261230-163822-270.zip and target/settings-review/connected_muster.png. Human balance review remains open. Next evaluate logistics, readiness and campaign costs across several passes.
+
 ## 2026-12-30 | Frontier defense 5 | Verify campaign replay and scarce forces across three towns
 
 All six muster tests and strict simulation lint passed. The extra two regressions compare campaign outcomes after a map switch, reject an invalid protection timer and check allocation under sanctions.

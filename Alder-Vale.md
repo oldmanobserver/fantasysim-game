@@ -373,6 +373,16 @@ Open **C > Frontiers > Bounty board** to inspect local work and Connected Realms
 
 Each connected town supplies one regional warden. They travel with paid cargo, earn three crowns on delivery and can take another escort from the destination for one day. Visiting wardens have hiring priority. Without another job they spend one day returning home. The board shows their town or journey and lifetime earnings. These wardens are separate from the nine local volunteers.
 
+### Frontier defense
+
+Open **C > Frontiers > Frontier defense**. Funding starts off. Turn on **Threats** and click **Funding OFF** to cycle through Watch (up to three volunteers), Levy (up to six) and Off. At the weekly muster, one in two working-age residents outside manual guard duty can serve part time. Each costs 2 cr a week. Arrears prevent recruitment and a limited treasury keeps at least 500 cr. Unlimited funds waive payment but the panel still totals nominal upkeep. Turn off threats or funding to stand down immediately.
+
+One volunteer stays home to support wilderness patrols. To deploy the rest, link towns, build market roads to both gates and send cargo with threats on at both ends. Choose **Next pass** to inspect each corridor. Every day, the towns assign up to three volunteers each per pass, starting with the most dangerous. Orders apply to all of that town's passes.
+
+- **Claims** lets a town hold a pass. Rival claims raise raid risk by one and cost enabled governments up to five trust points. On the third day, more troops win control, with one bonus point for a supplied outpost. Equal forces share control. Neither side loses land or buildings.
+- **Defense pact** needs matching offers, available troops and no sanctions. Allies share competing claims. A held pass or active pact reduces raid risk by one. Withdrawal takes effect at daily review.
+- **Campaigns** sends troops against camps at strength three or higher. Enable campaigns in both allied towns to combine forces. Without a pact only the stronger force fights. On day three, two points per attacking volunteer must match or exceed camp strength. Victory keeps the road clear for fourteen days without new patrol, escort or insurance charges. Defeat delays another attempt for seven days.
+
 ### Route security
 
 Open **C > Frontiers > Route security**. Choose **Next route** to inspect the current town's contested roads. This covers Connected Realms freight with cart roads and gates at both ends. Both towns must have **Threats** on at departure and at the crossing for a raid. Either town can turn threats off before the crossing. The seller's existing departure delays are separate.
