@@ -35,7 +35,7 @@ Each eligible council approaches one other town. It compares trust in bands of t
 
 **Relief pacts** require open customs and normal funds. The smaller offer sets the weekly limit, with a vacant office offering 12 crowns. Transfers cover the partner's reserve shortfall up to the donor's available surplus. **End delegation** withdraws immediately.
 
-**Trade alliances** require two or more pact reviews, trust of at least 30 on both sides and no grievances. Each completed shipment adds one trust for participating councils. Weekly pact reviews add eight, or twelve with an Envoy. New delegated deals between allies lower the asking price by one crown per unit. Market prices can still exceed that floor. Both towns must also delegate supply to negotiate these purchases.
+**Trade alliances** require two or more pact reviews, trust of at least 30 on both sides and no grievances. Each completed shipment adds one trust for participating councils. Weekly pact reviews add eight, or twelve with an Envoy, plus two for a shared active tradition. New delegated deals between allies lower the asking price by one crown per unit. Market prices can still exceed that floor. Both towns must also delegate supply to negotiate these purchases.
 
 **Sanctions** apply when a pact partner alone closes customs at review. The other council loses 25 trust in that partner and records five grievance points. At three or more points it blocks new delegated deals and pacts with that town. Reopen both customs gates. Each open review clears one point, or two with an Envoy. Sanctions leave standing orders and loaded cargo intact. Ordinary route closures can still delay a cart.
 
@@ -735,6 +735,27 @@ B > Economy > Departments cycles roads, care, schools and safety through 100%, 5
 ## P54 Economic cycles
 
 B > Economy > Economic cycles shows the live demand score, household hardship, idle firms, trade access and debt pressure. Prosperity at +35 raises cottage pay by one crown per home. Recession at -8 cuts it by one. At -12 with at least 4,000 debt, arrears or receivership, private credit freezes and cottage pay falls by two. A 200-crown bridge payment goes to up to ten firms with the least cash. It supports demand and unfreezes private credit for ten live days. Wait 30 live days between payments. Restore exports and reduce debt for lasting recovery. The Ledger projection uses the current rate and does not advance the live cycle.
+
+## Civic associations and festivals
+
+Open **P > Peoples > Associations** in a standalone or connected town. Place a service beside a road and let residents staff and attend it. At midnight, participating homes count toward influence. Each group gains up to three points a day from attendance, up to 100. A funded active custom adds one more point for merchants, artisans or the grove. A day without members costs three points.
+
+| Association | Attendance | Sponsored services | Celebration |
+| --- | --- | --- | --- |
+| Merchants | Guild | Guild, Exchange, Merchants, Bank, Mint | Market fair |
+| Artisans | Forge | Forge, Great Forge, Engineering, Masons, Academy | Craft parade |
+| Grove circle | Grove | Grove, Sacred Grove, Druids, Life Tree, Granary | Bloom feast |
+| Hearth | Temple | Temple, Cathedral, Ancestors, Shelter, Kitchen, Hospital | Lantern supper |
+
+**Dues** and **Grants** are separate permissions. Both start off. With normal funds, weekly dues collect one crown from a participating household with wages and more than 50 crowns. Homes with several memberships rotate which group they fund. Each group holds at most 150 crowns. Turning off contributions leaves existing funds available.
+
+**Grants** authorize a weekly award of 12 crowns to one active association with room for the full payment. Influence and a low balance raise priority. A guild chair favors merchants and artisans. Otherwise the grove and Hearth have the advantage. Arrears suspend awards. The treasury must keep at least 500 crowns or 30 days of spending, whichever is greater, after debt. The Hearth congregation with at least ten crowns can give two to the poorest household below eight each week.
+
+**Construction.** At ten influence, a group with members automatically offers up to a quarter of the price from its fund. Check **Public services** for the discounted cost and the sponsoring group. All four can sponsor a library. A failed placement spends nothing. Undo restores the pledge.
+
+**Celebrations.** Every 30 live days, one active group with 15 influence and eight crowns can pay eight crowns to host a seven-day celebration. Groups that have held fewer festivals have priority. Look for colored pennants at the host service. Participating homes receive five to ten bonus joy. The annual Hearth vigil has its own schedule and budget.
+
+After three celebrations, an association with current members counts as an active tradition. In Connected Realms, shared traditions improve partner preference and grant two extra trust points at each weekly relief pact review. The bonus applies once per pair.
 
 ## P55 Peoples and shared traditions
 

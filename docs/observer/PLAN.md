@@ -2,6 +2,12 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Civic associations | December 30
+
+See [funding and festivals](../../Alder-Vale.md#civic-associations-and-festivals). Live local midnights read attendance after the culture and temple reviews. The association funds are earmarked outside accounts. Dues and grants transfer money out of local accounts. Charity returns two crowns. Service construction charges only the town share. Festival and sponsorship costs consume the earmarked balance directly. Existing service validation and undo cover the whole placement.
+
+Run the associations unit tests, community_and_frontier_controls and settings_offscreen. Review vale_associations.png. Future balance checks should compare grant concentration and project affordability across mixed populations, sustained hardship and longer institutional histories.
+
 ## Town government | December 30
 
 See the [design audit](Road-to-1.md) and [player guide](../../Alder-Vale.md#elect-a-council-and-negotiate-aid). Member.government owns the optional 28-day mandate, ballot totals, partner ID, duration and last twelve decisions. The Atlas displays eight. A meeting uses world days divisible by seven after crisis aid and before supply delegation. Local grants transfer cash within a city. Reciprocal offers use an immutable snapshot. Settlement posts opposite outside balances. Manual towns stay outside both mechanisms.
