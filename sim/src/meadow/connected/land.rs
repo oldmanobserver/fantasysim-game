@@ -32,6 +32,8 @@ pub struct Site {
     #[serde(default)]
     pub supplied: bool,
     #[serde(default)]
+    pub disrupted_until: u64,
+    #[serde(default)]
     pub charter: bool,
     #[serde(default)]
     pub zoned: Option<u64>,
@@ -82,6 +84,12 @@ impl Site {
                 self.zoned.is_some_and(|z| z <= d && d <= tick) && !self.founders.is_empty()
             })
             && self.survey <= 181
+            && (self.disrupted_until == 0
+                || self.outpost.is_some()
+                    && !self.supplied
+                    && self.zoned.is_none()
+                    && self.founded.is_none()
+                    && self.disrupted_until <= tick.saturating_add(7 * DAY))
             && self
                 .outpost
                 .is_none_or(|d| self.claimed.is_some_and(|v| v <= d && d <= tick))
@@ -103,6 +111,9 @@ impl Site {
             })
     }
     pub fn status(&self) -> &'static str {
+        if self.disrupted_until > 0 {
+            return "Contested outpost";
+        }
         if self.founded.is_some() {
             return "Village";
         }
@@ -140,7 +151,12 @@ impl Site {
             self.survey += 1;
         }
         if let Some(at) = self.outpost {
-            if (t - at).is_multiple_of(DAY) {
+            if self.disrupted_until > t {
+                return;
+            }
+            let rebuilding = self.disrupted_until != 0;
+            self.disrupted_until = 0;
+            if rebuilding || (t - at).is_multiple_of(DAY) {
                 self.supplied = if self.founded.is_some() {
                     c.council_day(self, t)
                 } else {
@@ -357,6 +373,7 @@ impl Realm {
                         survey: 0,
                         outpost: None,
                         supplied: false,
+                        disrupted_until: 0,
                         charter: false,
                         zoned: None,
                         founded: None,
@@ -773,6 +790,31 @@ mod tests {
         for _ in 0..240 {
             w.step(c);
         }
+        Ok(())
+    }
+    #[test]
+    fn muster_outpost_supply_recovers_after_defeat() -> Result<(), String> {
+        let (mut w, mut c) = setup();
+        w.policy(&mut c, Policy::Find)?;
+        w.policy(&mut c, Policy::Survey)?;
+        for _ in 0..180 {
+            w.step(&mut c);
+        }
+        w.policy(&mut c, Policy::Claim)?;
+        w.policy(&mut c, Policy::Outpost)?;
+        let tick = w.book.tick;
+        let m = &mut w.book.members[0];
+        let anchor = m.frontier.site().unwrap().anchor;
+        assert_eq!(m.disrupt(tick), Some(anchor));
+        let (mut w, mut c) = w.stage(&c)?.activate(0)?;
+        for _ in 1..7 * DAY {
+            w.step(&mut c);
+        }
+        assert!(!w.book.members[0].frontier.site().unwrap().supplied);
+        w.step(&mut c);
+        let post = w.book.members[0].frontier.site().unwrap();
+        assert!(post.supplied && post.owner == Some(1));
+        w.stage(&c)?;
         Ok(())
     }
     #[test]

@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Peace accords 3 | Contest exposed outposts and preserve inhabited territory
+
+Thirteen focused tests passed including saving a disrupted outpost and restoring its supply after seven days. A garrisoned victor has priority over rival claims during the short truce.
+
 ## 2026-12-30 | Peace accords 2 | Negotiate bilateral ceasefires and enforce shared use of passes
 
 Twelve focused tests passed. Dual-map tests covered rejection, reopening, acceptance, timer validation and a month with two clashes followed by an agreement.

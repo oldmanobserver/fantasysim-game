@@ -16,10 +16,17 @@ pub struct Peace {
     #[serde(default)]
     pub rejected: u64,
     pub weariness: [u8; 2],
+    #[serde(default)]
+    pub victor: Option<u64>,
+    #[serde(default)]
+    pub damaged: [Option<Id>; 2],
 }
 impl Peace {
     pub(super) fn valid(&self, tick: u64, ids: [u64; 2], battles: u64) -> bool {
-        self.reviewed <= battles
+        self.victor
+            .is_none_or(|id| ids.contains(&id) && battles > 0)
+            && self.damaged.iter().flatten().all(|&a| a < PLANE)
+            && self.reviewed <= battles
             && self.signed.saturating_add(self.rejected) <= self.reviewed
             && self.until <= tick.saturating_add(28 * DAY)
             && (self.until == 0) == (self.signed == 0)
@@ -105,6 +112,26 @@ impl Peace {
         let strain = town.world.finance.arrears > 0 || town.world.finance.cash < 750;
         self.weariness[s] =
             (self.weariness[s] + 22 + 10 * u8::from(loss) + 6 * u8::from(strain)).min(100);
+    }
+}
+impl Member {
+    pub(super) fn disrupt(&mut self, tick: u64) -> Option<Id> {
+        // A pass uses the nearest eligible undeveloped post to the eastern boundary.
+        let site = self
+            .frontier
+            .sites
+            .iter_mut()
+            .filter(|p| {
+                p.owner == Some(self.id)
+                    && p.outpost.is_some()
+                    && p.supplied
+                    && p.zoned.is_none()
+                    && p.founded.is_none()
+            })
+            .max_by_key(|p| (p.anchor % SIDE, std::cmp::Reverse(p.anchor)))?;
+        site.disrupted_until = tick + 7 * DAY;
+        site.supplied = false;
+        Some(site.anchor)
     }
 }
 impl Survey {

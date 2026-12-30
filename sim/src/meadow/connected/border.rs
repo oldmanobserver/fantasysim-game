@@ -215,6 +215,16 @@ impl Realm {
                 b.control = Control::Shared;
             } else {
                 b.settle(claims, power);
+                if !agree && tick < b.truce_until && claims == [true, true] {
+                    if let Some(id) = b.peace.victor {
+                        b.control = if ids[0] == id {
+                            Control::First
+                        } else {
+                            Control::Second
+                        };
+                        b.disputed_days = 3;
+                    }
+                }
             }
 
             let clash = claims == [true, true]
@@ -272,11 +282,24 @@ impl Realm {
                 }
                 if fight {
                     b.battles = b.battles.saturating_add(1);
+                    b.peace.victor =
+                        (power[0] != power[1]).then_some(ids[usize::from(power[1] > power[0])]);
+                    b.peace.damaged = [None; 2];
                     b.truce_until = tick.saturating_add(7 * DAY);
                     for s in [0, 1] {
                         let town = self.towns[ix[s]].as_mut().unwrap_or(live);
                         let peer = ids[1 - s];
                         b.peace.battle(s, power[s] <= power[1 - s], town);
+                        if power[s] < power[1 - s] {
+                            let member = &mut book.members[ix[s]];
+                            if let Some(anchor) = member.disrupt(tick) {
+                                b.peace.damaged[s] = Some(anchor);
+                                member.government.record(
+                                    tick / DAY,
+                                    format!("Pass {peer} / Outpost {anchor} cut off for 7 days"),
+                                );
+                            }
+                        }
                         let outcome = if power[s] <= power[1 - s] {
                             town.battle_wound().map_or("Withdrew".to_string(), |id| {
                                 format!("Resident {id} wounded")
