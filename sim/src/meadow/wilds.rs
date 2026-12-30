@@ -2,6 +2,8 @@
 //! including return of the relic. Camera and archive reads are pure.
 use super::*;
 use std::collections::VecDeque;
+mod caves;
+pub use caves::*;
 mod ecology;
 pub use ecology::*;
 mod roster;
@@ -40,6 +42,10 @@ pub struct Ruin {
 #[serde(deny_unknown_fields)]
 pub struct Mission {
     pub mapped: u8,
+    #[serde(default)]
+    pub passage: Option<Passage>,
+    #[serde(default)]
+    pub lock: u8,
     pub stranded: Option<u8>,
     pub depth: u8,
     pub carrying: bool,
@@ -76,18 +82,12 @@ impl Ruin {
     pub fn dungeon(&self) -> bool {
         self.contract && self.job == Job::Relic && self.cave()
     }
-    fn search(&mut self, team: &mut Company, heroes: &[Adventurer; 9]) {
-        let mut limit = 12;
+    fn search(&mut self, team: &mut Company, heroes: &[Adventurer; 9], seed: u32) {
         if self.dungeon() {
-            let room = team.study / 4;
-            self.mission.mapped = self.mission.mapped.max(room + 1);
-            limit = 4 * (room + 1);
-            // The flooded gallery rewards a medic, the vault a trained warden.
-            if room == 1 && self.has_role(1) || room == 2 && self.skill(heroes, 2) >= 2 {
-                team.study += 1;
-            }
+            self.explore(team, heroes, seed);
+        } else {
+            team.study = (team.study + 1 + self.skill(heroes, 0)).min(12);
         }
-        team.study = (team.study + 1 + self.skill(heroes, 0)).min(limit);
     }
     fn valid_mission(&self) -> bool {
         let m = &self.mission;
@@ -542,7 +542,9 @@ impl City {
                 }
             } else if hostile
                 && u16::from(r.pressure)
+                    + u16::from(t.study >= 4 && r.mission.passage == Some(Passage::Cache))
                     > 3 + guard
+                        + u16::from(t.study >= 4 && r.mission.passage == Some(Passage::Gallery))
                         + u16::from(r.response)
                         + u16::from(r.skill(&w.heroes, 2))
                         + t.experience.min(5) as u16
@@ -565,7 +567,7 @@ impl City {
                 } else if r.job == Job::Escort {
                     t.study = (t.study + 4).min(12);
                 } else {
-                    r.search(t, &w.heroes);
+                    r.search(t, &w.heroes, self.world.seed);
                 }
                 if t.study >= 12 {
                     if hostile && r.job != Job::Patrol && r.beasts > 0 && w.migrants.len() < 12 {
@@ -613,6 +615,7 @@ impl City {
         let mut active = [false; 3];
         for r in &w.ruins {
             if (!r.contract && (r.artisan || r.job != Job::Relic))
+                || !r.valid_passage(self.world.seed)
                 || !r.valid_mission()
                 || r.beasts > 4
                 || r.response > 5
@@ -907,6 +910,9 @@ mod tests {
             }
         }
         assert_eq!(c.world.wilds.ruins[0].mission.mapped, 2);
+        let cave = &c.world.wilds.ruins[0];
+        assert_eq!(cave.mission.passage, Some(Passage::Cache));
+        assert!((0..64).any(|seed| cave.passages(seed).len() != cave.passages(46).len()));
         let mut copy = town();
         copy.restore(&c.encode()?)?;
         for _ in 0..240 {
@@ -916,6 +922,7 @@ mod tests {
         assert!(copy.world == c.world);
         let r = &mut c.world.wilds.ruins[0];
         assert!(r.returned.is_some() && r.mission.mapped == 3);
+        assert!(r.cache() && c.world.wilds.heroes[r.party.unwrap()[0] as usize].rare);
         r.mission.stranded = Some(9);
         assert!(!c.valid_wilds());
         Ok(())

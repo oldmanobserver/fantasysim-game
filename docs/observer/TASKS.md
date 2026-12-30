@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Guild board 2 | Generate cave forks and carry rare equipment home
+
+Ten focused tests passed. The seed and site define two or three routes. The armory exposes explorers to extra danger and awards a permanent role bonus on return.
+
 ## 2026-12-30 | Guild board 1 | Let merchants and artisans bid for patrols, escorts and relic hunts
 
 Ten focused checks passed. A developed town supports both sponsors and rejects altered commissions. Patrols reduce local pressure and support nearby expeditions for fourteen days. Couriers slow the return trip.
