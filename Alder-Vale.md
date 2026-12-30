@@ -23,6 +23,19 @@ Unpause. With 120 uncommitted grain at the trading market, enough storage and no
 
 One seller can have 100 units on the way across all partners. Cargo already aboard goes first. For orders due together, fixed requests precede adaptive requests. Adaptive buyers with the largest percentage shortfall after incoming cargo get priority. Map IDs and goods break ties. Carriers take grain from the first eligible surface market, protecting a basket per shopper and the agreed reserve. With Mixed focus, each staffed industrial plot supplies two spare tools per world day up to a storage limit of 1,000. A staffed farm uses one available tool daily for four extra grain per town. Tools travel under separate terms. There is no freight fee.
 
+### Weather an economic crisis
+
+Open **World Atlas > Prosperity**. Compare all connected towns and inspect the highlighted map. Its score averages food coverage, formal employment, open businesses and households paying their bills. A category with no records counts as zero, so give a new town time to establish its accounts.
+
+Choose **Start crises** on each map you want to challenge. This also starts regional markets if necessary. The first harvest fails after 10 live days on Map 1, 22 on Map 2 and 34 on Map 3. The cycle repeats every 180 days. Watch **Days left** for the next change.
+
+- Stock grain or arrange imports before a harvest failure. Farms stop for seven days and then produce at half yield for seven days. Basket prices and new grain quotes can rise by up to two crowns.
+- Diversify raw material suppliers. After 300 successful extractions a site rests until the eighth daily boundary and then replenishes.
+- During a demand crash, outside shop and workshop orders fall to 20% for 14 days and recover to 60% for seven days. Struggling private firms can close temporarily after three consecutive losing reviews. Check **Enterprises** for closures. Bankrupt firms still need financing.
+- Turn **Mutual aid** on separately in each town willing to give or receive. Keep customs open and use normal funds. A healthy town can send up to 60 crowns a day, keeping debt coverage and at least 500 crowns or 30 days of spending, whichever is higher. Up to half the grant goes directly to low-income households. The rest goes to the town treasury. Grain still needs a trade route.
+
+Turning off crises clears the local cycle, deposit records, low score and aid history. Markets remain on. Turning off Markets also clears the cycle. Switch off only **Mutual aid** to stop grants and keep the crisis records.
+
 ### Protect reserves and negotiate supplies
 
 Open **World Atlas** while playing a connected town. The three buttons at the top control the loaded map. Each town saves its own choice.

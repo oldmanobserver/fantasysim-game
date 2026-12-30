@@ -87,6 +87,48 @@ mod tests {
         w.activate(0)
     }
     #[test]
+    #[ignore = "Three towns across two crisis cycles, run in release"]
+    fn crisis_year() -> Result<(), String> {
+        let mut realm = Realm::create(721);
+        for i in 1..=3 {
+            let mut c = village();
+            c.finance_action(finance::Action::Markets)?;
+            c.finance_action(finance::Action::Hiring)?;
+            let mut state = crisis::Cycle::new(i);
+            state.aid = true;
+            c.world.finance.market.as_mut().unwrap().cycle = Some(state);
+            realm.add(c, None)?;
+            realm.book.members.last_mut().unwrap().supply = Supply::Delegate;
+        }
+        let (mut w, mut live) = realm.activate(0)?;
+        let (mut low, mut high, mut grants, mut failures, mut crashes) = (100, 0, 0, 0, 0);
+        for day in 1..=360 {
+            for _ in 0..DAY {
+                w.step(&mut live);
+            }
+            let mut net = 0;
+            for i in 0..3 {
+                let c = w.town(&live, i);
+                assert!(c.valid_finance() && c.valid_textiles() && c.world.economy.conserved());
+                let score = c.prosperity().iter().sum::<u32>() / 4;
+                low = low.min(score);
+                high = high.max(score);
+                let state = c.cycle().unwrap();
+                failures += usize::from(state.crop() == 0);
+                crashes += usize::from(state.demand() == 20);
+                net += state.transfer;
+                grants += state.transfer.max(0);
+            }
+            assert_eq!(net, 0);
+            if day % 30 == 0 {
+                (w, live) = w.stage(&live)?.activate((day / 30) % 3)?;
+            }
+        }
+        println!("Score {low} to {high}, grants {grants}, harvest failures {failures} town-days, demand crashes {crashes} town-days");
+        assert_eq!((failures, crashes), (42, 84));
+        Ok(())
+    }
+    #[test]
     fn crisis_aid() -> Result<(), String> {
         let (mut w, mut c) = pair()?;
         for _ in 0..10 {

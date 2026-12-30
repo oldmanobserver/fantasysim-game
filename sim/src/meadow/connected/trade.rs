@@ -715,6 +715,11 @@ fn settle(
         cash(a, i64::from(x.cost));
         if x.regional {
             pay_producers(a, key.cargo, x.cost);
+            // Cart receipts can fund extra posts after today's roster pass.
+            // A checkpoint on this tick must see the same jobs as a reload.
+            if a.world.enterprises.hiring {
+                a.sync_economy();
+            }
         }
         l.status = format!("Paid {} for {}", x.cost, x.qty);
         return Ok(format!("r{} {}", x.revision, l.status));
@@ -1090,6 +1095,38 @@ pub(super) mod tests {
         assert_eq!(buyer.world.economy.realm_in, 30);
         assert_eq!(w.town(&buyer, 0).world.economy.realm_out, 30);
         assert!(w.book.line(k).load.is_none());
+        Ok(())
+    }
+    #[test]
+    fn crisis_supply() -> Result<(), String> {
+        let mut c = factory();
+        c.finance_action(finance::Action::Markets)?;
+        let mut l = Line::new(Key {
+            from: 1,
+            to: 2,
+            cargo: Cargo::Grain,
+        });
+        l.offer[1] = 1;
+        let normal = quote(&l, &c, &c, 0).unwrap();
+        c.world.finance.market.as_mut().unwrap().cycle = Some(crisis::Cycle::new(1));
+        let id = tile(44, 46).unwrap() + SIDE + 10;
+        for _ in 0..300 {
+            assert!(c.cycle_mut().unwrap().extract(id));
+        }
+        for _ in 0..7 {
+            c.advance_crisis();
+        }
+        assert!(!c.cycle_mut().unwrap().extract(id));
+        c.advance_crisis();
+        assert!(c.cycle_mut().unwrap().extract(id));
+        for _ in 0..2 {
+            c.advance_crisis();
+        }
+        assert_eq!(quote(&l, &c, &c, 0), Some(normal + 2));
+        for _ in 0..14 {
+            c.advance_crisis();
+        }
+        assert_eq!(quote(&l, &c, &c, 0), Some(normal));
         Ok(())
     }
     fn factory() -> City {

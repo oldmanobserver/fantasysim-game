@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional crises 5 | Refresh jobs after cart payments and test two full crisis cycles
+
+Three delegated villages ran 360 days with 12 monthly save and switch checks. Scores ranged from 36 to 100. Grants totaled 4848 crowns and balanced daily across the realm. Covered 42 town-days of failed harvests and 84 of crashed demand. Fixed a day 210 reload mismatch from newly affordable jobs after regional payment. All six focused release tests and 423 standard workspace tests passed. Updated player and technical guides.
+
 ## 2026-12-30 | Regional crises 4 | Show prosperity and local policy in the World Atlas
 
 All four standard Atlas tests and the offscreen graphics test passed. Inspected the six-town panel at 1280 by 720.

@@ -2,6 +2,14 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Economic crises and recovery | December 30
+
+Each connected town may enable a deterministic 180-day cycle under Markets. Save its phase, per-site extraction balances and recovery timers, lowest populated daily prosperity, grant totals and mutual aid choice. Older saves start with no cycle. Stagger the first failure by map ID. Crop shocks affect production and grain pricing. Respect seller price floors and existing cart terms. A separate slump reduces external orders for shops and manufacturers. Track private firms through three losing reviews and reopen temporarily closed sites in recovery, subject to normal insolvency rules.
+
+On each shared day, settle carts before matching emergency grants and reviewing delegated purchases. Rank recipients by household hardship, missed meals and closures during shocks, recovery or resource exhaustion. Rank healthy donors by uncommitted cash after debt and reserves. Both must participate, have households, use normal funds and keep customs open. Pair each town at most once. Move up to 12 crowns per need unit, capped at 60 per day and available surplus. Distribute up to half by ascending household wages, cash and address, at most six per home. Keep local outside accounts balanced and do not create inventory.
+
+The release test crisis_year runs three delegated villages for 360 days, rotating the active town through serialized checkpoints every 30 days. Check daily funding, goods conservation and balanced transfers. The controlled crisis_aid fixture tests a qualifying transfer independently of the long run.
+
 ## Regional supply resilience | December 30
 
 [Player guide](../../Alder-Vale.md#protect-reserves-and-negotiate-supplies). Each realm member stores a supply policy and the first issue from its last daily review. Defaults preserve manual trade. Reserves protects normal exports, while Delegate adds one-trip purchasing and selling between consenting towns. Existing agreements run first. After daily production and scheduled dispatch, rotate buyer order and review grain, tools, coats, stone, ore, resin and wares. A buyer can open one new shipment per good per review. Skip any existing player line for that direction and cargo, including paused orders. Skip conflicting reverse shipments and active reverse contracts.
