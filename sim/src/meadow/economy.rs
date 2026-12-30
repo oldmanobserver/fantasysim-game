@@ -21,6 +21,8 @@ pub struct Economy {
     pub realm_out: u64,
     #[serde(default, skip_serializing_if = "is_zero")]
     pub spares: u64,
+    #[serde(default)]
+    pub tool_use: [u8; 7],
     pub produced: u64,
     pub received: u64,
     pub receipts: u64,

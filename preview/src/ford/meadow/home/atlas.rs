@@ -439,14 +439,22 @@ impl Meadow {
             },
             Revise(4, 0),
         );
-        if !k.tools {
+        {
             btn(
                 c,
                 [329., 108., 232., 40.],
                 if l.adaptive[buy as usize] {
-                    "Auto grain / On"
+                    if k.tools {
+                        "Auto tools / On"
+                    } else {
+                        "Auto grain / On"
+                    }
                 } else {
-                    "Auto grain / Off"
+                    if k.tools {
+                        "Auto tools / Off"
+                    } else {
+                        "Auto grain / Off"
+                    }
                 },
                 Revise(5, 0),
             );
@@ -563,7 +571,11 @@ impl Meadow {
             } else if !k.tools {
                 "Auto grain protects local meals. Keep home remains the minimum."
             } else {
-                "Changes affect new loads only. Set quantity to zero to stop."
+                if buy {
+                    "Auto tools covers farm use until the next delivery, including incoming carts."
+                } else {
+                    "Auto tools reserves two days of local use and scales output to orders."
+                }
             },
             SOFT,
         );

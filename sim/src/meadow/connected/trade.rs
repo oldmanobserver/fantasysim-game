@@ -49,6 +49,31 @@ fn forge(c: &mut City, makers: &[(Id, u64)], room: u64) -> [u32; 4] {
     }
     report
 }
+// Forecast one order interval plus transit from the heavier of recent use
+// and today's equipped farm demand. Unfilled shifts must still signal need.
+fn tool_target(c: &City, days: u32) -> u32 {
+    let recent = c
+        .world
+        .economy
+        .tool_use
+        .iter()
+        .copied()
+        .map(u32::from)
+        .sum::<u32>()
+        .div_ceil(7);
+    let cap = if c
+        .world
+        .finance
+        .market
+        .as_ref()
+        .is_some_and(|m| m.focus == Specialty::Grain)
+    {
+        4
+    } else {
+        1
+    };
+    recent.max(c.total.staffed[0].min(cap)) * days
+}
 fn workshops(c: &mut City, reserved: u64, specialty: Specialty) {
     let (rate, limit, yield_per_farm) = match specialty {
         Specialty::Mixed => (2, 1, 4u32),
@@ -87,6 +112,8 @@ fn workshops(c: &mut City, reserved: u64, specialty: Specialty) {
     }
     let e = &mut c.world.economy;
     e.spares = (e.spares + tools).min(1000_u64.saturating_sub(reserved).max(e.spares));
+    e.tool_use.rotate_left(1);
+    e.tool_use[6] = 0;
     for farm in farms.into_iter().rev().take(limit) {
         if e.spares == 0 {
             break;
@@ -96,6 +123,7 @@ fn workshops(c: &mut City, reserved: u64, specialty: Specialty) {
             *n += yield_per_farm;
             e.produced += u64::from(yield_per_farm);
             e.spares -= 1;
+            e.tool_use[6] += 1;
         }
     }
 }
@@ -202,7 +230,6 @@ impl Book {
                 known(l.key.from)
                     && known(l.key.to)
                     && l.key.from != l.key.to
-                    && (!l.key.tools || l.adaptive == [false; 2])
                     && keys.insert(l.key)
                     && l.order.iter().chain(&l.offer).all(|&v| v <= 10000)
                     && l.order[1] > 0
@@ -236,7 +263,6 @@ impl Book {
                 .iter()
                 .any(|m| m.id != me && key.includes(m.id))
             || field > 5
-            || (field == 5 && key.tools)
         {
             return Err("Select another member".into());
         }
@@ -270,9 +296,9 @@ impl Book {
         let [qty, price, limit, days] = line.terms(buy);
         let condition = if field == 5 {
             if line.adaptive[buy as usize] {
-                "Auto grain on".into()
+                format!("Auto {} on", key.goods())
             } else {
-                "Auto grain off".into()
+                format!("Auto {} off", key.goods())
             }
         } else if buy {
             format!("budget {limit} / {days}d")
@@ -415,7 +441,7 @@ fn quote(l: &Line, a: &City, b: &City, incoming: u32) -> Option<u32> {
     let (have, need, stock) = if l.key.tools {
         (
             b.world.economy.spares as u32,
-            (b.total.staffed[0] * 7).max(7),
+            tool_target(b, l.order[3] + 1).max(1),
             a.world.economy.spares as u32,
         )
     } else {
@@ -537,17 +563,30 @@ fn review(
     let mut reserve = l.offer[2];
     let mut request = l.order[0];
     let mut funds = b.world.finance.cash;
-    if l.load.is_none() && !key.tools {
+    if l.load.is_none() {
         if l.adaptive[0] {
-            reserve = reserve.max(grain_target(a, src, false));
+            reserve = reserve.max(if key.tools {
+                tool_target(a, 2)
+            } else {
+                grain_target(a, src, false)
+            });
         }
         if l.adaptive[1] {
-            let local = b.world.economy.stock.get(&dst).copied().unwrap_or_default();
-            let gap = grain_target(b, dst, true)
-                .saturating_sub(local)
-                .saturating_sub(space[1]);
+            let (local, target) = if key.tools {
+                (
+                    b.world.economy.spares as u32,
+                    tool_target(b, l.order[3] + 1),
+                )
+            } else {
+                (Realm::available(b), grain_target(b, dst, true))
+            };
+            let gap = target.saturating_sub(local).saturating_sub(space[1]);
             if gap == 0 {
-                return Err("Grain covered locally or on the way");
+                return Err(if key.tools {
+                    "Tool demand covered"
+                } else {
+                    "Grain covered locally or on the way"
+                });
             }
             request = request.min(gap);
             funds -= b.world.finance.arrears
@@ -662,53 +701,76 @@ impl Realm {
         book.tick += 1;
         let daily = book.tick.is_multiple_of(DAY);
         let mut active_held = 0;
-        let changed = std::thread::scope(|scope| {
-            for (slot, m) in self.towns.iter_mut().zip(&mut book.members) {
-                let held = if daily {
-                    book.lines
-                        .iter()
-                        .filter(|l| l.key.tools && l.key.to == m.id)
-                        .filter_map(|l| l.load.as_ref())
-                        .map(|x| u64::from(x.qty))
-                        .sum()
-                } else {
-                    0
-                };
-                if let Some(market) = slot
-                    .as_mut()
-                    .unwrap_or(&mut *live)
-                    .world
-                    .finance
-                    .market
-                    .as_mut()
-                {
-                    market.focus = m.frontier.plan.specialty;
-                }
-                if let Some(c) = slot {
-                    let large = c.total.people >= 1000;
-                    let mut run = move || {
-                        let r = &mut m.away;
-                        let e = &c.world.economy;
-                        let (produced, consumed) = (e.produced, e.consumed);
-                        c.step();
-                        if daily {
-                            workshops(c, held, m.frontier.plan.specialty);
-                        }
-                        r.ticks += 1;
-                        r.produced += c.world.economy.produced - produced;
-                        r.consumed += c.world.economy.consumed - consumed;
-                    };
-                    if large {
-                        scope.spawn(run);
+        let changed =
+            std::thread::scope(|scope| {
+                for (slot, m) in self.towns.iter_mut().zip(&mut book.members) {
+                    // Count one contracted shipment per customer and reserve space
+                    // for inbound carts before either active or background production.
+                    let mut held = if daily {
+                        book.lines
+                            .iter()
+                            .filter(|l| l.key.tools && l.key.to == m.id)
+                            .filter_map(|l| l.load.as_ref())
+                            .map(|x| u64::from(x.qty))
+                            .sum()
                     } else {
-                        run();
+                        0
+                    };
+                    if daily
+                        && book.lines.iter().any(|l| {
+                            l.key.tools
+                                && ((l.key.from == m.id && l.adaptive[0])
+                                    || (l.key.to == m.id && l.adaptive[1]))
+                        })
+                    {
+                        let local = slot.as_ref().unwrap_or(live);
+                        let mut keep = tool_target(local, 7);
+                        let mut orders = 0;
+                        for l in book.lines.iter().filter(|l| {
+                            l.key.tools && l.key.from == m.id && l.check_terms().is_ok()
+                        }) {
+                            keep = keep.max(l.offer[2]);
+                            orders += l.offer[0].min(l.order[0]).min(l.order[2] / l.offer[1]);
+                        }
+                        // Allow one complete shift even when only one tool is missing.
+                        let goal = (keep + orders + 10).min(1000);
+                        held = (held + u64::from(1000 - goal)).min(1000);
                     }
-                } else {
-                    active_held = held;
+                    if let Some(market) = slot
+                        .as_mut()
+                        .unwrap_or(&mut *live)
+                        .world
+                        .finance
+                        .market
+                        .as_mut()
+                    {
+                        market.focus = m.frontier.plan.specialty;
+                    }
+                    if let Some(c) = slot {
+                        let large = c.total.people >= 1000;
+                        let mut run = move || {
+                            let r = &mut m.away;
+                            let e = &c.world.economy;
+                            let (produced, consumed) = (e.produced, e.consumed);
+                            c.step();
+                            if daily {
+                                workshops(c, held, m.frontier.plan.specialty);
+                            }
+                            r.ticks += 1;
+                            r.produced += c.world.economy.produced - produced;
+                            r.consumed += c.world.economy.consumed - consumed;
+                        };
+                        if large {
+                            scope.spawn(run);
+                        } else {
+                            run();
+                        }
+                    } else {
+                        active_held = held;
+                    }
                 }
-            }
-            live.step()
-        });
+                live.step()
+            });
         if daily {
             workshops(
                 live,
@@ -727,6 +789,7 @@ impl Realm {
         let mut urgency = BTreeMap::new();
         for l in &self.book.lines {
             if l.adaptive[1]
+                && !l.key.tools
                 && l.load.is_none()
                 && l.due <= self.book.tick
                 && l.check_terms().is_ok()
@@ -995,6 +1058,10 @@ pub(super) mod tests {
         ] {
             for i in 0..2 {
                 w.book.active = i;
+                if k.tools {
+                    w.book.adjust(k, 5, 0)?;
+                }
+                w.book.active = i;
                 w.book.adjust(k, 0, 10)?;
                 if k.to == i as u64 + 1 {
                     w.book.adjust(k, 1, 3)?;
@@ -1055,6 +1122,7 @@ pub(super) mod tests {
             .sum::<u64>();
         assert_eq!(farms.realm_out, works.realm_in + pending);
         assert!(works.realm_in > 0 && forged > 0 && delivered > 0);
+        assert!(works.spares < 50 && farms.spares < 50);
         println!(
             "Grain received {} tools forged {} delivered {delivered} stocks {} and {}",
             works.realm_in, forged, farms.spares, works.spares
