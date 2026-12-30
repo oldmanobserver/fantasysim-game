@@ -71,6 +71,26 @@ impl Society {
             .retain(|h, _| sites.get(h) == Some(&Homes));
     }
 }
+fn family_window(day: u64, home: Id, last: Option<u64>, retry: bool) -> bool {
+    let year = u64::from(YEAR);
+    let interval = if retry { year / 4 } else { year };
+    match last {
+        None => (day + u64::from(home) * 17).is_multiple_of(interval),
+        Some(previous) => {
+            day.saturating_sub(previous) >= 2 * year && (day - previous).is_multiple_of(interval)
+        }
+    }
+}
+
+#[test]
+fn seasonal_retry_keeps_two_year_spacing() {
+    let year = u64::from(YEAR);
+    assert!(!family_window(year + 90, 1, Some(90), true));
+    assert!(family_window(2 * year + 180, 1, Some(90), true));
+    assert!(!family_window(2 * year + 180, 1, Some(90), false));
+    assert!(family_window(3 * year + 90, 1, Some(90), false));
+}
+
 impl City {
     pub fn working_age(&self, id: u64) -> bool {
         self.world
@@ -126,7 +146,16 @@ impl City {
         let Some(net) = self.district(home) else {
             return false;
         };
-        if let Some(n) = jobs.get_or_insert_with(|| self.vacancies()).get_mut(&net) {
+        if let Some(n) = jobs
+            .get_or_insert_with(|| {
+                let mut open = self.vacancies();
+                for district in self.idle_districts() {
+                    open.remove(&district);
+                }
+                open
+            })
+            .get_mut(&net)
+        {
             if *n > 0 {
                 *n -= 1;
                 return true;
@@ -211,13 +240,23 @@ impl City {
             // A one-year window for the first child prevents a whole street
             // waiting until year two. Subsequent births are two years apart.
             let family = &s.population.families[&home];
-            let opportunity = family.last_birth.map_or_else(
-                || (day + u64::from(home) * 17).is_multiple_of(u64::from(YEAR)),
-                |last| {
-                    day.saturating_sub(last) >= 2 * u64::from(YEAR)
-                        && (day - last).is_multiple_of(u64::from(YEAR))
-                },
-            );
+            let hiring_market = self.world.enterprises.hiring
+                && self.world.finance.market.is_some()
+                && !self.world.finance.unlimited;
+            let size = members.len() as u32 + s.arrival(home);
+            let retry = hiring_market
+                && day >= u64::from(YEAR)
+                && size < self.room(home)
+                && self
+                    .world
+                    .economy
+                    .stock
+                    .get(&home)
+                    .is_some_and(|&food| food > size)
+                && members
+                    .iter()
+                    .any(|id| self.world.economy.residents[id].job.is_some());
+            let opportunity = family_window(day, home, family.last_birth, retry);
             if members.len() + (s.arrival(home) as usize) < 6
                 && day >= 32
                 && opportunity
@@ -248,12 +287,10 @@ impl City {
                 self.world.society.population.births += 1;
                 changed = true;
             }
-            // One annual review per deed. A birth takes priority over a lodger.
+            // Review local vacancies each season. Births take priority.
             else if day >= u64::from(YEAR)
-                && (day + u64::from(home) * 17).is_multiple_of(u64::from(YEAR))
-                && self.world.enterprises.hiring
-                && self.world.finance.market.is_some()
-                && !self.world.finance.unlimited
+                && (day + u64::from(home) * 17).is_multiple_of(u64::from(YEAR) / 4)
+                && hiring_market
                 && s.population.deaths > s.population.settlers
                 && self.recruit_slot(home, members.len() as u32 + s.arrival(home), &mut openings)
             {

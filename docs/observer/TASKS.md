@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Local livelihoods 3 | Give residents priority for jobs and revisit family growth each season
+
+After year one, working homes with room and food get more opportunities while keeping the two-year birth interval. Seasonal recruitment excludes districts with idle workers. Eight population tests passed.
+
 ## 2026-12-30 | Local livelihoods 2 | Fill household orders with local crews before importing
 
 Extra staff deliver made-to-order furnishings or shows through a shared daily capacity. Household panels report local spending. Both service order tests passed including closed borders and limited capacity.
