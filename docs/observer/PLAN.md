@@ -8,6 +8,12 @@ See [player instructions](../../Alder-Vale.md#connected-realms), sibling GDD 8.3
 
 Check the connected simulation tests and the Atlas menu test, then run the ignored release trial with `cargo test --release --locked -p observer-sim --lib connected::trade::tests::decade -- --ignored --nocapture`. The two-map trial serializes and reloads each year. Separate disk tests exercise recovery. Use the ignored settings_offscreen test to review connected_atlas and connected_orders. Manual review should cover six developed towns, road visibility at both exits, controller and keyboard usability and the cost of saving large worlds.
 
+## Living Frontiers | LF-A through LF-F
+
+See the [player guide](../../Alder-Vale.md#living-frontiers). The first implementation covers displaced household migration and one surface claim per connected town. Surveys and villages use the live world clock. Parent town and village share a map. Fiscal independence does not split the transport network or create a new diplomatic entity.
+
+Run the frontier tests in both simulation and preview, including the menu journey. The ignored settings_offscreen test includes lf_council and lf_village. For human review try sites beside existing streets and distant road extensions. Test a household with children moving to a younger map and a village surviving a long supply interruption. Consider voluntary work migration, additional land shapes, multiple concurrent settlements and international recognition separately.
+
 ## Player feedback
 
 Keep the default executable independent of storefronts. The game library accepts an optional platform implementation from a separate distribution. F9 reports and images go only to fantasyobserver.com. Keep identity optional and handle failed verification without losing the draft.

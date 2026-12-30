@@ -318,7 +318,7 @@ impl City {
             })
         }) && c.last_tick <= self.world.ticks
             && (c.last_tick == 0 || c.last_tick % 720 == 480)
-            && (c.last_tick != 0 || c.records.is_empty())
+            && (c.last_tick != 0 || c.records.values().all(|r| r.imported))
             && c.records
                 .iter()
                 .all(|(id, r)| self.world.economy.residents.contains_key(id) && c.valid_study(r))

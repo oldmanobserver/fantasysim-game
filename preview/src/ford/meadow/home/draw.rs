@@ -343,8 +343,14 @@ impl Meadow {
                         );
                         if let RealmOp(op) = a {
                             let detail = match op {
+                                atlas::Op::Land(
+                                    observer_sim::meadow::connected::Policy::Freedom,
+                                ) => "Permanent local tax and spending control.",
+                                atlas::Op::Land(_) => "Claim and building costs are not refunded.",
                                 atlas::Op::Recover => "All towns and payments roll back together.",
-                                atlas::Op::Remove(_) => "Agreements end. Loads must finish first.",
+                                atlas::Op::Remove(_) => {
+                                    "Trade ends. Village funds merge into town."
+                                }
                                 atlas::Op::Link(_) => "The original save will stay independent.",
                                 _ => "All linked towns share one clock.",
                             };

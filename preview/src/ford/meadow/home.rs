@@ -331,6 +331,10 @@ impl Meadow {
             RealmOp(
                 atlas::Op::Link(_) | atlas::Op::NewMap | atlas::Op::Recover | atlas::Op::Remove(_),
             ) => true,
+            RealmOp(atlas::Op::Land(
+                observer_sim::meadow::connected::Policy::Freedom
+                | observer_sim::meadow::connected::Policy::Release,
+            )) => true,
             RealmOp(atlas::Op::Visit(_)) => self.menu.playing && self.realm.is_none(),
             Start(_) | Read(_) => self.menu.playing,
             Write(i) => self.menu.slots[i].occupied,

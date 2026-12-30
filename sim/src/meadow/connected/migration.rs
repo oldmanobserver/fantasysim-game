@@ -38,10 +38,13 @@ impl Book {
         let known = |id| self.members.iter().any(|m| m.id == id);
         let mut busy = std::collections::BTreeSet::new();
         self.members.iter().all(|m| {
-            m.frontier
-                .site
-                .as_ref()
-                .is_none_or(|s| s.valid(m.id, self.tick))
+            m.frontier.arrived < u64::MAX / 2
+                && m.frontier.left < u64::MAX / 2
+                && m.frontier.settlers.len() <= 6
+                && m.frontier
+                    .site
+                    .as_ref()
+                    .is_none_or(|s| s.valid(m.id, self.tick))
         }) && self.journeys.iter().all(|j| {
             known(j.from)
                 && known(j.to)
@@ -89,6 +92,12 @@ impl Realm {
                 continue;
             }
             let j = self.book.journeys.remove(n);
+            // Keep parental references even when a parent stayed behind or died.
+            for link in &j.party.kin {
+                if !self.book.descent.iter().any(|(id, _)| *id == link.0) {
+                    self.book.descent.push(*link);
+                }
+            }
             let f = &mut self.book.members[k].frontier;
             f.arrived += j.roots().len() as u64;
             f.settlers = j.party.identities.clone();
@@ -184,6 +193,7 @@ mod tests {
         let (&rid, r) = a.world.economy.residents.iter().next().unwrap();
         let home = r.home;
         let n = a.family(home).0;
+        let saved = a.world.finance.households[&home].cash;
         a.edit(home, home, Erase);
         w.add(a, None)?;
         w.add(town(), None)?;
@@ -193,6 +203,7 @@ mod tests {
         let (mut w, mut a) = w.activate(0)?;
         w.step(&mut a);
         assert_eq!(w.book.journeys.len(), 1);
+        assert_eq!(w.book.journeys[0].party.savings(), Some(saved));
         assert!(w.detach(1).is_err());
         assert!(w.book.journeys[0].road(1).is_some());
         let (mut w, mut b) = w.stage(&a)?.activate(1)?;
@@ -218,6 +229,10 @@ mod tests {
         assert!(b.world.economy.residents.keys().any(|&i| w
             .citizen(&b, 1, i)
             .is_some_and(|p| p.map == 1 && p.person == rid)));
+        for _ in 0..720 {
+            w.step(&mut b);
+        }
+        assert!(b.valid_finance() && w.town(&b, 0).valid_finance());
         w.stage(&b)?;
         Ok(())
     }

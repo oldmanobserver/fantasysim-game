@@ -27,6 +27,36 @@ Use **Save Game** in a connected town to checkpoint the whole world. To resume, 
 
 **Restore previous world** rolls every member and agreement back together. If a checkpoint is unreadable, the game tries the other complete checkpoint. To leave, wait for outstanding shipments, keep one member in the world and use **Disconnect** with a free manual slot. This exports an independent copy and ends that town's agreements. Unlinked slots never receive connected trade.
 
+## Living Frontiers
+
+Open **World Atlas**, load a connected town and return to **World Atlas > Living Frontiers**. You can found a village with just one map. Migration needs two. Normal independent games still start empty and paused.
+
+### Settle the frontier
+
+1. Grow a town and extend a surface road into open country. Choose **Find clear land**. **Next site** cycles through available 15 by 5 plots beside roads. **View boundary** takes the camera to the flags. The territory is a local administrative area. Normal zoning outside it remains available.
+2. Select **Send surveyor** and resume play. The survey needs residents and an open approach road for 180 ticks, a quarter of a world day. A broken connection pauses progress.
+3. Return to the panel. A claim costs 120 crowns. **Build outpost** costs another 180 crowns plus two per day. Supply is reviewed daily. Restore road access and funds if the post loses supply. Before development begins you may abandon the claim without a refund.
+4. **Allow village** authorizes 30 crowns for a road when the site is ready. The town needs 18 residents or housing pressure. Every 60 ticks the outpost checks supply, access and vacant land. If checks pass it lays out housing, farmland, commerce and industry. Occupancy and employment follow normal development. The founding record lists the world day and first residents. One active frontier site is available per connected map.
+5. Select **View boundary** to see the village. The buildings and people belong to the map's live population. An established village cannot be released like an empty claim.
+
+### Help a family resettle
+
+Choose **Allow migration** on each participating map. Keep immigration and customs open. Connect each customs gate to its east exit with a surface cart road. Once per world day a displaced family can depart for another populated town. Eligible destinations with more open businesses and services are preferred. Each town handles one journey at a time. A household already traveling finishes its journey if you turn off new migrations.
+
+Look along the gate road during the first or last quarter day to see the travelers. The middle half day passes between maps. Closed borders, customs or a broken road hold the family. Repair the original route to resume. The game blocks disconnection while a family is on the road.
+
+**Latest arrivals** gives the original map and person numbers. A family waiting for a home is outside the active street population. Zone homes on an accessible road at the destination. Households retain ages, ancestry, training and available savings. Parent references travel with the family when known. A local address or resident number may change. Local offices and land titles stay with their original town.
+
+### Govern a village
+
+The village starts under direct rule. Change its tax rate in steps of five percentage points from 0% through 30%. The village keeps half of each household and business levy rounded down. The parent town receives the rest. Daily upkeep draws first on village funds and then on the town while the settlement is dependent. **Grant 50 crowns** transfers money from the town's available cash.
+
+**Appoint governor** delegates administration to an adult resident. The governor adjusts taxes to reserves, protects a week of upkeep and helps households with fewer than 20 crowns. The office can pass to another eligible adult. **Recall governor** restores direct control.
+
+**Independence** requires a governor and at least 14 local crowns. Confirming grants permanent local control over taxes and aid. The village keeps all of its local levies, pays its own outpost costs and stops taking town grants. It continues to share the physical map, transport and public services. Independence does not create another save or diplomatic faction.
+
+**Disconnect** exports a standalone town. The buildings and residents remain. Village funds merge into the town treasury and the Connected Realms administration ends. Save the connected world before experimenting with removal or restoration.
+
 ## Tutorial chapters
 
 Choose **Tutorial chapters** from the main menu, New Game or the F1 guide. All eleven chapters are unlocked from the start. If you already have a town open, it waits in memory while you practice. Return through **Back > Return to Town**. Save your regular town before quitting the application.

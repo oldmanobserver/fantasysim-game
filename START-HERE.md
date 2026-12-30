@@ -4,6 +4,8 @@ Open a local coding session with both existing folders accessible. A chat with o
 
 To play [Connected Realms](Alder-Vale.md#connected-realms), open **World Atlas** from the main or pause menu. Link saved towns or start a new connected map. Use **Trade** to set local terms and **Load** to manage the partner. The ordinary Load Game slots remain separate.
 
+For [Living Frontiers](Alder-Vale.md#living-frontiers), load a connected map and open **World Atlas > Living Frontiers**. Extend a road and find clear land. Survey it, build an outpost, permit settlement and watch the first households move in. Migration is optional and requires agreement on both maps.
+
 For North Road freight, start a fresh game and let the first residents arrive. Open Council > Diplomacy > Neighbors to visit Haven or Copperdeep. Choose Follow grain or Follow tools to ride with the shipment. North Bridge takes you to the crossing and Find Vale exit marks the eastern road connection. See [Crossing the border](Alder-Vale.md#crossing-the-border) for weekly trade and food stocks.
 
 Open **Tutorial chapters** to practice any of eight core lessons or three optional advanced lessons independently or choose **Continue learning** to pick up a lesson. Press F6 to repeat narration. Each chapter ends with an optional challenge. F1 also offers the chapter list and Advisor and history. See [Alder Vale](Alder-Vale.md#tutorial-chapters) for checkpoint behavior and the three advisor settings.

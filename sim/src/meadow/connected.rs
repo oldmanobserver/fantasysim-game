@@ -1,6 +1,8 @@
 //! A connected world is a separate save. Original single-town slots stay independent.
 use super::*;
+mod council;
 mod land;
+pub use council::*;
 mod migration;
 pub use land::*;
 mod trade;
@@ -39,6 +41,8 @@ pub struct Book {
     pub lines: Vec<Line>,
     #[serde(default)]
     pub journeys: Vec<Journey>,
+    #[serde(default)]
+    pub descent: Vec<(society::Passport, [society::Passport; 2])>,
     #[serde(default)]
     pub events: VecDeque<Event>,
 }
@@ -234,6 +238,17 @@ impl Realm {
             city.restore(bytes)?;
             Ok(Some(city))
         })?;
+        for (m, c) in book.members.iter().zip(&towns) {
+            let council = c
+                .as_ref()
+                .and_then(|city| city.world.finance.village.as_ref());
+            let site = m.frontier.site.as_ref().filter(|s| s.founded.is_some());
+            if council.map(|v| v.anchor) != site.map(|s| s.anchor)
+                || council.is_some_and(|v| v.independent.is_some_and(|d| d > book.tick))
+            {
+                return Err(bad.into());
+            }
+        }
         Ok(Self { book, towns })
     }
     fn paths(dir: &Path) -> [PathBuf; 2] {

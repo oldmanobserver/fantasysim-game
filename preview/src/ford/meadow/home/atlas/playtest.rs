@@ -276,3 +276,59 @@ fn stale_switch_keeps_playable_town() -> Result<(), String> {
     play(&mut g, 1);
     Ok(())
 }
+
+#[test]
+fn frontier_menu() -> Result<(), String> {
+    let dir = Scratch::new();
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    g.menu.root = dir.0.clone();
+    g.title_scene();
+    g.city.save_verified(&dir.0)?;
+    atlas(&mut g);
+    press(&mut g, RealmOp(Link(0)));
+    press(&mut g, Accept);
+    atlas(&mut g);
+    press(&mut g, RealmOp(Frontiers));
+    press(&mut g, RealmOp(Migration));
+    for op in [
+        Policy::Find,
+        Policy::Survey,
+        Policy::Claim,
+        Policy::Outpost,
+        Policy::Charter,
+        Policy::Grant,
+        Policy::Delegate,
+        Policy::Freedom,
+    ] {
+        press(&mut g, RealmOp(Land(op)));
+        if matches!(op, Policy::Survey | Policy::Charter) {
+            press(&mut g, RealmOp(Look));
+            play(&mut g, 240);
+            atlas(&mut g);
+            press(&mut g, RealmOp(Frontiers));
+        }
+    }
+    press(&mut g, Back);
+    assert!(g
+        .city
+        .world
+        .finance
+        .village
+        .as_ref()
+        .unwrap()
+        .independent
+        .is_none());
+    press(&mut g, RealmOp(Land(Policy::Freedom)));
+    press(&mut g, Accept);
+    assert!(g
+        .city
+        .world
+        .finance
+        .village
+        .as_ref()
+        .unwrap()
+        .independent
+        .is_some());
+    g.save_realm()?;
+    Ok(())
+}

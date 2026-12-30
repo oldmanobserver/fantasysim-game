@@ -312,8 +312,14 @@ impl Society {
 pub(in crate::meadow) struct Party {
     group: Displaced,
     pub identities: Vec<Passport>,
+    #[serde(default)]
+    pub kin: Vec<(Passport, [Passport; 2])>,
 }
 impl Party {
+    #[cfg(test)]
+    pub fn savings(&self) -> Option<i64> {
+        self.group.cash
+    }
     pub fn roots(&self) -> &[u8] {
         &self.group.roots
     }
@@ -322,6 +328,22 @@ impl Party {
         let n = g.members.len();
         (1..=6).contains(&n)
             && n == self.identities.len()
+            && self
+                .identities
+                .iter()
+                .all(|p| p.world > 0 && p.map > 0 && p.person > 0)
+            && self
+                .identities
+                .iter()
+                .collect::<std::collections::BTreeSet<_>>()
+                .len()
+                == n
+            && g.members.windows(2).all(|pair| pair[0].0 < pair[1].0)
+            && g.training.iter().flatten().all(|record| {
+                let mut r = record.clone();
+                careers::Careers::import(&mut r);
+                careers::Careers::default().valid_study(&r)
+            })
             && n == g.roots.len()
             && n == g.training.len()
             && g.home < SIZE
@@ -350,7 +372,18 @@ impl Society {
             .iter()
             .map(|&(id, _)| self.passport(world, map, id))
             .collect();
-        Some(Party { group, identities })
+        let key = |id| self.passport(world, map, id);
+        let kin = group
+            .family
+            .iter()
+            .flat_map(|f| &f.parents)
+            .map(|(&id, &parents)| (key(id), parents.map(key)))
+            .collect();
+        Some(Party {
+            group,
+            identities,
+            kin,
+        })
     }
 }
 impl City {

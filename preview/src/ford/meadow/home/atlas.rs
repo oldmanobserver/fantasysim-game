@@ -27,6 +27,8 @@ use Op::*;
 impl Op {
     pub(super) fn prompt(self) -> String {
         match self {
+            Land(Policy::Freedom) => "Grant village independence?".into(),
+            Land(Policy::Release) => "Give up this claim and outpost?".into(),
             Link(i) => format!("Copy slot {} into the world?", i + 1),
             NewMap => "Add a new empty map?".into(),
             Remove(_) => "Export and disconnect this map?".into(),
@@ -36,6 +38,47 @@ impl Op {
     }
 }
 impl Meadow {
+    pub(in crate::ford::meadow) fn capture_frontier(&mut self, scene: bool) {
+        self.title_scene();
+        let mut w = Realm::create(123);
+        w.add(self.city.clone(), None).unwrap();
+        let (mut w, mut c) = w.activate(0).unwrap();
+        for action in [
+            Policy::Find,
+            Policy::Survey,
+            Policy::Claim,
+            Policy::Outpost,
+            Policy::Charter,
+            Policy::Grant,
+            Policy::Delegate,
+        ] {
+            w.policy(&mut c, action).unwrap();
+            let ticks = match action {
+                Policy::Survey => 180,
+                Policy::Charter => 240,
+                _ => 0,
+            };
+            for _ in 0..ticks {
+                w.step(&mut c);
+            }
+        }
+        self.install(c, false);
+        self.realm = Some(Box::new(w));
+        self.menu.frontier_open = true;
+        self.enter(Atlas);
+        if scene {
+            let site = self.registry().unwrap().book.members[0]
+                .frontier
+                .site
+                .as_ref()
+                .unwrap();
+            self.camera.target = point(site.anchor + 7 + 2 * SIDE);
+            self.camera.radius = 31.;
+            self.zoom = 31.;
+            self.enter(Closed);
+            self.hud = false;
+        }
+    }
     pub(in crate::ford::meadow) fn capture_atlas(&mut self, editor: bool) {
         self.title_scene();
         let mut w = Realm::create(12);
@@ -86,6 +129,9 @@ impl Meadow {
             return Ok(());
         }
         if let Land(action) = op {
+            if matches!(action, Policy::Freedom | Policy::Release) {
+                self.enter(Atlas);
+            }
             self.menu.note.clear();
             let w = self.realm.as_mut().ok_or("Load a map first")?;
             return w.policy(&mut self.city, action);
@@ -121,6 +167,7 @@ impl Meadow {
             let w = self.realm.as_mut().ok_or("Load a map first")?;
             let f = &mut w.book.members[w.book.active].frontier;
             f.migration = !f.migration;
+            self.menu.note.clear();
             return Ok(());
         }
         self.menu.frontier_open = false;
@@ -238,12 +285,13 @@ impl Meadow {
                     .iter()
                     .position(|s| !s.occupied)
                     .ok_or("Free a standalone slot first")?;
-                let town = w
+                let mut town = w
                     .towns
                     .get_mut(i)
                     .and_then(Option::take)
                     .ok_or("Map missing")?;
                 w.detach(i)?;
+                town.consolidate_village();
                 town.save_verified(&slot_path(&root, dest))?;
                 0
             }

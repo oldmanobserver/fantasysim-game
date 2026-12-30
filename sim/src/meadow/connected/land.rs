@@ -2,6 +2,10 @@ use super::*;
 #[derive(Clone, Copy, PartialEq)]
 pub enum Policy {
     Find,
+    Delegate,
+    Tax,
+    Grant,
+    Freedom,
     Charter,
     Survey,
     Outpost,
@@ -32,8 +36,12 @@ pub struct Site {
 }
 impl Site {
     pub(super) fn valid(&self, map: u64, tick: u64) -> bool {
-        self.zoned
-            .is_none_or(|z| self.outpost.is_some_and(|o| o <= z && z <= tick))
+        (!self.charter || self.outpost.is_some())
+            && self.founders.len() <= 450
+            && self.reason.len() < 160
+            && self
+                .zoned
+                .is_none_or(|z| self.outpost.is_some_and(|o| o <= z && z <= tick))
             && self.founded.is_none_or(|d| {
                 self.zoned.is_some_and(|z| z <= d && d <= tick) && !self.founders.is_empty()
             })
@@ -94,7 +102,11 @@ impl Site {
         }
         if let Some(at) = self.outpost {
             if (t - at).is_multiple_of(DAY) {
-                self.supplied = self.access(c) && c.finance_charge(2);
+                self.supplied = if self.founded.is_some() {
+                    c.council_day(self)
+                } else {
+                    self.access(c) && c.finance_charge(2)
+                };
             }
         }
     }
@@ -124,6 +136,7 @@ impl Site {
             }
             self.founders = people;
             self.founded = Some(t);
+            c.world.finance.village = Some(Council::new(self.anchor, c.world.finance.tax));
             self.reason.clear();
             return Ok(());
         }
@@ -235,6 +248,9 @@ impl Realm {
         }
         let site = f.site.as_mut().ok_or("Find clear land first")?;
         match action {
+            Policy::Delegate | Policy::Grant | Policy::Tax | Policy::Freedom => {
+                return c.govern(site, self.book.tick, action)
+            }
             Policy::Charter => {
                 if site.outpost.is_none() || site.zoned.is_some() {
                     return Err("Needs an undeveloped outpost".into());
@@ -303,6 +319,34 @@ mod tests {
         let mut w = Realm::create(91);
         w.add(c, None).unwrap();
         w.activate(0).unwrap()
+    }
+    #[test]
+    fn frontier_government() -> Result<(), String> {
+        let (mut w, mut c) = setup();
+        establish(&mut w, &mut c)?;
+        assert!(w.policy(&mut c, Policy::Freedom).is_err());
+        w.policy(&mut c, Policy::Tax)?;
+        let before = c.world.finance.cash;
+        w.policy(&mut c, Policy::Grant)?;
+        assert_eq!(c.world.finance.cash, before - 50);
+        w.policy(&mut c, Policy::Delegate)?;
+        assert!(w.policy(&mut c, Policy::Tax).is_err());
+        w.policy(&mut c, Policy::Delegate)?;
+        w.policy(&mut c, Policy::Delegate)?;
+        w.policy(&mut c, Policy::Freedom)?;
+        assert!(w.policy(&mut c, Policy::Delegate).is_err());
+        assert!(w.policy(&mut c, Policy::Grant).is_err());
+        for _ in 0..DAY * 2 {
+            w.step(&mut c);
+        }
+        let gov = c.world.finance.village.as_ref().unwrap();
+        assert!(gov.independent.is_some() && gov.governor.is_some());
+        assert!(c.valid_finance());
+        let (_, mut restored) = w.stage(&c)?.activate(0)?;
+        assert_eq!(restored.world.finance.village.as_ref(), Some(gov));
+        restored.consolidate_village();
+        assert!(restored.valid_finance());
+        Ok(())
     }
     #[test]
     fn frontier_village() -> Result<(), String> {

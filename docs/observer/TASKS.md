@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | LF-F | Delegate village government and grant fiscal independence
+
+Living Frontiers is in World Atlas for active members. Six phase commits in the game repo. Verified 387 workspace tests, release replay, offscreen council and village, and full graphics review 20261230-092530-426 with route targets met. Current scope is displaced families, one roadside tract per map and fiscal self-rule inside the shared map. Review mixed-age family moves, long supply closures and governor decisions in play. The sibling items repository remains unchanged.
+
 ## 2026-12-30 | LF-E | Let households found villages at chartered outposts
 
 A supplied outpost can authorize a paid access street and privately developed homes, farmland, commerce and industry. Tested first occupancy, founder records, protection from abandonment and reload.

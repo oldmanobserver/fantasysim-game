@@ -79,6 +79,20 @@ impl Meadow {
             },
         );
         c.text(86., 336., 0, &msg, GOLD);
+        if f.settlers.is_empty() && journey.is_none() {
+            c.text(86., 385., 1, "How families move", GOLD);
+            for (i, row) in [
+                "Displaced families seek a settled partner",
+                "once per world day. A crossing takes one day.",
+                "Zone homes at their destination.",
+                "Closing customs pauses a crossing.",
+            ]
+            .iter()
+            .enumerate()
+            {
+                c.text(86., 427. + i as f32 * 30., 0, row, SOFT);
+            }
+        }
         if !f.settlers.is_empty() {
             c.text(86., 382., 1, "Latest arrivals", GOLD);
             for (i, id) in f.settlers.iter().enumerate() {
@@ -91,11 +105,19 @@ impl Meadow {
                     .find(|(rid, _)| w.citizen(&self.city, w.book.active, **rid) == Some(*id))
                     .map(|(_, r)| format!("Home {}", r.home))
                     .unwrap_or("Away or waiting".into());
+                let kin = w
+                    .book
+                    .descent
+                    .iter()
+                    .find(|(p, _)| p == id)
+                    .map_or(String::new(), |(_, p)| {
+                        format!("   Kin #{} + #{}", p[0].person, p[1].person)
+                    });
                 c.text(
                     86.,
                     419. + i as f32 * 26.,
                     0,
-                    &format!("Map {}   /   #{}   /   {}", id.map, id.person, home),
+                    &format!("Map {}   /   #{}   /   {}{}", id.map, id.person, home, kin),
                     WHITE,
                 );
             }
@@ -245,7 +267,11 @@ impl Meadow {
                     575.,
                     327.,
                     0,
-                    "Upkeep   2 crowns per day   /   Needs road access",
+                    if s.outpost.is_some() && !s.supplied {
+                        "Supply interrupted. Check funds and road access."
+                    } else {
+                        "Upkeep   2 crowns per day   /   Needs road access"
+                    },
                     SOFT,
                 );
             }
@@ -257,6 +283,84 @@ impl Meadow {
                 "Extend a road beyond town to open new sites.",
                 SOFT,
             );
+        }
+        if let Some(v) = &self.city.world.finance.village {
+            let office = if let Some(id) = v.governor {
+                let p = self.city.world.society.passport(w.book.world_id, m.id, id);
+                format!("Governor   Map {} #{}", p.map, p.person)
+            } else if v.delegated {
+                "Vacant office".into()
+            } else {
+                "Direct rule".into()
+            };
+            c.text(575., 404., 1, &office, GOLD);
+            c.text(
+                575.,
+                440.,
+                0,
+                &format!(
+                    "Tax {}%    Funds {}    Last revenue {}    Aid {}",
+                    v.tax, v.cash, v.revenue, v.aid
+                ),
+                WHITE,
+            );
+            if let Some(t) = v.independent {
+                c.text(
+                    575.,
+                    482.,
+                    1,
+                    &format!("Independent since day {}", 1 + t / DAY),
+                    GOLD,
+                );
+                c.text(
+                    575.,
+                    522.,
+                    0,
+                    "The council keeps all local taxes and pays upkeep.",
+                    SOFT,
+                );
+            } else {
+                btn(
+                    c,
+                    [575., 477., 260., 40.],
+                    if v.delegated {
+                        "Recall governor"
+                    } else {
+                        "Appoint governor"
+                    },
+                    Land(Policy::Delegate),
+                );
+                btn(
+                    c,
+                    [850., 477., 300., 40.],
+                    "Grant 50 crowns",
+                    Land(Policy::Grant),
+                );
+                if v.delegated {
+                    btn(
+                        c,
+                        [575., 529., 260., 40.],
+                        "Independence",
+                        Land(Policy::Freedom),
+                    );
+                    c.text(850., 540., 0, "Needs 14 crowns in reserve", SOFT);
+                } else {
+                    btn(
+                        c,
+                        [575., 529., 260., 40.],
+                        "Change tax +5%",
+                        Land(Policy::Tax),
+                    );
+                    c.text(850., 540., 0, "Cycles from 0% to 30%", SOFT);
+                }
+                c.text(
+                    575.,
+                    582.,
+                    0,
+                    "The village keeps half of each local tax payment.",
+                    SOFT,
+                );
+            }
         }
         c.text(86., 625., 0, &self.menu.note, GOLD);
         c.button(
