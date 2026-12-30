@@ -290,6 +290,7 @@ fn frontier_menu() -> Result<(), String> {
     atlas(&mut g);
     press(&mut g, RealmOp(Frontiers));
     press(&mut g, RealmOp(Migration));
+    press(&mut g, RealmOp(Opportunity));
     for op in [
         Policy::Find,
         Policy::Survey,
@@ -297,6 +298,7 @@ fn frontier_menu() -> Result<(), String> {
         Policy::Outpost,
         Policy::Charter,
         Policy::Grant,
+        Policy::Expand,
         Policy::Delegate,
         Policy::Freedom,
     ] {
@@ -329,6 +331,8 @@ fn frontier_menu() -> Result<(), String> {
         .unwrap()
         .independent
         .is_some());
+    press(&mut g, RealmOp(Land(Policy::Pact)));
+    assert!(g.city.world.finance.councils[0].pact);
     g.save_realm()?;
     Ok(())
 }

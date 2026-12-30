@@ -249,6 +249,7 @@ impl Realm {
                     .count()
                 || councils.iter().any(|v| {
                     !ids.insert(v.anchor)
+                        || v.term > book.tick
                         || v.independent.is_some_and(|d| d > book.tick)
                         || !m.frontier.sites.iter().any(|s| {
                             s.anchor == v.anchor && s.extra == v.extra && s.founded.is_some()

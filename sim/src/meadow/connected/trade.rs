@@ -536,9 +536,9 @@ impl Realm {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
-    fn village() -> City {
+    pub(in crate::meadow::connected) fn village() -> City {
         let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
         let x = tile(44, 46).unwrap();
         c.author(creator::Action::Village, x, x).unwrap();

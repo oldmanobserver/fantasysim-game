@@ -10,9 +10,21 @@ Check the connected simulation tests and the Atlas menu test, then run the ignor
 
 ## Living Frontiers | LF-A through LF-F
 
-See the [player guide](../../Alder-Vale.md#living-frontiers). The first implementation covers displaced household migration and one surface claim per connected town. Surveys and villages use the live world clock. Parent town and village share a map. Fiscal independence does not split the transport network or create a new diplomatic entity.
+See the [player guide](../../Alder-Vale.md#living-frontiers). Connected maps support multiple surveyed sites, local growth, optional weekly moves and independent councils. Sites use their original surface anchor as a stable key. Checkpoints accept the legacy single site and council. Loading verifies non-overlap and matching blocks. Independent villages control their surface zoning and negotiate mutual aid with their host. They share the map’s transport, services, external treaties and customs gate.
 
-Run the frontier tests in both simulation and preview, including the menu journey. The ignored settings_offscreen test includes lf_council and lf_village. For human review try sites beside existing streets and distant road extensions. Test a household with children moving to a younger map and a village surviving a long supply interruption. Consider voluntary work migration, additional land shapes, multiple concurrent settlements and international recognition separately.
+Run the frontier tests in both simulation and preview, including the menu journey. The ignored settings_offscreen test includes lf_council and lf_village. Run `cargo test --release --locked -p observer-sim --lib frontier_endurance -- --ignored --nocapture` for the ten-year regional trial. The default suite includes a one-year version.
+
+### Regional trial results
+
+On 2026-12-30 the release simulation advanced three linked maps by 2,592,000 ticks in 171.46 seconds. One map hosted two villages, including an independent council with an aid pact. The other two maps traded grain and permitted migration. Each yearly checkpoint switched the active town and checked clock offsets, household population against live residents, goods conservation, treasury reconciliation and departures against arrivals plus travelers.
+
+| Year | Live residents | Village blocks | Town and council crowns | Grain delivered to date |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 211 | 4 | 81,625 | 520 |
+| 5 | 240 | 4 | 176,602 | 2,570 |
+| 10 | 241 | 4 | 295,391 | 5,150 |
+
+One family was waiting for housing at every annual sample. Map 2 recorded one incoming person across the decade. This scenario checks accounting and persistence under light migration. It leaves sustained migration, housing recovery and long-term treasury balance open for further testing.
 
 ## Player feedback
 

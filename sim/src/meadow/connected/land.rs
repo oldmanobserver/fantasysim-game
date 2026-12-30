@@ -467,6 +467,9 @@ mod tests {
     }
     #[test]
     fn frontier_multiple() -> Result<(), String> {
+        two_sites().map(|_| ())
+    }
+    fn two_sites() -> Result<(Realm, City), String> {
         let (mut w, mut c) = setup();
         establish(&mut w, &mut c)?;
         w.policy(&mut c, Policy::Grant)?;
@@ -491,7 +494,7 @@ mod tests {
         let (w, c) = w.stage(&c)?.activate(0)?;
         assert_eq!(w.book.members[0].frontier.selected, 0);
         assert_eq!(c.world.finance.councils.len(), 2);
-        Ok(())
+        Ok((w, c))
     }
     #[test]
     fn frontier_growth() -> Result<(), String> {
@@ -574,6 +577,96 @@ mod tests {
         assert!(w.policy(&mut c, Policy::Release).is_err());
         w.stage(&c)?;
         Ok(())
+    }
+    fn regional_trial(years: usize) -> Result<(), String> {
+        let (mut w, mut live) = two_sites()?;
+        for action in [
+            Policy::Delegate,
+            Policy::Freedom,
+            Policy::Pact,
+            Policy::Next,
+            Policy::Expand,
+        ] {
+            w.policy(&mut live, action)?;
+        }
+        let mut a = trade::tests::village();
+        let gate = tile(44, 46).unwrap();
+        let corner = tile(123, 46).unwrap();
+        a.edit(gate, corner, Road);
+        a.edit(corner, a.east_exit(), Road);
+        a.trade_action(gate, TradeAction::Gate)?;
+        let mut b = a.clone();
+        let h = b.world.economy.residents.values().next().unwrap().home;
+        b.edit(h, h, Erase);
+        w.add(a, None)?;
+        w.add(b, None)?;
+        let k = Key {
+            from: 2,
+            to: 3,
+            tools: false,
+        };
+        for i in [1, 2] {
+            (w, live) = w.stage(&live)?.activate(i)?;
+            w.book.adjust(k, 0, 10)?;
+            w.book.members[i].frontier.migration = true;
+            w.book.members[i].frontier.voluntary = true;
+        }
+        let start = w.book.tick;
+        let mut delivered = 0;
+        for year in 1..=years {
+            let days = 360;
+            for _ in 0..days * DAY {
+                let cargo = w.book.lines[0].load.as_ref().map_or(0, |x| x.qty);
+                w.step(&mut live);
+                if w.book.lines[0].load.is_none() {
+                    delivered += cargo;
+                }
+            }
+            assert_eq!(w.book.tick, start + year as u64 * days * DAY);
+            (w, live) = w.stage(&live)?.activate(year % 3)?;
+            let mut people = 0;
+            let mut cash = 0;
+            let mut waiting = 0;
+            let mut net = 0;
+            for (i, m) in w.book.members.iter().enumerate() {
+                let c = w.town(&live, i);
+                assert_eq!(c.world.ticks, m.initial_tick + w.book.tick - m.joined);
+                assert!(c.valid_finance() && c.world.economy.conserved());
+                assert_eq!(c.total.people as usize, c.world.economy.residents.len());
+                people += c.total.people;
+                waiting += c.world.society.waiting_families();
+                net += m.frontier.left as i64 - m.frontier.arrived as i64;
+                cash += c.world.finance.cash
+                    + c.world.finance.councils.iter().map(|v| v.cash).sum::<i64>();
+            }
+            assert_eq!(
+                net,
+                w.book
+                    .journeys
+                    .iter()
+                    .map(|j| j.roots().len() as i64)
+                    .sum::<i64>()
+            );
+            assert!(w.book.members[1].frontier.arrived > 0);
+            let blocks = w.book.members[0]
+                .frontier
+                .sites
+                .iter()
+                .map(|s| s.blocks().count())
+                .sum::<usize>();
+            println!("Period {year}: residents {people}, waiting families {waiting}, treasuries {cash}, blocks {blocks}, arrivals {}, grain {delivered}, trade events {}",w.book.members[1].frontier.arrived,w.book.events.len());
+            assert!(delivered > 0, "{}", w.book.lines[0].status);
+        }
+        Ok(())
+    }
+    #[test]
+    fn frontier_region() -> Result<(), String> {
+        regional_trial(1)
+    }
+    #[test]
+    #[ignore = "Ten simulated years with yearly reloads"]
+    fn frontier_endurance() -> Result<(), String> {
+        regional_trial(10)
     }
     fn establish(w: &mut Realm, c: &mut City) -> Result<(), String> {
         w.policy(c, Policy::Find)?;

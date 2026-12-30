@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | LFX-5 | Exercise a decade of regional trade and population change
+
+Added annual reloads, a one-year regression, menu coverage, player guidance and ten-year results in PLAN.md. Workspace verification, offscreen controls and release trial passed. One family remained in the annual housing queue.
+
 ## 2026-12-30 | LFX-4 | Give independent councils rotating leadership and mutual aid pacts
 
 Independent land is protected from town zoning. Councils choose growth, leadership succession and reciprocal aid with the parent town. Simulation and preview frontier tests passed on the serial retry.

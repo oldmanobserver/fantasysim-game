@@ -36,12 +36,18 @@ Open **World Atlas**, load a connected town and return to **World Atlas > Living
 1. Grow a town and extend a surface road into open country. Choose **Find clear land**. **Next site** cycles through available 15 by 5 plots beside roads. **View boundary** takes the camera to the flags. The territory is a local administrative area. Normal zoning outside it remains available.
 2. Select **Send surveyor** and resume play. The survey needs residents and an open approach road for 180 ticks, a quarter of a world day. A broken connection pauses progress.
 3. Return to the panel. A claim costs 120 crowns. **Build outpost** costs another 180 crowns plus two per day. Supply is reviewed daily. Restore road access and funds if the post loses supply. Before development begins you may abandon the claim without a refund.
-4. **Allow village** authorizes 30 crowns for a road when the site is ready. The town needs 18 residents or housing pressure. Every 60 ticks the outpost checks supply, access and vacant land. If checks pass it lays out housing, farmland, commerce and industry. Occupancy and employment follow normal development. The founding record lists the world day and first residents. One active frontier site is available per connected map.
+4. **Allow village** authorizes 30 crowns for a road when the site is ready. The town needs 18 residents or housing pressure. Every 60 ticks the outpost checks supply, access and vacant land. If checks pass it lays out housing, farmland, commerce and industry. Occupancy and employment follow normal development. The founding record lists the world day and first residents. Choose **New territory** to keep this village and survey another site. **Next territory** switches the selected site. Each council has its own funds and governor.
 5. Select **View boundary** to see the village. The buildings and people belong to the map's live population. An established village cannot be released like an empty claim.
+
+### Expand a village
+
+Turn on **Growth** and give the council at least 44 crowns. Once a week a supplied village with at least three residents per block or housing pressure on the map looks east and west along its road. Each new 15 by 5 block costs 30 crowns from local funds and leaves 14 for upkeep. The council can add two blocks. Occupied, unsuitable or already surveyed land blocks growth. Flags and tax collection follow the new boundary.
 
 ### Help a family resettle
 
 Choose **Allow migration** on each participating map. Keep immigration and customs open. Connect each customs gate to its east exit with a surface cart road. Once per world day a displaced family can depart for another populated town. Eligible destinations with more open businesses and services are preferred. Each town handles one journey at a time. A household already traveling finishes its journey if you turn off new migrations.
+
+Enable **Voluntary moves** as well as **Allow migration** on both maps for weekly moves. After displaced families have had priority, an unemployed or overcrowded adult can seek a room with another household. Adults compare employment rates, services and space. Household heads, partners, governors and residents on duty stay. If the spare room fills during travel, the new arrival waits for housing.
 
 Look along the gate road during the first or last quarter day to see the travelers. The middle half day passes between maps. Closed borders, customs or a broken road hold the family. Repair the original route to resume. The game blocks disconnection while a family is on the road.
 
@@ -53,7 +59,9 @@ The village starts under direct rule. Change its tax rate in steps of five perce
 
 **Appoint governor** delegates administration to an adult resident. The governor adjusts taxes to reserves, protects a week of upkeep and helps households with fewer than 20 crowns. The office can pass to another eligible adult. **Recall governor** restores direct control.
 
-**Independence** requires a governor and at least 14 local crowns. Confirming grants permanent local control over taxes and aid. The village keeps all of its local levies, pays its own outpost costs and stops taking town grants. It continues to share the physical map, transport and public services. Independence does not create another save or diplomatic faction.
+**Independence** requires a governor and at least 14 local crowns. Confirming grants permanent local control over taxes and aid. The village keeps all of its local levies, pays its own outpost costs and stops taking town grants. It continues to share the physical map, transport and public services. The town can no longer paint or erase the independent village’s surface land. The council selects a new chair in resident order every 30 days or when the seat falls vacant. It decides when to grow.
+
+Choose **Offer aid pact** to arrange daily support with the parent town. A council needs a leader, road access and at most 100 crowns to accept or maintain the pact. The town sends two crowns when village reserves fall below 14 and it can keep 50 available. A village with at least 30 sends two back when the town has fewer than 50 available. Either side can end the pact. The council panel shows the last decision and the daily transfer from the village’s perspective. Relations are local to this map. Independent villages share its customs gate and world trade agreements.
 
 **Disconnect** exports a standalone town. The buildings and residents remain. Village funds merge into the town treasury and the Connected Realms administration ends. Save the connected world before experimenting with removal or restoration.
 
