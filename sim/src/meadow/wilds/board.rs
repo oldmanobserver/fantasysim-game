@@ -5,6 +5,8 @@ use super::*;
 pub struct Board {
     pub enabled: bool,
     #[serde(default)]
+    pub insure: bool,
+    #[serde(default)]
     pub den: Option<(Id, u8)>,
     pub active: Option<Bounty>,
     pub hunts: u64,
@@ -126,6 +128,10 @@ impl Board {
     }
 }
 impl City {
+    pub fn toggle_insurance(&mut self) {
+        self.checkpoint();
+        self.world.wilds.board.insure ^= true;
+    }
     pub fn toggle_bounties(&mut self) {
         self.checkpoint();
         self.world.wilds.board.enabled ^= true;

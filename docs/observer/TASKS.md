@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Route security 2 | Insure physical imports from a shared premium fund
+
+Two security tests passed. Premiums are buyer treasury expenses with a 50 crown floor. A partial claim survived reload and the pool rejected excess claims.
+
 ## 2026-12-30 | Route security 1 | Persist faction camps and resolve highway raids at the crossing
 
 A physical corridor shares pressure across both directions when both towns enable threats. The raid test reloads before and after the crossing and checks one theft, exact delivery and original payment.

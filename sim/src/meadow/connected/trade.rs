@@ -163,6 +163,10 @@ pub struct Event {
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Load {
     #[serde(default)]
+    pub premium: u32,
+    #[serde(default)]
+    pub indemnity: u32,
+    #[serde(default)]
     pub exposed: bool,
     #[serde(default)]
     pub stolen: u32,
@@ -436,7 +440,7 @@ fn roads(a: &City, b: &City, src: Id, dst: Id) -> Result<[Vec<Id>; 2], &'static 
     back.reverse();
     Ok([out, back])
 }
-fn cash(c: &mut City, n: i64) {
+pub(super) fn cash(c: &mut City, n: i64) {
     c.world.finance.cash += n;
     c.world.finance.outside -= n;
 }
@@ -789,6 +793,8 @@ fn settle(
     cash(b, -i64::from(cost));
     l.due = t + DAY * u64::from(l.order[3]);
     l.load = Some(Load {
+        premium: 0,
+        indemnity: 0,
         exposed: false,
         stolen: 0,
         rider: None,
@@ -981,6 +987,10 @@ impl Realm {
                 wardens::dispatch(&mut book.members, l, a, book.tick);
             } else if outcome.is_ok() {
                 if let Some(msg) = book.security.crossing(l, a, b, book.tick) {
+                    if j != book.active {
+                        book.members[j].away.earned +=
+                            u64::from(l.load.as_ref().unwrap().indemnity);
+                    }
                     outcome = Ok(msg);
                 }
             }
@@ -997,6 +1007,13 @@ impl Realm {
                 }
             };
             if cargo.is_none() {
+                if let Some(x) = &l.load {
+                    if x.premium > 0 {
+                        detail.push_str(&format!(" / premium {} cr", x.premium));
+                    } else if x.exposed && b.world.wilds.board.insure {
+                        detail.push_str(" / uninsured");
+                    }
+                }
                 if let Some(id) = l.load.as_ref().and_then(|x| x.rider) {
                     let m = book.members.iter().find(|m| m.id == id).unwrap();
                     detail.push_str(&format!(" / {} guarding", m.rider()));
@@ -1009,7 +1026,7 @@ impl Realm {
             }
             match (cargo, &l.load) {
                 (None, Some(x)) if j != book.active => {
-                    book.members[j].away.spent += u64::from(x.cost)
+                    book.members[j].away.spent += u64::from(x.cost + x.premium)
                 }
                 (Some((qty, cost)), None) => {
                     book.members[i].government.delivered(l.key.to);
@@ -1104,6 +1121,33 @@ pub(super) mod tests {
         let (mut w, buyer) = w.activate(1)?;
         w.book.adjust(key, 0, 30)?;
         Ok((w, buyer, key))
+    }
+    #[test]
+    fn security_insurance() -> Result<(), String> {
+        let (mut w, mut buyer, k) = security_fixture()?;
+        buyer.toggle_insurance();
+        let cash = buyer.world.finance.cash;
+        w.match_orders(&mut buyer);
+        assert_eq!(w.book.security.pool(), 5);
+        assert_eq!(buyer.world.finance.cash, cash - 95);
+        buyer.toggle_insurance();
+        let (mut w, mut buyer) = w.stage(&buyer)?.activate(1)?;
+        for _ in 0..450 {
+            w.match_orders(&mut buyer);
+        }
+        let x = w.book.line(k).load.unwrap();
+        assert_eq!(x.indemnity, 5);
+        assert!(x.stolen * 3 > x.indemnity);
+        assert_eq!(buyer.world.finance.cash, cash - 90);
+        assert_eq!(w.book.security.pool(), 0);
+        let (mut w, mut buyer) = w.stage(&buyer)?.activate(1)?;
+        for _ in 0..360 {
+            w.match_orders(&mut buyer);
+        }
+        assert_eq!(w.book.security.claims, 5);
+        w.book.security.claims += 1;
+        assert!(!w.book.valid_security());
+        Ok(())
     }
     #[test]
     fn security_raid() -> Result<(), String> {

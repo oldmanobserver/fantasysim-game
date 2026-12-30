@@ -4,6 +4,8 @@ use super::*;
 #[serde(deny_unknown_fields)]
 pub struct Security {
     pub camps: Vec<Camp>,
+    pub premiums: u64,
+    pub claims: u64,
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -30,33 +32,47 @@ impl Camp {
 impl Book {
     pub(super) fn valid_security(&self) -> bool {
         let mut seen = std::collections::BTreeSet::new();
-        self.security.camps.iter().all(|c| {
-            c.towns[0] < c.towns[1]
-                && seen.insert(c.towns)
-                && c.towns
-                    .iter()
-                    .all(|id| self.members.iter().any(|m| m.id == *id))
-                && c.last <= self.tick
-                && c.strength <= 10
-                && c.raids <= c.stolen
-                && c.stolen <= c.raids.saturating_mul(50)
-        }) && self.lines.iter().all(|l| {
-            l.load.as_ref().is_none_or(|x| {
-                x.stolen <= 50
-                    && x.qty.saturating_add(x.stolen) <= 100
-                    && (x.stolen == 0 || (x.elapsed >= 360 && x.exposed))
-                    && (!x.exposed
-                        || (!x.roads[0].is_empty()
-                            && self.security.camps.iter().any(|c| c.towns == pair(l.key))))
+        self.security.claims <= self.security.premiums
+            && self.security.camps.iter().all(|c| {
+                c.towns[0] < c.towns[1]
+                    && seen.insert(c.towns)
+                    && c.towns
+                        .iter()
+                        .all(|id| self.members.iter().any(|m| m.id == *id))
+                    && c.last <= self.tick
+                    && c.strength <= 10
+                    && c.raids <= c.stolen
+                    && c.stolen <= c.raids.saturating_mul(50)
             })
-        })
+            && self.lines.iter().all(|l| {
+                l.load.as_ref().is_none_or(|x| {
+                    (x.premium == 0
+                        || (x.exposed
+                            && x.premium == x.cost.div_ceil(20)
+                            && self.security.premiums >= u64::from(x.premium)))
+                        && x.indemnity <= x.cost
+                        && (x.indemnity == 0
+                            || (x.premium > 0
+                                && x.stolen > 0
+                                && self.security.claims >= u64::from(x.indemnity)))
+                        && x.stolen <= x.qty
+                        && x.qty.saturating_add(x.stolen) <= 100
+                        && (x.stolen == 0 || (x.elapsed >= 360 && x.exposed))
+                        && (!x.exposed
+                            || (!x.roads[0].is_empty()
+                                && self.security.camps.iter().any(|c| c.towns == pair(l.key))))
+                })
+            })
     }
 }
 fn pair(k: Key) -> [u64; 2] {
     [k.from.min(k.to), k.from.max(k.to)]
 }
 impl Security {
-    pub(super) fn depart(&mut self, line: &mut Line, a: &City, b: &City, tick: u64) {
+    pub fn pool(&self) -> u64 {
+        self.premiums.saturating_sub(self.claims)
+    }
+    pub(super) fn depart(&mut self, line: &mut Line, a: &City, b: &mut City, tick: u64) {
         let Some(x) = line.load.as_mut() else {
             return;
         };
@@ -64,6 +80,18 @@ impl Security {
             return;
         }
         x.exposed = true;
+        // Premium is an optional treasury expense in addition to the freight order.
+        let premium = x.cost.div_ceil(20);
+        let f = &b.world.finance;
+        if b.world.wilds.board.insure
+            && f.arrears == 0
+            && f.cash >= relief::RESERVE + i64::from(premium)
+            && self.premiums.checked_add(u64::from(premium)).is_some()
+        {
+            x.premium = premium;
+            trade::cash(b, -i64::from(premium));
+            self.premiums += u64::from(premium);
+        }
         let towns = pair(line.key);
         if !self.camps.iter().any(|c| c.towns == towns) {
             self.camps.push(Camp {
@@ -89,13 +117,14 @@ impl Security {
         &mut self,
         l: &mut Line,
         a: &City,
-        b: &City,
+        b: &mut City,
         tick: u64,
     ) -> Option<String> {
         let x = l.load.as_mut()?;
         if !x.exposed || x.elapsed != 360 || !a.threats_enabled() || !b.threats_enabled() {
             return None;
         }
+        let pool = self.pool();
         let camp = self.camps.iter_mut().find(|c| c.towns == pair(l.key))?;
         let risk = camp.risk(tick);
         camp.last = tick;
@@ -122,16 +151,23 @@ impl Security {
         let loss = (x.qty * u32::from(risk + u8::from(bonus)))
             .div_ceil(22)
             .min(x.qty / 2);
+        if x.premium > 0 {
+            let value = loss * x.cost / x.qty;
+            x.indemnity = u64::from(value).min(pool) as u32;
+            self.claims += u64::from(x.indemnity);
+            trade::cash(b, i64::from(x.indemnity));
+        }
         x.qty -= loss;
         x.stolen = loss;
         camp.strength = (risk + 1).min(10);
         camp.raids = camp.raids.saturating_add(1);
         camp.stolen = camp.stolen.saturating_add(u64::from(loss));
         Some(format!(
-            "{} stole {loss} {} / {} left",
+            "{} stole {loss} {} / {} left / claim {} cr",
             camp.faction(),
             l.key.goods(),
-            x.qty
+            x.qty,
+            x.indemnity
         ))
     }
 }

@@ -236,15 +236,15 @@ impl Realm {
             let x = line.load.as_ref().unwrap();
             let (qty, cost) = (x.qty, x.cost);
             if j != book.active {
-                book.members[j].away.spent += u64::from(cost);
+                book.members[j].away.spent += u64::from(cost + x.premium);
             }
             record(
                 &mut book.events,
                 book.tick,
                 line.key,
                 format!(
-                    "One trip / bid {} ask {} / {qty} units for {cost} cr",
-                    line.order[1], line.offer[1]
+                    "One trip / bid {} ask {} / {qty} units for {cost} cr / premium {} cr",
+                    line.order[1], line.offer[1], x.premium
                 ),
             );
             if let Some(old) = book.lines.iter_mut().find(|l| l.key == line.key) {
