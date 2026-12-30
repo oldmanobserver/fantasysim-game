@@ -18,6 +18,14 @@ impl Drop for Scratch {
 #[test]
 #[ignore = "Release-mode GPU and six-city checkpoint benchmark"]
 fn six_metros() -> Result<(), Box<dyn std::error::Error>> {
+    metro_benchmark(false)
+}
+#[test]
+#[ignore = "Six cities with regional markets and crew hiring"]
+fn market_six() -> Result<(), Box<dyn std::error::Error>> {
+    metro_benchmark(true)
+}
+fn metro_benchmark(markets: bool) -> Result<(), Box<dyn std::error::Error>> {
     let dir = Scratch::new();
     let terrain: Terrain = serde_json::from_str(
         r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#,
@@ -26,6 +34,10 @@ fn six_metros() -> Result<(), Box<dyn std::error::Error>> {
     let color = gpu.texture(1920, 1080, false);
     let depth = gpu.texture(1920, 1080, true);
     let mut city = metro(19)?;
+    if markets {
+        city.finance_action(finance::Action::Markets)?;
+        city.finance_action(finance::Action::Hiring)?;
+    }
     for _ in 0..1440 {
         city.step();
     }

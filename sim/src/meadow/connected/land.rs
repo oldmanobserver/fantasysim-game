@@ -587,7 +587,7 @@ mod tests {
         w.stage(&c)?;
         Ok(())
     }
-    fn regional_trial(years: usize, crews: bool) -> Result<(), String> {
+    fn regional_trial(years: usize, crews: bool, markets: bool) -> Result<(), String> {
         let (mut w, mut live) = two_sites()?;
         for action in [
             Policy::Delegate,
@@ -621,6 +621,17 @@ mod tests {
             w.book.members[i].frontier.voluntary = true;
             w.book.members[i].frontier.auto_homes = true;
             w.book.adjust(k, 5, 0)?;
+        }
+        if markets {
+            w.book.adjust(k, 1, 3)?;
+            for c in w
+                .towns
+                .iter_mut()
+                .flatten()
+                .chain(std::iter::once(&mut live))
+            {
+                c.finance_action(finance::Action::Markets)?;
+            }
         }
         if crews {
             live.finance_action(finance::Action::Hiring)?;
@@ -733,17 +744,22 @@ mod tests {
     }
     #[test]
     fn frontier_region() -> Result<(), String> {
-        regional_trial(1, false)
+        regional_trial(1, false, false)
     }
     #[test]
     #[ignore = "Ten simulated years with yearly reloads"]
     fn frontier_endurance() -> Result<(), String> {
-        regional_trial(10, false)
+        regional_trial(10, false, false)
     }
     #[test]
     #[ignore = "Ten-year comparison with crew hiring"]
     fn labour_endurance() -> Result<(), String> {
-        regional_trial(10, true)
+        regional_trial(10, true, false)
+    }
+    #[test]
+    #[ignore = "Regional market decade with annual reload"]
+    fn market_endurance() -> Result<(), String> {
+        regional_trial(10, true, true)
     }
     fn establish(w: &mut Realm, c: &mut City) -> Result<(), String> {
         w.policy(c, Policy::Find)?;

@@ -397,7 +397,9 @@ impl City {
                         out.push(format!("Loss or idle {} / 7 days", b.losses));
                     }
                     out.push(
-                        if b.kind == Industry {
+                        if b.kind == Industry && self.world.finance.market.is_some() {
+                            "Limited export orders"
+                        } else if b.kind == Industry {
                             "Export premium +3 cr"
                         } else {
                             "Shorter customer queues"

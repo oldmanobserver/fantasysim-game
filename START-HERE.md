@@ -4,6 +4,8 @@ Open a local coding session with both existing folders accessible. A chat with o
 
 To play [Connected Realms](Alder-Vale.md#connected-realms), open **World Atlas** from the main or pause menu. Link saved towns or start a new connected map. Use **Trade** to set local terms and **Load** to manage the partner. The ordinary Load Game slots remain separate.
 
+For [regional pricing and limited export orders](Alder-Vale.md#trade-at-market-prices), switch **Markets / On** under **B > Economy > Enterprises**. Enable it at both ends of a trade route for variable cart prices.
+
 To enable [crew hiring](Alder-Vale.md#hire-crews-and-expand-businesses), open **B > Economy > Enterprises** and switch **Hiring / Single** to **Hiring / Crews**. Each town saves its own setting.
 
 For [Living Frontiers](Alder-Vale.md#living-frontiers), load a connected map and open **World Atlas > Living Frontiers**. Extend a road and find clear land. Survey it, build an outpost, permit settlement and watch the first households move in. Use **New territory** for additional villages and **Growth** to let them extend their roads. Independent councils can enter aid pacts. Migration and voluntary moves each require agreement on both maps. Choose **Town planning** for weekly zoning, surplus aid and production focus. Enable **Auto homes** for local housing permits and **Auto grain** on individual trade offers or orders for stock-based shipments.

@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional markets 5 | Benchmark market towns and document regional trade
+
+Added market-enabled metropolitan, decade and six-city trials. All passed alongside 406 regular tests, replay and graphics checks. Public balances fell 45 percent against the prior Crews trial but continue to grow. See PLAN.md for limitations.
+
 ## 2026-12-30 | Regional markets 4 | Compete for local crews with funded wage offers
 
 Realized margins and reserves drive wage premiums. Sales limit extra positions and better offers win scarce extra labour in each district. Four targeted tests passed including payroll and reload.

@@ -2,6 +2,30 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Regional markets | December 30
+
+[Player controls](../../Alder-Vale.md#trade-at-market-prices) are opt-in per town. Old files load with standard exports, zero bids and standard settlement for existing loads. Outside orders use separate town catchments. Shared physical trade is limited to tools and grain. A market shipment locks its payment rule at dispatch. Delivery splits the single payment between the town and working producers. Pending receipts appear in the next income statement without crediting cash twice.
+
+At daily settlement each sector cycles through orders for 65, 85, 75 and 55 batches per hundred households in staggered 30-day periods. Jobs supply one batch each. Supply relative to orders moves prices toward a sector target. Firms pay workers even for unsold production if they have cash. On Crews, a bid of up to three crowns depends on after-tax margin and a two-payroll reserve. First posts remain protected before wage competition for further hires.
+
+Run these ignored release checks separately for timing.
+
+- `cargo test --release --locked -p observer-sim --lib market_ -- --ignored --nocapture` runs three metropolitan economies and a decade with annual reloads.
+- `cargo test --release --locked -p observer-preview --lib six_metros -- --ignored --nocapture` checks standard settings. Substitute `market_six` for Markets with Crews. Both check the six-town ring against an independent replay with a different active map.
+
+In the eight-day trial, each town ended with 1,121 adults, 425 without a formal role and payroll of 8,048 crowns. The prior Crews trial had 420 without a role and payroll of 7,564. On the final day farms sold 223 of 256 batches at 12 crowns, shops sold all 252 at 15 and workshops sold all 186 at 18. The three identical starting layouts still had identical sector outcomes despite different inventories.
+
+The three-town decade ended with 244 residents, no waiting families, 100 grain delivered, 304,670 public crowns and 296,393 in transfers. The previous Crews trial ended with 558,722 crowns and 545,037 in transfers. The market trial allows a higher buyer ceiling so the shortage order can clear. Both trials simulate annual grain spoilage. The lower closing balance still grows by roughly 24,500 crowns per year. Monitor the reduction in aid alongside the smaller surplus.
+
+The 1920 by 1080 synchronized six-city benchmark uses 68,256 residents and 24 frames per speed. Reusing plot entrances and simplifying single-post assignment reduced median 12x p95 frame time from 25.93 to 22.95 ms across three runs per build with standard rules. Final smoke runs gave these times while other checks were active.
+
+| Final settings | 1x p95 frame | 12x p95 frame | 12x p95 update | Reload |
+| --- | ---: | ---: | ---: | ---: |
+| Standard | 9.90 ms | 22.84 ms | 19.78 ms | 79 ms |
+| Markets and Crews | 12.69 ms | 28.37 ms | 25.15 ms | 72 ms |
+
+This short timing window covers 78 ticks after two days of warmup. It excludes daily settlement and the save pauses. Follow up with sustained traces across midnight and mixed layouts before changing the defaults.
+
 ## Connected Realms | CR-A through CR-E
 
 See [player instructions](../../Alder-Vale.md#connected-realms), sibling GDD 8.3, CR01-CR08 and roadmap section 18. The first local implementation uses a separate alternating world bundle with stable member IDs, a shared clock and an in-memory city per member. The active city belongs to Meadow. Each tick runs the remaining cities once before settlement. This favors exact parity over the proposed economic summaries. The [six-city review](Connected-Realms-Review.md) measures parallel city steps and checkpoint costs. Test mixed layouts and longer sessions before increasing the limit.

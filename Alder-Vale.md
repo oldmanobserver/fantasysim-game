@@ -37,6 +37,17 @@ Use **Save Game** in a connected town to checkpoint the whole world. To resume, 
 
 Open **World Atlas**, load a connected town and return to **World Atlas > Living Frontiers**. You can found a village with just one map. Migration needs two. Normal independent games still start empty and paused.
 
+### Trade at market prices
+
+Open **B > Economy > Enterprises** and turn **Markets / On** in each town you want to participate. This is a town-wide setting, also available on the Atlas trade agreement. It starts off, including in older saves. Enable **Hiring / Crews** too if you want firms to compete for extra workers.
+
+* Read each sector as batches sold / offered and crowns per batch at the last daily settlement. Each staffed worker offers one export batch. Outside orders depend on local household count and change every 30 days. Each site gets a chance at a first sale before extra batches compete. Skill and household orders help win ties. Unsold batches earn nothing, but wages still come due. Prices move up to one crown per day between 8 and 24. Closing exports stops these sales.
+* Profitable employers with two payrolls in reserve can offer up to three extra crowns per worker. After first posts are filled, higher wages get first pick of remaining district workers each round. Recent sales limit extra hires. Check the wage bid, payroll, levy and cash before expanding.
+* For a physical shipment, enable Markets in **both** towns. The seller sets a minimum and the buyer sets a maximum. Low stocks and scarce supply can raise the quote. Incoming loads ease demand. A quote above the maximum stops dispatch. Raise the ceiling within your budget or wait for stocks to recover. If only one town participates, the seller's stated price applies.
+* The buyer pays at dispatch. Changing terms or switching Markets off leaves cargo in transit at its original price. On delivery, eligible staffed farms (grain) or workshops (tools) share half the proceeds rounded down. The exporting town keeps the rest, or all if there are no eligible firms. Producers record that income on the next statement.
+
+Outside orders are simulated separately for each town. Grain and tool carts move actual inventory under your agreements. Their per-unit prices are separate from daily export batch prices.
+
 ### Hire crews and expand businesses
 
 Open **B > Economy > Enterprises** in a standalone or connected town. Select **Hiring / Single** to switch to **Hiring / Crews**. The setting starts at Single and is saved with each town. Connected towns also have the same switch under **World Atlas > Living Frontiers > Town planning**. That panel shows funded vacancies and the latest payroll.

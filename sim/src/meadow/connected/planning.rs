@@ -225,12 +225,23 @@ mod tests {
     #[test]
     #[ignore = "Release trial with three two-level towns"]
     fn planning_metros() -> Result<(), String> {
+        metro_trial(false)
+    }
+    #[test]
+    #[ignore = "Regional markets and crew hiring"]
+    fn market_metros() -> Result<(), String> {
+        metro_trial(true)
+    }
+    fn metro_trial(markets: bool) -> Result<(), String> {
         let mut c = metro(2)?;
         for _ in 0..1440 {
             c.step();
         }
         let (_, baseline) = c.labour();
         c.finance_action(finance::Action::Hiring)?;
+        if markets {
+            c.finance_action(finance::Action::Markets)?;
+        }
         let mut w = Realm::create(204);
         for specialty in [Specialty::Mixed, Specialty::Grain, Specialty::Tools] {
             w.add(c.clone(), None)?;
@@ -259,6 +270,14 @@ mod tests {
             let c = w.town(&live, i);
             let (adults, idle) = c.labour();
             assert!(c.valid_finance() && c.world.economy.conserved() && idle <= adults);
+            if markets {
+                let m = c.world.finance.market.as_ref().unwrap();
+                println!(
+                    "Orders {:?}, offered {:?}, sold {:?}, prices {:?}",
+                    m.bids, m.supply, m.sold, m.price
+                );
+                assert!(m.sold.iter().sum::<u32>() > 0);
+            }
             assert!(idle < baseline && c.world.enterprises.hiring);
             println!(
                 "Baseline idle {baseline}, open jobs {}, wages {}",
