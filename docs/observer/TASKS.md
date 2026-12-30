@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Wilderness 1 | Post funded guild contracts on connected frontier roads
+
+Three frontier tests passed, including single funding, eligibility and save replay. Opt-in weekly scouting uses association funds and preserves player undo.
+
 ## 2026-12-30 | Civic associations 5 | Publish the festival guide and integrated review
 
 Game bd85208 through 4ca03a1 and items a746e0f through 8b10982. START-HERE, Alder-Vale, PLAN and Road-to-1 updated. Verify.ps1 passed 450 tests, format, build, lint, replay, graphics and route targets. See target/reviews/20261230-151523-300.zip and separate settings_offscreen capture target/settings-review/vale_associations.png. Funding limits and festival thresholds are tuning choices. Player acceptance remains open. Next measure grant concentration in mixed towns.

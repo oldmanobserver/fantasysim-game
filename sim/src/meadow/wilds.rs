@@ -6,6 +6,8 @@ use std::collections::VecDeque;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Ruin {
+    #[serde(default)]
+    pub contract: bool,
     pub at: Id,
     pub former: Option<CastleKind>,
     pub gate: Id,
@@ -17,6 +19,9 @@ pub struct Ruin {
     pub company: Option<u8>,
 }
 impl Ruin {
+    pub fn cave(&self) -> bool {
+        self.former.is_none() && self.at % 3 == 1
+    }
     fn kind(&self) -> Id {
         self.at % 3
     }
@@ -58,6 +63,8 @@ pub struct Wilds {
     pub ruins: Vec<Ruin>,
     pub teams: [Company; 3],
     pub patrols_disabled: bool,
+    #[serde(default)]
+    pub contracts: bool,
 }
 
 impl City {
@@ -74,6 +81,7 @@ impl City {
             at,
             gate: e.gate,
             former: Some(e.kind),
+            contract: false,
             founded: day,
             pressure: 0,
             losses: 0,
@@ -94,14 +102,48 @@ impl City {
             && !self.world.strata.protected.contains(&i)
     }
     pub fn scout_ruin(&mut self) -> Result<usize, String> {
+        self.discover(false)
+    }
+    pub fn toggle_contracts(&mut self) {
+        self.checkpoint();
+        self.world.wilds.contracts ^= true;
+    }
+    pub(super) fn guild_review(&mut self) {
+        if !self.world.wilds.contracts
+            || self.world.finance.unlimited
+            || !self.world.associations.ready_for_quest()
+            || self
+                .world
+                .wilds
+                .ruins
+                .iter()
+                .any(|r| r.contract && r.returned.is_none())
+        {
+            return;
+        }
+        // Eligibility is checked again next week if there is no accessible land.
+        let _ = self.discover(true);
+    }
+    fn discover(&mut self, contract: bool) -> Result<usize, String> {
         let sites = &self.world.wilds.ruins;
         if sites.iter().filter(|r| r.former.is_none()).count() >= 12 {
             return Err("All twelve sites mapped".into());
         }
         let distance = |a: Id, b: Id| (a % SIDE).abs_diff(b % SIDE) + (a / SIDE).abs_diff(b / SIDE);
+        let guilds: std::collections::BTreeSet<_> = self
+            .world
+            .services
+            .sites
+            .values()
+            .filter(|s| s.kind == services::Kind::Guild && s.served > 0)
+            .filter_map(|s| s.road.map(|i| self.network[i as usize]))
+            .collect();
         let mut candidates = Vec::new();
         for (&road, lot) in self.world.lots.range(..PLANE) {
-            if !lot.kind.road() || self.network[road as usize] == SIZE {
+            if !lot.kind.road()
+                || self.network[road as usize] == SIZE
+                || (contract && !guilds.contains(&self.network[road as usize]))
+            {
                 continue;
             }
             for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
@@ -130,16 +172,21 @@ impl City {
             .into_iter()
             .min()
             .ok_or("Need open land beside a road")?;
-        if self.world.finance.available() < 40 {
-            return Err("Need 40 crowns to scout".into());
+        if contract {
+            self.world.associations.post_quest();
+        } else {
+            if self.world.finance.available() < 40 {
+                return Err("Need 40 crowns to scout".into());
+            }
+            self.checkpoint();
+            self.finance_charge(40);
         }
-        self.checkpoint();
-        self.finance_charge(40);
         let founded = self.day();
         self.world.wilds.ruins.push(Ruin {
             at,
             gate: at,
             former: None,
+            contract,
             founded,
             pressure: 0,
             losses: 0,
@@ -307,10 +354,22 @@ impl City {
     }
     pub(super) fn valid_wilds(&self) -> bool {
         let w = &self.world.wilds;
+        if w.ruins.iter().filter(|r| r.contract).count() as u64
+            != self.world.associations.quest_count()
+            || w.ruins.iter().filter(|r| r.former.is_none()).count() > 12
+            || w.ruins
+                .iter()
+                .filter(|r| r.contract && r.returned.is_none())
+                .count()
+                > 1
+        {
+            return false;
+        }
         let mut occupied = std::collections::BTreeSet::new();
         let mut active = [false; 3];
         for r in &w.ruins {
-            if r.losses > 40
+            if (r.contract && r.former.is_some())
+                || r.losses > 40
                 || r.at >= PLANE
                 || r.gate >= PLANE
                 || !occupied.insert(r.at)
@@ -364,6 +423,34 @@ mod tests {
             c.step();
         }
         c
+    }
+    #[test]
+    fn guild_scouting() -> Result<(), String> {
+        let mut c = guild_town()?;
+        for _ in 0..7 * 720 {
+            c.step();
+        }
+        assert!(c.world.wilds.ruins.is_empty());
+        let before = c.world.associations.guild_fund();
+        assert!(before >= 12);
+        c.toggle_contracts();
+        c.guild_review();
+        c.guild_review();
+        assert_eq!(c.world.wilds.ruins.len(), 1);
+        assert_eq!(before - 12, c.world.associations.guild_fund());
+        assert!(c.world.wilds.ruins[0].contract && c.valid_finance());
+        let mut copy = town();
+        copy.restore(&c.encode()?)?;
+        assert!(copy.world == c.world);
+        Ok(())
+    }
+    fn guild_town() -> Result<City, String> {
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        let a = tile(44, 46).unwrap();
+        c.author(creator::Action::Village, a, a)?;
+        c.place_service(a + 2 - 2 * SIDE, services::Kind::Guild)?;
+        c.association_policy(true);
+        Ok(c)
     }
     #[test]
     fn ruin_patrol_and_return() -> Result<(), String> {

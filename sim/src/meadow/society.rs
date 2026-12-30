@@ -664,6 +664,9 @@ impl City {
                 self.crises_day();
                 self.politics_day();
                 self.association_day();
+                if ((self.world.ticks + 240) / 720).is_multiple_of(7) {
+                    self.guild_review();
+                }
                 self.objectives_day();
             }
             self.review_needs(day);

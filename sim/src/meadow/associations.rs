@@ -23,11 +23,29 @@ struct Group {
     awards: u64,
     spent: u64,
     sponsored: u64,
+    #[serde(default)]
+    quests: u64,
     feasts: u64,
     relief: u64,
     days_left: u8,
 }
 impl Associations {
+    pub fn guild_fund(&self) -> u32 {
+        self.groups[0].fund
+    }
+    pub(super) fn quest_count(&self) -> u64 {
+        self.groups[0].quests
+    }
+    pub(super) fn ready_for_quest(&self) -> bool {
+        let g = &self.groups[0];
+        g.members > 0 && g.influence >= 10 && g.fund >= 12
+    }
+    pub(super) fn post_quest(&mut self) {
+        let g = &mut self.groups[0];
+        g.quests += 1;
+        g.spent += 12;
+        g.fund -= 12;
+    }
     pub fn lines(&self) -> Vec<String> {
         let mut lines = vec![self.award.map_or_else(
             || "No grant this week".into(),
@@ -99,7 +117,10 @@ impl Associations {
                     && g.days_left <= 7
                     && (g.days_left == 0 || g.feasts > 0)
                     && g.relief <= weeks * 2
-                    && u128::from(g.sponsored) + u128::from(g.feasts) * 8 + u128::from(g.relief)
+                    && u128::from(g.sponsored)
+                        + u128::from(g.feasts) * 8
+                        + u128::from(g.relief)
+                        + u128::from(g.quests) * 12
                         == u128::from(g.spent)
                     && g.awards <= weeks
                     && g.raised <= weeks * u64::from(CAP)
