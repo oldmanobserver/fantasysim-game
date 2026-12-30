@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Household prosperity 3 | Let worker households invest in profitable expansions
+
+Workers can fund half a fitout while protecting household savings. Returns depend on profits and payroll protection. Closure can wipe out the claim. Seven enterprise tests passed.
+
 ## 2026-12-30 | Household prosperity 2 | Add discretionary entertainment and furnishings to local orders
 
 Homes with staffed sellers and open trade can spend excess savings on entertainment or furnishings. Protect a reserve of at least 1000 crowns. Book the outside supplier and report purchases and joy. Both service order tests passed.

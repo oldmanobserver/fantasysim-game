@@ -18,6 +18,10 @@ pub struct Enterprises {
     last_tick: u64,
     opened: u64,
     expansions: u64,
+    #[serde(default)]
+    pub household_investments: u64,
+    #[serde(default)]
+    pub distributions: u64,
     failures: u64,
     rescues: u64,
 }
@@ -46,8 +50,23 @@ struct Book {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     cooperative: bool,
     bankrupt: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    stake: Option<Stake>,
 }
 
+#[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Stake {
+    home: Id,
+    remaining: i64,
+}
+impl Stake {
+    fn dividend(&mut self, profit: i64, spare: i64) -> i64 {
+        let paid = (profit.max(0) / 4).min(spare.max(0)).min(self.remaining);
+        self.remaining -= paid;
+        paid
+    }
+}
 impl Book {
     fn fitout(&self, district: bool) -> i64 {
         let base = if self.cooperative { COST / 2 } else { COST };
@@ -103,7 +122,15 @@ impl Enterprises {
         }
     }
     pub(super) fn retain_sites(&mut self, sites: &BTreeMap<Id, Use>) {
-        self.books.retain(|id, b| sites.get(id) == Some(&b.kind));
+        self.books.retain(|id, b| {
+            if b.stake
+                .as_ref()
+                .is_some_and(|s| sites.get(&s.home) != Some(&Homes))
+            {
+                b.stake = None;
+            }
+            sites.get(id) == Some(&b.kind)
+        });
     }
 }
 
@@ -235,9 +262,7 @@ impl City {
             .enterprises
             .books
             .iter()
-            .filter(|(id, b)| {
-                !b.expanded && b.profitable >= RUN - 1 && self.premises(**id).district
-            })
+            .filter(|(id, b)| !b.expanded && b.profitable >= 20 && self.premises(**id).district)
             .map(|(&id, _)| id)
             .collect();
         let w = &mut self.world;
@@ -283,6 +308,7 @@ impl City {
                     floors_added: 0,
                     cooperative: false,
                     bankrupt: None,
+                    stake: None,
                 }
             });
             // Private firms furlough staff after three loss-making reviews
@@ -366,6 +392,7 @@ impl City {
             if book.short == 3 {
                 book.interrupted = 0;
                 book.bankrupt = Some(now);
+                book.stake = None;
                 if commercial {
                     book.wear = 6;
                 }
@@ -400,6 +427,21 @@ impl City {
             } else {
                 10 * PAYROLL
             };
+            if let Some(stake) = &mut book.stake {
+                if let Some(home) = f.households.get_mut(&stake.home) {
+                    let amount = stake.dividend(
+                        account.sales - account.wages - account.levy,
+                        account.cash - reserve,
+                    );
+                    home.cash += amount;
+                    account.cash -= amount;
+                    roll.distributions = roll.distributions.saturating_add(amount as u64);
+                    rebuild |= amount > 0;
+                }
+                if stake.remaining == 0 || !f.households.contains_key(&stake.home) {
+                    book.stake = None;
+                }
+            }
             if book.expanded && roll.hiring {
                 let profit = account.sales - account.wages - account.levy;
                 book.losses = if profit < 0 || staff == 0 {
@@ -448,6 +490,38 @@ impl City {
                     book.profitable = 0;
                 }
                 let cost = book.fitout(discounts.contains(&id));
+                // A worker household can accelerate the first fit-out.
+                // Its claim belongs to the home and ends on default or demolition.
+                if (21..RUN).contains(&book.profitable)
+                    && book.stake.is_none()
+                    && roll.hiring
+                    && f.market.is_some()
+                    && !f.unlimited
+                    && !shock
+                    && !w.banking.city_owned(id)
+                    && account.sales > account.wages + account.levy
+                    && account.cash >= reserve + cost / 2
+                {
+                    let investor = w
+                        .economy
+                        .residents
+                        .values()
+                        .filter(|r| r.job == Some(id))
+                        .filter_map(|r| f.households.get(&r.home).map(|h| (h.cash, r.home)))
+                        .filter(|(cash, _)| *cash >= 1000 + cost / 2)
+                        .max();
+                    if let Some((_, home)) = investor {
+                        let principal = cost / 2;
+                        f.households.get_mut(&home).unwrap().cash -= principal;
+                        account.cash += principal;
+                        book.stake = Some(Stake {
+                            home,
+                            remaining: principal + principal / 4,
+                        });
+                        book.profitable = RUN;
+                        roll.household_investments = roll.household_investments.saturating_add(1);
+                    }
+                }
                 if book.profitable == RUN && account.cash >= cost + reserve {
                     account.cash -= cost;
                     f.outside += cost;
@@ -473,6 +547,8 @@ impl City {
             && (r.last_tick == 0 || r.last_tick % 720 == 480)
             && r.opened <= events
             && r.expansions <= events
+            && r.household_investments <= r.expansions
+            && r.distributions <= r.household_investments.saturating_mul(75)
             && r.failures <= events
             && r.rescues <= r.failures
             && r.books.len() as u64 <= r.opened
@@ -483,6 +559,14 @@ impl City {
                         .get(&id)
                         .is_some_and(|l| l.built() && l.kind == b.kind)
                     && (1..=self.day()).contains(&b.founded)
+                    && b.stake.as_ref().is_none_or(|s| {
+                        b.bankrupt.is_none()
+                            && (1..=75).contains(&s.remaining)
+                            && w.lots
+                                .get(&s.home)
+                                .is_some_and(|l| l.kind == Homes && l.built())
+                            && w.finance.households.contains_key(&s.home)
+                    })
                     && b.floors_added <= 2
                     && b.wear <= 6
                     && (b.kind != Farms || (!b.cooperative && b.wear == 0 && b.floors_added == 0))
@@ -553,6 +637,9 @@ impl City {
                 "Craft quarter"
             };
             out.push(format!("{area}  Rivals {rivals}  Wear {}/6", b.wear));
+            if let Some(s) = &b.stake {
+                out.push(format!("Home {} / {} cr left", s.home, s.remaining));
+            }
             if b.cooperative {
                 out.push("Local cooperative".into());
             }
@@ -643,6 +730,18 @@ impl City {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn investment_pays_only_from_profit_above_payroll() {
+        let mut stake = Stake {
+            home: 1,
+            remaining: 75,
+        };
+        assert_eq!(stake.dividend(-1, 100), 0);
+        assert_eq!(stake.dividend(40, -1), 0);
+        assert_eq!(stake.dividend(40, 8), 8);
+        assert_eq!(stake.dividend(400, 500), 67);
+        assert_eq!(stake.dividend(400, 500), 0);
+    }
     #[test]
     fn nearby_peers_reduce_investment() {
         let mut c = City::new(46, [36, 12, 16, 30, 24]);
