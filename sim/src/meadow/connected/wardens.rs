@@ -67,11 +67,7 @@ pub(super) fn dispatch(members: &mut [Member], l: &mut Line, a: &mut City, tick:
         return;
     };
     let w = &a.world.wilds;
-    if !w.board.enabled
-        || x.roads[0].is_empty()
-        || !a.threats_enabled()
-        || w.board.safe_until > a.world.ticks
-    {
+    if x.roads[0].is_empty() || !a.threats_enabled() || w.board.safe_until > a.world.ticks {
         return;
     }
     let rider = members
@@ -79,7 +75,7 @@ pub(super) fn dispatch(members: &mut [Member], l: &mut Line, a: &mut City, tick:
         .filter(|m| m.station(tick) == Some(l.key.from))
         .min_by_key(|m| (m.id == l.key.from, m.warden.trips, m.id));
     if let Some(m) = rider {
-        if a.world.associations.hire_guard() {
+        if w.board.enabled && a.world.associations.hire_guard() {
             m.warden.busy = true;
             m.warden.guest = None;
             m.warden.until = 0;
@@ -88,7 +84,7 @@ pub(super) fn dispatch(members: &mut [Member], l: &mut Line, a: &mut City, tick:
         }
     }
     // Unprotected carriers wait for a clear departure. Never destroy paid cargo.
-    x.delay = 90 + 30 * w.board.active.as_ref().map_or(0, |b| b.pack.min(3));
+    x.delay = 90 + 30 * w.board.danger().min(3);
     l.status = "Waiting for safe passage".into();
 }
 pub(super) fn arrive(members: &mut [Member], id: u64, to: u64, tick: u64) -> String {

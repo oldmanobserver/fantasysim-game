@@ -1102,8 +1102,23 @@ pub(super) mod tests {
         w.book.adjust(k, 0, 30)?;
         let (mut w, mut buyer) = w.activate(1)?;
         w.book.adjust(k, 0, 30)?;
+        let (mut exposed, mut vendor) = w.stage(&buyer)?.activate(0)?;
+        vendor.toggle_bounties();
+        exposed.match_orders(&mut vendor);
+        let held = exposed.book.line(k).load.unwrap();
+        assert!(held.rider.is_none() && held.delay == 90);
+        for _ in 0..30 {
+            exposed.match_orders(&mut vendor);
+        }
+        assert_eq!(exposed.book.line(k).load.unwrap().elapsed, 0);
+        vendor.world.wilds.board.safe_until = vendor.world.ticks + 720;
+        exposed.match_orders(&mut vendor);
+        assert_eq!(exposed.book.line(k).load.unwrap().elapsed, 1);
         w.match_orders(&mut buyer);
         assert_eq!(w.book.line(k).load.unwrap().rider, Some(1));
+        w.book.members[0].warden.busy = false;
+        assert!(!w.book.valid_wardens());
+        w.book.members[0].warden.busy = true;
         let (mut w, mut seller) = w.stage(&buyer)?.activate(0)?;
         let cut = w.book.line(k).load.unwrap().roads[0][5];
         seller.edit(cut, cut, Erase);
@@ -1119,7 +1134,22 @@ pub(super) mod tests {
         assert_eq!(w.book.members[0].warden.trips, 1);
         assert_eq!(w.book.members[0].station(0), Some(2));
         assert_eq!(w.book.members[0].station(2 * DAY), Some(1));
-        assert!(w.stage(&seller).is_ok());
+        let reverse = Key {
+            from: 2,
+            to: 1,
+            cargo: Cargo::Grain,
+        };
+        w.book.adjust(reverse, 0, 10)?;
+        let (mut w, mut buyer) = w.stage(&seller)?.activate(1)?;
+        w.book.adjust(reverse, 0, 10)?;
+        w.match_orders(&mut buyer);
+        assert_eq!(w.book.line(reverse).load.unwrap().rider, Some(1));
+        for _ in 0..DAY {
+            w.match_orders(&mut buyer);
+        }
+        assert_eq!(w.book.members[0].station(0), Some(1));
+        assert_eq!(w.book.members[0].warden.trips, 2);
+        assert!(w.stage(&buyer).is_ok());
         Ok(())
     }
     #[test]

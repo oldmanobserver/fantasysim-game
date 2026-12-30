@@ -247,6 +247,7 @@ impl City {
         if self.world.wilds.board.active.is_some() {
             return;
         }
+        self.den_review();
         self.review_discovery();
         self.post_bounty();
     }

@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Road wardens 3 | Regrow unattended dens and let visitors take return freight
+
+Active threats expose physical departures to 90 to 180 ticks of delay. Patrol clearance or a paid warden avoids the wait. Replay tests cover a return hire, a malformed rider reservation and clearing the delay.
+
 ## 2026-12-30 | Road wardens 2 | Hire traveling wardens for Connected Realms freight
 
 Physical freight retains its escort across blocked roads, map switches and save round trips. Local funding reserves three crowns at dispatch. Both warden tests passed.
