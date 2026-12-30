@@ -1,7 +1,6 @@
 //! Operating firms expand with retained earnings. Insolvency pauses production
 //! and auctions while preserving the building, inventory and existing debts.
 use super::*;
-use std::collections::BTreeSet;
 
 const COST: i64 = 120;
 const RUN: u8 = 35;
@@ -28,6 +27,12 @@ struct Book {
     profitable: u8,
     short: u8,
     expanded: bool,
+    #[serde(default)]
+    large: bool,
+    #[serde(default)]
+    growth: u8,
+    #[serde(default)]
+    losses: u8,
     bankrupt: Option<u64>,
 }
 
@@ -91,7 +96,12 @@ impl City {
                 funding.min((a.sales / wage).clamp(1, 24) as usize)
             }
         });
-        base.min(funded)
+        let stage = w
+            .enterprises
+            .books
+            .get(&id)
+            .map_or(0, |b| usize::from(b.expanded) + usize::from(b.large));
+        (base + stage * base.div_ceil(2)).min(funded)
     }
 
     pub(super) fn enterprises_day(&mut self) {
@@ -100,7 +110,10 @@ impl City {
         if w.ticks % 720 != 480 || w.enterprises.last_tick >= w.ticks {
             return;
         }
-        let staffed: BTreeSet<_> = w.economy.residents.values().filter_map(|r| r.job).collect();
+        let mut staffed = BTreeMap::<Id, i64>::new();
+        for j in w.economy.residents.values().filter_map(|r| r.job) {
+            *staffed.entry(j).or_default() += 1;
+        }
         let mut rebuild = false;
         let roll = &mut w.enterprises;
         roll.last_tick = w.ticks;
@@ -122,6 +135,9 @@ impl City {
                     profitable: 0,
                     short: 0,
                     expanded: false,
+                    large: false,
+                    growth: 0,
+                    losses: 0,
                     bankrupt: None,
                 }
             });
@@ -148,27 +164,71 @@ impl City {
             let short = account.cash < PAYROLL
                 && account.sales < PAYROLL
                 && !w.banking.city_owned(id)
-                && (staffed.contains(&id) || book.short > 0 || !w.society.open(id));
+                && (staffed.contains_key(&id) || book.short > 0 || !w.society.open(id));
             book.short = if short { book.short + 1 } else { 0 };
             if book.short == 3 {
                 book.bankrupt = Some(now);
                 book.short = 0;
                 book.expanded = false;
+                book.large = false;
+                book.growth = 0;
+                book.losses = 0;
                 book.profitable = 0;
                 roll.failures += 1;
                 rebuild = true;
                 continue;
             }
+            let staff = staffed.get(&id).copied().unwrap_or(0);
+            let payroll = account.wages.max(staff * PAYROLL);
+            let reserve = if roll.hiring {
+                (payroll * 3).max(10 * PAYROLL)
+            } else {
+                10 * PAYROLL
+            };
+            if book.expanded && roll.hiring {
+                let profit = account.sales - account.wages - account.levy;
+                book.losses = if profit < 0 || staff == 0 {
+                    book.losses + 1
+                } else {
+                    0
+                };
+                if book.losses >= 7 {
+                    if book.large {
+                        book.large = false;
+                    } else {
+                        book.expanded = false;
+                        book.profitable = 0;
+                    }
+                    book.losses = 0;
+                    book.growth = 0;
+                    rebuild = true;
+                    continue;
+                }
+                book.growth = if !book.large && profit > 0 && staff >= 3 {
+                    (book.growth + 1).min(RUN)
+                } else {
+                    0
+                };
+                if book.growth == RUN && account.cash >= 2 * COST + reserve {
+                    account.cash -= 2 * COST;
+                    f.outside += 2 * COST;
+                    book.large = true;
+                    book.growth = 0;
+                    roll.expansions += 1;
+                    rebuild = true;
+                }
+            }
             if !book.expanded {
-                if account.sales > account.wages + account.levy && staffed.contains(&id) {
+                if account.sales > account.wages + account.levy && staffed.contains_key(&id) {
                     book.profitable = (book.profitable + 1).min(RUN);
                 } else {
                     book.profitable = 0;
                 }
-                if book.profitable == RUN && account.cash >= COST + 10 * PAYROLL {
+                if book.profitable == RUN && account.cash >= COST + reserve {
                     account.cash -= COST;
                     f.outside += COST;
                     book.expanded = true;
+                    rebuild |= roll.hiring;
                     roll.expansions += 1;
                 }
             }
@@ -197,6 +257,10 @@ impl City {
                         .is_some_and(|l| l.built() && l.kind == b.kind)
                     && (1..=self.day()).contains(&b.founded)
                     && b.short < 3
+                    && b.losses < 7
+                    && b.growth <= RUN
+                    && (b.expanded || (!b.large && b.growth == 0 && b.losses == 0))
+                    && (!b.large || b.growth == 0)
                     && b.profitable <= RUN
                     && (!b.expanded || b.profitable == RUN)
                     && b.bankrupt.is_none_or(|since| {
@@ -276,6 +340,8 @@ impl City {
                         "Strike"
                     } else if !self.staffed(id) {
                         "Waiting for staff"
+                    } else if b.large {
+                        "Large business"
                     } else if b.expanded {
                         "Expanded"
                     } else {
@@ -285,6 +351,13 @@ impl City {
                 );
                 out.push(format!("Payroll risk {} / 3 days", b.short));
                 if b.expanded {
+                    if r.hiring {
+                        if !b.large {
+                            out.push(format!("Growth {} / 35   Staff 3+", b.growth));
+                            out.push("240 + payroll reserve".into());
+                        }
+                        out.push(format!("Loss or idle {} / 7 days", b.losses));
+                    }
                     out.push(
                         if b.kind == Industry {
                             "Export premium +3 cr"
@@ -295,7 +368,14 @@ impl City {
                     )
                 } else {
                     out.push(format!("Profit run {} / 35 days", b.profitable));
-                    out.push("Invest 120 at 230 cr cash".into());
+                    out.push(
+                        if r.hiring {
+                            "120 + payroll reserve"
+                        } else {
+                            "Invest 120 at 230 cr cash"
+                        }
+                        .into(),
+                    );
                 }
             }
         } else {
@@ -309,6 +389,45 @@ impl City {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn labour_expansion() -> Result<(), String> {
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        for (x, z, u, v, k) in [
+            (1, 5, 20, 5, Road),
+            (1, 6, 10, 8, Homes),
+            (12, 3, 16, 4, Industry),
+        ] {
+            c.edit(tile(x, z).unwrap(), tile(u, v).unwrap(), k);
+        }
+        c.finance_action(finance::Action::Hiring)?;
+        for _ in 0..720 {
+            c.step();
+        }
+        let id = *c.world.finance.firms.keys().next().unwrap();
+        let start = c.job_limit(id);
+        for _ in 0..80 * 720 {
+            c.step();
+        }
+        assert!(
+            c.world.enterprises.books[&id].large,
+            "{:?}",
+            c.world.enterprises.books[&id]
+        );
+        assert!(c.job_limit(id) > start);
+        assert!(c.valid_finance());
+        let mut copy = City::new(46, c.capacity);
+        copy.restore(&c.encode()?)?;
+        for town in [&mut c, &mut copy] {
+            town.finance_action(finance::Action::Trade)?;
+            for _ in 0..16 * 720 {
+                town.step();
+            }
+            assert!(!town.world.enterprises.books[&id].expanded);
+            assert!(town.valid_finance());
+        }
+        assert!(c.world == copy.world);
+        Ok(())
+    }
     #[test]
     fn labour_payroll() -> Result<(), String> {
         let mut c = City::new(46, [36, 12, 16, 30, 24]);

@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Labor market 3 | Invest retained earnings in two expansion stages and downsize after losses
+
+Firms with expanding payrolls keep operating reserves. An 80-day growth and 16-day contraction test passed with reload parity. All four enterprise checks passed.
+
 ## 2026-12-30 | Labor market 2 | Link sector wages and output to staffed crews
 
 Added sector pay, skill premiums, funded jobs, farm yields, market service and workshop production. Three enterprise tests passed including wage reconciliation and contraction after losing exports.
