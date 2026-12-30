@@ -1,9 +1,16 @@
 //! Live midnight settlement with outside builders and landlords.
 use super::*;
+mod development;
 #[derive(Default, Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HousingMarket {
     pub active: bool,
+    #[serde(default)]
+    pub development: bool,
+    #[serde(default)]
+    pub loans: u64,
+    #[serde(default)]
+    pub resales: u64,
     pub affordable: bool,
     contracts: BTreeMap<Id, Tenure>,
     pub purchases: u64,
@@ -18,6 +25,14 @@ pub struct HousingMarket {
 #[serde(deny_unknown_fields)]
 struct Tenure {
     owned: bool,
+    #[serde(default)]
+    debt: i64,
+    #[serde(default)]
+    payment: i64,
+    #[serde(default)]
+    late: u8,
+    #[serde(default)]
+    cooldown: u8,
     rent: i64,
     price: i64,
     missed: u8,
@@ -42,7 +57,7 @@ impl HousingMarket {
         self.contracts
             .get(&id)
             .filter(|t| t.owned)
-            .map_or(0, |t| t.price)
+            .map_or(0, |t| (t.price - t.debt).max(0))
     }
     pub fn asking_rent(&self) -> Option<i64> {
         let count = self.contracts.len() as i64;
@@ -167,6 +182,7 @@ impl City {
                         && !f.leases.contains_key(&id)
                         && (1..=8).contains(&t.rent)
                         && (1..=LIMIT).contains(&t.price)
+                        && t.valid_loan()
                         && t.missed <= 7
                         && (!t.owned || t.missed == 0)
                 })
@@ -207,16 +223,21 @@ impl City {
             let t = m.contracts.entry(id).or_default();
             t.rent = rent;
             t.price = price;
-            if t.owned || !served {
+            let a = f.households.get_mut(&id).unwrap();
+            if t.owned {
+                if t.service(a, &mut f.outside) {
+                    m.resales = m.resales.saturating_add(1);
+                }
                 continue;
             }
-            let a = f.households.get_mut(&id).unwrap();
-            if a.cash >= price + people * 30 + 14 * rent {
-                a.cash -= price;
-                f.outside += price;
-                t.owned = true;
-                t.missed = 0;
+            if !served {
+                continue;
+            }
+            if t.purchase(a, people, m.development, &mut f.outside) {
                 m.purchases = m.purchases.saturating_add(1);
+                if t.debt > 0 {
+                    m.loans = m.loans.saturating_add(1);
+                }
                 continue;
             }
             let subsidy = if m.affordable && each < 8 && f.arrears == 0 {
@@ -268,6 +289,35 @@ mod tests {
     fn fund(c: &mut City, id: Id, n: i64) {
         let f = &mut c.world.finance;
         f.outside += std::mem::replace(&mut f.households.get_mut(&id).unwrap().cash, n) - n;
+    }
+    #[test]
+    fn property_mortgage() -> Result<(), String> {
+        let mut c = town()?;
+        let id = *c.world.finance.households.keys().next().unwrap();
+        c.development_policy();
+        c.housing_day();
+        let t = &c.world.finance.housing.as_ref().unwrap().contracts[&id];
+        let amount = 30 * i64::from(c.family(id).0) + 14 * t.rent + (t.price + 3) / 4;
+        fund(&mut c, id, amount);
+        c.world.finance.households.get_mut(&id).unwrap().wages = 50;
+        c.housing_day();
+        let m = c.world.finance.housing.as_ref().unwrap();
+        assert!(m.owns(id) && m.contracts[&id].debt > 0 && m.equity(id) < m.contracts[&id].price);
+        c.restore(&c.encode()?)?;
+        let mut missed = c.clone();
+        for _ in 0..7 {
+            fund(&mut missed, id, 0);
+            missed.housing_day();
+        }
+        let m = missed.world.finance.housing.as_ref().unwrap();
+        assert!(!m.owns(id) && m.resales == 1 && missed.valid_finance());
+        fund(&mut c, id, 5000);
+        for _ in 0..180 {
+            c.housing_day();
+        }
+        let m = c.world.finance.housing.as_ref().unwrap();
+        assert!(m.owns(id) && m.contracts[&id].debt == 0 && c.valid_finance());
+        Ok(())
     }
     #[test]
     fn housing_market_purchase() -> Result<(), String> {

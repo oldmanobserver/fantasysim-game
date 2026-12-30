@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Property development 1 | Finance owner occupation and settle distressed sales
+
+Verified mortgage equity, a mid-loan save, full payoff and a seven-payment default with balanced cash.
+
 ## 2026-12-30 | Housing markets 5 | Verify housing outcomes under growth and hardship
 
 All 432 standard tests and seven focused release tests passed. Across three towns and 360 days the trial recorded 18 purchases, 6453 crowns of private rent, three arrivals, no evictions and 12 monthly reloads. A jobless street with 11 households and no savings saw all 11 displaced without aid and none with 451 crowns of aid. Preserved the original wealth panel row count for towns without housing accounts. Updated player and technical guides.
