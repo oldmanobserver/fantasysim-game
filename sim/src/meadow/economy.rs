@@ -1,6 +1,9 @@
 //! One member per household shops, carrying purchases home. Reservations stay
 //! in farm stock until pickup. Demolition writes off stock explicitly.
 use super::*;
+fn is_zero(v: &u64) -> bool {
+    *v == 0
+}
 use std::collections::BTreeSet;
 
 #[derive(Default, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -12,6 +15,12 @@ pub struct Economy {
     pub residents: BTreeMap<u64, Resident>,
     pub deliveries: BTreeMap<Id, Delivery>,
     pub stock: BTreeMap<Id, u32>,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub realm_in: u64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub realm_out: u64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub spares: u64,
     pub produced: u64,
     pub received: u64,
     pub receipts: u64,
@@ -135,8 +144,16 @@ impl Economy {
             .filter(|d| d.picked)
             .map(|d| d.cargo as u128)
             .sum::<u128>();
-        self.starter as u128 + self.produced as u128 + self.relief.imported as u128
-            == stored + carried + freight + self.consumed as u128 + self.lost as u128
+        self.starter as u128
+            + self.produced as u128
+            + self.relief.imported as u128
+            + self.realm_in as u128
+            == self.realm_out as u128
+                + stored
+                + carried
+                + freight
+                + self.consumed as u128
+                + self.lost as u128
     }
 }
 

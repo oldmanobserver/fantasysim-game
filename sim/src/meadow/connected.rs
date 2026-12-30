@@ -1,8 +1,10 @@
 //! A connected world is a separate save. Original single-town slots stay independent.
 use super::*;
+mod trade;
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+pub use trade::*;
 
 pub const LIMIT: usize = 6;
 #[derive(Clone, Serialize, Deserialize)]
@@ -23,6 +25,10 @@ pub struct Book {
     next: u64,
     pub active: usize,
     sizes: Vec<usize>,
+    #[serde(default)]
+    pub lines: Vec<Line>,
+    #[serde(default)]
+    pub events: VecDeque<Event>,
 }
 pub struct Realm {
     pub book: Book,
@@ -72,6 +78,16 @@ impl Realm {
         if self.towns.len() <= 1 || i >= self.towns.len() {
             return Err("Keep at least one member".into());
         }
+        let id = self.book.members[i].id;
+        if self
+            .book
+            .lines
+            .iter()
+            .any(|l| l.key.includes(id) && l.load.is_some())
+        {
+            return Err("Wait for delivery before disconnecting".into());
+        }
+        self.book.lines.retain(|l| !l.key.includes(id));
         self.book.members.remove(i);
         self.towns.remove(i);
         self.book.active = 0;
@@ -123,6 +139,7 @@ impl Realm {
         let mut rest = &body[len..];
         let n = book.members.len();
         if !(1..=LIMIT).contains(&n)
+            || !book.valid_trade()
             || book.active >= n
             || book.sizes.len() != n
             || book.world_id == 0

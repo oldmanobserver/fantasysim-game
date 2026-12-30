@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | CR-B | Add bilateral grain and tool orders with shared escrow and history
+
+Choose Trade beside a partner. Buyer sets quantity, ceiling, budget and interval. Seller sets cap, ask and reserve. A funded load keeps its revision through a switch. Verified 70 grain for 210 crowns with future cap 40. Transport fee zero.
+
 ## 2026-12-30 | CR-A | Link and switch maps with verified world checkpoints
 
 One local world per profile, six compatible members. Link, switch and export test preserved three independent slots. Core tests cover stale writes and corrupt checkpoint recovery.

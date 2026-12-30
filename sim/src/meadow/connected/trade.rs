@@ -1,0 +1,372 @@
+use super::*;
+pub const DAY: u64 = 720;
+#[derive(Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Key {
+    pub from: u64,
+    pub to: u64,
+    pub tools: bool,
+}
+impl Key {
+    pub fn includes(self, id: u64) -> bool {
+        self.from == id || self.to == id
+    }
+    pub fn goods(self) -> &'static str {
+        if self.tools {
+            "Tools"
+        } else {
+            "Grain"
+        }
+    }
+}
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Event {
+    pub tick: u64,
+    pub key: Key,
+    pub detail: String,
+}
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Load {
+    pub qty: u32,
+    pub cost: u32,
+    pub revision: u64,
+    pub elapsed: u32,
+}
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Line {
+    pub key: Key,
+    pub offer: [u32; 4],
+    pub order: [u32; 4],
+    pub paused: [bool; 2],
+    pub revision: u64,
+    pub due: u64,
+    pub load: Option<Load>,
+    pub status: String,
+}
+impl Line {
+    pub fn new(key: Key) -> Self {
+        Self {
+            key,
+            offer: [0, 3, 0, 0],
+            order: [0, 4, 500, 7],
+            paused: [false; 2],
+            revision: 0,
+            due: 0,
+            load: None,
+            status: "Waiting for terms".into(),
+        }
+    }
+    pub fn terms(&self, buy: bool) -> [u32; 4] {
+        if buy {
+            self.order
+        } else {
+            self.offer
+        }
+    }
+}
+impl Book {
+    pub(super) fn valid_trade(&self) -> bool {
+        let known = |id| self.members.iter().any(|m| m.id == id);
+        let mut keys = std::collections::BTreeSet::new();
+        self.events.len() <= 256
+            && self
+                .events
+                .iter()
+                .all(|e| e.tick <= self.tick && e.detail.len() < 256)
+            && self.lines.iter().all(|l| {
+                known(l.key.from)
+                    && known(l.key.to)
+                    && l.key.from != l.key.to
+                    && keys.insert(l.key)
+                    && l.order.iter().chain(&l.offer).all(|&v| v <= 10000)
+                    && l.order[1] > 0
+                    && l.offer[1] > 0
+                    && (1..=30).contains(&l.order[3])
+                    && l.revision < u64::MAX - 1
+                    && l.status.len() < 128
+                    && l.load.as_ref().is_none_or(|x| {
+                        (1..=100).contains(&x.qty)
+                            && x.cost > 0
+                            && x.cost <= 10000
+                            && x.revision <= l.revision
+                            && x.elapsed < DAY as u32
+                    })
+            })
+    }
+    pub fn line(&self, key: Key) -> Line {
+        self.lines
+            .iter()
+            .find(|l| l.key == key)
+            .cloned()
+            .unwrap_or_else(|| Line::new(key))
+    }
+    pub fn adjust(&mut self, key: Key, field: usize, delta: i32) -> Result<(), String> {
+        let me = self.members[self.active].id;
+        if !key.includes(me)
+            || key.from == key.to
+            || !self
+                .members
+                .iter()
+                .any(|m| m.id != me && key.includes(m.id))
+            || field > 4
+        {
+            return Err("Select another member".into());
+        }
+        let buy = me == key.to;
+        let mut line = self.line(key);
+        if field == 4 {
+            line.paused[buy as usize] ^= true
+        } else {
+            let terms = if buy {
+                &mut line.order
+            } else {
+                &mut line.offer
+            };
+            let (min, max) = match field {
+                0 => (0, 100),
+                1 => (1, 100),
+                2 => (0, 10000),
+                3 if buy => (1, 30),
+                _ => return Err("Buyer sets frequency".into()),
+            };
+            terms[field] = terms[field].saturating_add_signed(delta).clamp(min, max);
+        }
+        line.revision += 1;
+        if line.load.is_none() {
+            line.due = self.tick;
+            line.status = "Review on resume".into();
+        }
+        let side = if buy { "Order" } else { "Offer" };
+        let [qty, price, limit, days] = line.terms(buy);
+        let condition = if buy {
+            format!("budget {limit} / {days}d")
+        } else {
+            format!("keep {limit}")
+        };
+        let state = if line.paused[buy as usize] {
+            "paused"
+        } else {
+            "open"
+        };
+        record(
+            &mut self.events,
+            self.tick,
+            key,
+            format!(
+                "r{} {side} {state} {qty} @ {price} / {condition}",
+                line.revision
+            ),
+        );
+        if let Some(l) = self.lines.iter_mut().find(|l| l.key == key) {
+            *l = line
+        } else {
+            self.lines.push(line)
+        }
+        Ok(())
+    }
+}
+fn record(log: &mut VecDeque<Event>, tick: u64, key: Key, detail: String) {
+    if log.len() >= 256 {
+        log.pop_front();
+    }
+    log.push_back(Event { tick, key, detail });
+}
+fn market(c: &City) -> Option<Id> {
+    c.world.lots.iter().find_map(|(&i, l)| {
+        (l.kind == Commerce
+            && l.built()
+            && floor(i) == 0
+            && c.door(i)
+                .is_some_and(|d| c.freight_net[d as usize] != SIZE && c.cart_open(d)))
+        .then_some(i)
+    })
+}
+fn cash(c: &mut City, n: i64) {
+    c.world.finance.cash += n;
+    c.world.finance.outside -= n;
+}
+fn review(l: &mut Line, a: &mut City, b: &mut City, t: u64) -> Result<String, &'static str> {
+    let key = l.key;
+    if l.load.is_none() {
+        l.due = t + DAY;
+        if l.paused.contains(&true) {
+            return Err(if l.paused[0] {
+                "Seller paused"
+            } else {
+                "Buyer paused"
+            });
+        }
+        if l.order[0] == 0 {
+            return Err("Buyer must request goods");
+        }
+        if l.offer[0] == 0 {
+            return Err("Seller must set export cap");
+        }
+        if l.order[1] < l.offer[1] {
+            return Err("Ask above buyer ceiling");
+        }
+        if a.world.finance.unlimited || b.world.finance.unlimited {
+            return Err("Disable unlimited funds");
+        }
+    }
+    if a.world.trade.closed || b.world.trade.closed {
+        return Err("Reopen customs");
+    }
+    let src = market(a).ok_or("Seller needs a surface market on a cart road")?;
+    let dst = market(b).ok_or("Buyer needs a surface market on a cart road")?;
+    let e = &mut a.world.economy;
+    let dest = &mut b.world.economy;
+    let room = if key.tools {
+        1000_u64.saturating_sub(dest.spares) as u32
+    } else {
+        1_000_000u32.saturating_sub(*dest.stock.get(&dst).unwrap_or(&0))
+    };
+    if let Some(x) = &mut l.load {
+        if room < x.qty {
+            return Err("Destination full");
+        }
+        x.elapsed += 1;
+        if x.elapsed < DAY as u32 {
+            l.status = "In transit".into();
+            return Ok(String::new());
+        }
+        let x = l.load.take().unwrap();
+        if key.tools {
+            dest.spares += u64::from(x.qty)
+        } else {
+            *dest.stock.entry(dst).or_default() += x.qty;
+            dest.realm_in += u64::from(x.qty);
+        }
+        cash(a, i64::from(x.cost));
+        l.status = format!("Paid {} for {}", x.cost, x.qty);
+        return Ok(format!("r{} {}", x.revision, l.status));
+    }
+    let stock = if key.tools {
+        e.spares.min(1000) as u32
+    } else if e
+        .residents
+        .values()
+        .any(|r| r.target == Some(src) && r.shopping)
+    {
+        0
+    } else {
+        e.stock.get(&src).copied().unwrap_or(0)
+    };
+    let funds = b.world.finance.cash.clamp(0, 10000) as u32;
+    let (qty, reason) = [
+        (l.order[0], "Request"),
+        (l.offer[0], "Export cap"),
+        (
+            stock.saturating_sub(l.offer[2]),
+            "Free stock after shoppers and reserve",
+        ),
+        (room, "Storage"),
+        (funds / l.offer[1], "Treasury"),
+        (l.order[2] / l.offer[1], "Budget"),
+    ]
+    .into_iter()
+    .min_by_key(|p| p.0)
+    .unwrap();
+    if qty == 0 {
+        return Err(reason);
+    }
+    let cost = qty * l.offer[1];
+    if key.tools {
+        e.spares -= u64::from(qty)
+    } else {
+        *e.stock.get_mut(&src).unwrap() -= qty;
+        e.realm_out += u64::from(qty);
+    }
+    cash(b, -i64::from(cost));
+    l.due = t + DAY * u64::from(l.order[3]);
+    l.load = Some(Load {
+        qty,
+        cost,
+        revision: l.revision,
+        elapsed: 0,
+    });
+    l.status = "In transit".into();
+    Ok(format!("r{} Held {cost} for {qty} / {reason}", l.revision))
+}
+impl Realm {
+    pub fn advance(&mut self, live: &mut City) {
+        let book = &mut self.book;
+        book.tick += 1;
+        for l in &mut book.lines {
+            if l.load.is_none() && book.tick < l.due {
+                continue;
+            }
+            let idx = |id| book.members.iter().position(|m| m.id == id).unwrap();
+            let (i, j) = (idx(l.key.from), idx(l.key.to));
+            let (left, right) = self.towns.split_at_mut(i.max(j));
+            let (a, b) = match (left[i.min(j)].as_mut(), right[0].as_mut()) {
+                (Some(a), Some(b)) => (a, b),
+                (None, Some(b)) => (&mut *live, b),
+                (Some(a), None) => (a, &mut *live),
+                _ => unreachable!(),
+            };
+            let (a, b) = if i < j { (a, b) } else { (b, a) };
+            let detail = match review(l, a, b, book.tick) {
+                Ok(msg) => msg,
+                Err(why) if l.status == why => continue,
+                Err(why) => {
+                    l.status = why.into();
+                    why.to_string()
+                }
+            };
+            if !detail.is_empty() {
+                record(&mut book.events, book.tick, l.key, detail)
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn village() -> City {
+        let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+        let x = tile(44, 46).unwrap();
+        c.author(creator::Action::Village, x, x).unwrap();
+        for _ in 0..64 {
+            c.step();
+        }
+        let m = market(&c).expect("built market");
+        let e = &mut c.world.economy;
+        e.lost += u64::from(e.stock.insert(m, 120).unwrap_or_default());
+        e.produced += 120;
+        c
+    }
+    #[test]
+    fn two_way_editor() -> Result<(), String> {
+        let mut w = Realm::create(1);
+        w.add(village(), None)?;
+        w.add(village(), None)?;
+        let key = Key {
+            from: 1,
+            to: 2,
+            tools: false,
+        };
+        let (mut w, mut b) = w.activate(1)?;
+        w.book.adjust(key, 0, 100)?;
+        w.advance(&mut b);
+        assert!(w.book.line(key).load.is_none());
+        let (mut w, mut a) = w.stage(&b)?.activate(0)?;
+        w.book.adjust(key, 0, 80)?;
+        w.book.adjust(key, 2, 50)?;
+        w.advance(&mut a);
+        let x = w.book.line(key).load.unwrap();
+        assert_eq!((x.qty, x.cost), (70, 210));
+        w.book.adjust(key, 0, -40)?;
+        let (mut w, mut b) = w.stage(&a)?.activate(1)?;
+        assert!(w.detach(0).is_err());
+        assert_eq!(w.book.line(key).load.unwrap().qty, 70);
+        for _ in 0..DAY {
+            w.advance(&mut b);
+        }
+        assert!(w.book.line(key).load.is_none());
+        assert_eq!(w.book.line(key).offer[0], 40);
+        assert!(b.world.economy.conserved());
+        w.stage(&b)?;
+        Ok(())
+    }
+}

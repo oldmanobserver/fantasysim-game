@@ -1,10 +1,12 @@
 use super::*;
 use crate::ford::ui::{Canvas, GOLD, SOFT, WHITE};
-use observer_sim::meadow::connected::Realm;
+use observer_sim::meadow::connected::{Key, Realm, DAY};
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Op {
     Open,
+    Trade(Key),
+    Revise(usize, i32),
     NewMap,
     Link(usize),
     Visit(usize),
@@ -45,6 +47,21 @@ impl Meadow {
         if root.as_os_str().is_empty() {
             return Err("No profile folder".into());
         }
+        if let Trade(k) = op {
+            self.enter(Atlas);
+            self.menu.agreement = Some(k);
+            return Ok(());
+        }
+        if let Revise(field, delta) = op {
+            let k = self.menu.agreement.ok_or("Select a partner")?;
+            self.realm
+                .as_mut()
+                .ok_or("Load a map")?
+                .book
+                .adjust(k, field, delta)?;
+            return Ok(());
+        }
+        self.menu.agreement = None;
         if op == Open {
             self.scan();
             self.enter(Atlas);
@@ -115,7 +132,151 @@ impl Meadow {
         );
         Ok(())
     }
+    fn commerce(&self, c: &mut Canvas<Action>, w: &Realm, k: Key) {
+        let me = w.book.members[w.book.active].id;
+        let buy = me == k.to;
+        let l = w.book.line(k);
+        let btn = |c: &mut Canvas<Action>, r, label: &str, op| {
+            c.button(
+                r,
+                label,
+                RealmOp(op),
+                self.menu.focus == Some(c.buttons.len()),
+            );
+        };
+        c.panel([53., 36., 1174., 649.], [0.012, 0.048, 0.053]);
+        c.text(
+            86.,
+            58.,
+            2,
+            &format!(
+                "{}   /   Map {} to Map {}   /   r{}",
+                k.goods(),
+                k.from,
+                k.to,
+                l.revision
+            ),
+            GOLD,
+        );
+        btn(
+            c,
+            [776., 56., 180., 40.],
+            if buy { "Edit exports" } else { "Edit imports" },
+            Trade(Key {
+                from: k.to,
+                to: k.from,
+                ..k
+            }),
+        );
+        btn(
+            c,
+            [970., 56., 201., 40.],
+            if k.tools { "Show grain" } else { "Show tools" },
+            Trade(Key {
+                tools: !k.tools,
+                ..k
+            }),
+        );
+        c.text(
+            86.,
+            121.,
+            1,
+            &format!(
+                "Map {me}   /   Your {}",
+                if buy { "order" } else { "offer" }
+            ),
+            WHITE,
+        );
+        let labels = if buy {
+            ["Request", "Max price", "Budget", "Days apart"]
+        } else {
+            ["Export cap", "Min price", "Keep home", ""]
+        };
+        for (i, label) in labels.iter().enumerate().filter(|(_, s)| !s.is_empty()) {
+            let y = 171. + i as f32 * 54.;
+            c.text(86., y + 7., 1, label, SOFT);
+            c.text(302., y + 7., 1, &l.terms(buy)[i].to_string(), WHITE);
+            let step = [10, 1, if buy { 50 } else { 10 }, 1][i];
+            for (j, delta) in [-step, step].into_iter().enumerate() {
+                btn(
+                    c,
+                    [397. + j as f32 * 88., y, 80., 39.],
+                    &format!("{delta:+}"),
+                    Revise(i, delta),
+                );
+            }
+        }
+        btn(
+            c,
+            [86., 402., 273., 40.],
+            if l.paused[buy as usize] {
+                "Resume orders"
+            } else {
+                "Pause orders"
+            },
+            Revise(4, 0),
+        );
+        c.text(608., 121., 1, "Shared agreement", GOLD);
+        for (i, msg) in [
+            format!(
+                "Seller   {} @ {}   /   keep {}",
+                l.offer[0], l.offer[1], l.offer[2]
+            ),
+            format!(
+                "Buyer   {} @ up to {}   /   budget {}",
+                l.order[0], l.order[1], l.order[2]
+            ),
+            format!("Every {} days   /   no freight fee", l.order[3]),
+            format!("Next review in {} ticks", l.due.saturating_sub(w.book.tick)),
+            l.status.clone(),
+            l.load.as_ref().map_or("No cargo in transit".into(), |x| {
+                format!(
+                    "r{}   {} units   /   {} crowns held",
+                    x.revision, x.qty, x.cost
+                )
+            }),
+        ]
+        .iter()
+        .enumerate()
+        {
+            c.text(608., 173. + i as f32 * 41., 0, msg, WHITE);
+        }
+        c.text(86., 470., 1, "Recent activity   /   World day", GOLD);
+        for (i, e) in w
+            .book
+            .events
+            .iter()
+            .rev()
+            .filter(|e| e.key == k)
+            .take(3)
+            .enumerate()
+        {
+            c.text(
+                86.,
+                513. + i as f32 * 30.,
+                0,
+                &format!("Day {}    {}", 1 + e.tick / DAY, e.detail),
+                WHITE,
+            );
+        }
+        c.text(
+            86.,
+            626.,
+            0,
+            "Changes affect new loads only. Set quantity to zero to stop.",
+            SOFT,
+        );
+        c.button(
+            [964., 609., 200., 43.],
+            "World Atlas",
+            Back,
+            self.menu.focus == Some(c.buttons.len()),
+        );
+    }
     pub(super) fn atlas_draw(&self, c: &mut Canvas<Action>) {
+        if let (Some(k), Some(r)) = (self.menu.agreement, self.realm.as_deref()) {
+            return self.commerce(c, r, k);
+        }
         let w = self.registry();
         c.panel([53., 36., 1174., 649.], [0.012, 0.048, 0.053]);
         c.text(88., 61., 3, "Connected Realms", GOLD);
@@ -148,9 +309,21 @@ impl Meadow {
                 } else {
                     "Load"
                 };
-                control(c, [425., y, 125., 37.], label, RealmOp(Visit(i)));
+                control(c, [417., y, 102., 37.], label, RealmOp(Visit(i)));
+                if self.realm.is_some() && i != w.book.active {
+                    control(
+                        c,
+                        [527., y, 116., 37.],
+                        "Trade",
+                        RealmOp(Trade(Key {
+                            from: m.id,
+                            to: w.book.members[w.book.active].id,
+                            tools: false,
+                        })),
+                    );
+                }
                 if w.towns.len() > 1 {
-                    control(c, [565., y, 162., 37.], "Disconnect", RealmOp(Remove(i)));
+                    control(c, [652., y, 143., 37.], "Disconnect", RealmOp(Remove(i)));
                 }
             }
             if w.book.generation > 1 {

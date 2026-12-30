@@ -60,6 +60,7 @@ struct Slot {
 }
 #[derive(Default)]
 pub(super) struct Menu {
+    agreement: Option<observer_sim::meadow::connected::Key>,
     preview: Option<Box<observer_sim::meadow::connected::Realm>>,
     page: Page,
     back: Page,
@@ -306,6 +307,7 @@ impl Meadow {
             }
             match page {
                 Confirm(_) => self.enter(self.menu.back),
+                Atlas if self.menu.agreement.take().is_some() => self.enter(Atlas),
                 Root if self.menu.playing => self.enter(Closed),
                 Root => self.choose_home(Quit),
                 _ => self.enter(Root),
