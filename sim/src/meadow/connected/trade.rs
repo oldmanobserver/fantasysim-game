@@ -163,6 +163,10 @@ pub struct Event {
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Load {
     #[serde(default)]
+    pub exposed: bool,
+    #[serde(default)]
+    pub stolen: u32,
+    #[serde(default)]
     pub rider: Option<u64>,
     #[serde(default)]
     pub delay: u8,
@@ -785,6 +789,8 @@ fn settle(
     cash(b, -i64::from(cost));
     l.due = t + DAY * u64::from(l.order[3]);
     l.load = Some(Load {
+        exposed: false,
+        stolen: 0,
         rider: None,
         delay: 0,
         regional: spot.is_some(),
@@ -962,7 +968,7 @@ impl Realm {
                 .map(|x| (u64::from(x.qty), u64::from(x.cost)));
             let rider = l.load.as_ref().and_then(|x| x.rider);
             let dest = &mut incoming[j][l.key.cargo as usize];
-            let outcome = settle(
+            let mut outcome = settle(
                 l,
                 a,
                 b,
@@ -971,7 +977,12 @@ impl Realm {
                 book.members[i].supply,
             );
             if cargo.is_none() && l.load.is_some() {
+                book.security.depart(l, a, b, book.tick);
                 wardens::dispatch(&mut book.members, l, a, book.tick);
+            } else if outcome.is_ok() {
+                if let Some(msg) = book.security.crossing(l, a, b, book.tick) {
+                    outcome = Ok(msg);
+                }
             }
             if let Some(x) = &l.load {
                 carrying[i] += x.qty;
@@ -1072,6 +1083,52 @@ pub(super) mod tests {
         assert_eq!(buyer.world.economy.spares, 30);
         assert_eq!(w.book.line(tools).status, "Paid 90 for 30");
         w.stage(&buyer)?;
+        Ok(())
+    }
+    fn security_fixture() -> Result<(Realm, City, Key), String> {
+        let mut c = village();
+        let (a, corner) = (tile(44, 46).unwrap(), tile(123, 46).unwrap());
+        c.edit(a, corner, Road);
+        c.edit(corner, c.east_exit(), Road);
+        c.trade_action(a, TradeAction::Gate)?;
+        c.defense_action(0, DefenseAction::Threats)?;
+        let mut w = Realm::create(9);
+        w.add(c.clone(), None)?;
+        w.add(c, None)?;
+        let key = Key {
+            from: 1,
+            to: 2,
+            cargo: Cargo::Grain,
+        };
+        w.book.adjust(key, 0, 30)?;
+        let (mut w, buyer) = w.activate(1)?;
+        w.book.adjust(key, 0, 30)?;
+        Ok((w, buyer, key))
+    }
+    #[test]
+    fn security_raid() -> Result<(), String> {
+        let (mut w, mut buyer, k) = security_fixture()?;
+        let paid = buyer.world.finance.cash;
+        let seller = w.towns[0].as_ref().unwrap().world.finance.cash;
+        w.match_orders(&mut buyer);
+        for _ in 0..449 {
+            w.match_orders(&mut buyer);
+        }
+        let (mut w, mut buyer) = w.stage(&buyer)?.activate(1)?;
+        let x = w.book.line(k).load.unwrap();
+        assert_eq!((x.elapsed, x.stolen), (359, 0));
+        w.match_orders(&mut buyer);
+        let x = w.book.line(k).load.unwrap();
+        assert!(x.stolen > 0 && x.qty + x.stolen == 30);
+        let (mut w, mut buyer) = w.stage(&buyer)?.activate(1)?;
+        for _ in 0..360 {
+            w.match_orders(&mut buyer);
+        }
+        assert_eq!(w.book.security.camps[0].raids, 1);
+        assert_eq!(buyer.world.economy.realm_in, u64::from(x.qty));
+        assert_eq!(buyer.world.finance.cash, paid - 90);
+        assert_eq!(w.towns[0].as_ref().unwrap().world.finance.cash, seller + 90);
+        assert!(w.stage(&buyer).is_ok());
         Ok(())
     }
     #[test]

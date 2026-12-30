@@ -1,5 +1,7 @@
 //! A connected world is a separate save. Original single-town slots stay independent.
 use super::*;
+mod security;
+pub use security::*;
 mod wardens;
 pub use wardens::*;
 mod council;
@@ -53,6 +55,8 @@ pub struct Member {
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Book {
+    #[serde(default)]
+    pub security: Security,
     pub world_id: u64,
     pub generation: u64,
     pub tick: u64,
@@ -177,6 +181,7 @@ impl Realm {
                 m.warden.until = 0;
             }
         }
+        self.book.security.camps.retain(|c| !c.towns.contains(&id));
         self.book.lines.retain(|l| !l.key.includes(id));
         self.book.withdraw(id);
         self.book.members.remove(i);
@@ -245,6 +250,7 @@ impl Realm {
             || !book.valid_migration()
             || !book.valid_trade()
             || !book.valid_wardens()
+            || !book.valid_security()
             || !book.valid_pacts()
             || !book.valid_relations()
             || book.active >= n
