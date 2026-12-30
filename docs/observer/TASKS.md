@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Civic associations 1 | Track civic influence and fund competing associations
+
+Weekly contribution, protected reserve, save replay and invalid account checks passed. Both revenue policies default off.
+
 ## 2026-12-30 | Political life 5 | Document council decisions and integrated verification
 
 Game afd6cd9 through e476c87 and items 65db260 through a746e0f. Player guide, PLAN, START-HERE and Road-to-1 reflect the new rules. Verify.ps1 passed 446 standard tests, format, build, lint, replay, capture and route targets. Review target/reviews/20261230-145548-206.zip and settings_offscreen output target/settings-review/connected_cabinet.png. Voting thresholds, personality effects and treaty terms are tuning choices. Independent observation remains open. Next measure exclusion, coalition stability and household outcomes over longer runs.

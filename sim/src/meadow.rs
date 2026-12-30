@@ -64,6 +64,7 @@ pub enum Use {
 use Use::*;
 pub mod alliances;
 pub mod ambitions;
+pub mod associations;
 pub mod banking;
 pub mod book;
 pub mod budgets;
@@ -220,6 +221,8 @@ pub struct World {
     pub rites: rites::Rites,
     pub mana: mana::Mana,
     pub cultures: cultures::Cultures,
+    #[serde(default)]
+    pub associations: associations::Associations,
     pub cycles: cycles::Cycles,
     pub budgets: budgets::Budgets,
     pub enterprises: enterprises::Enterprises,
@@ -290,6 +293,7 @@ impl City {
                 rites: Default::default(),
                 mana: Default::default(),
                 cultures: Default::default(),
+                associations: Default::default(),
                 cycles: Default::default(),
                 budgets: Default::default(),
                 enterprises: Default::default(),
@@ -1016,6 +1020,7 @@ impl City {
             || !candidate.valid_budgets()
             || !candidate.valid_cycles()
             || !candidate.valid_cultures()
+            || !candidate.world.associations.valid(candidate.world.ticks)
             || !candidate.valid_mana()
             || !candidate.valid_rites()
             || !candidate.valid_neighbors()

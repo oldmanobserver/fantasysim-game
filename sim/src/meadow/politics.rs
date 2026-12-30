@@ -20,6 +20,9 @@ pub struct Politics {
     reforms: u64,
 }
 impl Politics {
+    pub(super) fn guild_chair(&self) -> bool {
+        self.chair.is_some() && self.guild
+    }
     pub(super) fn rebellion(&self) -> bool {
         self.pressure == 14
     }

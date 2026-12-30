@@ -33,6 +33,9 @@ impl Rites {
     pub(super) fn retain_sites(&mut self, sites: &BTreeMap<Id, Use>) {
         self.homes.retain(|id, _| sites.get(id) == Some(&Homes));
     }
+    pub(super) fn attending(&self, id: Id) -> bool {
+        self.homes.get(&id).is_some_and(|h| h.attending)
+    }
     pub(super) fn joy(&self, home: Id) -> u32 {
         self.homes.get(&home).map_or(0, |h| {
             2 * u32::from(h.attending)
