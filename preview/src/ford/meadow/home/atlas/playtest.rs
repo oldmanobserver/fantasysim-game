@@ -66,7 +66,7 @@ fn metro_benchmark(markets: bool) -> Result<(), Box<dyn std::error::Error>> {
                 let k = Key {
                     from: i + 1,
                     to: (i + 1) % 6 + 1,
-                    tools: true,
+                    cargo: Cargo::Tools,
                 };
                 w.book.active = i as usize;
                 w.book.adjust(k, 0, 10)?;
@@ -208,7 +208,7 @@ fn commerce_journey() -> Result<(), String> {
     let key = Key {
         from: 1,
         to: 2,
-        tools: false,
+        cargo: Cargo::Grain,
     };
     let line = |g: &Meadow| g.registry().unwrap().book.line(key);
     atlas(&mut g);

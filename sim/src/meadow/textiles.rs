@@ -9,7 +9,11 @@ const LIMIT: u32 = 12;
 #[serde(deny_unknown_fields)]
 pub struct Textiles {
     exchange: exchange::Exchange,
-    stock: BTreeMap<Id, u32>,
+    pub(super) stock: BTreeMap<Id, u32>,
+    #[serde(default)]
+    pub(super) realm_out: u64,
+    #[serde(default)]
+    realm_in: u64,
     made: [u64; 3],
     worn: BTreeMap<Id, u64>,
     served: u64,
@@ -60,6 +64,16 @@ impl City {
             let Some(net) = self.freight_district(id) else {
                 continue;
             };
+            if stage == 2 {
+                if let Some(row) = self.world.zoning.imports.get_mut(&id) {
+                    let n = u32::from(row[3]).min(LIMIT - t.level(id));
+                    if n > 0 {
+                        row[3] -= n as u16;
+                        *t.stock.entry(id).or_default() += n;
+                        t.realm_in += u64::from(n);
+                    }
+                }
+            }
             plants.push((id, stage, net));
             if t.level(id) > 0 {
                 queues.entry((net, stage)).or_default().push_back(id);
@@ -132,12 +146,17 @@ impl City {
         let t = &self.world.textiles;
         let stock: u128 = t.stock.values().map(|n| u128::from(*n)).sum();
         t.exchange.valid(self.world.ticks)
-            && u128::from(t.made[0]) + u128::from(t.exchange.bought)
-                == stock + u128::from(t.served) + u128::from(t.lost) + u128::from(t.exchange.sold)
+            && u128::from(t.realm_in) + u128::from(t.made[0]) + u128::from(t.exchange.bought)
+                == stock
+                    + u128::from(t.realm_out)
+                    + u128::from(t.served)
+                    + u128::from(t.lost)
+                    + u128::from(t.exchange.sold)
             && t.made[0] <= self.world.ticks.saturating_mul(u64::from(SIZE))
             && t.made[0].saturating_add(t.exchange.bought) >= t.made[1]
             && t.made[1] >= t.made[2]
-            && t.made[2] >= t.served.saturating_add(t.exchange.sold)
+            && u128::from(t.made[2]) + u128::from(t.realm_in)
+                >= u128::from(t.served) + u128::from(t.exchange.sold) + u128::from(t.realm_out)
             && t.stock.iter().all(|(i, n)| {
                 *n <= LIMIT
                     && self

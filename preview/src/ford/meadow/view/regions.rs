@@ -271,7 +271,7 @@ pub(super) fn traffic(g: &Meadow, m: &mut Mesh) {
             if let Some((pos, dir, phase, moving)) =
                 crate::ford::meadow::regions::realm_cart(g, line)
             {
-                figures::cart(m, pos, dir, phase, !line.key.tools, true);
+                figures::cart(m, pos, dir, phase, line.key.grain(), true);
                 driver(
                     m,
                     pos,

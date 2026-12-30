@@ -3,7 +3,7 @@ mod frontiers;
 #[cfg(test)]
 mod playtest;
 use crate::ford::ui::{Canvas, GOLD, SOFT, WHITE};
-use observer_sim::meadow::connected::{Key, Policy, Realm, DAY};
+use observer_sim::meadow::connected::{Cargo, Key, Policy, Realm, DAY};
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Op {
@@ -96,7 +96,7 @@ impl Meadow {
         let k = Key {
             from: 1,
             to: 2,
-            tools: false,
+            cargo: Cargo::Grain,
         };
         w.book.adjust(k, 0, 80).unwrap();
         w.book.adjust(k, 2, 50).unwrap();
@@ -394,9 +394,9 @@ impl Meadow {
         btn(
             c,
             [970., 56., 201., 40.],
-            if k.tools { "Show grain" } else { "Show tools" },
+            &format!("Show {}", k.cargo.next().name()),
             Trade(Key {
-                tools: !k.tools,
+                cargo: k.cargo.next(),
                 ..k
             }),
         );
@@ -443,19 +443,15 @@ impl Meadow {
             btn(
                 c,
                 [329., 108., 232., 40.],
-                if l.adaptive[buy as usize] {
-                    if k.tools {
-                        "Auto tools / On"
+                &format!(
+                    "Auto {} / {}",
+                    k.goods().to_lowercase(),
+                    if l.adaptive[buy as usize] {
+                        "On"
                     } else {
-                        "Auto grain / On"
+                        "Off"
                     }
-                } else {
-                    if k.tools {
-                        "Auto tools / Off"
-                    } else {
-                        "Auto grain / Off"
-                    }
-                },
+                ),
                 Revise(5, 0),
             );
         }
@@ -566,16 +562,14 @@ impl Meadow {
             86.,
             626.,
             0,
-            if !k.tools && buy {
-                "Auto grain buys shortfalls, counts incoming carts and keeps 50 crowns."
-            } else if !k.tools {
-                "Auto grain protects local meals. Keep home remains the minimum."
-            } else {
-                if buy {
-                    "Auto tools covers farm use until the next delivery, including incoming carts."
-                } else {
-                    "Auto tools reserves two days of local use and scales output to orders."
-                }
+            match (k.cargo,buy){
+                (Cargo::Grain,true)=>"Auto grain buys shortfalls, counts incoming carts and keeps 50 crowns.",
+                (Cargo::Grain,false)=>"Auto grain protects local meals. Keep home remains the minimum.",
+                (Cargo::Tools,true)=>"Auto tools covers farm use until the next delivery, including incoming carts.",
+                (Cargo::Tools,false)=>"Auto tools reserves two days of local use and scales output to orders.",
+                (Cargo::Coats,_)=>"Coats move from retailers to households through the receiving market.",
+                (Cargo::Wares,_)=>"Finished goods move from workshops and shops to the receiving market.",
+                _=>"Raw inputs need a matching extractor and a workshop on the market freight network."
             },
             SOFT,
         );
@@ -686,7 +680,7 @@ impl Meadow {
                         RealmOp(Trade(line.map(|l| l.key).unwrap_or(Key {
                             from: m.id,
                             to: w.book.members[w.book.active].id,
-                            tools: false,
+                            cargo: Cargo::Grain,
                         }))),
                     );
                 }
@@ -800,7 +794,7 @@ fn link_switch_export() -> Result<(), String> {
     let k = Key {
         from: 2,
         to: 1,
-        tools: false,
+        cargo: Cargo::Grain,
     };
     g.realm_change(Open)?;
     g.choose_home(RealmOp(Trade(k)));

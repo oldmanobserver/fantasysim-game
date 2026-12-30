@@ -132,20 +132,25 @@ pub const DAY: u64 = 720;
 pub struct Key {
     pub from: u64,
     pub to: u64,
-    pub tools: bool,
+    #[serde(alias = "tools", deserialize_with = "cargo::read")]
+    pub cargo: Cargo,
 }
 impl Key {
     pub fn includes(self, id: u64) -> bool {
         self.from == id || self.to == id
     }
     pub fn goods(self) -> &'static str {
-        if self.tools {
-            "Tools"
-        } else {
-            "Grain"
-        }
+        self.cargo.name()
+    }
+    pub fn grain(self) -> bool {
+        self.cargo == Cargo::Grain
+    }
+    fn kits(self) -> bool {
+        self.cargo == Cargo::Tools
     }
 }
+mod cargo;
+pub use cargo::Cargo;
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Event {
     pub tick: u64,
@@ -438,7 +443,15 @@ fn grain_target(c: &City, shop: Id, buy: bool) -> u32 {
 fn quote(l: &Line, a: &City, b: &City, incoming: u32) -> Option<u32> {
     a.world.finance.market.as_ref()?;
     b.world.finance.market.as_ref()?;
-    let (have, need, stock) = if l.key.tools {
+    let (have, need, stock) = if l.key.cargo.extra() {
+        let g = l.key.cargo;
+        let dst = market(b)?;
+        (
+            g.stored(b, dst),
+            g.target(b, dst, l.order[3] + 1).max(1),
+            g.supply(a, market(a)?),
+        )
+    } else if l.key.kits() {
         (
             b.world.economy.spares as u32,
             tool_target(b, l.order[3] + 1).max(1),
@@ -479,7 +492,7 @@ impl Realm {
             .book
             .lines
             .iter()
-            .filter(|r| r.key.to == l.key.to && r.key.tools == l.key.tools)
+            .filter(|r| r.key.to == l.key.to && r.key.cargo == l.key.cargo)
             .filter_map(|r| r.load.as_ref().map(|x| x.qty))
             .sum();
         quote(
@@ -492,15 +505,14 @@ impl Realm {
 }
 // Split proceeds among working producers when the cart arrives. The remainder
 // stays with the exporting town and the buyer pays exactly once.
-fn pay_producers(c: &mut City, tools: bool, cost: u32) {
-    let kind = if tools { Industry } else { Farms };
+fn pay_producers(c: &mut City, cargo: Cargo, cost: u32) {
     let producers: std::collections::BTreeSet<_> = c
         .world
         .economy
         .residents
         .values()
         .filter_map(|r| r.job)
-        .filter(|id| c.world.lots[id].kind == kind && c.world.finance.firms.contains_key(id))
+        .filter(|id| cargo.producer(c, *id) && c.world.finance.firms.contains_key(id))
         .collect();
     let mut remaining = i64::from(cost / 2);
     let mut count = producers.len() as i64;
@@ -565,14 +577,21 @@ fn review(
     let mut funds = b.world.finance.cash;
     if l.load.is_none() {
         if l.adaptive[0] {
-            reserve = reserve.max(if key.tools {
+            reserve = reserve.max(if key.cargo.extra() {
+                key.cargo.target(a, src, 2)
+            } else if key.kits() {
                 tool_target(a, 2)
             } else {
                 grain_target(a, src, false)
             });
         }
         if l.adaptive[1] {
-            let (local, target) = if key.tools {
+            let (local, target) = if key.cargo.extra() {
+                (
+                    key.cargo.stored(b, dst),
+                    key.cargo.target(b, dst, l.order[3] + 1),
+                )
+            } else if key.kits() {
                 (
                     b.world.economy.spares as u32,
                     tool_target(b, l.order[3] + 1),
@@ -582,7 +601,9 @@ fn review(
             };
             let gap = target.saturating_sub(local).saturating_sub(space[1]);
             if gap == 0 {
-                return Err(if key.tools {
+                return Err(if key.cargo.extra() {
+                    "Demand covered or no local users"
+                } else if key.kits() {
                     "Tool demand covered"
                 } else {
                     "Grain covered locally or on the way"
@@ -601,12 +622,12 @@ fn review(
             }
         }
     }
-    let e = &mut a.world.economy;
-    let dest = &mut b.world.economy;
-    let room = if key.tools {
-        1000_u64.saturating_sub(dest.spares) as u32
+    let room = if key.cargo.extra() {
+        96 - key.cargo.buffer(b, dst)
+    } else if key.kits() {
+        1000_u64.saturating_sub(b.world.economy.spares) as u32
     } else {
-        1_000_000u32.saturating_sub(*dest.stock.get(&dst).unwrap_or(&0))
+        1_000_000u32.saturating_sub(*b.world.economy.stock.get(&dst).unwrap_or(&0))
     };
     if let Some(x) = &mut l.load {
         if room < x.qty {
@@ -624,7 +645,10 @@ fn review(
             return Ok(String::new());
         }
         let x = l.load.take().unwrap();
-        if key.tools {
+        let dest = &mut b.world.economy;
+        if key.cargo.extra() {
+            b.world.zoning.imports.entry(dst).or_default()[key.cargo.bin()] += x.qty as u16;
+        } else if key.kits() {
             dest.spares += u64::from(x.qty)
         } else {
             *dest.stock.entry(dst).or_default() += x.qty;
@@ -632,12 +656,15 @@ fn review(
         }
         cash(a, i64::from(x.cost));
         if x.regional {
-            pay_producers(a, key.tools, x.cost);
+            pay_producers(a, key.cargo, x.cost);
         }
         l.status = format!("Paid {} for {}", x.cost, x.qty);
         return Ok(format!("r{} {}", x.revision, l.status));
     }
-    let stock = if key.tools {
+    let e = &a.world.economy;
+    let stock = if key.cargo.extra() {
+        key.cargo.supply(a, src)
+    } else if key.kits() {
         e.spares.min(1000) as u32
     } else {
         // Keep one full basket per shopper before applying the seller reserve.
@@ -669,7 +696,10 @@ fn review(
         return Err(reason);
     }
     let cost = qty * price;
-    if key.tools {
+    let e = &mut a.world.economy;
+    if key.cargo.extra() {
+        key.cargo.take(a, src, qty);
+    } else if key.kits() {
         e.spares -= u64::from(qty)
     } else {
         *e.stock.get_mut(&src).unwrap() -= qty;
@@ -709,7 +739,7 @@ impl Realm {
                     let mut held = if daily {
                         book.lines
                             .iter()
-                            .filter(|l| l.key.tools && l.key.to == m.id)
+                            .filter(|l| l.key.kits() && l.key.to == m.id)
                             .filter_map(|l| l.load.as_ref())
                             .map(|x| u64::from(x.qty))
                             .sum()
@@ -718,7 +748,7 @@ impl Realm {
                     };
                     if daily
                         && book.lines.iter().any(|l| {
-                            l.key.tools
+                            l.key.kits()
                                 && ((l.key.from == m.id && l.adaptive[0])
                                     || (l.key.to == m.id && l.adaptive[1]))
                         })
@@ -727,7 +757,7 @@ impl Realm {
                         let mut keep = tool_target(local, 7);
                         let mut orders = 0;
                         for l in book.lines.iter().filter(|l| {
-                            l.key.tools && l.key.from == m.id && l.check_terms().is_ok()
+                            l.key.kits() && l.key.from == m.id && l.check_terms().is_ok()
                         }) {
                             keep = keep.max(l.offer[2]);
                             orders += l.offer[0].min(l.order[0]).min(l.order[2] / l.offer[1]);
@@ -789,7 +819,7 @@ impl Realm {
         let mut urgency = BTreeMap::new();
         for l in &self.book.lines {
             if l.adaptive[1]
-                && !l.key.tools
+                && l.key.grain()
                 && l.load.is_none()
                 && l.due <= self.book.tick
                 && l.check_terms().is_ok()
@@ -807,7 +837,7 @@ impl Realm {
                         .book
                         .lines
                         .iter()
-                        .filter(|a| a.key.to == l.key.to && !a.key.tools)
+                        .filter(|a| a.key.to == l.key.to && a.key.grain())
                         .filter_map(|a| a.load.as_ref().map(|x| x.qty))
                         .sum::<u32>();
                     let target = grain_target(c, shop, true);
@@ -830,7 +860,7 @@ impl Realm {
             )
         });
         let mut carrying = [0; LIMIT];
-        let mut incoming = [[0; 2]; LIMIT];
+        let mut incoming = [[0; Cargo::COUNT]; LIMIT];
 
         for l in &mut book.lines {
             if l.load.is_none() && book.tick < l.due {
@@ -850,7 +880,7 @@ impl Realm {
                 .load
                 .as_ref()
                 .map(|x| (u64::from(x.qty), u64::from(x.cost)));
-            let dest = &mut incoming[j][l.key.tools as usize];
+            let dest = &mut incoming[j][l.key.cargo as usize];
             let outcome = review(l, a, b, book.tick, [carrying[i], *dest]);
             if let Some(x) = &l.load {
                 carrying[i] += x.qty;
@@ -913,12 +943,12 @@ pub(super) mod tests {
         let grain = Key {
             from: 1,
             to: 2,
-            tools: false,
+            cargo: Cargo::Grain,
         };
         let tools = Key {
             from: 2,
             to: 1,
-            tools: true,
+            cargo: Cargo::Tools,
         };
         for k in [grain, tools] {
             w.book.adjust(k, 0, 30)?;
@@ -953,7 +983,7 @@ pub(super) mod tests {
         let k = Key {
             from: 1,
             to: 2,
-            tools: false,
+            cargo: Cargo::Grain,
         };
         w.book.adjust(k, 0, 30)?;
         let (mut w, mut buyer) = w.activate(1)?;
@@ -997,8 +1027,7 @@ pub(super) mod tests {
         assert!(w.book.line(k).load.is_none());
         Ok(())
     }
-    #[test]
-    fn regional_components() -> Result<(), String> {
+    fn factory() -> City {
         let mut c = City::new(46, [36, 12, 16, 30, 24]);
         let road = tile(44, 46).unwrap();
         c.edit(road, road + 22, Road);
@@ -1022,6 +1051,12 @@ pub(super) mod tests {
         for _ in 0..120 {
             c.step();
         }
+        c
+    }
+    #[test]
+    fn regional_components() -> Result<(), String> {
+        let mut c = factory();
+        let base = tile(44, 46).unwrap() + SIDE;
         let shop = market(&c).unwrap();
         assert!(c.world.zoning.stock[&(base + 11)] > 0);
         c.finance_action(finance::Action::Markets)?;
@@ -1048,20 +1083,19 @@ pub(super) mod tests {
             Key {
                 from: 1,
                 to: 2,
-                tools: false,
+                cargo: Cargo::Grain,
             },
             Key {
                 from: 2,
                 to: 1,
-                tools: true,
+                cargo: Cargo::Tools,
             },
         ] {
             for i in 0..2 {
                 w.book.active = i;
-                if k.tools {
+                if k.kits() {
                     w.book.adjust(k, 5, 0)?;
                 }
-                w.book.active = i;
                 w.book.adjust(k, 0, 10)?;
                 if k.to == i as u64 + 1 {
                     w.book.adjust(k, 1, 3)?;
@@ -1079,7 +1113,7 @@ pub(super) mod tests {
                         r.book
                             .lines
                             .iter()
-                            .find(|l| l.key.tools)
+                            .find(|l| l.key.kits())
                             .and_then(|l| l.load.as_ref())
                             .map_or(0, |x| u64::from(x.qty))
                     };
@@ -1116,7 +1150,7 @@ pub(super) mod tests {
             .book
             .lines
             .iter()
-            .filter(|l| !l.key.tools)
+            .filter(|l| l.key.grain())
             .filter_map(|l| l.load.as_ref())
             .map(|x| u64::from(x.qty))
             .sum::<u64>();
@@ -1127,6 +1161,99 @@ pub(super) mod tests {
             "Grain received {} tools forged {} delivered {delivered} stocks {} and {}",
             works.realm_in, forged, farms.spares, works.spares
         );
+        Ok(())
+    }
+    #[test]
+    fn cargo_legacy() -> Result<(), String> {
+        for (flag, kind) in [(false, Cargo::Grain), (true, Cargo::Tools)] {
+            let old: Key =
+                serde_json::from_value(serde_json::json!({"from":1,"to":2,"tools":flag})).unwrap();
+            assert_eq!(old.cargo, kind);
+        }
+        Ok(())
+    }
+    fn deliver(cargo: Cargo, a: &mut City, b: &mut City) -> Result<(), String> {
+        let mut l = Line::new(Key {
+            from: 1,
+            to: 2,
+            cargo,
+        });
+        l.offer[0] = 1;
+        l.order[0] = 1;
+        let src = market(a).unwrap();
+        let dst = market(b).unwrap();
+        let start = cargo.supply(a, src);
+        let before = (a.world.finance.cash, b.world.finance.cash);
+        assert!(start > 0, "{cargo:?}");
+        review(&mut l, a, b, 0, [0, 0])?;
+        assert_eq!(cargo.supply(a, src), start - 1);
+        assert_eq!(cargo.buffer(b, dst), 0);
+        assert_eq!(b.world.finance.cash, before.1 - 3);
+        let data = serde_json::to_vec(&l).unwrap();
+        l = serde_json::from_slice(&data).unwrap();
+        assert_eq!(l.key.cargo, cargo);
+        for i in 1..=DAY {
+            review(&mut l, a, b, i, [0, 0])?;
+        }
+        assert_eq!(cargo.buffer(b, dst), 1);
+        assert_eq!(a.world.finance.cash, before.0 + 3);
+        let copy = b.encode()?;
+        b.restore(&copy)?;
+        assert_eq!(cargo.buffer(b, dst), 1);
+        Ok(())
+    }
+    #[test]
+    fn cargo_materials() -> Result<(), String> {
+        let mut a = factory();
+        let mut b = factory();
+        let shop = market(&b).unwrap();
+        for cargo in [Cargo::Stone, Cargo::Wares] {
+            deliver(cargo, &mut a, &mut b)?;
+        }
+        for _ in 0..24 {
+            b.step();
+        }
+        assert_eq!(Cargo::Stone.buffer(&b, shop), 0);
+        assert_eq!(Cargo::Wares.buffer(&b, shop), 0);
+        assert!(b.valid_zoning());
+        Ok(())
+    }
+    #[test]
+    fn cargo_coats() -> Result<(), String> {
+        let mut a = village();
+        let mut b = village();
+        let shop = market(&a).unwrap();
+        for _ in 0..40 * DAY {
+            if Cargo::Coats.supply(&a, shop) > 0 {
+                break;
+            }
+            a.step();
+        }
+        deliver(Cargo::Coats, &mut a, &mut b)?;
+        b.textile_day();
+        assert_eq!(Cargo::Coats.buffer(&b, market(&b).unwrap()), 0);
+        assert!(a.valid_textiles() && b.valid_textiles());
+        Ok(())
+    }
+    #[test]
+    fn cargo_tools() -> Result<(), String> {
+        let (mut a, mut b) = (village(), village());
+        let mut l = Line::new(Key {
+            from: 1,
+            to: 2,
+            cargo: Cargo::Tools,
+        });
+        l.offer[0] = 100;
+        l.order[0] = 100;
+        l.adaptive = [true, true];
+        a.world.economy.spares = 100;
+        b.world.economy.tool_use = [3; 7];
+        assert_eq!(
+            review(&mut l, &mut a, &mut b, 0, [0, 24]),
+            Err("Tool demand covered")
+        );
+        review(&mut l, &mut a, &mut b, 0, [0, 20])?;
+        assert_eq!(l.load.unwrap().qty, 4);
         Ok(())
     }
     #[test]
@@ -1197,7 +1324,7 @@ pub(super) mod tests {
             let k = Key {
                 from: 1,
                 to,
-                tools: false,
+                cargo: Cargo::Grain,
             };
             w.book.active = 0;
             w.book.adjust(k, 0, 10)?;
@@ -1231,7 +1358,7 @@ pub(super) mod tests {
         let mut l = Line::new(Key {
             from: 1,
             to: 2,
-            tools: false,
+            cargo: Cargo::Grain,
         });
         l.offer[0] = 10;
         l.order[0] = 10;
@@ -1270,7 +1397,7 @@ pub(super) mod tests {
         let key = Key {
             from: 1,
             to: 2,
-            tools: false,
+            cargo: Cargo::Grain,
         };
         for i in 0..2 {
             w.book.active = i;
@@ -1321,7 +1448,7 @@ pub(super) mod tests {
             let k = Key {
                 from: 1,
                 to: i + 1,
-                tools: false,
+                cargo: Cargo::Grain,
             };
             r.book.active = i as usize;
             r.book.adjust(k, 0, 100)?;
@@ -1345,7 +1472,7 @@ pub(super) mod tests {
                 .line(Key {
                     from: 1,
                     to: 2,
-                    tools: false
+                    cargo: Cargo::Grain
                 })
                 .status,
             "Paid 210 for 70"
@@ -1366,7 +1493,7 @@ pub(super) mod tests {
                 .line(Key {
                     from: 1,
                     to: 3,
-                    tools: false
+                    cargo: Cargo::Grain
                 })
                 .load
                 .is_some()
@@ -1374,7 +1501,7 @@ pub(super) mod tests {
                     .line(Key {
                         from: 1,
                         to: 3,
-                        tools: false
+                        cargo: Cargo::Grain
                     })
                     .status
                     .starts_with("Paid")
@@ -1390,7 +1517,7 @@ pub(super) mod tests {
         let k = Key {
             from: 1,
             to: 2,
-            tools: false,
+            cargo: Cargo::Grain,
         };
         r.book.adjust(k, 0, 10)?;
         r.book.active = 1;
@@ -1416,7 +1543,7 @@ pub(super) mod tests {
         let key = Key {
             from: 1,
             to: 2,
-            tools: false,
+            cargo: Cargo::Grain,
         };
         let (mut w, mut b) = w.activate(1)?;
         w.book.adjust(key, 0, 100)?;

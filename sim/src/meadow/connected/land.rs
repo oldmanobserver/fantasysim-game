@@ -612,7 +612,7 @@ mod tests {
         let k = Key {
             from: 2,
             to: 3,
-            tools: false,
+            cargo: Cargo::Grain,
         };
         for i in [1, 2] {
             (w, live) = w.stage(&live)?.activate(i)?;

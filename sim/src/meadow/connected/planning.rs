@@ -272,7 +272,11 @@ mod tests {
             let k = Key {
                 from: i + 1,
                 to: (i + 1) % 6 + 1,
-                tools: i % 3 == 2,
+                cargo: if i % 3 == 2 {
+                    Cargo::Tools
+                } else {
+                    Cargo::Grain
+                },
             };
             for j in [i, (i + 1) % 6] {
                 w.book.active = j as usize;
@@ -337,7 +341,7 @@ mod tests {
         let k = Key {
             from: 3,
             to: 2,
-            tools: true,
+            cargo: Cargo::Tools,
         };
         for i in [1, 2] {
             w.book.active = i;
@@ -347,7 +351,7 @@ mod tests {
             let grain = Key {
                 from: 2,
                 to: 3,
-                tools: false,
+                cargo: Cargo::Grain,
             };
             for i in [1, 2] {
                 w.book.active = i;

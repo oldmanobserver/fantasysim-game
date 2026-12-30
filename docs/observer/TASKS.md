@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Adaptive commerce 2 | Ship raw materials, coats and wares through connected markets
+
+Added separate contracts and physical inventory for stone, ore, resin, coats and wares. Receiving markets feed local workshops and retailers. Atlas and release cargo tests passed including old key decoding, settlement, inventory transfer and save round trips.
+
 ## 2026-12-30 | Adaptive commerce 1 | Forecast tool demand and limit production and dispatch
 
 Optional Auto tools protects seller use and covers buyer needs through the next shipment. The decade with monthly handoffs ended with 1 and 22 tools versus 992 and 995 under fixed orders. Both partners shipped every year.

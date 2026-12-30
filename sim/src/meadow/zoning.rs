@@ -62,12 +62,16 @@ pub(super) struct Zoning {
     groups: BTreeMap<u8, String>,
     pub(super) operators: BTreeMap<Id, u8>,
     pub(super) stock: BTreeMap<Id, u16>,
+    // Stone, ore, resin, coats and wares staged at the freight market.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) imports: BTreeMap<Id, [u16; 5]>,
 }
 impl Zoning {
     pub(super) fn remove(&mut self, id: Id) {
         self.clear_paint(id);
         self.operators.remove(&id);
         self.stock.remove(&id);
+        self.imports.remove(&id);
         self.roads.remove(&id);
     }
     pub(super) fn clear_paint(&mut self, id: Id) {
@@ -293,6 +297,12 @@ impl City {
                         matches!(l.kind, Industry | Commerce | Farms) && l.progress > 0
                     })
             })
+            && z.imports.iter().all(|(id, n)| {
+                n.iter().all(|v| *v <= 96)
+                    && lots
+                        .get(id)
+                        .is_some_and(|l| l.kind == Commerce && l.built())
+            })
             && z.stock.iter().all(|(&i, &n)| {
                 n <= 96
                     && lots
@@ -463,7 +473,7 @@ impl City {
 // Extraction, fabrication and sale run in separate batches on shared freight networks.
 // Stock at a workshop is finished goods. At a market it is merchandise awaiting sale.
 impl City {
-    fn craft(&self, id: Id) -> usize {
+    pub(super) fn craft(&self, id: Id) -> usize {
         match (self.operator(id), floor(id)) {
             (0, 1) => 1,
             (0, 2) => 2,
@@ -504,7 +514,10 @@ impl City {
         format!("{good}  {qty}/96")
     }
     pub(super) fn materials(&mut self, active: &std::collections::BTreeSet<Id>) {
-        if self.world.zoning.stock.is_empty() && !active.iter().any(|&i| self.extraction(i)) {
+        if self.world.zoning.imports.is_empty()
+            && self.world.zoning.stock.is_empty()
+            && !active.iter().any(|&i| self.extraction(i))
+        {
             return;
         }
         let mut sources = BTreeMap::<(Id, usize), Vec<Id>>::new();
@@ -524,7 +537,11 @@ impl City {
             }
         }
         let exports = self.world.finance.exports && !self.world.society.embargo();
+        let mut docks = BTreeMap::<Id, Vec<Id>>::new();
         for (net, i) in shops {
+            if self.world.zoning.imports.contains_key(&i) {
+                docks.entry(net).or_default().push(i);
+            }
             let z = &mut self.world.zoning;
             if exports {
                 if let Some(n) = z.stock.get_mut(&i).filter(|n| **n > 0) {
@@ -537,6 +554,11 @@ impl City {
                 }
             }
             if z.stock.get(&i).copied().unwrap_or_default() >= 96 {
+                continue;
+            }
+            if let Some(n) = z.imports.get_mut(&i).filter(|n| n[4] > 0) {
+                n[4] -= 1;
+                *z.stock.entry(i).or_default() += 1;
                 continue;
             }
             if let Some(&src) = makers
@@ -552,6 +574,14 @@ impl City {
                 let craft = self.craft(i);
                 let z = &mut self.world.zoning;
                 if z.stock.get(&i).copied().unwrap_or_default() >= 96 {
+                    continue;
+                }
+                if let Some(&dock) = docks
+                    .get(&net)
+                    .and_then(|ids| ids.iter().find(|id| z.imports[id][craft] > 0))
+                {
+                    z.imports.get_mut(&dock).unwrap()[craft] -= 1;
+                    *z.stock.entry(i).or_default() += 1;
                     continue;
                 }
                 if let Some(&src) = sources
