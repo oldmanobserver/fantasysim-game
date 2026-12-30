@@ -494,6 +494,7 @@ fn allies_panel(c: &mut Canvas<Button>, g: &Meadow, index: usize) -> Vec<String>
     let gov = [&here.government, &other.government];
     let r = gov[0].relation(ids[1]);
     let votes = [0, 1].map(|s| gov[s].outlook(ids[1 - s], tick, risk, towns[s].customs_closed()));
+    let choices = realm.alliance_choices(&g.city);
     let allies = gov[0].ties.values().filter(|r| r.regional.active()).count();
     let treaty = camp.map(|p| &p.border.peace);
     let mut lines = vec![
@@ -512,7 +513,19 @@ fn allies_panel(c: &mut Canvas<Button>, g: &Meadow, index: usize) -> Vec<String>
             "No recent two-way trade"
         }
         .into(),
-        format!("Shared danger   {risk}/10"),
+        format!(
+            "Risk {risk} / Picks {} + {}",
+            if choices[book.active].contains(&other.id) {
+                "Yes"
+            } else {
+                "No"
+            },
+            if choices[j].contains(&here.id) {
+                "Yes"
+            } else {
+                "No"
+            }
+        ),
         if connected::shared_watch(&book.members, ids) {
             "Common ally on watch"
         } else {
@@ -991,8 +1004,8 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 [
                     "Two weekly votes to join.",
                     "Renewal needs 35 each.",
-                    "Allies stay at 25 each.",
-                    "Manual rule ends alliances.",
+                    "Both must pick each other.",
+                    "2 picks, 3 for envoys.",
                 ],
             )
         }

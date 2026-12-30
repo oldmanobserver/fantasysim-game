@@ -150,42 +150,89 @@ pub fn shared_watch(members: &[Member], ids: [u64; 2]) -> bool {
     })
 }
 impl Realm {
-    pub(super) fn regional_review(&mut self, live: &City) {
+    // Rank a single pre-vote snapshot so earlier pairs cannot influence later votes.
+    pub fn alliance_choices(&self, live: &City) -> Vec<Vec<u64>> {
         let tick = self.book.tick;
-        let conditions: Vec<_> = (0..self.book.members.len())
-            .map(|i| {
-                let town = self.town(live, i);
-                (town.customs_closed(), town.threats_enabled())
+        let members = &self.book.members;
+        let mut ranks = vec![Vec::new(); members.len()];
+        for i in 0..members.len() {
+            for j in i + 1..members.len() {
+                let ids = [members[i].id, members[j].id];
+                let camp = self.book.security.camps.iter().find(|c| c.towns == ids);
+                if camp.is_some_and(|c| {
+                    c.border.contesting
+                        || c.border.truce_until > tick && c.border.peace.until <= tick
+                }) {
+                    continue;
+                }
+                let risk = if [i, j].iter().all(|&n| self.town(live, n).threats_enabled()) {
+                    camp.map_or(0, |c| c.risk(tick))
+                } else {
+                    0
+                };
+                let mut scores = [0; 2];
+                let eligible = [(i, j), (j, i)].iter().enumerate().all(|(s, &(a, b))| {
+                    let g = &members[a].government;
+                    let peer = members[b].id;
+                    let r = g.relation(peer);
+                    let vote = g.outlook(peer, tick, risk, self.town(live, a).customs_closed());
+                    let mutual = r.memory.mutual(tick);
+                    let interest = match g.mandate {
+                        Mandate::Care => 2 * risk,
+                        Mandate::Trade => 16 * u8::from(mutual),
+                        Mandate::Work => {
+                            16 * u8::from(
+                                members[a].frontier.plan.specialty
+                                    != members[b].frontier.plan.specialty,
+                            )
+                        }
+                    };
+                    scores[s] = u16::from(vote.score)
+                        + u16::from(interest)
+                        + 12 * u16::from(r.alliance)
+                        + 8 * u16::from(r.regional.active())
+                        + 4 * u16::from(r.regional.pending);
+                    vote.blocker.is_none()
+                        && if r.regional.active() {
+                            vote.score >= 25
+                        } else {
+                            vote.consents() && (mutual || risk >= 3 || r.alliance)
+                        }
+                });
+                if eligible {
+                    ranks[i].push((std::cmp::Reverse(scores[0]), ids[1]));
+                    ranks[j].push((std::cmp::Reverse(scores[1]), ids[0]));
+                }
+            }
+        }
+        ranks
+            .into_iter()
+            .zip(members)
+            .map(|(mut peers, m)| {
+                peers.sort_unstable();
+                let slots = if m
+                    .government
+                    .leader
+                    .is_some_and(|g| g.temper() == Temper::Envoy)
+                {
+                    3
+                } else {
+                    2
+                };
+                peers.into_iter().take(slots).map(|(_, id)| id).collect()
             })
-            .collect();
+            .collect()
+    }
+    pub(super) fn regional_review(&mut self, live: &City) {
+        let choices = self.alliance_choices(live);
+        let tick = self.book.tick;
         let members = &mut self.book.members;
         for i in 0..members.len() {
             for j in i + 1..members.len() {
                 let ids = [members[i].id, members[j].id];
                 let prev = members[i].government.relation(ids[1]).regional;
-                let camp = self.book.security.camps.iter().find(|c| c.towns == ids);
-                let risk = if conditions[i].1 && conditions[j].1 {
-                    camp.map_or(0, |c| c.risk(tick))
-                } else {
-                    0
-                };
-                let conflict = camp.is_some_and(|c| {
-                    c.border.contesting
-                        || c.border.truce_until > tick && c.border.peace.until <= tick
-                });
-                let support = [(i, j), (j, i)].iter().all(|&(a, b)| {
-                    let g = &members[a].government;
-                    let peer = members[b].id;
-                    let r = g.relation(peer);
-                    let vote = g.outlook(peer, tick, risk, conditions[a].0);
-                    vote.blocker.is_none()
-                        && if prev.active() {
-                            vote.score >= 25
-                        } else {
-                            vote.consents() && (r.memory.mutual(tick) || risk >= 3 || r.alliance)
-                        }
-                });
-                let next = if conflict || !support {
+                let support = choices[i].contains(&ids[1]) && choices[j].contains(&ids[0]);
+                let next = if !support {
                     Regional::default()
                 } else if prev.active() {
                     prev
@@ -218,6 +265,47 @@ impl Realm {
             }
         }
     }
+}
+#[test]
+fn alliance_priorities_reward_trade_and_respect_sanctions() -> Result<(), String> {
+    let mut realm = Realm::create(121);
+    for _ in 0..4 {
+        realm.add(trade::tests::village(), None)?;
+    }
+    let (mut w, c) = realm.activate(0)?;
+    w.book.tick = 7 * DAY;
+    for m in &mut w.book.members {
+        let g = &mut m.government;
+        g.enabled = true;
+        g.elected = Some(7);
+        for id in 1..=4 {
+            if id == m.id {
+                continue;
+            }
+            let r = g.ties.entry(id).or_default();
+            r.trust = 50;
+            r.memory.import = DAY;
+            r.memory.export = DAY;
+        }
+    }
+    assert_eq!(w.alliance_choices(&c)[0], vec![2, 3]);
+    w.book.members[0]
+        .government
+        .ties
+        .get_mut(&4)
+        .unwrap()
+        .alliance = true;
+    assert_eq!(w.alliance_choices(&c)[0], vec![4, 2]);
+    w.book.members[3]
+        .government
+        .ties
+        .get_mut(&1)
+        .unwrap()
+        .grievance = 3;
+    w.regional_review(&c);
+    assert!(w.book.members[0].government.relation(2).regional.pending);
+    assert!(!w.book.members[0].government.relation(4).regional.pending);
+    Ok(())
 }
 #[test]
 fn alliance_three_towns_share_watch_and_withdraw() -> Result<(), String> {

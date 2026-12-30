@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional strategy 3 | Rank regional allies by mandate and reciprocal council choices
+
+Two picks per council or three for an Envoy. Both parties must select the other from the same weekly snapshot. Show forecasts separately from peace votes. Seven alliance tests passed.
+
 ## 2026-12-30 | Regional strategy 2 | Protect essential imports and extend opt-in recovery aid
 
 Elected buyers protect food and tools in distress and prefer a low-reserve producer on equal terms. Weekly relief honors consent, sanctions and donor reserves. Passed 77 connected tests plus the new supplier preference check.
