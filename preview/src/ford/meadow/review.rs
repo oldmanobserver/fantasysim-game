@@ -32,6 +32,10 @@ impl Meadow {
                     .unwrap();
                 self.city.world.finance.market.as_mut().unwrap().cycle =
                     Some(observer_sim::meadow::crisis::Cycle::new(2));
+                self.city.cycle_mut().unwrap().toggle_events(2);
+                for _ in 0..720 {
+                    self.city.step();
+                }
             }
             "connected_atlas" | "connected_orders" => {
                 self.capture_atlas(name == "connected_orders")

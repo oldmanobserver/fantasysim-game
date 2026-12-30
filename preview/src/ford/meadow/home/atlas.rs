@@ -21,6 +21,7 @@ pub(super) enum Op {
     SupplyMode(Supply),
     Prosperity,
     Crises,
+    EventMode,
     Mutual,
     Dividend,
     Specialize,
@@ -150,8 +151,18 @@ impl Meadow {
             }
             let m = self.city.world.finance.market.as_mut().unwrap();
             if m.cycle.take().is_none() {
-                m.cycle = Some(observer_sim::meadow::crisis::Cycle::new(id));
+                let mut cycle = observer_sim::meadow::crisis::Cycle::new(id);
+                cycle.toggle_events(id);
+                m.cycle = Some(cycle);
             }
+            return Ok(());
+        }
+        if op == EventMode {
+            let book = &self.realm.as_ref().ok_or("Load a connected town")?.book;
+            self.city
+                .cycle_mut()
+                .ok_or("Start crises first")?
+                .toggle_events(book.members[book.active].id);
             return Ok(());
         }
         if op == Mutual {

@@ -60,7 +60,9 @@ impl Meadow {
             (380., "Conditions"),
             (642., "Days left"),
             (773., "Sites resting"),
-            (956., "Aid today"),
+            (925., "Aid today"),
+            (1040., "Poor"),
+            (1120., "Gini"),
         ] {
             c.text(x, 158., 0, label, GOLD);
         }
@@ -82,12 +84,21 @@ impl Meadow {
                     },
                 );
             }
+            if let Some((poor, gini)) = town.world.wealth.inequality() {
+                c.text(1040., y, 0, &format!("{poor}%"), color);
+                c.text(1120., y, 0, &gini.to_string(), color);
+            }
             if let Some(s) = town.cycle() {
                 c.text(380., y, 0, s.state(), color);
-                c.text(642., y, 0, &s.remaining().to_string(), color);
+                let days = if s.remaining() == 0 {
+                    "Open".to_string()
+                } else {
+                    s.remaining().to_string()
+                };
+                c.text(642., y, 0, &days, color);
                 c.text(773., y, 0, &s.resting().to_string(), color);
                 c.text(
-                    956.,
+                    925.,
                     y,
                     0,
                     &if s.aid {
@@ -107,7 +118,17 @@ impl Meadow {
         c.text(86.,465.,0,&format!("Temporary closures {paused}    Bankrupt {failed}    Missed meals {}    Basket {} cr",self.city.world.economy.relief.missed,self.city.world.finance.price),WHITE);
         if let Some(s) = cycle {
             c.text(86.,501.,0,&format!("Harvest {}%    Shop and workshop orders {}%    Lowest daily score {}    Aid received {} cr    Sent {} cr",s.crop(),s.demand(),s.low.map_or("-".to_string(),|v|v.to_string()),s.received,s.sent),WHITE);
-            c.text(86.,542.,0,if s.crop()<100{"Import grain or delegate supply. Keep the market road and customs open."}else if s.demand()<100{"Inspect Enterprises. Firms with sustained losses can reopen when orders recover."}else if s.resting()>0{"Import matching raw materials while extraction sites rest."}else{"Keep a grain reserve and diversify suppliers before the next shock."},SOFT);
+            button(
+                c,
+                [352., 96., 244., 39.],
+                if s.dynamic() {
+                    "Events / Dynamic"
+                } else {
+                    "Events / Scheduled"
+                },
+                RealmOp(EventMode),
+            );
+            c.text(86.,542.,0,if s.cause()=="Input shortage"{"Import missing inputs or reconnect extraction sites to help workshops recover."}else if s.crop()<100{"Import grain or delegate supply. Keep the market road and customs open."}else if s.demand()<100{"Inspect Enterprises. Firms with sustained losses can reopen when orders recover."}else if s.resting()>0{"Import matching raw materials while extraction sites rest."}else{"Keep a grain reserve and diversify suppliers before the next shock."},SOFT);
         } else {
             c.text(86.,510.,0,"The score averages food coverage, formal employment, operating firms and household payments.",SOFT);
         }
@@ -115,14 +136,21 @@ impl Meadow {
             86.,
             593.,
             0,
-            "Mutual aid pairs participating towns with open customs.",
+            &format!(
+                "Weather {}    Cause {}    Opportunity {}    Arrived {}    Left {}",
+                self.city.weather(),
+                cycle.map_or("Off", |s| s.cause()),
+                self.city.opportunity(),
+                w.book.members[w.book.active].frontier.arrived,
+                w.book.members[w.book.active].frontier.left
+            ),
             WHITE,
         );
         c.text(
             86.,
             624.,
             0,
-            "Healthy partners can give up to 60 crowns per day to a town in distress.",
+            "Poor is below 8 cr per person. Higher Gini means a wider cash gap.",
             SOFT,
         );
         button(c, [935., 603., 245., 43.], "World Atlas", Back);

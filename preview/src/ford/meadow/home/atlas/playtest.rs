@@ -214,6 +214,10 @@ fn commerce_journey() -> Result<(), String> {
     atlas(&mut g);
     press(&mut g, RealmOp(Prosperity));
     press(&mut g, RealmOp(Crises));
+    assert!(g.city.cycle().unwrap().dynamic());
+    press(&mut g, RealmOp(EventMode));
+    assert!(!g.city.cycle().unwrap().dynamic());
+    press(&mut g, RealmOp(EventMode));
     press(&mut g, RealmOp(Mutual));
     assert!(g.city.cycle().unwrap().aid);
     press(&mut g, RealmOp(Crises));

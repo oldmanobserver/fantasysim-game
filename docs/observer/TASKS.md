@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Dynamic economy 4 | Show dynamic events and household inequality in the Atlas
+
+Four standard Atlas tests and offscreen rendering passed. Inspected six-town view with weather, cause, opportunity, poverty, Gini and migration totals.
+
 ## 2026-12-30 | Dynamic economy 3 | Route volunteer migration toward better local prospects
 
 Three focused checks passed. Equal towns retained residents. A volunteer chose the more prosperous map and arrived after a checkpoint switch.
