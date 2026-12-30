@@ -4,6 +4,8 @@ use super::*;
 #[path = "competition.rs"]
 mod competition;
 mod leases;
+mod residential;
+pub use residential::HousingMarket;
 mod market;
 pub use market::Market;
 // Scratch space for one uninterrupted projection. Only the street layout,
@@ -75,6 +77,8 @@ pub struct Account {
 #[serde(deny_unknown_fields)]
 pub struct Finance {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub housing: Option<HousingMarket>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub market: Option<Market>,
     #[serde(
         default,
@@ -123,6 +127,7 @@ impl Default for Finance {
             tax: 10,
             funding: 100,
             unlimited: false,
+            housing: None,
             leases: BTreeMap::new(),
             households: BTreeMap::new(),
             firms: BTreeMap::new(),
@@ -816,6 +821,7 @@ impl City {
         f.market.as_ref().is_none_or(Market::valid)
             && f.councils.iter().all(|v| v.valid())
             && self.valid_leases()
+            && self.valid_residential()
             && f.through <= self.day()
             && f.through == self.world.archive.through
             && f.recent.len() == f.through.saturating_sub(1).min(29) as usize

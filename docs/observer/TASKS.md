@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Housing markets 1 | Price private rentals and settle purchases and rent support
+
+Purchase and subsidy tests passed with reconciled accounts. Municipal leases remain separate and deeds survive saves.
+
 ## 2026-12-30 | Dynamic economy 5 | Limit repeated shortage shocks and exercise a year of migration
 
 In three connected villages over 360 days, limiting repeat shocks cut severe input shortage town-days from 209 to 56. Other severe town-days included 14 drought, 22 hard frost, 21 storm and 84 weak orders. Three arrivals, 4080 crowns in balanced grants, peak Gini 31, 12 monthly reloads. Four focused release tests and 426 workspace tests passed. Retried the final suite with 24 codegen units for observer-sim after a compiler access violation. Updated player and technical guides.

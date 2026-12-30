@@ -586,6 +586,9 @@ impl City {
                 self.world.plots.remove(&id);
                 self.world.origins.remove(&id);
                 self.world.finance.leases.remove(&id);
+                if let Some(m) = &mut self.world.finance.housing {
+                    m.remove(id);
+                }
             } else {
                 self.world.lots.insert(
                     id,

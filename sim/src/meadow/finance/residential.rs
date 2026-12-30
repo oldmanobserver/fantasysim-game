@@ -1,0 +1,184 @@
+//! Live midnight settlement with outside builders and landlords.
+use super::*;
+#[derive(Default, Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HousingMarket {
+    pub active: bool,
+    pub affordable: bool,
+    contracts: BTreeMap<Id, Tenure>,
+    pub purchases: u64,
+    pub subsidy: i64,
+    pub rents: i64,
+}
+#[derive(Default, Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Tenure {
+    owned: bool,
+    rent: i64,
+    price: i64,
+    missed: u8,
+}
+impl HousingMarket {
+    pub(in crate::meadow) fn remove(&mut self, id: Id) {
+        self.contracts.remove(&id);
+    }
+    pub(super) fn owns(&self, id: Id) -> bool {
+        self.contracts.get(&id).is_some_and(|t| t.owned)
+    }
+}
+impl City {
+    pub fn housing_policy(&mut self, affordable: bool) -> &'static str {
+        self.checkpoint();
+        let m = self
+            .world
+            .finance
+            .housing
+            .get_or_insert_with(Default::default);
+        if affordable {
+            m.affordable = !m.affordable;
+            m.active = true;
+        } else {
+            m.active = !m.active;
+        }
+        if m.active {
+            "Private housing settles at live midnight."
+        } else {
+            "Private rents paused. Deeds retained."
+        }
+    }
+    pub(super) fn valid_residential(&self) -> bool {
+        let f = &self.world.finance;
+        f.housing.as_ref().is_none_or(|m| {
+            (0..=LIMIT).contains(&m.rents)
+                && (0..=LIMIT).contains(&m.subsidy)
+                && m.contracts.iter().all(|(&id, t)| {
+                    self.world
+                        .lots
+                        .get(&id)
+                        .is_some_and(|l| l.kind == Homes && l.built())
+                        && self.world.plots.contains_key(&id)
+                        && !f.leases.contains_key(&id)
+                        && (1..=8).contains(&t.rent)
+                        && (1..=LIMIT).contains(&t.price)
+                        && t.missed <= 7
+                        && (!t.owned || t.missed == 0)
+                })
+        })
+    }
+    pub(in crate::meadow) fn housing_day(&mut self) {
+        let f = &self.world.finance;
+        if !f.housing.as_ref().is_some_and(|m| m.active) {
+            return;
+        }
+        let pressure = i64::from(self.short_on_housing());
+        let mut quotes = Vec::new();
+        for (&id, a) in &f.households {
+            if f.leases.contains_key(&id)
+                || !self
+                    .world
+                    .lots
+                    .get(&id)
+                    .is_some_and(|l| l.kind == Homes && l.built())
+                || !self.world.plots.contains_key(&id)
+            {
+                continue;
+            }
+            let people = i64::from(self.family(id).0);
+            let appeal = i64::from(self.appeal(id));
+            let rate = (1 + appeal / 30 + pressure + (f.price - 4).max(0)).min(8);
+            let price = (a.value + 30 * rate).max(1);
+            quotes.push((a.cash / people.max(1), id, people, rate, price, appeal > 0));
+        }
+        // Limited public support reaches the lowest reserves per resident first.
+        quotes.sort_unstable();
+        let f = &mut self.world.finance;
+        let m = f.housing.as_mut().unwrap();
+        m.subsidy = 0;
+        m.rents = 0;
+        for (each, id, people, rent, price, served) in quotes {
+            let t = m.contracts.entry(id).or_default();
+            t.rent = rent;
+            t.price = price;
+            if t.owned || !served {
+                continue;
+            }
+            let a = f.households.get_mut(&id).unwrap();
+            if a.cash >= price + people * 30 + 14 * rent {
+                a.cash -= price;
+                f.outside += price;
+                t.owned = true;
+                t.missed = 0;
+                m.purchases = m.purchases.saturating_add(1);
+                continue;
+            }
+            let subsidy = if m.affordable && each < 8 && f.arrears == 0 {
+                (f.cash - f.debt - 500).clamp(0, rent)
+            } else {
+                0
+            };
+            f.cash -= subsidy;
+            m.subsidy += subsidy;
+            let paid = (rent - subsidy).min(a.cash);
+            a.cash -= paid;
+            f.outside += paid + subsidy;
+            m.rents += paid;
+            t.missed = if paid + subsidy < rent {
+                (t.missed + 1).min(7)
+            } else {
+                0
+            };
+        }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn town() -> Result<City, String> {
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        let a = tile(44, 46).unwrap();
+        c.author(creator::Action::Village, a, a)?;
+        for _ in 0..720 {
+            c.step();
+        }
+        c.housing_policy(false);
+        Ok(c)
+    }
+    fn fund(c: &mut City, id: Id, n: i64) {
+        let f = &mut c.world.finance;
+        f.outside += std::mem::replace(&mut f.households.get_mut(&id).unwrap().cash, n) - n;
+    }
+    #[test]
+    fn housing_market_purchase() -> Result<(), String> {
+        let mut c = town()?;
+        let id = *c.world.finance.households.keys().next().unwrap();
+        fund(&mut c, id, 10000);
+        c.housing_day();
+        assert!(c.world.finance.housing.as_ref().unwrap().owns(id));
+        let cash = c.world.finance.households[&id].cash;
+        assert!(cash < 10000);
+        c.housing_day();
+        assert_eq!(c.world.finance.households[&id].cash, cash);
+        c.lease_rate(Some(id), 2);
+        assert!(!c.world.finance.leases.contains_key(&id));
+        assert!(c.valid_finance());
+        c.restore(&c.encode()?)?;
+        assert!(c.world.finance.housing.as_ref().unwrap().owns(id));
+        Ok(())
+    }
+    #[test]
+    fn housing_market_support() -> Result<(), String> {
+        let mut c = town()?;
+        let id = *c.world.finance.households.keys().next().unwrap();
+        fund(&mut c, id, 0);
+        c.housing_day();
+        assert_eq!(
+            c.world.finance.housing.as_ref().unwrap().contracts[&id].missed,
+            1
+        );
+        c.housing_policy(true);
+        c.housing_day();
+        let m = c.world.finance.housing.as_ref().unwrap();
+        assert!(m.subsidy > 0 && m.contracts[&id].missed == 0 && c.valid_finance());
+        Ok(())
+    }
+}

@@ -69,10 +69,25 @@ impl City {
         else {
             return "Inspect a finished home after its first settlement.";
         };
+        if rate > 0
+            && self
+                .world
+                .finance
+                .housing
+                .as_ref()
+                .is_some_and(|m| m.owns(id))
+        {
+            return "This household owns its home.";
+        }
         if !(0..=3).contains(&rate) {
             return "Choose a daily rate of 0 to 3 crowns.";
         }
         self.checkpoint();
+        if rate > 0 {
+            if let Some(m) = &mut self.world.finance.housing {
+                m.remove(id);
+            }
+        }
         let contracts = &mut self.world.finance.leases;
         if rate == 0 {
             contracts.remove(&id);
