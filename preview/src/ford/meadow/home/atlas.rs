@@ -1,5 +1,6 @@
 use super::*;
 use observer_sim::meadow::connected::Supply;
+mod cabinet;
 mod frontiers;
 mod government;
 #[cfg(test)]
@@ -20,6 +21,7 @@ pub(super) enum Op {
     Crews,
     Markets,
     SupplyMode(Supply),
+    Cabinet,
     GovernmentPage,
     Elections,
     Prosperity,
@@ -141,7 +143,13 @@ impl Meadow {
         if root.as_os_str().is_empty() {
             return Err("No profile folder".into());
         }
+        if op == Cabinet {
+            self.menu.cabinet_open = true;
+            self.menu.focus = None;
+            return Ok(());
+        }
         if op == GovernmentPage {
+            self.menu.cabinet_open = false;
             self.menu.government_open = true;
             self.menu.focus = None;
             return Ok(());
@@ -663,6 +671,9 @@ impl Meadow {
     pub(super) fn atlas_draw(&self, c: &mut Canvas<Action>) {
         if self.menu.government_open {
             if let Some(w) = self.realm.as_deref() {
+                if self.menu.cabinet_open {
+                    return self.cabinet_draw(c, w);
+                }
                 return self.government_draw(c, w);
             }
         }

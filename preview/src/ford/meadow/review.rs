@@ -24,14 +24,16 @@ impl Meadow {
         self.camera.yaw = 0.25;
         match name {
             "lf_council" | "lf_village" | "lf_planning" => self.capture_frontier(name),
-            "connected_government" => {
+            "connected_government" | "connected_cabinet" => {
+                let cabinet = name == "connected_cabinet";
                 self.capture_atlas(false);
                 self.menu.government_open = true;
+                self.menu.cabinet_open = cabinet;
                 let w = self.realm.as_mut().unwrap();
                 for m in &mut w.book.members[..3] {
                     m.government.enabled = true;
                 }
-                for _ in 0..720 * 7 {
+                for _ in 0..720 * if cabinet { 28 } else { 7 } {
                     w.step(&mut self.city);
                 }
             }

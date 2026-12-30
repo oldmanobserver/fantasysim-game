@@ -73,7 +73,7 @@ impl Meadow {
         c.text(86., 388., 1, "Weekly decisions", GOLD);
         c.text(640., 388., 1, "Local record", GOLD);
         for (i, s) in [
-            "One vote per household every 28 days.",
+            "28-day terms. Sustained dissent triggers an early vote.",
             "Care helps homes below 8 cr. Work helps cash-poor firms.",
             "Trade backs profitable firms saving for expansion.",
             "Local grants cost up to 6 cr per week.",
@@ -105,6 +105,12 @@ impl Meadow {
                 SOFT,
             );
         }
+        c.button(
+            [620., 624., 308., 40.],
+            "Council and relations",
+            RealmOp(Cabinet),
+            self.menu.focus == Some(c.buttons.len()),
+        );
         c.button(
             [952., 624., 228., 40.],
             "World Atlas",

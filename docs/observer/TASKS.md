@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Political life 4 | Show governors, faction surveys and diplomatic records in the Atlas
+
+Menu journey and GPU review passed. Inspected six rows on Government and five counterparties on Council and relations at 1280 by 720.
+
 ## 2026-12-30 | Political life 3 | Negotiate aid limits and remember alliances and sanctions
 
 Verified alliance formation, customs rupture, recovery and reload. A separate trade test confirms the alliance discount, rejected new business and completion of prior cargo.

@@ -216,6 +216,10 @@ fn commerce_journey() -> Result<(), String> {
     press(&mut g, RealmOp(Elections));
     let b = &g.realm.as_ref().unwrap().book;
     assert!(b.members[b.active].government.enabled);
+    press(&mut g, RealmOp(Cabinet));
+    assert!(g.menu.cabinet_open);
+    press(&mut g, Back);
+    assert!(!g.menu.cabinet_open && g.menu.government_open);
     press(&mut g, RealmOp(Elections));
     press(&mut g, Back);
     press(&mut g, RealmOp(Prosperity));
