@@ -2,6 +2,38 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Regional industry | December 30
+
+The [player guide](../../Alder-Vale.md#supply-workshops-and-farms) covers setup. Town planning supplies focus to each map's market before its simulation step. Daily orders retain the same combined customer count. Agriculture and Workshops redirect half of the other sector's buyers. The outside market still represents abstract orders per town. Only grain and spare tools cross maps as physical consignments. The existing extraction and fabrication stages supply optional components within the local freight network.
+
+Workshop shifts run on the shared day before shipment reviews. The trade market keeps its household reserve. A staffed non-extractor in the same cart network uses one surplus grain per shift, plus one finished component if available and two additional tool slots are free. A batch must fit after inbound tool reservations. The town then equips farms. Auto grain adds seven days of reachable shifts to the destination target. Changing focus preserves stocks and contracts.
+
+### Eight-day controlled trial
+
+Identical layouts with Markets and Crews, linked by grain and tool orders, ended at 1,121 residents each. Different demand changed both staffing and prices. A higher concentration of buyers also left fewer people formally employed in the specialized towns.
+
+| Focus | Farm batches sold | Industry batches sold | Farm / industry price | No formal role | Payroll |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mixed | 223 | 186 | 12 / 18 | 425 | 8,048 |
+| Agriculture | 256 | 129 | 16 / 15 | 446 | 7,575 |
+| Workshops | 112 | 186 | 11 / 22 | 509 | 7,245 |
+
+Two villages ran ten 360-day years with monthly handoffs, 10-unit weekly contracts and Markets and Crews on. Each year saw shipments in both directions. Workshops received 5,150 grain and forged 9,187 tools, of which 4,585 arrived in Agriculture. Final tool stocks were 992 and 995 out of 1,000. Deliveries fell from 512 in year one to 357 in year ten as storage filled. This fixture has few farms. Fixed orders can oversupply them. Demand-based tool replenishment would be a useful next step.
+
+### Sustained simulation cost
+
+Run `cargo test --release --locked -p observer-sim --lib sustained_industry -- --ignored --nocapture`. The test warms up 11,376 residents for two days, then runs six copies with alternating focuses, Crews and Markets over 2,160 shared ticks including three daily settlements. It validates accounts, stock conservation and a full state round trip outside the timed section. Time measures simulation only, excluding rendering and saves.
+
+| Median across three runs per build | Before roster change | After |
+| --- | ---: | ---: |
+| Total | 14.860 s | 11.965 s |
+| Median tick | 6.653 ms | 5.366 ms |
+| 95th percentile tick | 8.710 ms | 7.110 ms |
+
+All six runs agreed on each town's population, treasury, spare tools and sector sales. Plot-indexed rosters are temporary. Small settlements retain sparse allocation. Counting already funded posts relies on every district assigning all allocated posts. Debug builds check that invariant after hiring. The three-day benchmark does not cover weekly labour swaps or a seasonal demand change. Test a wider range of freight layouts and worker availability before setting default town policies.
+
+Run `cargo test --release --locked -p observer-sim --lib market_metros -- --ignored --nocapture` for the eight-day trial and substitute `industry_decade` for the long trade test.
+
 ## Regional markets | December 30
 
 [Player controls](../../Alder-Vale.md#trade-at-market-prices) are opt-in per town. Old files load with standard exports, zero bids and standard settlement for existing loads. Outside orders use separate town catchments. Shared physical trade is limited to tools and grain. A market shipment locks its payment rule at dispatch. Delivery splits the single payment between the town and working producers. Pending receipts appear in the next income statement without crediting cash twice.

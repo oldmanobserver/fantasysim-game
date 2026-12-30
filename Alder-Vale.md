@@ -72,7 +72,9 @@ Choose **World Atlas > Living Frontiers > Town planning** on a connected map. Ea
 
 **Surplus aid** distributes up to 80% of positive daily operating income. The town keeps debt principal plus the larger of 500 crowns or 30 days of operating expenses. Arrears or unlimited funds suspend payments. Eligible homes can receive two crowns per adult without a formal job and six extra if hungry. Hungry homes come first, then the poorest. Independent villages handle their own aid. When **Hiring / Crews** and **Surplus aid** are both on, any remaining daily aid budget can refund working households, starting with the lowest balances. No refund exceeds the town’s share of the household’s latest levy or the household’s wages. The displayed aid total includes rebates.
 
-**Focus** cycles through three production choices for the whole map. Each equipped farm consumes one spare tool daily. These amounts supplement normal production.
+### Supply workshops and farms
+
+Open **World Atlas > Living Frontiers > Town planning** in each town. **Focus** cycles through three choices for the whole map. Each equipped farm consumes one spare tool daily. The table shows base output before crew and component bonuses. With Markets on, Workshops also needs grain to make these tools.
 
 | Focus | Tools per staffed industrial site | Farms equipped per day | Extra grain per equipped farm |
 | --- | ---: | ---: | ---: |
@@ -80,7 +82,16 @@ Choose **World Atlas > Living Frontiers > Town planning** on a connected map. Ea
 | Agriculture | 0 | 4 | 8 |
 | Workshops | 3 | 1 | 2 |
 
-For a specialized pair, assign **Workshops** to the industrial town and **Agriculture** to its partner. Set a tool offer and matching import order under **Trade**, then arrange grain shipments the other way. Workshops prioritize industrial zoning. Agriculture uses stored or imported tools for its bonus harvest. Check the panel for tool stocks, market grain and daily aid.
+Enable **Markets** in Town planning for each partner. Mixed keeps the usual orders. Agriculture moves half the industrial orders to farms. Workshops moves half the farm orders to industry. Shop demand stays the same. Compare the sold batches, prices and payroll in **B > Economy > Enterprises** after the next settlement.
+
+**How the workshop supply chain works**
+
+1. In a Workshops town, connect staffed workshops to the surface cart market by freight road. Each daily shift takes one grain above the household reserve at that market. A shift produces three spare tools plus one for every three additional workers.
+2. Zone a matching extraction site on the same freight network. A workshop can use one locally crafted component for two more tools when space permits. A consumed component leaves the workshop inventory and cannot also go to a retailer.
+3. Check **Town planning** for the last day's shifts, components and tool output. If shifts stall, check roads and staffing, bring in grain or export tools to make space. The store holds 1,000 tools including space reserved for incoming carts. The town can still make ordinary goods when spare tool production stops.
+4. Set up a grain order from Agriculture and a tool order in return. Try 10 units every seven days to start. A farm town equipping four farms daily needs 28 tools per week to keep all four running. Auto grain considers a week of reachable workshop shifts as well as household needs. The price ceiling, budget and local reserve can still block shipments.
+
+Workshops also prioritize industrial zoning. Agriculture uses stored or imported tools for its bonus harvest. Changing focus keeps existing inventory and trade agreements.
 
 ### Settle the frontier
 

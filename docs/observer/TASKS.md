@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional industry 4 | Verify component production and ten years of reciprocal trade
+
+409 regular tests, lint, replay, graphics and release checks passed. The decade trial delivered 5150 grain and 4585 tools with monthly reloads. The isolated six-city Markets and Crews run measured 22.61 ms p95 frame time at 12x. See PLAN.md for trial scope and tool saturation.
+
 ## 2026-12-30 | Regional industry 3 | Reuse funded staffing counts and preserve stable job order
 
 Six towns over 2160 ticks took a median 11.965 seconds versus 14.860 previously. All six runs agreed on population, treasury, spare tools and sector sales. Town state survived reloads.

@@ -935,6 +935,133 @@ pub(super) mod tests {
         Ok(())
     }
     #[test]
+    fn regional_components() -> Result<(), String> {
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        let road = tile(44, 46).unwrap();
+        c.edit(road, road + 22, Road);
+        let base = road + SIDE;
+        for (x, w, d, k) in [
+            (0, 9, 1, Homes),
+            (10, 1, 1, Industry),
+            (11, 1, 1, Industry),
+            (12, 1, 1, Commerce),
+            (13, 3, 2, Farms),
+        ] {
+            let rule = ZoneRule {
+                mask: 1,
+                mode: 2,
+                habitat: 1,
+                extraction: x == 10,
+                ..Default::default()
+            };
+            c.edit_zone(base + x, base + x + w - 1 + SIDE * (d - 1), k, rule);
+        }
+        for _ in 0..120 {
+            c.step();
+        }
+        let shop = market(&c).unwrap();
+        assert!(c.world.zoning.stock[&(base + 11)] > 0);
+        c.finance_action(finance::Action::Markets)?;
+        let e = &mut c.world.economy;
+        *e.stock.entry(shop).or_default() += 120;
+        e.produced += 120;
+        workshops(&mut c, 0, Specialty::Tools);
+        assert_eq!(c.world.finance.market.as_ref().unwrap().mill, [1, 1, 1, 5]);
+        assert!(c.world.economy.conserved());
+        Ok(())
+    }
+    #[test]
+    #[ignore = "Ten years of bilateral trade with monthly handoffs"]
+    fn industry_decade() -> Result<(), String> {
+        let mut w = Realm::create(220);
+        for focus in [Specialty::Grain, Specialty::Tools] {
+            let mut c = village();
+            c.finance_action(finance::Action::Hiring)?;
+            c.finance_action(finance::Action::Markets)?;
+            w.add(c, None)?;
+            w.book.members.last_mut().unwrap().frontier.plan.specialty = focus;
+        }
+        for k in [
+            Key {
+                from: 1,
+                to: 2,
+                tools: false,
+            },
+            Key {
+                from: 2,
+                to: 1,
+                tools: true,
+            },
+        ] {
+            for i in 0..2 {
+                w.book.active = i;
+                w.book.adjust(k, 0, 10)?;
+                if k.to == i as u64 + 1 {
+                    w.book.adjust(k, 1, 3)?;
+                }
+            }
+        }
+        let (mut w, mut live) = w.activate(0)?;
+        let mut forged = 0u64;
+        let mut delivered = 0u64;
+        let mut last = (0, 0, 0);
+        for month in 0..120 {
+            for _ in 0..30 {
+                for _ in 0..DAY {
+                    let cargo = |r: &Realm| {
+                        r.book
+                            .lines
+                            .iter()
+                            .find(|l| l.key.tools)
+                            .and_then(|l| l.load.as_ref())
+                            .map_or(0, |x| u64::from(x.qty))
+                    };
+                    let before = cargo(&w);
+                    w.step(&mut live);
+                    if before > 0 && cargo(&w) == 0 {
+                        delivered += before;
+                    }
+                }
+                forged +=
+                    u64::from(w.town(&live, 1).world.finance.market.as_ref().unwrap().mill[3]);
+            }
+            (w, live) = w.stage(&live)?.activate(1 - month % 2)?;
+            if month % 12 == 11 {
+                let grain = w.town(&live, 1).world.economy.realm_in;
+                println!(
+                    "Year {} grain {} tools made {} delivered {}",
+                    (month + 1) / 12,
+                    grain - last.0,
+                    forged - last.1,
+                    delivered - last.2
+                );
+                assert!(grain > last.0 && forged > last.1 && delivered > last.2);
+                last = (grain, forged, delivered);
+            }
+            for i in 0..2 {
+                let c = w.town(&live, i);
+                assert!(c.valid_finance() && c.world.economy.conserved());
+            }
+        }
+        let farms = &w.town(&live, 0).world.economy;
+        let works = &w.town(&live, 1).world.economy;
+        let pending = w
+            .book
+            .lines
+            .iter()
+            .filter(|l| !l.key.tools)
+            .filter_map(|l| l.load.as_ref())
+            .map(|x| u64::from(x.qty))
+            .sum::<u64>();
+        assert_eq!(farms.realm_out, works.realm_in + pending);
+        assert!(works.realm_in > 0 && forged > 0 && delivered > 0);
+        println!(
+            "Grain received {} tools forged {} delivered {delivered} stocks {} and {}",
+            works.realm_in, forged, farms.spares, works.spares
+        );
+        Ok(())
+    }
+    #[test]
     fn regional_forge() -> Result<(), String> {
         let mut c = village();
         c.finance_action(finance::Action::Markets)?;
