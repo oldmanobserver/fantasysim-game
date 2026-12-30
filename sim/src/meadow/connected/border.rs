@@ -42,6 +42,21 @@ pub struct Campaign {
     pub secured_until: u64,
     pub regroup_until: u64,
 }
+// Stable for a given pass and day, including after switching maps.
+// Allies and veterans can cross-check reports before committing.
+fn scout(ids: [u64; 2], tick: u64, risk: u8, informed: bool) -> u8 {
+    let mut seed = (tick / DAY) ^ ids[0].rotate_left(19) ^ ids[1].rotate_left(41);
+    seed = (seed ^ (seed >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+    seed = (seed ^ (seed >> 27)).wrapping_mul(0x94d049bb133111eb);
+    let error = match seed % 12 {
+        0 if !informed => -2,
+        1 if !informed => 2,
+        2 | 3 => -1,
+        4 | 5 => 1,
+        _ => 0,
+    };
+    risk.saturating_add_signed(error).clamp(1, 10)
+}
 impl Campaign {
     pub(super) fn valid(&self, tick: u64, ids: [u64; 2]) -> bool {
         self.days < 3
@@ -367,13 +382,27 @@ impl Realm {
             let leader = (force > 0).then_some(ids[lead]);
             // Only provisioned troops physically at the pass can screen freight.
             // Joint operations need consent from every contributing council.
-            let screen = force > 0
-                && force * 2 < risk
+            let estimate = scout(ids, tick, risk, allied || b.campaign.defeats > 0);
+            let deciding = force > 0
+                && b.campaign.side != leader
                 && [0, 1].iter().all(|&s| {
                     let g = &book.members[ix[s]].government;
                     forces[s] == 0 || g.enabled && g.elected.is_some()
                 });
-            if screen {
+            if deciding && force * 2 >= estimate {
+                for s in [0, 1] {
+                    if forces[s] > 0 {
+                        book.members[ix[s]].government.record(
+                            tick / DAY,
+                            format!(
+                                "Map {} / Attack / {force} troops vs estimate {estimate}",
+                                ids[1 - s]
+                            ),
+                        );
+                    }
+                }
+            }
+            if deciding && force * 2 < estimate {
                 b.campaign.days = 0;
                 b.campaign.side = None;
                 let watch = allied
@@ -391,7 +420,7 @@ impl Realm {
                     book.members[ix[s]].government.record(
                         tick / DAY,
                         format!(
-                            "Map {} / Patrol {days} days / {force} troops vs risk {risk}",
+                            "Map {} / Patrol {days} days / {force} troops vs estimate {estimate}",
                             ids[1 - s]
                         ),
                     );
@@ -718,6 +747,22 @@ mod tests {
             .secured_until += DAY;
         assert!(switched.stage(&seller).is_err());
         Ok(())
+    }
+    #[test]
+    fn muster_scout_reports_and_real_outcome() {
+        let mut campaign = Campaign::default();
+        let mut underestimated = false;
+        for day in 1..=90 {
+            let report = scout([1, 2], day * DAY, 6, false);
+            assert_eq!(report, scout([1, 2], day * DAY, 6, false));
+            assert!(scout([1, 2], day * DAY, 6, true).abs_diff(6) <= 1);
+            underestimated |= report == 4;
+        }
+        assert!(underestimated);
+        for day in 1..=3 {
+            campaign.march(day * DAY, 6, Some(1), 2);
+        }
+        assert_eq!(campaign.defeats, 1);
     }
     #[test]
     fn muster_elected_patrol_requires_arrival() -> Result<(), String> {

@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Fiscal recovery 3 | Base delegated attacks on fallible scouting at arrival
+
+Estimate danger from route and date at first contact. Allied or experienced forces have narrower errors. A continuing attack resolves against true strength. Passed all 18 muster checks.
+
 ## 2026-12-30 | Fiscal recovery 2 | Fund local services from savings and retain profitable expansion progress
 
 Staffed local shops and workshops can take discretionary orders when markets and hiring are active. Protect essentials and rotate capacity. A quiet day reduces expansion progress without erasing it. Market and cash conservation checks passed.
