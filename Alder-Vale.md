@@ -345,9 +345,17 @@ For an optional market-to-market trip, choose **Find Vale exit** and connect the
 Open **C > Frontiers** and turn on **Contracts**. Leave **Threats** off for peaceful treasure hunting. Resume the town clock.
 
 1. Place a Guild beside a road serving homes. Leave open land along the network. Use normal finances and enable **Dues** or **Grants** under [P > Peoples > Associations](#civic-associations-and-festivals).
-2. Check **Volunteers** for the guild balance. At the weekly review, merchants with members, 10 influence and 12 crowns can sponsor a site. A failed search costs nothing. Contracts and manual scouting share the twelve natural sites.
+2. Check **Volunteers** for both balances. A Forge with participating households lets artisans compete with merchants through the Guild. Each sponsor needs members, 10 influence and the asking price. The weekly review favors fewer past contracts, then higher influence and funds. A failed search costs nothing. Contracts and manual scouting share the twelve natural sites.
 3. Choose **Next site** to watch a pair travel. A scout doubles search speed. A warden adds one defense. A medic cuts injury recovery from 720 ticks to 360. These travelers have their own purses and do not occupy local homes or jobs.
-4. The guild spends four crowns on scouting and sets aside eight for the pair. Each volunteer gains four crowns and one renown when the relic reaches town. The town gains six research. Check the history book for the return.
+4. Each price includes four crowns for scouting. Volunteers gain one renown on success. Look in the history book for their earnings.
+
+| Mission | Price | Pay per volunteer | Town benefit |
+| --- | ---: | ---: | --- |
+| Relic | 12 | 4 | Six research and a chance at rare gear in caves |
+| Patrol | 10 | 3 | Two research and one extra defense within 14 tiles for 14 days |
+| Escort | 14 | 5 | Two research and a courier brought home at half speed |
+
+The first contract is a relic hunt. Threats and previous injuries favor patrols. A sponsor may hold out for enough money to cover a courier trip. A tight budget can lead to cheaper patrols even in peaceful towns.
 
 With citywide threats on, packs can reach four beasts at an unexplored site. A staffed Watch house on the trail network helps contain them. A failed guild attempt injures the lead volunteer. The next party can recruit a replacement and receive an escort. The town pays no retreat fee for guild work.
 
@@ -355,11 +363,13 @@ Only one guild contract can be open. If work stalls, clear the site and restore 
 
 ### Careers and cave rescues
 
-Select a guild cave with **Next site**. The room diagram reveals the entry shaft, Echo Gallery and Ember Vault as the party explores. A medic helps cross the flooded gallery. A trained warden speeds the vault search. The diagram tracks a linear route and the party chooses its own actions.
+Select a guild cave with **Next site**. The diagram reveals a fork between the shaft and the vault. In danger, parties favor the Echo Gallery for one extra defense. A scout can open the Sealed Armory at one extra risk. Some caves have a Crystal Chute that skips the longer search. The party remembers its chosen passage on a retry.
 
-Check **Volunteers** after a return. The second successful relic trip raises a traveler to level two and spends four of their own crowns on a lamp, medical kit or shield. The fourth earns level three. Each scout level adds one search point, each warden level adds one defense and each medic level halves the recovery time again.
+A successful armory return grants the lead volunteer Star, Balm or Aegis according to role. Each adds one point to that role's skill. Rare gear does not stack.
 
-If a volunteer is stranded, a rescue pair retraces the mapped rooms and carries the survivor home. Keep the path open until the stretcher reaches the road. Recovery starts at home. The guild retries the relic mission without charging a second bounty. Frontier volunteers can be injured but cannot die.
+Check **Volunteers** after a return. The second successful contract raises a traveler to level two and spends four of their own crowns on a lamp, medical kit or shield. The fourth earns level three. Each scout level adds one search point, each warden level adds one defense and each medic level halves the recovery time again.
+
+If a volunteer is stranded, a rescue pair retraces the mapped rooms and carries the survivor home. Keep the path open until the stretcher reaches the road. Recovery starts at home. Use **Aid** before the stretcher reaches home to set town policy. **Guild** lets sponsors recall a patrol or escort when pressure is at least six and their fund is below ten crowns. **Recall** ends the job after evacuation. **Retry** sends another pair without a second charge. Two evacuations always end a job. A recall spends the bounty on relief, awards no volunteer pay or research and frees the next weekly posting. Frontier volunteers can be injured but cannot die.
 
 With threats on, a surviving animal may leave a cleared site. It moves across open ground every 40 ticks, seeking a matching den. It can join a pack with fewer than four animals. If it cannot settle within 24 moves it leaves the simulation.
 

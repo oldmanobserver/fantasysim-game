@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Guild board 5 | Publish contract guide and compare annual rescue outcomes
+
+Game 2c48295 through 00ccca3 in sim/src/meadow and preview/src/ford/meadow. Items 256a781 through 3aadffa in 2026/Requirements and docs/observer/CONTENT.md. Verify.ps1 passed 459 tests, format, build, lint, replay, graphics and route targets. See target/reviews/20261230-160035-896.zip and target/settings-review/vale_cave.png. PLAN records ten extended annual comparisons. Human acceptance remains open for rescue policy, rare benefits and the pacing of job selection. Next evaluate recurring trade route work after scouting fills local sites.
+
 ## 2026-12-30 | Guild board 4 | Show cave forks, sponsor pay, couriers and rescue controls
 
 Resolved the conflicting Job type name. The partial armory lock and rescue now agree on depth two. Focused UI and offscreen GPU checks passed. Inspected target/settings-review/vale_cave.png.

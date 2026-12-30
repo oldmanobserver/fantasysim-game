@@ -2,7 +2,7 @@
 
 Open a local coding session with both existing folders accessible. A chat with only an attachment can work on that copy. Confirm the actual workspace before editing. The two repositories stay independent.
 
-Open **C > Frontiers** for [guild expeditions](Alder-Vale.md#guild-expeditions). Contracts and hostile encounters are separate choices. Follow [cave rescues and equipment](Alder-Vale.md#careers-and-cave-rescues) from the same panel.
+Open **C > Frontiers** for [guild expeditions](Alder-Vale.md#guild-expeditions). Set **Aid** to choose who decides whether to retry after a rescue. Contracts and hostile encounters are separate choices. Follow [cave rescues and equipment](Alder-Vale.md#careers-and-cave-rescues) from the same panel.
 
 Open **P > Peoples > Associations** to review [civic funding and festivals](Alder-Vale.md#civic-associations-and-festivals). Weekly dues and public grants start off in each town.
 

@@ -2,24 +2,26 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
-## Adventurer careers and recovery | December 30
+## Guild commissions and rescue policies | December 30
 
-Read [Careers and cave rescues](../../Alder-Vale.md#careers-and-cave-rescues). Validate a mid-gallery reload, blocked stretcher, gear debit, den arrival and live map. The existing mine breach remains separate.
+Read [Careers and cave rescues](../../Alder-Vale.md#careers-and-cave-rescues). Validate a partial armory unlock and reload, blocked stretcher, gear debit, den arrival and live map. The existing mine breach remains separate.
 
 Run the extended comparison with `cargo test --locked -p observer-sim --lib year_of_contracts -- --ignored --nocapture`. Each trial starts with the same village layout and Guild, advances 365 periods of 720 ticks and reloads every 30 periods. Grants alone use seeds 46, 47, 48 and 97. Dues alone use 97. Repeat each with threats off and on.
 
 | Policy | Trials | Contracts completed / posted | Rescues / injuries | Final guild balance per trial |
 | --- | ---: | ---: | ---: | ---: |
-| Grants, peaceful | 4 | 28 / 28 | 0 / 0 | 140 |
-| Grants, hostile | 4 | 28 / 28 | 12 / 12 | 140 |
-| Dues, peaceful | 1 | 3 / 3 | 0 / 0 | 5 |
-| Dues, hostile | 1 | 3 / 3 | 3 / 3 | 5 |
+| Grants, peaceful | 4 | 28 / 28 | 0 / 0 | 148 |
+| Grants, hostile | 4 | 20 / 28 | 12 / 12 | 140 |
+| Dues, peaceful | 1 | 6 / 6 | 0 / 0 | 3 |
+| Dues, hostile | 1 | 4 / 6 | 3 / 3 | 3 |
 
-These are small settlements with no competing associations. The matched seed suggests testing funding competition before raising rewards. Counts describe recovery and completion. Fatal encounters are outside the frontier model.
+Across ten trials the Guild policy produced 26 relic commissions, 22 patrols and 20 courier escorts. It completed 58 of 68 jobs and recalled ten after evacuation. The earlier relic-only comparison completed 62 of 62. Job mix and funding changed, so the difference cannot be attributed to danger alone.
+
+These small settlements have a single funding association. Across the four grant seeds the outcomes repeated. The separate rival_sponsors test develops homes, commerce, industry and farms beside a Guild and Forge. It confirms both sponsors win work over 120 days and catches a changed sponsor. Next test demand after roadside locations fill and repeated work along established trade routes. Counts describe recovery and completion. Fatal encounters are outside the frontier model.
 
 ## Frontier contracts | December 30
 
-See [guild expeditions](../../Alder-Vale.md#guild-expeditions). Weekly association review can spend earmarked merchant funds once per site. Search, retreat, injury and payday belong to street ticks. Volunteers are itinerants and their purses track external bounty payments. Keep the existing mine expedition separate. Check wilderness replay after injury and inspect the vale_guild graphics capture. Player review should compare peaceful and hostile calendars and obstruction of the only open contract.
+See [guild expeditions](../../Alder-Vale.md#guild-expeditions). Weekly association review can spend earmarked merchant or artisan funds once per site. Search, retreat, injury and payday belong to street ticks. Volunteers are itinerants and their purses track external bounty payments. Keep the existing mine expedition separate. Check wilderness replay after injury and inspect the vale_guild graphics capture. Player review should compare peaceful and hostile calendars and obstruction of the only open contract.
 
 ## Civic associations | December 30
 
