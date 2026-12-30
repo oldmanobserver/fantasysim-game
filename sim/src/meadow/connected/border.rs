@@ -171,6 +171,11 @@ impl Realm {
                 risk >= 3 && tick >= b.campaign.regroup_until.max(b.campaign.secured_until);
             let old = (b.control, b.pact);
             b.peace.review_mood(b.contesting, b.shortage);
+            b.peace.talks(tick, b.battles, ix, &mut book.members);
+            let peace = b.peace.until > tick;
+            if peace {
+                b.peace.weariness = b.peace.weariness.map(|n| n.saturating_sub(2));
+            }
             let open = ix.iter().all(|&i| policies[i].0);
             let available = [0, 1].map(|s| {
                 b.columns[s].as_ref().map_or(pool[ix[s]], |u| {
@@ -205,9 +210,17 @@ impl Realm {
             });
             let claims = [0, 1].map(|s| b.troops[s] > 0 && policies[ix[s]].1.claims);
             let power = [0, 1].map(|s| b.troops[s] + policies[ix[s]].2);
-            b.settle(claims, power);
+            if peace && claims == [true, true] {
+                b.disputed_days = 0;
+                b.control = Control::Shared;
+            } else {
+                b.settle(claims, power);
+            }
+
             let clash = claims == [true, true]
                 && !agree
+                && !peace
+                && b.peace.proposer.is_none()
                 && tick >= b.truce_until
                 && ix.iter().all(|&i| policies[i].1.contest);
             if clash != b.contesting {
@@ -401,6 +414,37 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn muster_negotiation_rejection_then_acceptance() -> Result<(), String> {
+        let (mut w, mut c, _) = trade::tests::security_fixture()?;
+        w.step(&mut c);
+        let b = &mut w.book.security.camps[0].border;
+        b.battles = 2;
+        b.peace.weariness = [60, 10];
+        for _ in 1..DAY {
+            w.step(&mut c);
+        }
+        assert_eq!(w.book.security.camps[0].border.peace.proposer, Some(1));
+        let (mut w, mut c) = w.stage(&c)?.activate(0)?;
+        for _ in 0..DAY {
+            w.step(&mut c);
+        }
+        let b = &mut w.book.security.camps[0].border;
+        assert_eq!(b.peace.rejected, 1);
+        assert_eq!(b.peace.until, 0);
+        b.battles += 1;
+        b.peace.weariness = [70, 50];
+        for _ in 0..2 * DAY {
+            w.step(&mut c);
+        }
+        let b = &w.book.security.camps[0].border;
+        assert_eq!(b.peace.signed, 1);
+        assert_eq!(b.peace.until, w.book.tick + 28 * DAY);
+        w.stage(&c)?;
+        w.book.security.camps[0].border.peace.until += 1;
+        assert!(w.stage(&c).is_err());
+        Ok(())
+    }
+    #[test]
     fn muster_month_of_contested_trade() -> Result<(), String> {
         let (mut realm, mut live, _) = trade::tests::security_fixture()?;
         for c in [&mut live, realm.towns[0].as_mut().unwrap()] {
@@ -431,6 +475,8 @@ mod tests {
             }
         }
         let m = &live.world.wilds.militia;
+        assert_eq!(realm.book.security.camps[0].border.peace.signed, 1);
+        assert_eq!(battles, 2);
         eprintln!(
             "30 days / {battles} clashes / {} local wounds / {} tools / {} grain",
             m.casualties, m.equipment, m.rations

@@ -3,9 +3,93 @@ use super::*;
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Peace {
+    #[serde(default)]
+    pub proposer: Option<u64>,
+    #[serde(default)]
+    pub offered: u64,
+    #[serde(default)]
+    pub until: u64,
+    #[serde(default)]
+    pub signed: u64,
+    #[serde(default)]
+    pub reviewed: u64,
+    #[serde(default)]
+    pub rejected: u64,
     pub weariness: [u8; 2],
 }
 impl Peace {
+    pub(super) fn valid(&self, tick: u64, ids: [u64; 2], battles: u64) -> bool {
+        self.reviewed <= battles
+            && self.signed.saturating_add(self.rejected) <= self.reviewed
+            && self.until <= tick.saturating_add(28 * DAY)
+            && (self.until == 0) == (self.signed == 0)
+            && self
+                .proposer
+                .is_none_or(|id| ids.contains(&id) && self.until <= tick && self.reviewed > 0)
+            && self.offered <= tick
+    }
+    pub(super) fn talks(
+        &mut self,
+        tick: u64,
+        battles: u64,
+        ix: [usize; 2],
+        members: &mut [Member],
+    ) {
+        if self.until > tick {
+            return;
+        }
+        let ids = ix.map(|i| members[i].id);
+        let event = if let Some(id) = self.proposer {
+            if tick < self.offered + DAY {
+                return;
+            }
+            let s = usize::from(ids[0] == id);
+            let g = &members[ix[s]].government;
+            let tie = g.relation(id);
+            let diplomacy = if g.leader.is_some_and(|p| p.temper() == Temper::Envoy) {
+                10
+            } else {
+                0
+            };
+            let consent = self.weariness[s] + tie.trust / 5 + diplomacy >= 24 + tie.grievance * 4;
+            self.proposer = None;
+            if consent {
+                self.signed += 1;
+                self.until = tick + 28 * DAY;
+                for s in [0, 1] {
+                    let tie = members[ix[s]]
+                        .government
+                        .ties
+                        .entry(ids[1 - s])
+                        .or_default();
+                    tie.trust = (tie.trust + 8).min(100);
+                    tie.grievance = tie.grievance.saturating_sub(1);
+                }
+                "28-day peace signed".to_string()
+            } else {
+                self.rejected += 1;
+                format!("Map {} declined peace", ids[s])
+            }
+        } else {
+            if self.reviewed == battles {
+                return;
+            }
+            let s = usize::from(self.weariness[1] > self.weariness[0]);
+            if self.weariness[s] < 45 {
+                return;
+            }
+            self.reviewed = battles;
+            self.proposer = Some(ids[s]);
+            self.offered = tick;
+            format!("Map {} offered peace", ids[s])
+        };
+        for s in [0, 1] {
+            members[ix[s]]
+                .government
+                .record(tick / DAY, format!("Pass {} / {event}", ids[1 - s]));
+        }
+    }
+
     pub(super) fn review_mood(&mut self, mobilized: bool, shortage: [Shortage; 2]) {
         for (w, lack) in self.weariness.iter_mut().zip(shortage) {
             *w = if mobilized {

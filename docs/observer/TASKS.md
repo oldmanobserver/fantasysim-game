@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Peace accords 2 | Negotiate bilateral ceasefires and enforce shared use of passes
+
+Twelve focused tests passed. Dual-map tests covered rejection, reopening, acceptance, timer validation and a month with two clashes followed by an agreement.
+
 ## 2026-12-30 | Peace accords 1 | Turn border weariness into household pressure for relief
 
 Eleven muster checks passed. Each side records its own burden and the worst active front influences weekly council ballots without changing turnout.
