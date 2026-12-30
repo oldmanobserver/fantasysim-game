@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional strategy 5 | Protect donors against repeated relief costs during dynamic shocks
+
+The first six-town aid trial ended with 3948 treasury crowns. Dynamic donors now cover a second reserve and monthly losses and release up to one ninetieth of surplus daily. All three aid checks passed, including the new donor threshold regression.
+
 ## 2026-12-30 | Regional strategy 4 | Measure grants and patrols in opt-in aid trials and explain player controls
 
 The full-clock harness accepts OBSERVER_CIV_AID=on and checks balanced transfers at every annual reload. Verified the dashboard against two years and all 18 metrics. Strict simulation Clippy and formatting passed. Updated the guide and road cover label.

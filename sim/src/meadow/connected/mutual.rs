@@ -59,7 +59,8 @@ impl Realm {
                 continue;
             }
             let (_, paused, failed) = c.world.enterprises.health();
-            let chronic = if c.cycle().is_some_and(crisis::Cycle::dynamic) {
+            let dynamic = c.cycle().is_some_and(crisis::Cycle::dynamic);
+            let chronic = if dynamic {
                 f.households
                     .keys()
                     .filter(|&&id| c.world.wealth.hardship_days(id) >= 3)
@@ -75,7 +76,13 @@ impl Realm {
             if (distressed || recovery) && need > 0 {
                 requests.push((need, i));
             } else if !distressed && need == 0 && f.arrears == 0 {
-                let free = f.cash - f.debt - (f.spending * 30).max(500);
+                let reserve = (f.spending * 30).max(500);
+                let mut free = f.cash - f.debt - reserve;
+                if dynamic {
+                    // Retain another month for local shocks and spread any
+                    // remaining surplus over a season, including projected losses.
+                    free = (free - reserve - (-f.monthly_net()).max(0)) / 90;
+                }
                 if free > 0 {
                     donors.push((free, i));
                 }
@@ -159,6 +166,27 @@ mod tests {
         }
         println!("Score {low} to {high}, grants {grants}, harvest failures {failures} town-days, demand crashes {crashes} town-days");
         assert_eq!((failures, crashes), (42, 84));
+        Ok(())
+    }
+    #[test]
+    fn crisis_aid_dynamic_donors_keep_a_second_reserve() -> Result<(), String> {
+        let (mut w, mut c) = pair()?;
+        c.world.finance.hardship = 2;
+        c.world.finance.cash = 500;
+        w.book.tick = 7 * DAY;
+        let donor = w.towns[1].as_mut().unwrap();
+        donor.cycle_mut().unwrap().toggle_events(2);
+        donor.world.finance.hardship = 0;
+        donor.world.economy.relief.missed = 0;
+        let f = &mut donor.world.finance;
+        let cushion = f.debt + 2 * (30 * f.spending).max(500) + (-f.monthly_net()).max(0);
+        f.cash = cushion;
+        w.mutual_aid(&mut c);
+        assert_eq!(c.cycle().unwrap().received, 0);
+        w.towns[1].as_mut().unwrap().world.finance.cash += 270;
+        w.book.tick += 7 * DAY;
+        w.mutual_aid(&mut c);
+        assert_eq!(c.cycle().unwrap().received, 3);
         Ok(())
     }
     #[test]
