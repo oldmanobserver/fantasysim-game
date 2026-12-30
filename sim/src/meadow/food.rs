@@ -79,7 +79,12 @@ impl City {
         let mut demand = BTreeMap::<Id, u32>::new();
         for (&home, head) in heads {
             if let Some(net) = self.district(home) {
-                let held = e.stock[&home] + e.residents[head].basket;
+                let held = e.stock[&home]
+                    + if self.on_duty(*head) {
+                        0
+                    } else {
+                        e.residents[head].basket
+                    };
                 *demand.entry(net).or_default() += self.family(home).0.saturating_sub(held);
             }
         }
@@ -128,7 +133,12 @@ impl City {
 
     pub fn food_status(&self, h: Id) -> String {
         let e = &self.world.economy;
-        let Some(head) = e.residents.values().find(|r| r.home == h) else {
+        let Some((_, head)) = e
+            .residents
+            .iter()
+            .filter(|(_, r)| r.home == h)
+            .min_by_key(|(id, r)| (self.on_duty(**id), !r.shopping))
+        else {
             return "Select an occupied home".into();
         };
         if !self.hungry(h) {
@@ -225,6 +235,35 @@ mod tests {
             c.step();
         }
         c
+    }
+    #[test]
+    fn food_shopper_replaced_during_recovery() {
+        let mut c = village();
+        c.world.economy.relief.policy = FoodPolicy::Emergency;
+        let id = *c
+            .world
+            .economy
+            .residents
+            .iter()
+            .find(|(_, r)| c.family(r.home).0 > 1)
+            .unwrap()
+            .0;
+        c.world.wilds.militia.wounded.insert(id, 500);
+        c.sync_economy();
+        let home = c.world.economy.residents[&id].home;
+        assert!(c.family(home).0 > 1);
+        c.step();
+        assert!(c
+            .world
+            .economy
+            .residents
+            .iter()
+            .any(|(&i, r)| i != id && r.home == home && r.shopping));
+        for _ in 0..90 {
+            c.step();
+        }
+        assert!(!c.hungry(home));
+        assert!(c.world.economy.conserved());
     }
     #[test]
     fn orders_reach_people_through_shoppers() {

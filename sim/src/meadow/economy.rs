@@ -343,7 +343,12 @@ impl City {
         }
         let mut heads = BTreeMap::new();
         for (&id, r) in &e.residents {
-            heads.entry(r.home).or_insert(id);
+            // Keep an active trip, but let another resident shop while
+            // the usual buyer is wounded or serving on duty.
+            let head = heads.entry(r.home).or_insert(id);
+            if *head != id && (r.shopping || self.on_duty(*head)) && !self.on_duty(id) {
+                *head = id;
+            }
         }
         let meal = advance && self.world.ticks.is_multiple_of(MEAL_INTERVAL);
         if meal {
@@ -662,7 +667,12 @@ impl City {
         if advance {
             for (&home, head) in &heads {
                 if let Some(net) = network_for(self, home) {
-                    let held = e.stock[&home] + e.residents[head].basket;
+                    let held = e.stock[&home]
+                        + if self.on_duty(*head) {
+                            0
+                        } else {
+                            e.residents[head].basket
+                        };
                     let count = self.family(home).0;
                     let row = needs.entry(net).or_default();
                     row[0] += count.saturating_sub(held);
@@ -715,6 +725,12 @@ impl City {
                     r.next = r.at;
                 }
                 continue;
+            }
+            if r.basket > 0 && !r.shopping {
+                // Duty interrupted a return trip. The food is still carried.
+                r.target = Some(home);
+                r.shopping = true;
+                r.leisure = false;
             }
             let visiting = r.target.filter(|&t| {
                 t != home && !r.shopping && !r.leisure && sites.get(&t) == Some(&Homes)

@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Household prosperity 1 | Let households replace unavailable shoppers and resume interrupted deliveries
+
+The market, pantry estimate and food status now account for a shopper in recovery or on duty. Returning baskets remain physical. Five food checks passed including the replacement scenario.
+
 ## 2026-12-30 | Fiscal recovery 7 | Record matched twenty-year trials and verification
 
 Game fantasysim-game and design fantasysim-items through 7162e38. Verify 20261230-182048-881 passed with 498 tests, replay, captures and route targets. Checked settings_offscreen and both 24-measure dashboards. Employment improved, food gaps rose and savings accumulated. Neither trial triggered outside aid. See Civilization.md.
