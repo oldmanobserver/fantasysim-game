@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Fiscal recovery 4 | Give eligible alliances twelve weeks of priority
+
+Keep eligible new alliances ahead of challengers for 84 days even through changes of governor. Sanctions and other blockers still apply. Increased the incumbent preference after the initial term. Updated the forecast and passed seven alliance checks.
+
 ## 2026-12-30 | Fiscal recovery 3 | Base delegated attacks on fallible scouting at arrival
 
 Estimate danger from route and date at first contact. Allied or experienced forces have narrower errors. A continuing attack resolves against true strength. Passed all 18 muster checks.

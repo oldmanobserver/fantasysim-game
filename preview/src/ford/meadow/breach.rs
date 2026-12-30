@@ -501,7 +501,11 @@ fn allies_panel(c: &mut Canvas<Button>, g: &Meadow, index: usize) -> Vec<String>
         format!("Map {}   /   Allies {}", here.id, allies),
         format!("Map {}   /   {} of {}", other.id, index % count + 1, count),
         if r.regional.active() {
-            format!("Allied since day {}", r.regional.since / connected::DAY)
+            format!(
+                "Allied day {} / {}d priority",
+                r.regional.since / connected::DAY,
+                r.regional.commitment_days(tick)
+            )
         } else if r.regional.pending {
             "First vote passed".into()
         } else {
@@ -1005,7 +1009,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                     "Two weekly votes to join.",
                     "Renewal needs 35 each.",
                     "Both must pick each other.",
-                    "2 picks, 3 for envoys.",
+                    "84 days of ally priority.",
                 ],
             )
         }

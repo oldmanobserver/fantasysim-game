@@ -127,6 +127,16 @@ pub struct Regional {
     pub since: u64,
 }
 impl Regional {
+    pub fn commitment_days(self, tick: u64) -> u64 {
+        if self.active() {
+            self.since
+                .saturating_add(84 * DAY)
+                .saturating_sub(tick)
+                .div_ceil(DAY)
+        } else {
+            0
+        }
+    }
     pub fn active(self) -> bool {
         self.since != 0
     }
@@ -190,7 +200,8 @@ impl Realm {
                     scores[s] = u16::from(vote.score)
                         + u16::from(interest)
                         + 12 * u16::from(r.alliance)
-                        + 8 * u16::from(r.regional.active())
+                        + 14 * u16::from(r.regional.active())
+                        + 200 * u16::from(r.regional.commitment_days(tick) > 0)
                         + 4 * u16::from(r.regional.pending);
                     vote.blocker.is_none()
                         && if r.regional.active() {
@@ -219,7 +230,17 @@ impl Realm {
                 } else {
                     2
                 };
-                peers.into_iter().take(slots).map(|(_, id)| id).collect()
+                // An outgoing Envoy cannot cancel a signed commitment by
+                // taking the extra slot away. All eligibility checks still apply.
+                let retained = peers
+                    .iter()
+                    .filter(|(_, id)| m.government.relation(*id).regional.commitment_days(tick) > 0)
+                    .count();
+                peers
+                    .into_iter()
+                    .take(slots.max(retained))
+                    .map(|(_, id)| id)
+                    .collect()
             })
             .collect()
     }
@@ -289,6 +310,26 @@ fn alliance_priorities_reward_trade_and_respect_sanctions() -> Result<(), String
         }
     }
     assert_eq!(w.alliance_choices(&c)[0], vec![2, 3]);
+    w.book.tick = 14 * DAY;
+    for (a, b) in [(0, 4), (3, 1)] {
+        let r = w.book.members[a].government.ties.get_mut(&b).unwrap();
+        r.regional.since = 14 * DAY;
+        r.trust = 10;
+    }
+    assert_eq!(w.alliance_choices(&c)[0], vec![4, 2]);
+    w.book.tick = 98 * DAY;
+    for m in &mut w.book.members {
+        for r in m.government.ties.values_mut() {
+            r.memory.import = w.book.tick;
+            r.memory.export = w.book.tick;
+        }
+    }
+    assert_eq!(w.alliance_choices(&c)[0], vec![2, 3]);
+    for (a, b) in [(0, 4), (3, 1)] {
+        let r = w.book.members[a].government.ties.get_mut(&b).unwrap();
+        r.regional = Regional::default();
+        r.trust = 50;
+    }
     w.book.members[0]
         .government
         .ties
