@@ -2,7 +2,35 @@
 
 Compared GDD v0.2 sections 1–14, current Requirements section 2, the simulation validation scenarios and Roadmap sections 13–15 with the December 20 main build a559e9a. AV14–16 supersede manual castles. Fresh starts follow AV11. This audit distinguishes a working path from proof of every design detail.
 
-## Current audit after R14 through R25
+## Desktop implementation audit | 30 December 2026
+
+Game c0fc889 and design 27b6544 before synchronization. The following comparison supersedes the older snapshots below. Each row identifies a working path and the next acceptance check. No percentage or release sign-off follows from feature presence. Follow AV11 for current-build saves and AV14-16 for simulation priorities.
+
+| GDD | Implemented path and evidence | Remaining review |
+| --- | --- | --- |
+| 1 Vision | Paused funded Alder Vale, resident-led work and optional strategic policies in [First session](../../Playtest.md) | Observe an unaided player reach a first local meal and explain it |
+| 2 World | Layered plots, Haven and Copperdeep, connected registry and frontier sites in sim/src/meadow/connected | Switching maps still uses the Atlas. Test more terrain and continuous routes across regions |
+| 3 Roads | Cart access, works and repairs in sim/tests/roadworks.rs | Diagnose a closure without coaching and reroute freight |
+| 4 Zoning | Multi-cell frontage and land rules in meadow/zoning.rs and parcel.rs | Test dense competing land uses and stacked entrances |
+| 5 Development | Residential wear and reuse, shop investment and district discounts in finance/residential.rs and enterprises.rs | Observe repeated turnover under scarce frontage, including regional styles |
+| 6 People | Household wealth, housing, careers, inheritance and migration in society and connected/migration.rs | Track multigeneration moves and affordability under heavy demand |
+| 7 Economy | Wages, industry, prices, crisis relief and cooperatives in finance and connected/mutual.rs | Stress fiscal reserves and cooperative survival across multiple crises |
+| 8 Logistics | Seven goods, market gates and standing orders in connected/trade.rs and [commerce review](Connected-Realms-Review.md) | Reconcile the return report with receipts across six diverse towns |
+| 9 Services | Lift reserve, mana, water and repairs in Lantern Street and R16 | Verify independent diagnosis of a multi-service outage |
+| 10 Government | Neighbor plans, council factions, frontier governors and host aid in neighbors.rs and connected/council.rs | Verify inter-map mandates and treaties separately from local village rule |
+| 11 Adventure | Patrols, peaceful study, revival and succession in breach_trial.rs and R17 | Compare repeat expeditions and peaceful play with players |
+| 12 History | [Generations](../../Generations.md), artifact evidence, branches and creator export | Separate projected years from lived events and test archive loss and recovery |
+| 13 Presentation | Atlas, street views, optional bells, captions and enterprise inspection | Test keyboard discovery, text scale, listening and visual clarity independently |
+| 14 Validation | 439 standard tests, route targets and replay in review 20261230-135522-593 | Repeat long runs on slower machines, clean PC install, low storage and independent sharing |
+
+### Connected Realms acceptance
+
+- CR01-03. The Atlas menu playtest links copies, edits both ends and switches towns. Standalone slots are independent. Check whether a new player understands that boundary.
+- CR04-06. Competition and two-way tests cover local terms and stock. The commerce trial closes customs in transit, reloads and checks one payment. Verify equivalent results across speeds with additional competing partners.
+- CR07. Realm detachment blocks travelling households and loaded lines. Checkpoint tests cover competing writes. Repeat forced low-disk and duplicate-member cases on a disposable profile.
+- CR08. The Atlas reports absence and keeps 256 events. Compare receipts, constraints and reports after history rolls over. A bounded journal cannot serve as a permanent archive.
+
+## Historical audit after R14 through R25
 
 The December 20 comparison is retained below as the baseline. The follow-up covers normal-funded Free Build. Use Playtest.md to collect independent evidence. Keep 1.0 on hold.
 
