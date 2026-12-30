@@ -2,6 +2,8 @@ use super::*;
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Relation {
+    #[serde(default)]
+    pub memory: Memory,
     pub trust: u8,
     pub grievance: u8,
     pub alliance: bool,
@@ -22,7 +24,13 @@ impl Government {
             _ => 12,
         }
     }
-    pub(super) fn delivered(&mut self, peer: u64) {
+    pub(super) fn delivered(&mut self, peer: u64, tick: u64, export: bool) {
+        let memory = &mut self.ties.entry(peer).or_default().memory;
+        if export {
+            memory.export = tick;
+        } else {
+            memory.import = tick;
+        }
         if !self.enabled {
             return;
         }
@@ -43,6 +51,7 @@ impl Book {
         self.members.iter().all(|m| {
             m.government.ties.iter().all(|(&id, r)| {
                 id != m.id
+                    && r.memory.valid(self.tick)
                     && r.trust <= 100
                     && r.grievance <= 6
                     && self.members.iter().any(|p| {
@@ -84,6 +93,9 @@ impl Realm {
                 let r = g.ties.entry(id).or_default();
                 if closed[j] && !closed[i] && g.partner == Some(id) {
                     r.trust = r.trust.saturating_sub(25);
+                    if !before {
+                        r.memory.resent(self.book.tick, 12);
+                    }
                     r.grievance = 5;
                 } else if !closed[j] && !closed[i] {
                     r.grievance = r.grievance.saturating_sub(if envoy { 2 } else { 1 });

@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Regional alliances 1 | Remember reciprocal shipments and the cost of broken relations
+
+Three focused checks passed. Completed two-way trade counts for 28 days. Past clashes and customs disputes decay over weeks and influence partner bids.
+
 ## 2026-12-30 | Peace accords 7 | Publish the peace guide and release verification results
 
 Game 036fe56 through 8897ef4 in sim/src/meadow and preview/src/ford/meadow. Items 01de198 through 2b49982 in 2026/Requirements and docs/observer/CONTENT.md. Verify.ps1 passed 482 tests, format, build, lint, replay, release graphics and route targets. All 16 focused checks and strict simulation lint passed including the added unequal treaty scenario. See target/reviews/20261230-170338-875.zip and target/settings-review/connected_peace.png. Human review of terms and thresholds remains open. Next explore treaty renewal and lasting peace through mutual trade.

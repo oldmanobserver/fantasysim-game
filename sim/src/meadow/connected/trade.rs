@@ -1039,8 +1039,12 @@ impl Realm {
                     book.members[j].away.spent += u64::from(x.cost + x.premium)
                 }
                 (Some((qty, cost)), None) => {
-                    book.members[i].government.delivered(l.key.to);
-                    book.members[j].government.delivered(l.key.from);
+                    book.members[i]
+                        .government
+                        .delivered(l.key.to, book.tick, true);
+                    book.members[j]
+                        .government
+                        .delivered(l.key.from, book.tick, false);
                     if i != book.active {
                         let r = &mut book.members[i].away;
                         r.outgoing += qty;

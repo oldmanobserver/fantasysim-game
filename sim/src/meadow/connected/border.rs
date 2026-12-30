@@ -291,6 +291,13 @@ impl Realm {
                         let town = self.towns[ix[s]].as_mut().unwrap_or(live);
                         let peer = ids[1 - s];
                         b.peace.battle(s, power[s] <= power[1 - s], town);
+                        book.members[ix[s]]
+                            .government
+                            .ties
+                            .entry(peer)
+                            .or_default()
+                            .memory
+                            .resent(tick, if power[s] <= power[1 - s] { 18 } else { 10 });
                         if power[s] < power[1 - s] {
                             let member = &mut book.members[ix[s]];
                             if let Some(anchor) = member.disrupt(tick) {

@@ -89,7 +89,7 @@ impl Realm {
                                 | (Mandate::Work, Mandate::Work)
                         );
                         (
-                            m.government.relation(p.id).trust / 10,
+                            m.government.relation(p.id).affinity(self.book.tick) / 10,
                             route,
                             complementary,
                             m.government.survey.affinity(&p.government.survey),
