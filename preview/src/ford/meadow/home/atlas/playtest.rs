@@ -213,6 +213,19 @@ fn commerce_journey() -> Result<(), String> {
     let line = |g: &Meadow| g.registry().unwrap().book.line(key);
     atlas(&mut g);
     press(&mut g, RealmOp(Trade(key)));
+    let mut route = key;
+    for cargo in [
+        Cargo::Tools,
+        Cargo::Stone,
+        Cargo::Ore,
+        Cargo::Resin,
+        Cargo::Coats,
+        Cargo::Wares,
+        Cargo::Grain,
+    ] {
+        route.cargo = cargo;
+        press(&mut g, RealmOp(Trade(route)));
+    }
     press(&mut g, RealmOp(Markets));
     assert!(g.city.world.finance.market.is_some());
     press(&mut g, RealmOp(Markets));

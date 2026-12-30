@@ -2,9 +2,31 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Adaptive commerce | December 30
+
+See the [trade controls and cargo guide](../../Alder-Vale.md#manage-stock-and-ship-more-goods). The new agreement key records cargo by name and accepts the earlier boolean tools field. Fixed quantities remain the default. Each direction has independent buyer and seller settings. A loaded cart retains its quantity, payment and settlement rule during edits. Goods share the 100-unit outbound carrier limit. Due fixed orders keep priority over adaptive requests, then relative shortfall determines priority for simultaneous auto requests. Inbound reservations are separate for each destination and cargo.
+
+Tool planning uses the previous seven days of actual farm use rounded up, with staffed farm demand as a floor. The receiving target covers the review period plus transit. Sellers protect two days or their manual reserve, whichever is larger. A town participating locally in Auto tools caps production at a week of demand or its largest active reserve, plus one affordable shipment per valid export agreement and a ten-unit batch allowance. Inbound tools reduce free space. Existing surplus runs down through use or sales.
+
+Stone, ore and resin feed workshops of the corresponding craft. Wares are merchandise from makers or shops. Coats come from retail stock. Only stock in the trade market's freight district can leave. Each new cargo has a 96-unit receiving bin per trade market. Imports enter local production at the usual material or clothing review. The textile balance includes dispatched coats and coats released from the bin to shops. Local market demolition removes the bins along with local stock. Auto coats estimates one order per household every fourteen days. Auto industrial orders estimate up to 30 processing cycles per matching site per day, capped at 96. These are capacity estimates. Only the tool production system uses a rolling consumption history.
+
+### Verification
+
+Run `cargo test --release --locked -p observer-sim --lib connected::trade` for settlement, inventory and reload checks. Run `cargo test --release --locked -p observer-sim --lib industry_decade -- --ignored --nocapture` for ten simulated years with a monthly reload and town switch. The previous trial used fixed tool orders. The new trial enables Auto tools on both sides and leaves the grain terms unchanged.
+
+| Ten-year result | Fixed | Adaptive tools |
+| --- | ---: | ---: |
+| Grain delivered | 5,150 | 5,150 |
+| Tools made | 9,187 | 7,215 |
+| Tools delivered | 4,585 | 3,593 |
+| Closing stock in Agriculture | 992 | 1 |
+| Closing stock in Workshops | 995 | 22 |
+
+Both towns shipped every year. This experiment covers two small towns with weekly contracts. The low closing stock in Agriculture merits monitoring during longer disruptions. The trial measures shipments and inventory, not continuous fulfillment of every farm request.
+
 ## Regional industry | December 30
 
-The [player guide](../../Alder-Vale.md#supply-workshops-and-farms) covers setup. Town planning supplies focus to each map's market before its simulation step. Daily orders retain the same combined customer count. Agriculture and Workshops redirect half of the other sector's buyers. The outside market still represents abstract orders per town. Only grain and spare tools cross maps as physical consignments. The existing extraction and fabrication stages supply optional components within the local freight network.
+The [player guide](../../Alder-Vale.md#supply-workshops-and-farms) covers setup. Town planning supplies focus to each map's market before its simulation step. Daily orders retain the same combined customer count. Agriculture and Workshops redirect half of the other sector's buyers. The outside market still represents abstract orders per town. The original industry trial moved grain and spare tools between maps. The existing extraction and fabrication stages supply optional components within the local freight network.
 
 Workshop shifts run on the shared day before shipment reviews. The trade market keeps its household reserve. A staffed non-extractor in the same cart network uses one surplus grain per shift, plus one finished component if available and two additional tool slots are free. A batch must fit after inbound tool reservations. The town then equips farms. Auto grain adds seven days of reachable shifts to the destination target. Changing focus preserves stocks and contracts.
 
@@ -36,7 +58,7 @@ Run `cargo test --release --locked -p observer-sim --lib market_metros -- --igno
 
 ## Regional markets | December 30
 
-[Player controls](../../Alder-Vale.md#trade-at-market-prices) are opt-in per town. Old files load with standard exports, zero bids and standard settlement for existing loads. Outside orders use separate town catchments. Shared physical trade is limited to tools and grain. A market shipment locks its payment rule at dispatch. Delivery splits the single payment between the town and working producers. Pending receipts appear in the next income statement without crediting cash twice.
+[Player controls](../../Alder-Vale.md#trade-at-market-prices) are opt-in per town. Old files load with standard exports, zero bids and standard settlement for existing loads. Outside orders use separate town catchments. The initial market trial used tools and grain. A market shipment locks its payment rule at dispatch. Delivery splits the single payment between the town and working producers. Pending receipts appear in the next income statement without crediting cash twice.
 
 At daily settlement each sector cycles through orders for 65, 85, 75 and 55 batches per hundred households in staggered 30-day periods. Jobs supply one batch each. Supply relative to orders moves prices toward a sector target. Firms pay workers even for unsold production if they have cash. On Crews, a bid of up to three crowns depends on after-tax margin and a two-payroll reserve. First posts remain protected before wage competition for further hires.
 

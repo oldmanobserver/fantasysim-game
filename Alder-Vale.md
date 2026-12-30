@@ -7,7 +7,7 @@
 1. Save your first town in a manual slot. You can build a second town through New Game and save it in another slot. Save before switching out of an independent town.
 2. Open **World Atlas** on the main or pause menu. Choose the first slot under **Link a saved map** and confirm. A copy joins your local world. The original stays independent.
 3. Open the Atlas again. Link the second slot or choose **New connected map** for a blank, paused town. A profile holds one world of up to six maps. Each map keeps its local date. Only playing a connected town advances the world.
-4. Load Map 2. Select **Trade** beside Map 1. Check the heading for the direction of the shipment. **Edit imports** and **Edit exports** switch directions. **Show tools** and **Show grain** switch goods. Tab or the up and down arrows select a control. Enter activates it. Escape returns to the previous screen.
+4. Load Map 2. Select **Trade** beside Map 1. Check the heading for the direction of the shipment. **Edit imports** and **Edit exports** switch directions. The upper-right **Show** button cycles through grain, tools, stone, ore, resin, coats and wares. Tab or the up and down arrows select a control. Enter activates it. Escape returns to the previous screen.
 
 ### Try a grain order
 
@@ -19,9 +19,25 @@ Unpause. With 120 uncommitted grain at the trading market, enough storage and no
 
 - Sellers protect one serving per resident in the trading district, plus pantry shortfalls and a basket per waiting family. The larger of the local requirement and **Keep home** sets the reserve.
 - Buyers aim for two servings per district resident plus the same shortfall and waiting allowance. Local market stocks and incoming carts count toward that goal. The town keeps 50 crowns after arrears and another 12 while households await homes.
-- If demand is covered, the route waits and checks again the next day. Check the shared agreement for the reason. Manual quantities and tool shipments work as before.
+- If demand is covered, the route waits and checks again the next day. Check the shared agreement for the reason. Fixed quantities remain available for every good.
 
-One seller can have 100 units on the way across all partners. Cargo already aboard goes first. For orders due together, fixed requests precede adaptive requests. Auto grain buyers with the largest percentage shortfall after incoming cargo get priority. Map IDs and goods break ties. Carriers take grain from the first eligible surface market, protecting a basket per shopper and the agreed reserve. With Mixed focus, each staffed industrial plot supplies two spare tools per world day up to a storage limit of 1,000. A staffed farm uses one available tool daily for four extra grain per town. Tools travel under separate terms. There is no freight fee.
+One seller can have 100 units on the way across all partners. Cargo already aboard goes first. For orders due together, fixed requests precede adaptive requests. Adaptive buyers with the largest percentage shortfall after incoming cargo get priority. Map IDs and goods break ties. Carriers take grain from the first eligible surface market, protecting a basket per shopper and the agreed reserve. With Mixed focus, each staffed industrial plot supplies two spare tools per world day up to a storage limit of 1,000. A staffed farm uses one available tool daily for four extra grain per town. Tools travel under separate terms. There is no freight fee.
+
+### Manage stock and ship more goods
+
+Open **World Atlas > Trade**, choose the direction and cycle to the good you want. Set both quantities and price limits before turning on **Auto**. Each side controls its own switch for this good and direction. Auto starts off. You can use it independently of market pricing. A fixed order continues to request its full quantity within available funds, storage and seller limits.
+
+* **Buyer** compares local supply and incoming loads against the target. Auto requests only the shortfall up to your cap. The buyer protects 50 crowns, arrears and eligible housing reserves. If there is no shortfall, the agreement stays open and checks again tomorrow.
+* **Seller** protects the larger of the local auto reserve and **Keep home**. For tools the local reserve covers two days. For other industrial goods the estimate uses local processing or retail capacity. When the reserve is too high to export, check production, local consumption and the agreed floor.
+* **Auto tools** estimates daily use from the past week and staffed farms. The buyer covers the order interval plus one day of transit. A town using Auto tools also limits spare-tool production to cover a week of use, committed orders, reserve and room for one shift. Existing surplus stays available. Use **Auto tools** on both maps to manage the whole route.
+
+| Good | Source | Destination |
+| --- | --- | --- |
+| Stone, ore, resin | Quarries, ore mines and resin groves respectively | Workshops using the matching material |
+| Coats | Finished clothing held by retailers | Retailers serving families on their normal clothing cycle |
+| Wares | Manufactured inventory held at workshops and shops | Market merchandise for local sale |
+
+Connect producers to the trading market by freight road. The receiving market can stage up to 96 units of each new good. Local processing needs staffed sites. If a delivery sits unused, check that the market has the right workshop and a freight connection. Coats move into retail stock at the daily clothing review. Check inbound stock before increasing a cap.
 
 ### Follow a load
 
@@ -44,9 +60,9 @@ Open **B > Economy > Enterprises** and turn **Markets / On** in each town you wa
 * Read each sector as batches sold / offered and crowns per batch at the last daily settlement. Each staffed worker offers one export batch. Outside orders depend on local household count and change every 30 days. Each site gets a chance at a first sale before extra batches compete. Skill and household orders help win ties. Unsold batches earn nothing, but wages still come due. Prices move up to one crown per day between 8 and 24. Closing exports stops these sales.
 * Profitable employers with two payrolls in reserve can offer up to three extra crowns per worker. After first posts are filled, higher wages get first pick of remaining district workers each round. Recent sales limit extra hires. Check the wage bid, payroll, levy and cash before expanding.
 * For a physical shipment, enable Markets in **both** towns. The seller sets a minimum and the buyer sets a maximum. Low stocks and scarce supply can raise the quote. Incoming loads ease demand. A quote above the maximum stops dispatch. Raise the ceiling within your budget or wait for stocks to recover. If only one town participates, the seller's stated price applies.
-* The buyer pays at dispatch. Changing terms or switching Markets off leaves cargo in transit at its original price. On delivery, eligible staffed farms (grain) or workshops (tools) share half the proceeds rounded down. The exporting town keeps the rest, or all if there are no eligible firms. Producers record that income on the next statement.
+* The buyer pays at dispatch. Changing terms or switching Markets off leaves cargo in transit at its original price. On delivery, eligible staffed producers or retailers for the cargo share half the proceeds rounded down. The exporting town keeps the rest, or all if there are no eligible firms. Producers record that income on the next statement.
 
-Outside orders are simulated separately for each town. Grain and tool carts move actual inventory under your agreements. Their per-unit prices are separate from daily export batch prices.
+Outside orders are simulated separately for each town. Intercity carts move actual inventory under your agreements. Their per-unit prices are separate from daily export batch prices.
 
 ### Hire crews and expand businesses
 

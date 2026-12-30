@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Adaptive commerce 4 | Exercise all cargo routes and document replenishment
+
+414 regular tests passed along with strict lint, replay, release graphics, the six-city simulation and a decade of trade. Expanded coverage for all three materials and all seven menu choices. See PLAN.md for results and forecast assumptions.
+
 ## 2026-12-30 | Adaptive commerce 3 | Expose inventory targets and prioritize uncovered demand
 
 All seven cargo types use separate inbound totals, inventory diagnostics and shortage priority. Concurrent material and wares contracts survived handoff and delivery. All 15 regular connected trade tests and strict lint passed.

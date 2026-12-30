@@ -1026,6 +1026,9 @@ pub(super) mod tests {
         Ok(())
     }
     fn factory() -> City {
+        craft_town(1)
+    }
+    fn craft_town(mask: u8) -> City {
         let mut c = City::new(46, [36, 12, 16, 30, 24]);
         let road = tile(44, 46).unwrap();
         c.edit(road, road + 22, Road);
@@ -1038,7 +1041,7 @@ pub(super) mod tests {
             (13, 3, 2, Farms),
         ] {
             let rule = ZoneRule {
-                mask: 1,
+                mask,
                 mode: 2,
                 habitat: 1,
                 extraction: x == 10,
@@ -1240,18 +1243,20 @@ pub(super) mod tests {
     }
     #[test]
     fn cargo_materials() -> Result<(), String> {
-        let mut a = factory();
-        let mut b = factory();
-        let shop = market(&b).unwrap();
-        for cargo in [Cargo::Stone, Cargo::Wares] {
-            deliver(cargo, &mut a, &mut b)?;
+        for (mask, material) in [(1, Cargo::Stone), (2, Cargo::Ore), (4, Cargo::Resin)] {
+            let mut a = craft_town(mask);
+            let mut b = craft_town(mask);
+            let shop = market(&b).unwrap();
+            for cargo in [material, Cargo::Wares] {
+                deliver(cargo, &mut a, &mut b)?;
+            }
+            for _ in 0..24 {
+                b.step();
+            }
+            assert_eq!(material.buffer(&b, shop), 0);
+            assert_eq!(Cargo::Wares.buffer(&b, shop), 0);
+            assert!(b.valid_zoning());
         }
-        for _ in 0..24 {
-            b.step();
-        }
-        assert_eq!(Cargo::Stone.buffer(&b, shop), 0);
-        assert_eq!(Cargo::Wares.buffer(&b, shop), 0);
-        assert!(b.valid_zoning());
         Ok(())
     }
     #[test]
