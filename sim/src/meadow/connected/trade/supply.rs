@@ -231,8 +231,8 @@ impl Realm {
             {
                 continue;
             }
-            book.security.depart(&mut line, a, b, book.tick);
-            wardens::dispatch(&mut book.members, &mut line, a, book.tick);
+            book.security
+                .dispatch(&mut book.members, &mut line, a, b, book.tick);
             let x = line.load.as_ref().unwrap();
             let (qty, cost) = (x.qty, x.cost);
             if j != book.active {

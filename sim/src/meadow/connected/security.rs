@@ -16,7 +16,12 @@ pub struct Camp {
     pub raids: u64,
     pub stolen: u64,
     pub repelled: u64,
+    pub until: u64,
+    pub patrols: u64,
+    pub wins: [u64; 2],
+    pub bids: [u8; 2],
 }
+pub const COMPANIES_ON_ROAD: [&str; 2] = ["Field Guard", "Iron Guard"];
 impl Camp {
     pub fn faction(&self) -> &'static str {
         ["Ash Jackals", "Red Talons", "Mist Wolves"][self.kind()]
@@ -41,21 +46,28 @@ impl Book {
                         .all(|id| self.members.iter().any(|m| m.id == *id))
                     && c.last <= self.tick
                     && c.strength <= 10
+                    && c.until <= self.tick.saturating_add(7 * DAY)
+                    && (c.until == 0 || c.patrols > 0)
+                    && c.bids.iter().all(|v| matches!(v, 0 | 2 | 3))
                     && c.raids <= c.stolen
                     && c.stolen <= c.raids.saturating_mul(50)
             })
             && self.lines.iter().all(|l| {
                 l.load.as_ref().is_none_or(|x| {
-                    (x.premium == 0
-                        || (x.exposed
-                            && x.premium == x.cost.div_ceil(20)
-                            && self.security.premiums >= u64::from(x.premium)))
-                        && x.indemnity <= x.cost
+                    x.company
+                        .is_none_or(|n| n < 2 && x.rider.is_none() && x.exposed && x.delay == 0)
+                        && (x.premium == 0
+                            || (x.exposed
+                                && x.premium == x.cost.div_ceil(20)
+                                && self.security.premiums >= u64::from(x.premium)))
+                        && u64::from(x.indemnity) * u64::from(x.qty.saturating_add(x.stolen))
+                            <= u64::from(x.cost) * u64::from(x.stolen)
                         && (x.indemnity == 0
                             || (x.premium > 0
                                 && x.stolen > 0
                                 && self.security.claims >= u64::from(x.indemnity)))
                         && x.stolen <= x.qty
+                        && (x.stolen == 0 || (x.rider.is_none() && x.company.is_none()))
                         && x.qty.saturating_add(x.stolen) <= 100
                         && (x.stolen == 0 || (x.elapsed >= 360 && x.exposed))
                         && (!x.exposed
@@ -72,7 +84,7 @@ impl Security {
     pub fn pool(&self) -> u64 {
         self.premiums.saturating_sub(self.claims)
     }
-    pub(super) fn depart(&mut self, line: &mut Line, a: &City, b: &mut City, tick: u64) {
+    fn depart(&mut self, line: &mut Line, a: &City, b: &mut City, tick: u64) {
         let Some(x) = line.load.as_mut() else {
             return;
         };
@@ -80,6 +92,57 @@ impl Security {
             return;
         }
         x.exposed = true;
+        let towns = pair(line.key);
+        if !self.camps.iter().any(|c| c.towns == towns) {
+            self.camps.push(Camp {
+                towns,
+                strength: 0,
+                last: tick,
+                raids: 0,
+                stolen: 0,
+                repelled: 0,
+                until: 0,
+                patrols: 0,
+                wins: [0; 2],
+                bids: [0; 2],
+            });
+        }
+        let c = self.camps.iter_mut().find(|c| c.towns == towns).unwrap();
+        let danger = a
+            .world
+            .wilds
+            .board
+            .danger()
+            .max(b.world.wilds.board.danger());
+        c.strength = (c.risk(tick) + 1 + u8::from(x.cost >= 60) + u8::from(danger >= 2)).min(10);
+        c.last = tick;
+    }
+    pub(super) fn dispatch(
+        &mut self,
+        members: &mut [Member],
+        l: &mut Line,
+        a: &mut City,
+        b: &mut City,
+        tick: u64,
+    ) {
+        self.depart(l, a, b, tick);
+        self.protect(members, l, a, b, tick);
+        let Some(x) = l.load.as_mut() else {
+            return;
+        };
+        if !x.exposed
+            || x.rider.is_some()
+            || x.company.is_some()
+            || self
+                .camps
+                .iter()
+                .any(|c| c.towns == pair(l.key) && c.until > tick)
+            || [a as &City, b as &City]
+                .iter()
+                .any(|town| town.world.wilds.board.safe_until > town.world.ticks)
+        {
+            return;
+        }
         // Premium is an optional treasury expense in addition to the freight order.
         let premium = x.cost.div_ceil(20);
         let f = &b.world.finance;
@@ -92,26 +155,64 @@ impl Security {
             trade::cash(b, -i64::from(premium));
             self.premiums += u64::from(premium);
         }
-        let towns = pair(line.key);
-        if !self.camps.iter().any(|c| c.towns == towns) {
-            self.camps.push(Camp {
-                towns,
-                strength: 0,
-                last: tick,
-                raids: 0,
-                stolen: 0,
-                repelled: 0,
-            });
+    }
+    fn protect(
+        &mut self,
+        members: &mut [Member],
+        l: &mut Line,
+        a: &mut City,
+        b: &mut City,
+        tick: u64,
+    ) {
+        let key = l.key;
+        let Some(x) = l.load.as_mut() else {
+            return;
+        };
+        if !x.exposed {
+            wardens::dispatch(members, l, a, tick);
+            return;
         }
-        let c = self.camps.iter_mut().find(|c| c.towns == towns).unwrap();
-        let danger = a
-            .world
-            .wilds
-            .board
-            .danger()
-            .max(b.world.wilds.board.danger());
-        c.strength = (c.risk(tick) + 1 + u8::from(x.cost >= 60) + u8::from(danger >= 2)).min(10);
-        c.last = tick;
+        let camp = self
+            .camps
+            .iter_mut()
+            .find(|c| c.towns == pair(key))
+            .unwrap();
+        if camp.until > tick {
+            return;
+        }
+        let embargo = members.iter().any(|m| {
+            (m.id == key.from && m.government.sanctions(key.to))
+                || (m.id == key.to && m.government.sanctions(key.from))
+        });
+        if a.world.wilds.board.joint && b.world.wilds.board.joint && !embargo {
+            if let (Some(i), Some(j)) = (a.world.associations.bid(2), b.world.associations.bid(2)) {
+                a.world.associations.security_fee(i, 2);
+                b.world.associations.security_fee(j, 2);
+                camp.until = tick + 7 * DAY;
+                camp.patrols = camp.patrols.saturating_add(1);
+                camp.strength = camp.strength.saturating_sub(2);
+                return;
+            }
+        }
+        if a.world.wilds.board.enabled && a.world.wilds.board.safe_until <= a.world.ticks {
+            // Specialist guards underbid the town warden after bandits establish a camp.
+            let active = camp.strength >= 3 || camp.raids > 0;
+            camp.bids = [
+                3 - u8::from(active && key.grain()),
+                3 - u8::from(active && !key.grain()),
+            ];
+            let i = usize::from((camp.bids[1], camp.wins[1]) < (camp.bids[0], camp.wins[0]));
+            let price = camp.bids[i];
+            if price < 3 || !members.iter().any(|m| m.station(tick) == Some(key.from)) {
+                if let Some(sponsor) = a.world.associations.bid(u32::from(price)) {
+                    a.world.associations.security_fee(sponsor, u32::from(price));
+                    x.company = Some(i as u8);
+                    camp.wins[i] = camp.wins[i].saturating_add(1);
+                    return;
+                }
+            }
+        }
+        wardens::dispatch(members, l, a, tick);
     }
     pub(super) fn crossing(
         &mut self,
@@ -135,7 +236,7 @@ impl Security {
         let cover = [a, b]
             .iter()
             .any(|c| c.world.wilds.board.safe_until > c.world.ticks);
-        if cover || x.rider.is_some() {
+        if cover || camp.until > tick || x.company.is_some() || x.rider.is_some() {
             camp.strength = risk.saturating_sub(3);
             camp.repelled = camp.repelled.saturating_add(1);
             return Some(format!("{} repelled / {} safe", camp.faction(), x.qty));

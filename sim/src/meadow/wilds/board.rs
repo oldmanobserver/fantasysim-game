@@ -7,6 +7,8 @@ pub struct Board {
     #[serde(default)]
     pub insure: bool,
     #[serde(default)]
+    pub joint: bool,
+    #[serde(default)]
     pub den: Option<(Id, u8)>,
     pub active: Option<Bounty>,
     pub hunts: u64,
@@ -128,6 +130,10 @@ impl Board {
     }
 }
 impl City {
+    pub fn toggle_joint(&mut self) {
+        self.checkpoint();
+        self.world.wilds.board.joint ^= true;
+    }
     pub fn toggle_insurance(&mut self) {
         self.checkpoint();
         self.world.wilds.board.insure ^= true;

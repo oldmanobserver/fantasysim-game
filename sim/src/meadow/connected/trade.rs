@@ -163,6 +163,8 @@ pub struct Event {
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Load {
     #[serde(default)]
+    pub company: Option<u8>,
+    #[serde(default)]
     pub premium: u32,
     #[serde(default)]
     pub indemnity: u32,
@@ -793,6 +795,7 @@ fn settle(
     cash(b, -i64::from(cost));
     l.due = t + DAY * u64::from(l.order[3]);
     l.load = Some(Load {
+        company: None,
         premium: 0,
         indemnity: 0,
         exposed: false,
@@ -983,8 +986,8 @@ impl Realm {
                 book.members[i].supply,
             );
             if cargo.is_none() && l.load.is_some() {
-                book.security.depart(l, a, b, book.tick);
-                wardens::dispatch(&mut book.members, l, a, book.tick);
+                book.security
+                    .dispatch(&mut book.members, l, a, b, book.tick);
             } else if outcome.is_ok() {
                 if let Some(msg) = book.security.crossing(l, a, b, book.tick) {
                     if j != book.active {
@@ -1008,6 +1011,9 @@ impl Realm {
             };
             if cargo.is_none() {
                 if let Some(x) = &l.load {
+                    if let Some(n) = x.company {
+                        detail.push_str(&format!(" / {}", COMPANIES_ON_ROAD[n as usize]));
+                    }
                     if x.premium > 0 {
                         detail.push_str(&format!(" / premium {} cr", x.premium));
                     } else if x.exposed && b.world.wilds.board.insure {
@@ -1123,6 +1129,27 @@ pub(super) mod tests {
         Ok((w, buyer, key))
     }
     #[test]
+    fn security_peaceful_and_sanctioned() -> Result<(), String> {
+        let (mut w, mut buyer, k) = security_fixture()?;
+        buyer.defense_action(0, DefenseAction::Threats)?;
+        buyer.toggle_insurance();
+        w.match_orders(&mut buyer);
+        assert!(!w.book.line(k).load.unwrap().exposed);
+        assert!(w.book.security.camps.is_empty());
+        assert_eq!(w.book.security.pool(), 0);
+        let (mut w, mut buyer, _) = funded_route()?;
+        buyer.toggle_joint();
+        w.towns[0].as_mut().unwrap().toggle_joint();
+        let gov = &mut w.book.members[0].government;
+        gov.enabled = true;
+        gov.ties.entry(2).or_default().grievance = 3;
+        let before = buyer.world.associations.guild_fund();
+        w.match_orders(&mut buyer);
+        assert_eq!(w.book.security.camps[0].patrols, 0);
+        assert_eq!(buyer.world.associations.guild_fund(), before);
+        Ok(())
+    }
+    #[test]
     fn security_insurance() -> Result<(), String> {
         let (mut w, mut buyer, k) = security_fixture()?;
         buyer.toggle_insurance();
@@ -1175,8 +1202,7 @@ pub(super) mod tests {
         assert!(w.stage(&buyer).is_ok());
         Ok(())
     }
-    #[test]
-    fn warden_caravan() -> Result<(), String> {
+    fn funded_route() -> Result<(Realm, City, Key), String> {
         let mut c = village();
         let (a, corner) = (tile(44, 46).unwrap(), tile(123, 46).unwrap());
         c.place_service(a + 2 - 2 * SIDE, services::Kind::Guild)?;
@@ -1201,8 +1227,65 @@ pub(super) mod tests {
             cargo: Cargo::Grain,
         };
         w.book.adjust(k, 0, 30)?;
-        let (mut w, mut buyer) = w.activate(1)?;
+        let (mut w, buyer) = w.activate(1)?;
         w.book.adjust(k, 0, 30)?;
+        Ok((w, buyer, k))
+    }
+    #[test]
+    fn security_joint_patrol() -> Result<(), String> {
+        let (mut w, mut buyer, k) = funded_route()?;
+        buyer.toggle_joint();
+        buyer.toggle_insurance();
+        let (mut single, mut other) = w.stage(&buyer)?.activate(1)?;
+        single.match_orders(&mut other);
+        assert_eq!(single.book.security.camps[0].patrols, 0);
+        let seller = w.towns[0].as_mut().unwrap();
+        seller.toggle_joint();
+        let before = seller.world.associations.guild_fund();
+        w.match_orders(&mut buyer);
+        assert_eq!(w.book.security.camps[0].patrols, 1);
+        assert_eq!(w.book.security.premiums, 0);
+        assert!(w.book.line(k).load.unwrap().rider.is_none());
+        assert_eq!(buyer.world.associations.guild_fund(), before - 2);
+        assert_eq!(
+            w.town(&buyer, 0).world.associations.guild_fund(),
+            before - 2
+        );
+        for _ in 0..DAY {
+            w.match_orders(&mut buyer);
+        }
+        assert_eq!(buyer.world.economy.realm_in, 30);
+        assert!(w.stage(&buyer).is_ok());
+        Ok(())
+    }
+    #[test]
+    fn security_bids() -> Result<(), String> {
+        let (mut w, mut buyer, k) = funded_route()?;
+        w.match_orders(&mut buyer);
+        for _ in 0..DAY {
+            w.match_orders(&mut buyer);
+        }
+        w.book.security.camps[0].strength = 5;
+        w.book.tick = DAY;
+        w.book.lines[0].due = DAY;
+        let before = w.town(&buyer, 0).world.associations.guild_fund();
+        w.match_orders(&mut buyer);
+        assert_eq!(w.book.line(k).load.unwrap().company, Some(0));
+        assert_eq!(
+            w.town(&buyer, 0).world.associations.guild_fund(),
+            before - 2
+        );
+        let (mut w, mut buyer) = w.stage(&buyer)?.activate(1)?;
+        for _ in 0..DAY {
+            w.match_orders(&mut buyer);
+        }
+        assert_eq!(w.book.security.camps[0].raids, 0);
+        assert_eq!(buyer.world.economy.realm_in, 60);
+        Ok(())
+    }
+    #[test]
+    fn warden_caravan() -> Result<(), String> {
+        let (mut w, mut buyer, k) = funded_route()?;
         let (mut exposed, mut vendor) = w.stage(&buyer)?.activate(0)?;
         vendor.toggle_bounties();
         exposed.match_orders(&mut vendor);

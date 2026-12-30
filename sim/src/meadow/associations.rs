@@ -31,6 +31,8 @@ struct Group {
     hunts: u64,
     #[serde(default)]
     escorts: u64,
+    #[serde(default)]
+    security: u64,
     feasts: u64,
     relief: u64,
     days_left: u8,
@@ -49,6 +51,12 @@ impl Associations {
         self.groups[0]
             .escorts
             .saturating_add(self.groups[1].escorts)
+    }
+    pub(super) fn security_fee(&mut self, sponsor: usize, price: u32) {
+        let g = &mut self.groups[sponsor];
+        g.security += u64::from(price);
+        g.spent += u64::from(price);
+        g.fund -= price;
     }
     pub(super) fn hire_guard(&mut self) -> bool {
         let Some(i) = self.bid(3) else {
@@ -178,6 +186,7 @@ impl Associations {
                         + u128::from(g.commissions)
                         + u128::from(g.hunts) * 4
                         + u128::from(g.escorts) * 3
+                        + u128::from(g.security)
                         == u128::from(g.spent)
                     && g.awards <= weeks
                     && g.raised <= weeks * u64::from(CAP)

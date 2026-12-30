@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Route security 3 | Coordinate bilateral patrols and award competing freight guard bids
+
+Five tests passed covering theft, limited insurance, weaker and stronger routes, bilateral contributions, sanctions and peaceful buyers. Protected dispatches skip insurance premiums.
+
 ## 2026-12-30 | Route security 2 | Insure physical imports from a shared premium fund
 
 Two security tests passed. Premiums are buyer treasury expenses with a 50 crown floor. A partial claim survived reload and the pool rejected excess claims.
