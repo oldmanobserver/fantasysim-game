@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | FO-C | Distinguish surface cottages by traditional roof craft
+
+Stepped slate and copper ridges and paired leaf finials follow the existing building origin and rotated roof. All seven architecture checks passed.
+
 ## 2026-12-30 | FO-B | Turn inspected frontage into a building choice
 
 Open land now distinguishes road access and river crossings. Shortcuts select tools without spending funds. The frontage regression passed.

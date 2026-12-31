@@ -610,13 +610,15 @@ fn flowers(m: &mut Mesh, q: V, out: V, along: V, key: u32) {
 
 #[derive(Default, Clone, Copy)]
 pub(super) struct Facade {
+    craft: u8,
     pub grade: u8,
     pub wear: u8,
     pub vacancy: Option<bool>,
 }
 impl Facade {
     pub fn at(city: &City, id: Id) -> Self {
-        city.world
+        let mut facade = city
+            .world
             .finance
             .housing
             .as_ref()
@@ -624,11 +626,81 @@ impl Facade {
                 grade: m.grade(id),
                 wear: m.wear(id),
                 vacancy: m.vacancy(id, city.world.ticks).filter(|_| m.wear(id) > 0),
-            })
+                craft: 0,
+            });
+        if floor(id) == 0 {
+            facade.craft = city.operator(id);
+        }
+        facade
     }
 }
 pub(super) fn cottage(m: &mut Mesh, p: V, k: Use, id: Id, repaired: bool) {
     residence(m, p, k, id, repaired, Facade::default());
+}
+// Work in attic coordinates so ornaments follow both ridge orientations.
+fn ridge_craft(m: &mut Mesh, peak: V, craft: u8) {
+    let brass = [0.94, 0.46, 0.09];
+    match craft {
+        1 => {
+            // Stepped slate shoulders with copper bands and a capped smoke vent.
+            for sign in [-1., 1.] {
+                let end = peak + V::Z * (sign * 0.70);
+                for i in -2i32..=2 {
+                    let h = i.abs() as f32;
+                    block(
+                        m,
+                        end + V::new(i as f32 * 0.16, -0.12 - h * 0.20, 0.),
+                        0.17,
+                        0.32,
+                        0.15,
+                        SLATE,
+                    );
+                    block(
+                        m,
+                        end + V::new(i as f32 * 0.16, 0.20 - h * 0.20, 0.),
+                        0.18,
+                        0.04,
+                        0.16,
+                        brass,
+                    );
+                }
+            }
+        }
+        2 => {
+            // Curved leaf finials bracketing a golden spine.
+            block(m, peak - V::Y * 0.05, 0.09, 0.13, 1.48, brass);
+            for sign in [-1., 1.] {
+                let foot = peak + V::Z * (sign * 0.59);
+                for side in [-1., 1.] {
+                    let axis = V::Z * sign;
+                    let mid = foot + V::Y * 0.23 + axis * 0.13;
+                    let tip = foot + V::Y * 0.53 + axis * 0.10;
+                    let edge = mid + V::X * (side * 0.14);
+                    for [a, b, c] in [[foot, mid, edge], [mid, tip, edge]] {
+                        let dye = if side > 0. {
+                            [0.07, 0.54, 0.34]
+                        } else {
+                            [0.35, 0.72, 0.26]
+                        };
+                        m.tri(a.to_array(), b.to_array(), c.to_array(), dye);
+                        m.tri(c.to_array(), b.to_array(), a.to_array(), dye);
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+}
+#[test]
+fn ridge_craft_fits_both_ends() {
+    let mut counts = Vec::new();
+    for craft in 0..3 {
+        let mut m = Mesh::default();
+        ridge_craft(&mut m, V::ZERO, craft);
+        assert!(m.0.iter().all(|v| v[0].abs() < 0.5 && v[2].abs() < 0.8));
+        counts.push(m.0.len());
+    }
+    assert!(counts[0] == 0 && counts[1] > counts[2] && counts[2] > 0);
 }
 pub(super) fn residence(m: &mut Mesh, p: V, k: Use, id: Id, repaired: bool, state: Facade) {
     let grade = state.grade;
@@ -724,6 +796,9 @@ pub(super) fn residence(m: &mut Mesh, p: V, k: Use, id: Id, repaired: bool, stat
     let cross = k == Homes && (key >> 6).is_multiple_of(3);
     let attic = m.0.len();
     steep(m, p + V::Y * eaves, pitch, clay, wall, repaired);
+    if k == Homes && !vacant {
+        ridge_craft(m, p + V::Y * (eaves + pitch), state.craft);
+    }
     if !civic && pitch > 0.74 {
         let side = if cross || key % 2 == 1 { -1. } else { 1. };
         let z = if cross && key % 2 == 1 { -0.29 } else { 0.29 };
@@ -1126,6 +1201,7 @@ mod tests {
                 (1., 2.),
                 false,
                 Facade {
+                    craft: 0,
                     grade,
                     wear,
                     vacancy,
