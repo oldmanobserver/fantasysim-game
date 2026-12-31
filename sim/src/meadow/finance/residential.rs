@@ -50,6 +50,8 @@ pub struct HousingMarket {
     #[serde(default)]
     pub relocations: u64,
     #[serde(default)]
+    ancestral: BTreeMap<Id, u64>,
+    #[serde(default)]
     projects: BTreeMap<Id, u64>,
     #[serde(default)]
     improvements: BTreeMap<Id, u8>,
@@ -260,6 +262,11 @@ impl City {
                             day <= self.day() && old > 0 && old != new && new > 0
                         })
                 })
+                && m.ancestral.iter().all(|(&id, &founder)| {
+                    founder > 0
+                        && self.world.plots.contains_key(&id)
+                        && self.world.lots[&id].kind == Homes
+                })
                 && m.orders.iter().all(|(&i, &(end, j, p, g, cost))| {
                     m.owns(i)
                         && end <= self.day() + 42
@@ -318,6 +325,24 @@ impl City {
             return;
         }
         if f.housing.as_ref().unwrap().development {
+            let roots: Vec<_> = f
+                .households
+                .keys()
+                .filter_map(|&id| {
+                    let m = f.housing.as_ref()?;
+                    if !m.owns(id) || m.grade(id) < 4 || m.ancestral.contains_key(&id) {
+                        return None;
+                    }
+                    Some((id, self.dynasty(id)?.0))
+                })
+                .collect();
+            self.world
+                .finance
+                .housing
+                .as_mut()
+                .unwrap()
+                .ancestral
+                .extend(roots);
             self.maintain_homes();
             self.deliver_estates();
             self.review_blocks();

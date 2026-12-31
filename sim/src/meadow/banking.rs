@@ -76,6 +76,9 @@ impl Banking {
             .iter()
             .filter_map(move |(&id, &owner)| (owner == Some(home)).then_some(id))
     }
+    pub(in crate::meadow) fn bequeath(&mut self, firm: Id, to: Id) {
+        self.equity.insert(firm, Some(to));
+    }
     #[cfg(test)]
     pub(super) fn grant_test_firm(&mut self, home: Id, id: Id) {
         self.equity.insert(id, Some(home));

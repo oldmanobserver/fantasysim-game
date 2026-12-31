@@ -233,7 +233,7 @@ fn upkeep_preserves_food_money() {
 impl City {
     // Relatives can form a compound across nearby, independently titled addresses.
     pub fn estate_branches(&self, id: Id) -> Vec<Id> {
-        if id >= SIZE {
+        if id >= SIZE || self.estranged(id) {
             return vec![];
         }
         let Some(net) = self.district(id) else {
@@ -248,6 +248,7 @@ impl City {
                         if r.home == id || p.home == id {
                             let other = if r.home == id { p.home } else { r.home };
                             if id != other
+                                && !self.estranged(other)
                                 && floor(id) == floor(other)
                                 && (id % SIDE).abs_diff(other % SIDE)
                                     + (id / SIDE).abs_diff(other / SIDE)

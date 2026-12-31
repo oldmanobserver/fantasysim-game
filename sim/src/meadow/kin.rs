@@ -9,6 +9,8 @@ pub(super) struct Family {
     founder: u64,
     #[serde(default)]
     inherited_firms: u32,
+    #[serde(default)]
+    settlement: Option<Settlement>,
     generation: u32,
     history: VecDeque<Recovery>,
     head: u64,
@@ -124,6 +126,7 @@ impl Family {
         }
         self.inherited_bills = 0;
         self.inheritance = None;
+        self.settlement = None;
         self.founder = ids.get(&self.founder).copied().unwrap_or(0);
         self.parents
             .retain(|_, p| p.iter().all(|i| ids.contains_key(i)));
@@ -161,6 +164,21 @@ impl City {
     ) -> Option<[u64; 2]> {
         let w = &mut self.world;
         let p = &mut w.society.population;
+        let settlement = if p
+            .families
+            .get(&home)
+            .is_some_and(|f| f.head != 0 && !members.contains(&f.head))
+            && w.finance
+                .housing
+                .as_ref()
+                .is_some_and(|m| m.active && m.development)
+        {
+            let heirs = claimants(&p.families, home);
+            divide(w, home, day, &heirs)
+        } else {
+            None
+        };
+        let p = &mut w.society.population;
         let f = p.families.entry(home).or_default();
         let adult = |i: &&u64| p.ages[i] >= span(w.economy.residents[i].ancestry).grown;
         if !members.contains(&f.head) {
@@ -193,6 +211,7 @@ impl City {
                     .households
                     .get(&home)
                     .map_or(0, |a| a.emergency_due);
+                f.settlement = settlement;
                 f.inheritance = Some((old, day, cash));
                 f.inherited_firms = w.banking.portfolio(home).count() as u32;
                 if let Some(m) = &mut w.finance.housing {
@@ -233,6 +252,13 @@ impl City {
             let known = |id| id > 0 && id <= w.economy.next_id;
             f.valid_history()
                 && f.founder <= w.economy.next_id
+                && f.settlement.as_ref().is_none_or(|s| {
+                    s.branches > 0
+                        && s.branches < SIZE
+                        && s.paid >= 0
+                        && s.firms <= SIZE
+                        && s.dispute_until <= now + 360
+                })
                 && f.inherited_firms <= u32::from(SIZE)
                 && (0..=60).contains(&f.inherited_bills)
                 && f.background.is_none_or(|(tier, _)| tier < 4)
@@ -310,6 +336,15 @@ impl City {
         if let Some((i, d, n)) = f.inheritance {
             lines.push(format!("Succeeded {} on day {d}", self.resident_name(i)));
             lines.push(format!("Inherited account {n} crowns"));
+            if let Some(s) = &f.settlement {
+                lines.push(format!(
+                    "{} branches: {} cr, {} firms",
+                    s.branches, s.paid, s.firms
+                ));
+                if s.dispute_until > self.day() {
+                    lines.push(format!("Dispute until day {}", s.dispute_until));
+                }
+            }
             if f.inherited_bills > 0 {
                 lines.push(format!("Inherited bills {} crowns", f.inherited_bills));
             }
@@ -625,4 +660,116 @@ fn integration_family_history_survives_branching() {
     assert_eq!(restored.history[0].generation, 2);
     assert_eq!(restored.history[3].generation, 5);
     assert_eq!(restored.generation, 6);
+}
+
+#[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Settlement {
+    branches: Id,
+    paid: i64,
+    firms: Id,
+    dispute_until: u64,
+}
+// Independent children share first. Distant branches qualify only in their absence.
+fn claimants(families: &BTreeMap<Id, Family>, home: Id) -> Vec<Id> {
+    let f = &families[&home];
+    let mut children = vec![];
+    let mut kin = vec![];
+    for (&id, other) in families {
+        if id == home {
+            continue;
+        }
+        if other
+            .parents
+            .get(&other.head)
+            .is_some_and(|p| p.contains(&f.head))
+        {
+            children.push(id);
+        } else if f.founder != 0 && other.founder == f.founder {
+            kin.push(id);
+        }
+    }
+    if children.is_empty() && !f.parents.values().any(|p| p.contains(&f.head)) {
+        kin
+    } else {
+        children
+    }
+}
+fn divide(w: &mut World, home: Id, day: u64, heirs: &[Id]) -> Option<Settlement> {
+    let accounts = &mut w.finance.households;
+    let heirs: Vec<_> = heirs
+        .iter()
+        .copied()
+        .filter(|i| accounts.contains_key(i))
+        .collect();
+    if heirs.is_empty() {
+        return None;
+    }
+    // The resident branch keeps its home and first firm. Cash buys out
+    // off-site interests, leaving a living reserve and unpaid bills intact.
+    let a = accounts.get(&home)?;
+    let available = (a.cash - 300 - a.emergency_due).max(0);
+    let share = available / (heirs.len() as i64 + 1);
+    let paid = share * heirs.len() as i64;
+    accounts.get_mut(&home)?.cash -= paid;
+    for id in &heirs {
+        accounts.get_mut(id)?.cash += share;
+    }
+    let firms: Vec<_> = w.banking.portfolio(home).skip(1).collect();
+    for (&firm, &to) in firms.iter().zip(heirs.iter().cycle()) {
+        w.banking.bequeath(firm, to);
+    }
+    Some(Settlement {
+        branches: heirs.len() as Id,
+        paid,
+        firms: firms.len() as Id,
+        dispute_until: if share < 60 && firms.len() < heirs.len() {
+            day + 360
+        } else {
+            0
+        },
+    })
+}
+impl City {
+    pub(in crate::meadow) fn estranged(&self, home: Id) -> bool {
+        self.world
+            .society
+            .population
+            .families
+            .get(&home)
+            .and_then(|f| f.settlement.as_ref())
+            .is_some_and(|s| s.dispute_until > self.day())
+    }
+}
+#[test]
+fn sibling_buyout_and_distant_claims() {
+    let f = Family {
+        founder: 1,
+        head: 2,
+        ..Default::default()
+    };
+    let cousin = Family {
+        founder: 1,
+        head: 6,
+        ..Default::default()
+    };
+    let mut families = BTreeMap::from([(1, f), (4, cousin)]);
+    assert_eq!(claimants(&families, 1), [4]);
+    families.insert(2, Family::independent(4, [2, 3], 0));
+    families.insert(3, Family::independent(5, [2, 3], 0));
+    let heirs = claimants(&families, 1);
+    assert_eq!(heirs, [2, 3]);
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let w = &mut c.world;
+    for i in 1..=3 {
+        w.finance.households.entry(i).or_default().cash = if i == 1 { 1200 } else { 0 };
+        w.banking.grant_test_firm(1, i + 6);
+    }
+    let s = divide(w, 1, 77, &heirs).unwrap();
+    assert_eq!((s.paid, s.firms, s.dispute_until), (600, 2, 0));
+    assert_eq!(w.finance.households[&1].cash, 600);
+    assert_eq!(w.finance.households[&2].cash, 300);
+    assert_eq!(w.banking.portfolio(3).next(), Some(9));
+    w.finance.households.get_mut(&1).unwrap().cash = 301;
+    assert_eq!(divide(w, 1, 80, &heirs).unwrap().dispute_until, 440);
 }

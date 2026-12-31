@@ -35,6 +35,7 @@ impl HousingMarket {
         self.projects.remove(&id);
         self.lodgings.remove(&id);
         self.features.remove(&id);
+        self.ancestral.remove(&id);
         self.building_log.remove(&id);
         self.improvements.remove(&id);
         self.ratings.remove(&id);

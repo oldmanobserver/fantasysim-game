@@ -30,16 +30,18 @@ impl City {
         buyers.sort_unstable();
         for (cash, a) in buyers.into_iter().rev().take(16) {
             let size = self.property(a).len();
+            let founder = self.dynasty(a).map(|v| v.0);
             let offer = sellers
                 .iter()
                 .copied()
                 .filter_map(|b| {
+                    let legacy = founder.is_some_and(|f| m.ancestral.get(&b) == Some(&f));
                     if floor(a) != floor(b)
                         || self.district(a) != self.district(b)
-                        || self.property(b).len() <= size
+                        || (!legacy && self.property(b).len() <= size)
                         || self.room(a) < self.family(b).0
                         || self.room(b) < self.family(a).0
-                        || m.grade(b) + 1 < m.grade(a)
+                        || (!legacy && m.grade(b) + 1 < m.grade(a))
                     {
                         return None;
                     }
@@ -51,10 +53,10 @@ impl City {
                     let price = if nearby { 50 } else { 0 }
                         + (m.contracts[&b].price - m.contracts[&a].price).max(0)
                         + 150;
-                    (cash >= price + 600).then_some((!nearby, price, b))
+                    (cash >= price + 600).then_some((!legacy, !nearby, price, b))
                 })
                 .min();
-            if let Some((_, price, b)) = offer {
+            if let Some((_, _, price, b)) = offer {
                 self.close_exchange(a, b, price);
                 return;
             }
