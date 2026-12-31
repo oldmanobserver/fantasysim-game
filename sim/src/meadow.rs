@@ -206,6 +206,7 @@ pub struct District {
     pub needs: [u32; 5],
     extractors: u32,
     food_gap: bool,
+    returns: [i64; 3],
 }
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Landform {
@@ -862,6 +863,19 @@ impl City {
                 if key != SIZE {
                     if l.built() {
                         d.open[i] += 1;
+                        if i < 3 {
+                            if let Some(a) = self.world.finance.firms.get(&id) {
+                                let stock = self
+                                    .world
+                                    .economy
+                                    .stock
+                                    .get(&id)
+                                    .copied()
+                                    .unwrap_or_default();
+                                d.returns[i] +=
+                                    a.profit().clamp(-15, 15) - i64::from(stock > 72) * 5;
+                            }
+                        }
                         d.staffed[i] += u32::from(staffed)
                     } else {
                         d.pending[i] += 1

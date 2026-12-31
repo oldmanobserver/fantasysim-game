@@ -849,6 +849,22 @@ impl City {
         });
         let mut wages = 0;
         let mut posted = std::collections::BTreeSet::new();
+        // Even without the detailed exchange, outside buyers have finite spending.
+        // Share each sector's contracts across its productive shifts.
+        let demand = (f.households.len() as i64).max(1);
+        let mut shifts = [0_i64; 3];
+        if awards.is_none() {
+            for &(j, _, _) in &plan.jobs {
+                if let Some(i) = w
+                    .lots
+                    .get(&j)
+                    .and_then(|l| l.kind.service())
+                    .filter(|&i| i < 3)
+                {
+                    shifts[i] += 1;
+                }
+            }
+        }
         for (index, &(j, h, skill)) in plan.jobs.iter().enumerate() {
             let Some(home) = f.households.get_mut(&h) else {
                 continue;
@@ -873,7 +889,9 @@ impl City {
                     } else {
                         business
                     };
-                    (base + extra(base, rate) + extra((base - 11).max(0), investment)) * days
+                    let value = base + extra(base, rate) + extra((base - 11).max(0), investment);
+                    let i = w.lots[&j].kind.service().unwrap();
+                    value * days * demand / shifts[i].max(demand)
                 } else {
                     0
                 };

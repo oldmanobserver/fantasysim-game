@@ -2,6 +2,8 @@
 
 ## Private development | PD-01 through PD-08
 
+- PD-03 Nine focused tests passed. District profits, stock and unsold exchange orders influence interest. Simple export contracts share a finite sector budget. Existing household auctions continue to allocate orders and revise prices.
+
 - PD-02 Three investor risk profiles have separate daily subscription budgets. Borrowing and frozen credit tests, current-build save and deterministic replay passed. Construction uses the existing four crowns per square paid to an outside builder.
 
 - PD-01 Replaced the interim food exception below with staggered speculative reviews. Planning totals remain estimates. The long street and commercial-only street tests passed. See sibling items commit 80d0b41 for all eight acceptance gates.

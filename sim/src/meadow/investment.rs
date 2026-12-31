@@ -110,6 +110,15 @@ impl City {
     fn investment_seed(&self, id: Id) -> u64 {
         draw((u64::from(self.world.seed) << 16) | u64::from(id))
     }
+    fn market_signal(&self, i: usize, d: &District) -> i64 {
+        let local = d.returns[i] / i64::from(d.open[i].max(1));
+        let f = &self.world.finance;
+        let orders = f.market.as_ref().map_or(0, |m| {
+            let unsold = m.supply[i].saturating_sub(m.sold[i]);
+            m.price[i] - 14 - i64::from(unsold.min(12))
+        });
+        (local + orders).clamp(-24, 24)
+    }
     fn interest(&self, id: Id, i: usize, d: &District) -> i64 {
         let supply = d.open[i] + d.pending[i];
         let excess = (supply * self.effective_capacity(i)).saturating_sub(d.people);
@@ -122,7 +131,7 @@ impl City {
         } else {
             5
         };
-        (12 + risk + food + labour
+        (12 + risk + food + labour + self.market_signal(i, d)
             - i64::from(excess.min(80)) / 3
             - i64::from(self.world.finance.tax) / 2)
             .clamp(2, 95)
@@ -154,6 +163,22 @@ impl City {
     }
 }
 
+#[test]
+fn private_development_competition() {
+    let c = City::new(46, [36, 12, 16, 250, 100]);
+    let mut d = District {
+        people: 12,
+        open: [0, 1, 0, 0, 0],
+        staffed: [0, 1, 0, 0, 0],
+        returns: [0, 10, 0],
+        ..Default::default()
+    };
+    let healthy = c.interest(1, 1, &d);
+    d.open[1] = 6;
+    d.returns[1] = -60;
+    assert!(c.interest(1, 1, &d) < healthy);
+    assert!(c.interest(1, 1, &d) > 0);
+}
 #[test]
 fn private_development_borrowing() {
     let mut pool = Capital::default();
