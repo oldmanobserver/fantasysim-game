@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | FO-A | Audit the opening and set player-facing acceptance checks
+
+Reviewed six desktop captures and reran all 18 tutorial tests. See docs/observer/FO-review.md. Items main dc185d2 supplies current design guidance.
+
 ## 2026-12-30 | Housing relief 7 | Record housing relief outcomes and player guidance
 
 Verify.ps1 passed with 528 tests, replay, capture and route targets. Additional Hearth regression and simulation lint passed. Eight-year trials reduced outdoor exposure to 58 and 65 person-days with mixed recovery. Design and technical documentation committed in items dc185d2.
