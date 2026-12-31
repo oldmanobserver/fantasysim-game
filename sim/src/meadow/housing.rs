@@ -1178,3 +1178,46 @@ fn refuge_camp_lease_and_unfunded_bills() -> Result<(), String> {
     assert!(c.valid_finance());
     Ok(())
 }
+
+impl City {
+    pub(in crate::meadow) fn exchange_families(&mut self, a: Id, b: Id) {
+        let sizes = [self.family(a).0, self.family(b).0];
+        let day = self.day();
+        let w = &mut self.world;
+        fn switch<T>(map: &mut BTreeMap<Id, T>, a: Id, b: Id) {
+            let x = map.remove(&a);
+            if let Some(y) = map.remove(&b) {
+                map.insert(a, y);
+            }
+            if let Some(x) = x {
+                map.insert(b, x);
+            }
+        }
+        let s = &mut w.society;
+        switch(&mut s.arrivals, a, b);
+        let p = &mut s.population;
+        switch(&mut p.families, a, b);
+        switch(&mut p.housing.reentry, a, b);
+        switch(&mut p.housing.purses, a, b);
+        for (id, n) in [(a, sizes[1]), (b, sizes[0])] {
+            p.sizes
+                .insert(id, n - u32::from(s.arrivals.contains_key(&id)));
+        }
+        switch(&mut w.origins, a, b);
+        switch(&mut w.economy.stock, a, b);
+        for (&person, r) in &mut w.economy.residents {
+            let dest = if r.home == a {
+                b
+            } else if r.home == b {
+                a
+            } else {
+                continue;
+            };
+            if r.target == Some(r.home) {
+                r.target = Some(dest);
+            }
+            r.home = dest;
+            w.journals.moved(person, dest, day);
+        }
+    }
+}

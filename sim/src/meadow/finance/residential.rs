@@ -2,6 +2,7 @@
 use super::*;
 mod development;
 mod estate;
+mod exchange;
 mod neighborhoods;
 #[derive(Default, Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -31,6 +32,8 @@ pub struct HousingMarket {
     commissions: u64,
     #[serde(default)]
     deeds: BTreeMap<Id, estate::Deed>,
+    #[serde(default)]
+    pub exchanges: u64,
     #[serde(default)]
     projects: BTreeMap<Id, u64>,
     #[serde(default)]
@@ -284,6 +287,7 @@ impl City {
             self.review_blocks();
             if self.day().is_multiple_of(30) {
                 self.share_estate();
+                self.trade_homes();
             }
         }
         let f = &self.world.finance;
@@ -583,6 +587,34 @@ mod tests {
             assert!(first[2] > 0 && first[2] <= 720);
             assert!(c.valid_finance());
         }
+        Ok(())
+    }
+    #[test]
+    fn owner_exchange() -> Result<(), String> {
+        let mut c = town()?;
+        c.housing_day();
+        let homes: Vec<_> = c.world.finance.households.keys().copied().collect();
+        let (a, b) = (homes[0], homes[1]);
+        for i in [a, b] {
+            fund(&mut c, i, 2000);
+        }
+        c.housing_day();
+        let person = *c
+            .world
+            .economy
+            .residents
+            .iter()
+            .find(|(_, r)| r.home == a)
+            .unwrap()
+            .0;
+        let total = c.world.finance.households[&a].cash + c.world.finance.households[&b].cash;
+        c.close_exchange(a, b, 150);
+        assert_eq!(c.world.economy.residents[&person].home, b);
+        assert_eq!(
+            total,
+            c.world.finance.households[&a].cash + c.world.finance.households[&b].cash
+        );
+        c.restore(&c.encode()?)?;
         Ok(())
     }
     #[test]

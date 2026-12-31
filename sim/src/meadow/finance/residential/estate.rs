@@ -52,7 +52,7 @@ impl City {
         self.world.society.grown_family(id, base);
         self.claim(id, p);
     }
-    fn extension(&self, id: Id, g: u8) -> Option<Plot> {
+    pub(super) fn extension(&self, id: Id, g: u8) -> Option<Plot> {
         let old = self.world.plots[&id];
         let (w, d) = [(1, 1), (1, 2), (2, 2), (3, 3), (4, 4), (5, 5), (5, 5)][g as usize];
         let rule = self.zone_rule(id);
