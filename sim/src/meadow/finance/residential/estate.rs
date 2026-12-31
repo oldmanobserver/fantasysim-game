@@ -450,6 +450,9 @@ impl City {
             if let Some((founder, ..)) = self.dynasty(id) {
                 lines.extend(m.family_dates(founder).take(4));
             }
+            if let Some(&(end, site, ..)) = m.orders.get(&id) {
+                lines.push(format!("New home {site} due day {end}"));
+            }
             let extras = ["Banner", "Pond", "Arbour"]
                 .iter()
                 .enumerate()

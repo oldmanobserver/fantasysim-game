@@ -1,5 +1,7 @@
 //! The F9 modal owns input until dismissal. The simulation does not advance while it is open.
 mod capture;
+#[cfg(test)]
+pub(crate) use capture::read as read_gallery;
 mod net;
 mod view;
 

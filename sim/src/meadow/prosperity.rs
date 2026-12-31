@@ -222,3 +222,40 @@ fn prosperity_classroom_replay() {
     c.restore(&c.encode().unwrap()).unwrap();
     assert!(c.classrooms(id));
 }
+
+#[test]
+#[ignore = "large live estate market, repeated save and restore"]
+fn estate_scale() -> Result<(), String> {
+    let mut city = district(12);
+    let start = std::time::Instant::now();
+    let mut peak = 0;
+    let mut base = 0;
+    for day in 1..=30 {
+        for _ in 0..720 {
+            city.step();
+        }
+        let count = city.world.finance.households.len();
+        peak = peak.max(count);
+        if [1, 10, 20, 30].contains(&day) {
+            let bytes = city.encode()?;
+            let market = serde_json::to_vec(&city.world.finance.housing)
+                .unwrap()
+                .len();
+            println!("Live day {day}: {count} households, {} residents, {} save bytes, {market} housing bytes, elapsed {:?}",city.total.people,bytes.len(),start.elapsed());
+            if day == 1 {
+                base = bytes.len();
+            }
+            assert!(bytes.len() < 64_000_000);
+            let before = city.world.clone();
+            city.restore(&bytes)?;
+            assert_eq!(city.world, before);
+            assert!(city.valid_finance() && city.validate_economy() && city.valid_banking());
+        }
+    }
+    assert!(peak >= 200, "only {peak} households");
+    println!(
+        "30 day save delta {} bytes",
+        city.encode()?.len() as i64 - base as i64
+    );
+    Ok(())
+}

@@ -668,6 +668,9 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
                 }
             } else {
                 delve::home(&mut m, p, id, w, d);
+                if grand {
+                    delve::arcades(&mut m, p, w, d, state.house);
+                }
             }
             if layer == 2 && d >= 3. && !grand && !dedicated(g, id) {
                 for side in [-1., 1.] {

@@ -341,7 +341,7 @@ impl City {
                     "{} branches: {} cr, {} firms",
                     s.branches, s.paid, s.firms
                 ));
-                if s.dispute_until > self.day() {
+                if s.dispute_until > (self.world.ticks + 240) / 720 {
                     lines.push(format!("Dispute until day {}", s.dispute_until));
                 }
             }
@@ -472,6 +472,25 @@ fn independent_estate_lodge() -> Result<(), String> {
                 .count()
         );
     }
+    c.restore(&c.encode()?)?;
+    // Follow the independent child through the next live succession.
+    c.start_residential_growth();
+    let firms: Vec<_> = c.world.finance.firms.keys().copied().take(2).collect();
+    assert_eq!(firms.len(), 2);
+    for &firm in &firms {
+        c.world.banking.grant_test_firm(home, firm);
+    }
+    c.world.society.population.ages.insert(1, 80 * YEAR - 1);
+    for _ in 0..720 {
+        c.step();
+    }
+    let settlement = c.world.society.population.families[&home]
+        .settlement
+        .as_ref()
+        .unwrap();
+    assert_eq!(settlement.branches, 1);
+    assert!(settlement.paid > 0);
+    assert_eq!(c.world.banking.portfolio(home + 4).next(), Some(firms[1]));
     c.restore(&c.encode()?)?;
     Ok(())
 }
@@ -738,7 +757,7 @@ impl City {
             .families
             .get(&home)
             .and_then(|f| f.settlement.as_ref())
-            .is_some_and(|s| s.dispute_until > self.day())
+            .is_some_and(|s| s.dispute_until > (self.world.ticks + 240) / 720)
     }
 }
 #[test]

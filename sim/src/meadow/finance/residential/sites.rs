@@ -16,6 +16,14 @@ impl City {
             return None;
         }
         let net = self.district(home)?;
+        let reserved: std::collections::BTreeSet<_> = self
+            .world
+            .finance
+            .housing
+            .iter()
+            .flat_map(|m| m.orders.values())
+            .flat_map(|&(_, i, p, _, _)| p.cells(i))
+            .collect();
         let mut best = None;
         for (&front, l) in self.world.lots.range(..PLANE) {
             if !l.kind.road() || self.network[front as usize] != net {
@@ -31,7 +39,11 @@ impl City {
                             reverse,
                         };
                         let cells = plot.cells(id);
-                        if !cells.is_empty() && cells.into_iter().all(|i| self.estate_land(i)) {
+                        if !cells.is_empty()
+                            && cells
+                                .into_iter()
+                                .all(|i| !reserved.contains(&i) && self.estate_land(i))
+                        {
                             let dist = (id % SIDE).abs_diff(home % SIDE)
                                 + (id / SIDE).abs_diff(home / SIDE);
                             let rank = (5 - size, dist, id);
@@ -196,6 +208,31 @@ fn handover_preserves_residents_and_reopens_old_house() -> Result<(), String> {
     c.restore(&c.encode()?)?;
     let id = c.world.finance.housing.as_ref().unwrap().orders[&124].1;
     assert!(!c.world.lots.contains_key(&id));
+    let mut blocked = c.clone();
+    blocked.edit(id, id, Commerce);
+    let before = blocked.world.finance.households[&124].cash;
+    blocked
+        .world
+        .finance
+        .housing
+        .as_mut()
+        .unwrap()
+        .orders
+        .get_mut(&124)
+        .unwrap()
+        .0 = 0;
+    blocked.deliver_estates();
+    assert_eq!(blocked.world.lots[&id].kind, Commerce);
+    assert_eq!(blocked.world.finance.households[&124].cash, before);
+    assert!(blocked
+        .world
+        .finance
+        .housing
+        .as_ref()
+        .unwrap()
+        .orders
+        .is_empty());
+    blocked.restore(&blocked.encode()?)?;
     for _ in 0..23 * 720 {
         c.step();
     }

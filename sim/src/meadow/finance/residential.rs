@@ -706,7 +706,11 @@ mod tests {
                 }
             }
             println!("Seed {seed} first grade days {first:?}");
-            assert!(first[2] > 0 && first[2] <= 720);
+            assert!(first[2] > 0 && first[2] <= 360);
+            assert!(
+                (1..=720).contains(&first[4]),
+                "seed {seed} blocked from manor"
+            );
             assert!(c.valid_finance());
         }
         Ok(())
@@ -882,11 +886,47 @@ mod tests {
         println!(
             "Surface {surface} corner first days {first:?}, peak footprint {footprint}, businesses {businesses}"
         );
-        if surface {
-            assert!(first[4] > 0 && footprint >= 9);
-        }
+        assert!(first[6] > 0 && footprint >= 25);
         assert!(first[2] > 0 && first[2] <= 720);
         assert!(c.valid_finance() && c.valid_banking());
+        Ok(())
+    }
+    #[test]
+    fn voluntary_ancestral_return() -> Result<(), String> {
+        let mut c = town()?;
+        for _ in 0..95 * 720 {
+            c.step();
+        }
+        let homes: Vec<_> = c
+            .world
+            .finance
+            .households
+            .keys()
+            .copied()
+            .filter(|&i| floor(i) == 0)
+            .collect();
+        let (a, b) = (homes[0], homes[1]);
+        let founder = c.dynasty(a).unwrap().0;
+        for id in [a, b] {
+            fund(&mut c, id, 4000);
+        }
+        c.housing_day();
+        let m = c.world.finance.housing.as_mut().unwrap();
+        for id in [a, b] {
+            m.deeds.get_mut(&id).unwrap().since = 1;
+            m.improvements.insert(id, 4);
+            m.wear.remove(&id);
+        }
+        m.ancestral.insert(b, founder);
+        c.record_houses();
+        assert!(c.world.finance.housing.as_ref().unwrap().lost.contains(&b));
+        fund(&mut c, b, 10);
+        c.trade_homes();
+        c.record_houses();
+        assert_eq!(c.dynasty(b).unwrap().0, founder);
+        assert!(!c.world.finance.housing.as_ref().unwrap().lost.contains(&b));
+        assert!(c.world.finance.households[&a].cash >= 160);
+        c.restore(&c.encode()?)?;
         Ok(())
     }
     #[test]

@@ -131,6 +131,41 @@ fn gallery(m: &mut Mesh, door: bool, seed: u32) {
     block(m, V::new(0., 1.136, 0.069), 1.61, 0.033, 0.24, BRONZE);
 }
 
+// Twin galleries frame a clear central aisle beneath the cutaway camera.
+pub(super) fn arcades(m: &mut Mesh, p: V, w: f32, d: f32, house: u32) {
+    let h = 1.27 + 0.18 * (w - 3.);
+    for side in [-1., 1.] {
+        let center = p + V::new(side * (w - 1.), 0.063, 1. - d);
+        rect(m, center, 1.34, 2. * d - 2., BRONZE);
+        rect(
+            m,
+            center + V::Y * 0.007,
+            1.17,
+            2. * d - 2.15,
+            [0.06, 0.19, 0.21],
+        );
+        for i in 1..d as usize {
+            let at = center + V::Z * (d - 2. * i as f32);
+            block(m, at, 0.69, 0.24, 0.69, ASH);
+            m.ring(
+                (at + V::Y * 0.24).to_array(),
+                0.29,
+                0.24,
+                h - 0.24,
+                8,
+                BASALT,
+            );
+            for y in [0.27, h - 0.12] {
+                m.ring((at + V::Y * y).to_array(), 0.33, 0.33, 0.09, 8, GILT);
+            }
+            block(m, at + V::Y * h, 0.74, 0.15, 0.72, BRONZE);
+            block(m, at + V::Y * (h + 0.15), 0.47, 0.12, 0.47, FIRE);
+        }
+        let crest = center + V::Z * (1.96 - d);
+        block(m, crest, 1.21, h + 0.24, 0.16, BASALT);
+        sigil(m, crest + V::new(0., 0.4, 0.1), house);
+    }
+}
 pub(super) fn home(m: &mut Mesh, p: V, id: Id, w: f32, d: f32) {
     let seed = u32::from(id) * 117;
     let center = p + V::Z * (1. - d);

@@ -691,6 +691,31 @@ pub(super) fn draw(
             if state.grade >= 4 && d >= 3. && w >= 3. {
                 estate_gate(m, p, w, state.house, silk);
                 if state.grade >= 5 {
+                    // Stone drive through the arbour to the carriage doors.
+                    let gravel = [0.56, 0.45, 0.31];
+                    let run = 2. * d - 3.8;
+                    rect(m, p + V::new(1. - w, 0.032, -run * 0.5), 0.63, run, gravel);
+                    rect(
+                        m,
+                        p + V::new(1.26 - w, 0.033, -run + 0.2),
+                        1.15,
+                        0.44,
+                        gravel,
+                    );
+                    rect(
+                        m,
+                        p + V::new(0., 0.034, -d - 0.4),
+                        2. * w - 1.8,
+                        0.41,
+                        gravel,
+                    );
+                    for sign in [-1., 1.] {
+                        for j in 0..4 {
+                            let shrub =
+                                p + V::new(sign * (1.94 + j as f32 * 0.26), 0.21, -d + 0.12);
+                            cluster(m, shrub, V::new(0.18, 0.23, 0.17), u32::from(id) + j, LEAF);
+                        }
+                    }
                     // Extend the main roof into the court, leaving the fountain clear.
                     let hall = p - V::Z * 2.12;
                     let height = 2.06 + 0.34 * f32::from(state.grade - 5);

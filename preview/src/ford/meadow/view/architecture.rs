@@ -1321,37 +1321,90 @@ mod tests {
     }
     #[test]
     fn estate_gallery() {
-        for (grade, size) in [1., 1., 1., 2., 3., 4., 5., 5.].into_iter().enumerate() {
+        let mut gallery = std::env::var_os("OBSERVER_ESTATE_GALLERY").map(|dir| {
+            let terrain = observer_content::read_terrain(
+                &include_bytes!(
+                    "../../../../../../fantasysim-items/fixtures/observer/v1/terrain.json"
+                )[..],
+            )
+            .unwrap();
+            let gpu = pollster::block_on(crate::gpu::Gpu::new(
+                &wgpu::Instance::default(),
+                None,
+                terrain,
+            ))
+            .unwrap();
+            (dir, gpu, image::RgbImage::new(1440, 1080))
+        });
+        for (grade, size) in [1., 1., 1., 2., 3., 4., 5., 5., 3., 5., 3., 5.]
+            .into_iter()
+            .enumerate()
+        {
             let mut mesh = Mesh::default();
             let depth = if grade == 2 { 2. } else { size };
-            grounds::draw(
-                &mut mesh,
-                V::ZERO,
-                Homes,
-                4737,
-                (size, depth),
-                false,
-                Facade {
-                    grade: grade as u8,
+            if grade >= 8 {
+                let state = Facade {
                     house: grade as u32,
-                    features: if grade >= 4 { 7 } else { 0 },
+                    grade: if grade % 2 == 0 { 4 } else { 7 },
                     ..Default::default()
-                },
-            );
-            assert!(
-                mesh.0.iter().all(|v| v.iter().all(|n| n.is_finite())
-                    && v[0].abs() <= size + 0.01
-                    && v[2] <= 1.01
-                    && v[2] >= 0.99 - 2. * depth),
-                "tier {grade}"
-            );
-            if let Some(dir) = std::env::var_os("OBSERVER_ESTATE_MESHES") {
-                std::fs::write(
-                    std::path::Path::new(&dir).join(format!("tier{grade}.bin")),
-                    bytemuck::cast_slice(&mesh.0),
-                )
-                .unwrap();
+                };
+                grounds::hall_standards(&mut mesh, V::ZERO, size, state);
+                if grade < 10 {
+                    delve::home(&mut mesh, V::ZERO, 4737, size, size);
+                    delve::arcades(&mut mesh, V::ZERO, size, size, state.house);
+                } else {
+                    bough::complex(&mut mesh, V::ZERO, 4737, size, size);
+                }
+                assert!(mesh.0.iter().flatten().all(|v| v.is_finite()));
+            } else {
+                grounds::draw(
+                    &mut mesh,
+                    V::ZERO,
+                    Homes,
+                    4737,
+                    (size, depth),
+                    false,
+                    Facade {
+                        grade: grade as u8,
+                        house: grade as u32,
+                        features: if grade >= 4 { 7 } else { 0 },
+                        ..Default::default()
+                    },
+                );
+                assert!(
+                    mesh.0.iter().all(|v| v.iter().all(|n| n.is_finite())
+                        && v[0].abs() <= size + 0.01
+                        && v[2] <= 1.01
+                        && v[2] >= 0.99 - 2. * depth),
+                    "tier {grade}"
+                );
             }
+            if let Some((_, gpu, canvas)) = &mut gallery {
+                let camera = crate::scene::Camera {
+                    target: V::new(0., if grade < 4 { 1.58 } else { 0.8 }, 1. - depth),
+                    radius: (size * 4.15).max(7.75),
+                    pitch: if grade < 4 { 0.48 } else { 0.72 },
+                    yaw: 0.46,
+                };
+                let color = gpu.texture(360, 360, false);
+                let z = gpu.texture(360, 360, true);
+                gpu.board(&mesh);
+                gpu.vale = true;
+                gpu.draw(&color, &z, &camera, 11., 0.);
+                let shot = crate::report::read_gallery(gpu, &color).unwrap();
+                let photo = image::load_from_memory(&shot.jpeg).unwrap().to_rgb8();
+                image::imageops::replace(
+                    canvas,
+                    &photo,
+                    (grade % 4) as i64 * 360,
+                    (grade / 4) as i64 * 360,
+                );
+            }
+        }
+        if let Some((dir, _, canvas)) = gallery {
+            canvas
+                .save(std::path::Path::new(&dir).join("estates.jpg"))
+                .unwrap();
         }
     }
     #[test]
