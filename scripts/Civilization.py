@@ -51,13 +51,15 @@ def summarize(rows):
         statements = STATEMENTS + (("comforts",) if "investments" in cities[0] else ())
         if "expansions" in cities[0]:
             statements += ("domestic",)
+        if "crisis_losses" in cities[0]:
+            statements += ("overhead", "at_risk_days")
         accounts = row.get("accounts", [[0] * len(statements) for _ in cities])
         if "home_cash" in cities[0]:
             if (year and "accounts" not in row) or len(accounts) != TOWNS or any(
                 len(amounts) != len(statements) for amounts in accounts
             ):
                 raise ValueError(f"Incomplete statements at year {year}")
-            if "domestic" in statements and any(not 0 <= a[-1] <= a[-2] for a in accounts):
+            if "domestic" in statements and any(not 0 <= a[statements.index("domestic")] <= a[statements.index("comforts")] for a in accounts):
                 raise ValueError(f"Invalid local orders at year {year}")
             finances = dict(zip(statements, map(sum, zip(*accounts))))
             for key in ("home_cash", "firm_cash"):
@@ -86,6 +88,11 @@ def summarize(rows):
                 totals[key] = sum(t[key] for t in cities)
         if "expansions" in cities[0]:
             totals["expansions"] = sum(t["expansions"] for t in cities)
+        if "crisis_losses" in cities[0]:
+            for key in ("crisis_losses", "crew_cost", "floods"):
+                totals[key] = sum(t[key] for t in cities)
+            finances["emergency_due"] = sum(t["emergency_due"] for t in cities)
+            finances["gini"] = round(sum(t["gini"] for t in cities) / TOWNS, 1)
         if "spells" in cities[0]:
             for key in ("poor_home_days", "spells", "recoveries", "rises", "falls"):
                 totals[key] = sum(t[key] for t in cities)

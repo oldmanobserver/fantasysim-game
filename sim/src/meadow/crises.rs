@@ -43,6 +43,14 @@ pub struct Crises {
     reviewed: u64,
 }
 impl Crises {
+    #[cfg(test)]
+    pub(in crate::meadow) fn emergency_totals(&self) -> (i64, u64, u64) {
+        (
+            self.hazards.iter().map(|h| h.losses).sum(),
+            self.hazards.iter().map(|h| h.dispatches * FEE as u64).sum(),
+            self.hazards[1].resolved,
+        )
+    }
     pub(super) fn ongoing(&self) -> bool {
         self.hazards.iter().any(|h| h.active.is_some())
     }

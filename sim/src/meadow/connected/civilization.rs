@@ -119,9 +119,13 @@ fn sample(w: &Realm, c: &City) -> Value {
                 .values()
                 .map(|r| u64::from(r.deliveries))
                 .sum::<u64>();
+            let (losses,crews,floods)=town.world.crises.emergency_totals();
             let [births,deaths,recruits]=town.demographics();
             json!({
                 "births":births,"deaths":deaths,"recruits":recruits,
+                "crisis_losses":losses,"crew_cost":crews,"floods":floods,
+                "emergency_due":f.households.values().map(|a|a.emergency_due).sum::<i64>(),
+                "gini":town.world.wealth.inequality().unwrap_or_default().1,
                 "poor_home_days":town.world.wealth.poor_home_days,
                 "spells":town.world.wealth.spells,"recoveries":town.world.wealth.recoveries,
                 "rises":town.world.wealth.rises,"falls":town.world.wealth.falls,
@@ -181,7 +185,7 @@ fn trial(years: usize, weekly_zoning: bool) -> Result<(), String> {
     for year in 1..=years {
         let mut roots = [[0_u64; 2]; 4];
         let mut days = Vec::new();
-        let mut accounts = [[0_i64; 6]; 6];
+        let mut accounts = [[0_i64; 8]; 6];
         let mut distress = [[0_u32; 4]; 6];
         let (mut joined, mut ended) = (0, 0);
         for day in 0..YEAR {
@@ -229,6 +233,11 @@ fn trial(years: usize, weekly_zoning: bool) -> Result<(), String> {
                         .map(i64::from)
                         .sum(),
                     f.households.values().map(|a| i64::from(a.domestic)).sum(),
+                    f.firms.values().map(|a| a.overhead).sum(),
+                    f.households
+                        .keys()
+                        .filter(|&&h| town.vulnerable_home(h))
+                        .count() as i64,
                 ]) {
                     *total += amount;
                 }

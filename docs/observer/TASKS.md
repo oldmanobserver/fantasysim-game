@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Opportunity 4 | Track disaster costs and household risk in civilization reports
+
+The annual dashboard and CSVs separate business expenses, immediate family losses, public dispatch fees, resolved floods, outstanding bills, vulnerability and mean town inequality. Checked the previous log and exercised all 47 metrics on the first three years.
+
 ## 2026-12-30 | Opportunity 3 | Model unequal starting savings and direct planned jobs toward struggling districts
 
 New households in hiring markets retain cash based on earners and plot size. The Wealth view reports vulnerable homes by road network. Local pressure affects block scores and the choice among viable employer sites. The isolated street test passed through job loss, recovery and renewed hardship.
