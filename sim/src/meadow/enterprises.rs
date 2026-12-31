@@ -22,6 +22,10 @@ pub struct Enterprises {
     pub household_investments: u64,
     #[serde(default)]
     pub distributions: u64,
+    #[serde(default)]
+    pub reinvested: u64,
+    #[serde(default)]
+    pub bonuses: u64,
     failures: u64,
     rescues: u64,
 }
@@ -33,6 +37,8 @@ struct Book {
     founded: u64,
     #[serde(default)]
     normal_sales: i64,
+    #[serde(default)]
+    training: u8,
     profitable: u8,
     short: u8,
     expanded: bool,
@@ -79,6 +85,20 @@ fn workforce_buffer_respects_both_demand_and_cash() {
     assert_eq!(stable_jobs(60, 210, 10), 3);
     assert_eq!(stable_jobs(20, 700, 10), 2);
     assert_eq!(stable_jobs(0, 700, 10), 0);
+}
+
+// Two weeks of equipment servicing and cross-training, including worker stipends.
+fn renewal_price(staff: i64, cash: i64, payroll: i64, profit: i64) -> Option<i64> {
+    let cost = 14 * (3 + staff);
+    (staff >= 2 && profit > 0 && cash >= cost + 2 * COST + 7 * payroll).then_some(cost)
+}
+
+#[test]
+fn renewal_protects_unprofitable_and_cash_poor_crews() {
+    assert_eq!(renewal_price(3, 555, 33, 1), Some(84));
+    assert_eq!(renewal_price(3, 554, 33, 1), None);
+    assert_eq!(renewal_price(3, 555, 33, 0), None);
+    assert_eq!(renewal_price(1, 555, 11, 20), None);
 }
 
 impl Book {
@@ -249,11 +269,11 @@ impl City {
             if w.finance.market.is_some() {
                 // Let a profitable site try one extra hire. Unsold output
                 // cannot finance a whole crew out of accumulated reserves.
-                let buffered = w
-                    .enterprises
-                    .books
-                    .get(&id)
-                    .map_or(0, |b| stable_jobs(b.normal_sales, a.cash, wage));
+                let buffered = w.enterprises.books.get(&id).map_or(0, |b| {
+                    let jobs = stable_jobs(b.normal_sales, a.cash, wage);
+                    // A trained relief worker can stay on during a dip, within cash limits.
+                    jobs + i64::from(b.training > 0 && jobs > 0 && a.cash >= 7 * wage * (jobs + 1))
+                });
                 let current = a.sales / wage + i64::from(a.sales > a.wages + a.levy);
                 funding.min(current.max(buffered).clamp(1, 24) as usize)
             } else if w.finance.exports && !w.society.embargo() {
@@ -329,6 +349,7 @@ impl City {
                     kind: lot.kind,
                     founded: day,
                     normal_sales: 0,
+                    training: 0,
                     profitable: 0,
                     short: 0,
                     expanded: false,
@@ -343,6 +364,10 @@ impl City {
                     stake: None,
                 }
             });
+            if book.training > 0 {
+                book.training -= 1;
+                rebuild |= book.training == 0;
+            }
             // Private firms furlough staff after three loss-making reviews
             // in their affected sector. A cash failure still takes priority.
             let shock = f
@@ -433,6 +458,7 @@ impl City {
             book.short = if short { book.short + 1 } else { 0 };
             if book.short == 3 {
                 book.interrupted = 0;
+                book.training = 0;
                 book.bankrupt = Some(now);
                 book.stake = None;
                 if commercial {
@@ -494,6 +520,37 @@ impl City {
                 }
                 if stake.remaining == 0 || !f.households.contains_key(&stake.home) {
                     book.stake = None;
+                }
+            }
+            if book.training == 0
+                && roll.hiring
+                && f.market.is_some()
+                && !f.unlimited
+                && !shock
+                && !w.banking.city_owned(id)
+                && w.society.open(id)
+                && now.is_multiple_of(7)
+            {
+                if let Some(cost) = renewal_price(
+                    staff,
+                    account.cash,
+                    payroll,
+                    account.sales - account.wages - account.levy,
+                ) {
+                    let mut paid = 0;
+                    for worker in w.economy.residents.values().filter(|r| r.job == Some(id)) {
+                        if let Some(home) = f.households.get_mut(&worker.home) {
+                            home.cash += 2;
+                            paid += 2;
+                        }
+                    }
+                    account.cash -= cost;
+                    f.outside += cost - paid;
+                    roll.reinvested = roll.reinvested.saturating_add(cost as u64);
+                    roll.bonuses = roll.bonuses.saturating_add(paid as u64);
+                    book.training = 14;
+                    book.wear = book.wear.saturating_sub(2);
+                    rebuild = true;
                 }
             }
             if book.expanded && roll.hiring {
@@ -600,6 +657,7 @@ impl City {
         r.last_tick <= w.ticks
             && (r.last_tick == 0 || r.last_tick % 720 == 480)
             && r.opened <= events
+            && r.bonuses <= r.reinvested / 7
             && r.expansions <= events
             && r.household_investments <= r.expansions
             && r.distributions <= r.household_investments.saturating_mul(75)
@@ -621,6 +679,8 @@ impl City {
                                 .is_some_and(|l| l.kind == Homes && l.built())
                             && w.finance.households.contains_key(&s.home)
                     })
+                    && b.training <= 14
+                    && (b.training == 0 || b.bankrupt.is_none())
                     && b.floors_added <= 2
                     && b.wear <= 6
                     && (b.kind != Farms || (!b.cooperative && b.wear == 0 && b.floors_added == 0))
@@ -649,6 +709,7 @@ impl City {
             format!("Sites {}   Bankrupt {closed}", r.books.len()),
             format!("Founded {}   Expanded {}", r.opened, r.expansions),
             format!("Failures {}   Restarts {}", r.failures, r.rescues),
+            format!("Reinvested {} / staff {}", r.reinvested, r.bonuses),
         ];
         if let Some(m) = &self.world.finance.market {
             out.extend((0..3).map(|i| m.line(i)));
@@ -683,6 +744,9 @@ impl City {
                 })
                 .count();
             out.push(format!("{label} {id}   Founded D{}", b.founded));
+            if b.training > 0 {
+                out.push(format!("Cross-training {}d left", b.training));
+            }
             let site = self.premises(id);
             let area = if !site.district {
                 "Local"

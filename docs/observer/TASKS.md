@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Generations 1 | Invest private profits in maintenance and crew training
+
+Two-week renewals require profit, two workers and retained expansion and payroll reserves. Workers share the cost as stipends, equipment is serviced and a buffered shift remains subject to sales and cash. Nine enterprise tests passed.
+
 ## 2026-12-30 | Local livelihoods 6 | Record employment gains, late population losses and trial stability
 
 Desktop verification passed including replay and capture. Final workspace suite passed 504 tests. Two completed twenty-year runs matched, one weekly development year passed and all 32 dashboard options rendered across 20 years in a script check. Investigate two earlier Windows trial crashes. Design and content changes in fantasysim-items at f35cfdf. See docs/observer/Civilization.md.
