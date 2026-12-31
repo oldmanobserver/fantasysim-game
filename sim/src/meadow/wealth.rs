@@ -266,6 +266,34 @@ mod tests {
     use super::*;
 
     #[test]
+    fn poverty_and_recovery_on_a_street_without_jobs() -> Result<(), String> {
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        c.edit(tile(1, 5).unwrap(), tile(20, 5).unwrap(), Road);
+        c.edit(tile(1, 6).unwrap(), tile(6, 8).unwrap(), Homes);
+        c.finance_action(finance::Action::Hiring)?;
+        c.finance_action(finance::Action::Markets)?;
+        if c.world.finance.exports {
+            c.finance_action(finance::Action::Trade)?;
+        }
+        for _ in 0..30 * 720 {
+            c.step();
+        }
+        assert!(c.world.wealth.spells > 0 && c.world.wealth.poor_home_days > 0);
+        assert_eq!(c.world.wealth.recoveries, 0);
+        c.restore(&c.encode()?)?;
+        c.finance_action(finance::Action::Trade)?;
+        c.edit(tile(1, 3).unwrap(), tile(12, 4).unwrap(), Industry);
+        c.edit(tile(13, 3).unwrap(), tile(18, 4).unwrap(), Commerce);
+        for _ in 0..60 * 720 {
+            c.step();
+        }
+        assert!(c.world.wealth.recoveries > 0);
+        assert!(c.valid_finance() && c.valid_wealth());
+        c.restore(&c.encode()?)?;
+        Ok(())
+    }
+
+    #[test]
     fn recovery_needs_two_unbroken_weeks() {
         let mut old = None;
         for (day, cash) in (0..7)

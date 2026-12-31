@@ -19,6 +19,7 @@ pub(super) struct Projection {
     jobs: Vec<(Id, Id, i64)>,
     shops: Vec<Id>,
     districts: Vec<Id>,
+    mouths: BTreeMap<Id, i64>,
     auction: competition::Auction,
     baskets: Vec<([Option<Id>; 2], [i64; 2])>,
 }
@@ -170,6 +171,14 @@ impl Finance {
     // are one-off balance changes, outside this estimate.
     pub fn monthly_net(&self) -> i64 {
         (self.net + self.recent.iter().sum::<i64>()) * 30 / (1 + self.recent.len() as i64)
+    }
+    fn cottage_pay(&self, delta: i64, hiring: bool, embargo: bool) -> i64 {
+        let income = self.cottage_income() + delta;
+        if hiring && self.market.is_some() && !self.unlimited && (!self.exports || embargo) {
+            income / 3
+        } else {
+            income
+        }
     }
     fn cottage_income(&self) -> i64 {
         7 - i64::from(self.tax.saturating_sub(15) / 5)
@@ -526,6 +535,9 @@ impl City {
             f.households = homes;
             f.firms = firms;
             for (&rid, r) in &w.economy.residents {
+                if w.enterprises.hiring && f.market.is_some() && !f.unlimited {
+                    *plan.mouths.entry(r.home).or_default() += 1;
+                }
                 if let Some(j) = r.job {
                     if w.enterprises.hiring && w.lots[&j].kind == Commerce {
                         *plan.auction.staff.entry(j).or_default() += 1;
@@ -639,14 +651,21 @@ impl City {
             v.revenue = 0;
         }
         f.hardship = 0;
-        let work = (f.cottage_income() + w.cycles.cottage_delta()) * days;
+        let work = f.cottage_pay(
+            w.cycles.cottage_delta(),
+            w.enterprises.hiring,
+            w.society.embargo(),
+        ) * days;
         for ((&id, home), &(suppliers, prices)) in f.households.iter_mut().zip(&plan.baskets) {
             // Cottage work earns the household a basic income from outside the settlement.
             f.outside -= work;
             home.cash += work;
             home.suppliers = suppliers;
             let total = prices[0] + prices[1];
-            let invoice = total * days + home.fraction;
+            // The household shares staples. Extra portions follow the same
+            // supplier prices and split as the original basket.
+            let extra = (plan.mouths.get(&id).copied().unwrap_or(1) - 1).max(0);
+            let invoice = (total + total * extra / 4) * days + home.fraction;
             home.fraction = invoice % 100;
             let bill = invoice / 100;
             let spent = home.cash.min(bill);
@@ -832,7 +851,11 @@ impl City {
         lines.push(format!("{}d trend / 30 days  {trend:+}", f.through.min(30)));
         lines.push(format!(
             "Cottage work  {} cr per home",
-            f.cottage_income() + self.world.cycles.cottage_delta()
+            f.cottage_pay(
+                self.world.cycles.cottage_delta(),
+                self.world.enterprises.hiring,
+                self.world.society.embargo()
+            )
         ));
         lines.push("Above 15% slows cottage trade.".into());
         lines

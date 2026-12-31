@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Mobility 3 | Price household essentials by family size and expose cottage work to export interruptions
+
+Market households with hiring pay one quarter basket per additional resident. Cottage pay falls to a third when exports close. The isolated street test recorded poverty without jobs, save reload and recovery after reopening and building employers.
+
 ## 2026-12-30 | Mobility 2 | Plan first homes for working children on their local road network
 
 Auto homes reviews local demand weekly after displaced families. Require funding, meals, available work and a compatible lot. The funded and unfunded move test passed with family background preserved.
