@@ -564,6 +564,9 @@ impl City {
     // Match a single outside-owned operating business each month. A local
     // employee has priority and the buyer retains a working reserve.
     pub(in crate::meadow) fn family_acquisition(&mut self) {
+        self.family_offer(false)
+    }
+    pub(super) fn family_offer(&mut self, rescue: bool) {
         let w = &self.world;
         let bank = &w.banking;
         let f = &w.finance;
@@ -577,16 +580,32 @@ impl City {
             .filter(|&(&id, a)| {
                 !bank.equity.contains_key(&id)
                     && !bank.notes.contains_key(&id)
-                    && a.profit() > 0
                     && self.district(id).is_some()
                     && !self.premises(id).cooperative
-                    && !self.premises(id).closed
+                    && if rescue {
+                        w.enterprises.for_sale(id, w.ticks)
+                            && w.society.open(id)
+                            && !bank.barred.contains_key(&id)
+                    } else {
+                        a.profit() > 0 && !self.premises(id).closed
+                    }
             })
             .min_by_key(|&(&i, a)| (a.value + a.cash, i));
         let Some((&firm, account)) = offer else {
             return;
         };
-        let price = account.value + account.cash;
+        // Outside owners accept half land value for distressed premises.
+        // Four payrolls go into the business and remain on the local ledger.
+        let working = if rescue {
+            (44 - account.cash).max(0)
+        } else {
+            0
+        };
+        let price = if rescue {
+            account.value / 2 + account.cash + working
+        } else {
+            account.value + account.cash
+        };
         let families = self.owner_families();
         let mut counts = BTreeMap::<u64, usize>::new();
         for owner in bank.equity.values().flatten() {
@@ -618,7 +637,8 @@ impl City {
         };
         let w = &mut self.world;
         w.finance.households.get_mut(&home).unwrap().cash -= price;
-        w.finance.outside += price;
+        w.finance.outside += price - working;
+        w.finance.firms.get_mut(&firm).unwrap().cash += working;
         w.banking.equity.insert(firm, Some(home));
     }
 }

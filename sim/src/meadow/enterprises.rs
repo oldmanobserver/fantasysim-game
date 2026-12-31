@@ -136,6 +136,12 @@ impl Enterprises {
             self.books.values().filter(|b| b.bankrupt.is_some()).count(),
         )
     }
+    pub(super) fn for_sale(&self, id: Id, tick: u64) -> bool {
+        self.books
+            .get(&id)
+            .and_then(|b| b.bankrupt)
+            .is_some_and(|since| (tick + 240) / 720 >= since + 4)
+    }
     pub(super) fn open(&self, id: Id) -> bool {
         self.books
             .get(&id)
@@ -301,6 +307,18 @@ impl City {
         if w.ticks % 720 != 480 || w.enterprises.last_tick >= w.ticks {
             return;
         }
+        if w.finance
+            .housing
+            .as_ref()
+            .is_some_and(|m| m.active && m.development)
+            && w.enterprises
+                .books
+                .keys()
+                .any(|&id| w.enterprises.for_sale(id, w.ticks))
+        {
+            self.family_offer(true);
+        }
+        let w = &self.world;
         let idle = if w.enterprises.hiring && w.finance.market.is_some() && !w.finance.unlimited {
             self.idle_districts()
         } else {

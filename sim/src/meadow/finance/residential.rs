@@ -716,6 +716,43 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn private_development_family_rescue() -> Result<(), String> {
+        let mut c = town()?;
+        c.development_policy();
+        let h = *c.world.finance.households.keys().next().unwrap();
+        let firm = *c
+            .world
+            .finance
+            .firms
+            .keys()
+            .find(|&&i| c.world.lots[&i].kind == Industry)
+            .unwrap();
+        c.finance_action(finance::Action::Trade)?;
+        let f = &mut c.world.finance;
+        f.outside += std::mem::take(&mut f.firms.get_mut(&firm).unwrap().cash);
+        for _ in 0..4 * 720 {
+            c.step();
+        }
+        assert!(c.premises(firm).closed);
+        fund(&mut c, h, 50000);
+        c.world
+            .finance
+            .housing
+            .as_mut()
+            .unwrap()
+            .improvements
+            .insert(h, 2);
+        for _ in 0..4 * 720 {
+            c.step();
+        }
+        assert_eq!(c.world.banking.portfolio(h).next(), Some(firm));
+        assert!(!c.premises(firm).closed);
+        assert!(c.valid_banking() && c.valid_finance());
+        c.restore(&c.encode()?)?;
+        assert_eq!(c.world.banking.portfolio(h).next(), Some(firm));
+        Ok(())
+    }
+    #[test]
     fn family_business() -> Result<(), String> {
         let mut c = town()?;
         c.housing_day();
