@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Integration 1 | Evaluate shelter and job capacity before disaster journeys
+
+Prefer connected construction and affordable housing permits to temporary beds. Hiring towns require work before accepting an early arrival. After 60 days the job condition relaxes while shelter is still required. The reception check passed.
+
 ## 2026-12-30 | Refuge 6 | Record replicated six-city preparedness trials and desktop checks
 
 Verification 20261230-203734-930 passed all 522 tests, replay, capture and route targets. Four eight-year runs completed. Paired policies reduced spending and food shortages while disaster arrivals held steady. All 59 metrics rendered across the two final dashboards. See Civilization.md.

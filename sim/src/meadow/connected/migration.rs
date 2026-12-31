@@ -109,6 +109,60 @@ impl City {
         score.saturating_sub(poor / 4 + gini / 8)
     }
 }
+impl Frontier {
+    // A family needs a whole home, not scattered spare beds. Projects have
+    // priority over tents. The destination queue and journey lock prevent
+    // simultaneous promises of the same capacity.
+    fn reception(&self, c: &City, (people, roots, days): (usize, u8, u32)) -> Option<u32> {
+        let f = &c.world.finance;
+        let free = f.available() - f.arrears - f.debt;
+        let vacancies = c.vacancies();
+        let housing = c
+            .world
+            .plots
+            .keys()
+            .filter_map(|&id| {
+                let lot = c.world.lots[&id];
+                let rule = c.zone_rule(id);
+                if lot.kind != Homes
+                    || lot.built()
+                    || c.disaster_work(id).is_some()
+                    || (rule.mode == 2 && rule.mask & roots == 0)
+                {
+                    return None;
+                }
+                let net = c.district(id)?;
+                let jobs = vacancies.get(&net).copied().unwrap_or(0);
+                Some((u32::from(c.room(id) as usize >= people) * 40 + 60, jobs))
+            })
+            .max_by_key(|&(beds, jobs)| beds + jobs.min(5) * 12);
+        let permit = || {
+            if !self.auto_homes || free < super::relief::PERMIT + super::relief::RESERVE {
+                return None;
+            }
+            let (a, _) = self.frontage(c, Homes, false)?;
+            let jobs = adjacent(a)
+                .filter_map(|r| vacancies.get(&c.network[r as usize]))
+                .copied()
+                .max()
+                .unwrap_or(0);
+            Some((45, jobs))
+        };
+        let camp = || {
+            if !c.world.society.camps_open() || f.arrears > 0 || free < 4 + 7 * people as i64 {
+                return None;
+            }
+            Some((10, vacancies.values().copied().sum()))
+        };
+        let (beds, jobs) = housing.or_else(permit).or_else(camp)?;
+        // After two months prioritize escape from prolonged displacement.
+        if c.world.enterprises.hiring && jobs == 0 && days < 60 {
+            return None;
+        }
+        Some(beds + jobs.min(5) * 12 + c.opportunity() / 4)
+    }
+}
+
 fn route(c: &City) -> Option<Vec<Id>> {
     if !c.world.society.permits_migration() || c.world.trade.closed {
         return None;
@@ -187,6 +241,10 @@ impl Realm {
                 continue;
             };
             let origin = self.town(live, i);
+            let request = origin.world.society.refugee_request();
+            if !voluntary && request.is_none() && !origin.world.society.can_depart() {
+                continue;
+            }
             let cost = origin.living_cost();
             let baseline = (voluntary
                 && (cost.is_some() || origin.cycle().is_some_and(crisis::Cycle::dynamic)))
@@ -221,6 +279,8 @@ impl Realm {
                         } else {
                             lodging
                         }
+                    } else if let Some(group) = request {
+                        m.frontier.reception(c, group)?
                     } else {
                         c.total.open.iter().sum()
                     };
@@ -445,6 +505,20 @@ mod tests {
         }
         assert_eq!(w.book.members[1].frontier.arrived, 1);
         w.stage(&c)?;
+        Ok(())
+    }
+    #[test]
+    fn integration_reception_checks_work_and_shelter() -> Result<(), String> {
+        let mut c = town();
+        let f = Frontier::default();
+        assert!(f.reception(&c, (3, 7, 0)).is_some());
+        c.crisis_action(crises::Action::Camps)?;
+        assert!(f.reception(&c, (3, 7, 60)).is_none());
+        c.crisis_action(crises::Action::Camps)?;
+        c.finance_action(finance::Action::Hiring)?;
+        c.world.finance.firms.clear();
+        assert!(f.reception(&c, (3, 7, 59)).is_none());
+        assert!(f.reception(&c, (3, 7, 60)).is_some());
         Ok(())
     }
     #[test]

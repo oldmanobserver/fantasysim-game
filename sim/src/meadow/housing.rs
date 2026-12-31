@@ -614,12 +614,29 @@ impl Society {
     pub fn waiting_families(&self) -> usize {
         self.population.housing.waiting.len()
     }
-    pub(in crate::meadow) fn depart(&mut self, world: u64, map: u64) -> Option<Party> {
-        let h = &mut self.population.housing;
-        let index = h
+    pub(in crate::meadow) fn can_depart(&self) -> bool {
+        self.departure_index().is_some()
+    }
+    fn departure_index(&self) -> Option<usize> {
+        self.population
+            .housing
             .waiting
             .iter()
-            .position(|g| !g.arriving && (g.lodging == 0 || g.days >= 30))?;
+            .position(|g| !g.arriving && (g.lodging == 0 || g.days >= 30))
+    }
+    pub(in crate::meadow) fn refugee_request(&self) -> Option<(usize, u8, u32)> {
+        let g = &self.population.housing.waiting[self.departure_index()?];
+        g.disaster.then(|| {
+            (
+                g.members.len(),
+                g.roots.iter().fold(0, |mask, r| mask | r),
+                g.days,
+            )
+        })
+    }
+    pub(in crate::meadow) fn depart(&mut self, world: u64, map: u64) -> Option<Party> {
+        let index = self.departure_index()?;
+        let h = &mut self.population.housing;
         let mut group = h.waiting.remove(index)?;
         group.lodging = 0;
         let identities = group
