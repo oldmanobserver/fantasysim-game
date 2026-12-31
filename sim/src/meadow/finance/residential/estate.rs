@@ -151,3 +151,24 @@ fn deed_keeps_mortgage() {
     m.remove(12);
     assert!(m.deeds.is_empty());
 }
+
+pub(super) fn upkeep(grade: u8, a: &mut Account, outside: &mut i64) -> bool {
+    let cost = i64::from(grade.saturating_sub(2)).pow(2) * 4;
+    if a.cash < cost + 50 {
+        return false;
+    }
+    a.cash -= cost;
+    *outside += cost;
+    true
+}
+#[test]
+fn upkeep_preserves_food_money() {
+    let mut a = Account {
+        cash: 150,
+        ..Default::default()
+    };
+    let mut outside = 0;
+    assert!(upkeep(7, &mut a, &mut outside));
+    assert!(!upkeep(7, &mut a, &mut outside));
+    assert_eq!((a.cash, outside), (50, 100));
+}

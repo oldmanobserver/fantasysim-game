@@ -37,6 +37,7 @@ impl HousingMarket {
 impl City {
     pub(super) fn maintain_homes(&mut self) {
         let m = self.world.finance.housing.as_ref().unwrap();
+        let day = self.day();
         let landlords: BTreeMap<_, _> = m
             .rentals
             .iter()
@@ -52,6 +53,20 @@ impl City {
         let m = f.housing.as_mut().unwrap();
         for (&id, t) in &m.contracts {
             let wear = m.wear(id);
+            let grade = m.grade(id);
+            if t.owned && grade >= 3 && day % 30 == u64::from(id) % 30 {
+                let Some(account) = f.households.get_mut(&id) else {
+                    continue;
+                };
+                if !estate::upkeep(grade, account, &mut f.outside) {
+                    m.wear.insert(id, (wear + 2).min(6));
+                    if wear >= 4 {
+                        m.improvements.insert(id, grade - 1);
+                        m.wear.insert(id, 2);
+                    }
+                    continue;
+                }
+            }
             if t.missed > 0 || t.late > 0 || disconnected.contains(&id) {
                 m.wear.insert(id, (wear + 1).min(6));
             } else if wear > 0 {
