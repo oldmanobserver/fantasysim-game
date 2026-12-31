@@ -2,6 +2,10 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Integration | December 30
+
+See [Integration trials](Civilization.md#integration-trials). Next address shelter overflow in years two and six. Compare short-term hosting, extra paid beds and earlier exceptions to the vacancy check for unsheltered families. Track exposure, camp costs and work after day 30 across additional seeds. Keep tight budgets and tests for jobless destinations.
+
 ## Refuge | December 30
 
 See [Refuge trials](Civilization.md#refuge-trials). Next compare destination vacancies and available jobs before displaced households depart. Track housing, repeated moves and employment for 90 days after arrival. Separate the effects of grain storage and levees across additional seeds, including an unfunded response.

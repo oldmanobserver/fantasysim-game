@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Integration 4 | Record integration tradeoffs in two eight-year regional trials
+
+Desktop verification 20261230-204715-731 passed 525 tests, replay, capture and route targets. Both eight-year trials passed reload comparisons. All 68 measures rendered. Fewer disaster arrivals and more local returns came with increased unsheltered exposure. See Civilization.md.
+
 ## 2026-12-30 | Integration 3 | Preserve household recovery histories through family succession
 
 Families keep up to four resettlement episodes across local and intercity moves. Independent children copy completed history, and a child succeeding a parent advances the generation. Succession, branching, first lease and extended housing checks passed. Updated player guide and sibling design records in fantasysim-items 32daeba.

@@ -49,6 +49,31 @@ The corrected run completed 5,184,000 realm steps and 31,104,000 city steps. All
 
 Stopped the original pre-fix run after five complete checkpoints. Population rose from 84 to 677 in year one and 2,361 in year five. Yearly processing rose from 37.6 to 407.2 seconds. The 95th percentile day rose from 204 to 1,513 ms. At year five, cash totaled 406,227 crowns, but Map 2 held only 1,260. Employment ranged from 27% to 47% and every city was below 75% on every daily sample in years three through five. Map 5 reached only 103 residents while the other five each passed 440. This is evidence of uneven development and a scaling concern. The different code revisions and overlapping verification work limit precise timing comparisons.
 
+## Integration trials
+
+Repeated the two eight-year scenarios in Refuge trials with the new admission rules and 90-day reviews. Each includes six towns, 17,280 city-days and 48 town comparisons across annual reloads. Both report dashboards rendered all 68 measures across eight years. Logs are target/civ-integration.log and target/civ-integration-plus.log. The prepared run enables both surplus grain collection and levee maintenance.
+
+| Measure | Camps | Camps, grain and levees |
+| --- | ---: | ---: |
+| Closing residents | 289 | 264 |
+| Disaster arrivals, people | 104 | 97 |
+| Rehoused in original town, households | 50 | 40 |
+| Unsheltered person-days | 336 | 362 |
+| Household-days waiting from day 30 | 629 | 628 |
+| High social strain, city-days | 622 | 558 |
+| Stable at 90 days / reviews completed | 43 / 60 | 33 / 48 |
+| Stable among incoming families / incoming reviews | 15 / 19 | 9 / 17 |
+| Displaced again before review | 0 | 0 |
+| Worked / observed home-days in first 30 days | 1,537 / 1,997 | 1,409 / 1,637 |
+| Worked / observed home-days from days 31 to 90 | 3,079 / 3,660 | 2,461 / 2,940 |
+| Low employment, city-days | 5,387 | 5,050 |
+| Food shortfalls, city-days | 1,927 | 1,062 |
+| Lodging, crowns | 9,740 | 6,409 |
+
+The previous runs saw 196 disaster arrivals each, 35 and 23 local returns, and 6,559 and 6,667 low-employment city-days. Fewer people crossed and more families found local housing under the new rules. Unsheltered exposure increased from 59 and 64 person-days. All exposure occurred in years two and six. Year six alone accounted for 240 and 248 person-days. Check shelter capacity and exceptions for unsheltered households before tightening admission rules.
+
+Reviews start at rehousing. Stable means employment on at least 60 daily observations including the last 14 and no outstanding emergency bill on day 90. Open episodes at the end are excluded from the completion count. Intercity arrivals are counted per person crossing. Local returns and outcomes count household episodes. Changing admission rules also changes the populations being compared. These runs do not isolate causes or measure lifetime outcomes. Separate automated tests cover actual child succession and a synthetic six-generation chain of new households.
+
 ## Refuge trials
 
 Eight years, six towns, 17,280 city-days per run. Repeat the disaster stress settings below with automatic lodging in both runs. Leave OBSERVER_CIV_PREPARED unset for the first run and set it to on for the second to enable grain collection and levee renewal together. Both trials were repeated. All annual regional gameplay measures matched across repeats. Each run verified all six towns after every annual reload. Use scripts/Civilization.py on target/civ-refuge-final.log and target/civ-prepared-final.log for the two local reports.
