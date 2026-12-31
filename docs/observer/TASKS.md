@@ -1,5 +1,21 @@
 # Fantasy Observer | Session tracker
 
+## Business and agricultural growth | BAG-01 through BAG-12
+
+Built on completed PD-08 (69ff799). Game changes are in sim/src/meadow (parcel, enterprises/development, investment, banking, finance, competition and economy), sim/tests/business_growth.rs, preview/src/ford/meadow and [Alder Vale](../../Alder-Vale.md#watching-businesses-acquire-land). Companion fantasysim-items commit d88343b updates the 2026/Requirements player requirements and development roadmap plus docs/observer/CONTENT.md. No terrain fixture or dependency changes.
+
+- BAG-01 to BAG-03 preserved the PD-08 trade baseline, shared residential land checks and introduced paid construction with delivery checks. Repainting a site can cancel the order without charge.
+- BAG-04 to BAG-06 exercised six improvements per sector, including constrained farms. BAG-07 and BAG-08 moved firms on the same road and freight networks, preserved startup valuations and left reusable shells. An in-flight move reloaded and replayed identically. Tested title, credit, stock and reopening.
+- BAG-09 and BAG-10 added model changes, a construction badge, inspection and news. Set OBSERVER_BUSINESS_GALLERY to an existing directory and run the business_gallery preview test for twelve native renders. Reviewed the human gallery, enlarged the courtyard models, then checked plot bounds and kept outbuildings clear of specialized working beds. Independent review of cultural variants, interiors and scale in the running game remains open.
+- BAG-11 and BAG-12 exercised ordinary Single hiring as well as crew capacity. Family owners previously collected all operating profit. While saving toward construction they now leave up to half in the firm. The day 420 workshop retained 290 crowns instead of 18. Dividend, family rescue and accounting checks passed.
+
+Verification on Windows passed formatting, strict Clippy on both libraries and tests, 411 active simulation library tests, 243 active preview library tests and ten active simulation integration tests. Additional runs:
+
+- Run cargo test --locked -p observer-sim --test business_growth -- --ignored --nocapture. Without grants, the riverside farm moved and reached 5×8. The open road-end farm reached 8×8 on day 696 and the shop reached 5×5 on day 460. The separate workshop reached 5×5 on day 2268. Reloaded after footprint changes.
+- Run cargo test --locked -p observer-sim --lib -- --ignored business_live_century estate_scale --nocapture. A small street ran 100 live years, ending with 12 residents and three firms. The scale trial reloaded at days 1, 10, 20 and 30, ending at 1,127 households, 3,403 residents and 4,171,108 save bytes in about 380 seconds. This measures the opening month at scale.
+- Run cargo test --locked -p observer-sim --test private_development -- --include-ignored --nocapture. Bankruptcy fell from 51 to two after exports resumed, matching PD-08. The hybrid run used one live day and 359 projected days per year with reloads every 25 years. Year 500 ended at 118 residents, 87 firms and 33 bankruptcies, compared with 118, 85 and 33 before BAG. Watch persistent vacancies in play. A fully live 500-year run, independent gameplay acceptance and release remain open.
+
+
 ## 2026-12-31 | F9 game logs and report archive
 
 The game preview records current and previous session logs under FantasyObserver/Logs, each capped at 2 MiB. F9 offers both together by default. See Alder-Vale.md, Sending feedback. No simulation or fantasysim-items changes for this work. The sibling fantasysim-website-manage adds private log viewing, ZIP download and migration v0.2. Roll out management first, apply v0.2, then release fantasysim-website and the game. No production changes made.

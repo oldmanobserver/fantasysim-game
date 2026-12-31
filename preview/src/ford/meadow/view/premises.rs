@@ -199,6 +199,21 @@ fn premises_obey_plot_boundaries() {
     }
 }
 
+pub(super) fn rear_bays(k: Use, w: f32, d: f32, grade: u8, dedicated: bool) -> i32 {
+    if grade < 3
+        || d < 3.
+        || w < 2.
+        || (dedicated && ((k == Commerce && w < 4.) || (k == Industry && grade < 4)))
+    {
+        0
+    } else if grade >= 6 && !dedicated {
+        3
+    } else if grade >= 4 {
+        2
+    } else {
+        1
+    }
+}
 /// Auxiliary buildings sit behind the original frontage. Leave the gate clear.
 pub(super) fn extension(
     m: &mut Mesh,
@@ -207,6 +222,7 @@ pub(super) fn extension(
     (w, d): (f32, f32),
     style: u8,
     (grade, building, worn): (u8, bool, bool),
+    dedicated: bool,
 ) {
     let trim = match (worn, style, k) {
         (true, _, _) => [0.28, 0.23, 0.18],
@@ -245,13 +261,15 @@ pub(super) fn extension(
         return;
     }
     let wall = if worn || style == 1 { ROCK } else { PLASTER };
-    let bays = if grade >= 6 {
-        3
-    } else if grade >= 4 {
-        2
-    } else {
-        1
-    };
+    // Special venues already use the central yard. Keep their back entrance and seating clear.
+    if !dedicated && grade >= 4 && w >= 4. && d >= 4. {
+        if k == Farms {
+            granary(m, p, w, trim, wall);
+        } else {
+            courtyard(m, p, k, w, d, trim, worn);
+        }
+    }
+    let bays = rear_bays(k, w, d, grade, dedicated);
     for n in 0..bays {
         let a = p + V::new(
             1. - w + 2. * n as f32 * (w - 1.) / (bays - 1).max(1) as f32,
@@ -315,6 +333,7 @@ fn business_extension_mesh() {
                         (w, w),
                         style,
                         (grade, building, false),
+                        false,
                     );
                     assert!(!m.0.is_empty());
                     assert!(m.0.iter().all(|v| v[0].abs() <= w
@@ -324,5 +343,164 @@ fn business_extension_mesh() {
                 }
             }
         }
+    }
+}
+
+fn granary(m: &mut Mesh, p: V, w: f32, trim: Color, wall: Color) {
+    // A raised threshing barn and two grain carts beside the front lane.
+    let a = p + V::new(2.65 - w, 0., -0.22);
+    block(m, a, 1.72, 1.2, 1.48, wall);
+    roof(m, a + V::Y * 1.2, 1.94, 1.68, 0.67, trim);
+    for x in [-0.76, 0., 0.76] {
+        block(m, a + V::new(x, 0., 0.75), 0.09, 1.24, 0.09, WOOD);
+    }
+    for x in [-0.36, 0.36] {
+        let door = a + V::new(x, 0., 0.76);
+        block(m, door, 0.62, 0.94, 0.06, WOOD);
+        crate::actors::rod(
+            m,
+            door + V::new(-0.28, 0.08, 0.04),
+            door + V::new(0.28, 0.85, 0.04),
+            0.045,
+            0.045,
+            ROCK,
+        );
+    }
+    if w >= 6. {
+        for side in [-1., 1.] {
+            let cart = p + V::new(1.73 * side, 0.21, 0.);
+            block(m, cart, 0.88, 0.17, 0.66, WOOD);
+            for x in [-0.22, 0.22] {
+                block(
+                    m,
+                    cart + V::new(x, 0.17, 0.),
+                    0.41,
+                    0.41,
+                    0.58,
+                    [0.88, 0.5, 0.08],
+                );
+                for z in [-0.38, 0.38] {
+                    let axle = cart + V::new(x, 0., z);
+                    crate::actors::rod(m, axle, axle + V::Z * z.signum() * 0.08, 0.21, 0.21, WOOD);
+                }
+            }
+        }
+    }
+}
+
+fn courtyard(m: &mut Mesh, p: V, k: Use, w: f32, d: f32, trim: Color, worn: bool) {
+    // Side galleries along the two outer rows face the central work area.
+    let shop = k == Commerce;
+    let center = p + V::Z * (1. - d);
+    rect(
+        m,
+        center + V::Y * 0.014,
+        2. * w - 2.7,
+        2. * d - 3.5,
+        [0.51, 0.42, 0.31],
+    );
+    for side in [-1., 1.] {
+        let a = center + V::X * side * (w - 0.94);
+        let len = 2. * d - 4.4;
+        let h = if shop { 1.27 } else { 1.68 };
+        block(
+            m,
+            a,
+            1.35,
+            h,
+            len,
+            if shop && !worn { PLASTER } else { ROCK },
+        );
+        roof(m, a + V::Y * h, 1.72, len + 0.28, 0.54, trim);
+        block(m, a + V::Z * (len * 0.5), 0.74, 0.87, 0.095, WOOD);
+        for j in 0..(d as i32 - 2) {
+            let q = a + V::new(-0.69 * side, 0., len * 0.5 - 0.8 - 2. * j as f32);
+            block(m, q, 0.09, 1.01, 1.3, WOOD);
+            block(
+                m,
+                q + V::new(-0.065 * side, 0.39, 0.),
+                0.075,
+                0.56,
+                1.14,
+                SLATE,
+            );
+            if shop && !worn {
+                for i in -3..=3 {
+                    block(
+                        m,
+                        q + V::new(-0.33 * side, 0.95, i as f32 * 0.21),
+                        0.73,
+                        0.09,
+                        0.21,
+                        if i % 2 == 0 { trim } else { PLASTER },
+                    );
+                }
+                block(m, q - V::X * side * 0.38, 0.48, 0.34, 1.36, WOOD);
+            } else {
+                for i in 0..4 {
+                    block(
+                        m,
+                        q + V::new(-0.41 * side, 0.13 * i as f32, 0.),
+                        0.67,
+                        0.11,
+                        1.21,
+                        if i % 2 == 0 { BRICK } else { WOOD },
+                    );
+                }
+            }
+        }
+        for i in 0..3 {
+            let q = p + V::new((w - 0.55) * side, 0., 0.46 - i as f32 * 0.46);
+            block(m, q, 0.63, 0.46, 0.42, WOOD);
+            block(
+                m,
+                q + V::Y * 0.46,
+                0.57,
+                0.09,
+                0.36,
+                if worn { ROCK } else { BRICK },
+            );
+        }
+    }
+    if shop {
+        m.ring(center.to_array(), 0.79, 0.84, 0.29, 12, ROCK);
+        m.ring(
+            (center + V::Y * 0.29).to_array(),
+            0.72,
+            0.72,
+            0.018,
+            12,
+            [0.12, 0.51, 0.65],
+        );
+        m.ring(
+            (center + V::Y * 0.29).to_array(),
+            0.28,
+            0.12,
+            0.88,
+            8,
+            PLASTER,
+        );
+        m.ring(
+            (center + V::Y * 1.17).to_array(),
+            0.18,
+            0.,
+            0.41,
+            8,
+            [0.95, 0.54, 0.06],
+        );
+    } else {
+        let mast = center - V::X * 0.64;
+        block(m, mast, 0.21, 2.16, 0.21, WOOD);
+        block(m, mast + V::new(0.78, 1.99, 0.), 2.17, 0.16, 0.17, WOOD);
+        crate::actors::rod(
+            m,
+            mast + V::Y * 1.11,
+            mast + V::new(1.27, 2., 0.),
+            0.084,
+            0.084,
+            WOOD,
+        );
+        block(m, mast + V::new(1.63, 0.77, 0.), 0.035, 1.26, 0.035, SLATE);
+        block(m, mast + V::new(1.63, 0.24, 0.), 0.77, 0.54, 0.72, BRICK);
     }
 }

@@ -1321,21 +1321,7 @@ mod tests {
     }
     #[test]
     fn estate_gallery() {
-        let mut gallery = std::env::var_os("OBSERVER_ESTATE_GALLERY").map(|dir| {
-            let terrain = observer_content::read_terrain(
-                &include_bytes!(
-                    "../../../../../../fantasysim-items/fixtures/observer/v1/terrain.json"
-                )[..],
-            )
-            .unwrap();
-            let gpu = pollster::block_on(crate::gpu::Gpu::new(
-                &wgpu::Instance::default(),
-                None,
-                terrain,
-            ))
-            .unwrap();
-            (dir, gpu, image::RgbImage::new(1440, 1080))
-        });
+        let mut gallery = start_gallery("OBSERVER_ESTATE_GALLERY");
         for (grade, size) in [1., 1., 1., 2., 3., 4., 5., 5., 3., 5., 3., 5.]
             .into_iter()
             .enumerate()
@@ -1379,31 +1365,107 @@ mod tests {
                     "tier {grade}"
                 );
             }
-            if let Some((_, gpu, canvas)) = &mut gallery {
-                let camera = crate::scene::Camera {
-                    target: V::new(0., if grade < 4 { 1.58 } else { 0.8 }, 1. - depth),
-                    radius: (size * 4.15).max(7.75),
-                    pitch: if grade < 4 { 0.48 } else { 0.72 },
-                    yaw: 0.46,
-                };
-                let color = gpu.texture(360, 360, false);
-                let z = gpu.texture(360, 360, true);
-                gpu.board(&mesh);
-                gpu.vale = true;
-                gpu.draw(&color, &z, &camera, 11., 0.);
-                let shot = crate::report::read_gallery(gpu, &color).unwrap();
-                let photo = image::load_from_memory(&shot.jpeg).unwrap().to_rgb8();
-                image::imageops::replace(
-                    canvas,
-                    &photo,
-                    (grade % 4) as i64 * 360,
-                    (grade / 4) as i64 * 360,
-                );
-            }
+            render_plot(&mut gallery, &mesh, grade, size, depth);
         }
         if let Some((dir, _, canvas)) = gallery {
             canvas
                 .save(std::path::Path::new(&dir).join("estates.jpg"))
+                .unwrap();
+        }
+    }
+    type Gallery = Option<(std::ffi::OsString, crate::gpu::Gpu, image::RgbImage)>;
+    fn start_gallery(variable: &str) -> Gallery {
+        std::env::var_os(variable).map(|dir| {
+            let terrain = observer_content::read_terrain(
+                &include_bytes!(
+                    "../../../../../../fantasysim-items/fixtures/observer/v1/terrain.json"
+                )[..],
+            )
+            .unwrap();
+            let gpu = pollster::block_on(crate::gpu::Gpu::new(
+                &wgpu::Instance::default(),
+                None,
+                terrain,
+            ))
+            .unwrap();
+            (dir, gpu, image::RgbImage::new(1440, 1080))
+        })
+    }
+    fn render_plot(gallery: &mut Gallery, mesh: &Mesh, grade: usize, size: f32, depth: f32) {
+        if let Some((_, gpu, canvas)) = gallery {
+            let camera = crate::scene::Camera {
+                target: V::new(0., if size <= 2. { 1.58 } else { 0.8 }, 1. - depth),
+                radius: (size.max(depth) * 4.15).max(7.75),
+                pitch: if size <= 2. { 0.48 } else { 0.72 },
+                yaw: 0.46,
+            };
+            let color = gpu.texture(360, 360, false);
+            let z = gpu.texture(360, 360, true);
+            gpu.board(mesh);
+            gpu.vale = true;
+            gpu.draw(&color, &z, &camera, 11., 0.);
+            let shot = crate::report::read_gallery(gpu, &color).unwrap();
+            let photo = image::load_from_memory(&shot.jpeg).unwrap().to_rgb8();
+            image::imageops::replace(
+                canvas,
+                &photo,
+                (grade % 4) as i64 * 360,
+                (grade / 4) as i64 * 360,
+            );
+        }
+    }
+
+    #[test]
+    fn business_gallery() {
+        let mut gallery = start_gallery("OBSERVER_BUSINESS_GALLERY");
+        for (row, kind) in [Commerce, Industry, Farms].into_iter().enumerate() {
+            for (col, grade) in [0u8, 2, 4, 6].into_iter().enumerate() {
+                let mut mesh = Mesh::default();
+                let (w, d) = match kind {
+                    Farms => [(2., 3.), (3., 4.), (5., 5.), (8., 8.)][col],
+                    Industry => [(1., 1.), (2., 2.), (3., 3.), (5., 5.)][col],
+                    _ => [(1., 1.), (1., 2.), (3., 3.), (5., 5.)][col],
+                };
+                if kind == Farms || grade == 0 {
+                    grounds::draw(
+                        &mut mesh,
+                        V::ZERO,
+                        kind,
+                        4737,
+                        (w, d),
+                        false,
+                        Default::default(),
+                    );
+                } else {
+                    premises::draw(
+                        &mut mesh,
+                        V::ZERO,
+                        kind,
+                        (w, d),
+                        enterprises::Premises {
+                            grade: (grade / 2).min(2),
+                            ..Default::default()
+                        },
+                    );
+                }
+                if grade > 0 {
+                    premises::extension(
+                        &mut mesh,
+                        V::ZERO,
+                        kind,
+                        (w, d),
+                        0,
+                        (grade, col == 1, false),
+                        false,
+                    );
+                }
+                assert!(!mesh.0.is_empty() && mesh.0.iter().flatten().all(|n| n.is_finite()));
+                render_plot(&mut gallery, &mesh, row * 4 + col, w, d);
+            }
+        }
+        if let Some((dir, _, canvas)) = gallery {
+            canvas
+                .save(std::path::Path::new(&dir).join("businesses.jpg"))
                 .unwrap();
         }
     }

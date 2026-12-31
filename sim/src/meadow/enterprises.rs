@@ -748,7 +748,7 @@ impl City {
         let r = &self.world.enterprises;
         let closed = r.books.values().filter(|b| b.bankrupt.is_some()).count();
         let mut out = vec![
-            format!("Sites {}   Bankrupt {closed}", r.books.len()),
+            format!("Sites {}   Closed {closed}", r.books.len()),
             format!("Founded {}   Expanded {}", r.opened, r.expansions),
             format!("Failures {}   Restarts {}", r.failures, r.rescues),
             format!("Reinvested {} / staff {}", r.reinvested, r.bonuses),
@@ -881,6 +881,8 @@ impl City {
                             "Limited export orders"
                         } else if b.kind == Industry {
                             "Export premium +3 crowns"
+                        } else if b.kind == Farms {
+                            "Harvest and storage improvements"
                         } else {
                             "Shorter customer queues"
                         }

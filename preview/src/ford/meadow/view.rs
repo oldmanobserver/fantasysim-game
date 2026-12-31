@@ -586,15 +586,20 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
         } else {
             Default::default()
         };
-        if l.built()
+        let development = if private && l.kind != Homes {
+            g.city.business_stage(id)
+        } else {
+            Default::default()
+        };
+        let distant = l.built()
             && !l.kind.road()
             && !l.kind.special()
             && !(layer == 2 && dedicated(g, id))
             && g.detail_center.is_some_and(|center| {
                 p.distance_squared(center)
                     > [16.0_f32, 24., 32., 56.][g.visual_detail[4] as usize].powi(2)
-            })
-        {
+            });
+        if distant {
             if matches!(layer, 1 | 2) && l.kind == Homes {
                 realms::distant(&mut m, p, layer);
                 continue;
@@ -693,7 +698,15 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
         {
             social::draw(&mut m, p, (w, d), id, style, site.grade, venues::kind(id));
         } else if private && l.kind != Homes && (extract || style != 0) {
-            trades::workplace(&mut m, p, (w, d), id, l.kind, style, extract);
+            trades::workplace(
+                &mut m,
+                p,
+                (w, d),
+                id,
+                l.kind,
+                (style, development.0),
+                extract,
+            );
         } else if site.grade > 0
             || site.closed
             || site.wear >= 2
@@ -716,10 +729,16 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
                 }
             }
         }
-        if private && l.kind != Homes {
-            let state = g.city.business_stage(id);
+        if private && l.kind != Homes && !distant {
+            let state = development;
             if state.0 > 0 || state.1 || state.2 {
-                premises::extension(&mut m, p, l.kind, (w, d), style, state);
+                let dedicated = extract
+                    || style != 0
+                    || (l.kind == Commerce
+                        && venues::kind(id) != "Market"
+                        && !site.closed
+                        && site.wear < 2);
+                premises::extension(&mut m, p, l.kind, (w, d), style, state, dedicated);
             }
         }
         if layer == 0 && private {

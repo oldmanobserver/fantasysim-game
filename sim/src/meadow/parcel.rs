@@ -268,6 +268,71 @@ impl World {
         })
     }
 }
+impl City {
+    pub(super) fn vacant_ground(&self, i: Id, kind: Use) -> bool {
+        i < PLANE
+            && self.root(i) == i
+            && !self.world.lots.contains_key(&i)
+            && !self.world.crises.recovery.sites.contains_key(&i)
+            && self.can_zone(i, kind)
+            && self.vertical_clear(i)
+            && self.zone_rule(i) == ZoneRule::default()
+    }
+    pub(super) fn extend_property(&mut self, id: Id, p: Plot, kind: Use) {
+        for i in p.cells(id) {
+            self.world
+                .lots
+                .entry(i)
+                .or_insert(Lot { kind, progress: 0 });
+        }
+        self.claim(id, p);
+    }
+
+    pub(super) fn property_extension(
+        &self,
+        id: Id,
+        kind: Use,
+        (w, d): (u8, u8),
+        allow_bare: bool,
+        protect_frontage: bool,
+    ) -> Option<Plot> {
+        let old = self.world.plots[&id];
+        let rule = self.zone_rule(id);
+        let protect = protect_frontage;
+        for reverse in [old.reverse, !old.reverse] {
+            let p = Plot {
+                width: w.max(old.width),
+                depth: d.max(old.depth),
+                reverse,
+                ..old
+            };
+            let cells = p.cells(id);
+            if !cells.is_empty()
+                && old.cells(id).iter().all(|i| cells.contains(i))
+                && cells.iter().all(|&i| {
+                    self.root(i) == id
+                        || (allow_bare
+                            && rule == ZoneRule::default()
+                            && self.vacant_ground(i, kind))
+                        || (self.root(i) == i
+                            && self
+                                .world
+                                .lots
+                                .get(&i)
+                                .is_some_and(|l| l.kind == kind && l.progress == 0)
+                            && !(protect && self.district(i).is_some())
+                            && !self.world.plots.contains_key(&i)
+                            && self.zone_rule(i) == rule
+                            && self.can_zone(i, kind)
+                            && self.permits_vertical(i, rule))
+                })
+            {
+                return Some(p);
+            }
+        }
+        None
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -457,71 +522,5 @@ mod tests {
         assert_eq!(c.world.ticks, 0);
         assert!(c.undo(true));
         assert_eq!(c.encode().unwrap(), bytes);
-    }
-}
-
-impl City {
-    pub(super) fn vacant_ground(&self, i: Id, kind: Use) -> bool {
-        i < PLANE
-            && self.root(i) == i
-            && !self.world.lots.contains_key(&i)
-            && !self.world.crises.recovery.sites.contains_key(&i)
-            && self.can_zone(i, kind)
-            && self.vertical_clear(i)
-            && self.zone_rule(i) == ZoneRule::default()
-    }
-    pub(super) fn extend_property(&mut self, id: Id, p: Plot, kind: Use) {
-        for i in p.cells(id) {
-            self.world
-                .lots
-                .entry(i)
-                .or_insert(Lot { kind, progress: 0 });
-        }
-        self.claim(id, p);
-    }
-
-    pub(super) fn property_extension(
-        &self,
-        id: Id,
-        kind: Use,
-        (w, d): (u8, u8),
-        allow_bare: bool,
-        protect_frontage: bool,
-    ) -> Option<Plot> {
-        let old = self.world.plots[&id];
-        let rule = self.zone_rule(id);
-        let protect = protect_frontage;
-        for reverse in [old.reverse, !old.reverse] {
-            let p = Plot {
-                width: w.max(old.width),
-                depth: d.max(old.depth),
-                reverse,
-                ..old
-            };
-            let cells = p.cells(id);
-            if !cells.is_empty()
-                && old.cells(id).iter().all(|i| cells.contains(i))
-                && cells.iter().all(|&i| {
-                    self.root(i) == id
-                        || (allow_bare
-                            && rule == ZoneRule::default()
-                            && self.vacant_ground(i, kind))
-                        || (self.root(i) == i
-                            && self
-                                .world
-                                .lots
-                                .get(&i)
-                                .is_some_and(|l| l.kind == kind && l.progress == 0)
-                            && !(protect && self.district(i).is_some())
-                            && !self.world.plots.contains_key(&i)
-                            && self.zone_rule(i) == rule
-                            && self.can_zone(i, kind)
-                            && self.permits_vertical(i, rule))
-                })
-            {
-                return Some(p);
-            }
-        }
-        None
     }
 }

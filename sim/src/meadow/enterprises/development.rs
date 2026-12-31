@@ -59,8 +59,9 @@ impl Building {
             && self.history.last().is_none_or(|&(_, i)| i == id)
             && self.order.is_none_or(|o| {
                 n < dimensions(kind).len()
+                    && !self.vacant
                     && o.site < SIZE
-                    && o.due <= day + 40
+                    && o.due <= day.saturating_add(40)
                     && o.due > 0
                     && (0..=1280).contains(&o.land)
                     && o.land % 20 == 0
@@ -74,6 +75,8 @@ impl City {
     fn quote_building(&self, id: Id, kind: Use, g: u8) -> Option<Order> {
         let size = *dimensions(kind).get(usize::from(g))?;
         let old = *self.world.plots.get(&id)?;
+        // Prefer matching paint to open ground, even if the other orientation fits.
+        let painted = self.property_extension(id, kind, size, false, false);
         let narrow = match (kind, g) {
             (Farms, 3) => Some((4, 6)),
             (Farms, 4) => Some((5, 8)),
@@ -83,7 +86,9 @@ impl City {
         let plot = std::iter::once(size)
             .chain(narrow)
             .find_map(|target| {
-                self.property_extension(id, kind, target, true, false)
+                painted
+                    .filter(|_| target == size)
+                    .or_else(|| self.property_extension(id, kind, target, true, false))
                     .filter(|p| {
                         p.cells(id).iter().all(|&i| {
                             self.root(i) == id
@@ -227,6 +232,21 @@ impl City {
                 candidates.push((id, b.kind, s.grade, pending, cost, a.cash - reserve));
             }
         }
+        if candidates.is_empty() {
+            return false;
+        }
+        // Only compete for land once a builder is ready. Do not lock the player's brush.
+        let mut reserved: std::collections::BTreeSet<_> = self
+            .world
+            .enterprises
+            .books
+            .values()
+            .filter_map(|b| b.building.order)
+            .flat_map(|o| o.plot.cells(o.site))
+            .collect();
+        if let Some(h) = &self.world.finance.housing {
+            reserved.extend(h.ordered_cells());
+        }
         let mut changed = false;
         for (id, kind, g, pending, cost, budget) in candidates {
             if self.district(id).is_none() {
@@ -235,7 +255,8 @@ impl City {
             let Some(q) = self.business_order(id, kind, g) else {
                 continue;
             };
-            if cost + q.land > budget {
+            let cells = q.plot.cells(q.site);
+            if cost + q.land > budget || cells.iter().any(|i| reserved.contains(i)) {
                 continue;
             }
             if let Some(o) = pending {
@@ -253,6 +274,7 @@ impl City {
                 s.history.push((day, id));
                 changed = true;
             } else {
+                reserved.extend(cells);
                 self.world
                     .enterprises
                     .books
@@ -265,80 +287,6 @@ impl City {
         changed
     }
 }
-#[test]
-fn development_prices() {
-    for kind in [Commerce, Industry, Farms] {
-        for g in 1..6 {
-            assert!(price(kind, g) > price(kind, g - 1));
-        }
-        assert!(!Building {
-            grade: 7,
-            ..Default::default()
-        }
-        .valid(1, kind, 1));
-    }
-}
-
-#[cfg(test)]
-fn growing_site(kind: Use) -> (City, Id) {
-    let mut c = City::new(46, [36, 12, 16, 30, 24]);
-    let id = tile(12, 6).unwrap();
-    let front = tile(12, 5).unwrap();
-    c.edit(tile(1, 5).unwrap(), tile(26, 5).unwrap(), Road);
-    let (width, depth) = if kind == Farms { (2, 3) } else { (1, 1) };
-    c.extend_property(
-        id,
-        Plot {
-            front,
-            width,
-            depth,
-            reverse: false,
-        },
-        kind,
-    );
-    c.world.lots.get_mut(&id).unwrap().progress = 6;
-    (c, id)
-}
-#[cfg(test)]
-fn check_growth(kind: Use, areas: [usize; 6]) {
-    let (mut c, id) = growing_site(kind);
-    for (g, expected) in areas.into_iter().enumerate() {
-        let q = c.quote_building(id, kind, g as u8).expect("clear site");
-        assert_eq!(q.plot.cells(id).len(), expected);
-        assert_eq!(q.land, 20 * (expected - c.property(id).len()) as i64);
-        c.extend_property(id, q.plot, kind);
-        assert!(c.world.valid_plots(&c.civic));
-        assert!(c.property(id).iter().all(|&i| c.root(i) == id));
-    }
-}
-#[test]
-fn commerce_development() {
-    check_growth(Commerce, [1, 2, 4, 9, 16, 25]);
-    let (mut c, id) = growing_site(Commerce);
-    c.edit(id + SIDE, id + SIDE, Road);
-    assert_eq!(
-        c.quote_building(id, Commerce, 1).unwrap().plot,
-        c.world.plots[&id]
-    );
-    assert!(c.quote_building(id, Commerce, 2).is_none());
-}
-
-#[test]
-fn workshop_development() {
-    check_growth(Industry, [2, 4, 6, 9, 16, 25]);
-    assert!(price(Industry, 4) > price(Commerce, 4));
-}
-
-#[test]
-fn farm_development() {
-    check_growth(Farms, [9, 12, 16, 25, 36, 64]);
-    let (mut c, id) = growing_site(Farms);
-    c.edit(id + 4, id + 4, Road);
-    let q = c.quote_building(id, Farms, 3).unwrap();
-    assert_eq!((q.plot.width, q.plot.depth), (4, 6));
-    assert!(qualifying_days(Farms, 0) >= 90);
-}
-
 fn rekey<T>(map: &mut BTreeMap<Id, T>, old: Id, new: Id) {
     if let Some(value) = map.remove(&old) {
         map.insert(new, value);
@@ -411,263 +359,20 @@ impl City {
         roll.vacated += 1;
     }
 }
-#[test]
-fn connected_development_move() {
-    let (mut c, id) = growing_site(Farms);
-    c.edit(id + 3 * SIDE, id + 3 * SIDE, Road);
-    c.world.ticks = 720;
-    let q = c.business_order(id, Farms, 2).unwrap();
-    assert_ne!(q.site, id);
-    let w = &mut c.world;
-    w.enterprises.books.insert(id, Book::new(Farms, 1));
-    w.economy.stock.insert(id, 49);
-    w.finance.firms.entry(id).or_default().cash = 234;
-    w.banking.grant_test_firm(17, id);
-    w.banking.startup_note(id, 1);
-    c.handover(id, Farms, q);
-    assert_eq!(c.world.economy.stock[&q.site], 49);
-    assert_eq!(c.world.economy.stock[&id], 0);
-    assert_eq!(c.world.finance.firms[&q.site].cash, 234);
-    assert_eq!(c.world.finance.firms[&id].cash, 0);
-    assert_eq!(c.world.banking.portfolio(17).collect::<Vec<_>>(), [q.site]);
-    assert!(!c.world.banking.can_borrow(q.site));
-    assert!(c.world.banking.can_borrow(id));
-    assert!(!c.world.enterprises.open(id));
-    assert!(c.world.valid_plots(&c.civic));
-}
 
-#[test]
-fn developed_farm_reopens_without_losing_land() {
-    let (mut c, id) = growing_site(Farms);
-    let q = c.quote_building(id, Farms, 3).unwrap();
-    c.extend_property(id, q.plot, Farms);
-    let mut book = Book::new(Farms, 1);
-    book.building.grade = 4;
-    book.building.history = (1..=4).map(|t| (t, id)).collect();
-    book.bankrupt = Some(4);
-    book.building.vacant = true;
-    c.world.enterprises.books.insert(id, book);
-    c.world.enterprises.opened = 1;
-    c.world.enterprises.vacated = 1;
-    c.world.finance.firms.entry(id).or_default().cash = 44;
-    c.world.ticks = 5 * 720 + 480;
-    c.enterprises_day();
-    assert_eq!(c.property(id).len(), 25);
-    assert_eq!(c.world.enterprises.maintenance(id), 1);
-    assert!(c.world.enterprises.open(id));
-    assert!(!c.world.enterprises.books[&id].building.vacant);
-    assert!(c.valid_enterprises());
-}
+mod report;
+#[cfg(test)]
+mod tests;
 
-impl City {
-    /// Cheap enough for the map pass, without a district peer survey.
-    pub fn business_stage(&self, id: Id) -> (u8, bool, bool) {
-        self.world
-            .enterprises
-            .books
-            .get(&id)
-            .map_or((0, false, false), |b| {
-                (
-                    b.building.grade,
-                    b.building.order.is_some(),
-                    b.wear >= 2 || b.bankrupt.is_some() || b.interrupted == 3,
-                )
-            })
-    }
-}
-
-fn name(kind: Use, g: u8) -> &'static str {
-    let names = match kind {
-        Commerce => [
-            "Market stall",
-            "Small shop",
-            "Merchant shop",
-            "Trading house",
-            "Merchant hall",
-            "Grand emporium",
-            "Trading complex",
-        ],
-        Industry => [
-            "Artisan workshop",
-            "Established workshop",
-            "Craft yard",
-            "Guild workshop",
-            "Manufacturing yard",
-            "Great works",
-            "Industrial complex",
-        ],
-        _ => [
-            "Smallholding",
-            "Established farm",
-            "Productive farm",
-            "Large farm",
-            "Prosperous farm",
-            "Farmstead",
-            "Agricultural estate",
-        ],
-    };
-    names[usize::from(g)]
-}
-impl City {
-    pub fn business_notice(&self) -> Option<String> {
-        let (&id, b) = self
-            .world
-            .enterprises
-            .books
-            .iter()
-            .filter(|(_, b)| {
-                b.building.grade >= 3
-                    && b.building
-                        .history
-                        .last()
-                        .is_some_and(|&(day, _)| day == self.day())
-            })
-            .max_by_key(|(_, b)| b.building.grade)?;
-        Some(format!(
-            "Business news - Day {} - {} opened at {id}",
-            self.day(),
-            name(b.kind, b.building.grade)
-        ))
-    }
-    pub(super) fn building_report(&self, id: Id, b: &Book) -> Vec<String> {
-        let s = &b.building;
-        let g = s.grade;
-        let plot = self.world.plots[&id];
-        let mut out = vec![format!(
-            "{}   {}x{}",
-            name(b.kind, g),
-            plot.width,
-            plot.depth
-        )];
-        if let Some(&(day, _)) = s.history.last() {
-            let previous = s.history.iter().rev().find(|(_, i)| *i != id);
-            out.push(format!(
-                "Built day {day}{}",
-                previous.map_or(String::new(), |(_, i)| format!("   From {i}"))
-            ));
-        }
-        if b.bankrupt.is_some() || g == 6 {
-            return out;
-        }
-        let Some(a) = self.world.finance.firms.get(&id) else {
-            return out;
+impl Enterprises {
+    pub(in crate::meadow) fn savings_target(&self, id: Id, wages: i64) -> i64 {
+        let Some(b) = self.books.get(&id) else {
+            return 0;
         };
-        let staff = self
-            .world
-            .economy
-            .residents
-            .values()
-            .filter(|r| r.job == Some(id))
-            .count() as i64;
-        let need = qualifying_days(b.kind, g);
-        let reserve =
-            (7 * a.wages.max(staff * PAYROLL)).max(120) + self.world.banking.firm_debt(id);
-        let cost = price(b.kind, g);
-        let (w, d) = dimensions(b.kind)[usize::from(g)];
-        out.push(format!("Next  {}   {w}x{d}", name(b.kind, g + 1)));
-        if let Some(q) = s.order {
-            out.push(format!(
-                "Building at {}   {} live days left",
-                q.site,
-                q.due.saturating_sub(self.world.ticks / 720)
-            ));
-            out.push(format!("Build {cost}   Land {}   Keep {reserve}", q.land));
-            return out;
-        }
-        let status = if self.world.finance.unlimited {
-            "Needs normal funds"
-        } else if self.world.banking.city_owned(id) {
-            "City property"
-        } else if self.district(id).is_none() {
-            "Restore road access"
-        } else if !self.world.society.open(id) || b.interrupted > 0 {
-            "Waiting for recovery"
-        } else if b.wear > 0 {
-            "Earn profits to repair wear"
-        } else if !b.expanded {
-            "Waiting for first fit-out"
-        } else if staff
-            < if !self.world.enterprises.hiring || g < 2 {
-                1
-            } else {
-                3
-            }
-        {
-            "Needs additional staff"
-        } else if a.profit() <= 0 {
-            "Needs profitable orders"
-        } else if s.good_days < need {
-            "Saving for improvements"
-        } else if let Some(q) = self.business_order(id, b.kind, g) {
-            out.push(format!("Build {cost}   Land {}   Keep {reserve}", q.land));
-            if a.cash < cost + q.land + reserve {
-                "Needs more cash"
-            } else {
-                "Eligible for weekly review"
-            }
-        } else {
-            "No suitable connected land"
+        let g = b.building.grade;
+        let Some(&(w, d)) = dimensions(b.kind).get(usize::from(g)) else {
+            return 0;
         };
-        out.push(format!("{status}   {}/{need}", s.good_days));
-        if !out.iter().any(|r| r.starts_with("Build ")) {
-            out.push(format!("Build {cost} + land   Keep {reserve}"));
-        }
-        out
+        price(b.kind, g) + 20 * i64::from(w) * i64::from(d) + (7 * wages).max(120)
     }
-}
-#[test]
-fn development_report() {
-    let (mut c, id) = growing_site(Commerce);
-    let mut b = Book::new(Commerce, 1);
-    b.building.order = c.quote_building(id, Commerce, 0);
-    c.world.enterprises.books.insert(id, b);
-    c.world.finance.firms.entry(id).or_default();
-    assert_eq!(c.investment_badge(id).as_deref(), Some("Grow"));
-    let lines = c.enterprise_lines(Some(id));
-    assert!(lines[0].contains("Market stall") && lines[1].contains("Small shop"));
-    assert!(lines[2].contains("live days"));
-}
-
-#[test]
-fn live_development_street() -> Result<(), String> {
-    let mut c = City::new_game(46, [36, 12, 16, 250, 100]);
-    c.start_residential_growth();
-    for (k, x, z, u, v) in [
-        (Road, 1, 10, 42, 10),
-        (Homes, 1, 11, 18, 12),
-        (Commerce, 6, 9, 6, 9),
-        (Industry, 17, 9, 17, 9),
-        (Farms, 29, 7, 30, 9),
-    ] {
-        assert!(c.edit(tile(x, z).unwrap(), tile(u, v).unwrap(), k) > 0);
-    }
-    for day in 1..=420 {
-        for _ in 0..720 {
-            c.step();
-        }
-        if day % 30 == 0 {
-            let before = c.world.clone();
-            c.restore(&c.encode()?)
-                .map_err(|e| format!("day {day}: {e}"))?;
-            assert!(c.world == before);
-        }
-    }
-    for kind in [Farms, Commerce, Industry] {
-        let (&id, b) = c
-            .world
-            .enterprises
-            .books
-            .iter()
-            .filter(|(_, b)| b.kind == kind)
-            .max_by_key(|(_, b)| b.building.grade)
-            .unwrap();
-        println!(
-            "{kind:?} {} {:?}",
-            c.property(id).len(),
-            c.enterprise_lines(Some(id))
-        );
-        assert!(b.building.grade >= 1 && c.property(id).len() > if kind == Farms { 6 } else { 1 });
-    }
-    assert!(c.valid_finance() && c.valid_banking());
-    Ok(())
 }

@@ -125,7 +125,13 @@ impl Banking {
     }
     // Called after payroll, sales and taxes. Only earned operating profit
     // is distributed. The original capital remains with the business.
-    pub(super) fn post(&mut self, f: &mut Finance, day: u64, days: i64) {
+    pub(super) fn post(
+        &mut self,
+        f: &mut Finance,
+        day: u64,
+        days: i64,
+        enterprises: &enterprises::Enterprises,
+    ) {
         self.flow = 0;
         self.barred.retain(|_, until| *until > day);
         self.notes.retain(|&id, n| {
@@ -152,7 +158,15 @@ impl Banking {
                     let Some(h) = f.households.get_mut(i) else {
                         return false;
                     };
-                    let dividend = payout.max(0);
+                    // Retain part of a family firm's earnings until the next building is funded.
+                    let available = payout.max(0);
+                    let savings = if f.unlimited {
+                        0
+                    } else {
+                        enterprises.savings_target(*id, a.wages / days)
+                    };
+                    let gap = (savings - (a.cash - available)).max(0);
+                    let dividend = available - (available / 2).min(gap);
                     a.cash -= dividend;
                     h.cash += dividend;
                 }
@@ -540,7 +554,7 @@ fn defaults_block_new_credit() {
     let h = w.finance.households.get_mut(&id).unwrap();
     w.finance.outside += h.cash;
     h.cash = 0;
-    w.banking.post(&mut w.finance, 32, 30);
+    w.banking.post(&mut w.finance, 32, 30, &w.enterprises);
     assert_eq!(w.banking.defaults, 1);
     assert!(c.banking_action(Action::Credit, Some(id)).is_err());
 }
@@ -562,7 +576,7 @@ fn public_losses_survive_a_failed_payroll_without_touching_private_accounts() {
     a.levy = 0;
     a.cash -= 11;
     w.finance.outside += 11;
-    w.banking.post(&mut w.finance, 3, 1);
+    w.banking.post(&mut w.finance, 3, 1, &w.enterprises);
     assert_eq!(w.finance.firms[&id].cash, money);
     assert_eq!(w.finance.households, private);
     assert_eq!(w.finance.arrears, 11);

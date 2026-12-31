@@ -363,7 +363,33 @@ When hiring and markets are on, workers keep existing posts first. Households in
 
 Under hiring and market pricing with normal funds, each home gets a seasonal chance after the first year to welcome a 28-year-old settler. A birth takes priority. The home needs a spare bed, enough meals for everyone including the newcomer, good morale, no strain and a job opening on its road network. Existing local job seekers take priority. Recruitment stops once total settlers have caught up with deaths. After year one, a household with a job, spare room and extra food can also retry a missed birth opportunity each season. The two-year minimum between births still applies. Look for work recruits within the settler count in Population.
 
-The first expansion normally costs 120 crowns after 35 profitable daily reviews. With both market pricing and crew hiring, a quiet staffed day costs two points of progress. Without those settings the reviews must be consecutive. With crews, the firm must also keep the greater of 110 crowns or three payrolls. Another 35 profitable reviews with at least three employees allow a second investment of 240 crowns with the same reserve rule. Each stage adds half the original capacity, rounded up, subject to funding and a 24-person ceiling. Expansion stays within the existing property. Seven consecutive reviews with losses or no staff remove one stage. A cash-starved firm can still enter bankruptcy earlier.
+The first expansion normally costs 120 crowns after 35 profitable daily reviews. With both market pricing and crew hiring, a quiet staffed day costs two points of progress. Without those settings the reviews must be consecutive. With crews, the firm must also keep the greater of 110 crowns or three payrolls. Another 35 profitable reviews with at least three employees allow a second investment of 240 crowns with the same reserve rule. Each stage adds half the original capacity, rounded up, subject to funding and a 24-person ceiling. These staffing stages fit inside the current building. Separate construction projects can enlarge its plot. Seven consecutive reviews with losses or no staff remove one stage. A cash-starved firm can still enter bankruptcy earlier.
+
+### Watching businesses acquire land
+
+In **Free Play**, choose normal funds and give homes, a shop, a workshop and a farm access to the same road. Leave space beside and behind each workplace. Select any square of a business and open **B > Economy > Enterprises** to see the current plot, next project, cash requirement and progress. A **Grow** badge on the investment map means the firm has a construction order. New halls and larger projects can appear in the news.
+
+The first fit-out unlocks construction. With **Single**, a staffed business can grow while keeping one job. With **Crews**, the third and later projects need at least three workers. Positive earnings, access, staffing and good repair help the firm qualify. Shops and workshops need 21 to 81 successful reviews, depending on the stage. Farms need 90. A poor review costs two points. Builders consider eligible sites weekly on the live street clock.
+
+| Stage | Commerce | Industry | Agriculture |
+| --- | --- | --- | --- |
+| Founding | Market stall | Artisan workshop | Smallholding |
+| 1 | Small shop 1×1 | Established workshop 1×2 | Established farm 3×3 |
+| 2 | Merchant shop 1×2 | Craft yard 2×2 | Productive farm 3×4 |
+| 3 | Trading house 2×2 | Guild workshop 2×3 | Large farm 4×4 |
+| 4 | Merchant hall 3×3 | Manufacturing yard 3×3 | Prosperous farm 5×5 or 4×6 |
+| 5 | Grand emporium 4×4 | Great works 4×4 | Farmstead 6×6 or 5×8 |
+| 6 | Trading complex 5×5 | Industrial complex 5×5 | Agricultural estate 8×8 or 6×8 |
+
+These are target sizes. An existing larger building keeps its land. The first two improvements can stay within the original plot if blocked. Builders prefer adjoining land with matching zoning. Eligible bare surface land costs 20 crowns per additional square. A household waiting for a home protects bare street frontage from expansion.
+
+**Costs and timing.** The six shop projects cost 60, 120, 300, 650, 1,250 and 2,400 crowns. Workshops pay one quarter more. Farms pay two thirds, rounded down. Businesses keep enough to cover outstanding bank debt and at least seven payrolls, with a minimum operating reserve of 120 crowns. A family firm can retain up to half its profit toward the next building. Construction takes 4 to 29 live days in place. A move adds three days. Projected years skip construction time.
+
+**Moving.** If later projects cannot fit, an ordinary surface firm can search for bare ground with the same road and freight connections. Shops keep their venue type. Mines stay on their resource. Builders recheck the site and finances before payment. A blocked order can lapse without charge. A successful move takes the firm, its owners, employees, cargo, orders and debt to the new address. The vacant building remains available for reuse under the ordinary refinancing rules.
+
+**Returns and risks.** More space supports additional funded jobs in Crews mode. Shops can handle longer queues, farms gain storage and harvest capacity, and larger workshops can produce more repair kits. Improvements from stage three cost one crown a day in upkeep, rising to two at stage six. Vacancies and operating losses can leave worn or shuttered premises. Disaster reconstruction can reset building improvements.
+
+**Try a growing street.** In seed 46, a road from (1, 10) to (44, 10) served homes from (1, 11) to (18, 12), a shop at (6, 9), a workshop at (17, 9) and a farm from (45, 10) to (47, 11). The shop reached 5×5 on live day 460. The farm grew outward from the road end and reached 8×8 on day 696. A separate workshop at the end of a shorter road reached 5×5 on day 2,268. These dates describe individual runs and depend on income and free space.
 
 ### Watch a business district change
 

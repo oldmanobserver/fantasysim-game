@@ -243,7 +243,7 @@ pub(super) fn workplace(
     (w, d): (f32, f32),
     id: Id,
     k: Use,
-    style: u8,
+    (style, grade): (u8, u8),
     extract: bool,
 ) {
     let elf = style == 2;
@@ -256,8 +256,13 @@ pub(super) fn workplace(
         2. * d - 0.025,
         if elf { WOOD } else { IRON },
     );
+    let bays = premises::rear_bays(k, w, d, grade, true);
     for j in 0..d as u32 {
         for i in 0..w as u32 {
+            // A new granary or workshop takes the place of a productive bed.
+            if j + 1 == d as u32 && ((i == 0 && bays > 0) || (i + 1 == w as u32 && bays > 1)) {
+                continue;
+            }
             let q = p + V::new(2. * i as f32 + 1. - w, 0.061, -2. * j as f32);
             let seed = u32::from(id) + j * 17 + i;
             let front = j == 0 && i == w as u32 / 2;
@@ -304,7 +309,7 @@ fn work_sites_fit_their_plots_and_have_distinct_silhouettes() {
         ] {
             for (w, d) in [(1., 1.), (2., 3.)] {
                 let mut m = Mesh::default();
-                workplace(&mut m, V::ZERO, (w, d), 23, k, style, extract);
+                workplace(&mut m, V::ZERO, (w, d), 23, k, (style, 0), extract);
                 assert!(
                     m.0.iter().all(|v| v.iter().all(|x| x.is_finite())
                         && v[0].abs() <= w

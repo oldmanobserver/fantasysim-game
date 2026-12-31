@@ -1139,7 +1139,7 @@ impl City {
         f.cash += taxes + duty + foreign;
         f.outside -= duty + payroll + foreign;
         f.arrears += bills + payroll;
-        w.banking.post(f, day, days);
+        w.banking.post(f, day, days, &w.enterprises);
         if f.unlimited && f.cash < f.arrears {
             f.outside -= f.arrears - f.cash;
             f.cash = f.arrears

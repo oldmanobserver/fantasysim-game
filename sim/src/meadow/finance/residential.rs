@@ -93,6 +93,12 @@ struct Tenure {
     missed: u8,
 }
 impl HousingMarket {
+    pub(in crate::meadow) fn ordered_cells(&self) -> impl Iterator<Item = Id> + '_ {
+        self.orders
+            .values()
+            .flat_map(|&(_, site, p, _, _)| p.cells(site))
+    }
+
     pub(in crate::meadow) fn remove(&mut self, id: Id) {
         self.orders.remove(&id);
         self.rentals.remove(&id);
