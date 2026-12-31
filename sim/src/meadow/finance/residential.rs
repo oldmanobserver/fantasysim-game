@@ -5,6 +5,7 @@ mod dynasty;
 mod estate;
 mod exchange;
 mod neighborhoods;
+mod sites;
 #[derive(Default, Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HousingMarket {
