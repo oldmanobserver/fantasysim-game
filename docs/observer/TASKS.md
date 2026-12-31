@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Refuge 6 | Record replicated six-city preparedness trials and desktop checks
+
+Verification 20261230-203734-930 passed all 522 tests, replay, capture and route targets. Four eight-year runs completed. Paired policies reduced spending and food shortages while disaster arrivals held steady. All 59 metrics rendered across the two final dashboards. See Civilization.md.
+
 ## 2026-12-30 | Refuge 5 | Draw occupied tents and cabins and document preparedness choices
 
 Roadside tents and cabins show temporary lodging without consuming land. The rendering test passed. Updated Alder-Vale.md and the requirements, design and technical references in fantasysim-items b0c699f.

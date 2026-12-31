@@ -49,6 +49,30 @@ The corrected run completed 5,184,000 realm steps and 31,104,000 city steps. All
 
 Stopped the original pre-fix run after five complete checkpoints. Population rose from 84 to 677 in year one and 2,361 in year five. Yearly processing rose from 37.6 to 407.2 seconds. The 95th percentile day rose from 204 to 1,513 ms. At year five, cash totaled 406,227 crowns, but Map 2 held only 1,260. Employment ranged from 27% to 47% and every city was below 75% on every daily sample in years three through five. Map 5 reached only 103 residents while the other five each passed 440. This is evidence of uneven development and a scaling concern. The different code revisions and overlapping verification work limit precise timing comparisons.
 
+## Refuge trials
+
+Eight years, six towns, 17,280 city-days per run. Repeat the disaster stress settings below with automatic lodging in both runs. Leave OBSERVER_CIV_PREPARED unset for the first run and set it to on for the second to enable grain collection and levee renewal together. Both trials were repeated. All annual regional gameplay measures matched across repeats. Each run verified all six towns after every annual reload. Use scripts/Civilization.py on target/civ-refuge-final.log and target/civ-prepared-final.log for the two local reports.
+
+| Measure | Camp policy | Camp policy plus reserves and levees |
+| --- | ---: | ---: |
+| Closing residents | 322 | 316 |
+| Sheltered person-days | 9,035 | 7,086 |
+| Unsheltered person-days | 59 | 64 |
+| Disaster households rehoused locally | 35 | 23 |
+| Disaster arrivals / all arrivals, people | 196 / 217 | 196 / 212 |
+| Rehoused home-days with a job / observed | 1,505 / 2,025 | 1,271 / 1,665 |
+| Low-employment city-days | 6,559 | 6,667 |
+| Food shortfall city-days | 1,915 | 1,135 |
+| Reserve meals issued | 0 | 8,014 |
+| Sites cleared / still damaged at close | 93 / 3 | 57 / 3 |
+| Immediate household losses, crowns | 8,354 | 6,922 |
+| Lodging, crowns | 7,544 | 4,538 |
+| Levees, crowns | 0 | 2,304 |
+| Repairs, crowns | 7,692 | 4,908 |
+| Lodging, levees, repairs and crew fees, crowns | 15,236 | 11,750 |
+
+The combined policies cut public spending by 3,486 crowns and food shortfalls by 780 city-days. The spending comparison excludes the opportunity cost of grain and existing service budgets. The test uses the same seeds and changes two policies together. It cannot separate their individual effects. Camps and cabins covered more than 99% of waiting person-days in both trials. The town counts disaster arrivals per person crossing, local returns per family and work per occupied home per day for up to 30 days after rehousing. None of these measures identifies a unique lifetime cohort. Housing after transit and time spent on the road deserve separate follow-up. Both dashboards passed checks for 59 measures across eight years.
+
 ## Disaster recovery trials
 
 Two eight-year runs used six towns, the Mobility stress settings below, automatic housing and mutual aid. Each covered 17,280 city-days and 48 annual town comparisons after reload. The first used simultaneous fire, quake and drought dates. The final build varies first dates using seed and membership and starts long drought in the third summer. The comparison changes timing and exposure together. The final local log is target/civ-recovery-aid.log.

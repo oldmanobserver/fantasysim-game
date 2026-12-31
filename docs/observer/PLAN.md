@@ -2,6 +2,10 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Refuge | December 30
+
+See [Refuge trials](Civilization.md#refuge-trials). Next compare destination vacancies and available jobs before displaced households depart. Track housing, repeated moves and employment for 90 days after arrival. Separate the effects of grain storage and levees across additional seeds, including an unfunded response.
+
 ## Disasters | December 30
 
 See [disaster recovery trials](Civilization.md#disaster-recovery-trials). Next follow displaced families from their original address to stable housing and employment. Compare rebuilding in place with migration, check for repeated moves and track new arrivals at reconstructed homes. Investigate the high low-employment exposure across several seeds and response policies before increasing risk.
