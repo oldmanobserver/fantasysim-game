@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Housing relief 4 | Prioritize emergency departures after a week outside
+
+Tested six and seven nights, arrears and the existing sixty-day exception. Keep route and migration controls.
+
 ## 2026-12-30 | Housing relief 3 | Extend weekly household and Hearth charity to displaced families
 
 Respect relief settings, religious access and the existing weekly Hearth budget. Gifts settle bills before adding to reserves. Focused tests passed.

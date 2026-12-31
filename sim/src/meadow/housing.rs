@@ -703,15 +703,19 @@ impl Society {
             .housing
             .waiting
             .iter()
-            .position(|g| !g.arriving && (g.lodging == 0 || g.days >= 30))
+            .enumerate()
+            .filter(|(_, g)| !g.arriving && (g.lodging == 0 || g.days >= 30))
+            .min_by_key(|(_, g)| !(g.disaster && g.outside_days >= 7))
+            .map(|(i, _)| i)
     }
-    pub(in crate::meadow) fn refugee_request(&self) -> Option<(usize, u8, u32)> {
+    pub(in crate::meadow) fn refugee_request(&self) -> Option<(usize, u8, u32, u32)> {
         let g = &self.population.housing.waiting[self.departure_index()?];
         g.disaster.then(|| {
             (
                 g.members.len(),
                 g.roots.iter().fold(0, |mask, r| mask | r),
                 g.days,
+                g.outside_days,
             )
         })
     }

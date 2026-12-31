@@ -113,7 +113,11 @@ impl Frontier {
     // A family needs a whole home, not scattered spare beds. Projects have
     // priority over tents. The destination queue and journey lock prevent
     // simultaneous promises of the same capacity.
-    fn reception(&self, c: &City, (people, roots, days): (usize, u8, u32)) -> Option<u32> {
+    fn reception(
+        &self,
+        c: &City,
+        (people, roots, days, outside): (usize, u8, u32, u32),
+    ) -> Option<u32> {
         let f = &c.world.finance;
         let free = f.available() - f.arrears - f.debt;
         let vacancies = c.vacancies();
@@ -157,7 +161,12 @@ impl Frontier {
         let (beds, jobs) = housing.or_else(permit).or_else(camp)?;
         // After two months prioritize escape from prolonged displacement.
         if c.world.enterprises.hiring && jobs == 0 && days < 60 {
-            return None;
+            // Early exception only for consecutive nights outside with a funded fallback.
+            if outside < 7 {
+                return None;
+            }
+            camp()?;
+            return Some(1 + c.opportunity() / 4);
         }
         Some(beds + jobs.min(5) * 12 + c.opportunity() / 4)
     }
@@ -511,14 +520,17 @@ mod tests {
     fn integration_reception_checks_work_and_shelter() -> Result<(), String> {
         let mut c = town();
         let f = Frontier::default();
-        assert!(f.reception(&c, (3, 7, 0)).is_some());
+        assert!(f.reception(&c, (3, 7, 0, 0)).is_some());
         c.crisis_action(crises::Action::Camps)?;
-        assert!(f.reception(&c, (3, 7, 60)).is_none());
+        assert!(f.reception(&c, (3, 7, 60, 0)).is_none());
         c.crisis_action(crises::Action::Camps)?;
         c.finance_action(finance::Action::Hiring)?;
         c.world.finance.firms.clear();
-        assert!(f.reception(&c, (3, 7, 59)).is_none());
-        assert!(f.reception(&c, (3, 7, 60)).is_some());
+        assert!(f.reception(&c, (3, 7, 59, 6)).is_none());
+        assert!(f.reception(&c, (3, 7, 60, 0)).is_some());
+        assert!(f.reception(&c, (3, 7, 7, 7)).is_some());
+        c.world.finance.arrears = 1;
+        assert!(f.reception(&c, (3, 7, 7, 7)).is_none());
         Ok(())
     }
     #[test]
