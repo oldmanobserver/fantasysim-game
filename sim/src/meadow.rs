@@ -7,6 +7,7 @@ pub mod needs;
 pub mod organic;
 pub mod sports;
 pub mod venues;
+mod visitors;
 mod wilds;
 pub use wilds::*;
 mod roads;

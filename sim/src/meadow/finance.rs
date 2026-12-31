@@ -147,6 +147,8 @@ pub struct Account {
 #[serde(deny_unknown_fields)]
 pub struct Finance {
     #[serde(default)]
+    pub(super) pending_gate: i64,
+    #[serde(default)]
     pub breakdown: Statement,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub housing: Option<HousingMarket>,
@@ -193,6 +195,7 @@ pub struct Finance {
 impl Default for Finance {
     fn default() -> Self {
         Self {
+            pending_gate: 0,
             breakdown: Statement::default(),
             councils: vec![],
             market: None,
@@ -586,6 +589,8 @@ impl City {
             return;
         }
         let days = (day - f.through) as i64;
+        let guests = self.visitor_orders(day);
+        let exchange = self.staffed_count(services::Kind::Exchange) > 0;
         let (institutions, bank) = self.institution_costs();
         use services::Kind::{Bank, Guild, TownHall};
         let effect = |kind, style| u64::from(self.service_effect(kind, style));
@@ -798,6 +803,13 @@ impl City {
             for &district in &plan.districts {
                 plan.baskets
                     .push(plan.auction.choose(district, &mut f.firms));
+            }
+        }
+        for (id, sale) in guests.sales {
+            if let Some(firm) = f.firms.get_mut(&id) {
+                firm.sales += sale;
+                firm.cash += sale;
+                f.outside -= sale;
             }
         }
         let awards = f.market.as_mut().map(|market| {
@@ -1046,12 +1058,25 @@ impl City {
         statement.institutions = institutions;
         statement.administration = administration - extra(administration, admin);
         statement.imports = imports / days;
+        let gate = std::mem::take(&mut f.pending_gate);
+        let commissions = if exchange && !w.trade.closed {
+            f.market
+                .as_ref()
+                .map_or(0, |m| i64::from(m.sold.iter().sum::<u32>()) / 5)
+                * days
+        } else {
+            0
+        };
+        let foreign = guests.sponsors + guests.fees + commissions;
+        statement.events = (gate + guests.sponsors) / days;
+        statement.tourism = guests.fees / days;
+        statement.exchange = commissions / days;
         f.breakdown = statement;
         f.spending = (bills + payroll + imports) / days;
-        f.revenue = (taxes + duty) / days;
+        f.revenue = (taxes + duty + foreign + gate) / days;
         f.net = f.revenue - f.spending;
-        f.cash += taxes + duty;
-        f.outside -= duty + payroll;
+        f.cash += taxes + duty + foreign;
+        f.outside -= duty + payroll + foreign;
         f.arrears += bills + payroll;
         w.banking.post(f, day, days);
         if f.unlimited && f.cash < f.arrears {
@@ -1139,7 +1164,8 @@ impl City {
     }
     pub fn valid_finance(&self) -> bool {
         let f = &self.world.finance;
-        f.breakdown.valid()
+        (0..=LIMIT).contains(&f.pending_gate)
+            && f.breakdown.valid()
             && f.market.as_ref().is_none_or(Market::valid)
             && f.councils.iter().all(|v| v.valid())
             && self.valid_leases()

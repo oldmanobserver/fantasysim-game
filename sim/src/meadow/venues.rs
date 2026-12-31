@@ -51,6 +51,14 @@ struct Ledger {
     fixtures: u64,
     spectators: u64,
     #[serde(default)]
+    peak: u32,
+    #[serde(default)]
+    gate: i64,
+    #[serde(default)]
+    gate_day: u64,
+    #[serde(default)]
+    partner: i64,
+    #[serde(default)]
     cup_day: u64,
     #[serde(default)]
     score: [u8; 2],
@@ -107,6 +115,14 @@ pub(super) struct StreetLife {
 }
 
 impl StreetLife {
+    pub(super) fn event_result(&self, id: Id, day: u64) -> Option<(u32, i64, bool)> {
+        let b = self.ledgers.get(&id)?;
+        (b.cup_day == day.saturating_sub(1) && b.round == 15).then_some((
+            b.peak,
+            b.partner,
+            b.guest.is_some(),
+        ))
+    }
     pub(super) fn admitting(&self, id: Id, s: Sport, day: u64, minute: u16) -> bool {
         let (_, start, end) = s.schedule();
         let interval = (end - start) / 15;
@@ -165,6 +181,8 @@ impl StreetLife {
                     None
                 };
                 l.cup_day = day;
+                l.peak = 0;
+                l.partner = 0;
                 l.score = [0, 0];
                 l.round = 0;
                 l.contest = Contest::default();
@@ -211,7 +229,9 @@ impl StreetLife {
             let seed = (day ^ (u64::from(arena) << 32) ^ (u64::from(minute) << 12))
                 .wrapping_mul(0x9e3779b97f4a7c15);
             let roll = (seed >> 32) % 100;
-            let bonus = stands.get(&arena).copied().unwrap_or_default().min(12);
+            let present = stands.get(&arena).copied().unwrap_or_default();
+            l.peak = l.peak.max(present.min(sport.kind().capacity()));
+            let bonus = present.min(12);
             if sport != Sport::Skyball {
                 l.contest.advance(sport, round, seed, bonus);
             } else if roll < 30 + u64::from(bonus) {
@@ -226,6 +246,17 @@ impl StreetLife {
                     l.contest.winner(sport)
                 };
                 l.completed += 1;
+                // Regional broadcast rights for a completed game, tied to real peak attendance.
+                let premium = i64::from(l.guest.is_some()) + i64::from(l.completed >= 4);
+                let price = match sport {
+                    Sport::Drake => 9,
+                    Sport::Skyball => 7,
+                    Sport::Rune => 6,
+                    _ => 5,
+                };
+                if !city.world.trade.closed && !city.world.society.embargo() {
+                    l.partner = i64::from(l.peak) * (price + premium);
+                }
                 if let Some(guest) = l.guest {
                     let split = if matches!(sport, Sport::Skyball | Sport::Rune) {
                         1
@@ -295,6 +326,10 @@ impl StreetLife {
                     && l.returning <= l.visitors
                     && l.receipts <= l.visitors
                     && l.spectators <= l.visitors
+                    && l.peak <= 96
+                    && l.gate_day <= city.day()
+                    && (0..=finance::LIMIT).contains(&l.gate)
+                    && (0..=11 * i64::from(l.peak)).contains(&l.partner)
                     && l.fixtures <= self.delivered
                     && l.cup_day <= city.day()
                     && l.round <= 15
@@ -384,6 +419,31 @@ impl StreetLife {
         // Voluntary admission comes from discretionary spending only. New
         // households and those without a month's reserve enter for free.
         let f = &mut world.finance;
+        if world
+            .services
+            .sites
+            .get(&site)
+            .is_some_and(|s| s.kind.is_sport())
+        {
+            if book.gate_day != day {
+                book.gate_day = day;
+                book.gate = 0;
+            }
+            if let Some(h) = f.households.get_mut(&home) {
+                let spare = h.cash - 30 * f.price.max(h.sales);
+                let price = if spare >= 120 {
+                    5
+                } else if spare >= 2 {
+                    2
+                } else {
+                    0
+                };
+                h.cash -= price;
+                f.cash += price;
+                f.pending_gate += price;
+                book.gate += price;
+            }
+        }
         if let (Some(h), Some(v)) = (f.households.get_mut(&home), f.firms.get_mut(&vendor)) {
             if h.cash > 30 * f.price.max(h.sales) && v.cash < finance::LIMIT {
                 h.cash -= 1;
@@ -624,9 +684,24 @@ impl City {
                     }
                 }
                 lines.push(format!(
-                    "{} events   {} visits   {} cr",
+                    "{} events   {} visits   {} shop cr",
                     b.completed, b.spectators, b.receipts
                 ));
+                if b.cup_day > 0 {
+                    let gate = if b.gate_day == b.cup_day { b.gate } else { 0 };
+                    let site = &self.world.services.sites[&id];
+                    let cost = 7 * i64::from(
+                        (site.kind.upkeep() + 12 * u32::from(site.staff)) * self.finance_budget(),
+                    ) / 100;
+                    lines.push(format!(
+                        "Gate {gate}   Sponsors {}   Peak {}",
+                        b.partner, b.peak
+                    ));
+                    lines.push(format!(
+                        "7d cost ~{cost}   Event less cost {:+}",
+                        gate + b.partner - cost
+                    ));
+                }
                 lines.extend(b.league.lines());
             }
             return lines;
@@ -761,6 +836,20 @@ mod tests {
             let book = &c.world.economy.life.ledgers[&id];
             assert_eq!(book.round, 15, "{sport:?}");
             assert!(book.spectators > 0);
+            let sponsor = book.partner;
+            assert!(sponsor > 0);
+            let gate = c.world.finance.pending_gate;
+            let today = c.day();
+            while c.day() == today {
+                c.step();
+                loaded.step();
+            }
+            assert_eq!(c.world, loaded.world);
+            assert_eq!(c.world.finance.breakdown.events, gate + sponsor);
+            assert_eq!(c.world.finance.pending_gate, 0);
+            assert!(c.valid_finance());
+            c.project(1, None);
+            assert_eq!(c.world.finance.breakdown.events, 0);
             assert!(c.validate_economy());
         }
     }
