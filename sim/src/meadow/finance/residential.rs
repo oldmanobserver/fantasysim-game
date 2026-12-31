@@ -257,6 +257,9 @@ impl City {
         if f.housing.as_ref().unwrap().development {
             self.maintain_homes();
             self.review_blocks();
+            if self.day().is_multiple_of(30) {
+                self.share_estate();
+            }
         }
         let f = &self.world.finance;
         let day = self.day();

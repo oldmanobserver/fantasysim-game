@@ -76,6 +76,9 @@ impl City {
         None
     }
     pub(super) fn expand_home(&mut self, id: Id, g: u8, cost: i64) {
+        if g == 6 && self.estate_branches(id).is_empty() {
+            return;
+        }
         let plot = self.extension(id, g);
         if g >= 3 && plot.is_none() {
             return;
@@ -171,4 +174,59 @@ fn upkeep_preserves_food_money() {
     assert!(upkeep(7, &mut a, &mut outside));
     assert!(!upkeep(7, &mut a, &mut outside));
     assert_eq!((a.cash, outside), (50, 100));
+}
+
+impl City {
+    // Relatives can form a compound across nearby, independently titled addresses.
+    pub fn estate_branches(&self, id: Id) -> Vec<Id> {
+        if id >= SIZE {
+            return vec![];
+        }
+        let Some(net) = self.district(id) else {
+            return vec![];
+        };
+        let residents = &self.world.economy.residents;
+        let mut homes = std::collections::BTreeSet::new();
+        for (&child, r) in residents {
+            if let Some(pair) = self.world.society.parents_of(r.home, child) {
+                for parent in pair {
+                    if let Some(p) = residents.get(&parent) {
+                        if r.home == id || p.home == id {
+                            let other = if r.home == id { p.home } else { r.home };
+                            if id != other
+                                && floor(id) == floor(other)
+                                && (id % SIDE).abs_diff(other % SIDE)
+                                    + (id / SIDE).abs_diff(other / SIDE)
+                                    <= 12
+                                && self.district(other) == Some(net)
+                            {
+                                homes.insert(other);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        homes.into_iter().collect()
+    }
+    pub(super) fn share_estate(&mut self) {
+        let m = self.world.finance.housing.as_ref().unwrap();
+        let transfers: Vec<_> = m
+            .improvements
+            .iter()
+            .filter(|&(&id, &g)| g == 7 && m.owns(id))
+            .map(|(&id, _)| (id, self.estate_branches(id)))
+            .collect();
+        let accounts = &mut self.world.finance.households;
+        for (id, branches) in transfers {
+            for home in branches {
+                if accounts.get(&home).is_some_and(|a| a.cash < 100) {
+                    if let Some(a) = accounts.get_mut(&id).filter(|a| a.cash >= 520) {
+                        a.cash -= 20;
+                        accounts.get_mut(&home).unwrap().cash += 20;
+                    }
+                }
+            }
+        }
+    }
 }

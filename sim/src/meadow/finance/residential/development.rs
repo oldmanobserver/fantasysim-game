@@ -221,6 +221,10 @@ impl City {
                     m.wear(id)
                 ));
                 rows.push(format!("Appeal {}/100   {}", m.rating(id), m.residence(id)));
+                let kin = self.estate_branches(id);
+                if !kin.is_empty() {
+                    rows.push(format!("Nearby family homes {}", kin.len()));
+                }
                 if let Some(deed) = m.deeds.get(&id) {
                     rows.push(format!(
                         "Owned since {} · {} transfers",

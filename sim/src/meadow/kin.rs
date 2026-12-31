@@ -403,6 +403,8 @@ fn first_lease_requires_savings_and_moves_existing_resident() -> Result<(), Stri
     assert_eq!(c.world.economy.residents.len(), old);
     assert_eq!(c.world.economy.residents[&child].home, dest);
     assert_eq!(c.world.society.parents_of(dest, child), Some([1, 2]));
+    assert!(c.estate_branches(home).contains(&dest));
+    assert!(c.estate_branches(dest).contains(&home));
     assert_eq!(c.family(home).0, n - 1);
     assert_eq!(
         c.world.society.family_background(dest),
