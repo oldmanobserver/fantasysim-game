@@ -530,7 +530,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                 && !g.zone_active()
                 && g.region.return_to.is_none()
             {
-                inspection(&mut c, g, id);
+                inspection(&mut c, g, city.service_at(id).unwrap_or(id));
             }
             let y = if d.people > 0 { 327. } else { 85. };
             let box2 = [x, y, 328., 292.];

@@ -147,10 +147,11 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
     c.text(928., 151., 1, city.activity(who), MINT);
     let cargo = city
         .carrying_line(who)
-        .unwrap_or_else(|| format!("Evenings out   {}", r.leisure_visits));
+        .unwrap_or_else(|| format!("Outings   {}", r.leisure_visits));
     c.text(928., 179., 0, &cargo, WHITE);
-    c.text(922., 218., 1, "Home", GOLD);
-    c.text(922., 246., 0, &city.street_address(r.home), WHITE);
+    c.fitted(922., 208., 321., 0, &city.club_line(who), MINT);
+    c.text(922., 234., 1, "Home", GOLD);
+    c.text(922., 258., 0, &city.street_address(r.home), WHITE);
     c.text(922., 283., 1, "Occupation", GOLD);
     c.text(922., 312., 0, &city.workplace_label(who), WHITE);
     if let Some(site) = place {

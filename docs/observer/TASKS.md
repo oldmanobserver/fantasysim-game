@@ -1,5 +1,13 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-31 | Five Civic sports and regional cups
+
+See Alder-Vale.md for the calendar and fantasysim-items/docs/observer/Sports-Playtest.md (408784c) for PT10. Open Civic > Sports & recreation. In free play, F1 Guide > Sports lessons starts an optional text coach in the current town. Council > Neighborhood life finds each venue. The connected First Settlement route still features Skyball. The optional sports coach is session-local.
+
+Each sport uses 15 scoring rounds. Clubs need road access and staff at kickoff. Missed rounds prevent a result. Daily trips account for late starts, work shifts, seating and discretionary purchases. Residents have a favourite sport, starts and wins. Club entries fill vacancies. Amateur, professional and coach designations use starts, with no separate coaching job or wage. Regional opponents use open corridors after a local debut. Guest entries are simulated at the event, with no visiting household migration. Three qualifiers lead to a final. The last result, league table and last champion persist.
+
+Game verification in target/reviews/20261231-155903-158 includes the five live sports scenes, overlapping fixtures, late opening, save and restore, interrupted scoring, route eligibility and a regional final. Check venue balance, crowd movement, coach pacing and art at other resolutions during human play. No human acceptance claimed.
+
 ## 2026-12-31 | One settlement across sixteen chapters
 
 Start First Settlement and continue through the journey board. Opening Night and The People's Voice can be taken early. Every chapter runs on the same city. Eleven separate practice scenarios remain available, and the old extended entry now starts the connected journey. Guided movement accepts pan, both zoom directions, rotation and reset throughout. Exercises retain credit while the player practices. The lower hint button reveals the current target. City needs checks live staffing and demand.

@@ -2305,8 +2305,8 @@ impl Meadow {
                         if let Some(id) = self.city.next_sport(sport, None) {
                             self.act(Button::GoVenue(id));
                             assert!(!self.zone_active() && !self.city.venue_lines(id).is_empty());
-                            self.camera.radius = 11.;
-                            self.zoom = 11.;
+                            self.camera.radius = 12.5;
+                            self.zoom = 12.5;
                             self.refresh();
                         }
                     }

@@ -840,7 +840,9 @@ impl City {
         for &id in &arenas {
             let sport = self.sport_at(id).unwrap();
             if let Some(net) = network_for(self, id) {
-                if sport.live(self.day(), self.minute()) {
+                if sport.live(self.day(), self.minute())
+                    && e.life.admitting(id, sport, self.day(), self.minute())
+                {
                     events.entry(net).or_default().push(id);
                 } else if sport.next_day(self.day(), 0) == self.day()
                     && self.minute() < sport.schedule().1

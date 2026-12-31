@@ -280,9 +280,7 @@ pub(super) fn spectator(g: &Meadow, id: Id, seat: u32, m: Option<&mut Mesh>) -> 
         }
     }
     let sport = g.city.sport_at(id)?;
-    let live_mesh = m.filter(|_| {
-        seat == 0 && sport.live(g.city.day(), g.city.minute()) && g.city.sport_open(id)
-    });
+    let live_mesh = m.filter(|_| seat == 0 && g.city.fixture_live(id));
     if site.kind != services::Kind::Arena {
         let front = site.road.map_or(V::Z, |road| {
             let delta = point(road) - center;

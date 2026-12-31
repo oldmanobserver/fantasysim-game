@@ -48,6 +48,24 @@ pub(in super::super) fn seat(k: Kind, n: u32) -> V {
     }
 }
 
+// Mesh::ring caps each tier. Paint only the annulus here so neighbouring
+// colours never write the same depth on the track or a target face.
+fn band(m: &mut Mesh, center: V, outer: f32, inner: f32, n: usize, ink: Color) {
+    let point = |i: usize, r: f32| {
+        let (s, c) = (std::f32::consts::TAU * (i % n) as f32 / n as f32).sin_cos();
+        (center + V::new(s * r, 0., c * r)).to_array()
+    };
+    for i in 0..n {
+        let a = point(i, outer);
+        let b = point(i + 1, outer);
+        let c = point(i, inner);
+        m.tri(a, b, c, ink);
+        if inner > 0. {
+            m.tri(b, point(i + 1, inner), c, ink);
+        }
+    }
+}
+
 pub(super) fn track(m: &mut Mesh) {
     stands(m, RaceTrack);
     let p = V::Y * 0.09;
@@ -61,7 +79,7 @@ pub(super) fn track(m: &mut Mesh) {
         (0.60, 0., TURF),
     ] {
         let start = m.0.len();
-        m.ring(p.to_array(), r, s, 0., 36, c);
+        band(m, p, r, s, 36, c);
         for v in &mut m.0[start..] {
             v[0] *= 2.85;
             v[2] *= 1.88;
@@ -152,7 +170,7 @@ pub(super) fn range(m: &mut Mesh) {
             (0.08, 0., GILT),
         ] {
             let start = m.0.len();
-            m.ring([0.; 3], r, s, 0., 16, c);
+            band(m, V::ZERO, r, s, 16, c);
             for v in &mut m.0[start..] {
                 v[0] += face.x;
                 v[1] = face.y + v[2];
@@ -178,8 +196,10 @@ pub(super) fn pavilion(m: &mut Mesh) {
                 block(m, p + V::X * x, 0.1, 1.49, 0.1, WOOD);
             }
             let tint = if side == sign { TURQUOISE } else { OXIDE };
-            roof(m, p + V::Y * 1.47, 1.95, 1.47, 0.68, tint);
-            block(m, p + V::Y * 1.32, 1.88, 0.16, 1.39, IVORY);
+            let awning = p + V::X * side * 0.68;
+            roof(m, awning + V::Y * 1.47, 1.12, 1.49, 0.47, tint);
+            block(m, awning + V::Y * 1.32, 1.02, 0.16, 1.39, IVORY);
+            block(m, p + V::Y * 1.34, 1.64, 0.12, 0.12, WOOD);
             block(m, p, 1., 0.49, 0.49, WOOD);
             block(m, p + V::Y * 0.49, 1.15, 0.08, 0.59, ASH);
             for i in -1..=1 {
@@ -198,6 +218,14 @@ pub(super) fn pavilion(m: &mut Mesh) {
     m.ring([0., 0.65, 0.], 0.18, 0.13, 0.36, 8, GILT);
     m.ring([0., 1.01, 0.], 0.13, 0.48, 0.52, 8, GILT);
     m.ring([0., 1.53, 0.], 0.48, 0., 0.01, 8, IVORY);
+}
+
+#[test]
+fn flat_bands_have_no_caps() {
+    let mut m = Mesh::default();
+    band(&mut m, V::ZERO, 1., 0.6, 36, IVORY);
+    assert_eq!(m.0.len(), 36 * 6);
+    assert!(m.0.iter().all(|v| v[0].hypot(v[2]) > 0.59));
 }
 
 #[test]

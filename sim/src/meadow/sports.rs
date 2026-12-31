@@ -1,6 +1,7 @@
 //! Weekly local fixtures. All times are local minutes since midnight.
 use super::*;
 pub mod competition;
+pub mod regional;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Sport {
@@ -115,8 +116,9 @@ impl City {
             return "Needs staff".into();
         }
         let (_, start, end) = sport.schedule();
-        let d = sport.next_day(self.day(), self.minute());
-        if sport.live(self.day(), self.minute()) {
+        let d = sport.next_day(self.day(), self.minute())
+            + 7 * u64::from(sport.live(self.day(), self.minute()) && !self.fixture_live(id));
+        if self.fixture_live(id) {
             format!("Live until {:02}:00", end / 60)
         } else {
             format!("Day {d}   {:02}:00 to {:02}:00", start / 60, end / 60)

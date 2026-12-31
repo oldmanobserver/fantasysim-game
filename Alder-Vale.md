@@ -1,5 +1,27 @@
 # Alder Vale | Free Build
 
+## Weekly sports
+
+Open **Civic > Sports & recreation**. Choose a building, check the quoted price and place the whole footprint beside a road. Allow time for construction and leave workers available on that road network. Each venue needs road access and at least one staff member. Costs below are base prices in crowns.
+
+| Weekday | Local time | Building | Tiles | Cost | Seats | What to watch |
+|---|---|---|---|---:|---:|---|
+| 1 | 18:00–21:00 | Skyball arena | 3 × 3 | 800 | 64 | Kites and Drakes play 15 possessions. A full stand helps the home side. |
+| 2 | 19:00–21:00 | Moonbow archery range | 2 × 2 | 600 | 40 | The lowest scorer drops out after arrows 5 and 10. |
+| 3 | 17:00–20:00 | Rune capture field | 3 × 3 | 900 | 64 | Follow the Owls and Foxes through wards, instant returns and overtime. |
+| 5 | 12:00–17:00 | Grand craft pavilion | 3 × 3 | 750 | 48 | Judges award points for quality, creativity and speed over five passes. |
+| 6 | 14:00–18:00 | Drake racing grounds | 3 × 3 | 1,600 | 96 | Compare four times over five laps. Weather and rider skill affect the finish. |
+
+Open **Council > Neighborhood life** and choose **Find** for the sport. The directory shows the next date or a staffing or road problem. Select the building to check attendance, the last result and spending at local businesses. A late opening or missed round means waiting for the next weekly fixture. On other evenings, residents may come for practice. Work and food needs can keep fans at home.
+
+In free play, **F1 Guide > Sports lessons** offers five optional, text-guided visits in your current town. Use an existing venue or build one. Leaving a lesson keeps your town and its costs. The lesson prompt lasts for this session.
+
+Open a resident's journal to see their favourite sport, role and wins. Clubs draw eligible residents from the same road network and fill vacant slots with club entries. After four starts an amateur becomes a professional. After 32 starts the resident retires from competition as a coach.
+
+### Regional cups
+
+Each ground starts with a local event. Open exports and establish a route to Haven or a freight gate for Copperdeep. Isolation, disputes and embargoes can prevent visits. If no route is open, clubs play locally and keep their league points. A visiting club takes the second team or the last two individual slots. Three qualifying visits lead to a final against the strongest available challenger. A win earns three points and a draw earns one. Qualifying points break a drawn final, with the visitor winning a level tie. The venue keeps the last champion as a new season begins.
+
 ## One pass through First Settlement
 
 Start **New Game > First Settlement** for the revised walkthrough. Follow the gold target. Cyan marks the currently inspected property. Some choices are locked during guided steps. After graduation the same town stays open, paused, with normal controls available.

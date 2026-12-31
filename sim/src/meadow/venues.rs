@@ -60,6 +60,12 @@ struct Ledger {
     round: u16,
     #[serde(default)]
     roster: [u64; 4],
+    #[serde(default)]
+    completed: u64,
+    #[serde(default)]
+    guest: Option<usize>,
+    #[serde(default)]
+    league: sports::regional::League,
     latest: Option<(u64, Id)>,
 }
 
@@ -101,6 +107,16 @@ pub(super) struct StreetLife {
 }
 
 impl StreetLife {
+    pub(super) fn admitting(&self, id: Id, s: Sport, day: u64, minute: u16) -> bool {
+        let (_, start, end) = s.schedule();
+        let interval = (end - start) / 15;
+        let prior = (minute - start).div_ceil(interval);
+        prior == 0
+            || self
+                .ledgers
+                .get(&id)
+                .is_some_and(|b| b.cup_day == day && b.round == prior)
+    }
     // Fifteen possessions per fixture. A crowded court brings a home advantage.
     pub(super) fn play(
         &mut self,
@@ -132,6 +148,22 @@ impl StreetLife {
             };
             let l = self.ledgers.entry(arena).or_default();
             if l.cup_day != day {
+                if round != 1 {
+                    continue;
+                }
+                // Only established clubs host visitors. Travel is fixed at kickoff.
+                let route = |i: usize| {
+                    city.corridor(i)
+                        && !city.world.alliances.excluded(i)
+                        && !city.world.neighbors.states[i].isolated
+                };
+                l.guest = if l.completed > 0 {
+                    l.league
+                        .opponent(route(0), route(1))
+                        .map(|name| usize::from(name == "Copperdeep"))
+                } else {
+                    None
+                };
                 l.cup_day = day;
                 l.score = [0, 0];
                 l.round = 0;
@@ -154,7 +186,9 @@ impl StreetLife {
                     } else {
                         4
                     };
-                    for (slot, who) in entrants[..lanes].iter_mut().zip(eligible) {
+                    // Visiting clubs occupy the second half of the start list.
+                    let local = if l.guest.is_some() { lanes / 2 } else { lanes };
+                    for (slot, who) in entrants[..local].iter_mut().zip(eligible) {
                         *slot = who;
                     }
                     selected.extend(entrants);
@@ -191,6 +225,19 @@ impl StreetLife {
                 } else {
                     l.contest.winner(sport)
                 };
+                l.completed += 1;
+                if let Some(guest) = l.guest {
+                    let split = if matches!(sport, Sport::Skyball | Sport::Rune) {
+                        1
+                    } else {
+                        2
+                    };
+                    l.league.record(
+                        day.div_ceil(7),
+                        winner.map(|slot| usize::from(slot >= split)),
+                        alliances::NAMES[guest],
+                    );
+                }
                 for (i, who) in l.roster.into_iter().enumerate() {
                     if who != 0 && residents.contains_key(&who) {
                         let stats = self.careers.entry(who).or_default();
@@ -251,7 +298,12 @@ impl StreetLife {
                     && l.fixtures <= self.delivered
                     && l.cup_day <= city.day()
                     && l.round <= 15
-                    && l.roster.iter().all(|&who| who <= e.next_id)
+                    && l.guest.is_none_or(|i| i < 2)
+                    && l.completed <= l.cup_day.div_ceil(7)
+                    && l.league.valid()
+                    && l.roster.iter().enumerate().all(|(i, &who)| {
+                        who == 0 || (who <= e.next_id && !l.roster[..i].contains(&who))
+                    })
                     && city.sport_at(id).map_or_else(
                         || l.contest == Contest::default() && l.round == 0,
                         |sport| l.contest.valid(sport),
@@ -425,14 +477,23 @@ impl City {
             .collect()
     }
     pub fn next_arena(&self, after: Option<Id>) -> Option<Id> {
-        let mut arenas = self.venue_ids().into_iter().filter(|&i| self.is_arena(i));
-        let first = arenas.next()?;
-        Some(
-            std::iter::once(first)
-                .chain(arenas)
-                .find(|&i| after.is_none_or(|j| j < i))
-                .unwrap_or(first),
-        )
+        self.next_sport(Sport::Skyball, after)
+    }
+    pub fn fixture_live(&self, id: Id) -> bool {
+        let Some(s) = self.sport_at(id) else {
+            return false;
+        };
+        if !self.sport_open(id) || !s.live(self.day(), self.minute()) {
+            return false;
+        }
+        let (_, start, end) = s.schedule();
+        let expected = 1 + (self.minute() - start) / ((end - start) / 15);
+        self.world
+            .economy
+            .life
+            .ledgers
+            .get(&id)
+            .is_some_and(|b| b.cup_day == self.day() && b.round == expected)
     }
     pub fn sport_marks(&self, id: Id) -> Option<([u16; 4], [u16; 4])> {
         let b = self.world.economy.life.ledgers.get(&id)?;
@@ -542,15 +603,13 @@ impl City {
                 if b.cup_day > 0 {
                     let state = if b.round == 15 {
                         "Final"
-                    } else if b.cup_day == self.day()
-                        && sport.live(self.day(), self.minute())
-                        && self.sport_open(id)
-                    {
+                    } else if self.fixture_live(id) {
                         "Live"
                     } else {
                         "Interrupted"
                     };
-                    lines.push(format!("Day {}   {state}", b.cup_day));
+                    let region = b.guest.map_or("Local", |i| alliances::NAMES[i]);
+                    lines.push(format!("Day {}   {state}   {region}", b.cup_day));
                     if sport == Sport::Skyball {
                         lines.push(format!("Kites {} - {} Drakes", b.score[0], b.score[1]));
                     } else {
@@ -564,7 +623,11 @@ impl City {
                         }
                     }
                 }
-                lines.push(format!("Visits {}   Trade {} cr", b.spectators, b.receipts));
+                lines.push(format!(
+                    "{} events   {} visits   {} cr",
+                    b.completed, b.spectators, b.receipts
+                ));
+                lines.extend(b.league.lines());
             }
             return lines;
         }
@@ -714,7 +777,12 @@ mod tests {
             c.step();
         }
         assert_eq!(c.next_arena(Some(a)), Some(b));
-        assert!(c.venue_attendance(a) > 0 && c.venue_attendance(b) > 0);
+        assert!(
+            c.venue_attendance(a) > 0 && c.venue_attendance(b) > 0,
+            "{:?} {:?}",
+            c.venue_lines(a),
+            c.venue_lines(b)
+        );
         let mut life = c.world.economy.life.clone();
         for minute in (1140..1260).step_by(12) {
             let venues = if minute == 1140 {
@@ -729,6 +797,57 @@ mod tests {
         assert!(life.valid(&c));
         life.ledgers.get_mut(&a).unwrap().round = 16;
         assert!(!life.valid(&c));
+    }
+    #[test]
+    fn local_debut_then_four_visits_make_a_regional_championship() {
+        let mut c = village();
+        let id = tile(51, 43).unwrap();
+        c.place_service(id, services::Kind::Arena).unwrap();
+        while c.minute() < 1260 {
+            c.step();
+        }
+        let mut life = c.world.economy.life.clone();
+        assert_eq!(life.ledgers[&id].guest, None);
+        c.world.finance.exports = true;
+        c.world.realms.founded = Some(1);
+        let active = [id].into_iter().collect();
+        for week in 1..=4 {
+            for minute in (1080..1260).step_by(12) {
+                life.play(
+                    week * 7 + 1,
+                    minute,
+                    &active,
+                    &c.world.economy.residents,
+                    &c,
+                );
+            }
+            let b = &life.ledgers[&id];
+            assert_eq!(b.guest, Some(0));
+            assert!(b.league.valid());
+            life = serde_json::from_str(&serde_json::to_string(&life).unwrap()).unwrap();
+        }
+        assert!(life.ledgers[&id]
+            .league
+            .lines()
+            .iter()
+            .any(|s| s.starts_with("Cup 1")));
+        c.world.finance.exports = false;
+        life.play(36, 1080, &active, &c.world.economy.residents, &c);
+        assert_eq!(life.ledgers[&id].guest, None);
+    }
+    #[test]
+    fn late_opening_waits_for_the_following_fixture() {
+        let mut c = evening();
+        let id = tile(51, 43).unwrap();
+        c.place_service(id, services::Kind::Arena).unwrap();
+        while c.minute() < 1200 {
+            c.step();
+        }
+        assert!(c.sport_open(id));
+        assert!(!c.fixture_live(id));
+        assert_eq!(c.last_sport_day(id), None);
+        assert!(c.sport_status(id).contains("Day 8"));
+        village().restore(&c.encode().unwrap()).unwrap();
     }
     fn evening() -> City {
         let mut c = village();

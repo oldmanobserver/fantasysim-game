@@ -76,10 +76,7 @@ fn notices(city: &City) -> Vec<Card> {
         if !site.kind.is_sport() {
             continue;
         }
-        if let Some(s) = city
-            .sport_at(id)
-            .filter(|s| s.live(city.day(), city.minute()) && city.sport_open(id))
-        {
+        if let Some(s) = city.sport_at(id).filter(|_| city.fixture_live(id)) {
             out.push(Card::new(
                 Key::Fixture(id, city.day()),
                 Information,

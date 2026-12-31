@@ -1067,7 +1067,7 @@ fn venues(c: &mut Board, g: &Meadow) {
         let y = 153. + i as f32 * 70.;
         let (day, start, end) = sport.schedule();
         if let Some(id) = city.next_sport(sport, g.selected) {
-            let live = sport.live(city.day(), city.minute()) && city.sport_open(id);
+            let live = city.fixture_live(id);
             let caption = if sport == Sport::Skyball {
                 "Find arena".to_owned()
             } else {

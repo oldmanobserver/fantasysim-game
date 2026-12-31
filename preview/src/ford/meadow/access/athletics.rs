@@ -147,10 +147,11 @@ fn prompt(g: &Meadow, sport: Sport) -> (String, Option<(&'static str, Button)>) 
             ),
         };
     }
-    let live = sport.live(city.day(), city.minute());
+    let live = city.fixture_live(id);
     if city.last_sport_day(id).is_none() {
         let (_, start, _) = sport.schedule();
-        let day = sport.next_day(city.day(), city.minute());
+        let day = sport.next_day(city.day(), city.minute())
+            + 7 * u64::from(sport.live(city.day(), city.minute()));
         return (
             format!(
                 "Run time to watch on day {day} at {:02}:{:02}.",
