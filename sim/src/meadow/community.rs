@@ -208,3 +208,11 @@ fn housing_relief_quotes_ease_with_rebuilding() {
     assert_eq!(premium(2, 2), 1);
     assert_eq!(premium(0, 0), 0);
 }
+
+#[cfg(test)]
+impl Society {
+    pub(in crate::meadow) fn community_totals(&self) -> [u64; 4] {
+        let h = &self.population.housing;
+        [h.hosted, h.expansions, h.gifts[0], h.gifts[1]]
+    }
+}

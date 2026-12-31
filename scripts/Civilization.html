@@ -71,6 +71,14 @@ if("crisis_losses" in data.annual[0])Object.assign(measures,{overhead:"Business 
 if("repair_cost" in data.annual[0])Object.assign(measures,{repair_cost:"Reconstruction spending",cleared:"Sites cleared for reuse",damaged:"Sites awaiting repair at year end"});
 if("sheltered" in data.annual[0])Object.assign(measures,{sheltered:"Sheltered person-days",exposed_days:"Unsheltered person-days",lodging:"Camp and cabin costs",local_returns:"Displaced households rehoused locally",refugees:"Disaster arrivals (people)",job_days:"Rehoused household-days with jobs",tracked_days:"Rehoused household-days observed",rations:"Emergency rations issued",levee_cost:"Levee spending"});
 if("reviews" in data.annual[0])Object.assign(measures,{reviews:"90-day household reviews",stable:"Stable at day 90",interrupted:"Displaced again before review",arrival_reviews:"Arriving household reviews",integrated:"Arriving households stable at day 90",later_days:"Household-days observed after priority",later_jobs:"Household-days employed after priority",prolonged:"Household-days waiting from day 30",tension:"High social strain in city-days"});
+if("hosted" in data.annual[0])Object.assign(measures,{
+ hosted:"Nights hosted by neighbours (person-nights)",wings:"Six-bed camp leases opened",
+ donations:"Private displacement gifts (crowns)",faith:"Hearth displacement gifts (crowns)"
+});
+if(data.annual.some(r=>r.rent_towns))Object.assign(measures,{
+ rent_mean:"Mean of town rent quotes at year end (crowns)",rent_towns:"Towns quoting rent",
+ rent_gap:"Unfunded rent aid at year end (crowns)"
+});
 const count=data.annual.length-1;
 el("duration").textContent=count;
 document.querySelector("header").append(data.zoning ? " / WEEKLY ZONING" : " / HOUSING ASSISTANCE ONLY");

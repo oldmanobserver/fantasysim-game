@@ -479,6 +479,31 @@ mod tests {
         assert!(a.valid(14 * 720));
     }
     #[test]
+    fn housing_relief_hearth_redirects_one_weekly_gift() -> Result<(), String> {
+        let mut c = congregation()?;
+        for _ in 0..91 * 720 {
+            c.step();
+        }
+        // Isolate the next distribution from dues, public awards and private gifts.
+        let w = &mut c.world;
+        w.associations.grants = false;
+        w.associations.dues = false;
+        w.society.relief = false;
+        let hearth = &mut w.associations.groups[3];
+        let previous = hearth.relief;
+        hearth.fund = 10;
+        let (&home, account) = w.finance.households.iter_mut().next().unwrap();
+        w.finance.outside += std::mem::take(&mut account.cash);
+        c.quake(home, false, false);
+        let outside = c.world.finance.outside;
+        c.association_day();
+        let hearth = &c.world.associations.groups[3];
+        assert_eq!(c.world.society.community_totals()[3], 2);
+        assert_eq!((hearth.fund, hearth.relief), (8, previous + 2));
+        assert_eq!(outside, c.world.finance.outside);
+        Ok(())
+    }
+    #[test]
     fn festivals_and_charity() -> Result<(), String> {
         let mut c = congregation()?;
         for _ in 0..90 * 720 {

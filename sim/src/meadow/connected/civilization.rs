@@ -22,6 +22,9 @@ fn world(weekly_zoning: bool, aid: bool, stress: bool) -> Result<(Realm, City), 
         c.trade_action(gate, TradeAction::Gate)?;
         c.finance_action(finance::Action::Markets)?;
         c.finance_action(finance::Action::Hiring)?;
+        if std::env::var("OBSERVER_CIV_RENT").is_ok_and(|v| v == "on") {
+            c.housing_policy(true);
+        }
         c.world.finance.market.as_mut().unwrap().cycle = Some(crisis::Cycle::new(i + 1));
         c.cycle_mut().unwrap().toggle_events(i + 1);
         c.cycle_mut().unwrap().aid = aid;
@@ -127,7 +130,12 @@ fn sample(w: &Realm, c: &City) -> Value {
             let [sheltered,exposed,lodging,returns,refugees,job_days,tracked_days]=town.world.society.refuge_totals();
             let [births,deaths,recruits]=town.demographics();
             let [reviews,stable,interrupted,arrival_reviews,integrated,later_days,later_jobs,prolonged,tension]=town.world.society.integration_totals();
+            let [hosted,wings,donations,faith]=town.world.society.community_totals();
+            let market=f.housing.as_ref();
             let mut report=json!({
+                "hosted":hosted,"wings":wings,"donations":donations,"faith":faith,
+                "rent_quote":market.and_then(|m|m.asking_rent()),
+                "rent_gap":market.map_or(0,|m|m.unfunded),
                 "reviews":reviews,"stable":stable,"interrupted":interrupted,"arrival_reviews":arrival_reviews,
                 "integrated":integrated,"later_days":later_days,"later_jobs":later_jobs,"prolonged":prolonged,"tension":tension,
                 "sheltered":sheltered,"exposed_days":exposed,"lodging":lodging,"local_returns":returns,"refugees":refugees,

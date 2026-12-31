@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Housing relief 6 | Measure shelter use and verify religious relief
+
+Four focused tests passed including a real temple distribution. Four years with rent aid passed annual reload checks and 75 dashboard measures. The six-city harness now records camp leases, hosted nights, relief gifts and rent snapshots.
+
 ## 2026-12-30 | Housing relief 5 | Price housing shortages and prioritize scarce homes and rent aid
 
 All nine residential tests passed after limiting extra rent pressure to waiting families beyond connected construction. Zoning takes precedence over consecutive nights outside. Equal reserves favor eviction risk and rotating ties.

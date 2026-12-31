@@ -111,6 +111,15 @@ def summarize(rows):
             if any(t["later_jobs"] > t["later_days"] or t["stable"] > t["reviews"]
                    or t["integrated"] > min(t["arrival_reviews"], t["stable"]) for t in cities):
                 raise ValueError(f"Invalid integration totals at year {year}")
+        if "hosted" in cities[0]:
+            for key in ("hosted", "wings", "donations", "faith"):
+                totals[key] = sum(t[key] for t in cities)
+            if any(t["hosted"] > t["sheltered"] for t in cities):
+                raise ValueError(f"Invalid hosted nights at year {year}")
+            quotes = [t["rent_quote"] for t in cities if t["rent_quote"] is not None]
+            finances["rent_towns"] = len(quotes)
+            finances["rent_mean"] = round(sum(quotes) / len(quotes), 2) if quotes else 0
+            finances["rent_gap"] = sum(t["rent_gap"] for t in cities)
         if "spells" in cities[0]:
             for key in ("poor_home_days", "spells", "recoveries", "rises", "falls"):
                 totals[key] = sum(t[key] for t in cities)
