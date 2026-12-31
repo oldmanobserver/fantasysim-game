@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | FO-F | Open a named resident journal directly from the street
+
+Inspect now shows the latest recorded memory at home. The selection test confirms the same named person opens in Journals.
+
 ## 2026-12-30 | FO-E | Let academy scholars reveal a possible ruin before paid scouting
 
 The midnight rites test confirms the preview is read-only and points to the same site as immediate paid discovery. Four Breach tests passed.

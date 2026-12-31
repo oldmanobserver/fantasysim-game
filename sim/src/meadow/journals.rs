@@ -75,6 +75,22 @@ impl Journals {
         self.pages.len()
     }
 }
+fn memory(event: Event) -> String {
+    use Event::*;
+    let text = match event {
+        FormerHome(h) => format!("Former home {h}"),
+        Home(h) => format!("Home {h}"),
+        Job(j) => format!("Started at {j}"),
+        Left(j) => format!("Left post {j}"),
+        Friend(f) => format!("Met {}", name(f)),
+        Farewell(f) => format!("Lost touch #{f}"),
+        Hungry => "Short of food".into(),
+        Fed => "Pantry refilled".into(),
+        Gave(f) => format!("Fed {}", name(f)),
+        Received(f) => format!("Meal from #{f}"),
+    };
+    text
+}
 fn name(id: u64) -> String {
     let given = [
         "Aster", "Rowan", "Sage", "Pip", "Elm", "Juno", "Ivy", "Finch", "Otis", "Ash", "Bram",
@@ -228,6 +244,17 @@ impl City {
             })
     }
 
+    pub fn street_story(&self, id: u64) -> Option<(String, Option<String>)> {
+        self.world.economy.residents.get(&id)?;
+        let last = self
+            .world
+            .journals
+            .pages
+            .get(&id)
+            .and_then(|p| p.events.back())
+            .map(|&(day, event)| format!("D{day}  {}", memory(event)));
+        Some((name(id), last))
+    }
     pub fn journal_id(&self, home: Option<Id>, index: usize) -> Option<u64> {
         let residents = &self.world.economy.residents;
         let home = home.filter(|&h| h < SIZE).map(|h| self.root(h));
@@ -288,19 +315,7 @@ impl City {
         );
         lines.push("Latest memories".into());
         for &(day, event) in p.events.iter().rev() {
-            use Event::*;
-            let text = match event {
-                FormerHome(h) => format!("Former home {h}"),
-                Home(h) => format!("Home {h}"),
-                Job(j) => format!("Started at {j}"),
-                Left(j) => format!("Left post {j}"),
-                Friend(f) => format!("Met {}", name(f)),
-                Farewell(f) => format!("Lost touch #{f}"),
-                Hungry => "Short of food".into(),
-                Fed => "Pantry refilled".into(),
-                Gave(f) => format!("Fed {}", name(f)),
-                Received(f) => format!("Meal from #{f}"),
-            };
+            let text = memory(event);
             lines.push(format!("D{day}   {text}"));
         }
         lines

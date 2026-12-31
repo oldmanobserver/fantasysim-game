@@ -533,13 +533,8 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                             || r.job.map_or("No job".into(), |j| format!("Job {j}")),
                             |k| format!("{k:?} staff"),
                         );
-                        c.text(
-                            x,
-                            y + 113.,
-                            0,
-                            &format!("Resident {pid}   /   {job}"),
-                            WHITE,
-                        );
+                        let (name, memory) = city.street_story(pid).unwrap();
+                        c.text(x, y + 113., 0, &format!("{name}   /   {job}"), WHITE);
                         let action = city.activity(pid);
                         c.text(
                             x,
@@ -550,7 +545,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                         );
                         let f = Focus::Person(pid);
                         c.button(
-                            [x, y + 158., 300., 34.],
+                            [x, y + 158., 149., 34.],
                             if g.follow == Some(f) {
                                 "Stop following"
                             } else {
@@ -559,6 +554,18 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                             Follow(f),
                             g.follow == Some(f),
                         );
+                        c.button(
+                            [x + 155., y + 158., 144., 34.],
+                            "Read journal",
+                            Journal(pid),
+                            false,
+                        );
+                        if l.kind == Homes {
+                            if let Some(line) = memory {
+                                c.text(x, y + 215., 0, "Last memory", GOLD);
+                                c.text(x, y + 242., 0, &line, WHITE);
+                            }
+                        }
                     }
                     if let Some((&farm, r)) = e
                         .deliveries
@@ -947,4 +954,24 @@ fn all_layer_tools_have_clickable_centers() {
             if layer == 0 { 3 } else { 0 }
         );
     }
+}
+
+#[test]
+fn street_story_follows_the_selected_person() -> Result<(), String> {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    let pos = tile(44, 46).unwrap();
+    c.author(creator::Action::Village, pos, pos)?;
+    for _ in 0..1440 {
+        c.step();
+    }
+    let mut g = Meadow::from_city(c);
+    let pid = *g.city.world.economy.residents.keys().next_back().unwrap();
+    let (name, memory) = g.city.street_story(pid).unwrap();
+    g.act(Journal(pid));
+    assert_eq!(g.tray, 12);
+    let lines = g.city.journal_lines(g.selected, g.resident_index);
+    assert!(lines[0].starts_with(&name));
+    assert!(memory.is_some());
+    assert_eq!(g.city.journal_id(g.selected, g.resident_index), Some(pid));
+    Ok(())
 }

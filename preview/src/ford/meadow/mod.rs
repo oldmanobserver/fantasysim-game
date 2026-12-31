@@ -47,6 +47,7 @@ enum Button {
     Chapters,
     LeaveLesson,
     Foreign(diplomacy::Action),
+    Journal(u64),
     NextResident,
     Hours,
     Legacy(legacy::Action),
@@ -900,6 +901,24 @@ impl Meadow {
                 e.short_shifts = !e.short_shifts;
                 self.message =
                     "Shorter shifts open leisure earlier but reduce farm bonuses.".into();
+            }
+            Button::Journal(pid) => {
+                let residents = &self.city.world.economy.residents;
+                if let Some(person) = residents.get(&pid) {
+                    self.resident_index = residents
+                        .iter()
+                        .filter(|(_, r)| r.home == person.home)
+                        .position(|(&id, _)| id == pid)
+                        .unwrap_or_default();
+                    self.selected = Some(person.home);
+                    self.tray = 12;
+                    self.tool = Inspect;
+                    self.follow = None;
+                    self.build = None;
+                    self.estate = None;
+                } else {
+                    self.message = "Resident has left town".into();
+                }
             }
             Button::NextResident => {
                 self.follow = None;
