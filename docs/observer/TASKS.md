@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Disasters 3 | Add prolonged drought and detect famine from missed meals
+
+Drought cuts exposed farm yields for 30 or 60 days. Response and irrigation mitigate losses. Famine requires seven consecutive daily reviews with at least one in four residents missing meals. All four disaster tests passed.
+
 ## 2026-12-30 | Disasters 2 | Add lightning fires and earthquake damage above and below ground
 
 Contiguous fire spread stops at gaps and roads. Earthquakes can collapse mine properties even if crews protect the surface. Protected foundations and reserved sites are excluded. Three disaster tests passed including mine reload.

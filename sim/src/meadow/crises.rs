@@ -1,12 +1,13 @@
 //! Emergency forecasts and district relief on the city calendar.
 use super::*;
 use services::Kind::{Academy, Hospital, Shelter};
-const NAMES: [&str; 5] = [
+const NAMES: [&str; 6] = [
     "River fever",
     "Flash flood",
     "Mana storm",
     "Lightning fire",
     "Earthquake",
+    "Long drought",
 ];
 const FEE: i64 = 60;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,9 +51,32 @@ pub struct Crises {
     hazards: [Hazard; NAMES.len()],
     selected: usize,
     pub(super) recovery: disasters::Recovery,
+    shortage_days: u64,
     reviewed: u64,
 }
 impl Crises {
+    pub(super) fn drought_rate(&self) -> Option<u64> {
+        let h = &self.hazards[5];
+        h.active.as_ref().map(|e| {
+            if e.teams {
+                65
+            } else if h.severe {
+                0
+            } else {
+                20
+            }
+        })
+    }
+    pub(super) fn famine(&self) -> bool {
+        self.shortage_days >= 7
+    }
+    fn record_meals(&mut self, missed: u32, people: usize) {
+        if missed > 0 && u64::from(missed) * 4 >= people as u64 {
+            self.shortage_days += 1;
+        } else {
+            self.shortage_days = 0;
+        }
+    }
     #[cfg(test)]
     pub(in crate::meadow) fn emergency_totals(&self) -> (i64, u64, u64) {
         (
@@ -73,9 +97,9 @@ impl Hazard {
         let period = if self.rate == 1 {
             120
         } else {
-            360 * [1, 1, 1, 4, 6][i]
+            360 * [1, 1, 1, 4, 6, 3][i]
         };
-        let first = 121 + 80 * i as u64;
+        let first = if i == 5 { 461 } else { 121 + 80 * i as u64 };
         if day < first {
             first - day
         } else {
@@ -204,6 +228,10 @@ impl City {
             return;
         }
         self.world.crises.reviewed = day;
+        let economy = &self.world.economy;
+        self.world
+            .crises
+            .record_meals(economy.relief.missed, economy.residents.len());
         self.repair_day();
         for i in 0..NAMES.len() {
             let h = &self.world.crises.hazards[i];
@@ -231,7 +259,7 @@ impl City {
                         .is_some_and(|s| s.accepts(roots));
                 clinic
                     || self.world.services.sites.iter().any(|(&id, s)| {
-                        s.kind == [Hospital, Shelter, Academy, Shelter, Shelter][i]
+                        s.kind == [Hospital, Shelter, Academy, Shelter, Shelter, Shelter][i]
                             && self.world.civics.get(id).permits(roots)
                             && s.served > 0
                             && s.road.is_some_and(|r| self.network[r as usize] == n)
@@ -317,7 +345,11 @@ impl City {
                 f.outside += loss;
                 h.losses += loss;
             }
-            if homes.is_empty() || e.burden == 0 {
+            // Emergency spending can stop before rainfall returns.
+            if i == 5 && day - e.day < if h.severe { 60 } else { 30 } {
+                e.burden = e.burden.max(1);
+            }
+            if (homes.is_empty() && i != 5) || e.burden == 0 {
                 h.resolved += 1;
                 h.last = day;
                 h.active = None;
@@ -342,6 +374,7 @@ impl City {
         let c = &self.world.crises;
         self.valid_recovery()
             && c.selected < NAMES.len()
+            && c.shortage_days <= c.reviewed
             && c.reviewed <= self.day()
             && c.hazards.iter().all(|h| {
                 h.rate <= 2
@@ -373,7 +406,7 @@ impl City {
             format!(
                 "Frequency   {}",
                 [
-                    ["Annual", "Annual", "Annual", "4 years", "6 years"][i],
+                    ["Annual", "Annual", "Annual", "4 years", "6 years", "3 years"][i],
                     "120 days",
                     "Disabled"
                 ][h.rate as usize]
@@ -403,11 +436,16 @@ impl City {
                 "Academy wards mana storms",
                 "Crews stop fire spread",
                 "Shelters protect surface homes",
+                "Irrigation protects fields",
             ][i]
                 .into(),
             self.repair_line(),
             format!("Rebuilt {} / {} cr", c.recovery.finished, c.recovery.spent),
-            format!("Family losses {} cr", h.losses),
+            if c.famine() {
+                format!("Famine / {} days short", c.shortage_days)
+            } else {
+                format!("Family losses {} cr", h.losses)
+            },
             format!("Crews spent {} cr", h.dispatches * FEE as u64),
             format!("Recovered {}   Last D{}", h.resolved, h.last),
             "Active emergencies".into(),
@@ -507,5 +545,41 @@ fn funded_emergency_recovery() -> Result<(), String> {
     }
     assert!(idle.world.crises.hazards[0].active.is_some());
     assert!(copy.world == c.world);
+    Ok(())
+}
+
+#[test]
+fn disaster_drought_and_famine() -> Result<(), String> {
+    use Action::*;
+    let mut town = City::new(46, [36, 12, 16, 30, 24]);
+    let a = tile(44, 46).unwrap();
+    town.author(creator::Action::Village, a, a)?;
+    for _ in 0..4 * 720 {
+        town.step();
+    }
+    for _ in 0..5 {
+        town.crisis_action(Next)?;
+    }
+    town.crisis_action(Trigger)?;
+    assert_eq!(town.crop_rate(), 20);
+    for _ in 0..15 * 720 {
+        town.step();
+    }
+    town.restore(&town.encode()?)?;
+    town.crisis_action(Dispatch)?;
+    assert_eq!(town.crop_rate(), 65);
+    for _ in 0..17 * 720 {
+        town.step();
+    }
+    assert!(town.world.crises.drought_rate().is_none());
+    let mut c = Crises::default();
+    for _ in 0..6 {
+        c.record_meals(5, 20);
+    }
+    assert!(!c.famine());
+    c.record_meals(5, 20);
+    assert!(c.famine());
+    c.record_meals(4, 20);
+    assert!(!c.famine());
     Ok(())
 }

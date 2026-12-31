@@ -37,7 +37,8 @@ impl City {
         })
     }
     pub(super) fn seasons_day(&mut self) {
-        let bad = climate(self.day(), self.world.seed).2 < 100;
+        let bad = self.world.crises.drought_rate().is_some()
+            || climate(self.day(), self.world.seed).2 < 100;
         let cost = self.cover_cost();
         let w = &mut self.world;
         let s = &mut w.seasons;
@@ -65,7 +66,11 @@ impl City {
             && s.spent <= self.day().saturating_mul(3 * u64::from(SIZE))
     }
     pub(super) fn crop_rate(&self) -> u64 {
-        let rate = climate(self.day(), self.world.seed).2;
+        let rate = self
+            .world
+            .crises
+            .drought_rate()
+            .unwrap_or_else(|| climate(self.day(), self.world.seed).2);
         if self.world.seasons.funded {
             rate.max(95)
         } else if self.world.cultures.benefit(2) {
