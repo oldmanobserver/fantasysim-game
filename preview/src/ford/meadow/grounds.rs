@@ -599,7 +599,27 @@ pub(super) fn draw(
                 for side in [-1., 1.] {
                     let wing = q + V::new(side * 1.27, 0., -0.18);
                     let h = 1.2 + 0.19 * f32::from(state.grade - 3);
-                    block(m, wing, 0.93, h, 1.1, PLASTER);
+                    block(
+                        m,
+                        wing,
+                        0.93,
+                        h,
+                        1.1,
+                        if state.culture == 1 { ROCK } else { PLASTER },
+                    );
+                    if state.culture == 2 {
+                        cluster(
+                            m,
+                            wing + V::Y * (h + 0.41),
+                            V::new(0.52, 0.68, 0.49),
+                            u32::from(id),
+                            LEAF,
+                        );
+                    } else if state.culture == 1 {
+                        for x in [-0.38, 0.38] {
+                            block(m, wing + V::new(x, 0., 0.55), 0.14, h, 0.15, ROCK);
+                        }
+                    }
                     roof(m, wing + V::Y * h, 1.12, 1.29, 0.58, SLATE);
                     for y in [0.46, 0.95] {
                         block(m, wing + V::new(0., y, 0.56), 0.28, 0.31, 0.04, WOOD);
@@ -607,6 +627,34 @@ pub(super) fn draw(
                 }
             }
             if state.grade >= 4 && d >= 3. {
+                if state.grade >= 5 && w >= 4. {
+                    for s in [-1., 1.] {
+                        let wall = p + V::new(s * (w - 0.14), 0., 1. - d);
+                        block(m, wall, 0.16, 0.77, 2. * d - 0.32, ROCK);
+                        block(m, wall + V::Y * 0.77, 0.21, 0.08, 2. * d - 0.29, SLATE);
+                        let lodge = p + V::new(s * (w - 1.52), 0., 3. - 2. * d);
+                        if state.grade >= 6 {
+                            house(
+                                m,
+                                lodge,
+                                Homes,
+                                id,
+                                if state.grade == 7 { 0.94 } else { 0.65 },
+                                false,
+                            );
+                        } else {
+                            fruit(m, lodge);
+                        }
+                    }
+                    block(
+                        m,
+                        p + V::Z * (1.14 - 2. * d),
+                        2. * w - 0.28,
+                        0.77,
+                        0.16,
+                        ROCK,
+                    );
+                }
                 let basin = p - V::Z * (d + 0.4);
                 m.ring(basin.to_array(), 0.62, 0.64, 0.26, 16, ROCK);
                 m.ring(

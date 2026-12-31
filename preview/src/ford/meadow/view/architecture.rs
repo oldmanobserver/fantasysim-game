@@ -732,6 +732,7 @@ fn flowers(m: &mut Mesh, q: V, out: V, along: V, key: u32) {
 pub(super) struct Facade {
     craft: u8,
     pub grade: u8,
+    pub culture: u8,
     pub wear: u8,
     pub vacancy: Option<bool>,
 }
@@ -744,6 +745,11 @@ impl Facade {
             .as_ref()
             .map_or_else(Self::default, |m| Self {
                 grade: m.grade(id),
+                culture: if city.elves(id) {
+                    2
+                } else {
+                    u8::from(city.family(id).1)
+                },
                 wear: m.wear(id),
                 vacancy: m.vacancy(id, city.world.ticks).filter(|_| m.wear(id) > 0),
                 craft: 0,
@@ -1322,6 +1328,7 @@ mod tests {
                 false,
                 Facade {
                     craft: 0,
+                    culture: 0,
                     grade,
                     wear,
                     vacancy,
@@ -1333,6 +1340,28 @@ mod tests {
                 && v[2] >= -3.));
             mesh.0
         };
+        let estate = |culture| {
+            let mut mesh = Mesh::default();
+            grounds::draw(
+                &mut mesh,
+                V::ZERO,
+                Homes,
+                4737,
+                (5., 5.),
+                false,
+                Facade {
+                    grade: 7,
+                    culture,
+                    ..Default::default()
+                },
+            );
+            assert!(mesh.0.iter().all(|v| v.iter().all(|f| f.is_finite())
+                && v[0].abs() <= 5.
+                && (-9.01..=1.01).contains(&v[2])));
+            mesh.0
+        };
+        assert_ne!(estate(1).len(), estate(2).len());
+        assert!(estate(0) != estate(1));
         let original = model(0, 0, None);
         let manor = model(2, 0, None);
         assert!(model(3, 0, None).len() > manor.len());
