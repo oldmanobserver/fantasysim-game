@@ -52,6 +52,9 @@ impl Population {
     }
 }
 impl Society {
+    pub(in crate::meadow) fn has_births(&self) -> bool {
+        self.population.births > 0
+    }
     pub(in crate::meadow) fn base_size(&self, home: Id, original: u32) -> u32 {
         self.population
             .sizes

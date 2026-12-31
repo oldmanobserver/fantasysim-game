@@ -5,6 +5,8 @@ use super::*;
 pub(super) struct Housing {
     waiting: VecDeque<Displaced>,
     rehoused: u64,
+    #[serde(default)]
+    founded: u64,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     identities: BTreeMap<u64, Passport>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -148,6 +150,102 @@ impl City {
                 .map(|(v, _)| v)
                 .sum::<u32>()
     }
+    pub fn independent_homes(&self) -> u64 {
+        self.world.society.population.housing.founded
+    }
+
+    // A first lease goes to a local adult child before external enrollment.
+    // The economy is detached during the resident pass, so use its live roster.
+    pub(in crate::meadow) fn first_lease(
+        &mut self,
+        dest: Id,
+        e: &mut Economy,
+        buyers: &BTreeMap<Id, u64>,
+    ) -> Option<u64> {
+        let w = &self.world;
+        let p = &w.society.population;
+        if p.births == 0
+            || !w.enterprises.hiring
+            || w.finance.market.is_none()
+            || w.finance.unlimited
+            || w.society.awaiting()
+            || w.finance.households.contains_key(&dest)
+            || p.housing.purses.contains_key(&dest)
+        {
+            return None;
+        }
+        let district = self.district(dest)?;
+        let rule = self.zone_rule(dest);
+        let plot = &w.plots[&dest];
+        let fee = 24 + 4 * i64::from(plot.depth) * i64::from(plot.width);
+        let (id, old, n, share, parents) = e
+            .residents
+            .iter()
+            .filter_map(|(&id, r)| {
+                let old = r.home;
+                let f = p.families.get(&old)?;
+                let parents = *f.parents.get(&id)?;
+                let n = self.family(old).0;
+                if n < 2
+                    || w.society.arrivals.get(&old) == Some(&id)
+                    || !f.mobile(id)
+                    || !self.can_work(id, r.ancestry)
+                    || r.job.is_none()
+                    || r.shopping
+                    || r.basket > 0
+                    || buyers.get(&old) == Some(&id)
+                    || self.on_duty(id)
+                    || self.district(old) != Some(district)
+                    || w.finance.councils.iter().any(|v| v.governor == Some(id))
+                    || (rule.mode == 2 && r.ancestry & rule.mask == 0)
+                    || e.stock.get(&old).copied().unwrap_or_default() < n
+                {
+                    return None;
+                }
+                let cash = w.finance.households.get(&old)?.cash;
+                let share = cash / i64::from(n);
+                if share < fee + 60 || cash - share < 90 {
+                    return None;
+                }
+                Some((id, old, n, share, parents))
+            })
+            .max_by_key(|&(id, h, n, _, _)| {
+                (
+                    rule.mode == 1 && e.residents[&id].ancestry & rule.mask != 0,
+                    n.saturating_sub(self.room(h)),
+                    p.ages[&id],
+                    std::cmp::Reverse(id),
+                )
+            })?;
+        let day = self.day();
+        let w = &mut self.world;
+        w.journals.moved(id, dest, day);
+        let r = e.residents.get_mut(&id)?;
+        r.home = dest;
+        r.target = None;
+        r.leisure = false;
+        r.blocked = false;
+        *e.stock.get_mut(&old).unwrap() -= 1;
+        e.stock.insert(dest, 1);
+        w.origins.insert(dest, r.ancestry.trailing_zeros() as u8);
+        let p = &mut w.society.population;
+        p.sizes.insert(
+            old,
+            n - 1 - u32::from(w.society.arrivals.contains_key(&old)),
+        );
+        p.sizes.insert(dest, 1);
+        p.families.insert(
+            dest,
+            kin::Family::independent(id, parents, (w.ticks + 240) / 720),
+        );
+        w.finance.households.get_mut(&old).unwrap().cash -= share;
+        w.finance.outside += share;
+        p.housing.purses.insert(dest, share - fee);
+        p.housing.founded += 1;
+
+        Some(id)
+    }
+
     pub(super) fn valid_housing(&self) -> bool {
         let e = &self.world.economy;
         let mut seen = std::collections::BTreeSet::new();
@@ -224,6 +322,7 @@ impl City {
             format!("Homeless   {people} people"),
             format!("Waiting families   {}", h.waiting.len()),
             format!("Rehoused   {}", h.rehoused),
+            format!("First leases   {}", h.founded),
             format!("Crowded homes   {crowded}"),
             format!("Extra beds needed   {excess}"),
             "Zone homes beside a road".into(),

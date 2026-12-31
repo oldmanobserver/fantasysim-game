@@ -11,6 +11,14 @@ pub(super) struct Family {
     inheritance: Option<(u64, u64, i64)>,
 }
 impl Family {
+    pub(super) fn independent(head: u64, parents: [u64; 2], since: u64) -> Self {
+        Self {
+            head,
+            since,
+            parents: BTreeMap::from([(head, parents)]),
+            ..Self::default()
+        }
+    }
     pub(super) fn mobile(&self, id: u64) -> bool {
         self.head != id && self.partner.is_none_or(|(i, _)| i != id)
     }
@@ -190,8 +198,8 @@ impl City {
         lines
     }
 }
-#[test]
-fn child_inherits_shared_savings() {
+#[cfg(test)]
+fn family_with_child() -> (City, Id, u64) {
     let mut c = City::new(46, [36, 12, 16, 30, 24]);
     let home = tile(46, 8).unwrap();
     for (k, x, z, u, v) in [
@@ -212,6 +220,59 @@ fn child_inherits_shared_savings() {
     let f = &p.families[&home];
     let child = *f.parents.keys().next().unwrap();
     assert_eq!(f.parents[&child], [1, 2]);
+    (c, home, child)
+}
+#[test]
+fn first_lease_requires_savings_and_moves_existing_resident() -> Result<(), String> {
+    let (mut c, home, child) = family_with_child();
+    c.finance_action(finance::Action::Markets)?;
+    c.finance_action(finance::Action::Hiring)?;
+    c.world.society.population.ages.insert(child, 25 * YEAR);
+    let dest = home + 3;
+    c.edit(dest, dest + 2 * SIDE, Homes);
+    let plot = Plot {
+        front: dest - SIDE,
+        width: 1,
+        depth: 3,
+        reverse: false,
+    };
+    c.claim(dest, plot);
+    c.world.lots.get_mut(&dest).unwrap().progress = 6;
+    let n = c.family(home).0;
+    let e = &mut c.world.economy;
+    let current = e.stock[&home];
+    e.stock.insert(home, current + n);
+    e.starter += u64::from(n);
+    let r = e.residents.get_mut(&child).unwrap();
+    r.job = Some(tile(39, 3).unwrap());
+    let old = e.residents.len();
+    let mut poor = c.clone();
+    for (town, cash) in [(&mut poor, 20), (&mut c, 3000)] {
+        let f = &mut town.world.finance;
+        let a = f.households.get_mut(&home).unwrap();
+        f.outside += a.cash - cash;
+        a.cash = cash;
+        town.rebuild();
+    }
+    assert_eq!(poor.independent_homes(), 0);
+    assert_eq!(c.independent_homes(), 1);
+    assert_eq!(c.world.economy.residents.len(), old);
+    assert_eq!(c.world.economy.residents[&child].home, dest);
+    assert_eq!(c.world.society.parents_of(dest, child), Some([1, 2]));
+    assert_eq!(c.family(home).0, n - 1);
+    assert!(c.world.economy.conserved() && c.valid_finance());
+    assert!(c.valid_journals());
+    assert!(c.valid_society());
+    assert!(c.validate_economy());
+    c.restore(&c.encode()?)?;
+    assert_eq!(c.independent_homes(), 1);
+    Ok(())
+}
+
+#[test]
+fn child_inherits_shared_savings() {
+    let (mut c, home, child) = family_with_child();
+    let p = &mut c.world.society.population;
     p.ages.insert(child, 18 * YEAR - 1);
     p.ages.insert(1, 80 * YEAR - 1);
     for _ in 0..720 {

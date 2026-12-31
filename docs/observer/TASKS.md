@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Generations 3 | Let employed adult children establish independent households
+
+New local housing can go to an eligible working child after displacement claims. Move one meal, a share of family savings and the existing resident. Retain guests, parentage and address history. The funded and unfunded move regression including save reload passed.
+
 ## 2026-12-30 | Generations 2 | Isolate the endurance test stack and trace checkpoint boundaries
 
 Six aid years completed in the original build directory before and after isolating the benchmark on a 16 MiB worker. All seven sampled states matched. Earlier Windows access violations did not reproduce and their cause is unknown.

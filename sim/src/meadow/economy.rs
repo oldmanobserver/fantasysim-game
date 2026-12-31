@@ -297,6 +297,7 @@ impl City {
     fn run_economy(&mut self, advance: bool) {
         let mut e = std::mem::take(&mut self.world.economy);
         let mut sites = BTreeMap::new();
+        let mut dwelling_count = 0;
         // The plot roster is fixed through the resident passes. Large towns
         // can share one direct lookup per address across workers and shoppers.
         let mut fronts = if e.residents.len() >= 256 {
@@ -310,6 +311,7 @@ impl City {
             }
             let l = self.world.lots[&id];
             if l.built() {
+                dwelling_count += usize::from(l.kind == Homes);
                 sites.insert(id, l.kind);
             }
         }
@@ -402,6 +404,16 @@ impl City {
             first += u64::from(self.family(h).0);
         }
         e.next_id = first - 1;
+        // Complete moves before either address is counted for a meal.
+        if dwelling_count > heads.len() + slots.len() && self.world.society.has_births() {
+            for (&h, &kind) in &sites {
+                if kind == Homes && !heads.contains_key(&h) && !slots.contains_key(&h) {
+                    if let Some(id) = self.first_lease(h, &mut e, &heads) {
+                        heads.insert(h, id);
+                    }
+                }
+            }
+        }
         for (&id, &kind) in &sites {
             if kind == Homes {
                 let count = self.family(id).0;

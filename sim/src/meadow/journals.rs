@@ -7,6 +7,7 @@ const KEEP: usize = 9;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 enum Event {
     Home(Id),
+    FormerHome(Id),
     Job(Id),
     Left(Id),
     Friend(u64),
@@ -59,6 +60,17 @@ pub struct Journals {
 }
 
 impl Journals {
+    pub(super) fn moved(&mut self, id: u64, dest: Id, day: u64) {
+        if let Some(page) = self.pages.get_mut(&id) {
+            for (_, event) in &mut page.events {
+                if let Event::Home(old) = *event {
+                    *event = Event::FormerHome(old);
+                }
+            }
+            page.home = dest;
+            page.note(day, Event::Home(dest));
+        }
+    }
     pub(super) fn entries(&self) -> usize {
         self.pages.len()
     }
@@ -203,7 +215,9 @@ impl City {
                             && day <= self.day()
                             && match event {
                                 Event::Home(site) => site == p.home,
-                                Event::Job(site) | Event::Left(site) => site < SIZE,
+                                Event::FormerHome(site) | Event::Job(site) | Event::Left(site) => {
+                                    site < SIZE
+                                }
                                 Event::Friend(f)
                                 | Event::Farewell(f)
                                 | Event::Gave(f)
@@ -276,6 +290,7 @@ impl City {
         for &(day, event) in p.events.iter().rev() {
             use Event::*;
             let text = match event {
+                FormerHome(h) => format!("Former home {h}"),
                 Home(h) => format!("Home {h}"),
                 Job(j) => format!("Started at {j}"),
                 Left(j) => format!("Left post {j}"),
