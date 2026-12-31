@@ -389,7 +389,11 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 "Tree needs clear 2x3+ by road"
             }
         } else if g.zone.overlay {
-            "Hover a crest for its rule."
+            if matches!(g.tool, Farms | Commerce | Industry) {
+                "Bid % / Need / Daily profit"
+            } else {
+                "Hover a crest for its rule."
+            }
         } else {
             "Select races to restrict eligibility."
         },
@@ -729,7 +733,8 @@ pub(super) fn overlay(c: &mut Canvas<Button>, g: &Meadow) {
         if estates && (lot.kind != Homes || !lot.built()) {
             continue;
         }
-        if !estates && small && rule.mode == 0 {
+        let business = !estates && rule.mode == 0 && lot.kind != Homes && lot.kind == g.tool;
+        if !estates && small && rule.mode == 0 && !business {
             continue;
         }
         let p = point(id);
@@ -756,6 +761,25 @@ pub(super) fn overlay(c: &mut Canvas<Button>, g: &Meadow) {
         }
         if taken.len() >= 128 {
             break;
+        }
+        if business {
+            if let Some(label) = g.city.investment_badge(id) {
+                taken.push((x, y));
+                c.panel([x - 20., y - 10., 40., 20.], BG);
+                c.fitted(
+                    x - 18.,
+                    y - 8.,
+                    36.,
+                    0,
+                    &label,
+                    if label.starts_with('-') || label == "Shut" {
+                        [1., 0.54, 0.32]
+                    } else {
+                        GOLD
+                    },
+                );
+            }
+            continue;
         }
         taken.push((x, y));
         if estates {

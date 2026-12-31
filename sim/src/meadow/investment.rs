@@ -137,6 +137,96 @@ impl City {
             .clamp(2, 95)
     }
 
+    pub fn investment_badge(&self, id: Id) -> Option<String> {
+        let l = self.world.lots.get(&id)?;
+        let i = l.kind.service().filter(|&i| i < 3)?;
+        if l.built() {
+            if !self.world.enterprises.open(id) {
+                return Some("Shut".into());
+            }
+            return self
+                .world
+                .finance
+                .firms
+                .get(&id)
+                .map(|a| format!("{:+}", a.profit()));
+        }
+        if l.progress > 0 {
+            return Some("Build".into());
+        }
+        let d = self.districts.get(&self.district(id)?)?;
+        if self.placement(id, l.kind).is_none() {
+            return None;
+        }
+        let needed = if self.extraction(id) {
+            d.extractors < d.people.div_ceil(self.effective_capacity(2).max(1))
+        } else {
+            d.needs[i] > 0
+        };
+        if needed {
+            Some("Need".into())
+        } else {
+            Some(format!("{}%", self.interest(id, i, d)))
+        }
+    }
+    pub fn investment_report(&self, id: Id) -> Vec<String> {
+        let Some(l) = self.world.lots.get(&id) else {
+            return vec![];
+        };
+        let Some(i) = l.kind.service().filter(|&i| i < 3) else {
+            return vec![];
+        };
+        let Some(d) = self.district(id).and_then(|net| self.districts.get(&net)) else {
+            return vec!["Connect a road to this site".into()];
+        };
+        let mut out = vec![];
+        if let Some(p) = self.world.capital.projects.get(&id) {
+            let owner = self.world.banking.title(id).unwrap_or_else(|| {
+                ["Cautious fund", "Merchant fund", "Venture fund"][p.investor].into()
+            });
+            out.push(format!("Owner   {owner}"));
+            out.push(format!(
+                "Equity {}   Loan {}   Build {}",
+                p.equity,
+                100 * i64::from(p.loan),
+                p.cost
+            ));
+        } else if l.progress == 0 {
+            let Some(badge) = self.investment_badge(id) else {
+                return vec!["Extend the plot at the road".into()];
+            };
+            out.push(if !self.finance_allows(l.kind) {
+                "High taxes delay new bids".into()
+            } else if badge == "Need" {
+                "Local demand / priority bid".into()
+            } else {
+                format!("Speculative bid   {badge} per review")
+            });
+            out.push(
+                if d.food_gap && i < 2 {
+                    "Missed meals / faster reviews"
+                } else if d.people == 0 {
+                    "Add homes for local workers"
+                } else if d.staffed[i] < d.open[i] {
+                    "Some sites lack workers"
+                } else if self.market_signal(i, d) < 0 {
+                    "Low returns deter investors"
+                } else {
+                    "Investors review frontage daily"
+                }
+                .into(),
+            );
+        }
+        out.push(format!(
+            "District   {} people   {} sites",
+            d.people, d.open[i]
+        ));
+        out.push(format!(
+            "Staffed {}   Building {}",
+            d.staffed[i], d.pending[i]
+        ));
+        out
+    }
     pub(super) fn investment_review(&self, id: Id, k: Use, d: &District) -> bool {
         if k == Homes {
             return self.world.society.awaiting()
@@ -205,6 +295,8 @@ fn private_development_without_residents() {
     let mut c = City::new(46, [36, 12, 16, 250, 100]);
     c.edit(124, 163, Road);
     c.edit(248, 287, Commerce);
+    assert!(c.investment_report(248)[0].contains("Speculative"));
+    assert!(c.investment_badge(248).unwrap().ends_with('%'));
     for _ in 0..1440 {
         c.step();
     }

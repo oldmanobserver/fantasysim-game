@@ -9,6 +9,8 @@ Seven focused preview tests passed including the 720p F9 render. Preview Clippy 
 
 ## Private development | PD-01 through PD-08
 
+- PD-05 Inspect shows district conditions and a bid estimate. The community overlay shows open-rule business bids and results. Enterprises identifies startup financing. Four focused tests and preview library check passed. PD-04 in 55130a3 adds idle costs and requires a local workforce for refinancing. The vacant shell and workshop recovery tests passed.
+
 - PD-03 Nine focused tests passed. District profits, stock and unsold exchange orders influence interest. Simple export contracts share a finite sector budget. Existing household auctions continue to allocate orders and revise prices.
 
 - PD-02 Three investor risk profiles have separate daily subscription budgets. Borrowing and frozen credit tests, current-build save and deterministic replay passed. Construction uses the existing four crowns per square paid to an outside builder.

@@ -45,6 +45,11 @@ fn loan_account(f: &mut Finance, id: Id, firm: bool) -> Option<&mut finance::Acc
     }
 }
 impl Banking {
+    pub(super) fn title(&self, id: Id) -> Option<String> {
+        self.equity
+            .get(&id)
+            .map(|owner| owner.map_or_else(|| "City".into(), |h| format!("Home {h}")))
+    }
     pub(super) fn can_borrow(&self, id: Id) -> bool {
         !self.notes.contains_key(&id) && !self.barred.contains_key(&id) && !self.city_owned(id)
     }

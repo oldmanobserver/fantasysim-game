@@ -745,6 +745,7 @@ impl City {
                 })
                 .count();
             out.push(format!("{label} {id}   Founded Day {}", b.founded));
+            out.extend(self.investment_report(id).into_iter().take(2));
             if b.training > 0 {
                 out.push(format!("Cross-training {}d left", b.training));
             }
@@ -843,6 +844,18 @@ impl City {
         } else {
             out.push("Zone farms, shops or industry".into());
             out.push("Books open at live midnight".into());
+        }
+        if let Some(id) = selected.filter(|&id| id < SIZE) {
+            let id = self.root(id);
+            if self
+                .world
+                .lots
+                .get(&id)
+                .is_some_and(|l| !l.built() && matches!(l.kind, Farms | Commerce | Industry))
+            {
+                out.truncate(4);
+                out.extend(self.investment_report(id));
+            }
         }
         out
     }

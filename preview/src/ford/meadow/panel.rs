@@ -702,12 +702,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                         "No frontage / Add a road here".into()
                     }
                 } else if l.progress == 0 {
-                    if l.kind
-                        .service()
-                        .is_some_and(|i| local.is_some_and(|d| d.needs[i] == 0))
-                    {
-                        "No local demand / Add homes".into()
-                    } else if g.paused {
+                    if g.paused {
                         "Ready for builders / Resume".into()
                     } else {
                         "Waiting for builders".into()
@@ -743,7 +738,27 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                 } else {
                     "No worker / Connect more homes".into()
                 };
-                c.text(x, y + 65., 0, &line, SOFT);
+                if l.progress == 0
+                    && matches!(l.kind, Farms | Commerce | Industry)
+                    && network.is_some()
+                    && city.disaster_work(id).is_none()
+                {
+                    for (row, text) in city.investment_report(id).iter().enumerate() {
+                        c.fitted(
+                            x,
+                            y + 65. + row as f32 * 23.,
+                            299.,
+                            0,
+                            text,
+                            if row == 0 { GOLD } else { SOFT },
+                        );
+                    }
+                    if g.paused {
+                        c.text(x, y + 165., 0, "Resume for investment reviews", GOLD);
+                    }
+                } else {
+                    c.text(x, y + 65., 0, &line, SOFT);
+                }
                 if l.kind.road() {
                     for (i, line) in link_status(g, id).lines().take(6).enumerate() {
                         c.text(x, y + 88. + i as f32 * 18., 0, line, GOLD);
@@ -991,7 +1006,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
             Homes => "Drag beside a road. Choose who can move in under Community.",
             Farms => "Paint at least 3x2 or 2x3 by a road. Allow 4x4 for a large farm.",
             Commerce | Industry => {
-                "Drag a zone beside a road. Local demand determines when it develops."
+                "Zone beside a road. Investors can build even when demand is low."
             }
             Clinic | School => "Place over unbuilt zones. Connect a road at the gold gate.",
             Erase => "Drag to clear land. Occupied homes and residents will be removed.",
