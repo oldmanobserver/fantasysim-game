@@ -194,6 +194,11 @@ impl Account {
         self.emergency_due -= paid;
         paid
     }
+    fn arriving_cash(area: i64, workers: Option<u8>) -> i64 {
+        // Newcomers with confirmed posts can bring larger deposits.
+        let capital = workers.map_or(95, |n| 40 + 45 * i64::from(n.min(3)));
+        (capital - 4 * area).max(0)
+    }
     fn pay_overhead(&mut self, area: i64, days: i64) {
         // Premises and consumables are paid after wages, before profit tax.
         self.overhead = (days * (1 + area / 6) + self.sales / 10).min(self.cash);
@@ -215,6 +220,13 @@ fn emergency_bills_protect_reserves_and_stop_at_the_limit() {
     home.cash = 50;
     assert_eq!(home.repay_emergency(1), 2);
     assert_eq!((home.emergency_due, home.cash), (57, 48));
+}
+#[test]
+fn starting_reserves_follow_jobs_and_plot_costs() {
+    assert_eq!(Account::arriving_cash(3, None), 83);
+    assert_eq!(Account::arriving_cash(3, Some(0)), 28);
+    assert_eq!(Account::arriving_cash(3, Some(2)), 118);
+    assert_eq!(Account::arriving_cash(3, Some(6)), 163);
 }
 #[test]
 fn operating_costs_are_cash_limited_and_reduce_profit() {
@@ -521,6 +533,15 @@ impl City {
                 .filter_map(|r| r.job)
                 .collect::<std::collections::BTreeSet<_>>();
 
+            let mut earners = BTreeMap::<Id, u8>::new();
+            let varied = f.market.is_some() && w.enterprises.hiring && !f.unlimited;
+            if varied {
+                for (&rid, r) in &w.economy.residents {
+                    if r.job.is_some() || guards.contains(&rid) {
+                        *earners.entry(r.home).or_default() += 1;
+                    }
+                }
+            }
             let mut homes = BTreeMap::new();
             let mut firms = BTreeMap::new();
             for (&id, l) in &w.lots {
@@ -561,7 +582,14 @@ impl City {
                     old.map_or_else(
                         || {
                             // Arriving capital pays the private builder. Only retained cash enters the city.
-                            let retained = if household { 95 } else { 300 } - plots * 4;
+                            let retained = if household {
+                                Account::arriving_cash(
+                                    plots,
+                                    varied.then(|| earners.get(&id).copied().unwrap_or_default()),
+                                )
+                            } else {
+                                300 - plots * 4
+                            };
                             f.outside -= retained;
                             retained
                         },

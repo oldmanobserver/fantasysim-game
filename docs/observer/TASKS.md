@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Opportunity 3 | Model unequal starting savings and direct planned jobs toward struggling districts
+
+New households in hiring markets retain cash based on earners and plot size. The Wealth view reports vulnerable homes by road network. Local pressure affects block scores and the choice among viable employer sites. The isolated street test passed through job loss, recovery and renewed hardship.
+
 ## 2026-12-30 | Opportunity 2 | Carry emergency expenses through succession and fund first moves from family reserves
 
 Rotate the households exposed between emergencies. Unpaid costs stay on the home account up to 60 crowns, repaid after necessities. First leases protect money owed and allow family support for moving costs. Emergency, succession and first lease tests passed.

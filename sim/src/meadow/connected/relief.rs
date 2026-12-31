@@ -64,6 +64,15 @@ impl Frontier {
         planned: bool,
         demand: Option<&BTreeMap<Id, u8>>,
     ) -> Option<(Id, Id)> {
+        let pressure = if planned
+            && kind != Homes
+            && c.world.enterprises.hiring
+            && c.world.finance.market.is_some()
+        {
+            c.district_pressure()
+        } else {
+            BTreeMap::new()
+        };
         let mut best = None;
         for (&front, lot) in &c.world.lots {
             if front >= PLANE || !lot.kind.road() || !c.cart_open(front) {
@@ -112,7 +121,13 @@ impl Frontier {
                     .iter()
                     .max_by_key(|&&i| (i % SIDE).abs_diff(a % SIDE) + (i / SIDE).abs_diff(a / SIDE))
                     .unwrap();
+                // Prioritize reachable jobs where the largest share of
+                // households is at risk. Keep all existing demand checks.
+                let need = pressure
+                    .get(&c.network[front as usize])
+                    .map_or(0, |(low, n)| 100 * low / n);
                 let score = (
+                    need,
                     d.staffed[..2].iter().filter(|&&n| n > 0).count(),
                     adjacent(front)
                         .filter(|i| c.world.lots.get(i).is_some_and(|l| l.kind == Homes))

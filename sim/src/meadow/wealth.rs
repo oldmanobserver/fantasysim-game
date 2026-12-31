@@ -94,6 +94,25 @@ impl Wealth {
     }
 }
 impl City {
+    // Count homes that either have a sustained poverty spell or lack
+    // wage income and have less than 30 liquid crowns per resident.
+    pub(in crate::meadow) fn vulnerable_home(&self, home: Id) -> bool {
+        self.world.wealth.needs_work(home)
+            || self.world.finance.households.get(&home).is_some_and(|a| {
+                a.wages == 0 && a.cash - a.emergency_due < 30 * i64::from(self.family(home).0)
+            })
+    }
+    pub(in crate::meadow) fn district_pressure(&self) -> BTreeMap<Id, (u32, u32)> {
+        let mut map = BTreeMap::new();
+        for &home in self.world.finance.households.keys() {
+            if let Some(net) = self.district(home) {
+                let (low, all) = map.entry(net).or_insert((0, 0));
+                *all += 1;
+                *low += u32::from(self.vulnerable_home(home));
+            }
+        }
+        map
+    }
     pub(super) fn wealth_day(&mut self) {
         let day = self.day();
         if self.world.wealth.day >= day {
@@ -253,6 +272,14 @@ impl City {
         {
             lines.push(format!("Emergency bills {} cr", a.emergency_due));
         }
+        if self.world.enterprises.hiring && self.world.finance.market.is_some() {
+            if let Some((low, all)) = self
+                .district(*id)
+                .and_then(|net| self.district_pressure().get(&net).copied())
+            {
+                lines.push(format!("District at risk {low}/{all} homes"));
+            }
+        }
         if h.distressed {
             lines.push(format!("Poverty / secure days {}/14", h.secure_days));
         }
@@ -289,6 +316,9 @@ mod tests {
         }
         assert!(c.world.wealth.spells > 0 && c.world.wealth.poor_home_days > 0);
         assert_eq!(c.world.wealth.recoveries, 0);
+        let pressure = |city: &City| *city.district_pressure().values().next().unwrap();
+        let (low, all) = pressure(&c);
+        assert!(low > 0 && low == all);
         c.restore(&c.encode()?)?;
         c.finance_action(finance::Action::Trade)?;
         c.edit(tile(1, 3).unwrap(), tile(12, 4).unwrap(), Industry);
@@ -297,6 +327,7 @@ mod tests {
             c.step();
         }
         assert!(c.world.wealth.recoveries > 0);
+        assert!(pressure(&c).0 < low);
         assert!(c.valid_finance() && c.valid_wealth());
         // A recovered neighborhood can fall behind again if its employers leave.
         let prior = c.world.wealth.clone();
@@ -308,6 +339,7 @@ mod tests {
                 break;
             }
         }
+        assert!(pressure(&c).0 > 0);
         assert!(c.world.wealth.falls > prior.falls && c.world.wealth.spells > prior.spells);
         assert!(c.valid_finance() && c.valid_wealth());
         c.restore(&c.encode()?)?;

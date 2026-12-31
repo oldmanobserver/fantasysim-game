@@ -115,6 +115,9 @@ impl City {
                     {
                         *score -= 4;
                     }
+                    if self.vulnerable_home(id) {
+                        *score -= 4;
+                    }
                     homes.push((key, id, n, crowded));
                 }
                 Commerce if workers.contains(&id) => *score += 8,
