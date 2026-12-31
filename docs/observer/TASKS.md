@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Integration 2 | Follow recovery through day 90 and model persistent local grievances
+
+Record job coverage after priority, stable households and interrupted recoveries. A month waiting or two weeks without a job after resettlement can fuel protest pressure. Count sustained hardship regardless of birthplace. Focused reception and stability tests passed.
+
 ## 2026-12-30 | Integration 1 | Evaluate shelter and job capacity before disaster journeys
 
 Prefer connected construction and affordable housing permits to temporary beds. Hiring towns require work before accepting an early arrival. After 60 days the job condition relaxes while shelter is still required. The reception check passed.

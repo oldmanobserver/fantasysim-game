@@ -126,7 +126,10 @@ fn sample(w: &Realm, c: &City) -> Value {
             let (losses,crews,floods)=town.world.crises.emergency_totals();
             let [sheltered,exposed,lodging,returns,refugees,job_days,tracked_days]=town.world.society.refuge_totals();
             let [births,deaths,recruits]=town.demographics();
+            let [reviews,stable,interrupted,arrival_reviews,integrated,later_days,later_jobs,prolonged,tension]=town.world.society.integration_totals();
             let mut report=json!({
+                "reviews":reviews,"stable":stable,"interrupted":interrupted,"arrival_reviews":arrival_reviews,
+                "integrated":integrated,"later_days":later_days,"later_jobs":later_jobs,"prolonged":prolonged,"tension":tension,
                 "sheltered":sheltered,"exposed_days":exposed,"lodging":lodging,"local_returns":returns,"refugees":refugees,
                 "job_days":job_days,"tracked_days":tracked_days,"rations":town.world.economy.relief.issued,
                 "levee_cost":town.world.crises.levee_cost,

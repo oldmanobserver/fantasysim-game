@@ -93,6 +93,15 @@ impl City {
         } else {
             -2
         };
+        // Grievances follow sustained unmet needs regardless of origin.
+        let strain = w.society.social_strain();
+        let delta = if strain == 14 {
+            delta.max(1)
+        } else if strain >= 7 {
+            delta.max(0)
+        } else {
+            delta
+        };
         p.pressure = p.pressure.saturating_add_signed(delta).min(14);
         if p.pressure >= 7 {
             if p.response == 1 && f.cash >= 560 && f.arrears == 0 {
@@ -182,6 +191,10 @@ impl City {
         };
         vec![
             format!("{state}   Pressure {} / 14", p.pressure),
+            format!(
+                "Housing and work strain {} / 14",
+                self.world.society.social_strain()
+            ),
             format!("Last election D{}", p.ballot_day),
             format!("Commons {}   Guild {}", p.votes[0], p.votes[1]),
             format!(

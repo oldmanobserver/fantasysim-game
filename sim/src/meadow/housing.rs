@@ -1,5 +1,8 @@
 //! Families between addresses wait outside the staffed street population.
 use super::*;
+#[path = "integration.rs"]
+mod integration;
+use integration::{FollowUp, Outcomes};
 #[derive(Default, Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Housing {
@@ -18,7 +21,8 @@ pub(super) struct Housing {
     exposed: u64,
     returns: u64,
     arrivals: u64,
-    reentry: BTreeMap<Id, u8>,
+    reentry: BTreeMap<Id, FollowUp>,
+    outcomes: Outcomes,
     job_days: u64,
     tracked_days: u64,
 }
@@ -59,7 +63,9 @@ impl Society {
             }
         }
         for (home, members) in displaced {
-            p.housing.reentry.remove(&home);
+            if p.housing.reentry.remove(&home).is_some() {
+                p.housing.outcomes.interrupted += 1;
+            }
             let purse = p.housing.purses.remove(&home).or_else(|| {
                 finance.households.get_mut(&home).map(|a| {
                     let n = std::mem::take(&mut a.cash);
@@ -110,7 +116,13 @@ impl Society {
             return false;
         };
         if group.disaster {
-            p.housing.reentry.insert(home, 30);
+            p.housing.reentry.insert(
+                home,
+                FollowUp {
+                    arrival: group.arriving,
+                    ..Default::default()
+                },
+            );
         }
         if group.disaster && !group.arriving {
             p.housing.returns += 1;
@@ -341,7 +353,8 @@ impl City {
             || h.job_days > h.tracked_days
             || h.reentry
                 .iter()
-                .any(|(&id, &left)| id >= SIZE || !(1..=30).contains(&left))
+                .any(|(&id, review)| id >= SIZE || !review.valid())
+            || !h.outcomes.valid()
             || h.cabin_days > 60
             || h.identities.iter().any(|(&id, p)| {
                 id == 0 || id > e.next_id || p.person == 0 || (p.map == 0) != (p.world == 0)
@@ -420,8 +433,17 @@ impl City {
             format!("First leases   {}", h.founded),
             format!("Crowded homes   {crowded}"),
             format!("Extra beds needed   {excess}"),
-            "Zone homes beside a road".into(),
-            "Waiting families move first".into(),
+            format!(
+                "Waiting 30+ days   {}",
+                h.waiting
+                    .iter()
+                    .filter(|g| g.disaster && g.days >= 30)
+                    .count()
+            ),
+            format!(
+                "Day 90 stable {}/{}",
+                h.outcomes.stable, h.outcomes.completed
+            ),
         ];
         let (camp, cabins) = self.refuge_beds();
         lines.push(format!("Camp {camp}/12   Cabins {cabins}/6"));
@@ -437,7 +459,7 @@ impl City {
             h.job_days, h.tracked_days
         ));
         if let Some(g) = h.waiting.front() {
-            lines.push(format!("First in line from home {}", g.home));
+            lines.push(format!("Home {} waiting {} days", g.home, g.days));
         }
         if let Some(id) = focus {
             lines.push(format!("Home {id}   Appeal {}/100", self.appeal(id)));
@@ -584,7 +606,11 @@ impl Society {
         self.open_border && !self.embargo()
     }
     pub(in crate::meadow) fn rehiring(&self, home: Id) -> bool {
-        self.population.housing.reentry.contains_key(&home)
+        self.population
+            .housing
+            .reentry
+            .get(&home)
+            .is_some_and(|r| r.days < 30)
     }
     #[cfg(test)]
     pub(in crate::meadow) fn refuge_totals(&self) -> [u64; 7] {
@@ -864,11 +890,14 @@ impl City {
                 .filter(|r| r.job.is_some())
                 .map(|r| r.home)
                 .collect();
-            h.tracked_days += h.reentry.len() as u64;
-            h.job_days += h.reentry.keys().filter(|id| working.contains(id)).count() as u64;
-            h.reentry.retain(|_, left| {
-                *left -= 1;
-                *left > 0
+            h.reentry.retain(|id, r| {
+                let employed = working.contains(id);
+                if r.days < 30 {
+                    h.tracked_days += 1;
+                    h.job_days += u64::from(employed);
+                }
+                let clear = f.households.get(id).is_some_and(|a| a.emergency_due == 0);
+                r.observe(employed, clear, &mut h.outcomes)
             });
         }
         h.cabin_days = h.cabin_days.saturating_sub(1);
@@ -921,7 +950,7 @@ impl City {
                 h.exposed += n as u64;
                 // A displaced purse is already outside the local accounts.
                 let cash = g.cash.get_or_insert(0);
-                let expense = if fed == n as u32 { 1 } else { 2 };
+                let expense = if fed == n as u32 { 1 } else { 2 } + i64::from(g.days >= 30);
                 let paid = (*cash).min(expense);
                 *cash -= paid;
                 g.bills = (g.bills + expense - paid).min(60);
@@ -929,6 +958,13 @@ impl City {
                 h.sheltered += n as u64;
             }
         }
+        let prolonged = h
+            .waiting
+            .iter()
+            .filter(|g| g.disaster && g.days >= 30)
+            .count();
+        let jobless = h.reentry.values().filter(|r| r.idle >= 14).count();
+        h.outcomes.strain(prolonged, jobless);
     }
 }
 
@@ -982,6 +1018,12 @@ fn refuge_camp_lease_and_unfunded_bills() -> Result<(), String> {
     }
     assert!(!c.world.society.rehiring(home));
     assert_eq!(c.world.society.population.housing.tracked_days, 30);
+    c.restore(&c.encode()?)?;
+    for _ in 0..720 * 60 {
+        c.step();
+    }
+    let totals = c.world.society.integration_totals();
+    assert_eq!((totals[0], totals[5]), (1, 60));
     assert!(c.valid_finance());
     Ok(())
 }

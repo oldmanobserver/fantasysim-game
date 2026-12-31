@@ -104,6 +104,13 @@ def summarize(rows):
             if any(t["job_days"] > t["tracked_days"] or t["refugees"] > t["arrived"]
                    for t in cities):
                 raise ValueError(f"Invalid disaster resettlement totals at year {year}")
+        if "reviews" in cities[0]:
+            for key in ("reviews", "stable", "interrupted", "arrival_reviews", "integrated",
+                        "later_days", "later_jobs", "prolonged", "tension"):
+                totals[key] = sum(t[key] for t in cities)
+            if any(t["later_jobs"] > t["later_days"] or t["stable"] > t["reviews"]
+                   or t["integrated"] > min(t["arrival_reviews"], t["stable"]) for t in cities):
+                raise ValueError(f"Invalid integration totals at year {year}")
         if "spells" in cities[0]:
             for key in ("poor_home_days", "spells", "recoveries", "rises", "falls"):
                 totals[key] = sum(t[key] for t in cities)
