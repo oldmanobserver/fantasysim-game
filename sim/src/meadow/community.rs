@@ -174,3 +174,37 @@ impl City {
         }
     }
 }
+
+fn premium(demand: usize, construction: usize) -> i64 {
+    if demand == 0 {
+        0
+    } else {
+        1 + demand.saturating_sub(construction).min(2) as i64
+    }
+}
+impl City {
+    pub(in crate::meadow) fn shortage_premium(&self) -> i64 {
+        let demand = self.world.society.population.housing.waiting.len();
+        if demand == 0 {
+            return i64::from(self.short_on_housing());
+        }
+        let mut construction = 0;
+        for &id in self.world.plots.keys() {
+            let lot = self.world.lots[&id];
+            if lot.kind != Homes {
+                continue;
+            }
+            if !lot.built() && self.disaster_work(id).is_none() && self.district(id).is_some() {
+                construction += 1;
+            }
+        }
+        premium(demand, construction)
+    }
+}
+#[test]
+fn housing_relief_quotes_ease_with_rebuilding() {
+    assert_eq!(premium(12, 0), 3);
+    assert_eq!(premium(2, 1), 2);
+    assert_eq!(premium(2, 2), 1);
+    assert_eq!(premium(0, 0), 0);
+}

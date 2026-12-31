@@ -134,11 +134,21 @@ impl Society {
     ) -> bool {
         let p = &mut self.population;
         let matches = |g: &Displaced| g.roots.iter().any(|root| root & rule.mask != 0);
-        let index = match rule.mode {
-            2 => p.housing.waiting.iter().position(matches),
-            1 => Some(p.housing.waiting.iter().position(matches).unwrap_or(0)),
-            _ => Some(0),
-        };
+        // Respect zoning first. Within a preference band give exposed families
+        // priority, retaining queue order for equally urgent requests.
+        let index = p
+            .housing
+            .waiting
+            .iter()
+            .enumerate()
+            .filter(|(_, g)| rule.mode != 2 || matches(g))
+            .min_by_key(|(_, g)| {
+                (
+                    rule.mode == 1 && !matches(g),
+                    std::cmp::Reverse(g.outside_days),
+                )
+            })
+            .map(|(i, _)| i);
         let Some(group) = index.and_then(|i| p.housing.waiting.remove(i)) else {
             return false;
         };

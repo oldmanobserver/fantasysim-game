@@ -35,6 +35,8 @@ pub struct HousingMarket {
     pub evictions: u64,
     #[serde(default)]
     turnover: BTreeMap<Id, u64>,
+    #[serde(default)]
+    pub unfunded: u64,
     pub subsidy: i64,
     pub rents: i64,
 }
@@ -129,7 +131,7 @@ impl City {
             format!("Owners {owners}   Renters {}", m.contracts.len() - owners),
             format!("Purchases {}   At risk {risk}", m.purchases),
             format!("Evictions {}   Vacant {}", m.evictions, m.turnover.len()),
-            format!("Rent paid {}   Aid {} cr", m.rents, m.subsidy),
+            format!("Rent {}  Aid {}  Gap {}", m.rents, m.subsidy, m.unfunded),
             format!(
                 "Basket {}   Mean rent {} cr",
                 f.price,
@@ -237,7 +239,7 @@ impl City {
             self.review_blocks();
         }
         let f = &self.world.finance;
-        let pressure = i64::from(self.short_on_housing());
+        let pressure = self.shortage_premium();
         let mut quotes = Vec::new();
         for (&id, a) in &f.households {
             if f.leases.contains_key(&id)
@@ -261,10 +263,20 @@ impl City {
             quotes.push((a.cash / people.max(1), id, people, rate, price, appeal > 0));
         }
         // Limited public support reaches the lowest reserves per resident first.
-        quotes.sort_unstable();
+        // Break ties by eviction risk, rotating equal claims daily.
+        let contracts = &f.housing.as_ref().unwrap().contracts;
+        let count = quotes.len().max(1);
+        quotes.rotate_left(((self.world.ticks / 720) % count as u64) as usize);
+        quotes.sort_by_key(|&(each, id, ..)| {
+            (
+                each,
+                std::cmp::Reverse(contracts.get(&id).map_or(0, |t| t.missed)),
+            )
+        });
         let f = &mut self.world.finance;
         let m = f.housing.as_mut().unwrap();
         m.subsidy = 0;
+        m.unfunded = 0;
         m.rents = 0;
         m.local_rent = 0;
         let landlords: BTreeMap<_, _> = m.rentals.iter().map(|(&a, &b)| (b, a)).collect();
@@ -301,6 +313,9 @@ impl City {
             } else {
                 0
             };
+            if m.affordable && each < 8 {
+                m.unfunded += (rent - subsidy) as u64;
+            }
             f.cash -= subsidy;
             m.subsidy += subsidy;
             let paid = (rent - subsidy).min(a.cash);
