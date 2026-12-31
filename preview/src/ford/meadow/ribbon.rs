@@ -389,6 +389,13 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             "Magic",
             &[
                 ("Cycle casting", Casting),
+                ("Research", GoalsPage(1)),
+                ("Scry land", Scry),
+                ("Scout   40", Breach(breach::Command::Scout)),
+                (
+                    "Expeditions",
+                    Breach(breach::Command::Page(breach::Tab::Expedition)),
+                ),
                 ("Peoples", Tray(27)),
                 ("Council", Tray(9)),
             ],

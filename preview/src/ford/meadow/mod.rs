@@ -78,6 +78,7 @@ enum Button {
     March(frontier::Action),
     Alliance(alliances::Action),
     Festival,
+    Scry,
     Casting,
     Department(budgets::Action),
     SetGate,
@@ -777,6 +778,18 @@ impl Meadow {
                     .map(str::to_owned)
                     .unwrap_or_else(|e| e)
             }
+            Button::Scry => match self.city.scry_ruin() {
+                Ok(id) => {
+                    self.selected = Some(id);
+                    self.focus_property(id, true);
+                    self.message = format!(
+                        "Vision at {}, {} / Scout now to confirm for 40 crowns",
+                        id % SIDE + 1,
+                        id / SIDE + 1
+                    );
+                }
+                Err(e) => self.message = e,
+            },
             Button::Casting => {
                 self.message = self
                     .city

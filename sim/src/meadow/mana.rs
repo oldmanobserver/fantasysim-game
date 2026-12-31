@@ -134,6 +134,13 @@ impl City {
                 id <= self.world.economy.next_id && c.rites <= reviews && c.reserve <= 3
             })
     }
+    // Use the last midnight review. A vision neither pays for nor reserves a site.
+    pub fn scry_ruin(&self) -> Result<Id, String> {
+        if self.world.mana.bonus[1] == 0 {
+            return Err("Need a scholar rite at midnight".into());
+        }
+        self.survey_site(false)
+    }
     pub fn mana_lines(&self) -> Vec<String> {
         let m = &self.world.mana;
         let [healers, scholars] = m.staff;
@@ -149,6 +156,13 @@ impl City {
             "Personal cost 2   Restores 1".into(),
             "Main cost 6 per caster".into(),
             "Seven rites double skill".into(),
+            if m.bonus[1] > 0 {
+                "Scry to preview a ruin for free"
+            } else {
+                "Scry needs a scholar rite"
+            }
+            .into(),
+            "Scouting costs 40 crowns".into(),
         ];
         if let Some((id, c)) = m
             .casters
@@ -190,6 +204,13 @@ fn midnight_rites_share_a_real_main() -> Result<(), String> {
     };
     day(&mut c);
     assert!(c.world.mana.personal > 0 && c.world.mana.grid == 0);
+    let mut copy = c.clone();
+    let before = copy.world.clone();
+    let sight = copy.scry_ruin()?;
+    assert_eq!(copy.world, before);
+    let i = copy.scout_ruin()?;
+    assert_eq!(copy.world.wilds.ruins[i].at, sight);
+    assert_eq!(copy.world.finance.cash + 40, before.finance.cash);
     c.mana_action()?;
     day(&mut c);
     assert_eq!(c.world.mana.grid, 4);

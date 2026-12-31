@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | FO-E | Let academy scholars reveal a possible ruin before paid scouting
+
+The midnight rites test confirms the preview is read-only and points to the same site as immediate paid discovery. Four Breach tests passed.
+
 ## 2026-12-30 | FO-D | Offer two additional Free Play landscapes and river bearings
 
 High ridges and low meadows retain the valley river and grade constraints. Landform persists per city. Two terrain tests passed including picking and reload.

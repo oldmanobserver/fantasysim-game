@@ -271,7 +271,7 @@ impl City {
         // Eligibility is checked again next week if there is no accessible land.
         let _ = self.discover(true);
     }
-    fn discover(&mut self, contract: bool) -> Result<usize, String> {
+    pub(super) fn survey_site(&self, contract: bool) -> Result<Id, String> {
         let sites = &self.world.wilds.ruins;
         if sites.iter().filter(|r| r.former.is_none()).count() >= 12 {
             return Err("All twelve sites mapped".into());
@@ -319,6 +319,11 @@ impl City {
             .into_iter()
             .min()
             .ok_or("Need open land beside a road")?;
+        Ok(at)
+    }
+    fn discover(&mut self, contract: bool) -> Result<usize, String> {
+        let at = self.survey_site(contract)?;
+        let sites = &self.world.wilds.ruins;
         let mut job = QuestKind::Relic;
         let mut artisan = false;
         if contract {
