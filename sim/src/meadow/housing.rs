@@ -65,6 +65,9 @@ impl Society {
         for (home, members) in displaced {
             if p.housing.reentry.remove(&home).is_some() {
                 p.housing.outcomes.interrupted += 1;
+                if let Some(f) = p.families.get_mut(&home) {
+                    f.finish(None);
+                }
             }
             let purse = p.housing.purses.remove(&home).or_else(|| {
                 finance.households.get_mut(&home).map(|a| {
@@ -148,6 +151,9 @@ impl Society {
             p.ages.insert(id, age);
         }
         if let Some(mut f) = group.family {
+            if group.disaster {
+                f.resettled(group.arriving, group.days, group.bills);
+            }
             f.relocate(&map);
             p.families.insert(home, f);
         }
@@ -330,10 +336,11 @@ impl City {
             n - 1 - u32::from(w.society.arrivals.contains_key(&old)),
         );
         p.sizes.insert(dest, 1);
-        p.families.insert(
-            dest,
-            kin::Family::independent(id, parents, (w.ticks + 240) / 720),
-        );
+        let mut branch = kin::Family::independent(id, parents, (w.ticks + 240) / 720);
+        if let Some(f) = p.families.get(&old) {
+            branch.inherit_record(f);
+        }
+        p.families.insert(dest, branch);
         p.families.get_mut(&dest).unwrap().background = w.wealth.background(old);
         w.finance.households.get_mut(&old).unwrap().cash -= share;
         w.finance.outside += share;
@@ -890,6 +897,7 @@ impl City {
                 .filter(|r| r.job.is_some())
                 .map(|r| r.home)
                 .collect();
+            let families = &mut w.society.population.families;
             h.reentry.retain(|id, r| {
                 let employed = working.contains(id);
                 if r.days < 30 {
@@ -897,7 +905,14 @@ impl City {
                     h.job_days += u64::from(employed);
                 }
                 let clear = f.households.get(id).is_some_and(|a| a.emergency_due == 0);
-                r.observe(employed, clear, &mut h.outcomes)
+                let before = h.outcomes.stable;
+                let pending = r.observe(employed, clear, &mut h.outcomes);
+                if !pending {
+                    if let Some(family) = families.get_mut(id) {
+                        family.finish(Some(h.outcomes.stable > before));
+                    }
+                }
+                pending
             });
         }
         h.cabin_days = h.cabin_days.saturating_sub(1);

@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Integration 3 | Preserve household recovery histories through family succession
+
+Families keep up to four resettlement episodes across local and intercity moves. Independent children copy completed history, and a child succeeding a parent advances the generation. Succession, branching, first lease and extended housing checks passed. Updated player guide and sibling design records in fantasysim-items 32daeba.
+
 ## 2026-12-30 | Integration 2 | Follow recovery through day 90 and model persistent local grievances
 
 Record job coverage after priority, stable households and interrupted recoveries. A month waiting or two weeks without a job after resettlement can fuel protest pressure. Count sustained hardship regardless of birthplace. Focused reception and stability tests passed.

@@ -5,6 +5,8 @@ use super::*;
 pub(super) struct Family {
     #[serde(default)]
     pub(super) background: Option<(u8, bool)>,
+    generation: u32,
+    history: VecDeque<Recovery>,
     head: u64,
     pub(super) last_birth: Option<u64>,
     since: u64,
@@ -14,12 +16,69 @@ pub(super) struct Family {
     inherited_bills: i64,
     inheritance: Option<(u64, u64, i64)>,
 }
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+enum Result90 {
+    Pending,
+    Stable,
+    Struggling,
+    Interrupted,
+}
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Recovery {
+    generation: u32,
+    away: bool,
+    waiting: u32,
+    bills: i64,
+    result: Result90,
+}
 impl Society {
     pub(in crate::meadow) fn family_background(&self, h: Id) -> Option<(u8, bool)> {
         self.population.families.get(&h)?.background
     }
 }
 impl Family {
+    fn valid_history(&self) -> bool {
+        self.history.len() <= 4
+            && self.history.iter().enumerate().all(|(i, e)| {
+                e.generation <= self.generation
+                    && (0..=60).contains(&e.bills)
+                    && (i == 0 || self.history[i - 1].generation <= e.generation)
+                    && (e.result != Result90::Pending || i + 1 == self.history.len())
+            })
+    }
+    pub(super) fn resettled(&mut self, away: bool, waiting: u32, bills: i64) {
+        self.finish(None);
+        if self.history.len() == 4 {
+            self.history.pop_front();
+        }
+        self.history.push_back(Recovery {
+            generation: self.generation,
+            away,
+            waiting,
+            bills,
+            result: Result90::Pending,
+        });
+    }
+    pub(super) fn finish(&mut self, stable: Option<bool>) {
+        if let Some(r) = self
+            .history
+            .back_mut()
+            .filter(|r| r.result == Result90::Pending)
+        {
+            r.result = match stable {
+                None => Result90::Interrupted,
+                Some(true) => Result90::Stable,
+                Some(false) => Result90::Struggling,
+            };
+        }
+    }
+    pub(super) fn inherit_record(&mut self, parent: &Self) {
+        self.generation = parent.generation.saturating_add(1);
+        self.history.clone_from(&parent.history);
+        // The parent retains the live observation when a child takes a new lease.
+        self.history.retain(|e| e.result != Result90::Pending);
+    }
     pub(super) fn independent(head: u64, parents: [u64; 2], since: u64) -> Self {
         Self {
             head,
@@ -39,7 +98,8 @@ impl Family {
                 .zip(roots)
                 .any(|(&(i, a), &r)| i == id && a >= span(r).grown)
         };
-        self.background.is_none_or(|(tier, _)| tier < 4)
+        self.valid_history()
+            && self.background.is_none_or(|(tier, _)| tier < 4)
             && present(self.head)
             && self.partner.is_none_or(|(i, _)| present(i))
             && self
@@ -107,6 +167,12 @@ impl City {
             f.since = day;
             f.partner = None;
             if old != 0 {
+                if f.parents
+                    .get(&f.head)
+                    .is_some_and(|parents| parents.contains(&old))
+                {
+                    f.generation = f.generation.saturating_add(1);
+                }
                 let cash = w.finance.households.get(&home).map_or(0, |a| a.cash);
                 f.background = w.wealth.background(home);
                 f.inherited_bills = w
@@ -148,7 +214,8 @@ impl City {
                 w.economy.residents.get(&id).is_some_and(|r| r.home == h) && self.working_age(id)
             };
             let known = |id| id > 0 && id <= w.economy.next_id;
-            (0..=60).contains(&f.inherited_bills)
+            f.valid_history()
+                && (0..=60).contains(&f.inherited_bills)
                 && f.background.is_none_or(|(tier, _)| tier < 4)
                 && f.last_birth.is_none_or(|d| d <= now)
                 && f.since <= now
@@ -190,6 +257,27 @@ impl City {
             lines.push(format!("Inherited account {n} cr"));
             if f.inherited_bills > 0 {
                 lines.push(format!("Inherited bills {} cr", f.inherited_bills));
+            }
+        }
+        if !f.history.is_empty() {
+            lines.push(format!(
+                "Recovery history / generation {}",
+                u64::from(f.generation) + 1
+            ));
+            for r in f.history.iter().rev() {
+                let place = if r.away { "Abroad" } else { "Local" };
+                let state = match r.result {
+                    Result90::Stable => "stable",
+                    Result90::Struggling => "unsettled",
+                    Result90::Interrupted => "moved again",
+                    Result90::Pending => "in review",
+                };
+                lines.push(format!(
+                    "G{} {place} {}d {}cr {state}",
+                    u64::from(r.generation) + 1,
+                    r.waiting,
+                    r.bills
+                ));
             }
         }
         if let Some((&id, m)) = p
@@ -310,6 +398,9 @@ fn child_inherits_shared_savings() {
         .get_mut(&home)
         .unwrap()
         .emergency_due = 20;
+    let family = p.families.get_mut(&home).unwrap();
+    family.resettled(true, 44, 20);
+    family.finish(Some(false));
     p.ages.insert(child, 18 * YEAR - 1);
     p.ages.insert(1, 80 * YEAR - 1);
     for _ in 0..720 {
@@ -317,6 +408,8 @@ fn child_inherits_shared_savings() {
     }
     let f = &c.world.society.population.families[&home];
     assert_eq!(f.head, child);
+    assert_eq!(f.generation, 1);
+    assert_eq!(f.history[0].result, Result90::Struggling);
     assert!((18..=20).contains(&f.inherited_bills));
     assert_eq!(
         f.inherited_bills,
@@ -377,4 +470,23 @@ fn mixed_loft_child_keeps_both_roots_when_rehoused() -> Result<(), String> {
     }
     assert!(c.world == restored.world);
     Ok(())
+}
+
+#[test]
+fn integration_family_history_survives_branching() {
+    let mut parent = Family::default();
+    for i in 0..6 {
+        parent.resettled(i % 2 == 1, 31 + i, 12);
+        parent.finish(Some(i % 2 == 0));
+        let mut child = Family::default();
+        child.inherit_record(&parent);
+        parent = child;
+    }
+    let saved = serde_json::to_vec(&parent).unwrap();
+    let restored: Family = serde_json::from_slice(&saved).unwrap();
+    assert!(restored.valid_history());
+    assert_eq!(restored.history.len(), 4);
+    assert_eq!(restored.history[0].generation, 2);
+    assert_eq!(restored.history[3].generation, 5);
+    assert_eq!(restored.generation, 6);
 }
