@@ -177,6 +177,17 @@ impl City {
         rows.push("Zone homes to rehouse.".into());
         rows
     }
+    pub fn start_residential_growth(&mut self) {
+        self.world
+            .finance
+            .housing
+            .get_or_insert_with(|| HousingMarket {
+                active: true,
+                development: true,
+                affordable: true,
+                ..Default::default()
+            });
+    }
     pub fn housing_policy(&mut self, affordable: bool) -> &'static str {
         self.checkpoint();
         let m = self
@@ -417,6 +428,25 @@ mod tests {
     fn fund(c: &mut City, id: Id, n: i64) {
         let f = &mut c.world.finance;
         f.outside += std::mem::replace(&mut f.households.get_mut(&id).unwrap().cash, n) - n;
+    }
+    #[test]
+    fn first_year_growth() -> Result<(), String> {
+        let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+        c.start_residential_growth();
+        let a = tile(44, 46).unwrap();
+        c.author(creator::Action::Village, a, a)?;
+        for day in 1..=365 {
+            for _ in 0..720 {
+                c.step();
+            }
+            let market = c.world.finance.housing.as_ref().unwrap();
+            if market.improvements.values().any(|&g| g >= 2) {
+                println!("First upper floor after {day} days");
+                c.restore(&c.encode()?)?;
+                return Ok(());
+            }
+        }
+        Err(format!("No upper floor. {:?}", c.property_lines(None)))
     }
     #[test]
     fn estate_employment() -> Result<(), String> {

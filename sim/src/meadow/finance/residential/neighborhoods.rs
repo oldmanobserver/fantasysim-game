@@ -107,6 +107,7 @@ impl City {
             .collect();
         let mut blocks = BTreeMap::new();
         let mut homes = Vec::new();
+        let mut profiles = BTreeMap::new();
         for (&id, p) in &self.world.plots {
             let lot = self.world.lots[&id];
             if !lot.built() {
@@ -126,8 +127,9 @@ impl City {
                 Homes => {
                     let n = self.family(id).0;
                     let crowded = n > self.room(id);
-                    *score +=
-                        3 * i32::from(m.grade(id)) - 5 * i32::from(crowded) - i32::from(m.wear(id));
+                    *score += 3 * i32::from(m.grade(id).min(4))
+                        - 5 * i32::from(crowded)
+                        - i32::from(m.wear(id));
                     if m.contracts
                         .get(&id)
                         .is_some_and(|t| t.missed > 0 || t.late > 0)
@@ -141,6 +143,14 @@ impl City {
                     {
                         *score -= 4;
                     }
+                    let counts = profiles.entry(key).or_insert([0u32; 3]);
+                    counts[if m.wear(id) >= 2 {
+                        0
+                    } else if m.grade(id) >= 3 {
+                        2
+                    } else {
+                        1
+                    }] += 1;
                     homes.push((key, id, n, crowded));
                 }
                 Commerce if workers.contains(&id) => *score += 8,
@@ -155,7 +165,15 @@ impl City {
         let m = f.housing.as_mut().unwrap();
         m.ratings.clear();
         for (key, id, n, crowded) in homes {
-            let score = blocks[&key].clamp(0, 100) as u8;
+            let [worn, ordinary, large] = profiles[&key];
+            let shift = if worn > ordinary + large {
+                -6
+            } else if large >= 2 && large >= ordinary {
+                5
+            } else {
+                0
+            };
+            let score = (blocks[&key] + shift).clamp(0, 100) as u8;
             m.ratings.insert(id, score);
             // Stagger improvements across the month. Crowded owners may
             // add space even where resale demand is weak.
@@ -170,7 +188,7 @@ impl City {
             if grade >= 7
                 || m.wear(id) > 0
                 || !estate::review_due(id, grade, day)
-                || (!crowded && score < 50)
+                || (!crowded && score < if grade < 2 { 35 } else { 50 })
                 || !m.contracts.get(&id).is_some_and(|t| t.owned && t.debt == 0)
             {
                 continue;

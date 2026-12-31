@@ -420,6 +420,7 @@ impl Meadow {
                 let mut town = self.blank();
                 if !guided {
                     town.world.landform = self.menu.landscape;
+                    town.start_residential_growth();
                 }
                 self.install(town, guided);
             }
