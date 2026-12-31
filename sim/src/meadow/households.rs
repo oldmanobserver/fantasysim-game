@@ -23,6 +23,10 @@ impl Needs {
     }
 }
 impl Society {
+    #[cfg(test)]
+    pub(in crate::meadow) fn missed_at_home(&self, home: Id) -> bool {
+        self.needs.get(&home).is_some_and(|n| n.missed > 0)
+    }
     pub(in crate::meadow) fn note_meal(&mut self, id: Id, count: u32, eaten: u32) {
         let n = self.needs.entry(id).or_default();
         n.due += count;

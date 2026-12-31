@@ -5,10 +5,16 @@ use std::time::Instant;
 
 const YEAR: u64 = super::super::lives::YEAR as u64;
 
-fn world(weekly_zoning: bool, aid: bool) -> Result<(Realm, City), String> {
+fn world(weekly_zoning: bool, aid: bool, stress: bool) -> Result<(Realm, City), String> {
     let mut w = Realm::create(204);
     for i in 0..6 {
         let mut c = trade::tests::village();
+        if stress {
+            // Rotate the three founder ancestries across towns and households.
+            for (&id, r) in &mut c.world.economy.residents {
+                r.ancestry = 1 << ((id + i) % 3);
+            }
+        }
         let gate = tile(44, 46).unwrap();
         let corner = tile(123, 46).unwrap();
         c.edit(gate, corner, Road);
@@ -116,6 +122,9 @@ fn sample(w: &Realm, c: &City) -> Value {
             let [births,deaths,recruits]=town.demographics();
             json!({
                 "births":births,"deaths":deaths,"recruits":recruits,
+                "leases":town.independent_homes(),
+                "renewals":town.world.enterprises.reinvested,
+                "stipends":town.world.enterprises.bonuses,
                 "expansions":town.world.enterprises.expansions,
                 "investments":town.world.enterprises.household_investments,
                 "returns":town.world.enterprises.distributions,
@@ -159,13 +168,15 @@ fn trial(years: usize, weekly_zoning: bool) -> Result<(), String> {
         Ok("off") | Err(std::env::VarError::NotPresent) => false,
         _ => return Err("Expected OBSERVER_CIV_AID on or off".into()),
     };
-    let (mut w, mut live) = world(weekly_zoning, aid)?;
+    let stress = std::env::var("OBSERVER_CIV_STRESS").is_ok_and(|v| v == "on");
+    let (mut w, mut live) = world(weekly_zoning, aid, stress)?;
     let mut previous = pairs(&w);
     println!(
         "CIV {}",
-        json!({"year":0,"aid":aid,"weekly_zoning":weekly_zoning,"state":sample(&w,&live)})
+        json!({"year":0,"stress":stress,"aid":aid,"weekly_zoning":weekly_zoning,"state":sample(&w,&live)})
     );
     for year in 1..=years {
+        let mut roots = [[0_u64; 2]; 4];
         let mut days = Vec::new();
         let mut accounts = [[0_i64; 6]; 6];
         let mut distress = [[0_u32; 4]; 6];
@@ -173,6 +184,14 @@ fn trial(years: usize, weekly_zoning: bool) -> Result<(), String> {
         for day in 0..YEAR {
             if day % 90 == 0 {
                 eprintln!("Trial year {year}, day {} / simulation", day + 1);
+            }
+            // In the stress fixture each town loses outside sales for one season.
+            if stress && year % 4 == 2 && matches!(day, 90 | 180) {
+                for saved in &mut w.towns {
+                    let town = saved.as_mut().unwrap_or(&mut live);
+                    town.finance_action(finance::Action::Trade)?;
+                    assert_eq!(town.world.finance.exports, day == 180);
+                }
             }
             let start = Instant::now();
             for _ in 0..DAY {
@@ -185,6 +204,16 @@ fn trial(years: usize, weekly_zoning: bool) -> Result<(), String> {
             previous = next;
             for (i, pressure) in distress.iter_mut().enumerate() {
                 let town = w.town(&live, i);
+                for r in town.world.economy.residents.values() {
+                    let group = match r.ancestry {
+                        1 => 0,
+                        2 => 1,
+                        4 => 2,
+                        _ => 3,
+                    };
+                    roots[group][0] += 1;
+                    roots[group][1] += u64::from(town.world.society.missed_at_home(r.home));
+                }
                 let f = &town.world.finance;
                 for (total, amount) in accounts[i].iter_mut().zip([
                     f.revenue,
@@ -252,7 +281,7 @@ fn trial(years: usize, weekly_zoning: bool) -> Result<(), String> {
         println!(
             "CIV {}",
             json!({
-                "year": year, "state": sample(&w, &live), "distress": distress,"accounts":accounts,
+                "year": year, "exposure":roots,"state": sample(&w, &live), "distress": distress,"accounts":accounts,
                 "formed": joined, "ended": ended, "sim_us": days.iter().sum::<u64>(),
                 "median_day_us": days[days.len() / 2],
                 "p95_day_us": days[days.len() * 95 / 100 - 1],

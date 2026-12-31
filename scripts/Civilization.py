@@ -86,6 +86,15 @@ def summarize(rows):
                 totals[key] = sum(t[key] for t in cities)
         if "expansions" in cities[0]:
             totals["expansions"] = sum(t["expansions"] for t in cities)
+        if "leases" in cities[0]:
+            for key in ("leases", "renewals", "stipends"):
+                totals[key] = sum(t[key] for t in cities)
+            exposure = row.get("exposure", [] if year else [[0, 0]] * 4)
+            if len(exposure) != 4 or any(not 0 <= missed <= days for days, missed in exposure):
+                raise ValueError(f"Invalid household exposure at year {year}")
+            for label, (days, missed) in zip(("human", "dwarf", "elf", "mixed"), exposure):
+                finances[label + "_days"] = days
+                finances[label + "_exposed"] = missed
         if "aid_received" in cities[0]:
             totals["aid"] = sum(t["aid_received"] for t in cities)
             if totals["aid"] != sum(t["aid_sent"] for t in cities):
@@ -129,7 +138,7 @@ def main():
     template = Path(__file__).with_suffix(".html").read_text(encoding="utf-8")
     data = json.dumps(dict(annual=annual, towns=towns,
                            edges=[r["state"]["alliances"] for r in rows],
-                           partial=args.partial, aid=rows[0].get("aid", False), zoning=rows[0].get("weekly_zoning", True)), allow_nan=False).replace("<", r"\u003c")
+                           stress=rows[0].get("stress", False), partial=args.partial, aid=rows[0].get("aid", False), zoning=rows[0].get("weekly_zoning", True)), allow_nan=False).replace("<", r"\u003c")
     (out / "index.html").write_text(template.replace("/*REPORT*/", data), encoding="utf-8")
     print(f"{len(rows) - 1} complete years in {out}")
 

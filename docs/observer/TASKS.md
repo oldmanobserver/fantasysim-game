@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Generations 4 | Measure household hardship during recurring export interruptions
+
+Optional stress fixture mixes ancestries and closes outside trade for one season every fourth year beginning in year two. Track household exposure by resident-days plus first leases, renewal spending and stipends. Verified 35 report measures on interim data.
+
 ## 2026-12-30 | Generations 3 | Let employed adult children establish independent households
 
 New local housing can go to an eligible working child after displacement claims. Move one meal, a share of family savings and the existing resident. Retain guests, parentage and address history. The funded and unfunded move regression including save reload passed.

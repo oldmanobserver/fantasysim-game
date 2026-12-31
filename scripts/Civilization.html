@@ -59,9 +59,14 @@ if("investments" in data.annual[0])Object.assign(measures,{
 if("expansions" in data.annual[0])Object.assign(measures,{
  expansions:"Business expansions",domestic:"Locally supplied comforts in crowns"
 });
+if("leases" in data.annual[0])Object.assign(measures,{
+ leases:"First leases by grown children",renewals:"Reinvestment including stipends",
+ stipends:"Worker stipends in crowns"
+});
 const count=data.annual.length-1;
 el("duration").textContent=count;
 document.querySelector("header").append(data.zoning ? " / WEEKLY ZONING" : " / HOUSING ASSISTANCE ONLY");
+if(data.stress)document.querySelector("header").append(" / MIXED FOUNDERS AND EXPORT SHOCKS");
 if(data.aid)document.querySelector("header").append(" / MUTUAL AID");
 if(data.partial)document.querySelector("header").append(" / INTERIM");
 el("year").max=el("year").value=count;
@@ -84,6 +89,13 @@ function draw(){
  el("ties").textContent=r.alliances+" of 15 pairs allied. "+r.formed+" formed and "+r.ended+" ended this year.";
  el("cities").innerHTML=data.towns.filter(t=>t.year===i).map(t=>"<tr><td>Map "+t.id+"</td>"+["people","cash","food_days","low_job_days","hardship_days","arrears_days","arrived"].map(k=>"<td>"+fmt(t[k])+"</td>").join("")+"</tr>").join("");
  el("events").textContent=fmt(r.loads)+" shipments, "+fmt(r.raids)+" raids and "+fmt(r.stolen)+" goods stolen. "+r.battles+" clashes, "+r.signed+" peace agreements, "+r.renewed+" extensions and "+r.expired+" expirations. Bandit campaigns won "+r.wins+" and lost "+r.defeats+".";
+ if("leases" in r){
+   const rates=["Human","Dwarf","Elf","Mixed"].map(name=>{
+     const key=name.toLowerCase(), days=r[key+"_days"];
+     return name+" "+(days?(100*r[key+"_exposed"]/days).toFixed(1)+"%":"n/a");
+   });
+   el("events").textContent+=" Share of resident-days in homes missing food by ancestry. "+rates.join(", ")+".";
+ }
  el("speed").textContent=fmt(r.median_ms)+" ms median day, "+fmt(r.p95_ms)+" ms at the 95th percentile. "+fmt(r.sim_s)+" seconds for the year. Save and reload took "+fmt(r.reload_ms)+" ms.";
 }
 el("metric").onchange=el("year").oninput=draw;draw();
