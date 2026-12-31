@@ -318,9 +318,13 @@ impl City {
         if !advance {
             // Only edits remove sites. New lots and demographic changes are handled
             // below or by their explicit rebuild, not by rescanning every registry each tick.
-            self.world
-                .society
-                .displaced(&mut self.world.finance, &self.world.careers, &e, &sites);
+            self.world.society.displaced(
+                &mut self.world.finance,
+                &self.world.careers,
+                &e,
+                &sites,
+                &self.world.crises.recovery,
+            );
             self.world.textiles.cleanup(&sites);
             self.world.rites.retain_sites(&sites);
             self.world.enterprises.retain_sites(&sites);

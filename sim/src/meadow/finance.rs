@@ -574,8 +574,10 @@ impl City {
                 let delivered = old.as_ref().map_or(0, |a| a.carts);
                 let prior = old.as_ref().map_or(0, |a| a.quote);
                 let fraction = old.as_ref().map_or(0, |a| a.fraction);
-                let cash = if let Some(n) = household.then(|| w.society.take_purse(id)).flatten() {
-                    emergency_due = 0;
+                let cash = if let Some((n, bills)) =
+                    household.then(|| w.society.take_purse(id)).flatten()
+                {
+                    emergency_due = bills;
                     f.outside += old.as_ref().map_or(0, |a| a.cash) - n;
                     n
                 } else {

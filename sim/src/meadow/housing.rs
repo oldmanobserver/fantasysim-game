@@ -10,7 +10,13 @@ pub(super) struct Housing {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     identities: BTreeMap<u64, Passport>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    purses: BTreeMap<Id, i64>,
+    purses: BTreeMap<Id, (i64, i64)>,
+    camp_closed: bool,
+    cabin_days: u8,
+    costs: u64,
+    sheltered: u64,
+    exposed: u64,
+    returns: u64,
 }
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -19,6 +25,10 @@ pub(in crate::meadow) struct Displaced {
     cash: Option<i64>,
     #[serde(default)]
     arriving: bool,
+    disaster: bool,
+    days: u32,
+    lodging: u8,
+    bills: i64,
     home: Id,
     members: Vec<(u64, u32)>,
     roots: Vec<u8>,
@@ -32,6 +42,7 @@ impl Society {
         training: &careers::Careers,
         e: &Economy,
         sites: &BTreeMap<Id, Use>,
+        recovery: &disasters::Recovery,
     ) {
         let p = &mut self.population;
         let mut displaced = BTreeMap::<Id, Vec<_>>::new();
@@ -44,16 +55,20 @@ impl Society {
             }
         }
         for (home, members) in displaced {
-            let cash = p.housing.purses.remove(&home).or_else(|| {
+            let purse = p.housing.purses.remove(&home).or_else(|| {
                 finance.households.get_mut(&home).map(|a| {
                     let n = std::mem::take(&mut a.cash);
                     finance.outside += n;
-                    n
+                    (n, std::mem::take(&mut a.emergency_due))
                 })
             });
             p.housing.waiting.push_back(Displaced {
                 arriving: false,
-                cash,
+                cash: purse.map(|v| v.0),
+                bills: purse.map_or(0, |v| v.1),
+                disaster: recovery.sites.contains_key(&home),
+                days: 0,
+                lodging: 0,
                 home,
                 training: members
                     .iter()
@@ -89,8 +104,11 @@ impl Society {
         let Some(group) = index.and_then(|i| p.housing.waiting.remove(i)) else {
             return false;
         };
+        if group.disaster && !group.arriving {
+            p.housing.returns += 1;
+        }
         if let Some(n) = group.cash {
-            p.housing.purses.insert(home, n);
+            p.housing.purses.insert(home, (n, group.bills));
         }
         p.sizes.insert(home, group.members.len() as u32);
         let mut map = BTreeMap::new();
@@ -299,7 +317,7 @@ impl City {
         p.families.get_mut(&dest).unwrap().background = w.wealth.background(old);
         w.finance.households.get_mut(&old).unwrap().cash -= share;
         w.finance.outside += share;
-        p.housing.purses.insert(dest, share - fee);
+        p.housing.purses.insert(dest, (share - fee, 0));
         p.housing.founded += 1;
 
         Some(id)
@@ -309,12 +327,13 @@ impl City {
         let e = &self.world.economy;
         let mut seen = std::collections::BTreeSet::new();
         let h = &self.world.society.population.housing;
-        if h.identities.iter().any(|(&id, p)| {
-            id == 0 || id > e.next_id || p.person == 0 || (p.map == 0) != (p.world == 0)
-        }) || h
-            .purses
-            .iter()
-            .any(|(&id, &n)| id >= SIZE || !(0..=1_000_000_000_000_000).contains(&n))
+        if h.cabin_days > 60
+            || h.identities.iter().any(|(&id, p)| {
+                id == 0 || id > e.next_id || p.person == 0 || (p.map == 0) != (p.world == 0)
+            })
+            || h.purses.iter().any(|(&id, &(n, b))| {
+                id >= SIZE || !(0..=60).contains(&b) || !(0..=1_000_000_000_000_000).contains(&n)
+            })
         {
             return false;
         }
@@ -326,6 +345,8 @@ impl City {
             .iter()
             .all(|g| {
                 g.home < SIZE
+                    && g.lodging <= 2
+                    && (0..=60).contains(&g.bills)
                     && g.cash
                         .is_none_or(|n| (0..=1_000_000_000_000_000).contains(&n))
                     && (1..=6).contains(&g.members.len())
@@ -387,6 +408,11 @@ impl City {
             "Zone homes beside a road".into(),
             "Waiting families move first".into(),
         ];
+        let (camp, cabins) = self.refuge_beds();
+        lines.push(format!("Camp {camp}/12   Cabins {cabins}/6"));
+        lines.push(format!("Cabin lease {} days", h.cabin_days));
+        lines.push(format!("Relief lodging {} cr", h.costs));
+        lines.push(format!("Local returns {}", h.returns));
         if let Some(g) = h.waiting.front() {
             lines.push(format!("First in line from home {}", g.home));
         }
@@ -449,7 +475,7 @@ pub struct Passport {
     pub person: u64,
 }
 impl Society {
-    pub(in crate::meadow) fn take_purse(&mut self, home: Id) -> Option<i64> {
+    pub(in crate::meadow) fn take_purse(&mut self, home: Id) -> Option<(i64, i64)> {
         self.population.housing.purses.remove(&home)
     }
     pub fn passport(&self, world: u64, map: u64, id: u64) -> Passport {
@@ -519,6 +545,8 @@ impl Party {
             && n == g.roots.len()
             && n == g.training.len()
             && g.home < SIZE
+            && g.lodging == 0
+            && (0..=60).contains(&g.bills)
             && g.cash
                 .is_none_or(|c| (0..=1_000_000_000_000_000).contains(&c))
             && g.roots.iter().all(|r| (1..=7).contains(r))
@@ -537,8 +565,12 @@ impl Society {
     }
     pub(in crate::meadow) fn depart(&mut self, world: u64, map: u64) -> Option<Party> {
         let h = &mut self.population.housing;
-        let index = h.waiting.iter().position(|g| !g.arriving)?;
-        let group = h.waiting.remove(index)?;
+        let index = h
+            .waiting
+            .iter()
+            .position(|g| !g.arriving && (g.lodging == 0 || g.days >= 30))?;
+        let mut group = h.waiting.remove(index)?;
+        group.lodging = 0;
         let identities = group
             .members
             .iter()
@@ -668,6 +700,10 @@ impl City {
             group: Displaced {
                 home,
                 cash: Some(cash),
+                disaster: false,
+                days: 0,
+                lodging: 0,
+                bills: 0,
                 arriving: false,
                 members: vec![(id, age)],
                 roots: vec![root],
@@ -724,4 +760,113 @@ impl City {
         }
         h.waiting.push_back(g);
     }
+}
+
+impl City {
+    pub(in crate::meadow) fn refuge_beds(&self) -> (usize, usize) {
+        let mut beds = [0; 3];
+        for g in &self.world.society.population.housing.waiting {
+            beds[usize::from(g.lodging)] += g.members.len();
+        }
+        (beds[1], beds[2])
+    }
+    pub(in crate::meadow) fn refuge_day(&mut self) {
+        let w = &mut self.world;
+        let h = &mut w.society.population.housing;
+        let f = &mut w.finance;
+        h.cabin_days = h.cabin_days.saturating_sub(1);
+        let mut tents = 12;
+        let mut cabins = 6;
+        for g in &mut h.waiting {
+            if !g.disaster {
+                continue;
+            }
+            g.days = g.days.saturating_add(1);
+            let n = g.members.len();
+            // Keep the next reconstruction shift affordable.
+            let available = if f.arrears == 0 { f.available() - 4 } else { 0 };
+            let lease = if h.cabin_days == 0 { 90 } else { 0 };
+            let fee = if g.days >= 7
+                && n <= cabins
+                && (lease == 0 || (!h.camp_closed && available >= lease))
+            {
+                cabins -= n;
+                if lease > 0 {
+                    h.cabin_days = 60;
+                }
+                g.lodging = 2;
+                lease
+            } else if !h.camp_closed && n <= tents && available >= n as i64 {
+                tents -= n;
+                g.lodging = 1;
+                n as i64
+            } else {
+                g.lodging = 0;
+                0
+            };
+            if !f.unlimited {
+                f.cash -= fee;
+                f.outside += fee;
+                h.costs += fee as u64;
+            }
+            if g.lodging == 0 {
+                h.exposed += n as u64;
+                // A displaced purse is already outside the local accounts.
+                let cash = g.cash.get_or_insert(0);
+                let paid = (*cash).min(2);
+                *cash -= paid;
+                g.bills = (g.bills + 2 - paid).min(60);
+            } else {
+                h.sheltered += n as u64;
+            }
+        }
+    }
+}
+
+#[test]
+fn refuge_camp_lease_and_unfunded_bills() -> Result<(), String> {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let a = tile(44, 46).unwrap();
+    c.author(creator::Action::Village, a, a)?;
+    for _ in 0..720 * 4 {
+        c.step();
+    }
+    let home = *c.world.finance.households.keys().next().unwrap();
+    c.world
+        .finance
+        .households
+        .get_mut(&home)
+        .unwrap()
+        .emergency_due = 19;
+    c.quake(home, false, false);
+    let mut poor = c.clone();
+    poor.world.finance.cash = 0;
+    let g = poor
+        .world
+        .society
+        .population
+        .housing
+        .waiting
+        .front_mut()
+        .unwrap();
+    g.cash = Some(0);
+    poor.refuge_day();
+    assert_eq!(poor.world.society.population.housing.waiting[0].bills, 21);
+    for _ in 0..720 {
+        c.step();
+    }
+    assert!(c.refuge_beds().0 > 0);
+    assert!(c.world.society.depart(1, 1).is_none());
+    for _ in 0..720 * 6 {
+        c.step();
+    }
+    assert!(c.refuge_beds().1 > 0);
+    c.restore(&c.encode()?)?;
+    for _ in 0..720 * 17 {
+        c.step();
+    }
+    assert_eq!(c.world.society.population.housing.returns, 1);
+    assert!(c.world.finance.households[&home].emergency_due > 0);
+    assert!(c.valid_finance());
+    Ok(())
 }

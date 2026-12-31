@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Refuge 1 | Shelter displaced families and preserve bills through rehousing
+
+Fund up to 12 camp beds at one crown per person daily. After a week a 60-day six-bed cabin lease costs 90 crowns. Sheltered disaster families allow up to 30 days for local recovery. Unsheltered costs affect savings and capped debt. The camp, debt, lease, reload and return test passed.
+
 ## 2026-12-30 | Disasters 7 | Record eight-year disaster outcomes and recovery balance risks
 
 Verification 20261230-201342-570 passed all 518 tests, replay, graphics and route targets. The final eight-year stress trial cleared 93 sites with 3 remaining. All 50 dashboard metrics rendered for each year. Follow up on migration and low employment. See Civilization.md.

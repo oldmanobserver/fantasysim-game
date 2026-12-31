@@ -377,6 +377,7 @@ impl City {
                 self.flood_damage(origin);
             }
         }
+        self.refuge_day();
     }
 }
 impl City {
