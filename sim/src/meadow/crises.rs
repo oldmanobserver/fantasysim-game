@@ -1,7 +1,13 @@
 //! Emergency forecasts and district relief on the city calendar.
 use super::*;
 use services::Kind::{Academy, Hospital, Shelter};
-const NAMES: [&str; 3] = ["River fever", "Flash flood", "Mana storm"];
+const NAMES: [&str; 5] = [
+    "River fever",
+    "Flash flood",
+    "Mana storm",
+    "Lightning fire",
+    "Earthquake",
+];
 const FEE: i64 = 60;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
@@ -32,6 +38,7 @@ struct Incident {
     day: u64,
     people: u32,
     burden: u32,
+    fire: Option<Id>,
     manual: bool,
     impacted: bool,
     teams: bool,
@@ -40,7 +47,7 @@ struct Incident {
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Crises {
-    hazards: [Hazard; 3],
+    hazards: [Hazard; NAMES.len()],
     selected: usize,
     pub(super) recovery: disasters::Recovery,
     reviewed: u64,
@@ -63,7 +70,11 @@ impl Crises {
 }
 impl Hazard {
     fn remaining(&self, i: usize, day: u64) -> u64 {
-        let period = if self.rate == 1 { 120 } else { 360 };
+        let period = if self.rate == 1 {
+            120
+        } else {
+            360 * [1, 1, 1, 4, 6][i]
+        };
         let first = 121 + 80 * i as u64;
         if day < first {
             first - day
@@ -100,7 +111,7 @@ impl City {
             .households
             .keys()
             .filter_map(|&h| {
-                if i == 1 && floor(h) != 0 {
+                if matches!(i, 1 | 3) && floor(h) != 0 {
                     return None;
                 }
                 let count = self
@@ -131,6 +142,7 @@ impl City {
             people,
             day: self.day(),
             burden: ((scale * burden).min(people) * (100 - prevention) / 100).max(1),
+            fire: None,
             manual: false,
             impacted: false,
             teams: false,
@@ -163,7 +175,7 @@ impl City {
         let h = &mut w.crises.hazards[i];
         Ok(match a {
             Next => {
-                w.crises.selected = (i + 1) % 3;
+                w.crises.selected = (i + 1) % NAMES.len();
                 NAMES[w.crises.selected]
             }
             Frequency => {
@@ -193,7 +205,7 @@ impl City {
         }
         self.world.crises.reviewed = day;
         self.repair_day();
-        for i in 0..3 {
+        for i in 0..NAMES.len() {
             let h = &self.world.crises.hazards[i];
             if h.rate == 2 {
                 continue;
@@ -219,7 +231,7 @@ impl City {
                         .is_some_and(|s| s.accepts(roots));
                 clinic
                     || self.world.services.sites.iter().any(|(&id, s)| {
-                        s.kind == [Hospital, Shelter, Academy][i]
+                        s.kind == [Hospital, Shelter, Academy, Shelter, Shelter][i]
                             && self.world.civics.get(id).permits(roots)
                             && s.served > 0
                             && s.road.is_some_and(|r| self.network[r as usize] == n)
@@ -264,6 +276,14 @@ impl City {
                 && !e.teams
                 && !care
                 && (h.severe || h.resolved % 4 == 3 || e.manual);
+            let quake = i == 4 && !e.impacted;
+            let protected = care || e.teams;
+            let fire = i == 3
+                && !protected
+                && (!e.impacted
+                    || (e.fire.is_some() && day - e.day < if h.severe { 5 } else { 3 }));
+            let previous = e.fire;
+            let severe = h.severe;
             e.impacted = true;
             e.protected = care;
             let base = u32::from(care) * 2 + u32::from(e.teams) * 4;
@@ -302,6 +322,15 @@ impl City {
                 h.last = day;
                 h.active = None;
             }
+            if fire {
+                let next = self.lightning(origin, previous);
+                if let Some(e) = self.world.crises.hazards[i].active.as_mut() {
+                    e.fire = next;
+                }
+            }
+            if quake {
+                self.quake(origin, severe, protected);
+            }
             if flood {
                 self.flood_damage(origin);
             }
@@ -312,7 +341,7 @@ impl City {
     pub(super) fn valid_crises(&self) -> bool {
         let c = &self.world.crises;
         self.valid_recovery()
-            && c.selected < 3
+            && c.selected < NAMES.len()
             && c.reviewed <= self.day()
             && c.hazards.iter().all(|h| {
                 h.rate <= 2
@@ -324,6 +353,7 @@ impl City {
                     && h.active.as_ref().is_none_or(|e| {
                         h.rate != 2
                             && e.home < SIZE
+                            && e.fire.is_none_or(|id| id < PLANE)
                             && (1..=self.day()).contains(&e.day)
                             && (1..=u32::from(SIZE) * 48).contains(&e.people)
                             && (1..=e.people.min(32)).contains(&e.burden)
@@ -342,12 +372,16 @@ impl City {
             ),
             format!(
                 "Frequency   {}",
-                ["Annual", "120 days", "Disabled"][h.rate as usize]
+                [
+                    ["Annual", "Annual", "Annual", "4 years", "6 years"][i],
+                    "120 days",
+                    "Disabled"
+                ][h.rate as usize]
             ),
             format!("Auto crews   {}", if h.automatic { "on" } else { "off" }),
         ];
         if let Some(e) = &h.active {
-            let unit = if i == 0 { "Ill" } else { "Displaced" };
+            let unit = if i == 0 { "Ill" } else { "Affected" };
             out.extend([
                 format!("Since D{}   Home {}", e.day, e.home),
                 format!("{unit} {} of {}", e.burden, e.people),
@@ -367,6 +401,8 @@ impl City {
                 "Clinic or hospital slows fever",
                 "Shelter helps flood victims",
                 "Academy wards mana storms",
+                "Crews stop fire spread",
+                "Shelters protect surface homes",
             ][i]
                 .into(),
             self.repair_line(),

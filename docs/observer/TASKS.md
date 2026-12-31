@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Disasters 2 | Add lightning fires and earthquake damage above and below ground
+
+Contiguous fire spread stops at gaps and roads. Earthquakes can collapse mine properties even if crews protect the surface. Protected foundations and reserved sites are excluded. Three disaster tests passed including mine reload.
+
 ## 2026-12-30 | Disasters 1 | Destroy flood sites and fund staged reconstruction
 
 Physical flood damage takes homes and farms out of service and blocks road freight. A single public crew handles roads, housing and workplaces in order. The severe flood test passed displacement, reload and recovery. Manual starts now explicitly mark the first impact.

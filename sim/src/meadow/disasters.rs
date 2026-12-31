@@ -80,6 +80,60 @@ impl City {
             }
         }
     }
+    fn exposed_plot(&self, id: Id) -> bool {
+        self.world.lots.get(&id).is_some_and(|l| {
+            l.built() && self.can_erase(id) && matches!(l.kind, Homes | Farms | Commerce | Industry)
+        })
+    }
+    pub(super) fn lightning(&mut self, origin: Id, previous: Option<Id>) -> Option<Id> {
+        let source = previous.unwrap_or(origin);
+        let net = self.district(origin)?;
+        // Follow contiguous parcels only. Streets and empty lots break the chain.
+        let id = if previous.is_some() {
+            self.property(source)
+                .into_iter()
+                .flat_map(adjacent)
+                .map(|i| self.root(i))
+                .filter(|&id| self.exposed_plot(id))
+                .min()?
+        } else {
+            self.world
+                .plots
+                .keys()
+                .copied()
+                .filter(|&id| id < PLANE && self.exposed_plot(id) && self.district(id) == Some(net))
+                .min_by_key(|&id| distance(id, source))?
+        };
+        self.wreck(id);
+        self.rebuild();
+        Some(id)
+    }
+    pub(super) fn quake(&mut self, origin: Id, severe: bool, protected: bool) {
+        // A surface epicentre can also collapse occupied mine-level plots.
+        for layer in [1, 0] {
+            let limit = if layer == 0 && protected {
+                0
+            } else if severe {
+                2
+            } else {
+                1
+            };
+            let mut candidates: Vec<_> = self
+                .world
+                .plots
+                .keys()
+                .copied()
+                .filter(|&id| {
+                    floor(id) == layer && self.exposed_plot(id) && distance(id, origin) <= 18
+                })
+                .collect();
+            candidates.sort_by_key(|&id| distance(id, origin));
+            for id in candidates.into_iter().take(limit) {
+                self.wreck(id);
+            }
+        }
+        self.rebuild();
+    }
     pub(super) fn flood_damage(&mut self, origin: Id) {
         let Some(net) = self.district(origin) else {
             return;
@@ -92,6 +146,7 @@ impl City {
                 .filter(|&(&id, l)| {
                     id < PLANE
                         && l.built()
+                        && self.can_erase(id)
                         && l.kind == kind
                         && !self.world.crises.recovery.sites.contains_key(&id)
                         && if kind == Road {
@@ -141,6 +196,64 @@ fn disaster_flood_rebuild() -> Result<(), String> {
     assert!(c.world.crises.recovery.sites.is_empty());
     assert_eq!(c.world.crises.recovery.finished, sites.len() as u64);
     assert!(sites.keys().all(|id| c.world.lots[id].built()));
+    c.restore(&c.encode()?)?;
+    Ok(())
+}
+
+#[test]
+fn disaster_lightning_and_quake() -> Result<(), String> {
+    use crises::Action::*;
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let a = tile(44, 46).unwrap();
+    c.author(creator::Action::Village, a, a)?;
+    for _ in 0..4 * 720 {
+        c.step();
+    }
+    for action in [Next, Next, Next, Trigger] {
+        c.crisis_action(action)?;
+    }
+    let mut contained = c.clone();
+    contained.crisis_action(Dispatch)?;
+    for _ in 0..720 {
+        c.step();
+        contained.step();
+    }
+    assert!(contained.world.crises.recovery.sites.is_empty());
+    assert_eq!(c.world.crises.recovery.sites.len(), 1);
+    c.restore(&c.encode()?)?;
+    for _ in 0..720 {
+        c.step();
+    }
+    assert_eq!(c.world.crises.recovery.sites.len(), 2);
+    c.crisis_action(Next)?;
+    c.crisis_action(Trigger)?;
+    for _ in 0..720 {
+        c.step();
+    }
+    assert!(c.world.crises.recovery.sites.len() >= 3);
+    c.restore(&c.encode()?)?;
+    Ok(())
+}
+
+#[test]
+fn disaster_mine_collapse() -> Result<(), String> {
+    use strata::Build::*;
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let a = 300;
+    c.edit(a, a + 8, Road);
+    c.edit(a + SIDE, a + SIDE * 2 + 8, Homes);
+    let landing = a + PLANE;
+    c.build_layer(landing, landing, Stairs)?;
+    let mine = landing - SIDE;
+    c.build_layer(mine, mine, Dig)?;
+    assert_eq!(c.edit(mine, mine, Industry), 1);
+    for _ in 0..720 * 4 {
+        c.step();
+    }
+    assert!(c.world.lots[&mine].built());
+    c.quake(a, false, true);
+    assert_eq!(c.world.crises.recovery.sites.get(&mine), Some(&30));
+    assert_eq!(c.world.crises.recovery.sites.len(), 1);
     c.restore(&c.encode()?)?;
     Ok(())
 }
