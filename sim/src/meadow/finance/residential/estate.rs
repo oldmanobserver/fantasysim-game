@@ -415,6 +415,10 @@ impl City {
             }
         }
     }
+    pub fn heraldry(&self, id: Id) -> u32 {
+        self.dynasty(id)
+            .map_or(u32::from(id), |(founder, ..)| founder as u32)
+    }
     pub fn estate_history(&self, selected: Option<Id>) -> Vec<String> {
         let Some(m) = &self.world.finance.housing else {
             return vec!["Start the home market.".into()];

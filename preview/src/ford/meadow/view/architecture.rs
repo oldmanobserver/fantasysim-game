@@ -733,6 +733,7 @@ pub(super) struct Facade {
     craft: u8,
     pub grade: u8,
     pub features: u8,
+    pub house: u32,
     pub culture: u8,
     pub wear: u8,
     pub vacancy: Option<bool>,
@@ -747,6 +748,7 @@ impl Facade {
             .map_or_else(Self::default, |m| Self {
                 grade: m.grade(id),
                 features: m.features(id),
+                house: city.heraldry(id),
                 culture: if city.elves(id) {
                     2
                 } else {
@@ -1318,6 +1320,41 @@ mod tests {
         assert_eq!(aged.0, base.0);
     }
     #[test]
+    fn estate_gallery() {
+        for (grade, size) in [1., 1., 1., 2., 3., 4., 5., 5.].into_iter().enumerate() {
+            let mut mesh = Mesh::default();
+            let depth = if grade == 2 { 2. } else { size };
+            grounds::draw(
+                &mut mesh,
+                V::ZERO,
+                Homes,
+                4737,
+                (size, depth),
+                false,
+                Facade {
+                    grade: grade as u8,
+                    house: grade as u32,
+                    features: if grade >= 4 { 7 } else { 0 },
+                    ..Default::default()
+                },
+            );
+            assert!(
+                mesh.0.iter().all(|v| v.iter().all(|n| n.is_finite())
+                    && v[0].abs() <= size + 0.01
+                    && v[2] <= 1.01
+                    && v[2] >= 0.99 - 2. * depth),
+                "tier {grade}"
+            );
+            if let Some(dir) = std::env::var_os("OBSERVER_ESTATE_MESHES") {
+                std::fs::write(
+                    std::path::Path::new(&dir).join(format!("tier{grade}.bin")),
+                    bytemuck::cast_slice(&mesh.0),
+                )
+                .unwrap();
+            }
+        }
+    }
+    #[test]
     fn neighborhood_silhouettes() {
         let model = |grade, wear, vacancy| {
             let mut mesh = Mesh::default();
@@ -1332,6 +1369,7 @@ mod tests {
                     craft: 0,
                     culture: 0,
                     features: 0,
+                    house: 0,
                     grade,
                     wear,
                     vacancy,

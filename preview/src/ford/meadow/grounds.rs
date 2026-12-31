@@ -596,7 +596,7 @@ pub(super) fn draw(
         if state.grade > 0 {
             courtyard(m, p, w, d, id, state.grade);
             let silk = [[0.61, 0.09, 0.15], [0.12, 0.28, 0.55], [0.11, 0.38, 0.24]]
-                [(hash(id.into()) % 3) as usize];
+                [(hash(state.house) % 3) as usize];
             if state.features & 1 != 0 {
                 let staff = p + V::new(w - 0.24, 0., 0.54);
                 block(m, staff, 0.04, 1.75, 0.04, WOOD);
@@ -644,7 +644,7 @@ pub(super) fn draw(
                 for side in [-1., 1.] {
                     let wing = q + V::new(side * 1.27, 0., -0.18);
                     let h =
-                        1.2 + if hash(id.into()) % 2 == 1 && side > 0. {
+                        1.2 + if hash(state.house) % 2 == 1 && side > 0. {
                             0.61
                         } else {
                             0.
@@ -670,20 +670,72 @@ pub(super) fn draw(
                             block(m, wing + V::new(x, 0., 0.55), 0.14, h, 0.15, ROCK);
                         }
                     }
-                    roof(m, wing + V::Y * h, 1.12, 1.29, 0.58, SLATE);
+                    if state.grade >= 4 && hash(state.house).is_multiple_of(2) {
+                        m.ring((wing + V::Y * h).to_array(), 0.69, 0.035, 1.05, 8, silk);
+                        m.ring(
+                            (wing + V::Y * (h + 1.05)).to_array(),
+                            0.07,
+                            0.,
+                            0.18,
+                            6,
+                            STRAW,
+                        );
+                    } else {
+                        roof(m, wing + V::Y * h, 1.12, 1.29, 0.58, SLATE);
+                    }
                     for y in [0.46, 0.95] {
                         block(m, wing + V::new(0., y, 0.56), 0.28, 0.31, 0.04, WOOD);
                     }
                 }
             }
-            if state.grade >= 4 && d >= 3. {
+            if state.grade >= 4 && d >= 3. && w >= 3. {
+                estate_gate(m, p, w, state.house, silk);
+                if state.grade >= 5 {
+                    // Extend the main roof into the court, leaving the fountain clear.
+                    let hall = p - V::Z * 2.12;
+                    let height = 2.06 + 0.34 * f32::from(state.grade - 5);
+                    let span = if state.grade == 5 { 2.06 } else { 3.1 };
+                    block(m, hall, span, height, 1.64, PLASTER);
+                    roof(m, hall + V::Y * height, span + 0.18, 1.88, 0.9, SLATE);
+                    for side in [-1., 1.] {
+                        for y in [0.36, 1.3] {
+                            for z in [-0.51, 0., 0.51] {
+                                let window = hall + V::new(side * span * 0.5, y, z);
+                                block(m, window, 0.06, 0.52, 0.23, WOOD);
+                                block(m, window + V::Y * 0.52, 0.13, 0.061, 0.31, silk);
+                            }
+                        }
+                    }
+                    if state.grade == 7 {
+                        let tower = hall + V::Y * (height + 0.39);
+                        m.ring(tower.to_array(), 0.54, 0.54, 1.29, 8, ROCK);
+                        m.ring((tower + V::Y * 1.29).to_array(), 0.73, 0.01, 0.97, 8, silk);
+                    }
+                }
+                if state.grade >= 5 {
+                    // Founder's bronze on a stepped plinth beside the water.
+                    let base = p + V::new(1.42, 0., -d - 0.4);
+                    block(m, base, 0.62, 0.17, 0.62, ROCK);
+                    block(m, base + V::Y * 0.17, 0.43, 0.56, 0.43, PLASTER);
+                    let bronze = [0.14, 0.35, 0.27];
+                    m.ring((base + V::Y * 0.73).to_array(), 0.23, 0.12, 0.65, 7, bronze);
+                    m.ring((base + V::Y * 1.38).to_array(), 0.12, 0.09, 0.21, 7, bronze);
+                }
                 if state.grade >= 5 && w >= 4. {
                     for s in [-1., 1.] {
                         let wall = p + V::new(s * (w - 0.14), 0., 1. - d);
                         block(m, wall, 0.16, 0.77, 2. * d - 0.32, ROCK);
                         block(m, wall + V::Y * 0.77, 0.21, 0.08, 2. * d - 0.29, SLATE);
                         let lodge = p + V::new(s * (w - 1.52), 0., 3. - 2. * d);
-                        if state.grade >= 6 {
+                        if s < 0. {
+                            block(m, lodge, 1.71, 0.96, 1.23, WOOD);
+                            roof(m, lodge + V::Y * 0.96, 1.98, 1.53, 0.5, silk);
+                            for x in [-0.41, 0.41] {
+                                let door = lodge + V::new(x, 0., 0.62);
+                                block(m, door, 0.63, 0.81, 0.03, [0.064, 0.03, 0.016]);
+                                block(m, door + V::Y * 0.32, 0.72, 0.08, 0.08, STRAW);
+                            }
+                        } else if state.grade >= 6 {
                             house(
                                 m,
                                 lodge,
@@ -788,6 +840,43 @@ pub(super) fn draw(
     }
 }
 
+fn estate_gate(m: &mut Mesh, p: V, w: f32, house: u32, silk: Color) {
+    let post = p + V::new(1. - w, 0., 0.86);
+    rect(
+        m,
+        post + V::new(0., 0.031, -0.86),
+        0.71,
+        1.8,
+        [0.58, 0.49, 0.38],
+    );
+    for s in [-1., 1.] {
+        block(m, post + V::X * (s * 0.46), 0.15, 1.36, 0.18, ROCK);
+    }
+    block(m, post + V::Y * 1.36, 1.16, 0.15, 0.23, PLASTER);
+    let shield = post + V::new(0., 1.17, 0.119);
+    block(m, shield, 0.34, 0.45, 0.025, silk);
+    let count = 1 + hash(house) % 3;
+    for j in 0..count {
+        block(
+            m,
+            shield + V::new((j as f32 - (count - 1) as f32 / 2.) * 0.092, 0.09, 0.014),
+            0.051,
+            0.26,
+            0.012,
+            STRAW,
+        );
+    }
+}
+pub(super) fn hall_standards(m: &mut Mesh, p: V, w: f32, state: Facade) {
+    let silk = [[0.61, 0.09, 0.15], [0.12, 0.28, 0.55], [0.11, 0.38, 0.24]]
+        [(hash(state.house) % 3) as usize];
+    for s in [-1., 1.] {
+        let at = p + V::new(s * (w - 0.4), 0., 0.41);
+        m.ring(at.to_array(), 0.21, 0.14, 1.83, 8, ROCK);
+        block(m, at + V::new(-s * 0.28, 1., 0.), 0.54, 0.74, 0.05, silk);
+        m.ring((at + V::Y * 1.83).to_array(), 0.22, 0., 0.36, 8, STRAW);
+    }
+}
 fn courtyard(m: &mut Mesh, p: V, w: f32, d: f32, id: Id, grade: u8) {
     let gate = if w >= 2. { 1. - w } else { 0. };
     for sign in [-1., 1.] {

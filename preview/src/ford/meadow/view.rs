@@ -654,7 +654,12 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
                 roof(&mut m, p + V::Y * height, width + 0.12, 1.62, 0.52, tiles);
             }
         } else if matches!(layer, 1 | 2) && l.kind == Homes && l.built() {
-            if layer == 2 && dedicated(g, id) {
+            let state = architecture::Facade::at(&g.city, id);
+            let grand = state.grade >= 4 && w >= 3. && d >= 3.;
+            if grand {
+                grounds::hall_standards(&mut m, p, w, state);
+            }
+            if layer == 2 && (dedicated(g, id) || grand) {
                 bough::complex(&mut m, p, id, w, d);
             } else if layer == 2 {
                 bough::home(&mut m, p, id, w, d);
@@ -664,7 +669,7 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
             } else {
                 delve::home(&mut m, p, id, w, d);
             }
-            if layer == 2 && d >= 3. && !dedicated(g, id) {
+            if layer == 2 && d >= 3. && !grand && !dedicated(g, id) {
                 for side in [-1., 1.] {
                     canopy::flowers(
                         &mut m,
