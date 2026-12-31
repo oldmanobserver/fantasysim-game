@@ -170,7 +170,10 @@ fn trial(years: usize, weekly_zoning: bool) -> Result<(), String> {
         let mut accounts = [[0_i64; 6]; 6];
         let mut distress = [[0_u32; 4]; 6];
         let (mut joined, mut ended) = (0, 0);
-        for _ in 0..YEAR {
+        for day in 0..YEAR {
+            if day % 90 == 0 {
+                eprintln!("Trial year {year}, day {} / simulation", day + 1);
+            }
             let start = Instant::now();
             for _ in 0..DAY {
                 w.step(&mut live);
@@ -226,6 +229,7 @@ fn trial(years: usize, weekly_zoning: bool) -> Result<(), String> {
             transfers(false),
             "unbalanced aid in year {year}"
         );
+        eprintln!("Trial year {year} / checkpoint and reload");
         let save = Instant::now();
         let bytes = w.bytes(&live)?;
         let (again, other) = Realm::parse(&bytes, &live)
@@ -271,5 +275,12 @@ fn civilization_decades() -> Result<(), String> {
         Ok("on") | Err(std::env::VarError::NotPresent) => true,
         _ => return Err("Expected OBSERVER_CIV_ZONING on or off".into()),
     };
-    trial(years, zoning)
+    // Keep the test harness stack independent of the full realm and reload.
+    std::thread::Builder::new()
+        .name("civilization-trial".into())
+        .stack_size(16 * 1024 * 1024)
+        .spawn(move || trial(years, zoning))
+        .map_err(|error| format!("Starting civilization trial: {error}"))?
+        .join()
+        .unwrap_or_else(|cause| std::panic::resume_unwind(cause))
 }

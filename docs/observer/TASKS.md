@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Generations 2 | Isolate the endurance test stack and trace checkpoint boundaries
+
+Six aid years completed in the original build directory before and after isolating the benchmark on a 16 MiB worker. All seven sampled states matched. Earlier Windows access violations did not reproduce and their cause is unknown.
+
 ## 2026-12-30 | Generations 1 | Invest private profits in maintenance and crew training
 
 Two-week renewals require profit, two workers and retained expansion and payroll reserves. Workers share the cost as stipends, equipment is serviced and a buffered shift remains subject to sales and cash. Nine enterprise tests passed.
