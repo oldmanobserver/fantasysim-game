@@ -203,6 +203,7 @@ impl City {
                 continue;
             }
             if grade >= 7
+                || m.orders.contains_key(&id)
                 || m.wear(id) > 0
                 || !estate::review_due(id, grade, day)
                 || (!crowded && score < if grade < 2 { 35 } else { 50 })

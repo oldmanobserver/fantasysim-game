@@ -7,6 +7,7 @@ impl City {
         let eligible = |i: Id| {
             m.contracts.get(&i).is_some_and(|t| t.owned && t.debt == 0)
                 && !m.projects.contains_key(&i)
+                && !m.orders.contains_key(&i)
                 && !m.rentals.contains_key(&i)
                 && m.wear(i) == 0
                 && self.district(i).is_some()
@@ -42,11 +43,18 @@ impl City {
                     {
                         return None;
                     }
-                    let price = (m.contracts[&b].price - m.contracts[&a].price).max(0) + 150;
-                    (cash >= price + 600).then_some((price, b))
+                    // Neighbors receive a moving allowance with their offer.
+                    let nearby = self
+                        .property(a)
+                        .into_iter()
+                        .any(|i| adjacent(i).any(|j| self.root(j) == b));
+                    let price = if nearby { 50 } else { 0 }
+                        + (m.contracts[&b].price - m.contracts[&a].price).max(0)
+                        + 150;
+                    (cash >= price + 600).then_some((!nearby, price, b))
                 })
                 .min();
-            if let Some((price, b)) = offer {
+            if let Some((_, price, b)) = offer {
                 self.close_exchange(a, b, price);
                 return;
             }
@@ -110,6 +118,7 @@ impl City {
         m.contracts.get_mut(&id).unwrap().release();
         m.deeds.remove(&id);
         m.projects.remove(&id);
+        m.orders.remove(&id);
         m.auction = Some((id, buyer, price));
         m.auctions = m.auctions.saturating_add(1);
         m.resales = m.resales.saturating_add(1);

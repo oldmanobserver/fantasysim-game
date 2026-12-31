@@ -175,6 +175,7 @@ impl City {
         f.outside -= proceeds;
         if id == unit {
             m.deeds.remove(&id);
+            m.orders.remove(&id);
             "Home sold. Family remains as tenants."
         } else {
             "Rental sold. Tenants remain."

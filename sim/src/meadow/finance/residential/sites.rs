@@ -72,3 +72,137 @@ fn survey_finds_unpainted_land_and_obeys_roads() {
     c.edit(1, 1, Erase);
     assert!(c.estate_site(124, 5).is_none());
 }
+
+impl City {
+    pub(super) fn commission_site(&mut self, home: Id, g: u8, cost: i64) {
+        if !(3..=5).contains(&g) || self.property(home).len() >= usize::from(g) * usize::from(g) {
+            return;
+        }
+        let price = cost + 20 * i64::from(g).pow(2);
+        if self.world.finance.households[&home].cash < price + 500 {
+            return;
+        }
+        let Some((id, plot)) = self.estate_site(home, g) else {
+            return;
+        };
+        let end = self.day() + 3 + u64::from(g) * 5;
+        self.world
+            .finance
+            .housing
+            .as_mut()
+            .unwrap()
+            .orders
+            .insert(home, (end, id, plot, g, price));
+    }
+    pub(super) fn deliver_estates(&mut self) {
+        let day = self.day();
+        let orders: Vec<_> = self
+            .world
+            .finance
+            .housing
+            .as_ref()
+            .unwrap()
+            .orders
+            .iter()
+            .filter(|(_, v)| v.0 <= day)
+            .map(|(&i, &v)| (i, v))
+            .collect();
+        for (home, (_, id, p, g, price)) in orders {
+            let f = &mut self.world.finance;
+            let m = f.housing.as_mut().unwrap();
+            m.orders.remove(&home);
+            if !m
+                .contracts
+                .get(&home)
+                .is_some_and(|t| t.owned && t.debt == 0)
+                || m.grade(home) != g
+                || m.wear(home) != 0
+                || !f
+                    .households
+                    .get(&home)
+                    .is_some_and(|a| a.cash >= price + 500)
+                || self.district(home) != Some(self.network[p.front as usize])
+                || !self.world.lots.get(&p.front).is_some_and(|l| l.kind.road())
+                || self.zone_rule(home).mode != 0
+                || !p.cells(id).into_iter().all(|i| self.estate_land(i))
+            {
+                continue;
+            }
+            // Builder carries the risk until handover. Only then sell the old unit.
+            for i in p.cells(id) {
+                self.world.lots.insert(
+                    i,
+                    Lot {
+                        kind: Homes,
+                        progress: if i == id { 6 } else { 0 },
+                    },
+                );
+            }
+            self.claim(id, p);
+            self.admit(id);
+            self.exchange_families(home, id);
+            self.world.banking.move_assets(home, id);
+            self.world.lots.get_mut(&home).unwrap().progress = 5;
+            let f = &mut self.world.finance;
+            let m = f.housing.as_mut().unwrap();
+            let mut account = f.households.remove(&home).unwrap();
+            let mut deed = m.contracts.remove(&home).unwrap();
+            let net = price - (deed.price * 7 / 10).min(price / 2);
+            account.cash -= net;
+            f.outside += net;
+            f.households.insert(id, account);
+            deed.price = price;
+            m.contracts.insert(id, deed);
+            if let Some(unit) = m.rentals.remove(&home) {
+                m.rentals.insert(id, unit);
+            }
+            m.remove(home);
+            m.turnover.insert(home, self.world.ticks + 3 * 720);
+            m.deeds.insert(
+                id,
+                estate::Deed {
+                    since: day,
+                    ..Default::default()
+                },
+            );
+            m.improvements.insert(id, g + 1);
+            m.building_log.insert(id, vec![(day, g + 1)]);
+            m.relocations = m.relocations.saturating_add(1);
+            m.resales = m.resales.saturating_add(1);
+            self.rebuild();
+        }
+    }
+}
+#[test]
+fn handover_preserves_residents_and_reopens_old_house() -> Result<(), String> {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    c.edit(0, 14, Road);
+    c.edit(124, 124, Homes);
+    for _ in 0..720 {
+        c.step();
+    }
+    c.start_residential_growth();
+    let f = &mut c.world.finance;
+    f.outside += std::mem::replace(&mut f.households.get_mut(&124).unwrap().cash, 10000) - 10000;
+    c.housing_day();
+    let m = c.world.finance.housing.as_mut().unwrap();
+    m.improvements.insert(124, 3);
+    let t = m.contracts.get_mut(&124).unwrap();
+    t.owned = true;
+    let people: Vec<_> = c.world.economy.residents.keys().copied().collect();
+    assert!(!people.is_empty());
+    c.expand_home(124, 3, 650);
+    c.restore(&c.encode()?)?;
+    let id = c.world.finance.housing.as_ref().unwrap().orders[&124].1;
+    assert!(!c.world.lots.contains_key(&id));
+    for _ in 0..23 * 720 {
+        c.step();
+    }
+    assert_eq!(c.property(id).len(), 9);
+    assert!(people
+        .iter()
+        .all(|i| c.world.economy.residents[i].home == id));
+    assert!(c.world.lots[&124].built());
+    c.restore(&c.encode()?)?;
+    Ok(())
+}

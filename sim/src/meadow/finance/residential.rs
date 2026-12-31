@@ -45,6 +45,10 @@ pub struct HousingMarket {
     #[serde(default)]
     pub exchanges: u64,
     #[serde(default)]
+    orders: BTreeMap<Id, (u64, Id, Plot, u8, i64)>,
+    #[serde(default)]
+    pub relocations: u64,
+    #[serde(default)]
     projects: BTreeMap<Id, u64>,
     #[serde(default)]
     improvements: BTreeMap<Id, u8>,
@@ -82,6 +86,7 @@ struct Tenure {
 }
 impl HousingMarket {
     pub(in crate::meadow) fn remove(&mut self, id: Id) {
+        self.orders.remove(&id);
         self.rentals.remove(&id);
         self.rentals.retain(|_, unit| *unit != id);
         self.wear.remove(&id);
@@ -254,6 +259,17 @@ impl City {
                             day <= self.day() && old > 0 && old != new && new > 0
                         })
                 })
+                && m.orders.iter().all(|(&i, &(end, j, p, g, cost))| {
+                    m.owns(i)
+                        && end <= self.day() + 42
+                        && j < PLANE
+                        && p.front < PLANE
+                        && (3..=5).contains(&g)
+                        && p.width == g
+                        && p.depth == g
+                        && !p.cells(j).is_empty()
+                        && (1..=5000).contains(&cost)
+                })
                 && m.projects.iter().all(|(&id, &end)| {
                     m.grade(id) < 7
                         && end <= self.day() + 42
@@ -302,6 +318,7 @@ impl City {
         }
         if f.housing.as_ref().unwrap().development {
             self.maintain_homes();
+            self.deliver_estates();
             self.review_blocks();
             if self.day().is_multiple_of(30) {
                 self.share_estate();

@@ -107,6 +107,7 @@ impl City {
             self.extension(id, g)
         };
         if g >= 3 && plot.is_none() {
+            self.commission_site(id, g, cost);
             return;
         }
         if let Some(p) = plot {
