@@ -368,6 +368,52 @@ impl City {
     }
 }
 #[test]
+fn flood_bills_rotate_and_dispatch_protects_cashless_homes() -> Result<(), String> {
+    use Action::*;
+    let mut town = City::new(46, [36, 12, 16, 30, 24]);
+    let a = tile(44, 46).unwrap();
+    town.author(creator::Action::Village, a, a)?;
+    town.finance_action(finance::Action::Hiring)?;
+    town.finance_action(finance::Action::Markets)?;
+    for _ in 0..4 * 720 {
+        town.step();
+    }
+    town.crisis_action(Next)?;
+    town.crisis_action(Trigger)?;
+    // Isolate the first day's charges from payroll and household spending.
+    town.world.crises.reviewed = town.day() - 1;
+    let f = &mut town.world.finance;
+    for account in f.households.values_mut() {
+        f.outside += std::mem::take(&mut account.cash);
+    }
+    let mut aided = town.clone();
+    let mut repeat = town.clone();
+    repeat.world.crises.hazards[1].resolved = 1;
+    aided.crisis_action(Dispatch)?;
+    let charges = |c: &mut City| {
+        c.crises_day();
+        c.world
+            .finance
+            .households
+            .iter()
+            .filter_map(|(&home, a)| (a.emergency_due > 0).then_some(home))
+            .collect::<Vec<_>>()
+    };
+    let first = charges(&mut town);
+    let later = charges(&mut repeat);
+    assert!(!first.is_empty());
+    assert_eq!(first.len(), later.len());
+    assert_ne!(first, later);
+    assert!(charges(&mut aided).is_empty());
+    assert_eq!(aided.world.crises.emergency_totals(), (0, FEE as u64, 0));
+    assert_eq!(town.world.crises.emergency_totals(), (0, 0, 0));
+    assert!(town.valid_finance() && aided.valid_finance());
+    town.restore(&town.encode()?)?;
+    assert!(town.world.finance.households[&first[0]].emergency_due > 0);
+    Ok(())
+}
+
+#[test]
 fn funded_emergency_recovery() -> Result<(), String> {
     use Action::*;
     let mut c = City::new(46, [36, 12, 16, 30, 24]);

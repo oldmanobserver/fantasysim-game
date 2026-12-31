@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Opportunity 6 | Verify flood exposure and explain household choices
+
+A controlled flood now checks rotated exposure, unpaid bills at zero cash, crew protection and persistence. The targeted test passed. Updated the player guide and synchronized the requirements, design, roadmap and content notes in fantasysim-items feb9a4a.
+
 ## 2026-12-30 | Opportunity 5 | Keep district penalties within normal hiring markets
 
 The full suite caught an unintended drop in property ratings with markets off. Gated block scoring, employer siting and the Wealth indicator consistently. The unchanged property upgrade test now passes. Both ongoing trials already use normal hiring markets.
