@@ -230,8 +230,10 @@ impl City {
                 }
                 if let Some(deed) = m.deeds.get(&id) {
                     rows.push(format!(
-                        "Owned since {} · {} transfers",
-                        deed.since, deed.transfers
+                        "Since {} · {} transfers · prestige +{}",
+                        deed.since,
+                        deed.transfers,
+                        m.prestige(id)
                     ));
                 }
                 if m.historic(id, self.day()) {

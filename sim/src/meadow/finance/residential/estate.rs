@@ -294,3 +294,35 @@ fn restored_manor() {
     assert!(!m.historic(10, 9015));
     assert!(m.lodgings.is_empty());
 }
+
+impl HousingMarket {
+    pub fn prestige(&self, id: Id) -> u32 {
+        if self.wear(id) >= 2 || !self.owns(id) {
+            return 0;
+        }
+        let history = self.deeds.get(&id).map_or(0, |d| d.transfers);
+        history
+            .min(u32::from(self.grade(id).saturating_sub(2)))
+            .min(4)
+    }
+}
+#[test]
+fn prestige_requires_a_maintained_inheritance() {
+    let mut m = HousingMarket::default();
+    m.contracts.insert(
+        7,
+        Tenure {
+            owned: true,
+            ..Default::default()
+        },
+    );
+    m.improvements.insert(7, 6);
+    assert_eq!(m.prestige(7), 0);
+    for i in 1..40 {
+        m.pass_deed(7, i, i, i + 1);
+    }
+    assert_eq!(m.prestige(7), 4);
+    assert_eq!(m.deeds[&7].history.len(), 32);
+    m.wear.insert(7, 2);
+    assert_eq!(m.prestige(7), 0);
+}
