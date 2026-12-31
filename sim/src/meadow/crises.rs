@@ -18,6 +18,7 @@ pub enum Action {
     Auto,
     Dispatch,
     Trigger,
+    Reserve,
 }
 
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -206,6 +207,15 @@ impl City {
         let w = &mut self.world;
         let h = &mut w.crises.hazards[i];
         Ok(match a {
+            Reserve => {
+                let r = &mut w.economy.relief;
+                r.saving = !r.saving;
+                if r.saving {
+                    "Collecting surplus grain."
+                } else {
+                    "Collection paused. Existing reserves remain available."
+                }
+            }
             Next => {
                 w.crises.selected = (i + 1) % NAMES.len();
                 NAMES[w.crises.selected]
@@ -377,6 +387,7 @@ impl City {
                 self.flood_damage(origin);
             }
         }
+        self.reserve_day();
         self.refuge_day();
     }
 }
@@ -463,6 +474,16 @@ impl City {
             },
             format!("Crews spent {} cr", h.dispatches * FEE as u64),
             format!("Recovered {}   Last D{}", h.resolved, h.last),
+            format!(
+                "Reserve {} / {} issued / {}",
+                self.world.economy.relief.reserve,
+                self.world.economy.relief.issued,
+                if self.world.economy.relief.saving {
+                    "on"
+                } else {
+                    "off"
+                }
+            ),
             "Active emergencies".into(),
         ]);
         for (j, v) in c.hazards.iter().enumerate() {

@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Refuge 2 | Stock emergency grain and ration real supplies
+
+Store surplus protects local farm stocks and pending cart pickups. Disaster relief draws on finite stored meals for hungry homes and reduces costs for camps and unsheltered families. Staffed granaries double capacity. The grain conservation and shelter tests passed.
+
 ## 2026-12-30 | Refuge 1 | Shelter displaced families and preserve bills through rehousing
 
 Fund up to 12 camp beds at one crown per person daily. After a week a 60-day six-bed cabin lease costs 90 crowns. Sheltered disaster families allow up to 30 days for local recovery. Unsheltered costs affect savings and capped debt. The camp, debt, lease, reload and return test passed.

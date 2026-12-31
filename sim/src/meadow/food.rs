@@ -27,6 +27,9 @@ impl FoodPolicy {
 pub struct Relief {
     pub policy: FoodPolicy,
     pub missed: u32,
+    pub reserve: u32,
+    pub issued: u64,
+    pub saving: bool,
     // Keep addresses even after restocking or demolition, until a new shortage.
     pub last_shortage: BTreeMap<Id, u32>,
     pub shortage_tick: u64,
@@ -42,7 +45,9 @@ impl Relief {
             .values()
             .map(|&n| u64::from(n))
             .sum::<u64>();
-        self.shortage_tick <= ticks
+        self.reserve <= 192
+            && self.issued <= ticks.saturating_mul(192)
+            && self.shortage_tick <= ticks
             && self.shortage_tick.is_multiple_of(MEAL_INTERVAL)
             && (self.shortage_tick == 0) == self.last_shortage.is_empty()
             && self.last_shortage.iter().all(|(&h, &n)| h < SIZE && n > 0)
@@ -315,4 +320,78 @@ mod tests {
         }
         assert_eq!(c.world.economy.relief.ordered, 0);
     }
+}
+
+impl Economy {
+    pub(super) fn ration(&mut self, need: u32) -> u32 {
+        let n = self.relief.reserve.min(need);
+        self.relief.reserve -= n;
+        self.relief.issued += u64::from(n);
+        self.consumed += u64::from(n);
+        n
+    }
+}
+impl City {
+    pub(super) fn reserve_day(&mut self) {
+        let w = &mut self.world;
+        let e = &mut w.economy;
+        if !e.relief.saving || e.relief.missed > 0 || w.crises.drought_rate().is_some() {
+            return;
+        }
+        let granary = w
+            .services
+            .sites
+            .values()
+            .any(|s| s.kind == services::Kind::Granary && s.served > 0);
+        let cap: u32 = if granary { 192 } else { 96 };
+        let mut room = cap
+            .saturating_sub(e.relief.reserve)
+            .min(if granary { 12 } else { 6 });
+        for (&id, n) in &mut e.stock {
+            if room == 0 {
+                break;
+            }
+            if *n <= 72 || w.lots[&id].kind != Farms {
+                continue;
+            }
+            let promised = e
+                .deliveries
+                .get(&id)
+                .filter(|d| !d.picked)
+                .map_or(0, |d| d.cargo);
+            let take = room.min(n.saturating_sub(72 + promised));
+            *n -= take;
+            e.relief.reserve += take;
+            room -= take;
+        }
+    }
+}
+
+#[test]
+fn refuge_grain_is_finite_and_conserved() -> Result<(), String> {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let a = tile(44, 46).unwrap();
+    c.author(creator::Action::Village, a, a)?;
+    for _ in 0..720 * 4 {
+        c.step();
+    }
+    let e = &mut c.world.economy;
+    let farm = *e
+        .stock
+        .keys()
+        .find(|id| c.world.lots[id].kind == Farms)
+        .unwrap();
+    let n = e.stock.get_mut(&farm).unwrap();
+    *n += 200;
+    e.produced += 200;
+    e.relief.saving = true;
+    e.relief.missed = 0;
+    c.reserve_day();
+    assert_eq!(c.world.economy.relief.reserve, 6);
+    assert!(c.world.economy.conserved());
+    let e = &mut c.world.economy;
+    assert_eq!(e.ration(8), 6);
+    assert_eq!(e.ration(1), 0);
+    assert!(e.conserved());
+    Ok(())
 }

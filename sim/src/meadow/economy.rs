@@ -173,6 +173,7 @@ impl Economy {
             + self.relief.imported as u128
             + self.realm_in as u128
             == self.realm_out as u128
+                + u128::from(self.relief.reserve)
                 + stored
                 + carried
                 + freight
@@ -457,6 +458,17 @@ impl City {
                     let n = e.stock.get_mut(&id).unwrap();
                     let meals = (*n).min(count);
                     *n -= meals;
+                    e.consumed += u64::from(meals);
+                    let meals = if count > meals
+                        && e.relief.reserve > 0
+                        && (self.world.crises.ongoing()
+                            || self.world.crises.famine()
+                            || !self.world.crises.recovery.sites.is_empty())
+                    {
+                        meals + e.ration(count - meals)
+                    } else {
+                        meals
+                    };
                     if count > meals {
                         if e.relief.missed == 0 {
                             e.relief.last_shortage.clear();
@@ -466,7 +478,6 @@ impl City {
                         e.relief.missed += count - meals;
                     }
                     self.world.society.note_meal(id, count, meals);
-                    e.consumed += u64::from(meals);
                 }
             } else if self.world.society.open(id) && self.world.enterprises.open(id) {
                 if let Some(d) = network_for(self, id) {

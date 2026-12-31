@@ -804,6 +804,17 @@ impl City {
                 g.lodging = 0;
                 0
             };
+            // Cabin leases already include meals. Camp rations offset provisioning.
+            let fed = if g.lodging == 2 {
+                0
+            } else {
+                w.economy.ration(n as u32)
+            };
+            let fee = if g.lodging == 1 {
+                fee - i64::from(fed / 2)
+            } else {
+                fee
+            };
             if !f.unlimited {
                 f.cash -= fee;
                 f.outside += fee;
@@ -813,9 +824,10 @@ impl City {
                 h.exposed += n as u64;
                 // A displaced purse is already outside the local accounts.
                 let cash = g.cash.get_or_insert(0);
-                let paid = (*cash).min(2);
+                let expense = if fed == n as u32 { 1 } else { 2 };
+                let paid = (*cash).min(expense);
                 *cash -= paid;
-                g.bills = (g.bills + 2 - paid).min(60);
+                g.bills = (g.bills + expense - paid).min(60);
             } else {
                 h.sheltered += n as u64;
             }

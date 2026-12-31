@@ -532,6 +532,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                 ("Auto dispatch", Respond(crises::Action::Auto)),
                 ("Send team 60", Respond(crises::Action::Dispatch)),
                 ("Start event", Respond(crises::Action::Trigger)),
+                ("Store surplus", Respond(crises::Action::Reserve)),
                 ("Peoples", Tray(27)),
                 ("Council", Tray(9)),
             ],
