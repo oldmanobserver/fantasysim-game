@@ -163,7 +163,7 @@ impl City {
                     } else {
                         1
                     }] += 1;
-                    homes.push((key, id, n, crowded));
+                    homes.push((key, id, n, crowded, self.taste(id).reserves(m.grade(id))));
                 }
                 Commerce if workers.contains(&id) => *score += 8,
                 School | Clinic => *score += 10,
@@ -176,7 +176,7 @@ impl City {
         let f = &mut self.world.finance;
         let m = f.housing.as_mut().unwrap();
         m.ratings.clear();
-        for (key, id, n, crowded) in homes {
+        for (key, id, n, crowded, reserve) in homes {
             let [worn, ordinary, large] = profiles[&key];
             let shift = if worn > ordinary + large {
                 -6
@@ -214,7 +214,7 @@ impl City {
             let Some(a) = f.households.get_mut(&id) else {
                 continue;
             };
-            if let Some(cost) = estate::budget(id, grade, a.cash, a.wages, n) {
+            if let Some(cost) = estate::budget(id, grade, a.cash - reserve, a.wages, n) {
                 projects.push((id, grade, cost));
             }
         }

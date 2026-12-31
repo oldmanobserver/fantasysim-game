@@ -493,6 +493,16 @@ impl HousingMarket {
 impl City {
     pub(super) fn commission_gardens(&mut self) {
         let month = self.day() / 30;
+        let funds: BTreeMap<_, _> = self
+            .world
+            .finance
+            .housing
+            .as_ref()
+            .unwrap()
+            .improvements
+            .keys()
+            .map(|&id| (id, self.taste(id).garden_fund()))
+            .collect();
         let w = &mut self.world;
         let f = &mut w.finance;
         let m = f.housing.as_mut().unwrap();
@@ -513,7 +523,7 @@ impl City {
             let Some(a) = f.households.get_mut(&i) else {
                 continue;
             };
-            if m.features(i) & (1 << feature) == 0 && a.cash >= cost + 700 {
+            if m.features(i) & (1 << feature) == 0 && a.cash >= cost + funds[&i] {
                 a.cash -= cost;
                 f.outside += cost;
                 *m.features.entry(i).or_default() |= 1 << feature;

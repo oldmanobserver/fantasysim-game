@@ -76,6 +76,7 @@ impl City {
                     h.homes.len(),
                     h.generation
                 ));
+                lines.push(format!("Family outlook: {}", self.taste(home).label()));
                 for site in self.world.banking.portfolio(home).take(3) {
                     lines.push(format!("{} · {}", site, self.street_address(site)));
                 }
@@ -123,7 +124,7 @@ impl City {
                 continue;
             };
             let ceiling = (a.cash - 700).min(1500);
-            let gift = (ceiling / 50).min(30);
+            let gift = self.taste(id).donation(ceiling);
             bids.push((gift, market.prestige(id), id, founder, net));
         }
         bids.sort_unstable();
