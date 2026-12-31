@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Refuge 3 | Mobilize local fire stations and maintain flood levees
+
+Staffed connected fire stations contain local lightning without duplicate automatic dispatch. Optional levees cost 48 crowns for 360 days. The emergency panel controls renewals and lodging policy. All three refuge tests passed including fire prevention, flood protection and paid coverage after cancellation.
+
 ## 2026-12-30 | Refuge 2 | Stock emergency grain and ration real supplies
 
 Store surplus protects local farm stocks and pending cart pickups. Disaster relief draws on finite stored meals for hungry homes and reduces costs for camps and unsheltered families. Staffed granaries double capacity. The grain conservation and shelter tests passed.

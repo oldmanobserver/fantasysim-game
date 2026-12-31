@@ -560,6 +560,18 @@ impl Society {
     pub fn permits_migration(&self) -> bool {
         self.open_border && !self.embargo()
     }
+    pub(in crate::meadow) fn camps_open(&self) -> bool {
+        !self.population.housing.camp_closed
+    }
+    pub(in crate::meadow) fn toggle_camp(&mut self) -> &'static str {
+        let h = &mut self.population.housing;
+        h.camp_closed = !h.camp_closed;
+        if h.camp_closed {
+            "Camp funding paused. Paid cabin leases continue."
+        } else {
+            "Camp funding enabled."
+        }
+    }
     pub fn waiting_families(&self) -> usize {
         self.population.housing.waiting.len()
     }

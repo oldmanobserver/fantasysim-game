@@ -113,7 +113,7 @@ impl Kind {
             Forge => "Dwarf crafts and industry",
             Grove => "Elven healing and culture",
             Watch => "Street safety",
-            Fire => "Fire prevention and safety",
+            Fire => "Stops local lightning fires",
             Kitchen => "Farm meals for hungry homes",
             Shelter => "Beds ease local crowding",
             Exchange => "Trade prosperity",

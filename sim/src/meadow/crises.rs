@@ -19,6 +19,8 @@ pub enum Action {
     Dispatch,
     Trigger,
     Reserve,
+    Levees,
+    Camps,
 }
 
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -54,6 +56,10 @@ pub struct Crises {
     pub(super) recovery: disasters::Recovery,
     pub(super) region_offset: u8,
     shortage_days: u64,
+    maintain: bool,
+    levee_days: u16,
+    pub(super) levee_cost: u64,
+    pub(super) brigade_calls: u64,
     reviewed: u64,
 }
 impl Crises {
@@ -207,6 +213,15 @@ impl City {
         let w = &mut self.world;
         let h = &mut w.crises.hazards[i];
         Ok(match a {
+            Camps => w.society.toggle_camp(),
+            Levees => {
+                w.crises.maintain = !w.crises.maintain;
+                if w.crises.maintain {
+                    "Levees renew for 48 crowns at daily review."
+                } else {
+                    "Levee renewal paused. Paid protection remains."
+                }
+            }
             Reserve => {
                 let r = &mut w.economy.relief;
                 r.saving = !r.saving;
@@ -251,6 +266,18 @@ impl City {
             .crises
             .record_meals(economy.relief.missed, economy.residents.len());
         self.repair_day();
+        let w = &mut self.world;
+        let c = &mut w.crises;
+        c.levee_days = c.levee_days.saturating_sub(1);
+        if c.maintain && c.levee_days == 0 && w.finance.arrears == 0 && w.finance.available() >= 48
+        {
+            if !w.finance.unlimited {
+                w.finance.cash -= 48;
+                w.finance.outside += 48;
+                c.levee_cost += 48;
+            }
+            c.levee_days = 360;
+        }
         for i in 0..NAMES.len() {
             let h = &self.world.crises.hazards[i];
             if h.rate == 2 {
@@ -266,25 +293,41 @@ impl City {
             };
             let origin = event.home;
             let net = self.district(origin).filter(|&n| n != SIZE);
-            let care = net.is_some_and(|n| {
-                let roots = self
-                    .roots_by_home()
-                    .get(&origin)
-                    .copied()
-                    .unwrap_or_default();
-                let clinic = i == 0
-                    && self
-                        .public_places(Clinic)
-                        .get(&n)
-                        .is_some_and(|s| s.accepts(roots));
-                clinic
-                    || self.world.services.sites.iter().any(|(&id, s)| {
-                        s.kind == [Hospital, Shelter, Academy, Shelter, Shelter, Shelter][i]
-                            && self.world.civics.get(id).permits(roots)
+            let brigade = i == 3
+                && net.is_some_and(|n| {
+                    let roots = self
+                        .roots_by_home()
+                        .get(&origin)
+                        .copied()
+                        .unwrap_or_default();
+                    self.world.services.sites.iter().any(|(&id, s)| {
+                        s.kind == services::Kind::Fire
                             && s.served > 0
+                            && self.world.civics.get(id).permits(roots)
                             && s.road.is_some_and(|r| self.network[r as usize] == n)
                     })
-            });
+                });
+            let care = brigade
+                || (i == 1 && self.world.crises.levee_days > 0)
+                || net.is_some_and(|n| {
+                    let roots = self
+                        .roots_by_home()
+                        .get(&origin)
+                        .copied()
+                        .unwrap_or_default();
+                    let clinic = i == 0
+                        && self
+                            .public_places(Clinic)
+                            .get(&n)
+                            .is_some_and(|s| s.accepts(roots));
+                    clinic
+                        || self.world.services.sites.iter().any(|(&id, s)| {
+                            s.kind == [Hospital, Shelter, Academy, Shelter, Shelter, Shelter][i]
+                                && self.world.civics.get(id).permits(roots)
+                                && s.served > 0
+                                && s.road.is_some_and(|r| self.network[r as usize] == n)
+                        })
+                });
             let recovery = net.map_or(0, |net| {
                 let roots = self
                     .roots_by_home()
@@ -315,7 +358,10 @@ impl City {
             let w = &mut self.world;
             let h = &mut w.crises.hazards[i];
             let f = &mut w.finance;
-            if !homes.is_empty() && h.automatic {
+            if brigade && !h.active.as_ref().unwrap().impacted {
+                w.crises.brigade_calls += 1;
+            }
+            if !homes.is_empty() && h.automatic && !brigade {
                 let _ = h.dispatch(f);
             }
             let e = h.active.as_mut().unwrap();
@@ -396,6 +442,10 @@ impl City {
         let c = &self.world.crises;
         self.valid_recovery()
             && c.selected < NAMES.len()
+            && c.levee_days <= 360
+            && c.levee_cost.is_multiple_of(48)
+            && c.levee_cost / 48 <= c.reviewed.div_ceil(360)
+            && c.brigade_calls <= c.reviewed
             && c.region_offset < 75
             && c.shortage_days <= c.reviewed
             && c.reviewed <= self.day()
@@ -460,7 +510,7 @@ impl City {
                 "Clinic or hospital slows fever",
                 "Shelter helps flood victims",
                 "Academy wards mana storms",
-                "Crews stop fire spread",
+                "Local fire stations stop spread",
                 "Shelters protect surface homes",
                 "Irrigation protects fields",
             ][i]
@@ -484,7 +534,20 @@ impl City {
                     "off"
                 }
             ),
-            "Active emergencies".into(),
+            format!(
+                "Levees {}d / renewal {}",
+                c.levee_days,
+                if c.maintain { "on" } else { "off" }
+            ),
+            format!(
+                "Brigade calls {} / camps {}",
+                c.brigade_calls,
+                if self.world.society.camps_open() {
+                    "on"
+                } else {
+                    "off"
+                }
+            ),
         ]);
         for (j, v) in c.hazards.iter().enumerate() {
             if let Some(e) = &v.active {
@@ -617,5 +680,37 @@ fn disaster_drought_and_famine() -> Result<(), String> {
     assert!(c.famine());
     c.record_meals(4, 20);
     assert!(!c.famine());
+    Ok(())
+}
+
+#[test]
+fn refuge_levee_and_brigade() -> Result<(), String> {
+    use Action::*;
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let r = tile(36, 46).unwrap();
+    let road = r + 2 * SIDE;
+    c.place_service(r, services::Kind::Fire)?;
+    c.edit(road, road + 26, Road);
+    c.edit(road + SIDE, road + SIDE + 22, Homes);
+    for _ in 0..4 * 720 {
+        c.step();
+    }
+    assert!(c.world.services.sites[&r].served > 0);
+    for action in [Next, Levees, Trigger, Next, Next, Trigger] {
+        c.crisis_action(action)?;
+    }
+    for _ in 0..720 {
+        c.step();
+    }
+    assert_eq!(c.world.crises.brigade_calls, 1);
+    assert!(c.world.crises.recovery.sites.is_empty());
+    assert_eq!(c.world.crises.levee_cost, 48);
+    c.crisis_action(Levees)?;
+    c.restore(&c.encode()?)?;
+    for _ in 0..720 {
+        c.step();
+    }
+    assert_eq!(c.world.crises.levee_days, 359);
+    assert_eq!(c.world.crises.levee_cost, 48);
     Ok(())
 }
