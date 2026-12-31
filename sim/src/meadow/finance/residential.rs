@@ -727,11 +727,31 @@ mod tests {
     #[test]
     #[ignore = "ten years of live housing, acquisitions and natural savings"]
     fn estate_open_corner() -> Result<(), String> {
+        corner_trial(false)
+    }
+    #[test]
+    #[ignore = "ten live years with surface frontage"]
+    fn estate_surface_corner() -> Result<(), String> {
+        corner_trial(true)
+    }
+    fn corner_trial(surface: bool) -> Result<(), String> {
         let mut c = City::new_game(46, [36, 12, 16, 250, 100]);
         let a = tile(44, 46).unwrap();
         c.start_residential_growth();
         c.author(creator::Action::Village, a, a)?;
-        c.edit(a + SIDE - 4, a + 5 * SIDE, Homes);
+        if surface {
+            c.edit_zone(
+                a + SIDE - 4,
+                a + 5 * SIDE,
+                Homes,
+                ZoneRule {
+                    habitat: 1,
+                    ..Default::default()
+                },
+            );
+        } else {
+            c.edit(a + SIDE - 4, a + 5 * SIDE, Homes);
+        }
         let mut first = [0u32; 8];
         let mut businesses = 0;
         let mut footprint = 0;
@@ -758,8 +778,11 @@ mod tests {
             }
         }
         println!(
-            "Open corner first days {first:?}, peak footprint {footprint}, businesses {businesses}"
+            "Surface {surface} corner first days {first:?}, peak footprint {footprint}, businesses {businesses}"
         );
+        if surface {
+            assert!(first[4] > 0 && footprint >= 9);
+        }
         assert!(first[2] > 0 && first[2] <= 720);
         assert!(c.valid_finance() && c.valid_banking());
         Ok(())
