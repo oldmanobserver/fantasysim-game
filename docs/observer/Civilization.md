@@ -49,6 +49,27 @@ The corrected run completed 5,184,000 realm steps and 31,104,000 city steps. All
 
 Stopped the original pre-fix run after five complete checkpoints. Population rose from 84 to 677 in year one and 2,361 in year five. Yearly processing rose from 37.6 to 407.2 seconds. The 95th percentile day rose from 204 to 1,513 ms. At year five, cash totaled 406,227 crowns, but Map 2 held only 1,260. Employment ranged from 27% to 47% and every city was below 75% on every daily sample in years three through five. Map 5 reached only 103 residents while the other five each passed 440. This is evidence of uneven development and a scaling concern. The different code revisions and overlapping verification work limit precise timing comparisons.
 
+## Generations trials
+
+For the ordinary run set OBSERVER_CIV_STRESS and OBSERVER_CIV_AID to off. Set both to on for the stress run. Keep OBSERVER_CIV_ZONING off. The stress fixture rotates the starting residents across human, dwarf and elf ancestry and suspends outside sales in all towns on days 91 through 180 in years 2, 6, 10, 14 and 18. These interruptions only occur in this test. Physical intercity routes continue operating. No mutual aid grants were paid. The scenarios have different populations and cannot isolate a causal ancestry or aid effect.
+
+| Measure over 20 years | Previous ordinary | Generations ordinary | Stress |
+| --- | ---: | ---: | ---: |
+| Low-employment city-days | 2,537 | 1,938 | 3,612 |
+| Food shortfall city-days | 3,134 | 3,032 | 3,920 |
+| Ending residents | 189 | 187 | 208 |
+| Ending business cash | 1,318,324 | 480,639 | 548,454 |
+| Reinvestment including stipends | 0 | 743,610 | 716,142 |
+| Worker stipends | 0 | 82,662 | 79,464 |
+
+Low employment in the stress run averaged 410.6 city-days per interruption year versus 103.9 in the other years. Food shortfalls averaged 329.2 versus 151.6. No city recorded treasury arrears or formal household hardship. These financial indicators miss the food and employment disruptions. Test poorer starting conditions before adjusting assistance.
+
+**Household food exposure.** Each daily sample counts a resident once if their household missed any portions. Divide the total by resident-days for that ancestry. This measures household exposure, not which person missed a meal. Stress rates were 9.18% for humans, 9.68% for dwarves, 9.49% for elves and 9.56% for mixed ancestry. One region cannot establish balance across seeds.
+
+**First leases.** Both regions peaked at 216 and neither recorded a first lease with weekly development disabled. A separate funded and unfunded regression supplies a new plot to an employed adult child and checks guest retention, identity, parentage, food conservation and reload. The long runs began before the journal address correction and did not exercise it. The next experiment should add homes as children mature and track blocked moves.
+
+**Reliability.** In the earlier aid build directory, six unmodified years and six years on an explicit 16 MiB trial thread yielded identical initial and annual sample states. Neither reproduced the Windows access violation. Each new 20-year trial completed 120 town reload comparisons. Progress messages distinguish quarter boundaries from checkpoint failures. The stack choice is a precaution. The original failure remains unexplained.
+
 ## Local livelihoods trials
 
 The six-town control uses the same starting region as Household prosperity, with housing assistance on and weekly zoning off. A city-day records a condition once regardless of how many people were affected. There were 43,200 observations per 20-year run.

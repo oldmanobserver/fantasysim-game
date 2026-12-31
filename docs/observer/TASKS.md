@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Generations 5 | Record ordinary and hardship trials and verification
+
+Desktop verification passed with 506 tests, replay, capture and route targets met. Both twenty-year trials passed, and 35 dashboard metrics rendered for every year in both reports. See docs/observer/Civilization.md for limits. Design documents and content in fantasysim-items updated at 3557ab5.
+
 ## 2026-12-30 | Generations 4 | Measure household hardship during recurring export interruptions
 
 Optional stress fixture mixes ancestries and closes outside trade for one season every fourth year beginning in year two. Track household exposure by resident-days plus first leases, renewal spending and stipends. Verified 35 report measures on interim data.
