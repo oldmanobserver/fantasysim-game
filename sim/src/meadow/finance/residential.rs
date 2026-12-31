@@ -1,5 +1,6 @@
 //! Live midnight settlement with outside builders and landlords.
 use super::*;
+mod chronicle;
 mod development;
 mod dynasty;
 mod estate;
@@ -51,6 +52,10 @@ pub struct HousingMarket {
     pub relocations: u64,
     #[serde(default)]
     ancestral: BTreeMap<Id, u64>,
+    #[serde(default)]
+    chronicles: BTreeMap<u64, chronicle::Record>,
+    #[serde(default)]
+    lost: std::collections::BTreeSet<Id>,
     #[serde(default)]
     projects: BTreeMap<Id, u64>,
     #[serde(default)]
@@ -235,9 +240,14 @@ impl City {
     pub(super) fn valid_residential(&self) -> bool {
         let f = &self.world.finance;
         f.housing.as_ref().is_none_or(|m| {
-            m.wear.iter().all(|(id, n)| {
-                (1..=6).contains(n) && (m.contracts.contains_key(id) || m.turnover.contains_key(id))
-            }) && m.valid_rentals()
+            m.chronicles.iter().all(|(&key, record)| {
+                key > 0 && key <= self.world.economy.next_id && record.valid(self.day())
+            }) && m.lost.iter().all(|id| m.ancestral.contains_key(id))
+                && m.wear.iter().all(|(id, n)| {
+                    (1..=6).contains(n)
+                        && (m.contracts.contains_key(id) || m.turnover.contains_key(id))
+                })
+                && m.valid_rentals()
                 && m.auction.is_none_or(|(id, b, n)| {
                     id < SIZE && b.is_none_or(|i| i < SIZE && i != id) && (1..=LIMIT).contains(&n)
                 })
@@ -497,6 +507,9 @@ impl City {
             }
             self.rebuild();
         }
+        if self.world.finance.housing.as_ref().unwrap().development {
+            self.record_houses();
+        }
     }
 }
 #[cfg(test)]
@@ -515,6 +528,43 @@ mod tests {
     fn fund(c: &mut City, id: Id, n: i64) {
         let f = &mut c.world.finance;
         f.outside += std::mem::replace(&mut f.households.get_mut(&id).unwrap().cash, n) - n;
+    }
+    #[test]
+    fn ancestral_timeline() -> Result<(), String> {
+        let mut c = town()?;
+        c.housing_day();
+        let home = *c.world.finance.households.keys().next().unwrap();
+        let line = c.dynasty(home).unwrap().0;
+        fund(&mut c, home, 20);
+        let m = c.world.finance.housing.as_mut().unwrap();
+        m.contracts.get_mut(&home).unwrap().release();
+        m.deeds.remove(&home);
+        c.record_houses();
+        let m = c.world.finance.housing.as_mut().unwrap();
+        m.contracts.get_mut(&home).unwrap().owned = true;
+        m.improvements.insert(home, 5);
+        c.record_houses();
+        assert!(c.estate_notice().unwrap().contains("Rags"));
+        c.estate_auction(home);
+        c.record_houses();
+        assert!(c.estate_notice().unwrap().contains("lost"));
+        let m = c.world.finance.housing.as_mut().unwrap();
+        m.rentals.retain(|_, i| *i != home);
+        m.contracts.get_mut(&home).unwrap().owned = true;
+        c.record_houses();
+        c.restore(&c.encode()?)?;
+        assert!(c.estate_notice().unwrap().contains("recovered"));
+        assert!(
+            c.world
+                .finance
+                .housing
+                .as_ref()
+                .unwrap()
+                .family_dates(line)
+                .count()
+                >= 6
+        );
+        Ok(())
     }
     #[test]
     fn first_year_growth() -> Result<(), String> {

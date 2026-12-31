@@ -77,7 +77,18 @@ impl City {
                     h.generation
                 ));
                 lines.push(format!("Family outlook: {}", self.taste(home).label()));
-                for site in self.world.banking.portfolio(home).take(3) {
+                if let Some((founder, ..)) = self.dynasty(home) {
+                    lines.extend(
+                        m.family_dates(founder)
+                            .take(17usize.saturating_sub(lines.len())),
+                    );
+                }
+                for site in self
+                    .world
+                    .banking
+                    .portfolio(home)
+                    .take(17usize.saturating_sub(lines.len()).min(3))
+                {
                     lines.push(format!("{} · {}", site, self.street_address(site)));
                 }
             }

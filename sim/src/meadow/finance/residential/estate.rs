@@ -372,6 +372,9 @@ fn prestige_requires_a_maintained_inheritance() {
 impl City {
     pub fn estate_notice(&self) -> Option<String> {
         let m = self.world.finance.housing.as_ref()?;
+        if let Some(news) = m.family_news(self.day()) {
+            return Some(news);
+        }
         let (&id, log) = m
             .building_log
             .iter()
@@ -442,6 +445,9 @@ impl City {
                     self.world.banking.portfolio(id).count()
                 ));
             }
+            if let Some((founder, ..)) = self.dynasty(id) {
+                lines.extend(m.family_dates(founder).take(4));
+            }
             let extras = ["Banner", "Pond", "Arbour"]
                 .iter()
                 .enumerate()
@@ -462,7 +468,7 @@ impl City {
             ));
             if let Some(d) = m.deeds.get(&id) {
                 lines.push(format!("Deed acquired on day {}", d.since));
-                for &(day, old, new) in d.history.iter().rev().take(5) {
+                for &(day, old, new) in d.history.iter().rev().take(3) {
                     lines.push(format!("Day {day} · #{new} inherited from #{old}"));
                 }
             }
@@ -479,7 +485,11 @@ impl City {
             .flat_map(|(&id, v)| v.iter().map(move |&(day, g)| (day, id, g)))
             .collect();
         entries.sort_unstable();
-        for (day, id, g) in entries.into_iter().rev().take(18 - lines.len()) {
+        for (day, id, g) in entries
+            .into_iter()
+            .rev()
+            .take(18usize.saturating_sub(lines.len()))
+        {
             lines.push(format!("Day {day} · {id} · {}", NAMES[g as usize]));
         }
         lines
