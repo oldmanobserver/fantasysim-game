@@ -5,6 +5,8 @@ mod lives;
 mod metro;
 pub mod needs;
 pub mod organic;
+#[cfg(test)]
+mod prosperity;
 pub mod sports;
 pub mod venues;
 mod visitors;
@@ -1086,7 +1088,9 @@ impl City {
                     .collect(),
             );
         }
-        if candidate.world.heritage.stone > 1_000_000
+        if candidate.world.heritage.waiting > u32::from(SIZE)
+            || candidate.world.heritage.treated > u32::from(SIZE)
+            || candidate.world.heritage.stone > 1_000_000
             || candidate.world.heritage.morale > 13
             || candidate
                 .world

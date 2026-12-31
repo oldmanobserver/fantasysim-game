@@ -222,13 +222,19 @@ pub(in crate::ford::meadow) fn service_card(c: &mut Canvas<Button>, g: &Meadow, 
             city.service_price(k)
         ),
         format!(
-            "{} workers   {} upkeep + {} wages",
+            "{} staff   {} upkeep + {} full pay",
             k.required(),
             k.upkeep(),
             u32::from(k.required()) * 12
         ),
         format!("Base capacity for {} people", k.capacity()),
     ];
+    if k.local_shift() && city.village_shift() < 100 && city.staffed_count(k) == 0 {
+        lines.push(format!(
+            "Village hours   {}% wage budget",
+            city.village_shift()
+        ));
+    }
     if k.is_sport() {
         lines.push(format!(
             "Weekly base cost {}   Gate varies",

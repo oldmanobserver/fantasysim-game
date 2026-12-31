@@ -1,5 +1,15 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-31 | Prosperity playtest
+
+ECO A 3754de7 and sibling fantasysim-items 01bd254 update civic planning and fixtures. ECO B 2411274 adds statements and domestic balancing. ECO C c811ff3 settles matches, visitor sales and exchange orders. ECO D 239e7b4 adds Treasury and City Needs guidance. ECO E covers affordability, athletics, care, difficulty and replay. See [Paying for a village](../../Alder-Vale.md#paying-for-a-village). Sources are in sim/src/meadow, preview/src/ford/meadow, content/src/lib.rs and the sibling fixtures/observer/v1/terrain.json and docs/observer/CONTENT.md.
+
+Reproduce the controlled trials with `cargo test --locked -p observer-sim --lib prosperity_ -- --nocapture`. Seed 46 uses a new residential Free Play town at 10% with one clinic, one school and seven institutions. At day 17 it had 80 residents in 26 homes, 96 income and 76 expenses. Day 90 had 91 residents, no hardship and no arrears. This is a comparable layout, not a recovered player save. The matrix compares 7 layouts and 4 policy combinations at 30, 90 and 365 projected days including reloads. Projections do not advance demographics or tax resistance. Compare operating trends, since daily fractional assessments fluctuate.
+
+The `balance` example now places the capital on buildable ground with current catchments. After 15 live days and projection to day 9,125, the 50-home capital at 75% requested funding had no arrears at 10–20% tax. At 25% and 30% the treasury ran dry despite zero household hardship. The expanded hiring replay also checks that twelve single-day projections give the same world as one twelve-day projection.
+
+Independent play, testing the original player's save if available, multi-year live performance and release packaging remain open. Visitor spending is aggregated. Stipends adjust pay only. The current controls cover staffing, one classroom extension, clinic wings and one grandstand. Tiered institution art, individual tourist journeys, player-set ticket products, a full schedule of new taxes and a new trade treaty system are outside this implemented pass.
+
 ## 2026-12-31 | Generational wealth and estates
 
 GE01 through GE12 are individual game commits from 2492515 through 7fbb069. The later replay and observer checks are 1c1fffd, 6b07c62 and f00002a. See [Watching a family build an estate](../../Alder-Vale.md#watching-a-family-build-an-estate). New Free Play towns activate the private market, development and rent aid. Guided settlements and loaded settings keep their previous behavior.

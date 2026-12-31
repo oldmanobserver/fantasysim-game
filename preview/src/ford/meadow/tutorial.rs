@@ -1642,6 +1642,7 @@ fn report_tour_is_safe() {
     };
     click(Tray(41));
     click(ExploreBack);
+    click(BudgetPage(6));
     click(BudgetPage(2));
     click(PreviewBudget(finance::Action::FundingDown));
     click(CancelBudget);

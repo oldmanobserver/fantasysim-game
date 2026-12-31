@@ -9,6 +9,10 @@ pub struct Heritage {
     pub morale: u32,
     pub injuries: BTreeMap<Id, u32>,
     pub recovered: u64,
+    #[serde(default)]
+    pub waiting: u32,
+    #[serde(default)]
+    pub treated: u32,
     pub injury_day: u64,
     pub technical: u64,
     pub arcane: u64,
@@ -183,7 +187,19 @@ impl City {
         }
         let homes = self.roots_by_home();
         let extra = self.trauma_rates();
-        for (home, burden) in injuries {
+        let mut visits = self.public_places(Clinic);
+        // One daily treatment slot per ten covered residents. Rotate equal
+        // priority households rather than always serving low plot IDs first.
+        let mut cases = injuries.into_iter().collect::<Vec<_>>();
+        cases.sort_by_key(|&(id, burden)| {
+            (
+                std::cmp::Reverse(burden),
+                (u64::from(id) + day * 7919) % u64::from(SIZE),
+            )
+        });
+        self.world.heritage.waiting = 0;
+        self.world.heritage.treated = 0;
+        for (home, burden) in cases {
             let Some(&roots) = homes.get(&home) else {
                 continue;
             };
@@ -203,7 +219,18 @@ impl City {
                 .map(|(_, r)| *r)
                 .max()
                 .unwrap_or_default();
-            let left = burden.saturating_sub(100 + rate);
+            let seen = self
+                .district(home)
+                .and_then(|n| visits.get_mut(&n))
+                .is_some_and(|q| q.take(roots, 10) > 0);
+            let recovery = if seen {
+                self.world.heritage.treated += 1;
+                100 + rate
+            } else {
+                self.world.heritage.waiting += 1;
+                80
+            };
+            let left = burden.saturating_sub(recovery);
             if left > 0 {
                 self.world.heritage.injuries.insert(home, left);
             } else {

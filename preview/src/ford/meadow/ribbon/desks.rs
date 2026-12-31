@@ -492,7 +492,27 @@ fn treasury(c: &mut Board, g: &Meadow) {
             );
         }
         5 => {
-            card(c, 245., 356., 624., 194., "Sandbox rules");
+            card(c, 245., 356., 624., 214., "Game rules");
+            c.button(
+                [590., 455., 260., 40.],
+                &format!("Difficulty   {}", city.difficulty_name()),
+                Difficulty,
+                false,
+            );
+            line(
+                c,
+                260.,
+                513.,
+                "Relaxed halves building upkeep and waives administration.",
+                SOFT,
+            );
+            line(
+                c,
+                260.,
+                539.,
+                "Demanding adds two crowns per household each day.",
+                SOFT,
+            );
             line(
                 c,
                 260.,
@@ -724,7 +744,41 @@ fn treasury(c: &mut Board, g: &Meadow) {
         card(c, 918., 356., 336., 150., "Pending change");
         line(c, 931., 402., &label, WHITE);
         line(c, 931., 441., &impact, SOFT);
-        line(c, 931., 472., "Arrears can limit funding to 50%.", SOFT);
+        let estimate = match a {
+            TaxDown | TaxUp if f.tax > 0 && f.councils.is_empty() && !city.tax_strike() => {
+                let current = f.breakdown.homes
+                    + f.breakdown.firms[0]
+                    + if f.sector_rates.is_none() {
+                        f.breakdown.firms[1] + f.breakdown.firms[2]
+                    } else {
+                        0
+                    };
+                let delta = if a == TaxUp {
+                    30u32.saturating_sub(f.tax).min(5) as i64
+                } else {
+                    -5
+                };
+                format!(
+                    "At current base ~{:+} tax/day",
+                    current * delta / i64::from(f.tax)
+                )
+            }
+            FundingDown | FundingUp if f.arrears == 0 && rate == f.funding => {
+                let delta = if a == FundingUp {
+                    (125 - rate).min(25) as i64
+                } else {
+                    -i64::from((rate - 50).min(25))
+                };
+                format!(
+                    "Same staff ~{:+} bills/day",
+                    (f.breakdown.payroll + f.breakdown.maintenance + f.breakdown.institutions)
+                        * delta
+                        / i64::from(rate)
+                )
+            }
+            _ => "Arrears can limit funding to 50%.".into(),
+        };
+        c.fitted(931., 472., 306., 0, &estimate, SOFT);
         c.button([920., 521., 153., 39.], "Cancel", CancelBudget, false);
         if g.lesson.is_none() {
             c.button([1084., 521., 168., 39.], "Apply", Money(a), true);

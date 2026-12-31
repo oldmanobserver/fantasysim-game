@@ -17,6 +17,7 @@ pub(super) struct Projection {
     budget: Option<i64>,
     upkeep: i64,
     jobs: Vec<(Id, Id, i64)>,
+    village_posts: std::collections::BTreeSet<usize>,
     shops: Vec<Id>,
     districts: Vec<Id>,
     mouths: BTreeMap<Id, i64>,
@@ -342,8 +343,8 @@ impl Finance {
         // Small home orders supplement wages while the market is open.
         let income = income
             + i64::from(
-                hiring
-                    && self.market.is_some()
+                ((hiring && self.market.is_some())
+                    || self.housing.as_ref().is_some_and(|m| m.active))
                     && !self.unlimited
                     && self.exports
                     && !embargo
@@ -592,6 +593,7 @@ impl City {
         let guests = self.visitor_orders(day);
         let exchange = self.staffed_count(services::Kind::Exchange) > 0;
         let (institutions, bank) = self.institution_costs();
+        let share = i64::from(self.village_shift());
         use services::Kind::{Bank, Guild, TownHall};
         let effect = |kind, style| u64::from(self.service_effect(kind, style));
         let [admin, maintenance, credit, investment, business, artisan] = [
@@ -757,7 +759,27 @@ impl City {
             }
             f.households = homes;
             f.firms = firms;
+            let mut primary = std::collections::BTreeSet::new();
+            let mut shifts = std::collections::BTreeSet::new();
+            for s in w
+                .services
+                .sites
+                .values()
+                .filter(|s| s.staff > 0 && s.kind.local_shift())
+            {
+                if primary.insert(s.kind) {
+                    shifts.extend(s.workers.iter().copied());
+                }
+            }
+            let mut primary_care = std::collections::BTreeSet::new();
             for (&rid, r) in &w.economy.residents {
+                if (r.job.is_none() && guards.contains(&rid) && shifts.contains(&rid))
+                    || r.job.is_some_and(|j| {
+                        w.lots[&j].kind.special() && primary_care.insert(w.lots[&j].kind == School)
+                    })
+                {
+                    plan.village_posts.insert(plan.jobs.len());
+                }
                 if w.enterprises.hiring && f.market.is_some() && !f.unlimited {
                     *plan.mouths.entry(r.home).or_default() += 1;
                 }
@@ -868,7 +890,12 @@ impl City {
                 firm.wages += wage;
                 wage
             } else {
-                let wage = (12 + skill) * budget / 100 * days;
+                let hours = if plan.village_posts.contains(&index) {
+                    share
+                } else {
+                    100
+                };
+                let wage = ((12 + skill) * budget / 100 * hours / 100).max(1) * days;
                 payroll += wage;
                 wage
             };
@@ -1015,8 +1042,8 @@ impl City {
             // Licensed developed premises contribute only from realized margins after tax.
             // Protect food, new entrants and two payrolls. A license is part of the levy for dividends.
             if sector != 0
-                && f.market.is_some()
-                && w.enterprises.hiring
+                && (f.housing.as_ref().is_some_and(|m| m.active)
+                    || (f.market.is_some() && w.enterprises.hiring))
                 && !f.unlimited
                 && rate > 0
                 && w.enterprises.open(id)
@@ -1038,7 +1065,11 @@ impl City {
         f.interest = (f.debt - f.bonds) / 500 * if bank { 1 } else { 2 } + f.bonds / 500;
         f.interest -= extra(f.interest, credit);
         let administration = w.budgets.administration(f.households.len());
-        let upkeep = plan.upkeep * budget / 10000;
+        let upkeep = w
+            .budgets
+            .upkeep((plan.upkeep - 100 * plan.roads) * budget / 10000)
+            + plan.roads * budget / 100;
+        let institutions = w.budgets.upkeep(institutions);
         let adjustment = w.budgets.roads(plan.roads, budget);
         let bills = (upkeep - extra(upkeep, maintenance)
             + adjustment

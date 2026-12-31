@@ -278,7 +278,10 @@ impl City {
             } else {
                 (Covered, format!("Capacity   {capacity} residents"))
             };
-            let detail = if i == 4 {
+            let detail = if i == 3 {
+                let h = &self.world.heritage;
+                format!("Coverage {capacity}   Staffed {} of {}   Injury care today {}   Waiting {}   Districts short {gaps}",d.staffed[i],d.open[i],h.treated,h.waiting)
+            } else if i == 4 {
                 format!("Pupils {}    Places {capacity}    Staffed {} of {}    Building {}    Districts short {gaps}",d.pupils,d.staffed[i],d.open[i],d.pending[i])
             } else {
                 format!("Capacity   {capacity}     Staffed sites   {} of {}     Under construction   {}     Districts short   {gaps}",d.staffed[i],d.open[i],d.pending[i])

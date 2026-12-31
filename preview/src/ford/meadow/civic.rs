@@ -12,6 +12,8 @@ pub(super) enum Action {
     Zoom,
     CareDetails,
     Style(u8),
+    Stand(Id),
+    Staff(Id),
     Classrooms(Id),
     Wing(Id, services::Wing),
     Access,
@@ -28,6 +30,21 @@ impl Meadow {
             Action::Rotate => self.portraits.angle = (self.portraits.angle + 1) % 8,
             Action::Zoom => self.portraits.zoom = (self.portraits.zoom + 1) % 3,
             Action::CareDetails => self.portraits.details = !self.portraits.details,
+            Action::Stand(id) => {
+                self.message = self.city.fit_grandstand(id).map_or_else(
+                    |e| e,
+                    |_| "Grandstand added. Half as many seats again. Upkeep +2.".into(),
+                );
+                self.world = true;
+            }
+            Action::Staff(id) => {
+                self.message = self
+                    .city
+                    .cycle_staffing(id)
+                    .unwrap_or("Select a service.")
+                    .into();
+                self.world = true;
+            }
             Action::Classrooms(id) => {
                 self.message = self.city.expand_school(id).map_or_else(
                     |e| e,

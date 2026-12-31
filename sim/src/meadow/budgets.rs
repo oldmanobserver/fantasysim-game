@@ -19,6 +19,8 @@ pub struct Budgets {
     normal: i64,
     spent: i64,
     demanding: bool,
+    #[serde(default)]
+    relaxed: bool,
 }
 impl Default for Budgets {
     fn default() -> Self {
@@ -28,13 +30,24 @@ impl Default for Budgets {
             normal: 0,
             spent: 0,
             demanding: false,
+            relaxed: false,
         }
     }
 }
 
 impl Budgets {
     // Marginal charges, so admitting the next family never reprices older homes.
+    pub(super) fn upkeep(&self, n: i64) -> i64 {
+        if self.relaxed {
+            (n + 1) / 2
+        } else {
+            n
+        }
+    }
     pub(super) fn administration(&self, homes: usize) -> i64 {
+        if self.relaxed {
+            return 0;
+        }
         (homes.saturating_sub(64) + homes.saturating_sub(160)).div_ceil(4) as i64
             + if self.demanding { 2 * homes as i64 } else { 0 }
     }
@@ -92,12 +105,28 @@ impl Budgets {
 }
 
 impl City {
+    pub fn difficulty_name(&self) -> &'static str {
+        let b = &self.world.budgets;
+        if b.demanding {
+            "Demanding"
+        } else if b.relaxed {
+            "Relaxed"
+        } else {
+            "Standard"
+        }
+    }
     pub fn change_difficulty(&mut self) -> &'static str {
         self.checkpoint();
         let b = &mut self.world.budgets;
-        b.demanding = !b.demanding;
+        (b.demanding, b.relaxed) = match (b.demanding, b.relaxed) {
+            (true, _) => (false, true),
+            (_, true) => (false, false),
+            _ => (true, false),
+        };
         if b.demanding {
             "Demanding. Two extra crowns per home each day."
+        } else if b.relaxed {
+            "Relaxed. No administration and half building upkeep."
         } else {
             "Standard. Only larger towns pay administration."
         }
@@ -158,10 +187,10 @@ impl City {
             "Safety funds watch and fire".into(),
             format!(
                 "{}   Admin {} crowns per day",
-                if b.demanding { "Demanding" } else { "Standard" },
+                self.difficulty_name(),
                 b.administration(self.world.finance.households.len())
             ),
-            "1 above 64, extra 1 above 160".into(),
+            "1 per 4 over 64, again over 160".into(),
             "Demanding adds 2 per home".into(),
         ]);
         lines
@@ -169,7 +198,8 @@ impl City {
     pub(super) fn valid_budgets(&self) -> bool {
         let b = &self.world.budgets;
         let limit = i64::from(SIZE).div_euclid(4);
-        b.shares.iter().all(|s| matches!(s, 50 | 100 | 150))
+        !(b.relaxed && b.demanding)
+            && b.shares.iter().all(|s| matches!(s, 50 | 100 | 150))
             && (0..=limit).contains(&b.normal)
             && (0..=2 * b.normal).contains(&b.spent)
             && b.backlog >= 0
@@ -288,6 +318,8 @@ fn graduated_bills_and_funded_recovery() -> Result<(), String> {
         c.world.finance.cash - hard.world.finance.cash,
         2 * 720 * c.world.finance.households.len() as i64
     );
+    hard.change_difficulty();
+    assert_eq!(hard.difficulty_name(), "Relaxed");
     hard.change_difficulty();
     for town in [&mut c, &mut hard] {
         for _ in 0..720 {

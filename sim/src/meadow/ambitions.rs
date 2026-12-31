@@ -198,7 +198,13 @@ impl City {
             .staffed
             .iter()
             .enumerate()
-            .map(|(i, n)| (*n * places[i] * 100 / d.people).min(100))
+            .map(|(i, n)| {
+                if i == 4 && d.pupils == 0 {
+                    100
+                } else {
+                    (*n * places[i] * 100 / if i == 4 { d.pupils } else { d.people }).min(100)
+                }
+            })
             .sum::<u32>()
             / 5;
         a.prosperity = (comfort * 2
@@ -493,7 +499,15 @@ impl City {
                         .staffed
                         .iter()
                         .enumerate()
-                        .map(|(i, n)| (*n * self.effective_capacity(i) * 100 / d.people).min(100))
+                        .map(|(i, n)| {
+                            if i == 4 && d.pupils == 0 {
+                                100
+                            } else {
+                                (*n * self.effective_capacity(i) * 100
+                                    / if i == 4 { d.pupils } else { d.people })
+                                .min(100)
+                            }
+                        })
                         .sum::<u32>()
                         / 5;
                     rows.push((std::cmp::Reverse(score), id, d.people))

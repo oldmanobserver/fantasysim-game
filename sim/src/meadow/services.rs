@@ -102,6 +102,12 @@ pub const SIGNATURES: [Kind; 15] = [
     LifeTree,
 ];
 impl Kind {
+    pub fn local_shift(self) -> bool {
+        matches!(
+            self,
+            Watch | Fire | Kitchen | Shelter | Bank | TownHall | Library | Temple
+        )
+    }
     pub fn is_sport(self) -> bool {
         SPORTS.contains(&self)
     }
@@ -277,6 +283,11 @@ impl Kind {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Site {
+    /// 0 normal, 1 minimum crew, 2 mothballed with upkeep.
+    #[serde(default)]
+    pub staffing: u8,
+    #[serde(default)]
+    pub grandstand: bool,
     pub kind: Kind,
     pub progress: u8,
     pub staff: u8,
@@ -386,6 +397,8 @@ impl City {
         self.world.services.sites.insert(
             id,
             Site {
+                grandstand: false,
+                staffing: 0,
                 kind,
                 progress: 0,
                 staff: 0,
@@ -441,6 +454,22 @@ impl City {
             .filter(|s| s.kind == k && s.staff > 0)
             .count()
     }
+    /// In residential Free Play, the first local office of each type opens
+    /// on village hours. Extra offices and major attractions pay full rates.
+    pub fn village_shift(&self) -> u32 {
+        if self
+            .world
+            .finance
+            .housing
+            .as_ref()
+            .is_some_and(|m| m.active)
+            && !self.world.finance.unlimited
+        {
+            (self.total.households * 100 / 150).clamp(17, 100)
+        } else {
+            100
+        }
+    }
     pub fn institution_costs(&self) -> (i64, bool) {
         let bills = self
             .world
@@ -448,12 +477,43 @@ impl City {
             .sites
             .values()
             .filter(|s| s.progress == 6)
-            .map(|s| i64::from(s.kind.upkeep() * self.world.budgets.service(s.kind)))
+            .map(|s| i64::from(s.daily_upkeep() * self.world.budgets.service(s.kind)))
             .sum::<i64>();
         (
             (bills * i64::from(self.finance_budget()) + 9999) / 10000,
             self.staffed_count(Bank) > 0,
         )
+    }
+    pub fn fit_grandstand(&mut self, id: Id) -> Result<(), String> {
+        if self.sport_at(id).is_none() || self.world.services.sites[&id].grandstand {
+            return Err("Select a completed sports ground without a stand.".into());
+        }
+        if self.world.finance.available() < 600 {
+            return Err("Reserve 600 crowns for a grandstand.".into());
+        }
+        self.checkpoint();
+        if !self.finance_charge(600) {
+            return Err("Cannot fund the stand.".into());
+        }
+        self.world.services.sites.get_mut(&id).unwrap().grandstand = true;
+        self.service_staff();
+        Ok(())
+    }
+    pub fn cycle_staffing(&mut self, id: Id) -> Result<&'static str, String> {
+        let root = self.service_at(id).ok_or("Select an institution.")?;
+        self.checkpoint();
+        let s = self.world.services.sites.get_mut(&root).unwrap();
+        s.staffing = (s.staffing + 1) % 3;
+        let state = s.staffing;
+        self.service_staff();
+        self.sync_economy();
+        self.service_staff();
+        self.census();
+        Ok(match state {
+            1 => "Minimum crew. Fewer places and no full-staff benefits.",
+            2 => "Closed. Building upkeep continues.",
+            _ => "Normal staffing restored.",
+        })
     }
     pub fn service_staff(&mut self) {
         if self.world.services.sites.is_empty() {
@@ -518,12 +578,16 @@ impl City {
                 .filter(|(i, _)| eligible(*i as u8))
                 .map(|(_, n)| *n)
                 .sum();
-            if s.progress != 6 || s.demand == 0 {
+            if s.progress != 6 || s.demand == 0 || s.staffing == 2 {
                 continue;
             }
             let workers = pool.entry(net).or_default();
             let required = s.kind.required();
-            s.staff = workers.len().min(usize::from(required)) as u8;
+            s.staff = workers.len().min(if s.staffing == 1 {
+                1
+            } else {
+                usize::from(required)
+            }) as u8;
             s.workers
                 .extend(workers.drain(workers.len() - usize::from(s.staff)..));
             let s = &self.world.services.sites[&id];
@@ -600,8 +664,8 @@ impl City {
                 s.kind.required()
             ),
             format!("Served {} of {} eligible", s.served, s.demand),
-            format!("Base places   {}", s.kind.capacity()),
-            format!("Base upkeep {} crowns/day", s.kind.upkeep()),
+            format!("Base places   {}", s.base_places()),
+            format!("Base upkeep {} crowns/day", s.daily_upkeep()),
         ];
         match s.kind {
             Hospital => {
@@ -639,7 +703,14 @@ impl City {
             } else if s.demand == 0 {
                 lines.push("No unmet local demand".into())
             } else if s.staff == 0 {
-                lines.push("Needs local workers".into())
+                lines.push(
+                    if s.staffing == 2 {
+                        "Closed by council"
+                    } else {
+                        "Needs local workers"
+                    }
+                    .into(),
+                )
             }
         }
         lines
@@ -813,7 +884,14 @@ impl City {
                     && (s.progress == 0 || s.road.is_some())
                     && s.bonus <= 35
                     && (s.bonus == 0 || (s.served > 0 && s.staff == s.kind.required()))
-                    && s.staff <= s.kind.required()
+                    && (!s.grandstand || s.kind.is_sport())
+                    && s.staffing <= 2
+                    && s.staff
+                        <= match s.staffing {
+                            2 => 0,
+                            1 => 1,
+                            _ => s.kind.required(),
+                        }
                     && s.workers.len() == usize::from(s.staff)
                     && (s.staff == 0 || s.progress == 6)
                     && s.served <= s.demand

@@ -40,12 +40,14 @@ pub(in crate::ford::meadow) fn draw_needs(c: &mut Canvas<Button>, g: &Meadow) {
     let x = 654.;
     ribbon::frame(c, [x, 64., 612., 526.]);
     c.text(x + 15., 76., 2, "City needs", GOLD);
-    c.text(
-        x + 158.,
+    let f = &g.city.world.finance;
+    c.fitted(
+        x + 154.,
         78.,
+        300.,
         0,
-        &format!("All districts    /    {} residents", g.city.total.people),
-        WHITE,
+        &format!("{} residents   Budget {:+}/day", g.city.total.people, f.net),
+        if f.net < 0 { RED } else { WHITE },
     );
     c.button([x + 462., 72., 136., 25.], "Home details", Tray(18), false);
     for (offset, label) in [
@@ -83,7 +85,12 @@ pub(in crate::ford::meadow) fn draw_needs(c: &mut Canvas<Button>, g: &Meadow) {
         c.button([x + 462., y + 1., 136., 26.], title, action, hover);
     }
     c.panel([x + 10., 537., 592., 44.], PANEL);
-    let detail=focus.map_or("Hover a row for details. Select a tool to zone land or plan a building.\nReview suggests improvements. Optional buildings are your choice.",|r|r.detail.as_str());
+    let help = if f.net < 0 {
+        "Covered measures access. Your treasury is losing money.\nOpen Treasury for costs. Optional services can wait."
+    } else {
+        "Hover for details. Check the budget before building.\nReview suggests improvements. Optional buildings are your choice."
+    };
+    let detail = focus.map_or(help, |r| r.detail.as_str());
     let mut y = 541.;
     for line in detail.lines() {
         let mut part = String::new();

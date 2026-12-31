@@ -58,10 +58,17 @@ impl City {
                 break;
             }
             self.world.archive.projected += 1;
-            if i == 0 {
+            if i == 0 || self.world.enterprises.hiring {
                 self.record_day();
             } else {
                 self.record_with(&mut ledger);
+            }
+            // Expanded payroll bids change affordable crew sizes. Reconcile at
+            // day boundaries so a split projection produces the same roster.
+            if self.world.enterprises.hiring {
+                self.sync_economy();
+                self.service_staff();
+                self.census();
             }
             if wedding.is_some_and(|id| self.world.lineage.wed_on(id, self.day())) {
                 return true;

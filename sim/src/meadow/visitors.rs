@@ -47,12 +47,19 @@ impl City {
         if demand.values().all(|&n| n == 0) {
             return orders;
         }
+        let sellers = w
+            .economy
+            .residents
+            .values()
+            .filter(|r| !r.blocked)
+            .filter_map(|r| r.job)
+            .collect::<std::collections::BTreeSet<_>>();
         for (&id, l) in &w.lots {
             if l.kind != Commerce
                 || !l.built()
                 || !w.society.open(id)
                 || !w.enterprises.open(id)
-                || !self.staffed(id)
+                || !sellers.contains(&id)
             {
                 continue;
             }

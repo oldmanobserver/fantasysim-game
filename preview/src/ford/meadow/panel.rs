@@ -586,8 +586,44 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                 ),
                 GOLD,
             );
-            if city.service_at(id).is_some() {
-                for (i, s) in city.service_lines(id).iter().take(10).enumerate() {
+            if let Some(root) = city.service_at(id) {
+                let controls = g.lesson.is_none() && city.world.services.sites[&root].progress == 6;
+                let stand = controls
+                    && city.sport_at(root).is_some()
+                    && !city.world.services.sites[&root].grandstand;
+                if stand {
+                    c.button(
+                        [x, y + 211., 300., 34.],
+                        "Grandstand +50%   600 crowns",
+                        Button::Civic(civic::Action::Stand(root)),
+                        false,
+                    );
+                }
+                if controls {
+                    let mode = city.world.services.sites[&root].staffing;
+                    c.button(
+                        [x, y + 250., 300., 34.],
+                        match mode {
+                            1 => "Minimum crew / Close",
+                            2 => "Closed / Reopen",
+                            _ => "Full roster / Reduce crew",
+                        },
+                        Button::Civic(civic::Action::Staff(root)),
+                        false,
+                    );
+                }
+                for (i, s) in city
+                    .service_lines(id)
+                    .iter()
+                    .take(if stand {
+                        7
+                    } else if controls {
+                        9
+                    } else {
+                        10
+                    })
+                    .enumerate()
+                {
                     c.text(
                         x,
                         y + 40. + i as f32 * 24.,

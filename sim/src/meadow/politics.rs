@@ -199,6 +199,9 @@ impl City {
             p.votes[0], p.votes[1]
         )
     }
+    pub fn tax_strike(&self) -> bool {
+        self.world.politics.rebellion()
+    }
     pub fn treasury_advice(&self) -> Vec<String> {
         let f = &self.world.finance;
         let mut lines = Vec::new();
@@ -214,7 +217,14 @@ impl City {
         }
         if f.arrears > 0 || self.finance_budget() != f.funding {
             lines.push("Crisis cap limits funding to 50%.".into());
-            lines.push("Check unpaid bills and Banking.".into());
+            lines.push(
+                if f.arrears >= 1500 {
+                    "Banking offers restructuring."
+                } else {
+                    "Check Banking for Haven aid."
+                }
+                .into(),
+            );
         } else if f.net < 0 {
             lines.push(format!("At this loss, {} days of cash.", f.cash / (-f.net)));
             lines.push("Review the daily breakdown.".into());

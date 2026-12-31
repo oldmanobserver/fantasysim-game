@@ -10,12 +10,12 @@ fn main() -> Result<(), String> {
         ("capital", 25),
         ("capital", 30),
     ] {
-        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        let mut c = City::new(46, [36, 12, 16, 250, 100]);
         if name == "starter" {
             let a = tile(44, 46).unwrap();
             c.author(creator::Action::Village, a, a)?;
         } else {
-            let at = |x, z| tile(x, z).unwrap();
+            let at = |x, z| tile(x + 37, z + 34).unwrap();
             c.edit(at(5, 12), at(60, 12), Road);
             c.edit(at(5, 13), at(54, 15), Homes);
             c.edit(at(6, 8), at(9, 11), Farms);
@@ -51,10 +51,11 @@ fn main() -> Result<(), String> {
             let f = &c.world.finance;
             assert!(!f.unlimited && c.valid_finance() && c.world.economy.conserved());
             if day == 9125 {
-                if tax == 15 || tax == 20 || name == "starter" {
+                if tax <= 20 {
                     assert_eq!((f.hardship, f.arrears), (0, 0));
-                } else if tax >= 25 {
-                    assert!(f.hardship > 0);
+                } else {
+                    // High levies can exhaust city funds before households run short.
+                    assert!(f.arrears > 0 && f.cash == 0);
                 }
             }
             println!("{name} tax{tax} d{day} pop{} homes{} posts{:?} cash{} due{} net{} in{} out{} poor{} lastLiveShort{} lastLiveJoy{:?} {}",c.total.people,c.total.households,c.total.staffed,f.cash,f.arrears,f.net,f.revenue,f.spending,f.hardship,c.world.economy.relief.missed,c.household_happiness(),c.age_lines()[0]);

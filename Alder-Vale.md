@@ -1,6 +1,22 @@
 # Alder Vale | Free Build
 
+## Paying for a village
+
+Open **Treasury > Overview > Daily breakdown**. Public wages are the city's share of payroll. All wages includes private jobs too. The new breakdown starts at the next settlement for older accounts. Seven and thirty day estimates use the available recent history. A single match day can look much better than the rest of the week. Compare average income with recurring costs before expanding.
+
+**City Needs** shows service coverage alongside daily cash flow. A covered row means that a service is available. It does not guarantee that the town can afford it. Optional buildings can wait. Hover over Education to see pupils and places, or Healthcare to see injury cases treated and waiting. A child enters the school queue at age five and leaves at adulthood or after 35 lessons. Local universities, academies, guilds and libraries offer lessons too. Adults use spare places. Inspect a completed school to double classroom capacity once for 350 crowns.
+
+In residential Free Play the first staffed school, clinic, watch house, fire station, kitchen, shelter, temple, library, bank and town hall of each kind use a village stipend. Base payroll starts at 17% of the normal rate and scales with occupied homes to 100% at 150 households. Staff counts and catchments remain separate from this pay rule. Extra buildings pay normal wages. Inspect a completed institution to reduce its crew, close it or reopen it. A closed building still needs upkeep.
+
+Unpaid bills or court supervision can limit the active service budget to 50%. First check **Bank & property** for Haven aid or restructuring. At 50% funding, a basic school or clinic retains 75% of its normal places with a standard department budget. If a tax strike has stopped household receipts, a levy of 10% or less reduces pressure even during arrears. Check the council before adding debt.
+
+Free Play shops and workshops start paying a license after seven trading days with sales and wages. The fee is one to three crowns based on property value, limited to a fifth of the margin after tax. It protects two payrolls and 60 crowns. Farms are exempt. Zero-rate firms are exempt. With exports open, the low-tax cottage economy can earn an extra crown per home. The same incentives apply when regional markets and expanded hiring are both on. A staffed exchange can earn a commission on regional batches sold.
+
 ## Weekly sports
+
+During a match a spectator can pay two crowns, or five with at least 120 crowns to spare. Households keep a month of necessities and enter free if they cannot afford admission. The gate goes straight to city cash and appears once in the next statement. Refreshments go to shops. Sponsors pay for completed events based on peak attendance and regional participation when trade is open. Inspect a venue for the latest figures. A 600-crown grandstand adds 50% seating and two crowns of daily base upkeep. Reducing the crew reduces available seating.
+
+Guests visiting sporting and cultural sites bring external money. The simulation groups visitors by road network. Local shops, inns and population limit arrivals. Each arrival contributes one crown to the city and spends four at a shop or eight at an inn.
 
 Open **Civic > Sports & recreation**. Choose a building, check the quoted price and place the whole footprint beside a road. Allow time for construction and leave workers available on that road network. Each venue needs road access and at least one staff member. Costs below are base prices in crowns.
 
@@ -868,7 +884,7 @@ Undo pauses the game and restores the entire map and clock to just before the ed
 
 Each resident arrives with one meal. Every 96 ticks each home eats up to one meal per person. One household member shops for up to two meals per person. A staffed farm produces one meal per tick up to 144. Every 24 ticks a staffed workshop can make a repair kit for a local harvester, adding three meals when there is space. A shipment reserves 12–36 meals until pickup. Cutting a road holds the cargo on the cart. Rebuild the same tile if it was under the cart. Demolishing an endpoint writes off loaded cargo. Undo restores the snapshot.
 
-Base coverage is 30 residents for a connected staffed clinic and 24 for a school. Funding and architectural bonuses can change these totals. Staffing uses one job per business or civic site with farms and shops taking priority. Coverage is local and does not model patient queues or school attendance. The economy uses assigned workers, with trips visible separately. The East Ford treasury and approvals stay in F3.
+Base coverage in the Valley is 250 residents per connected staffed clinic, 1,000 per full hospital and 100 learning places per school. Funding and architectural bonuses can change these totals. Staffing uses one job per business or civic site with farms and shops taking priority. Coverage is local. Injury care allows one daily case per ten places, rounded up. Waiting households recover more slowly. The economy uses assigned workers, with trips visible separately. The East Ford treasury and approvals stay in F3.
 
 Verify.cmd writes working-check.json, alder-interaction.json and six neighborhood images alongside the earlier trials in target/reviews. Timings include GPU completion and exclude desktop presentation.
 
@@ -1109,7 +1125,7 @@ P > Peoples > Politics > Change policy cycles manual control, automatic aid and 
 
 ## R6 Graduated city administration
 
-B > Economy > Departments shows daily administration. Each home beyond 64 adds one crown per day. Each beyond 160 adds another. Difficulty toggles Demanding for two additional crowns per home daily. Returning to Standard stops the surcharge on the next bill without canceling debt. Two matched Ledger years verified the exact cash difference and live recovery after restoring normal difficulty.
+B > Economy > Departments shows daily administration. Count homes above 64 and again above 160. Divide the sum by four and round up for daily administration. Treasury > Game rules cycles Standard, Demanding and Relaxed. Demanding adds two crowns per home daily. Relaxed waives administration and halves building upkeep. Changing difficulty leaves existing debts in place.
 
 ## R7 Reroute market shoppers
 

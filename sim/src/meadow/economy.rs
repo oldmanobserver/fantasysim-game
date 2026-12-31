@@ -1116,25 +1116,26 @@ impl City {
                             }) {
                                 let grounds = events.get(&net).or_else(|| practice.get(&net));
                                 let preferred = sports::Sport::favorite(id);
-                                let ticket =
-                                    grounds.and_then(|ids| {
-                                        let live = events.contains_key(&net);
-                                        let offset = id as usize % ids.len();
-                                        ids[offset..].iter().chain(&ids[..offset]).copied().find(
-                                            |&i| {
-                                                let sport = self.sport_at(i).unwrap();
-                                                let fan = preferred == sport;
-                                                let interested = if live {
-                                                    fan || !id.is_multiple_of(3)
-                                                } else {
-                                                    fan && id.is_multiple_of(2)
-                                                };
-                                                interested
-                                                    && booked.get(&i).copied().unwrap_or_default()
-                                                        < sport.kind().capacity()
-                                            },
-                                        )
-                                    });
+                                let ticket = grounds.and_then(|ids| {
+                                    let live = events.contains_key(&net);
+                                    let offset = id as usize % ids.len();
+                                    ids[offset..]
+                                        .iter()
+                                        .chain(&ids[..offset])
+                                        .copied()
+                                        .find(|&i| {
+                                            let sport = self.sport_at(i).unwrap();
+                                            let fan = preferred == sport;
+                                            let interested = if live {
+                                                fan || !id.is_multiple_of(3)
+                                            } else {
+                                                fan && id.is_multiple_of(2)
+                                            };
+                                            interested
+                                                && booked.get(&i).copied().unwrap_or_default()
+                                                    < self.world.services.sites[&i].stadium_seats()
+                                        })
+                                });
                                 if let Some(i) = ticket {
                                     *booked.entry(i).or_default() += 1;
                                     r.target = Some(i);

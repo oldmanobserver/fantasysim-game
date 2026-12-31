@@ -26,13 +26,22 @@ impl Ledger {
     }
 }
 impl Site {
+    pub fn daily_upkeep(&self) -> u32 {
+        self.kind.upkeep() + 2 * u32::from(self.grandstand)
+    }
+    pub fn base_places(&self) -> u32 {
+        self.kind.capacity() * (2 + u32::from(self.grandstand)) / 2
+    }
+    pub fn stadium_seats(&self) -> u32 {
+        self.base_places() * u32::from(self.staff) / u32::from(self.kind.required())
+    }
     pub(super) fn capacity(&self, style: u8) -> u32 {
         let extra = match (self.kind, style) {
             (Hospital | Watch | Granary | Kitchen | Shelter | Temple, 1)
             | (Granary | Kitchen | Shelter, 4) => self.bonus,
             _ => 0,
         };
-        self.kind.capacity() * (100 + extra) / 100
+        self.base_places() * (100 + extra) / 100
     }
 }
 #[derive(Default)]
@@ -162,6 +171,8 @@ mod tests {
     use super::*;
     fn staffed(kind: Kind, bonus: u32) -> Site {
         Site {
+            grandstand: false,
+            staffing: 0,
             kind,
             served: 20,
             staff: kind.required(),

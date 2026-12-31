@@ -480,6 +480,10 @@ fn life_stages_and_inherited_clocks() -> Result<(), String> {
         c.step();
     }
     let id = *c.world.economy.residents.keys().next().unwrap();
+    for (years, eligible) in [(0, false), (4, false), (5, true), (17, true), (18, false)] {
+        c.world.society.population.ages.insert(id, years * YEAR);
+        assert_eq!(c.requires_school(id, 1), eligible);
+    }
     assert_eq!(span(3).grown, 19 * YEAR);
     assert_eq!(span(6).end, 184 * YEAR);
     c.world.society.population.ages.insert(id, 19 * YEAR);

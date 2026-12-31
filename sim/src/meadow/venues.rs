@@ -230,7 +230,9 @@ impl StreetLife {
                 .wrapping_mul(0x9e3779b97f4a7c15);
             let roll = (seed >> 32) % 100;
             let present = stands.get(&arena).copied().unwrap_or_default();
-            l.peak = l.peak.max(present.min(sport.kind().capacity()));
+            l.peak = l
+                .peak
+                .max(present.min(city.world.services.sites[&arena].stadium_seats()));
             let bonus = present.min(12);
             if sport != Sport::Skyball {
                 l.contest.advance(sport, round, seed, bonus);
@@ -326,7 +328,7 @@ impl StreetLife {
                     && l.returning <= l.visitors
                     && l.receipts <= l.visitors
                     && l.spectators <= l.visitors
-                    && l.peak <= 96
+                    && l.peak <= 144
                     && l.gate_day <= city.day()
                     && (0..=finance::LIMIT).contains(&l.gate)
                     && (0..=11 * i64::from(l.peak)).contains(&l.partner)
@@ -423,7 +425,8 @@ impl StreetLife {
             .services
             .sites
             .get(&site)
-            .is_some_and(|s| s.kind.is_sport())
+            .and_then(|s| Sport::from_kind(s.kind))
+            .is_some_and(|sport| sport.live(day, (480 + 2 * (world.ticks % 720) as u16) % 1440))
         {
             if book.gate_day != day {
                 book.gate_day = day;
@@ -656,7 +659,7 @@ impl City {
                 format!(
                     "Guests {} of {}",
                     self.venue_attendance(id),
-                    sport.kind().capacity()
+                    self.world.services.sites[&id].stadium_seats()
                 ),
             ];
             if let Some(b) = self.world.economy.life.ledgers.get(&id) {
@@ -691,7 +694,7 @@ impl City {
                     let gate = if b.gate_day == b.cup_day { b.gate } else { 0 };
                     let site = &self.world.services.sites[&id];
                     let cost = 7 * i64::from(
-                        (site.kind.upkeep() + 12 * u32::from(site.staff)) * self.finance_budget(),
+                        (site.daily_upkeep() + 12 * u32::from(site.staff)) * self.finance_budget(),
                     ) / 100;
                     lines.push(format!(
                         "Gate {gate}   Sponsors {}   Peak {}",
