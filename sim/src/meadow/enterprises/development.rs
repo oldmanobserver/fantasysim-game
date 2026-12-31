@@ -23,6 +23,7 @@ fn dimensions(kind: Use) -> &'static [(u8, u8)] {
     match kind {
         Commerce => &[(1, 1), (1, 2), (2, 2), (3, 3), (4, 4), (5, 5)],
         Industry => &[(1, 2), (2, 2), (2, 3), (3, 3), (4, 4), (5, 5)],
+        Farms => &[(3, 3), (3, 4), (4, 4), (5, 5), (6, 6), (8, 8)],
         _ => &[],
     }
 }
@@ -71,16 +72,31 @@ impl City {
     fn quote_building(&self, id: Id, kind: Use, g: u8) -> Option<Order> {
         let size = *dimensions(kind).get(usize::from(g))?;
         let old = *self.world.plots.get(&id)?;
-        let plot = self
-            .property_extension(id, kind, size, true, false)
-            .filter(|p| {
-                p.cells(id).iter().all(|&i| {
-                    self.root(i) == id
-                        || !self.world.crises.recovery.sites.contains_key(&i)
-                            && (!self.world.society.awaiting()
-                                || self.world.lots.contains_key(&i)
-                                || self.district(i).is_none())
-                })
+        let narrow = match (kind, g) {
+            (Farms, 3) => Some((4, 6)),
+            (Farms, 4) => Some((5, 8)),
+            (Farms, 5) => Some((6, 8)),
+            _ => None,
+        };
+        let plot = std::iter::once(size)
+            .chain(narrow)
+            .find_map(|target| {
+                self.property_extension(id, kind, target, true, false)
+                    .filter(|p| {
+                        p.cells(id).iter().all(|&i| {
+                            self.root(i) == id
+                                || !self.world.crises.recovery.sites.contains_key(&i)
+                                    && (!self.world.society.awaiting()
+                                        || self.world.lots.contains_key(&i)
+                                        || self.district(i).is_none())
+                        })
+                    })
+                    .filter(|p| {
+                        kind != Farms
+                            || g < 3
+                            || (p.width, p.depth) == target
+                                && (p.width > old.width || p.depth > old.depth)
+                    })
             })
             .or_else(|| (g < 2).then_some(old))?;
         let land = 20
@@ -245,4 +261,14 @@ fn commerce_development() {
 fn workshop_development() {
     check_growth(Industry, [2, 4, 6, 9, 16, 25]);
     assert!(price(Industry, 4) > price(Commerce, 4));
+}
+
+#[test]
+fn farm_development() {
+    check_growth(Farms, [9, 12, 16, 25, 36, 64]);
+    let (mut c, id) = growing_site(Farms);
+    c.edit(id + 4, id + 4, Road);
+    let q = c.quote_building(id, Farms, 3).unwrap();
+    assert_eq!((q.plot.width, q.plot.depth), (4, 6));
+    assert!(qualifying_days(Farms, 0) >= 90);
 }
