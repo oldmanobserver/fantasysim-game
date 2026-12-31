@@ -605,7 +605,7 @@ impl City {
             let mut helped = BTreeSet::new();
             for (r, district) in e.residents.values_mut().zip(&districts) {
                 if r.job.is_none()
-                    && self.world.wealth.needs_work(r.home)
+                    && (self.world.wealth.needs_work(r.home) || self.world.society.rehiring(r.home))
                     && !helped.contains(&r.home)
                 {
                     r.job = district.and_then(|d| jobs.get_mut(&d)?.pop());

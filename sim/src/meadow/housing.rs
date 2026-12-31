@@ -17,6 +17,10 @@ pub(super) struct Housing {
     sheltered: u64,
     exposed: u64,
     returns: u64,
+    arrivals: u64,
+    reentry: BTreeMap<Id, u8>,
+    job_days: u64,
+    tracked_days: u64,
 }
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -55,6 +59,7 @@ impl Society {
             }
         }
         for (home, members) in displaced {
+            p.housing.reentry.remove(&home);
             let purse = p.housing.purses.remove(&home).or_else(|| {
                 finance.households.get_mut(&home).map(|a| {
                     let n = std::mem::take(&mut a.cash);
@@ -104,6 +109,9 @@ impl Society {
         let Some(group) = index.and_then(|i| p.housing.waiting.remove(i)) else {
             return false;
         };
+        if group.disaster {
+            p.housing.reentry.insert(home, 30);
+        }
         if group.disaster && !group.arriving {
             p.housing.returns += 1;
         }
@@ -327,7 +335,14 @@ impl City {
         let e = &self.world.economy;
         let mut seen = std::collections::BTreeSet::new();
         let h = &self.world.society.population.housing;
-        if h.cabin_days > 60
+        let (camp, cabins) = self.refuge_beds();
+        if camp > 12
+            || cabins > 6
+            || h.job_days > h.tracked_days
+            || h.reentry
+                .iter()
+                .any(|(&id, &left)| id >= SIZE || !(1..=30).contains(&left))
+            || h.cabin_days > 60
             || h.identities.iter().any(|(&id, p)| {
                 id == 0 || id > e.next_id || p.person == 0 || (p.map == 0) != (p.world == 0)
             })
@@ -413,6 +428,14 @@ impl City {
         lines.push(format!("Cabin lease {} days", h.cabin_days));
         lines.push(format!("Relief lodging {} cr", h.costs));
         lines.push(format!("Local returns {}", h.returns));
+        lines.push(format!(
+            "Waiting bills {} cr",
+            self.refugee_bills().map(|(_, n)| n).sum::<i64>()
+        ));
+        lines.push(format!(
+            "Back to work {}/{} home-days",
+            h.job_days, h.tracked_days
+        ));
         if let Some(g) = h.waiting.front() {
             lines.push(format!("First in line from home {}", g.home));
         }
@@ -559,6 +582,22 @@ impl Party {
 impl Society {
     pub fn permits_migration(&self) -> bool {
         self.open_border && !self.embargo()
+    }
+    pub(in crate::meadow) fn rehiring(&self, home: Id) -> bool {
+        self.population.housing.reentry.contains_key(&home)
+    }
+    #[cfg(test)]
+    pub(in crate::meadow) fn refuge_totals(&self) -> [u64; 7] {
+        let h = &self.population.housing;
+        [
+            h.sheltered,
+            h.exposed,
+            h.costs,
+            h.returns,
+            h.arrivals,
+            h.job_days,
+            h.tracked_days,
+        ]
     }
     pub(in crate::meadow) fn camps_open(&self) -> bool {
         !self.population.housing.camp_closed
@@ -770,15 +809,29 @@ impl City {
         for r in g.training.iter_mut().flatten() {
             careers::Careers::import(r);
         }
+        if g.disaster {
+            h.arrivals += g.members.len() as u64;
+        }
         h.waiting.push_back(g);
     }
 }
 
 impl City {
-    pub(in crate::meadow) fn refuge_beds(&self) -> (usize, usize) {
+    pub(in crate::meadow) fn refugee_bills(&self) -> impl Iterator<Item = (Id, i64)> + '_ {
+        self.world
+            .society
+            .population
+            .housing
+            .waiting
+            .iter()
+            .map(|g| (g.home, g.bills))
+    }
+    pub fn refuge_beds(&self) -> (usize, usize) {
         let mut beds = [0; 3];
         for g in &self.world.society.population.housing.waiting {
-            beds[usize::from(g.lodging)] += g.members.len();
+            if let Some(count) = beds.get_mut(usize::from(g.lodging)) {
+                *count += g.members.len();
+            }
         }
         (beds[1], beds[2])
     }
@@ -786,6 +839,21 @@ impl City {
         let w = &mut self.world;
         let h = &mut w.society.population.housing;
         let f = &mut w.finance;
+        if !h.reentry.is_empty() {
+            let working: std::collections::BTreeSet<_> = w
+                .economy
+                .residents
+                .values()
+                .filter(|r| r.job.is_some())
+                .map(|r| r.home)
+                .collect();
+            h.tracked_days += h.reentry.len() as u64;
+            h.job_days += h.reentry.keys().filter(|id| working.contains(id)).count() as u64;
+            h.reentry.retain(|_, left| {
+                *left -= 1;
+                *left > 0
+            });
+        }
         h.cabin_days = h.cabin_days.saturating_sub(1);
         let mut tents = 12;
         let mut cabins = 6;
@@ -890,7 +958,13 @@ fn refuge_camp_lease_and_unfunded_bills() -> Result<(), String> {
         c.step();
     }
     assert_eq!(c.world.society.population.housing.returns, 1);
+    assert!(c.world.society.rehiring(home));
     assert!(c.world.finance.households[&home].emergency_due > 0);
+    for _ in 0..720 * 31 {
+        c.step();
+    }
+    assert!(!c.world.society.rehiring(home));
+    assert_eq!(c.world.society.population.housing.tracked_days, 30);
     assert!(c.valid_finance());
     Ok(())
 }

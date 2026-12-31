@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Refuge 4 | Prioritize rehoused families for local jobs and count migration outcomes
+
+Displaced households join hardship priority for one available job during 30 daily reviews after resettlement. Count bill balances at displaced addresses and track emergency housing, work and disaster arrivals. The return-to-work and restored flood accounting tests passed.
+
 ## 2026-12-30 | Refuge 3 | Mobilize local fire stations and maintain flood levees
 
 Staffed connected fire stations contain local lightning without duplicate automatic dispatch. Optional levees cost 48 crowns for 360 days. The emergency panel controls renewals and lodging policy. All three refuge tests passed including fire prevention, flood protection and paid coverage after cancellation.

@@ -69,6 +69,7 @@ if("spells" in data.annual[0])Object.assign(measures,{
 });
 if("crisis_losses" in data.annual[0])Object.assign(measures,{overhead:"Business operating expenses",at_risk_days:"At-risk household-days",floods:"Flash floods resolved",crisis_losses:"Immediate household emergency losses",crew_cost:"Emergency crews in crowns",emergency_due:"Emergency bills outstanding",gini:"Mean city cash Gini (%)"});
 if("repair_cost" in data.annual[0])Object.assign(measures,{repair_cost:"Reconstruction spending",cleared:"Sites cleared for reuse",damaged:"Sites awaiting repair at year end"});
+if("sheltered" in data.annual[0])Object.assign(measures,{sheltered:"Sheltered person-days",exposed_days:"Unsheltered person-days",lodging:"Camp and cabin costs",local_returns:"Displaced households rehoused locally",refugees:"Disaster arrivals (people)",job_days:"Rehoused household-days with jobs",tracked_days:"Rehoused household-days observed",rations:"Emergency rations issued",levee_cost:"Levee spending"});
 const count=data.annual.length-1;
 el("duration").textContent=count;
 document.querySelector("header").append(data.zoning ? " / WEEKLY ZONING" : " / HOUSING ASSISTANCE ONLY");

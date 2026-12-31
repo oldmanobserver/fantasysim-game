@@ -582,12 +582,18 @@ fn flood_bills_rotate_and_dispatch_protects_cashless_homes() -> Result<(), Strin
     aided.crisis_action(Dispatch)?;
     let charges = |c: &mut City| {
         c.crises_day();
-        c.world
+        // A destroyed address transfers its debt to the displaced family.
+        let mut homes = c
+            .world
             .finance
             .households
             .iter()
-            .filter_map(|(&home, a)| (a.emergency_due > 0).then_some(home))
-            .collect::<Vec<_>>()
+            .map(|(&home, a)| (home, a.emergency_due))
+            .chain(c.refugee_bills())
+            .filter_map(|(home, bill)| (bill > 0).then_some(home))
+            .collect::<Vec<_>>();
+        homes.sort_unstable();
+        homes
     };
     let first = charges(&mut town);
     let later = charges(&mut repeat);
@@ -598,8 +604,13 @@ fn flood_bills_rotate_and_dispatch_protects_cashless_homes() -> Result<(), Strin
     assert_eq!(aided.world.crises.emergency_totals(), (0, FEE as u64, 0));
     assert_eq!(town.world.crises.emergency_totals(), (0, 0, 0));
     assert!(town.valid_finance() && aided.valid_finance());
+    let displaced = town.refugee_bills().collect::<Vec<_>>();
+    assert!(displaced
+        .iter()
+        .any(|&(id, n)| first.contains(&id) && n == 2));
     town.restore(&town.encode()?)?;
-    assert!(town.world.finance.households[&first[0]].emergency_due > 0);
+    assert_eq!(displaced, town.refugee_bills().collect::<Vec<_>>());
+    assert_eq!(charges(&mut town), first);
     Ok(())
 }
 

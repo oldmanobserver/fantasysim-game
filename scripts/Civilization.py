@@ -97,6 +97,13 @@ def summarize(rows):
             for key in ("repair_cost", "cleared"):
                 totals[key] = sum(t[key] for t in cities)
             finances["damaged"] = sum(t["damaged"] for t in cities)
+        if "sheltered" in cities[0]:
+            for key in ("sheltered", "exposed_days", "lodging", "local_returns", "refugees",
+                        "job_days", "tracked_days", "rations", "levee_cost"):
+                totals[key] = sum(t[key] for t in cities)
+            if any(t["job_days"] > t["tracked_days"] or t["refugees"] > t["arrived"]
+                   for t in cities):
+                raise ValueError(f"Invalid disaster resettlement totals at year {year}")
         if "spells" in cities[0]:
             for key in ("poor_home_days", "spells", "recoveries", "rises", "falls"):
                 totals[key] = sum(t[key] for t in cities)

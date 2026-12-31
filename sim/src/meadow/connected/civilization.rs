@@ -25,6 +25,10 @@ fn world(weekly_zoning: bool, aid: bool, stress: bool) -> Result<(Realm, City), 
         c.world.finance.market.as_mut().unwrap().cycle = Some(crisis::Cycle::new(i + 1));
         c.cycle_mut().unwrap().toggle_events(i + 1);
         c.cycle_mut().unwrap().aid = aid;
+        if std::env::var("OBSERVER_CIV_PREPARED").is_ok_and(|v| v == "on") {
+            c.crisis_action(crises::Action::Reserve)?;
+            c.crisis_action(crises::Action::Levees)?;
+        }
         c.world.economy.spares = 80;
         c.defense_action(0, DefenseAction::Threats)?;
         for order in [Muster::Budget, Muster::Claims] {
@@ -120,14 +124,20 @@ fn sample(w: &Realm, c: &City) -> Value {
                 .map(|r| u64::from(r.deliveries))
                 .sum::<u64>();
             let (losses,crews,floods)=town.world.crises.emergency_totals();
+            let [sheltered,exposed,lodging,returns,refugees,job_days,tracked_days]=town.world.society.refuge_totals();
             let [births,deaths,recruits]=town.demographics();
-            json!({
+            let mut report=json!({
+                "sheltered":sheltered,"exposed_days":exposed,"lodging":lodging,"local_returns":returns,"refugees":refugees,
+                "job_days":job_days,"tracked_days":tracked_days,"rations":town.world.economy.relief.issued,
+                "levee_cost":town.world.crises.levee_cost,
+            });
+            let metrics=json!({
                 "births":births,"deaths":deaths,"recruits":recruits,
                 "repair_cost":town.world.crises.recovery.spent,
                 "cleared":town.world.crises.recovery.finished,
                 "damaged":town.world.crises.recovery.sites.len(),
                 "crisis_losses":losses,"crew_cost":crews,"floods":floods,
-                "emergency_due":f.households.values().map(|a|a.emergency_due).sum::<i64>(),
+                "emergency_due":f.households.values().map(|a|a.emergency_due).sum::<i64>()+town.refugee_bills().map(|(_,n)|n).sum::<i64>(),
                 "gini":town.world.wealth.inequality().unwrap_or_default().1,
                 "poor_home_days":town.world.wealth.poor_home_days,
                 "spells":town.world.wealth.spells,"recoveries":town.world.wealth.recoveries,
@@ -148,7 +158,9 @@ fn sample(w: &Realm, c: &City) -> Value {
                 "shipments": shipments, "wounds": military.casualties,
                 "aid_sent": town.cycle().unwrap().sent, "aid_received": town.cycle().unwrap().received,
                 "pay": military.spent, "successions": m.government.successions
-            })
+            });
+            report.as_object_mut().unwrap().extend(metrics.as_object().unwrap().clone());
+            report
         })
         .collect();
     let passes: Vec<_> = w
