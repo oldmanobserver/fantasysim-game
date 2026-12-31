@@ -1061,32 +1061,36 @@ fn venues(c: &mut Board, g: &Meadow) {
     let n = g.venue_page.min(ids.len().saturating_sub(1) / 9);
     frame(c, [19., 65., 293., 523.]);
     c.text(35., 84., 2, "Neighborhood life", GOLD);
-    for (i, t) in [
-        "Visit a business to inspect it.",
-        "Watch for grocery shoppers,",
-        "evening crowds and regulars.",
-        "",
-        "New venues grow in commercial",
-        "zones connected to a road.",
-        "",
-        "Skyball",
-        "Choose Civic > Skyball arena.",
-        "Weekly cup from 18:00 to 21:00.",
-    ]
-    .iter()
-    .enumerate()
-    {
-        line(
-            c,
-            34.,
-            139. + i as f32 * 26.,
-            t,
-            if i == 7 { GOLD } else { WHITE },
-        );
-    }
-    line(c, 34., 406., &city.skyball_status(), JADE);
-    if let Some(id) = city.next_arena(g.selected) {
-        c.button([35., 452., 260., 37.], "Find arena", GoVenue(id), false);
+    use observer_sim::meadow::sports::Sport;
+    line(c, 34., 124., "Weekly sports   /   Build in Civic", SOFT);
+    for (i, sport) in Sport::ALL.into_iter().enumerate() {
+        let y = 153. + i as f32 * 70.;
+        let (day, start, end) = sport.schedule();
+        if let Some(id) = city.next_sport(sport, g.selected) {
+            let live = sport.live(city.day(), city.minute()) && city.sport_open(id);
+            let caption = if sport == Sport::Skyball {
+                "Find arena".to_owned()
+            } else {
+                format!("Find {}", sport.name())
+            };
+            c.button([35., y, 260., 34.], &caption, GoVenue(id), live);
+            line(
+                c,
+                36.,
+                y + 40.,
+                &city.sport_status(id),
+                if live { JADE } else { WHITE },
+            );
+        } else {
+            line(c, 36., y + 8., sport.kind().label(), GOLD);
+            line(
+                c,
+                36.,
+                y + 40.,
+                &format!("Day {day}    {:02}:00 to {:02}:00", start / 60, end / 60),
+                SOFT,
+            );
+        }
     }
     c.button([35., 521., 260., 36.], "Back to Council", Tray(9), false);
     c.text(
@@ -1119,7 +1123,7 @@ fn venues(c: &mut Board, g: &Meadow) {
             GoVenue(id),
             false,
         );
-        line(c, 695., y + 10., city.venue_kind(id), GOLD);
+        c.fitted(685., y + 10., 224., 0, city.venue_kind(id), GOLD);
         line(
             c,
             930.,

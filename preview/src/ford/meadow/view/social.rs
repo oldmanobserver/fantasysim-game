@@ -1,4 +1,6 @@
 //! Street-facing neighborhood venues. Same origin, mirror & terrace as the other workplaces.
+#[path = "athletes.rs"]
+mod athletes;
 use super::institutions::landmarks::{flag, halo};
 use super::*;
 const CREAM: Color = [0.98, 0.86, 0.55];
@@ -277,6 +279,10 @@ pub(super) fn spectator(g: &Meadow, id: Id, seat: u32, m: Option<&mut Mesh>) -> 
             }
         }
     }
+    let sport = g.city.sport_at(id)?;
+    let live_mesh = m.filter(|_| {
+        seat == 0 && sport.live(g.city.day(), g.city.minute()) && g.city.sport_open(id)
+    });
     if site.kind != services::Kind::Arena {
         let front = site.road.map_or(V::Z, |road| {
             let delta = point(road) - center;
@@ -287,6 +293,19 @@ pub(super) fn spectator(g: &Meadow, id: Id, seat: u32, m: Option<&mut Mesh>) -> 
             }
         });
         let right = V::new(front.z, 0., -front.x);
+        if let Some(mesh) = live_mesh {
+            if let Some(marks) = g.city.sport_marks(id) {
+                let (_, start, end) = sport.schedule();
+                let progress = (f32::from(g.city.minute() - start) + 2. * g.time().fract())
+                    / f32::from(end - start);
+                let offset = mesh.0.len();
+                athletes::draw(mesh, site.kind, g.time(), progress, marks);
+                for v in &mut mesh.0[offset..] {
+                    let pos = center + right * v[0] + V::Y * v[1] + front * v[2];
+                    v[..3].copy_from_slice(&pos.to_array());
+                }
+            }
+        }
         let local = institutions::sports_grounds::seat(site.kind, seat);
         let delta = right * local.x + front * local.z;
         return Some((center + delta + V::Y * local.y, -delta));
@@ -296,9 +315,7 @@ pub(super) fn spectator(g: &Meadow, id: Id, seat: u32, m: Option<&mut Mesh>) -> 
     let (w, d) = (3., 3.);
     let (x, z) = (seat as f32 * 2.39996).sin_cos();
     let delta = (side * w * x + along * d * z) * 0.8;
-    if let Some(mesh) =
-        m.filter(|_| seat == 0 && g.city.match_day() && (1080..1260).contains(&g.city.minute()))
-    {
+    if let Some(mesh) = live_mesh {
         let t = g.time() * 2.;
         let a = center + side * (w * 0.61 * t.sin()) + V::Y * (1.695 + 0.48 * t.cos().powi(2));
         // Two club pennants follow the ball in opposing arcs.

@@ -7,6 +7,7 @@ use Button::{Alert, Tray};
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Key {
     Hearing(u64),
+    Fixture(Id, u64),
     Petition(usize, u64, bool),
     Food,
     Crowding,
@@ -71,6 +72,24 @@ impl Card {
 fn notices(city: &City) -> Vec<Card> {
     let w = &city.world;
     let mut out = Vec::new();
+    for (&id, site) in &w.services.sites {
+        if !site.kind.is_sport() {
+            continue;
+        }
+        if let Some(s) = city
+            .sport_at(id)
+            .filter(|s| s.live(city.day(), city.minute()) && city.sport_open(id))
+        {
+            out.push(Card::new(
+                Key::Fixture(id, city.day()),
+                Information,
+                format!("{} live", s.name()),
+                city.sport_status(id),
+                Button::GoVenue(id),
+            ));
+            break;
+        }
+    }
     if w.defense.active {
         out.push(Card::new(
             Key::Attack,

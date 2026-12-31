@@ -139,16 +139,17 @@ pub(super) fn range(m: &mut Mesh) {
     stands(m, Archery);
     block(m, V::Y * 0.08, 2.46, 0.035, 3.88, TURF);
     block(m, V::new(0., 0.117, 1.19), 2.41, 0.02, 0.06, IVORY);
-    for x in [-0.78, 0., 0.78] {
+    for i in 0..4 {
+        let x = (i as f32 - 1.5) * 0.59;
         let p = V::new(x, 0.12, -1.37);
         block(m, p, 0.085, 1., 0.09, WOOD);
         block(m, p + V::Z * 1.34, 0.028, 0.01, 2.36, ASH);
         let face = p + V::Y * 0.91;
         for (r, s, c) in [
-            (0.36, 0.27, IRIS),
-            (0.27, 0.185, MOON),
-            (0.185, 0.1, OXIDE),
-            (0.1, 0., GILT),
+            (0.27, 0.20, IRIS),
+            (0.20, 0.14, MOON),
+            (0.14, 0.08, OXIDE),
+            (0.08, 0., GILT),
         ] {
             let start = m.0.len();
             m.ring([0.; 3], r, s, 0., 16, c);
@@ -158,7 +159,7 @@ pub(super) fn range(m: &mut Mesh) {
                 v[2] = face.z + 0.06;
             }
         }
-        landmarks::halo(m, face + V::Z * 0.06, 0.35, V::X, IVORY);
+        landmarks::halo(m, face + V::Z * 0.06, 0.26, V::X, IVORY);
     }
     for x in [-1.13, 1.13] {
         let p = V::new(x, 0.12, -1.72);

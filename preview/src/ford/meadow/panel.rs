@@ -359,15 +359,16 @@ fn inspection(c: &mut Canvas<Button>, g: &Meadow, id: Id) {
         "Local benefits"
     };
     let y = 239.;
-    let height = 53. + lines.len() as f32 * 23.;
+    let spacing = if lines.len() > 12 { 18. } else { 23. };
+    let height = 53. + lines.len() as f32 * spacing;
     ribbon::frame(c, [14., y, 318., height]);
     c.text(27., y + 12., 1, title, GOLD);
     for (n, line) in lines.iter().enumerate() {
-        let row = y + 40. + n as f32 * 23.;
+        let row = y + 40. + n as f32 * spacing;
         if n % 2 == 0 {
             c.rect([21., row - 3., 302., 21.], [0.025, 0.04, 0.052]);
         }
-        c.text(27., row, 0, line, if n == 0 { GOLD } else { WHITE });
+        c.fitted(27., row, 293., 0, line, if n == 0 { GOLD } else { WHITE });
     }
 }
 

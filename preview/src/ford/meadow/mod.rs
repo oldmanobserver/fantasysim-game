@@ -883,11 +883,10 @@ impl Meadow {
                 self.tool = Inspect;
                 self.follow = None;
                 self.camera.target = point(id)
-                    + if self.city.is_arena(id) {
-                        (V::X + V::Z) * 2.
-                    } else {
-                        V::ZERO
-                    };
+                    + self
+                        .city
+                        .sport_at(id)
+                        .map_or(V::ZERO, |s| (V::X + V::Z) * f32::from(s.kind().size() - 1));
                 self.zoom = 20.;
                 self.message = "Neighborhood life   /   Council opens the venue directory".into();
                 self.world = true;
