@@ -45,6 +45,9 @@ fn loan_account(f: &mut Finance, id: Id, firm: bool) -> Option<&mut finance::Acc
     }
 }
 impl Banking {
+    pub(super) fn firm_debt(&self, id: Id) -> i64 {
+        self.notes.get(&id).filter(|n| n.firm).map_or(0, |n| n.due)
+    }
     pub(super) fn move_firm(&mut self, old: Id, new: Id) {
         self.move_assets(old, new);
         if let Some(owner) = self.equity.remove(&old) {

@@ -175,7 +175,9 @@ impl City {
         let day = self.day();
         let mut candidates = Vec::new();
         let w = &mut self.world;
-        let enabled = w.enterprises.hiring && !w.finance.unlimited;
+        // Free Play starts with one worker per site. Never change that policy to grow a plot.
+        let enabled = !w.finance.unlimited
+            && (w.enterprises.hiring || w.organic.enabled || w.finance.housing.is_some());
         for (&id, b) in &mut w.enterprises.books {
             let Some(a) = w.finance.firms.get(&id) else {
                 continue;
@@ -192,7 +194,12 @@ impl City {
                 && b.wear == 0
                 && !w.banking.city_owned(id)
                 && w.society.open(id)
-                && workers >= if s.grade < 2 { 1 } else { 3 }
+                && workers
+                    >= if !w.enterprises.hiring || s.grade < 2 {
+                        1
+                    } else {
+                        3
+                    }
                 && a.profit() > 0;
             let need = qualifying_days(b.kind, s.grade);
             s.good_days = if healthy {
@@ -214,7 +221,7 @@ impl City {
             {
                 continue;
             }
-            let reserve = (7 * a.wages.max(workers * PAYROLL)).max(120);
+            let reserve = (7 * a.wages.max(workers * PAYROLL)).max(120) + w.banking.firm_debt(id);
             let cost = price(b.kind, s.grade);
             if a.cash >= cost + reserve {
                 candidates.push((id, b.kind, s.grade, pending, cost, a.cash - reserve));
@@ -553,7 +560,8 @@ impl City {
             .filter(|r| r.job == Some(id))
             .count() as i64;
         let need = qualifying_days(b.kind, g);
-        let reserve = (7 * a.wages.max(staff * PAYROLL)).max(120);
+        let reserve =
+            (7 * a.wages.max(staff * PAYROLL)).max(120) + self.world.banking.firm_debt(id);
         let cost = price(b.kind, g);
         let (w, d) = dimensions(b.kind)[usize::from(g)];
         out.push(format!("Next  {}   {w}x{d}", name(b.kind, g + 1)));
@@ -578,7 +586,13 @@ impl City {
             "Earn profits to repair wear"
         } else if !b.expanded {
             "Waiting for first fit-out"
-        } else if staff < if g < 2 { 1 } else { 3 } {
+        } else if staff
+            < if !self.world.enterprises.hiring || g < 2 {
+                1
+            } else {
+                3
+            }
+        {
             "Needs additional staff"
         } else if a.profit() <= 0 {
             "Needs profitable orders"
@@ -612,4 +626,48 @@ fn development_report() {
     let lines = c.enterprise_lines(Some(id));
     assert!(lines[0].contains("Market stall") && lines[1].contains("Small shop"));
     assert!(lines[2].contains("live days"));
+}
+
+#[test]
+fn live_development_street() -> Result<(), String> {
+    let mut c = City::new_game(46, [36, 12, 16, 250, 100]);
+    c.start_residential_growth();
+    for (k, x, z, u, v) in [
+        (Road, 1, 10, 42, 10),
+        (Homes, 1, 11, 18, 12),
+        (Commerce, 6, 9, 6, 9),
+        (Industry, 17, 9, 17, 9),
+        (Farms, 29, 7, 30, 9),
+    ] {
+        assert!(c.edit(tile(x, z).unwrap(), tile(u, v).unwrap(), k) > 0);
+    }
+    for day in 1..=420 {
+        for _ in 0..720 {
+            c.step();
+        }
+        if day % 30 == 0 {
+            let before = c.world.clone();
+            c.restore(&c.encode()?)
+                .map_err(|e| format!("day {day}: {e}"))?;
+            assert!(c.world == before);
+        }
+    }
+    for kind in [Farms, Commerce, Industry] {
+        let (&id, b) = c
+            .world
+            .enterprises
+            .books
+            .iter()
+            .filter(|(_, b)| b.kind == kind)
+            .max_by_key(|(_, b)| b.building.grade)
+            .unwrap();
+        println!(
+            "{kind:?} {} {:?}",
+            c.property(id).len(),
+            c.enterprise_lines(Some(id))
+        );
+        assert!(b.building.grade >= 1 && c.property(id).len() > if kind == Farms { 6 } else { 1 });
+    }
+    assert!(c.valid_finance() && c.valid_banking());
+    Ok(())
 }

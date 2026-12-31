@@ -717,7 +717,8 @@ impl City {
                 Farms => {
                     farms.entry(district).or_default().push(id);
                     let n = e.stock.entry(id).or_default();
-                    let limit = self.storage_limit(district);
+                    let limit =
+                        self.storage_limit(district) + self.world.enterprises.storage_bonus(id);
                     if advance && *n < limit {
                         let rate = if self.operator(id) == 1 || floor(id) == 1 {
                             100
@@ -725,7 +726,10 @@ impl City {
                             self.crop_rate()
                         };
                         let extra = u64::from(roster.at(id).extra);
-                        let rate = (rate + rate * extra.min(10) / 10) * u64::from(crop) / 100;
+                        // Fields and labour share a production ceiling, even on an eight by eight site.
+                        let fields = u64::from(self.business_stage(id).0 / 2);
+                        let rate =
+                            (rate + rate * (extra + fields).min(10) / 10) * u64::from(crop) / 100;
                         let phase = (self.world.ticks % 100 * 37 + u64::from(id) * 13) % 100;
                         let yield_units = rate / 100 + u64::from(phase < rate % 100);
                         let harvest = (yield_units as u32
@@ -757,7 +761,10 @@ impl City {
                         u64::from(craft),
                         self.world.ticks / 24 + u64::from(id),
                     );
-                    let kits = kits + (u64::from(roster.at(id).extra)) / 3;
+                    let kits = kits
+                        + (u64::from(roster.at(id).extra)
+                            + u64::from(self.business_stage(id).0 / 2))
+                            / 3;
                     for _ in 0..kits {
                         let farm = local[(e.repairs % local.len() as u64) as usize];
                         let stock = e.stock.get_mut(&farm).unwrap();
@@ -1229,7 +1236,10 @@ impl City {
                     .get(&self.freight_net[d.at as usize])
                     .into_iter()
                     .flatten()
-                    .filter(|m| e.stock.get(m).copied().unwrap_or_default() < 72)
+                    .filter(|m| {
+                        e.stock.get(m).copied().unwrap_or_default()
+                            < 72 + self.world.enterprises.storage_bonus(**m)
+                    })
                     .min_by_key(|m| e.stock.get(m).copied().unwrap_or_default())
                 {
                     d.market = shop;
@@ -1285,20 +1295,24 @@ impl City {
                 e.stock.get(m).copied().unwrap_or_default()
                     + inbound.get(m).copied().unwrap_or_default()
             };
-            let Some(&market) = list.iter().filter(|m| level(m) < 72).min_by_key(|m| {
-                let gap = gaps
-                    .get(&self.district(**m).unwrap())
-                    .copied()
-                    .unwrap_or_default();
-                // Break ties between equally supplied stalls by estimated trip
-                // length. District need and balanced reserves still come first.
-                let a = self.world.plots[&farm].front;
-                let b = self.world.plots[m].front;
-                let distance = (a % SIDE).abs_diff(b % SIDE)
-                    + (a % PLANE / SIDE).abs_diff(b % PLANE / SIDE)
-                    + 4 * floor(a).abs_diff(floor(b));
-                (std::cmp::Reverse(gap), level(m), distance)
-            }) else {
+            let Some(&market) = list
+                .iter()
+                .filter(|m| level(m) < 72 + self.world.enterprises.storage_bonus(**m))
+                .min_by_key(|m| {
+                    let gap = gaps
+                        .get(&self.district(**m).unwrap())
+                        .copied()
+                        .unwrap_or_default();
+                    // Break ties between equally supplied stalls by estimated trip
+                    // length. District need and balanced reserves still come first.
+                    let a = self.world.plots[&farm].front;
+                    let b = self.world.plots[m].front;
+                    let distance = (a % SIDE).abs_diff(b % SIDE)
+                        + (a % PLANE / SIDE).abs_diff(b % PLANE / SIDE)
+                        + 4 * floor(a).abs_diff(floor(b));
+                    (std::cmp::Reverse(gap), level(m), distance)
+                })
+            else {
                 continue;
             };
             let at = self.door(farm).unwrap();

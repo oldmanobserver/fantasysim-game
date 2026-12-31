@@ -7,6 +7,7 @@ type Pool = (Id, usize);
 #[derive(Default)]
 pub(super) struct Auction {
     pub(super) staff: BTreeMap<Id, i64>,
+    pub(super) counters: BTreeMap<Id, i64>,
     pub(super) expanded: BTreeSet<Id>,
     entrants: BTreeMap<Pool, Vec<(Id, i64)>>,
     queues: BTreeMap<Pool, BTreeSet<(i64, Id)>>,
@@ -78,7 +79,10 @@ impl Auction {
                 // Customers accept dearer offers as queues grow.
                 let delay = if self.expanded.contains(&id) { 4 } else { 8 };
                 let extra = self.staff.get(&id).copied().unwrap_or(1) - 1;
-                queue.insert((score + (delay - extra).max(1), id));
+                queue.insert((
+                    score + (delay - extra - self.counters.get(&id).copied().unwrap_or(0)).max(1),
+                    id,
+                ));
             }
         }
         (suppliers, prices)

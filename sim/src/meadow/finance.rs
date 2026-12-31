@@ -749,6 +749,11 @@ impl City {
                 {
                     plan.shops.push(id);
                     if staffed.contains(&id) {
+                        if l.kind == Commerce && w.enterprises.maintenance(id) > 0 {
+                            plan.auction
+                                .counters
+                                .insert(id, w.enterprises.maintenance(id));
+                        }
                         if w.enterprises.expanded(id) {
                             plan.auction.expanded.insert(id);
                         }
@@ -1023,13 +1028,17 @@ impl City {
             let rate = local.as_ref().map_or(sector, |v| v.tax);
             let idle_site =
                 firm.wages == 0 && firm.sales == 0 && w.capital.projects.contains_key(&id);
-            if (idle_site || (f.market.is_some() && w.enterprises.hiring))
+            if (idle_site
+                || w.enterprises.maintenance(id) > 0
+                || (f.market.is_some() && w.enterprises.hiring))
                 && !f.unlimited
                 && w.enterprises.open(id)
                 && matches!(w.lots[&id].kind, Farms | Commerce | Industry)
             {
                 let plot = &w.plots[&id];
-                firm.pay_overhead(i64::from(plot.depth) * i64::from(plot.width), days);
+                if idle_site || (f.market.is_some() && w.enterprises.hiring) {
+                    firm.pay_overhead(i64::from(plot.depth) * i64::from(plot.width), days);
+                }
                 let maintenance = (days * w.enterprises.maintenance(id)).min(firm.cash);
                 firm.cash -= maintenance;
                 firm.overhead += maintenance;

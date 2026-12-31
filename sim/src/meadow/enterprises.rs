@@ -175,6 +175,11 @@ impl Enterprises {
             .get(&id)
             .is_none_or(|b| b.bankrupt.is_none() && b.interrupted < 3)
     }
+    pub(super) fn storage_bonus(&self, id: Id) -> u32 {
+        self.books
+            .get(&id)
+            .map_or(0, |b| 6 * u32::from(b.building.grade))
+    }
     pub(super) fn maintenance(&self, id: Id) -> i64 {
         self.books
             .get(&id)
