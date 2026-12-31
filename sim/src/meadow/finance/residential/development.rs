@@ -220,6 +220,12 @@ impl City {
                     m.wear(id)
                 ));
                 rows.push(format!("Appeal {}/100   {}", m.rating(id), m.residence(id)));
+                if let Some(end) = m.projects.get(&id) {
+                    rows.push(format!(
+                        "Building {} · day {end}",
+                        estate::NAMES[usize::from(m.grade(id)) + 1]
+                    ));
+                }
                 rows.push(format!(
                     "Residents {}   Beds {}",
                     self.family(id).0,

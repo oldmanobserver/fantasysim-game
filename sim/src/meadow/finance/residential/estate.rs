@@ -1,5 +1,5 @@
 use super::*;
-const NAMES: [&str; 8] = [
+pub(super) const NAMES: [&str; 8] = [
     "Cottage",
     "Improved cottage",
     "Family house",
@@ -83,10 +83,11 @@ impl City {
         if let Some(p) = plot {
             self.extend_plot(id, p);
         }
+        let end = self.day() + 3 + u64::from(g) * 5;
         let f = &mut self.world.finance;
         f.households.get_mut(&id).unwrap().cash -= cost;
         f.outside += cost;
-        f.housing.as_mut().unwrap().improvements.insert(id, g + 1);
+        f.housing.as_mut().unwrap().projects.insert(id, end);
     }
 }
 #[test]

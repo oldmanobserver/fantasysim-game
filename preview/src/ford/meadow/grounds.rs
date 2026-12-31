@@ -595,6 +595,37 @@ pub(super) fn draw(
         }
         if state.grade > 0 {
             courtyard(m, p, w, d, id, state.grade);
+            if state.grade >= 3 && w >= 2. {
+                for side in [-1., 1.] {
+                    let wing = q + V::new(side * 1.27, 0., -0.18);
+                    let h = 1.2 + 0.19 * f32::from(state.grade - 3);
+                    block(m, wing, 0.93, h, 1.1, PLASTER);
+                    roof(m, wing + V::Y * h, 1.12, 1.29, 0.58, SLATE);
+                    for y in [0.46, 0.95] {
+                        block(m, wing + V::new(0., y, 0.56), 0.28, 0.31, 0.04, WOOD);
+                    }
+                }
+            }
+            if state.grade >= 4 && d >= 3. {
+                let basin = p - V::Z * (d + 0.4);
+                m.ring(basin.to_array(), 0.62, 0.64, 0.26, 16, ROCK);
+                m.ring(
+                    (basin + V::Y * 0.26).to_array(),
+                    0.55,
+                    0.55,
+                    0.02,
+                    16,
+                    [0.14, 0.52, 0.68],
+                );
+                m.ring(
+                    (basin + V::Y * 0.28).to_array(),
+                    0.18,
+                    0.09,
+                    0.61,
+                    8,
+                    PLASTER,
+                );
+            }
         }
         if d > 1. {
             // A sheltered entry on deep garden plots. The central opening
@@ -665,7 +696,7 @@ fn courtyard(m: &mut Mesh, p: V, w: f32, d: f32, id: Id, grade: u8) {
         let post = p + V::new(gate + sign * 0.31, 0., 0.9);
         block(m, post, 0.13, 0.38, 0.13, ROCK);
         block(m, post + V::Y * 0.38, 0.16, 0.04, 0.16, PLASTER);
-        if grade == 2 {
+        if grade >= 2 {
             m.ring(
                 (post + V::Y * 0.42).to_array(),
                 0.055,
@@ -694,7 +725,7 @@ fn courtyard(m: &mut Mesh, p: V, w: f32, d: f32, id: Id, grade: u8) {
             let pot = p + V::new(sign * (w - 0.26), 0., 0.27);
             m.ring(pot.to_array(), 0.096, 0.133, 0.21, 8, BRICK);
             block(m, pot + V::Y * 0.2, 0.05, 0.28, 0.05, WOOD);
-            for j in 0..grade {
+            for j in 0..grade.min(3) {
                 cluster(
                     m,
                     pot + V::Y * (0.47 + 0.23 * f32::from(j)),

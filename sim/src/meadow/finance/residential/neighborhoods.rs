@@ -29,6 +29,7 @@ impl HousingMarket {
     }
     pub(in crate::meadow) fn demolish(&mut self, id: Id) {
         self.remove(id);
+        self.projects.remove(&id);
         self.improvements.remove(&id);
         self.ratings.remove(&id);
     }
@@ -141,6 +142,13 @@ impl City {
             // Stagger improvements across the month. Crowded owners may
             // add space even where resale demand is weak.
             let grade = m.grade(id);
+            if let Some(&end) = m.projects.get(&id) {
+                if end <= day && m.wear(id) == 0 {
+                    m.improvements.insert(id, grade + 1);
+                    m.projects.remove(&id);
+                }
+                continue;
+            }
             if grade >= 7
                 || m.wear(id) > 0
                 || !estate::review_due(id, grade, day)

@@ -24,6 +24,8 @@ pub struct HousingMarket {
     #[serde(default)]
     pub investments: u64,
     #[serde(default)]
+    projects: BTreeMap<Id, u64>,
+    #[serde(default)]
     improvements: BTreeMap<Id, u8>,
     #[serde(default)]
     ratings: BTreeMap<Id, u8>,
@@ -195,6 +197,12 @@ impl City {
             m.wear.iter().all(|(id, n)| {
                 (1..=6).contains(n) && (m.contracts.contains_key(id) || m.turnover.contains_key(id))
             }) && m.valid_rentals()
+                && m.projects.iter().all(|(&id, &end)| {
+                    m.grade(id) < 7
+                        && end <= self.day() + 42
+                        && self.world.plots.contains_key(&id)
+                        && self.world.lots[&id].kind == Homes
+                })
                 && m.improvements.iter().all(|(id, n)| {
                     (1..=7).contains(n)
                         && self.world.lots.get(id).is_some_and(|l| l.kind == Homes)

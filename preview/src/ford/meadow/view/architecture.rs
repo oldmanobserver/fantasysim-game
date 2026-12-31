@@ -823,7 +823,7 @@ fn ridge_craft_fits_both_ends() {
     assert!(counts[0] == 0 && counts[1] > counts[2] && counts[2] > 0);
 }
 pub(super) fn residence(m: &mut Mesh, p: V, k: Use, id: Id, repaired: bool, state: Facade) {
-    let grade = state.grade;
+    let grade = state.grade.min(2);
     let worn = state.wear >= 2;
     let vacant = state.vacancy.is_some();
     let key = hash(u32::from(id) + 172);
@@ -1335,6 +1335,7 @@ mod tests {
         };
         let original = model(0, 0, None);
         let manor = model(2, 0, None);
+        assert!(model(3, 0, None).len() > manor.len());
         assert!(model(1, 0, None) != original);
         let peak = |vertices: &[[f32; 6]]| vertices.iter().map(|v| v[1]).fold(0f32, f32::max);
         assert!(peak(&manor) > peak(&original) + 0.5);
