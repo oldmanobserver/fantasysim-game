@@ -10,6 +10,8 @@ pub(super) struct Family {
     since: u64,
     partner: Option<(u64, u64)>,
     pub(super) parents: BTreeMap<u64, [u64; 2]>,
+    #[serde(default)]
+    inherited_bills: i64,
     inheritance: Option<(u64, u64, i64)>,
 }
 impl Society {
@@ -51,6 +53,7 @@ impl Family {
         if let Some((_, date)) = &mut self.partner {
             *date = day;
         }
+        self.inherited_bills = 0;
         self.inheritance = None;
         self.parents
             .retain(|_, p| p.iter().all(|i| ids.contains_key(i)));
@@ -106,6 +109,11 @@ impl City {
             if old != 0 {
                 let cash = w.finance.households.get(&home).map_or(0, |a| a.cash);
                 f.background = w.wealth.background(home);
+                f.inherited_bills = w
+                    .finance
+                    .households
+                    .get(&home)
+                    .map_or(0, |a| a.emergency_due);
                 f.inheritance = Some((old, day, cash));
                 p.successions += 1;
                 w.lineage.succeed(w.archive.through, home, old, f.head);
@@ -140,7 +148,8 @@ impl City {
                 w.economy.residents.get(&id).is_some_and(|r| r.home == h) && self.working_age(id)
             };
             let known = |id| id > 0 && id <= w.economy.next_id;
-            f.background.is_none_or(|(tier, _)| tier < 4)
+            (0..=60).contains(&f.inherited_bills)
+                && f.background.is_none_or(|(tier, _)| tier < 4)
                 && f.last_birth.is_none_or(|d| d <= now)
                 && f.since <= now
                 && live(f.head)
@@ -179,6 +188,9 @@ impl City {
         if let Some((i, d, n)) = f.inheritance {
             lines.push(format!("Succeeded {i} on live day {d}"));
             lines.push(format!("Inherited account {n} cr"));
+            if f.inherited_bills > 0 {
+                lines.push(format!("Inherited bills {} cr", f.inherited_bills));
+            }
         }
         if let Some((&id, m)) = p
             .memorials
@@ -267,6 +279,10 @@ fn first_lease_requires_savings_and_moves_existing_resident() -> Result<(), Stri
     }
     assert_eq!(poor.independent_homes(), 0);
     assert_eq!(c.independent_homes(), 1);
+    assert_eq!(
+        c.world.finance.households[&home].cash,
+        3000 - 3000 / i64::from(n) - 36
+    );
     assert_eq!(c.world.economy.residents.len(), old);
     assert_eq!(c.world.economy.residents[&child].home, dest);
     assert_eq!(c.world.society.parents_of(dest, child), Some([1, 2]));
@@ -288,6 +304,12 @@ fn first_lease_requires_savings_and_moves_existing_resident() -> Result<(), Stri
 fn child_inherits_shared_savings() {
     let (mut c, home, child) = family_with_child();
     let p = &mut c.world.society.population;
+    c.world
+        .finance
+        .households
+        .get_mut(&home)
+        .unwrap()
+        .emergency_due = 20;
     p.ages.insert(child, 18 * YEAR - 1);
     p.ages.insert(1, 80 * YEAR - 1);
     for _ in 0..720 {
@@ -295,6 +317,11 @@ fn child_inherits_shared_savings() {
     }
     let f = &c.world.society.population.families[&home];
     assert_eq!(f.head, child);
+    assert!((18..=20).contains(&f.inherited_bills));
+    assert_eq!(
+        f.inherited_bills,
+        c.world.finance.households[&home].emergency_due
+    );
     assert_eq!(c.world.lineage.owner(home), Some(child));
     assert_eq!(
         f.inheritance.unwrap().2,

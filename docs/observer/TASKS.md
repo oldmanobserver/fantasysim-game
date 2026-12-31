@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Opportunity 2 | Carry emergency expenses through succession and fund first moves from family reserves
+
+Rotate the households exposed between emergencies. Unpaid costs stay on the home account up to 60 crowns, repaid after necessities. First leases protect money owed and allow family support for moving costs. Emergency, succession and first lease tests passed.
+
 ## 2026-12-30 | Opportunity 1 | Charge business premises and supply costs before tax and growth
 
 Active market employers pay for space and consumables after payroll. Profit now informs tax, bidding, investment, banking, grants and expansion. The cash cap and profit test passed.

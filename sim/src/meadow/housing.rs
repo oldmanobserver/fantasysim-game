@@ -182,8 +182,15 @@ impl City {
         {
             return None;
         }
-        let cash = w.finance.households.get(&old)?.cash;
+        let account = w.finance.households.get(&old)?;
+        let cash = (account.cash - account.emergency_due).max(0);
         let share = cash / i64::from(n);
+        // Relatives who can keep an affluent reserve can cover moving costs.
+        let share = if cash - share - fee >= 100 * i64::from(n - 1) {
+            share + fee
+        } else {
+            share
+        };
         if share < fee + 60 || cash - share < 90 {
             return None;
         }

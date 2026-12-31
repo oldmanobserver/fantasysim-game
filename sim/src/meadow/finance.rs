@@ -76,6 +76,8 @@ pub struct Account {
     pub sales: i64,
     #[serde(default, skip_serializing_if = "is_zero")]
     pub(in crate::meadow) overhead: i64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub(in crate::meadow) emergency_due: i64,
     // Seller's quote in hundredths of a crown, and orders in the last statement.
     levy_fraction: i64,
     quote: i64,
@@ -175,11 +177,44 @@ impl Account {
     pub(in crate::meadow) fn profit(&self) -> i64 {
         self.net_sales() - self.wages - self.levy
     }
+    pub(in crate::meadow) fn emergency_bill(&mut self, cost: i64, defer: bool) -> i64 {
+        let paid = self.cash.min(cost);
+        self.cash -= paid;
+        if defer {
+            self.emergency_due = (self.emergency_due + cost - paid).min(60);
+        }
+        paid
+    }
+    fn repay_emergency(&mut self, days: i64) -> i64 {
+        let paid = self
+            .emergency_due
+            .min(2 * days)
+            .min((self.cash - 30).max(0));
+        self.cash -= paid;
+        self.emergency_due -= paid;
+        paid
+    }
     fn pay_overhead(&mut self, area: i64, days: i64) {
         // Premises and consumables are paid after wages, before profit tax.
         self.overhead = (days * (1 + area / 6) + self.sales / 10).min(self.cash);
         self.cash -= self.overhead;
     }
+}
+#[test]
+fn emergency_bills_protect_reserves_and_stop_at_the_limit() {
+    let mut home = Account {
+        cash: 1,
+        ..Default::default()
+    };
+    assert_eq!(home.emergency_bill(2, true), 1);
+    assert_eq!(home.emergency_due, 1);
+    home.emergency_bill(60, true);
+    assert_eq!(home.emergency_due, 60);
+    home.cash = 31;
+    assert_eq!(home.repay_emergency(7), 1);
+    home.cash = 50;
+    assert_eq!(home.repay_emergency(1), 2);
+    assert_eq!((home.emergency_due, home.cash), (57, 48));
 }
 #[test]
 fn operating_costs_are_cash_limited_and_reduce_profit() {
@@ -514,10 +549,12 @@ impl City {
                 };
                 let levy_fraction = old.as_ref().map_or(0, |a| a.levy_fraction);
                 let bid = old.as_ref().map_or(0, |a| a.bid);
+                let mut emergency_due = old.as_ref().map_or(0, |a| a.emergency_due);
                 let delivered = old.as_ref().map_or(0, |a| a.carts);
                 let prior = old.as_ref().map_or(0, |a| a.quote);
                 let fraction = old.as_ref().map_or(0, |a| a.fraction);
                 let cash = if let Some(n) = household.then(|| w.society.take_purse(id)).flatten() {
+                    emergency_due = 0;
                     f.outside += old.as_ref().map_or(0, |a| a.cash) - n;
                     n
                 } else {
@@ -532,6 +569,7 @@ impl City {
                     )
                 };
                 let acct = Account {
+                    emergency_due,
                     bid,
                     sales: delivered,
                     cash,
@@ -751,6 +789,9 @@ impl City {
         // Rent is subordinate to food and tax. Post transfers before banking
         // clears the treasury, including every settlement in Ledger.
         taxes += f.collect_rent(&w.plots, &self.network, days);
+        for home in f.households.values_mut() {
+            f.outside += home.repay_emergency(days);
+        }
         if w.enterprises.hiring && f.market.is_some() && !f.unlimited {
             f.local_services(
                 plan,
@@ -947,7 +988,8 @@ impl City {
             })
             && f.households.values().all(|h| {
                 let [a, b] = h.comforts;
-                h.overhead == 0
+                (0..=60).contains(&h.emergency_due)
+                    && h.overhead == 0
                     && h.domestic <= a.max(b)
                     && (a == 0 || b == 0)
                     && a.max(b) <= 64
@@ -955,7 +997,7 @@ impl City {
             })
             && f.firms
                 .values()
-                .all(|a| a.domestic == 0 && a.comforts == [0; 2])
+                .all(|a| a.emergency_due == 0 && a.domestic == 0 && a.comforts == [0; 2])
             && f.valid_competition()
             && f.reconciled()
     }

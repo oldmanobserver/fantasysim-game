@@ -254,16 +254,25 @@ impl City {
             } else {
                 e.burden = e.burden.saturating_sub(1 + response);
             }
-            for home in homes.iter().rev().take(exposed) {
+            // Keep a stable footprint during an incident, rotating it between events.
+            let offset = (h.resolved as usize) % homes.len().max(1);
+            let defer = w.enterprises.hiring && f.market.is_some() && !f.unlimited;
+            for home in homes
+                .iter()
+                .rev()
+                .cycle()
+                .skip(offset)
+                .take(exposed.min(homes.len()))
+            {
                 let account = f.households.get_mut(home).unwrap();
-                let loss = account.cash.min(if e.teams {
+                let cost = if e.teams {
                     0
                 } else if care {
                     1
                 } else {
                     2
-                });
-                account.cash -= loss;
+                };
+                let loss = account.emergency_bill(cost, defer);
                 f.outside += loss;
                 h.losses += loss;
             }

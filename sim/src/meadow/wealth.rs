@@ -244,6 +244,15 @@ impl City {
             format!("{} cr each   Aid {:+}", h.per_head(), h.gift),
             format!("Days below 8 cr cash   {}", h.poor_days),
         ];
+        if let Some(a) = self
+            .world
+            .finance
+            .households
+            .get(id)
+            .filter(|a| a.emergency_due > 0)
+        {
+            lines.push(format!("Emergency bills {} cr", a.emergency_due));
+        }
         if h.distressed {
             lines.push(format!("Poverty / secure days {}/14", h.secure_days));
         }
