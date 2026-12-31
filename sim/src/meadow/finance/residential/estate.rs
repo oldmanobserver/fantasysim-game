@@ -326,3 +326,97 @@ fn prestige_requires_a_maintained_inheritance() {
     m.wear.insert(7, 2);
     assert_eq!(m.prestige(7), 0);
 }
+
+impl City {
+    pub fn estate_notice(&self) -> Option<String> {
+        let m = self.world.finance.housing.as_ref()?;
+        let (&id, log) = m
+            .building_log
+            .iter()
+            .filter(|(_, log)| log.last().is_some_and(|&(d, g)| d == self.day() && g >= 2))
+            .max_by_key(|(_, log)| log.last().map(|x| x.1))?;
+        Some(format!(
+            "Estate news · Day {} · Home {id} completed a {}",
+            self.day(),
+            NAMES[log.last()?.1 as usize]
+        ))
+    }
+    pub fn estate_badge(&self, id: Id, mode: u8) -> String {
+        let f = &self.world.finance;
+        let Some(m) = &f.housing else {
+            return String::new();
+        };
+        match mode {
+            1 => m
+                .contracts
+                .get(&id)
+                .map_or_else(|| "—".into(), |t| format!("{} cr", t.price)),
+            2 => f
+                .households
+                .get(&id)
+                .map_or_else(|| "—".into(), |a| format!("{} cr", a.cash)),
+            3 => format!("Wear {}/6", m.wear(id)),
+            4 => {
+                if m.owns(id) {
+                    "Owner".into()
+                } else if m.invested(id) {
+                    "Local rent".into()
+                } else {
+                    "Tenant".into()
+                }
+            }
+            _ => {
+                if m.historic(id, self.day()) {
+                    "Historic".into()
+                } else {
+                    format!("Home {id}")
+                }
+            }
+        }
+    }
+    pub fn estate_history(&self, selected: Option<Id>) -> Vec<String> {
+        let Some(m) = &self.world.finance.housing else {
+            return vec!["Start the home market.".into()];
+        };
+        let target = selected
+            .filter(|&id| id < SIZE)
+            .map(|i| self.root(i))
+            .filter(|i| m.contracts.contains_key(i));
+        let mut lines = vec![];
+        if let Some(id) = target {
+            lines.push(format!("Home {id} · {}", m.residence(id)));
+            lines.push(format!(
+                "Value {} · Cash {}",
+                self.estate_badge(id, 1),
+                self.estate_badge(id, 2)
+            ));
+            lines.push(format!(
+                "{} · {}",
+                self.estate_badge(id, 4),
+                self.estate_badge(id, 3)
+            ));
+            if let Some(d) = m.deeds.get(&id) {
+                lines.push(format!("Deed acquired on day {}", d.since));
+                for &(day, old, new) in d.history.iter().rev().take(5) {
+                    lines.push(format!("Day {day} · #{new} inherited from #{old}"));
+                }
+            }
+            for other in self.estate_branches(id).into_iter().take(2) {
+                lines.push(format!("Family at home {other}"));
+            }
+        } else {
+            lines.push("Recent construction across town".into());
+        }
+        let mut entries: Vec<_> = m
+            .building_log
+            .iter()
+            .filter(|&(&id, _)| target.is_none_or(|i| i == id))
+            .flat_map(|(&id, v)| v.iter().map(move |&(day, g)| (day, id, g)))
+            .collect();
+        entries.sort_unstable();
+        for (day, id, g) in entries.into_iter().rev().take(18 - lines.len()) {
+            lines.push(format!("Day {day} · {id} · {}", NAMES[g as usize]));
+        }
+        lines
+    }
+}

@@ -246,7 +246,7 @@ pub fn occluders(g: &Meadow) -> Vec<Id> {
             }
             // Preserve the property being inspected in household and economy reports,
             // even when its rear cells lie between the camera and the entrance.
-            if (matches!(g.tray, 13 | 39 | 40) || (16..=36).contains(&g.tray))
+            if (matches!(g.tray, 13 | 39..=42 | 201..=205) || (16..=36).contains(&g.tray))
                 && g.selected.is_some_and(|h| h < SIZE && g.city.root(h) == id)
             {
                 return None;
@@ -644,7 +644,7 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
                 } else {
                     walls
                 };
-                let tiles = if state.grade == 2 {
+                let tiles = if state.grade >= 2 {
                     [0.03, 0.31, 0.24]
                 } else {
                     tiles

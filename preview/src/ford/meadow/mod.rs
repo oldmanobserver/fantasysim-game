@@ -1110,7 +1110,7 @@ impl Meadow {
                     self.load_scores(&directory());
                 }
                 self.tray = if self.tray == i { 0 } else { i };
-                if !matches!(i, 6 | 9 | 10 | 12 | 13 | 14 | 16..=36 | 39 | 40) {
+                if !matches!(i, 6 | 9 | 10 | 12 | 13 | 14 | 16..=36 | 39..=42 | 201..=205) {
                     self.selected = None;
                 }
                 self.tool = Inspect;
@@ -1883,6 +1883,14 @@ impl Meadow {
                 };
                 self.vegetation |= trees != self.city.world.strata.trees.len();
                 self.access.bells.compare(sound_before, &self.city);
+                if self.city.day() != day
+                    && !self.guided()
+                    && (self.message.is_empty() || self.message.starts_with("Estate news"))
+                {
+                    if let Some(note) = self.city.estate_notice() {
+                        self.message = note;
+                    }
+                }
                 self.world |= self.city.day() != day;
                 self.world |= before != self.city.world.legacy.wonder_count();
                 self.world |=

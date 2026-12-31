@@ -688,7 +688,7 @@ fn selection(c: &mut Canvas<Button>, g: &Meadow, project: impl Fn(V) -> Option<g
 
 /// Keep labels legible in crowded towns. Inspect still shows the exact parcel rule.
 pub(super) fn overlay(c: &mut Canvas<Button>, g: &Meadow) {
-    let estates = g.tray == 42;
+    let estates = matches!(g.tray, 42 | 201..=205);
     if g.in_district || (!estates && g.selected.is_none() && (!g.zone.overlay || !g.zone_active()))
     {
         return;
@@ -754,11 +754,16 @@ pub(super) fn overlay(c: &mut Canvas<Button>, g: &Meadow) {
         {
             continue;
         }
+        if taken.len() >= 128 {
+            break;
+        }
         taken.push((x, y));
         if estates {
             if x < 880. {
                 if let Some(m) = &g.city.world.finance.housing {
-                    let label = if small {
+                    let label = if g.tray >= 201 {
+                        g.city.estate_badge(id, g.tray - 201)
+                    } else if small {
                         format!("T{}", m.grade(id) + 1)
                     } else {
                         m.residence(id).to_string()

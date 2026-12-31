@@ -857,6 +857,28 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ],
         );
     }
+    if (201..=205).contains(&g.tray) {
+        let title = [
+            "House history",
+            "Home values",
+            "Household cash",
+            "Home condition",
+            "Home ownership",
+        ][usize::from(g.tray - 201)];
+        ledger(c, title, &city.estate_history(g.selected));
+        actions(
+            c,
+            "Estate maps",
+            &[
+                ("House history", Tray(201)),
+                ("Home values", Tray(202)),
+                ("Household cash", Tray(203)),
+                ("Condition", Tray(204)),
+                ("Ownership", Tray(205)),
+                ("Real estate", Tray(42)),
+            ],
+        );
+    }
     if g.tray == 42 {
         ledger(c, "Real estate", &city.property_lines(g.selected));
         let enabled = city
@@ -877,6 +899,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                     },
                     Develop,
                 ),
+                ("History & maps", Tray(201)),
                 ("Sell at offer", SellDeed),
                 ("Home market", Tray(41)),
                 ("Treasury", Tray(6)),

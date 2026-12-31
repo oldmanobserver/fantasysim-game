@@ -587,6 +587,11 @@ mod tests {
         let m = c.world.finance.housing.as_ref().unwrap();
         assert_eq!(m.grade(id), 2);
         assert_eq!(m.building_log[&id].len(), 2);
+        assert!(c
+            .estate_history(Some(id))
+            .iter()
+            .any(|line| line.contains("Family house")));
+        assert_eq!(c.estate_badge(id, 4), "Owner");
         assert!(c.room(id) > before && m.rating(id) > 50);
         c.restore(&c.encode()?)?;
         c.edit(id, id, Erase);

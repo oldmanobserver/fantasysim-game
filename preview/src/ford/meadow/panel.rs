@@ -1115,6 +1115,27 @@ fn journals_follow_live_residents_and_treaties_can_be_undone() {
     assert_ne!(g.city.journal_id(None, g.resident_index), Some(id));
 }
 #[test]
+fn estate_map_buttons_keep_selection() {
+    let mut g = Meadow::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
+    g.city.start_residential_growth();
+    let a = tile(44, 46).unwrap();
+    g.city.author(creator::Action::Village, a, a).unwrap();
+    for _ in 0..720 {
+        g.city.step();
+    }
+    let home = g.city.world.economy.residents.values().next().unwrap().home;
+    g.selected = Some(home);
+    g.act(Tray(42));
+    for i in [201, 202, 203, 204, 205, 42] {
+        draw(&mut g);
+        let button = Tray(i);
+        assert!(g.buttons.iter().any(|(_, b)| *b == button));
+        g.act(button);
+        assert_eq!(g.selected, Some(home));
+        assert_eq!(g.tray, i);
+    }
+}
+#[test]
 fn all_layer_tools_have_clickable_centers() {
     let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
     let mut g = Meadow::new(&t);
