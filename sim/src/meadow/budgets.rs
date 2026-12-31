@@ -35,7 +35,7 @@ impl Default for Budgets {
 impl Budgets {
     // Marginal charges, so admitting the next family never reprices older homes.
     pub(super) fn administration(&self, homes: usize) -> i64 {
-        (homes.saturating_sub(64) + homes.saturating_sub(160)) as i64
+        (homes.saturating_sub(64) + homes.saturating_sub(160)).div_ceil(4) as i64
             + if self.demanding { 2 * homes as i64 } else { 0 }
     }
     pub(super) fn civic(&self, k: Use) -> u32 {
@@ -267,7 +267,7 @@ fn graduated_bills_and_funded_recovery() -> Result<(), String> {
     let b = Budgets::default();
     assert_eq!(
         [64, 65, 160, 161].map(|h| b.administration(h)),
-        [0, 1, 96, 98]
+        [0, 1, 24, 25]
     );
     let mut c = City::new(46, [36, 12, 16, 30, 24]);
     let a = tile(44, 46).unwrap();

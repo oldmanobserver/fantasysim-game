@@ -29,6 +29,58 @@ fn no_comforts(v: &[u8; 2]) -> bool {
 fn is_zero(n: &i64) -> bool {
     *n == 0
 }
+/// Daily averages in crowns. Residuals include rounding, later dividends and policy adjustments.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Statement {
+    pub homes: i64,
+    pub firms: [i64; 3],
+    pub rent: i64,
+    pub licenses: i64,
+    pub duties: i64,
+    pub payroll: i64,
+    pub maintenance: i64,
+    pub institutions: i64,
+    pub administration: i64,
+    pub imports: i64,
+    pub events: i64,
+    pub tourism: i64,
+    pub exchange: i64,
+}
+impl Statement {
+    pub fn income(&self) -> i64 {
+        self.homes
+            + self.firms.iter().sum::<i64>()
+            + self.rent
+            + self.licenses
+            + self.duties
+            + self.events
+            + self.tourism
+            + self.exchange
+    }
+    pub fn costs(&self) -> i64 {
+        self.payroll + self.maintenance + self.institutions + self.administration + self.imports
+    }
+    fn valid(&self) -> bool {
+        [
+            self.homes,
+            self.rent,
+            self.licenses,
+            self.duties,
+            self.payroll,
+            self.maintenance,
+            self.institutions,
+            self.administration,
+            self.imports,
+            self.events,
+            self.tourism,
+            self.exchange,
+        ]
+        .iter()
+        .chain(&self.firms)
+        .all(|v| (0..=LIMIT).contains(v))
+    }
+}
 const CREDIT: i64 = 6000;
 const OPENING: i64 = 20000;
 pub(super) const LIMIT: i64 = 1_000_000_000_000_000;
@@ -62,6 +114,8 @@ pub fn cost(k: Use) -> i64 {
 #[derive(Clone, Default, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Account {
+    #[serde(default)]
+    trading_days: u8,
     #[serde(default, skip_serializing_if = "is_zero")]
     pub(in crate::meadow) bid: i64,
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -92,6 +146,8 @@ pub struct Account {
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Finance {
+    #[serde(default)]
+    pub breakdown: Statement,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub housing: Option<HousingMarket>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -137,6 +193,7 @@ pub struct Finance {
 impl Default for Finance {
     fn default() -> Self {
         Self {
+            breakdown: Statement::default(),
             councils: vec![],
             market: None,
             cash: OPENING,
@@ -172,6 +229,15 @@ impl Default for Finance {
     }
 }
 impl Account {
+    fn license(&self, days: i64) -> i64 {
+        if self.trading_days < 7 {
+            return 0;
+        }
+        let property = (self.value / 500).clamp(1, 3) * days;
+        property
+            .min(self.profit().max(0) / 5)
+            .min((self.cash - 2 * self.wages - 60).max(0))
+    }
     fn assess(&mut self, base: i64, tax: u32) -> i64 {
         let charge = base * i64::from(tax) + self.levy_fraction;
         self.levy_fraction = charge % 100;
@@ -261,11 +327,25 @@ impl Finance {
     pub fn daily_balances(&self) -> impl DoubleEndedIterator<Item = i64> + '_ {
         self.recent.iter().copied()
     }
+    pub fn weekly_net(&self) -> i64 {
+        let recent = self.recent.iter().rev().take(6);
+        (self.net + recent.clone().sum::<i64>()) * 7 / (1 + recent.count() as i64)
+    }
     pub fn monthly_net(&self) -> i64 {
         (self.net + self.recent.iter().sum::<i64>()) * 30 / (1 + self.recent.len() as i64)
     }
     fn cottage_pay(&self, delta: i64, hiring: bool, embargo: bool) -> i64 {
         let income = self.cottage_income() + delta;
+        // Small home orders supplement wages while the market is open.
+        let income = income
+            + i64::from(
+                hiring
+                    && self.market.is_some()
+                    && !self.unlimited
+                    && self.exports
+                    && !embargo
+                    && self.tax <= 15,
+            );
         if hiring && self.market.is_some() && !self.unlimited && (!self.exports || embargo) {
             income / 3
         } else {
@@ -604,6 +684,7 @@ impl City {
                 } else {
                     f.firms.remove(&id)
                 };
+                let trading_days = old.as_ref().map_or(0, |a| a.trading_days);
                 let levy_fraction = old.as_ref().map_or(0, |a| a.levy_fraction);
                 let bid = old.as_ref().map_or(0, |a| a.bid);
                 let mut emergency_due = old.as_ref().map_or(0, |a| a.emergency_due);
@@ -635,6 +716,7 @@ impl City {
                     )
                 };
                 let acct = Account {
+                    trading_days,
                     emergency_due,
                     bid,
                     sales: delivered,
@@ -854,7 +936,13 @@ impl City {
         }
         // Rent is subordinate to food and tax. Post transfers before banking
         // clears the treasury, including every settlement in Ledger.
-        taxes += f.collect_rent(&w.plots, &self.network, days);
+        let mut statement = Statement {
+            homes: taxes / days,
+            ..Default::default()
+        };
+        let rent = f.collect_rent(&w.plots, &self.network, days);
+        statement.rent = rent / days;
+        taxes += rent;
         for home in f.households.values_mut() {
             f.outside += home.repay_emergency(days);
         }
@@ -869,6 +957,7 @@ impl City {
             );
         }
         for (&id, firm) in &mut f.firms {
+            let before = taxes;
             let local = f.councils.iter_mut().find(|v| v.contains(id));
             let sector = match (f.sector_rates, w.lots.get(&id).map(|l| l.kind)) {
                 (Some(r), Some(Commerce)) => r[0],
@@ -905,6 +994,31 @@ impl City {
             if let Some(v) = local {
                 taxes -= v.collect(firm.levy);
             }
+            let sector = match w.lots[&id].kind {
+                Farms => 0,
+                Commerce => 1,
+                _ => 2,
+            };
+            statement.firms[sector] += taxes - before;
+            // Licensed developed premises contribute only from realized margins after tax.
+            // Protect food, new entrants and two payrolls. A license is part of the levy for dividends.
+            if sector != 0
+                && f.market.is_some()
+                && w.enterprises.hiring
+                && !f.unlimited
+                && rate > 0
+                && w.enterprises.open(id)
+                && firm.wages > 0
+            {
+                let fee = firm.license(days);
+                firm.levy += fee;
+                firm.cash -= fee;
+                taxes += fee;
+                statement.licenses += fee;
+            }
+            if firm.wages > 0 && firm.sales > 0 {
+                firm.trading_days = firm.trading_days.saturating_add(1).min(7);
+            }
         }
         let customs = w.trade.accounts().treasury as i64;
         let duty = customs - f.customs;
@@ -924,6 +1038,15 @@ impl City {
         f.wages = wages / days;
         // Market imports were paid at dispatch. Include them once in the daily statement.
         let imports = std::mem::take(&mut w.economy.relief.unposted);
+        statement.firms = statement.firms.map(|v| v / days);
+        statement.licenses /= days;
+        statement.duties = duty / days;
+        statement.payroll = payroll / days;
+        statement.maintenance = upkeep - extra(upkeep, maintenance) + adjustment;
+        statement.institutions = institutions;
+        statement.administration = administration - extra(administration, admin);
+        statement.imports = imports / days;
+        f.breakdown = statement;
         f.spending = (bills + payroll + imports) / days;
         f.revenue = (taxes + duty) / days;
         f.net = f.revenue - f.spending;
@@ -1016,7 +1139,8 @@ impl City {
     }
     pub fn valid_finance(&self) -> bool {
         let f = &self.world.finance;
-        f.market.as_ref().is_none_or(Market::valid)
+        f.breakdown.valid()
+            && f.market.as_ref().is_none_or(Market::valid)
             && f.councils.iter().all(|v| v.valid())
             && self.valid_leases()
             && self.valid_residential()
@@ -1052,6 +1176,7 @@ impl City {
             && f.customs as i128 <= self.world.trade.accounts().treasury
             && f.households.iter().chain(f.firms.iter()).all(|(&i, a)| {
                 i < SIZE
+                    && a.trading_days <= 7
                     && (0..100).contains(&a.levy_fraction)
                     && (0..=3).contains(&a.bid)
                     && (a.bid == 0 || (f.market.is_some() && self.world.enterprises.hiring))
@@ -1144,6 +1269,25 @@ fn late_bonds_never_reprice_previous_days() {
     assert_eq!(f.interest, 4);
     assert_eq!(f.monthly_net(), -4);
     assert!(c.valid_finance());
+}
+#[test]
+fn licenses_protect_startups_and_payroll() {
+    let mut firm = Account {
+        cash: 200,
+        value: 1100,
+        sales: 30,
+        wages: 12,
+        levy: 3,
+        ..Default::default()
+    };
+    assert_eq!(firm.license(1), 0);
+    firm.trading_days = 7;
+    assert_eq!(firm.license(1), 2);
+    firm.cash = 84;
+    assert_eq!(firm.license(1), 0);
+    firm.cash = 200;
+    firm.sales = 14;
+    assert_eq!(firm.license(1), 0);
 }
 #[test]
 fn small_profits_pay_fractional_tax_over_time() {
