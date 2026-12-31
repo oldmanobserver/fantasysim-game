@@ -1,5 +1,16 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-31 | Generational wealth and estates, GE13 through GE22
+
+See [Prominent families and the property market](../../Alder-Vale.md#prominent-families-and-the-property-market). Ten phase commits run from da0cf71 through 28c08df. The Surface and Auto comparison follows in 8e54209. Game changes are in sim/src/meadow/finance/residential, banking, population and society systems and preview/src/ford/meadow. No sibling fantasysim-items fixture or authored asset changes. Current prosperity capacities were used for the new multi-street trials.
+
+**Evidence and interpretation**
+
+- Run `cargo test --locked -p observer-sim --lib finance::residential -- --ignored --nocapture` for the long trials. Three different seed and street combinations reached family houses after 169, 158 and 161 live days. None reached manor size within three years on the dense template.
+- With an extra 5×5 corner on seed 46, Auto filled space with a hall. Improved homes peaked at two squares. Surface reached 25 without extra capital. Both ten-year runs reached three resident-owned businesses. The player guide records the timings.
+- The funded single-estate century trial used 400 quarterly reloads. At day 36,000 the isolated property was damaged and the treasury could not cover the remaining 84 crowns. Unlimited public repairs restored occupancy after 15,600 ticks. The separate 500-year projection checked accounts annually and reloaded every decade with seven households held at the live checkpoint. Projections do not simulate 500 years of household turnover.
+- Review automatic exchanges in a more diverse town and test how often children stay long enough to open lodges. The lodge and succession regressions use controlled arrangements. The estate panel counts founder branches, properties, current firms and generation. Prestige follows household stewardship and patronage. No human visual acceptance claimed.
+
 ## 2026-12-31 | Prosperity playtest
 
 ECO A 3754de7 and sibling fantasysim-items 01bd254 update civic planning and fixtures. ECO B 2411274 adds statements and domestic balancing. ECO C c811ff3 settles matches, visitor sales and exchange orders. ECO D 239e7b4 adds Treasury and City Needs guidance. ECO E covers affordability, athletics, care, difficulty and replay. See [Paying for a village](../../Alder-Vale.md#paying-for-a-village). Sources are in sim/src/meadow, preview/src/ford/meadow, content/src/lib.rs and the sibling fixtures/observer/v1/terrain.json and docs/observer/CONTENT.md.

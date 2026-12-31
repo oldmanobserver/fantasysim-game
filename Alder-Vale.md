@@ -199,6 +199,21 @@ Inspect a private home and open **Real estate**. The top rows summarize the town
 - **Improvements**. Owners can finance seven successive projects with household savings once their mortgage is paid. Improvements increase bed capacity up to six and raise assessed value.
 - **Neighborhoods**. Nearby homes on the same floor and road network share a block rating. Schools, clinics, staffed shops and upgrades raise the score. Crowding, late payments and staffed industry reduce it. The score affects property values, rents and lodging appeal.
 
+### Prominent families and the property market
+
+Choose **B > Housing > Real estate > Prominent families**. The ranking groups independent branches by founder. It adds savings, home and rental equity, and the value and cash of family businesses, then deducts emergency bills. It is an estimate of family assets. Inspect a home for the family rank, number of households and business addresses. **History & maps** shows the current steward, inherited firm count and garden purchases.
+
+- **Trading homes.** Each month one pair of debt-free owners on the same connected level can exchange homes. Both homes must be unrestricted, maintained, held for at least 90 days and large enough for their new households. An owner below 120 crowns may downsize. The buyer needs a family house or better, at least 1,000 crowns and enough to retain 600 after the exchange. The seller gets the positive difference in valuations plus 150 crowns. The families, their savings and their businesses move. Improvements stay with the property.
+- **Personal touches.** Owners can commission a banner for 45 crowns, a pond for 110 or an arbour for 175 while keeping 700. The pond and arbour need 3×3 or more. The game rotates the monthly choice by address.
+- **Family lodges.** Once a grand estate has expanded, a second road along its edge can give an employed adult child a separate entrance. Enable markets and hiring. The family must have enough food and savings for the split. The main household retains 4×5 and the new household takes 1×5. Both have their own account. Families can also form a compound with relatives at nearby addresses.
+- **Family businesses.** A profitable private firm with outside ownership can attract a buyer each month. Employees have priority. A household can acquire up to four through the automatic market and must keep 900 crowns after paying for the business and its cash. Operating profits pay dividends. The next household head inherits the existing portfolio.
+- **Patronage.** Two established families on the same road network can compete to help a household with less than 100 crowns. Each gives up to 30. The leader earns two additional confidence points until the next monthly review.
+- **Distressed sales.** A badly worn manor or larger property may go to auction if its owner cannot maintain it. A qualifying local buyer must retain 500 crowns. An outside buyer guarantees 70% of the assessment. The seller gets the proceeds and stays as a tenant. Selling the property does not guarantee the family can keep paying rent.
+
+**Try an estate street.** In a new Free Play town on seed 46, place the starter village and keep the clock paused. Choose Homes with **Site Surface**. At the left end of the street, paint a 5×5 block on the residential side. Include the first cottage squares along the right edge of that block and extend four squares past the end of the street. Only one corner should touch the road. Resume live time. **Site Auto** also permits underground and canopy developments, which can claim the same space before a family has enough savings.
+
+In the seed 46 test at tile (44, 46), this layout reached a family house on day 195, a manor on day 1,029, a mansion on day 1,124 and a grand estate on day 1,849. These are observations for that particular village. For a lodge, extend the street along the front of the completed estate once it reaches 5×5.
+
 ### Watching a family build an estate
 
 Start **Free Play** and open **B > Housing > Real estate**. Inspect a house to see the family’s cash, its deed, wear, project and completion date. **History & maps** shows construction dates and recent transfers. Switch between value, cash, condition and ownership. With no house selected the history lists recent work around town.
@@ -210,11 +225,11 @@ Start **Free Play** and open **B > Housing > Real estate**. Inspect a house to s
 | Cottage | — | Founding plot | 0 |
 | Improved cottage | 60 | Existing plot | 0 |
 | Family house | 100 | Prefers 1×2 | 0 |
-| Prosperous home | 350 | Prefers 2×2 | 4 |
-| Manor | 800 | At least 3×3 | 16 |
-| Mansion | 1,600 | At least 4×4 | 36 |
-| Grand estate | 3,200 | 5×5 | 64 |
-| Family compound | 6,400 | 5×5 and nearby relatives | 100 |
+| Prosperous home | 280 | Prefers 2×2 | 4 |
+| Manor | 650 | At least 3×3 | 16 |
+| Mansion | 1,450 | At least 4×4 | 36 |
+| Grand estate | 2,850 | 5×5 | 64 |
+| Family compound | 5,600 | 5×5 and nearby relatives | 100 |
 
 **For a larger garden**, end a road beside the corner of a deep block of Homes. Keep the rest of the block away from road frontage so other families have fewer reasons to settle there first. Owners can acquire matching vacant residential squares in the same direction from their entrance. They leave streets, unzoned ground and occupied properties alone. A lack of matching land can prevent a manor even when a family is wealthy.
 
