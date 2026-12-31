@@ -1182,7 +1182,7 @@ fn estate_map_buttons_keep_selection() {
     let home = g.city.world.economy.residents.values().next().unwrap().home;
     g.selected = Some(home);
     g.act(Tray(42));
-    for i in [201, 202, 203, 204, 205, 42] {
+    for i in [206, 42, 201, 202, 203, 204, 205, 42] {
         draw(&mut g);
         let button = Tray(i);
         assert!(g.buttons.iter().any(|(_, b)| *b == button));

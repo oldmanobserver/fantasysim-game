@@ -879,6 +879,22 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ],
         );
     }
+    if g.tray == 206 {
+        ledger(
+            c,
+            "Prominent families",
+            &city.prominent_families(g.selected),
+        );
+        actions(
+            c,
+            "Families",
+            &[
+                ("House history", Tray(201)),
+                ("Real estate", Tray(42)),
+                ("Home market", Tray(41)),
+            ],
+        );
+    }
     if g.tray == 42 {
         ledger(c, "Real estate", &city.property_lines(g.selected));
         let enabled = city
@@ -899,6 +915,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                     },
                     Develop,
                 ),
+                ("Prominent families", Tray(206)),
                 ("History & maps", Tray(201)),
                 ("Sell at offer", SellDeed),
                 ("Home market", Tray(41)),

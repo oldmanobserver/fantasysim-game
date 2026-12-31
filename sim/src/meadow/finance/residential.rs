@@ -1,6 +1,7 @@
 //! Live midnight settlement with outside builders and landlords.
 use super::*;
 mod development;
+mod dynasty;
 mod estate;
 mod exchange;
 mod neighborhoods;
@@ -618,6 +619,8 @@ mod tests {
         assert!(c.valid_banking() && c.valid_finance());
         c.restore(&c.encode()?)?;
         assert_eq!(c.world.banking.portfolio(home).next(), Some(firm));
+        let rows = c.prominent_families(Some(home));
+        assert!(rows.iter().any(|s| s.contains("Selected #")) && rows.len() <= 18);
         Ok(())
     }
     #[test]
