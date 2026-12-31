@@ -860,6 +860,20 @@ Open Journals in Council to browse residents of a selected home or follow one al
 4. Read the service table. Places counts residents covered by staffed sites. Staff shows staffed versus built sites. Build counts pending projects. Need counts additional sites after construction finishes. Select I and click a parcel to see shortages on its own road network. A disconnected street cannot serve another neighborhood. Reconnect isolated homes to restore service.
 5. Paint more business sites as demand grows. Click once with 7 for a clinic or 8 for a school. Public buildings can be planned ahead of demand. Slower housing growth signals unmet food or commerce needs in a larger neighborhood.
 
+## Private investment and empty lots
+
+You decide how much land to zone. The **Need** column estimates local service gaps. A zero can still attract new farms, shops and workshops. Businesses may open before the first household arrives. They need workers to trade.
+
+Choose a business zone and turn on **Community overlay**. On unrestricted land of that type, **Need** means local demand gets priority. A percentage estimates the current investor's chance of bidding at a review. Financing, taxes, construction queues and available space still matter. **Build** marks work in progress. Once a business opens, a signed number shows the latest profit or loss in crowns. **Shut** marks a closure. Restricted plots keep their community badges.
+
+Use **Inspect** on the road edge to check local staffing, construction and investment prospects. For a business, open **B > Economy > Enterprises** to see the owner, original equity, startup loan, building cost and results. A startup loan is the original amount borrowed. Check Banking for outstanding debt.
+
+Investors normally review speculative sites once per game day. Missed meals speed up farm and shop reviews on the affected road network. If homes go hungry despite staffed markets, follow a delivery and check the shopping distance. More land alone cannot repair a broken route.
+
+Empty firms pay to maintain their premises. A failed business keeps its building. With residential development active, eligible local families can buy distressed premises after four live days. Outside refinancing needs households, road access, credit and open trade after seven live days. A family business can pay dividends and pass to heirs.
+
+In Connected Realms a paid shipment attracts a regional backer for up to seven days. The next speculative project in that sector on the market's freight network can use the introduction. Customs closures and embargoes block it. In a downturn, investors bid less often and vacant homes can lower local rent quotes.
+
 ## Properties
 
 Try a straight road 16 squares long. Paint green homes three squares deep on one side and a 4 by 4 orange farm zone on the other. You can place public buildings directly over the paint before private builders claim it. Press Space. The first occupied homes create demand for food on that road network.

@@ -763,7 +763,20 @@ pub(super) fn toast(c: &mut Canvas<Button>, g: &Meadow) {
         GOLD,
     );
     c.text(322., 73., 2, &heading, GOLD);
+    let staffed_shortage = i == 0
+        && g.city.world.economy.relief.last_shortage.keys().any(|&h| {
+            g.city
+                .district(h)
+                .and_then(|key| g.city.districts.get(&key))
+                .is_some_and(|d| d.staffed[0] > 0 && d.staffed[1] > 0)
+        });
     let body = match (i, de) {
+        (0, false) if staffed_shortage => {
+            "Check cart routes. Zone farms and shops near hungry homes."
+        }
+        (0, true) if staffed_shortage => {
+            "Pruefe Karrenwege. Plane Hoefe und Laeden nahe den Haeusern."
+        }
         (FOOD_PLAN, false) if !g.city.world.lots.values().any(|l| l.kind == Commerce) => {
             "Before dinner, zone a market on the road to a farm."
         }

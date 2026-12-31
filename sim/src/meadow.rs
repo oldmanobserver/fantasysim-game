@@ -206,6 +206,7 @@ pub struct District {
     pub needs: [u32; 5],
     extractors: u32,
     food_gap: bool,
+    vacancies: u32,
     returns: [i64; 3],
 }
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -844,6 +845,17 @@ impl City {
                 && (l.kind != Clinic || self.utility_clinic(id));
             let extraction = l.kind == Industry && self.extraction(id);
             let d = self.districts.entry(key).or_default();
+            if l.kind == Homes
+                && l.progress == 5
+                && self
+                    .world
+                    .finance
+                    .housing
+                    .as_ref()
+                    .is_some_and(|m| m.unavailable(id, self.world.ticks))
+            {
+                d.vacancies += 1;
+            }
             if l.kind == Homes && l.built() {
                 d.people += size;
                 d.households += 1;

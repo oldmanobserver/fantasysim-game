@@ -159,7 +159,9 @@ impl City {
     }
     fn interest(&self, id: Id, i: usize, d: &District) -> i64 {
         let supply = d.open[i] + d.pending[i];
-        let excess = (supply * self.effective_capacity(i)).saturating_sub(d.people);
+        let excess = supply
+            .saturating_mul(self.effective_capacity(i))
+            .saturating_sub(d.people);
         let risk = [0, 10, 20][self.investor(id)];
         let food = if i < 2 && d.food_gap { 52 } else { 0 };
         let labour = if d.people == 0 {
@@ -180,7 +182,8 @@ impl City {
         } else {
             0
         };
-        (12 + risk + food + labour + regional + self.market_signal(i, d)
+        let outlook = self.world.cycles.confidence();
+        (12 + risk + food + labour + regional + self.market_signal(i, d) + outlook
             - i64::from(excess.min(80)) / 3
             - i64::from(self.world.finance.tax) / 2)
             .clamp(2, 95)
@@ -204,9 +207,7 @@ impl City {
             return Some("Build".into());
         }
         let d = self.districts.get(&self.district(id)?)?;
-        if self.placement(id, l.kind).is_none() {
-            return None;
-        }
+        self.placement(id, l.kind)?;
         let needed = if self.extraction(id) {
             d.extractors < d.people.div_ceil(self.effective_capacity(2).max(1))
         } else {
@@ -284,10 +285,17 @@ impl City {
     }
     pub(super) fn investment_review(&self, id: Id, k: Use, d: &District) -> bool {
         if k == Homes {
-            return self.world.society.awaiting()
-                || d.people < 18
-                || d.needs[..2] == [0, 0]
-                || self.world.ticks.is_multiple_of(5);
+            if self.world.society.awaiting() || d.people < 18 {
+                return true;
+            }
+            let outlook = self.world.cycles.confidence();
+            if d.vacancies > 0 || outlook < -7 {
+                let risk = [0, 10, 20][self.investor(id)];
+                let score = (45 + risk + outlook - 10 * i64::from(d.vacancies.min(4))).clamp(3, 95);
+                return self.world.ticks % 720 == self.investment_seed(id) % 720
+                    && draw(self.investment_seed(id) ^ self.day()) % 100 < score as u64;
+            }
+            return d.needs[..2] == [0, 0] || self.world.ticks.is_multiple_of(5);
         }
         let Some(i) = k.service() else { return false };
         let needed = if self.extraction(id) {
@@ -302,7 +310,9 @@ impl City {
         let period = if i < 2 && d.food_gap { 24 } else { 720 };
         let seed = self.investment_seed(id);
         let tick = self.world.ticks;
-        let slot = (seed % period) / 12 * 12;
+        // Rotate the order across days so simultaneous bids do not always
+        // lose to the same four earlier addresses. Keep tax windows reachable.
+        let slot = (draw(seed.wrapping_add(tick / period)) % period) / 12 * 12;
         tick % period == slot
             && (draw(seed ^ (tick / period)) % 100) < self.interest(id, i, d) as u64
     }

@@ -9,6 +9,12 @@ Seven focused preview tests passed including the 720p F9 render. Preview Clippy 
 
 ## Private development | PD-01 through PD-08
 
+- PD-08 Investor confidence follows realized economic conditions. Housing bids and rents respond to vacancies. The simple exchange counts competing firms once per sector. See [Private investment and empty lots](../../Alder-Vale.md#private-investment-and-empty-lots). Simulation and preview libraries passed 399 and 241 active tests respectively. All ten active simulation integration tests and strict Clippy on both libraries and tests passed.
+
+Run `cargo test --locked -p observer-sim --test private_development -- --include-ignored --nocapture`. The seed 46 Free Play street had 89 residents and 10 farms, 35 shops and 16 workshops on day 15. After exports stopped, 51 businesses were bankrupt on day 47. Ten days after resumption two were bankrupt. Reload produced the same world. The hybrid trial ran one live day plus 359 projected days each year for 500 years, saving and reloading every 25 years. Year 500 had 118 residents, 85 firms and 33 bankruptcies outstanding. Review fast refinancing and sustained vacancy in independent play.
+
+Extra library runs with `-- --ignored estate_projection_500 estate_century estate_scale --nocapture` passed. The fixed projection held seven households. On the isolated 100-year live estate, repairs stalled with 84 crowns due and no household. After unlimited public works resumed, occupancy returned in 15,600 ticks. The 30-day live scale test reloaded 1,127 households at four checkpoints and ended with 3,403 residents, 4,120,920 save bytes and 384 seconds elapsed. The original report save, full live 500-year development, visual review and release remain open. Regional backers use outside subscriptions and introductions from paid freight, without cross-map equity transfers.
+
 - PD-07 An eligible local family can buy a vacant private business after four live days, retain a reserve and fund reopening. Seven tests passed, including acquisition, family rescue, succession and reload.
 
 - PD-06 A delivered export introduces one backer for seven days, subject to freight access and trade policy. The latest introduction per sector replaces the previous one. Six focused tests passed, including customs closure, reopening and reload. The release-only metro trial was ignored.

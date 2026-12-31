@@ -381,7 +381,12 @@ impl City {
             }
             let people = i64::from(self.family(id).0);
             let appeal = i64::from(self.appeal(id));
-            let rate = (1 + appeal / 30 + pressure + (f.price - 4).max(0)).min(8);
+            let vacancies = self
+                .district(id)
+                .and_then(|net| self.districts.get(&net))
+                .map_or(0, |d| d.vacancies);
+            let discount = i64::from(vacancies.min(2));
+            let rate = (1 + appeal / 30 + pressure + (f.price - 4).max(0) - discount).clamp(1, 8);
             let market = f.housing.as_ref().unwrap();
             let rate = if market.affordable
                 && market.development

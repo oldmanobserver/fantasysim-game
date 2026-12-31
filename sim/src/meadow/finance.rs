@@ -849,19 +849,15 @@ impl City {
         });
         let mut wages = 0;
         let mut posted = std::collections::BTreeSet::new();
-        // Even without the detailed exchange, outside buyers have finite spending.
-        // Share each sector's contracts across its productive shifts.
+        // The simple exchange sells one contract per business. Hiring a
+        // crew increases output within a contract, not the number of rival bids.
         let demand = (f.households.len() as i64).max(1);
-        let mut shifts = [0_i64; 3];
+        let mut bids = [0_i64; 3];
         if awards.is_none() {
+            let mut seen = std::collections::BTreeSet::new();
             for &(j, _, _) in &plan.jobs {
-                if let Some(i) = w
-                    .lots
-                    .get(&j)
-                    .and_then(|l| l.kind.service())
-                    .filter(|&i| i < 3)
-                {
-                    shifts[i] += 1;
+                if f.firms.contains_key(&j) && seen.insert(j) {
+                    bids[w.lots[&j].kind.service().unwrap()] += 1;
                 }
             }
         }
@@ -891,7 +887,7 @@ impl City {
                     };
                     let value = base + extra(base, rate) + extra((base - 11).max(0), investment);
                     let i = w.lots[&j].kind.service().unwrap();
-                    value * days * demand / shifts[i].max(demand)
+                    value * days * demand / bids[i].max(demand)
                 } else {
                     0
                 };

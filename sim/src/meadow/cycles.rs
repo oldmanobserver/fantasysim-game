@@ -22,6 +22,11 @@ pub struct Cycles {
     spent: i64,
 }
 impl Cycles {
+    pub(super) fn confidence(&self) -> i64 {
+        i64::from(self.demand.clamp(-14, 14))
+            - i64::from(self.idle / 10)
+            - i64::from(self.frozen()) * 6
+    }
     fn phase(&self) -> &'static str {
         if self.crisis() {
             "Credit crisis"
@@ -146,6 +151,7 @@ impl City {
         let state = |b: bool| if b { "Yes" } else { "No" };
         vec![
             format!("{}   Demand {:+}", c.phase(), c.demand),
+            format!("Investor confidence {:+}", c.confidence()),
             format!("Households at risk   {}%", c.pressure),
             format!("Firms without payroll   {}%", c.idle),
             format!("Exports blocked   {}", state(c.trade_cut)),
@@ -183,12 +189,18 @@ mod tests {
         c.author(creator::Action::Village, a, a)?;
         advance(&mut c, 36);
         assert_eq!(c.world.cycles.cottage_delta(), 1);
+        let peak = c.world.cycles.confidence();
         let before = c.world.cycles.clone();
         c.project(5, None);
         assert_eq!(c.world.cycles, before);
         c.finance_action(Trade)?;
         advance(&mut c, 1);
         assert_eq!(c.world.cycles.cottage_delta(), 0);
+        assert!(c.world.cycles.confidence() < peak);
+        let trough = c.world.cycles.confidence();
+        c.finance_action(Trade)?;
+        advance(&mut c, 12);
+        assert!(c.world.cycles.confidence() > trough);
         Ok(())
     }
     #[test]
