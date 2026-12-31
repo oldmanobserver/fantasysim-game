@@ -94,7 +94,7 @@ impl City {
 }
 pub(super) fn needs(c: &City, d: &District, k: Use) -> bool {
     if let Some(i) = k.service() {
-        return d.needs[i] > 0;
+        return d.needs[i] > 0 || (i < 3 && c.export_interest(i));
     }
     (0..2).all(|i| d.staffed[i] * c.effective_capacity(i) >= d.people)
 }

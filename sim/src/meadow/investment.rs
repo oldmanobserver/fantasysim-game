@@ -13,6 +13,8 @@ pub(super) struct Capital {
     pub(super) projects: BTreeMap<Id, Project>,
     day: u64,
     committed: [u32; 3],
+    #[serde(default)]
+    exports: [Option<(Id, u64)>; 3],
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -22,6 +24,8 @@ pub(super) struct Project {
     equity: i64,
     loan: bool,
     settled: bool,
+    #[serde(default)]
+    regional: bool,
 }
 impl Capital {
     pub(super) fn settle(
@@ -45,9 +49,36 @@ impl Capital {
 }
 const BUDGET: [u32; 3] = [1200, 1800, 2400];
 impl City {
+    pub(super) fn record_export(&mut self, i: usize, market: Id) {
+        self.world.capital.exports[i] = Some((market, self.day()));
+    }
+    pub(super) fn regional_bid(&self, id: Id, i: usize) -> bool {
+        let Some((shop, day)) = self.world.capital.exports[i] else {
+            return false;
+        };
+        !self.world.trade.closed
+            && self.world.finance.exports
+            && !self.world.society.embargo()
+            && self.day().saturating_sub(day) < 7
+            && self
+                .world
+                .lots
+                .get(&shop)
+                .is_some_and(|l| l.built() && l.kind == Commerce)
+            && self
+                .freight_district(shop)
+                .is_some_and(|net| self.freight_district(id) == Some(net))
+    }
+    pub(super) fn export_interest(&self, i: usize) -> bool {
+        self.world.capital.exports[i].is_some_and(|(shop, _)| self.regional_bid(shop, i))
+    }
     pub(super) fn valid_capital(&self) -> bool {
         let c = &self.world.capital;
-        c.day <= self.day()
+        c.exports
+            .iter()
+            .flatten()
+            .all(|&(id, day)| id < SIZE && day > 0 && day <= self.day())
+            && c.day <= self.day()
             && (0..3).all(|i| c.committed[i] <= BUDGET[i])
             && c.projects.iter().all(|(id, p)| {
                 p.investor < 3
@@ -81,6 +112,7 @@ impl City {
             && self.world.banking.can_borrow(id);
         let equity = if loan { 200 } else { 300 };
         let day = self.day();
+        let regional = speculative && self.regional_bid(id, i);
         let capital = &mut self.world.capital;
         if capital.day != day {
             capital.day = day;
@@ -88,11 +120,16 @@ impl City {
         }
         // Ordinary demand attracts individual incoming operators. Speculative
         // projects compete for each syndicate's daily subscriptions.
-        if speculative {
+        if speculative && !regional {
             if capital.committed[investor] + equity > BUDGET[investor] {
                 return false;
             }
             capital.committed[investor] += equity;
+        }
+        if regional {
+            // One introduction to an outside backer per completed export.
+            // Use the regular startup settlement, with no additional grant.
+            capital.exports[i] = None;
         }
         capital.projects.insert(
             id,
@@ -102,6 +139,7 @@ impl City {
                 equity: i64::from(equity),
                 loan,
                 settled: false,
+                regional,
             },
         );
         true
@@ -131,7 +169,18 @@ impl City {
         } else {
             5
         };
-        (12 + risk + food + labour + self.market_signal(i, d)
+        let regional = if self.regional_bid(id, i) {
+            let weight = self
+                .world
+                .finance
+                .market
+                .as_ref()
+                .map_or(2, |m| m.focus.orders([2, 2, 2])[i]);
+            12 * i64::from(weight)
+        } else {
+            0
+        };
+        (12 + risk + food + labour + regional + self.market_signal(i, d)
             - i64::from(excess.min(80)) / 3
             - i64::from(self.world.finance.tax) / 2)
             .clamp(2, 95)
@@ -182,7 +231,11 @@ impl City {
         let mut out = vec![];
         if let Some(p) = self.world.capital.projects.get(&id) {
             let owner = self.world.banking.title(id).unwrap_or_else(|| {
-                ["Cautious fund", "Merchant fund", "Venture fund"][p.investor].into()
+                if p.regional {
+                    "Regional backer".into()
+                } else {
+                    ["Cautious fund", "Merchant fund", "Venture fund"][p.investor].into()
+                }
             });
             out.push(format!("Owner   {owner}"));
             out.push(format!(
@@ -205,6 +258,8 @@ impl City {
             out.push(
                 if d.food_gap && i < 2 {
                     "Missed meals / faster reviews"
+                } else if self.regional_bid(id, i) {
+                    "Regional backer interested"
                 } else if d.people == 0 {
                     "Add homes for local workers"
                 } else if d.staffed[i] < d.open[i] {
@@ -282,6 +337,7 @@ fn private_development_borrowing() {
                 equity: 200,
                 loan: true,
                 settled: false,
+                regional: false,
             },
         );
     }

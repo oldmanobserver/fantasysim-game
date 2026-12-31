@@ -737,6 +737,12 @@ fn settle(
             dest.realm_in += u64::from(x.qty);
         }
         cash(a, i64::from(x.cost));
+        let sector = match key.cargo {
+            Cargo::Grain => 0,
+            Cargo::Coats | Cargo::Wares => 1,
+            _ => 2,
+        };
+        a.record_export(sector, src);
         if x.regional {
             pay_producers(a, key.cargo, x.cost);
             // Cart receipts can fund extra posts after today's roster pass.
@@ -1688,6 +1694,17 @@ pub(super) mod tests {
             review(&mut l, a, b, i, [0, 0])?;
         }
         assert_eq!(cargo.buffer(b, dst), 1);
+        let sector = if matches!(cargo, Cargo::Coats | Cargo::Wares) {
+            1
+        } else {
+            2
+        };
+        assert!(a.regional_bid(src, sector));
+        a.world.trade.closed = true;
+        assert!(!a.regional_bid(src, sector));
+        a.world.trade.closed = false;
+        a.restore(&a.encode()?)?;
+        assert!(a.regional_bid(src, sector));
         assert_eq!(a.world.finance.cash, before.0 + 3);
         let copy = b.encode()?;
         b.restore(&copy)?;

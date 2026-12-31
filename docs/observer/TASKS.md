@@ -9,6 +9,8 @@ Seven focused preview tests passed including the 720p F9 render. Preview Clippy 
 
 ## Private development | PD-01 through PD-08
 
+- PD-06 A delivered export introduces one backer for seven days, subject to freight access and trade policy. The latest introduction per sector replaces the previous one. Six focused tests passed, including customs closure, reopening and reload. The release-only metro trial was ignored.
+
 - PD-05 Inspect shows district conditions and a bid estimate. The community overlay shows open-rule business bids and results. Enterprises identifies startup financing. Four focused tests and preview library check passed. PD-04 in 55130a3 adds idle costs and requires a local workforce for refinancing. The vacant shell and workshop recovery tests passed.
 
 - PD-03 Nine focused tests passed. District profits, stock and unsold exchange orders influence interest. Simple export contracts share a finite sector budget. Existing household auctions continue to allocate orders and revise prices.
