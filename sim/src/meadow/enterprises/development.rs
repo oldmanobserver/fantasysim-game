@@ -451,3 +451,10 @@ fn developed_farm_reopens_without_losing_land() {
     assert!(!c.world.enterprises.books[&id].building.vacant);
     assert!(c.valid_enterprises());
 }
+
+impl City {
+ /// Cheap enough for the map pass, without a district peer survey.
+ pub fn business_stage(&self,id:Id)->(u8,bool,bool){
+ self.world.enterprises.books.get(&id).map_or((0,false,false),|b|(b.building.grade,b.building.order.is_some(),b.wear>=2 || b.bankrupt.is_some() || b.interrupted==3))
+ }
+}

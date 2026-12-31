@@ -716,6 +716,12 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
                 }
             }
         }
+        if private && l.kind != Homes {
+            let state = g.city.business_stage(id);
+            if state.0 > 0 || state.1 || state.2 {
+                premises::extension(&mut m, p, l.kind, (w, d), style, state);
+            }
+        }
         if layer == 0 && private {
             if l.kind == Homes
                 && style != 0

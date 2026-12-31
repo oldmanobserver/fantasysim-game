@@ -198,3 +198,131 @@ fn premises_obey_plot_boundaries() {
         }
     }
 }
+
+/// Auxiliary buildings sit behind the original frontage. Leave the gate clear.
+pub(super) fn extension(
+    m: &mut Mesh,
+    p: V,
+    k: Use,
+    (w, d): (f32, f32),
+    style: u8,
+    (grade, building, worn): (u8, bool, bool),
+) {
+    let trim = match (worn, style, k) {
+        (true, _, _) => [0.28, 0.23, 0.18],
+        (_, 1, _) => [0.53, 0.12, 0.08],
+        (_, 2, _) => [0.04, 0.42, 0.22],
+        (_, _, Commerce) => [0.035, 0.37, 0.42],
+        (_, _, Industry) => SLATE,
+        _ => BRICK,
+    };
+    let gold = [0.94, 0.56, 0.12];
+    let post = p + V::new(0.14 - w, 0., 0.75);
+    if building {
+        for x in [0., 0.58, 1.16] {
+            block(m, post + V::X * x, 0.064, 1.88, 0.064, WOOD);
+        }
+        for y in [0.37, 0.94, 1.51] {
+            block(m, post + V::new(0.58, y, 0.), 1.29, 0.075, 0.24, WOOD);
+        }
+        block(m, post + V::new(0.27, 1.27, 0.13), 0.45, 0.32, 0.04, gold);
+    } else {
+        let h = 1.04 + 0.18 * f32::from(grade);
+        block(m, post, 0.07, h, 0.07, WOOD);
+        block(m, post + V::new(0.19, h - 0.53, 0.), 0.4, 0.47, 0.06, trim);
+        for j in 0..grade {
+            block(
+                m,
+                post + V::new(0.064 + 0.052 * f32::from(j), h - 0.41, 0.037),
+                0.032,
+                0.18,
+                0.02,
+                if worn { WOOD } else { gold },
+            );
+        }
+    }
+    if grade < 3 || d < 3. || w < 2. {
+        return;
+    }
+    let wall = if worn || style == 1 { ROCK } else { PLASTER };
+    let bays = if grade >= 6 {
+        3
+    } else if grade >= 4 {
+        2
+    } else {
+        1
+    };
+    for n in 0..bays {
+        let a = p + V::new(
+            1. - w + 2. * n as f32 * (w - 1.) / (bays - 1).max(1) as f32,
+            0.,
+            2. - 2. * d,
+        );
+        if k == Farms && n % 2 == 0 {
+            m.ring(a.to_array(), 0.57, 0.57, 1.76, 12, wall);
+            for y in [0.44, 1.47] {
+                m.ring((a + V::Y * y).to_array(), 0.59, 0.59, 0.08, 12, WOOD);
+            }
+            m.ring((a + V::Y * 1.76).to_array(), 0.72, 0.04, 0.57, 12, trim);
+            continue;
+        }
+        let h = if k == Industry { 1.47 } else { 1.14 };
+        block(m, a, 1.46, h, 1.27, wall);
+        roof(m, a + V::Y * h, 1.74, 1.52, 0.48, trim);
+        for x in [-0.65, 0., 0.65] {
+            block(m, a + V::new(x, 0., 0.67), 0.08, h, 0.08, WOOD);
+        }
+        for x in [-0.32, 0.32] {
+            block(
+                m,
+                a + V::new(x, 0., 0.65),
+                0.51,
+                0.83,
+                0.05,
+                if worn { WOOD } else { SLATE },
+            );
+        }
+        if k == Industry {
+            let flue = a + V::new(0.41, h, -0.27);
+            block(m, flue, 0.33, 1.35, 0.33, BRICK);
+            block(m, flue + V::Y * 1.28, 0.41, 0.16, 0.41, ROCK);
+        } else if !worn {
+            for i in -3..=3 {
+                block(
+                    m,
+                    a + V::new(i as f32 * 0.21, 0.85, 0.78),
+                    0.21,
+                    0.11,
+                    0.36,
+                    if i % 2 == 0 { trim } else { gold },
+                );
+            }
+        }
+    }
+}
+#[test]
+fn business_extension_mesh() {
+    for kind in [Farms, Industry, Commerce] {
+        for style in 0..3 {
+            for grade in 0..=6 {
+                let w = if grade < 3 { 1. } else { f32::from(grade) };
+                for building in [true, false] {
+                    let mut m = Mesh::default();
+                    extension(
+                        &mut m,
+                        V::ZERO,
+                        kind,
+                        (w, w),
+                        style,
+                        (grade, building, false),
+                    );
+                    assert!(!m.0.is_empty());
+                    assert!(m.0.iter().all(|v| v[0].abs() <= w
+                        && v[2] <= 1.
+                        && v[2] >= 1. - 2. * w
+                        && v.iter().all(|n| n.is_finite())));
+                }
+            }
+        }
+    }
+}
