@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | FO-G | Keep recent town bells readable in the keyboard guide
+
+F1 shows eight dated captions even with audio off. Clear captions between towns and show text toggle states. Fixed reverse tab order. 151 Meadow tests passed with three ignored.
+
 ## 2026-12-30 | FO-F | Open a named resident journal directly from the street
 
 Inspect now shows the latest recorded memory at home. The selection test confirms the same named person opens in Journals.

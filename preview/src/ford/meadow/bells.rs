@@ -344,6 +344,7 @@ pub(super) struct Bells {
     pub(super) level: u8,
     pub(super) unavailable: bool,
     recent: Option<Cue>,
+    pub(super) log: std::collections::VecDeque<(u64, &'static str)>,
     pub(super) remaining: f32,
 }
 impl Bells {
@@ -352,6 +353,11 @@ impl Bells {
             level: u8::from(cfg!(windows)),
             ..Self::default()
         }
+    }
+    pub(super) fn clear_captions(&mut self) {
+        self.log.clear();
+        self.remaining = 0.;
+        self.recent = None;
     }
     pub(super) fn caption(&self) -> Option<&'static str> {
         self.recent.map(Cue::caption)
@@ -466,6 +472,10 @@ impl Bells {
         } else {
             return;
         };
+        if self.log.len() == 8 {
+            self.log.pop_back();
+        }
+        self.log.push_front((city.day(), cue.caption()));
         self.recent = Some(cue);
         self.remaining = 4.;
         self.send(Message::Bell(cue));
@@ -525,6 +535,9 @@ fn funded_captions_without_a_device() {
     assert!(!town.world.finance.unlimited && town.world.finance.cash > 0);
     assert!(bells.tx.is_none());
     assert!(bells.elapse(4.) && bells.caption().is_none());
+    assert_eq!(bells.log.front().unwrap().1, Cue::Hunger.caption());
+    bells.clear_captions();
+    assert!(bells.log.is_empty());
 }
 
 #[test]

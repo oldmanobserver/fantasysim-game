@@ -12,6 +12,7 @@ pub(super) struct Menu {
     pub(super) gray: bool,
     pub(super) large: bool,
     pub(super) immersive: bool,
+    log_open: bool,
     german: bool,
     pub(super) bells: bells::Bells,
     pub(super) still: bool,
@@ -20,6 +21,7 @@ pub(super) struct Menu {
 }
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Action {
+    Captions,
     Guide,
     Advice(alerts::Command),
     Lessons,
@@ -56,7 +58,12 @@ impl Meadow {
                 self.access.advisor.open = false;
                 self.act(Button::Chapters);
             }
+            Captions => {
+                self.access.log_open = !self.access.log_open;
+                self.access.focus = None;
+            }
             Guide => {
+                self.access.log_open = false;
                 self.access.advisor.open = false;
                 self.access.help = !self.access.help;
                 self.access.immersive = false;
@@ -117,6 +124,7 @@ impl Meadow {
             }
             F10 => Lens,
             Escape if self.access.help && self.access.advisor.open => Advice(alerts::Command::Back),
+            Escape if self.access.help && self.access.log_open => Captions,
             Escape if self.access.help => Guide,
             Escape if self.access.immersive => Hide,
             Escape if self.access.focus.is_some() => {
@@ -293,6 +301,60 @@ fn guide(c: &mut Canvas<Button>, g: &Meadow) {
         },
         GOLD,
     );
+    if m.log_open {
+        c.button(
+            [792., 130., 205., 40.],
+            if m.german { "Zurueck" } else { "Back to guide" },
+            Access(Captions),
+            false,
+        );
+        c.text(
+            287.,
+            200.,
+            2,
+            if m.german {
+                "Letzte Signale"
+            } else {
+                "Recent sound captions"
+            },
+            WHITE,
+        );
+        if m.bells.log.is_empty() {
+            c.text(
+                287.,
+                254.,
+                1,
+                if m.german {
+                    "Noch keine Signale"
+                } else {
+                    "No town bells yet. Captions work with sound off."
+                },
+                SOFT,
+            );
+        }
+        for (i, (day, line)) in m.bells.log.iter().enumerate() {
+            let y = 248. + i as f32 * 40.;
+            c.text(287., y, 1, &format!("D{day}"), GOLD);
+            c.text(395., y, 1, line, WHITE);
+        }
+        c.button(
+            [287., 590., 345., 46.],
+            &format!("F11  /  {}", m.bells.label()),
+            Access(Sound),
+            m.bells.level > 0,
+        );
+        c.button(
+            [648., 590., 345., 46.],
+            if m.german {
+                "F1 Schliessen"
+            } else {
+                "F1 Close"
+            },
+            Access(Guide),
+            false,
+        );
+        return;
+    }
     let mut lines = GUIDE;
     lines[1] = TIPS[advice(&g.city)];
     if g.city.total.people > 0 {
@@ -328,8 +390,13 @@ fn guide(c: &mut Canvas<Button>, g: &Meadow) {
                     [m.bells.level as usize]
             };
             format!("{name}   {level}")
-        } else if on {
-            format!("{name}   +")
+        } else if matches!(a, Mono | Lens | Still) {
+            let status = if m.german {
+                ["aus", "an"]
+            } else {
+                ["off", "on"]
+            };
+            format!("{name}   {}", status[usize::from(on)])
         } else {
             name.to_owned()
         };
@@ -345,6 +412,15 @@ fn guide(c: &mut Canvas<Button>, g: &Meadow) {
             on,
         )
     }
+    c.button(
+        [792., 130., 205., 40.],
+        if m.german { "Signale" } else { "Caption log" },
+        Access(Captions),
+        false,
+    );
+    // Keep Shift+Tab from the first control a direct route to Close.
+    let last = c.buttons.len() - 1;
+    c.buttons.swap(last - 1, last);
 }
 fn outline(c: &mut Canvas<Button>, [x, y, w, h]: [f32; 4]) {
     for r in [
@@ -467,6 +543,13 @@ fn silent_keyboard_opening() {
     let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
     let mut g = Meadow::new(&t);
     assert!(!g.access_key(KeyCode::KeyG));
+    g.access_action(Guide);
+    g.access_action(Captions);
+    panel::draw(&mut g);
+    assert!(g.buttons.iter().any(|(_, b)| *b == Access(Sound)));
+    assert!(g.access_key(KeyCode::Escape));
+    assert!(g.access.help && !g.access.log_open);
+    g.access_action(Guide);
     for k in [KeyCode::F1, KeyCode::KeyG, KeyCode::F10, KeyCode::Tab] {
         assert!(g.access_key(k));
         let mesh = panel::draw(&mut g);

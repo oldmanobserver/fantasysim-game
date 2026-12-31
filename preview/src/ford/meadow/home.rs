@@ -251,6 +251,7 @@ impl Meadow {
         next.size = self.size;
         next.cursor = self.cursor;
         next.access.bells = std::mem::take(&mut self.access.bells);
+        next.access.bells.clear_captions();
         next.access.gray = self.access.gray;
         next.access.large = self.access.large;
         next.access.still = self.access.still;
@@ -283,6 +284,7 @@ impl Meadow {
         next.menu.show(Closed);
         next.cursor = self.cursor;
         next.access.bells = std::mem::take(&mut self.access.bells);
+        next.access.bells.clear_captions();
         next.access.gray = self.access.gray;
         next.access.large = self.access.large;
         next.access.still = self.access.still;
@@ -297,6 +299,7 @@ impl Meadow {
         let failed = self.training.failed;
         town.menu = std::mem::take(&mut self.menu);
         town.access.bells = std::mem::take(&mut self.access.bells);
+        town.access.bells.clear_captions();
         town.size = self.size;
         town.cursor = self.cursor;
         *self = *town;
