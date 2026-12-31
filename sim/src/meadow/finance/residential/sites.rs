@@ -2,13 +2,7 @@
 use super::*;
 impl City {
     pub(super) fn estate_land(&self, i: Id) -> bool {
-        i < PLANE
-            && self.root(i) == i
-            && !self.world.lots.contains_key(&i)
-            && !self.world.crises.recovery.sites.contains_key(&i)
-            && self.can_zone(i, Homes)
-            && self.vertical_clear(i)
-            && self.zone_rule(i) == ZoneRule::default()
+        self.vacant_ground(i, Homes)
     }
     /// Search connected street edges. Prefer plots with room for later wings.
     pub fn estate_site(&self, home: Id, width: u8) -> Option<(Id, Plot)> {

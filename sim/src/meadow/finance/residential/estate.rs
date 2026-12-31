@@ -50,49 +50,17 @@ impl City {
         // Changing frontage must never roll a new founding household.
         let base = self.family(id).0 - self.world.society.arrival(id);
         self.world.society.grown_family(id, base);
-        for i in p.cells(id) {
-            self.world.lots.entry(i).or_insert(Lot {
-                kind: Homes,
-                progress: 0,
-            });
-        }
-        self.claim(id, p);
+        self.extend_property(id, p, Homes);
     }
     pub(super) fn extension(&self, id: Id, g: u8) -> Option<Plot> {
-        let old = self.world.plots[&id];
         let (w, d) = [(1, 1), (1, 2), (2, 2), (3, 3), (4, 4), (5, 5), (5, 5)][g as usize];
-        let rule = self.zone_rule(id);
-        let protect = g >= 3 && self.world.society.awaiting();
-        for reverse in [old.reverse, !old.reverse] {
-            let p = Plot {
-                width: w.max(old.width),
-                depth: d.max(old.depth),
-                reverse,
-                ..old
-            };
-            let cells = p.cells(id);
-            if !cells.is_empty()
-                && old.cells(id).iter().all(|i| cells.contains(i))
-                && cells.iter().all(|&i| {
-                    self.root(i) == id
-                        || (g >= 3 && rule == ZoneRule::default() && self.estate_land(i))
-                        || (self.root(i) == i
-                            && self
-                                .world
-                                .lots
-                                .get(&i)
-                                .is_some_and(|l| l.kind == Homes && l.progress == 0)
-                            && !(protect && self.district(i).is_some())
-                            && !self.world.plots.contains_key(&i)
-                            && self.zone_rule(i) == rule
-                            && self.can_zone(i, Homes)
-                            && self.permits_vertical(i, rule))
-                })
-            {
-                return Some(p);
-            }
-        }
-        None
+        self.property_extension(
+            id,
+            Homes,
+            (w, d),
+            g >= 3,
+            g >= 3 && self.world.society.awaiting(),
+        )
     }
     pub(super) fn expand_home(&mut self, id: Id, g: u8, cost: i64) {
         if g == 6
