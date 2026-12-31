@@ -49,6 +49,35 @@ The corrected run completed 5,184,000 realm steps and 31,104,000 city steps. All
 
 Stopped the original pre-fix run after five complete checkpoints. Population rose from 84 to 677 in year one and 2,361 in year five. Yearly processing rose from 37.6 to 407.2 seconds. The 95th percentile day rose from 204 to 1,513 ms. At year five, cash totaled 406,227 crowns, but Map 2 held only 1,260. Employment ranged from 27% to 47% and every city was below 75% on every daily sample in years three through five. Map 5 reached only 103 residents while the other five each passed 440. This is evidence of uneven development and a scaling concern. The different code revisions and overlapping verification work limit precise timing comparisons.
 
+## Opportunity trials
+
+Repeated the Mobility settings below for 25 years per region. Both completed 54,000 city-days and 150 city reload comparisons. The stress scenario combines ancestry, aid and export interruptions. Use the existing report command with target/civ-opportunity.log and target/civ-opportunity-aid.log respectively. All 47 metrics rendered across both timelines.
+
+| Measure | Ordinary | Stress |
+| --- | ---: | ---: |
+| Closing residents | 318 | 300 |
+| Closing business crowns | 1,452,036 | 1,025,896 |
+| Closing household crowns | 276,765 | 262,633 |
+| Closing mean city cash Gini (%) | 19.5 | 17.3 |
+| Closing emergency bills (crowns) | 0 | 0 |
+| First leases | 51 | 51 |
+| Low-employment city-days | 5,066 | 8,327 |
+| Food shortfall city-days | 3,175 | 3,142 |
+| At-risk household-days | 36 | 36 |
+| Household-days below eight crowns per person | 21 | 21 |
+| New sustained poverty spells | 0 | 0 |
+| Sustained recoveries | 0 | 0 |
+| Business operating costs (crowns) | 2,825,654 | 2,636,025 |
+| Resolved flash floods | 150 | 150 |
+| Immediate household losses across all three hazards (crowns) | 19,920 | 19,752 |
+| Crew dispatches (crowns) | 0 | 0 |
+
+Compared with Mobility, closing business cash fell 43.5% and 48.4%. Low employment rose from 1,958 and 3,675 city-days to 9.4% and 15.4% of all city-days. Ordinary firms went from 398,312 crowns in year 21 to over 1.45 million in year 25. Late accumulation persists even with operating expenses.
+
+Both regions saw brief cash shortages but no seven-day poverty spell. At-risk days include homes without wages and with limited savings. The Gini figure averages the six town percentages equally. The isolated street test below separately confirms sustained poverty and recovery. Neither trial demonstrates widespread inherited poverty.
+
+Immediate losses exclude later repayments and lost farm production. No crew was dispatched in these trials. A separate controlled flood verified a 60-crown response prevented charges to cashless homes while untreated homes retained bills through reload. Compare automatic and manual response on identical towns before adjusting disaster frequency.
+
 ## Mobility trials
 
 Use the Generations settings below with 25 years. Auto homes is enabled while general weekly growth is off. Each run includes 54,000 city-days and 150 town comparisons on reload. The stress fixture changes founder ancestry and enables mutual aid as well as interrupting exports. The table compares scenarios, so differences cannot be attributed to a single change.

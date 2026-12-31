@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Opportunity 7 | Record two 25-year trials and the cost of emergencies
+
+Desktop verification 20261230-195450-113 passed including 512 tests, replay, graphics and route targets. Both trials passed 25 annual checkpoints. Business reserves declined against Mobility but late accumulation and longer employment shortfalls merit follow-up. See Civilization.md.
+
 ## 2026-12-30 | Opportunity 6 | Verify flood exposure and explain household choices
 
 A controlled flood now checks rotated exposure, unpaid bills at zero cash, crew protection and persistence. The targeted test passed. Updated the player guide and synchronized the requirements, design, roadmap and content notes in fantasysim-items feb9a4a.
