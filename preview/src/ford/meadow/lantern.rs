@@ -279,6 +279,34 @@ impl Meadow {
         self.act(Lantern(Look));
     }
 }
+fn import_warning(city: &City) -> String {
+    let cap = i64::from(city.world.economy.relief.policy.cap()) * 2;
+    let f = &city.world.finance;
+    if cap == 0 {
+        return "Local only / no import costs".into();
+    }
+    if f.unlimited {
+        return "No import charge".into();
+    }
+    if f.cash < 2 {
+        return "Too few crowns to import".into();
+    }
+    if f.cash < cap {
+        return "Less than one full order left".into();
+    }
+    format!("Full orders affordable   {}", f.cash / cap)
+}
+#[test]
+fn import_limits_warn_before_depletion() {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    c.world.economy.relief.policy = FoodPolicy::Emergency;
+    c.world.finance.cash = 192;
+    assert_eq!(import_warning(&c), "Full orders affordable   1");
+    c.world.finance.cash = 190;
+    assert!(import_warning(&c).starts_with("Less"));
+    c.world.finance.cash = 1;
+    assert!(import_warning(&c).starts_with("Too few"));
+}
 pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
     let city = &g.city;
     let menu = &g.lantern;
@@ -332,8 +360,8 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             let r = &e.relief;
             for (label, policy) in [
                 ("Local only", FoodPolicy::Local),
-                ("Cover up to 24", FoodPolicy::SafetyNet),
-                ("Cover up to 96", FoodPolicy::Emergency),
+                ("24   /   max 48 cr", FoodPolicy::SafetyNet),
+                ("96   /   max 192 cr", FoodPolicy::Emergency),
             ] {
                 tool(label, ReliefOrder(policy), policy == r.policy);
             }
@@ -352,6 +380,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                     )
                 ),
                 format!("Last order   {} meals", r.ordered),
+                import_warning(city),
                 format!("Total imports   {} meals", r.imported),
                 format!("Total cost   {} crowns", r.paid),
                 if city.world.finance.unlimited {
@@ -391,19 +420,13 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             } else {
                 lines.push("Select a home to check supply.".into());
             }
-            if !city.world.finance.unlimited
-                && city.world.finance.cash < 2
-                && r.policy != FoodPolicy::Local
-            {
-                lines.push("Too few crowns to import".into());
-            }
             (
                 "Food supply",
                 lines,
                 [
                     "After each meal, cover shortages",
                     "at staffed markets for 2 crowns",
-                    "per meal, up to the city limit.",
+                    "per portion. Check funds often.",
                     "Residents collect food by road.",
                 ],
             )

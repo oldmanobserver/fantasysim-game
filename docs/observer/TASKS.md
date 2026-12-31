@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | FO-H | Reduce inspection work and expose emergency buying risk
+
+Grouped district summary matches the earlier calculation. Both six-city checks passed after retrying compilation. Five-year beta failed the no-missed-meals gate for local response. Added late_response and full-order cost guidance. All six lantern filter tests passed.
+
 ## 2026-12-30 | FO-G | Keep recent town bells readable in the keyboard guide
 
 F1 shows eight dated captions even with audio off. Clear captions between towns and show text toggle states. Fixed reverse tab order. 151 Meadow tests passed with three ignored.

@@ -182,6 +182,63 @@ fn link_status(g: &Meadow, id: Id) -> String {
     links.join("\n")
 }
 
+// Count public seats and hungry homes in one traversal of the plot roots.
+fn district_summary(city: &City, network: Option<Id>) -> ([u32; 2], usize) {
+    let mut seats = [0; 2];
+    let mut hungry = 0;
+    for (&id, plot) in &city.world.plots {
+        let lot = city.world.lots[&id];
+        if !lot.built() || network.is_some_and(|n| city.network[plot.front as usize] != n) {
+            continue;
+        }
+        match lot.kind {
+            Homes => hungry += usize::from(city.hungry(id)),
+            Clinic => seats[0] += city.civic_capacity(id),
+            School => seats[1] += city.civic_capacity(id),
+            _ => {}
+        }
+    }
+    (seats, hungry)
+}
+#[test]
+fn district_summary_matches_individual_checks() -> Result<(), String> {
+    let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
+    let pos = tile(44, 46).unwrap();
+    city.author(creator::Action::Village, pos, pos)?;
+    for _ in 0..1440 {
+        city.step();
+    }
+    for net in std::iter::once(None).chain(
+        city.districts
+            .keys()
+            .copied()
+            .filter(|&n| n != SIZE)
+            .map(Some),
+    ) {
+        let plots = city
+            .world
+            .plots
+            .keys()
+            .copied()
+            .filter(|&id| net.is_none() || city.district(id) == net);
+        let seats = [Clinic, School].map(|k| {
+            plots
+                .clone()
+                .filter(|i| city.world.lots[i].kind == k)
+                .map(|id| city.civic_capacity(id))
+                .sum()
+        });
+        let hungry = plots
+            .filter(|&id| {
+                city.world.lots[&id].kind == Homes
+                    && city.world.lots[&id].built()
+                    && city.hungry(id)
+            })
+            .count();
+        assert_eq!(district_summary(&city, net), (seats, hungry));
+    }
+    Ok(())
+}
 pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     let mut c = Canvas::new(
         2. * g.scale() / g.size.0 as f32,
@@ -219,18 +276,8 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
             std::array::from_fn(|i| district.staffed[i] * city.effective_capacity(i));
         // Public seats are per worker and include each building's active design bonus.
         if d.people > 0 {
-            for (i, k) in SERVICES.iter().enumerate().filter(|(_, k)| k.special()) {
-                places[i] = city
-                    .world
-                    .plots
-                    .keys()
-                    .filter(|&&id| {
-                        city.world.lots[&id].kind == *k
-                            && (local.is_none() || city.district(id) == network)
-                    })
-                    .map(|&id| city.civic_capacity(id))
-                    .sum();
-            }
+            let (seats, hungry) = district_summary(city, network);
+            places[3..].copy_from_slice(&seats);
             let box1 = [x, 85., 328., 232.];
             c.panel(box1, BG);
             c.buttons.push((box1, Ignore));
@@ -305,17 +352,6 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                         && network.is_none_or(|n| {
                             city.district(r.farm) == Some(n) || city.district(r.market) == Some(n)
                         })
-                })
-                .count();
-            let hungry = city
-                .world
-                .plots
-                .keys()
-                .filter(|&&id| {
-                    city.world.lots[&id].kind == Homes
-                        && city.world.lots[&id].built()
-                        && city.hungry(id)
-                        && network.is_none_or(|n| city.district(id) == Some(n))
                 })
                 .count();
             let status = if blocked > 0 {
@@ -640,7 +676,9 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                             };
                             c.text(x, y + 137., 0, &note, SOFT);
                         }
-                        c.button([x, y + 226., 295., 36.], label, action, false);
+                        if g.lesson.is_none() {
+                            c.button([x, y + 226., 295., 36.], label, action, false);
+                        }
                     }
                 }
                 for (i, line) in link_status(g, id).lines().enumerate() {
