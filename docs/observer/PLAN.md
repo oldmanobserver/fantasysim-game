@@ -2,6 +2,10 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Mobility | December 30
+
+See the [25-year comparisons](Civilization.md#mobility-trials). Next test unequal starting districts, limited job access and changes in fortunes across several seeds. Investigate high firm balances and the difference between cash poverty and physical food shortages. Keep the isolated street recovery test and the first lease test in the review.
+
 ## Generations | December 30
 
 Read the [ordinary and stress results](Civilization.md#generations-trials). Next test housing supply at maturity and count reasons for delayed first leases. Include lower household reserves and several seeds. Keep job loss and meal shortfalls visible alongside formal hardship. Monitor Windows stability across repeated runs.

@@ -49,6 +49,32 @@ The corrected run completed 5,184,000 realm steps and 31,104,000 city steps. All
 
 Stopped the original pre-fix run after five complete checkpoints. Population rose from 84 to 677 in year one and 2,361 in year five. Yearly processing rose from 37.6 to 407.2 seconds. The 95th percentile day rose from 204 to 1,513 ms. At year five, cash totaled 406,227 crowns, but Map 2 held only 1,260. Employment ranged from 27% to 47% and every city was below 75% on every daily sample in years three through five. Map 5 reached only 103 residents while the other five each passed 440. This is evidence of uneven development and a scaling concern. The different code revisions and overlapping verification work limit precise timing comparisons.
 
+## Mobility trials
+
+Use the Generations settings below with 25 years. Auto homes is enabled while general weekly growth is off. Each run includes 54,000 city-days and 150 town comparisons on reload. The stress fixture changes founder ancestry and enables mutual aid as well as interrupting exports. The table compares scenarios, so differences cannot be attributed to a single change.
+
+| Measure | Ordinary | Stress |
+| --- | ---: | ---: |
+| Year 20 residents | 228 | 219 |
+| Year 25 residents | 307 | 301 |
+| First leases by year 20 | 16 | 7 |
+| First leases by year 25 | 47 | 50 |
+| Births / deaths | 102 / 60 | 90 / 35 |
+| Work recruits | 50 | 31 |
+| Low-employment city-days | 1,958 | 3,675 |
+| Food shortfall city-days | 3,166 | 2,902 |
+| Daily tier increases / decreases | 58 / 4 | 57 / 3 |
+| Household-days under eight crowns per person | 0 | 0 |
+| Closing business crowns | 2,569,156 | 1,987,972 |
+
+The first leases occurred in years 19 and 20 respectively. Both earlier Generations runs recorded zero by year 20. Forming a household moves an existing person. Births, migration, recruitment and enrollment at other homes also affect the population.
+
+**Hardship.** The six export interruption years averaged 374.7 low-employment city-days versus 75.1 in the other stress years. Food shortfalls averaged 116.3 versus 116.0. Residents experienced shortages even though neither region recorded cash poverty. Tier movements are daily changes at continuing households, not distinct individuals or parent-child comparisons. These runs do not demonstrate multigenerational poverty.
+
+**Separate recovery test.** The poverty_and_recovery_on_a_street_without_jobs regression starts with housing and closed exports for 30 days. Poverty persists through reload. Trade reopens and new industry and commerce support recovery within 60 days. Closing exports and removing these employers produces a new spell and a downward tier change within 240 days. No balance edits are needed.
+
+**Next experiments.** Vary starting districts, wealth and trade access across seeds. Track workers per home and recurring business costs. Compare conditions before and after losing employers. The very high business balances and rare downward mobility warrant review before assuming long-run balance.
+
 ## Generations trials
 
 For the ordinary run set OBSERVER_CIV_STRESS and OBSERVER_CIV_AID to off. Set both to on for the stress run. Keep OBSERVER_CIV_ZONING off. The stress fixture rotates the starting residents across human, dwarf and elf ancestry and suspends outside sales in all towns on days 91 through 180 in years 2, 6, 10, 14 and 18. These interruptions only occur in this test. Physical intercity routes continue operating. No mutual aid grants were paid. The scenarios have different populations and cannot isolate a causal ancestry or aid effect.

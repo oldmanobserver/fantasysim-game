@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Mobility 6 | Record the 25-year housing and hardship comparisons
+
+Both 25-year runs passed. Checked 40 dashboard measures over both full histories. Verify passed 508 tests, replay, capture and route targets. The extended relapse test passed separately. Updated design documents in fantasysim-items at 07f3837. See docs/observer/Civilization.md for findings and limits.
+
 ## 2026-12-30 | Mobility 5 | Verify a recovered neighborhood can fall back into poverty
 
 Extended the employment test to remove local businesses and close outside sales after a recovery. A new poverty spell and downward tier movement occurred, and the ledger and reload checks passed.
