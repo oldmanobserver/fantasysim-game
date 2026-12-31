@@ -199,6 +199,41 @@ impl City {
             p.votes[0], p.votes[1]
         )
     }
+    pub fn treasury_advice(&self) -> Vec<String> {
+        let f = &self.world.finance;
+        let mut lines = Vec::new();
+        if self.world.politics.rebellion() {
+            lines.push("Tax strike. Homes pay nothing.".into());
+            lines.push("Cut tax to 10% for relief.".into());
+        } else if self.world.politics.pressure >= 7 || f.tax >= 25 {
+            lines.push(format!(
+                "Strike pressure   {} / 14",
+                self.world.politics.pressure
+            ));
+            lines.push("Lower tax before a strike.".into());
+        }
+        if f.arrears > 0 || self.finance_budget() != f.funding {
+            lines.push("Crisis cap limits funding to 50%.".into());
+            lines.push("Check unpaid bills and Banking.".into());
+        } else if f.net < 0 {
+            lines.push(format!("At this loss, {} days of cash.", f.cash / (-f.net)));
+            lines.push("Review the daily breakdown.".into());
+        } else {
+            lines.push("Receipts settle at midnight.".into());
+        }
+        if f.hardship > 0 {
+            lines.push(format!("{} homes under strain", f.hardship));
+        }
+        if f.breakdown.payroll > f.spending / 2 {
+            lines.push("Payroll exceeds half of bills.".into());
+        }
+        if !f.exports {
+            lines.push("Exports stopped. Review trade.".into());
+        }
+        lines.push(format!("7-day estimate   {:+}", f.weekly_net()));
+        lines.truncate(6);
+        lines
+    }
     pub fn politics_lines(&self) -> Vec<String> {
         let p = &self.world.politics;
         let name = |id: Option<Id>| id.map_or("-".into(), |n| n.to_string());

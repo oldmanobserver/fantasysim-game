@@ -694,8 +694,10 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                     )
                 } else if city.staffed(id) {
                     let i = l.kind.service().unwrap();
-                    let gap =
-                        local.map_or(0, |d| d.people.saturating_sub(totals.services[i].capacity));
+                    let gap = local.map_or(0, |d| {
+                        (if i == 4 { d.pupils } else { d.people })
+                            .saturating_sub(totals.services[i].capacity)
+                    });
                     let capacity = if l.kind.special() {
                         city.civic_capacity(id)
                     } else {

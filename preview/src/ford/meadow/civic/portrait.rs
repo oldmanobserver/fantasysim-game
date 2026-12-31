@@ -222,18 +222,19 @@ pub(in crate::ford::meadow) fn service_card(c: &mut Canvas<Button>, g: &Meadow, 
             city.service_price(k)
         ),
         format!(
-            "{} {}    {} {} per day",
+            "{} workers   {} upkeep + {} wages",
             k.required(),
-            if k.required() == 1 {
-                "worker"
-            } else {
-                "workers"
-            },
             k.upkeep(),
-            if k.upkeep() == 1 { "crown" } else { "crowns" }
+            u32::from(k.required()) * 12
         ),
         format!("Base capacity for {} people", k.capacity()),
     ];
+    if k.is_sport() {
+        lines.push(format!(
+            "Weekly base cost {}   Gate varies",
+            7 * (k.upkeep() + 12 * u32::from(k.required()))
+        ));
+    }
     if let Some(note) = city.sponsorship(k) {
         lines.push(note);
     }
@@ -392,6 +393,15 @@ pub(super) fn main_card(c: &mut Canvas<Button>, g: &Meadow) {
                 SOFT,
             );
             c.text(922., 405., 0, "Place on the surface near a road.", WHITE);
+        } else if b == Tool(School) {
+            c.text(
+                922.,
+                386.,
+                1,
+                &format!("{} pupils per school", g.city.capacity[4]),
+                GOLD,
+            );
+            c.text(922., 414., 0, "1 teacher   5 upkeep + 12 base pay", SOFT);
         } else if b == Tool(Clinic) {
             if let Some(report) = g.city.care_report(g.hover, Some(g.civic)) {
                 let summary = if report.recovery_design {
@@ -400,7 +410,7 @@ pub(super) fn main_card(c: &mut Canvas<Button>, g: &Meadow) {
                     format!("Capacity for {} people", report.places)
                 };
                 c.text(922., 386., 1, &summary, GOLD);
-                c.text(922., 414., 0, "Estimate assumes one worker.", SOFT);
+                c.text(922., 414., 0, "1 healer   5 upkeep + 12 base pay", SOFT);
             }
         }
     }

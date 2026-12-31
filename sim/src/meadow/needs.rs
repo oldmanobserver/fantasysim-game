@@ -69,6 +69,7 @@ pub struct ServiceTotals {
     pub capacity: u32,
     pub need: u32,
     pub gaps: u32,
+    pub short: u32,
 }
 
 impl City {
@@ -120,6 +121,23 @@ impl City {
         let mut hungry = 0;
         let mut building = 0;
         let mut seats = BTreeMap::<Id, [u32; 2]>::new();
+        let mut extra_space = BTreeMap::<Id, [u32; 2]>::new();
+        for site in self.world.services.sites.values() {
+            if let Some(net) = site
+                .road
+                .map(|r| self.network[r as usize])
+                .filter(|&n| n != SIZE)
+            {
+                let base = site.kind.capacity();
+                match site.kind {
+                    Hospital => extra_space.entry(net).or_default()[0] += base,
+                    University | Library | Guild | Academy => {
+                        extra_space.entry(net).or_default()[1] += base
+                    }
+                    _ => {}
+                }
+            }
+        }
         for &id in self.world.plots.keys() {
             if network.is_some() && self.district(id) != network {
                 continue;
@@ -135,8 +153,15 @@ impl City {
                 Homes => building += 1,
                 Clinic | School if lot.built() => {
                     let net = self.district(id).unwrap_or(SIZE);
-                    seats.entry(net).or_default()[usize::from(lot.kind == School)] +=
-                        self.civic_capacity(id);
+                    if lot.kind == School && self.classrooms(id) {
+                        extra_space.entry(net).or_default()[1] += self.capacity[4];
+                    }
+                    if lot.kind == Clinic {
+                        if self.clinic_wing(id) == Some(services::Wing::Ward) {
+                            extra_space.entry(net).or_default()[0] += self.capacity[3] / 2;
+                        }
+                        seats.entry(net).or_default()[0] += self.civic_capacity(id);
+                    }
                 }
                 _ => {}
             }
@@ -151,6 +176,7 @@ impl City {
             let mut capacity = 0;
             let mut need = 0;
             let mut gaps = 0;
+            let mut short = 0;
             for (&net, local) in &self.districts {
                 if network.is_some_and(|selected| net != selected) {
                     continue;
@@ -168,7 +194,10 @@ impl City {
                     let unit = self.capacity[i].max(1);
                     let demand = if i == 4 { local.pupils } else { local.people };
                     // Never recommend construction to replace temporarily lost seats.
-                    let physical = (local.open[i] * unit).max(available) + local.pending[i] * unit;
+                    let existing =
+                        local.open[i] * unit + extra_space.get(&net).map_or(0, |v| v[i - 3]);
+                    let physical = existing.max(available) + local.pending[i] * unit;
+                    short += demand.saturating_sub(available);
                     local.needs[i].min(demand.saturating_sub(physical).div_ceil(unit))
                 };
                 need += additional;
@@ -178,6 +207,7 @@ impl City {
                 capacity,
                 need,
                 gaps,
+                short,
             }
         });
         PlanningTotals {
@@ -219,6 +249,7 @@ impl City {
                 capacity,
                 need,
                 gaps,
+                short,
             } = services[i];
             let (priority, reason) = if need > 0 {
                 (Shortage, format!("Extra sites needed   {need}"))
@@ -229,10 +260,17 @@ impl City {
                 )
             } else if d.pending[i] > 0 {
                 (Covered, format!("Under construction   {}", d.pending[i]))
-            } else if i >= 3 && capacity < if i == 4 { d.pupils } else { population } {
-                (Consider, "Check funding and access".into())
+            } else if short > 0 {
+                let cause = if self.finance_budget() < 100 || self.world.budgets.civic(kind) < 100 {
+                    "Review funding"
+                } else {
+                    "Check access and staff"
+                };
+                (Consider, format!("{cause}   {short} short"))
             } else if i == 4 && d.pupils == 0 {
                 (Optional, "No pupils waiting".into())
+            } else if i == 4 {
+                (Covered, format!("{} pupils   {capacity} places", d.pupils))
             } else if population > 0 && capacity == population {
                 (Consider, "At capacity".into())
             } else if capacity == 0 {
@@ -240,7 +278,11 @@ impl City {
             } else {
                 (Covered, format!("Capacity   {capacity} residents"))
             };
-            let detail=format!("Capacity   {capacity}     Staffed sites   {} of {}     Under construction   {}     Districts short   {gaps}",d.staffed[i],d.open[i],d.pending[i]);
+            let detail = if i == 4 {
+                format!("Pupils {}    Places {capacity}    Staffed {} of {}    Building {}    Districts short {gaps}",d.pupils,d.staffed[i],d.open[i],d.pending[i])
+            } else {
+                format!("Capacity   {capacity}     Staffed sites   {} of {}     Under construction   {}     Districts short   {gaps}",d.staffed[i],d.open[i],d.pending[i])
+            };
             rows.push(Need {
                 category: category(kind),
                 priority,

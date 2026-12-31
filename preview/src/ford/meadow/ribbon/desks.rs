@@ -511,6 +511,60 @@ fn treasury(c: &mut Board, g: &Meadow) {
                 false,
             );
         }
+        6 => {
+            let d = &f.breakdown;
+            let [farms, commerce, industry] = d.firms;
+            for (column, (title, rows)) in [
+                (
+                    "Receipts",
+                    [
+                        ("Homes", d.homes),
+                        ("Shops", commerce),
+                        ("Industry", industry),
+                        ("Farms", farms),
+                        ("Licenses", d.licenses),
+                        ("Rent", d.rent),
+                        ("Events", d.events),
+                        ("Tourism", d.tourism),
+                        ("Duties + exchange", d.duties + d.exchange),
+                        ("Other / rounding", f.revenue - d.income()),
+                    ],
+                ),
+                (
+                    "Bills",
+                    [
+                        ("Public wages", d.payroll),
+                        ("Roads + upkeep", d.maintenance),
+                        ("Institutions", d.institutions),
+                        ("Administration", d.administration),
+                        ("Imports", d.imports),
+                        ("Interest", f.interest),
+                        ("Other / rounding", f.spending - d.costs() - f.interest),
+                        ("Daily net", f.net),
+                        ("7-day estimate", f.weekly_net()),
+                        ("30-day estimate", f.monthly_net()),
+                    ],
+                ),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let x = 245. + 315. * column as f32;
+                card(c, x, 350., 308., 244., title);
+                for (index, (label, n)) in rows.into_iter().enumerate() {
+                    let y = 384. + 20. * index as f32;
+                    line(c, x + 12., y, label, SOFT);
+                    c.fitted(
+                        x + 192.,
+                        y,
+                        104.,
+                        0,
+                        &grouped(n),
+                        if n < 0 { GOLD } else { WHITE },
+                    );
+                }
+            }
+        }
         4 => history(c, g),
         _ => {
             row(0, "Base tax", f.tax, TaxDown, TaxUp, 5);
@@ -538,6 +592,12 @@ fn treasury(c: &mut Board, g: &Meadow) {
             );
             c.button(
                 [260., 535., 262., 38.],
+                "Daily breakdown",
+                BudgetPage(6),
+                false,
+            );
+            c.button(
+                [535., 535., 296., 38.],
                 "Compare income & bills",
                 BudgetPage(4),
                 false,
@@ -552,7 +612,7 @@ fn treasury(c: &mut Board, g: &Meadow) {
         "Tax collects from homes and firms.".into(),
         "Above 15%, cottage income falls.".into(),
         "At 25%, new firms grow slower.".into(),
-        "Funding changes bills and seats.".into(),
+        format!("Selected {}%   /   Active {rate}%", f.funding),
         format!("Live households     {}", city.total.households),
         format!(
             "Booked day {}    Homes {}    Firms {}",
@@ -561,7 +621,7 @@ fn treasury(c: &mut Board, g: &Meadow) {
             f.firms.len()
         ),
         format!("Loans {}    Bonds {}", f.debt - f.bonds, f.bonds),
-        format!("Wages {}   /   Duties {}", f.wages, f.customs),
+        format!("All wages {}   /   Duties {}", f.wages, f.breakdown.duties),
     ]
     .iter()
     .enumerate()
@@ -598,7 +658,9 @@ fn treasury(c: &mut Board, g: &Meadow) {
                 };
                 (
                     format!("Funding  {}%  to  {next}%", f.funding),
-                    if next > f.funding {
+                    if rate != f.funding || f.arrears > 0 {
+                        "Crisis cap stays at 50%"
+                    } else if next > f.funding {
                         "More service capacity and cost"
                     } else if next < f.funding {
                         "Less service capacity and cost"
@@ -670,19 +732,16 @@ fn treasury(c: &mut Board, g: &Meadow) {
             line(c, 1085., 530., "Preview only", GOLD);
         }
     } else {
-        card(c, 918., 356., 336., 208., "Reading this report");
-        for (i, t) in [
-            "Accounts update at midnight.",
-            "Live homes can differ from the",
-            "last set of booked accounts.",
-            "",
-            "Tax and funding have a preview.",
-            "Apply confirms a change.",
-        ]
-        .iter()
-        .enumerate()
-        {
-            line(c, 932., 396. + i as f32 * 25., t, WHITE)
+        card(c, 918., 356., 336., 208., "Treasurer's advice");
+        for (i, t) in city.treasury_advice().iter().enumerate() {
+            c.fitted(
+                932.,
+                396. + i as f32 * 25.,
+                306.,
+                0,
+                t,
+                if i == 0 { GOLD } else { WHITE },
+            );
         }
     }
 }
