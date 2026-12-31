@@ -21,6 +21,7 @@ pub(super) struct Building {
 
 fn dimensions(kind: Use) -> &'static [(u8, u8)] {
     match kind {
+        Commerce => &[(1, 1), (1, 2), (2, 2), (3, 3), (4, 4), (5, 5)],
         _ => &[],
     }
 }
@@ -193,4 +194,48 @@ fn development_prices() {
         }
         .valid(1, kind, 1));
     }
+}
+
+#[cfg(test)]
+fn growing_site(kind: Use) -> (City, Id) {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let id = tile(12, 6).unwrap();
+    let front = tile(12, 5).unwrap();
+    c.edit(tile(1, 5).unwrap(), tile(26, 5).unwrap(), Road);
+    let (width, depth) = if kind == Farms { (2, 3) } else { (1, 1) };
+    c.extend_property(
+        id,
+        Plot {
+            front,
+            width,
+            depth,
+            reverse: false,
+        },
+        kind,
+    );
+    c.world.lots.get_mut(&id).unwrap().progress = 6;
+    (c, id)
+}
+#[cfg(test)]
+fn check_growth(kind: Use, areas: [usize; 6]) {
+    let (mut c, id) = growing_site(kind);
+    for (g, expected) in areas.into_iter().enumerate() {
+        let q = c.quote_building(id, kind, g as u8).expect("clear site");
+        assert_eq!(q.plot.cells(id).len(), expected);
+        assert_eq!(q.land, 20 * (expected - c.property(id).len()) as i64);
+        c.extend_property(id, q.plot, kind);
+        assert!(c.world.valid_plots(&c.civic));
+        assert!(c.property(id).iter().all(|&i| c.root(i) == id));
+    }
+}
+#[test]
+fn commerce_development() {
+    check_growth(Commerce, [1, 2, 4, 9, 16, 25]);
+    let (mut c, id) = growing_site(Commerce);
+    c.edit(id + SIDE, id + SIDE, Road);
+    assert_eq!(
+        c.quote_building(id, Commerce, 1).unwrap().plot,
+        c.world.plots[&id]
+    );
+    assert!(c.quote_building(id, Commerce, 2).is_none());
 }
