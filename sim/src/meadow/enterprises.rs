@@ -259,12 +259,7 @@ impl City {
             return 1;
         };
         let area = usize::from(plot.depth) * usize::from(plot.width);
-        let base = match w.lots[&id].kind {
-            Farms => 2 + area / 2,
-            Commerce => 2 + area,
-            Industry => 3 + area,
-            _ => return 1,
-        };
+        let base = site_jobs(w.lots[&id].kind, area);
         let funded = w.finance.firms.get(&id).map_or(1, |a| {
             let wage = a.bid + w.enterprises.base_wage(id, w.lots[&id].kind);
             let funding = (a.cash / (2 * wage)).clamp(1, 24) as usize;
@@ -1154,5 +1149,21 @@ mod tests {
         }
         assert!(copy.world == c.world);
         Ok(())
+    }
+}
+
+fn site_jobs(kind: Use, area: usize) -> usize {
+    match kind {
+        Farms => 2 + area / 2,
+        Commerce => 2 + area,
+        Industry => 3 + area,
+        _ => 1,
+    }
+}
+#[test]
+fn premises_capacity_baseline() {
+    for (kind, small, large) in [(Farms, 5, 10), (Commerce, 8, 18), (Industry, 9, 19)] {
+        assert_eq!(site_jobs(kind, 6), small);
+        assert_eq!(site_jobs(kind, 16), large);
     }
 }
