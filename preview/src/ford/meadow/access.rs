@@ -3,6 +3,8 @@ use super::super::ui::{Canvas, BG, GOLD, SOFT, WHITE};
 use super::*;
 #[path = "advice.rs"]
 mod alerts;
+mod athletics;
+use observer_sim::meadow::sports::Sport;
 use Action::*;
 use Button::Access;
 
@@ -13,6 +15,8 @@ pub(super) struct Menu {
     pub(super) large: bool,
     pub(super) immersive: bool,
     log_open: bool,
+    sports_open: bool,
+    practice: Option<Sport>,
     german: bool,
     pub(super) bells: bells::Bells,
     pub(super) still: bool,
@@ -22,6 +26,9 @@ pub(super) struct Menu {
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Action {
     Captions,
+    Sports,
+    Train(Sport),
+    EndPractice,
     Guide,
     Advice(alerts::Command),
     Lessons,
@@ -52,13 +59,39 @@ impl Meadow {
         self.mark = true;
         self.stroke = None;
         match a {
+            Sports => {
+                self.access.sports_open = !self.access.sports_open;
+                self.access.help = true;
+                self.access.log_open = false;
+                self.access.focus = None;
+            }
+            Train(_) | EndPractice => {
+                self.access.sports_open = false;
+                self.access.help = false;
+                self.access.focus = None;
+                self.access.practice = if let Train(sport) = a {
+                    self.act(Button::Tool(Inspect));
+                    Some(sport)
+                } else {
+                    if self
+                        .access
+                        .practice
+                        .is_some_and(|s| self.facility == Some(s.kind()))
+                    {
+                        self.act(Button::Tool(Inspect));
+                    }
+                    None
+                };
+            }
             Advice(cmd) => self.advisor_action(cmd),
             ReviewTown => {
+                self.access.practice = None;
                 self.access.help = false;
                 self.access.focus = None;
                 self.guide_choices();
             }
             Lessons => {
+                self.access.practice = None;
                 self.access.help = false;
                 self.access.focus = None;
                 self.access.advisor.open = false;
@@ -69,6 +102,7 @@ impl Meadow {
                 self.access.focus = None;
             }
             Guide => {
+                self.access.sports_open = false;
                 self.access.log_open = false;
                 self.access.advisor.open = false;
                 self.access.help = !self.access.help;
@@ -130,6 +164,7 @@ impl Meadow {
             }
             F10 => Lens,
             Escape if self.access.help && self.access.advisor.open => Advice(alerts::Command::Back),
+            Escape if self.access.help && self.access.sports_open => Sports,
             Escape if self.access.help && self.access.log_open => Captions,
             Escape if self.access.help => Guide,
             Escape if self.access.immersive => Hide,
@@ -301,9 +336,14 @@ fn guide(c: &mut Canvas<Button>, g: &Meadow) {
     }
     c.panel([252., 115., 776., 551.], BG);
     c.rect([252., 115., 776., 3.], GOLD);
-    c.text(
-        287.,
+    if m.sports_open {
+        athletics::choices(c, g);
+        return;
+    }
+    c.fitted(
+        274.,
         144.,
+        128.,
         2,
         if g.training.can_review {
             if m.german {
@@ -312,9 +352,9 @@ fn guide(c: &mut Canvas<Button>, g: &Meadow) {
                 "Town guide"
             }
         } else if m.german {
-            "ALDER VALE    /    ERSTE SCHRITTE"
+            "Erste Schritte"
         } else {
-            "ALDER VALE    /    FIRST STEPS"
+            "First steps"
         },
         GOLD,
     );
@@ -441,10 +481,19 @@ fn guide(c: &mut Canvas<Button>, g: &Meadow) {
         Access(Captions),
         false,
     );
-    // Keep Shift+Tab from the first control a direct route to Close.
+    c.button(
+        [592., 130., 191., 40.],
+        if m.german {
+            "Sportlektionen"
+        } else {
+            "Sports lessons"
+        },
+        Access(Sports),
+        false,
+    );
     if g.training.can_review {
         c.button(
-            [548., 128., 230., 40.],
+            [409., 130., 174., 40.],
             if m.german {
                 "Stadtlektionen"
             } else {
@@ -454,8 +503,10 @@ fn guide(c: &mut Canvas<Button>, g: &Meadow) {
             false,
         );
     }
-    let last = c.buttons.len() - 1;
-    c.buttons.swap(last - 1, last);
+    // Keep Shift+Tab from the first control a direct route to Close.
+    if let Some(index) = c.buttons.iter().position(|(_, b)| *b == Access(Guide)) {
+        c.buttons[index..].rotate_left(1);
+    }
 }
 fn outline(c: &mut Canvas<Button>, [x, y, w, h]: [f32; 4]) {
     for r in [
@@ -503,6 +554,9 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
     let m = &g.access;
     if !m.help && !m.immersive && ribbon::standard(g) {
         alerts::toast(c, g);
+        if let Some(sport) = m.practice {
+            athletics::coach(c, g, sport);
+        }
         if let Some(text) = m.bells.caption() {
             let width = super::super::ui::width(0, text) + 40.;
             let left = 640. - width * 0.5;
