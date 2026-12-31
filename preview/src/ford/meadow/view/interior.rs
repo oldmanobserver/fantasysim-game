@@ -54,7 +54,7 @@ pub(in crate::ford::meadow) fn interior_key(g: &Meadow) -> Option<(Id, i32)> {
             r
         };
         // The arena already has an open roof and its own spectator placements.
-        if g.city.is_arena(root) {
+        if g.city.sport_at(root).is_some() {
             continue;
         }
         nearest = distance;

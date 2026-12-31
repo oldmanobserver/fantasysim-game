@@ -337,10 +337,8 @@ pub(super) fn main_card(c: &mut Canvas<Button>, g: &Meadow) {
         .buttons
         .iter()
         .find_map(|([a, t, w, h], b)| {
-            (matches!(
-                b,
-                Tool(Clinic | School) | Estate(_) | Facility(services::Kind::Arena)
-            ) && x >= *a
+            (matches!(b, Tool(Clinic | School) | Estate(_) | Facility(_))
+                && x >= *a
                 && x < a + w
                 && y >= *t
                 && y < t + h)
@@ -350,12 +348,8 @@ pub(super) fn main_card(c: &mut Canvas<Button>, g: &Meadow) {
     if g.selected.is_some() {
         return;
     }
-    if b == Facility(services::Kind::Arena) {
-        service_card(c, g, services::Kind::Arena);
-        return;
-    }
-    if b == Facility(hospital) {
-        service_card(c, g, hospital);
+    if let Facility(k) = b {
+        service_card(c, g, k);
         return;
     }
     let (name, benefit, advice) = match b {

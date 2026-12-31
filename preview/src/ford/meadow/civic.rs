@@ -98,12 +98,12 @@ pub(super) fn care_site(c: &mut Canvas<Button>, g: &Meadow, id: Id) {
     care::card(c, g, Some(id));
 }
 pub(super) fn options(c: &mut Canvas<Button>, g: &Meadow) {
-    let (x, y) = (15., 357.);
+    let (x, y) = (15., 420.);
     portrait::main_card(c, g);
     let signature = g.facility.and_then(|k| k.signature());
     let style = signature.unwrap_or(g.civic.style);
-    ribbon::frame(c, [x, y, 267., 262.]);
-    c.text(x + 10., y + 11., 1, "Architecture", GOLD);
+    ribbon::frame(c, [x, y, 267., 199.]);
+    c.text(x + 10., y + 5., 1, "Architecture", GOLD);
     if let Some(s) = signature {
         c.text(
             x + 10.,
@@ -123,9 +123,9 @@ pub(super) fn options(c: &mut Canvas<Button>, g: &Meadow) {
             c.button(
                 [
                     x + 10. + (i % 2) as f32 * 126.,
-                    y + 39. + (i / 2) as f32 * 32.,
+                    y + 26. + (i / 2) as f32 * 26.,
                     w,
-                    29.,
+                    24.,
                 ],
                 label,
                 Civic(Action::Style(i as u8)),
@@ -134,7 +134,7 @@ pub(super) fn options(c: &mut Canvas<Button>, g: &Meadow) {
         }
     }
     c.button(
-        [x + 10., y + 139., 247., 29.],
+        [x + 10., y + 104., 247., 24.],
         &format!(
             "Site   {}",
             ["Surface", "Mine", "Canopy", "Loft"][g.layer as usize]
@@ -148,7 +148,7 @@ pub(super) fn options(c: &mut Canvas<Button>, g: &Meadow) {
         ("Serves", g.civic.public())
     };
     c.button(
-        [x + 10., y + 171., 247., 29.],
+        [x + 10., y + 130., 247., 24.],
         &format!("{topic}   {who}"),
         Civic(Action::Access),
         g.civic.access > 0,
@@ -162,7 +162,7 @@ pub(super) fn options(c: &mut Canvas<Button>, g: &Meadow) {
     } else {
         "Style and access differ."
     };
-    c.text(x + 10., y + 208., 0, hint, SOFT);
+    c.text(x + 10., y + 158., 0, hint, SOFT);
     let preview = if g.facility.is_none() && g.estate.is_none() && !g.tool.special() {
         "Choose a building.".into()
     } else if style == 0 {
@@ -170,7 +170,29 @@ pub(super) fn options(c: &mut Canvas<Button>, g: &Meadow) {
     } else {
         g.city.bonus_preview(style, g.tool, g.facility, g.estate)
     };
-    c.text(x + 10., y + 232., 0, &preview, GOLD);
+    c.text(x + 10., y + 177., 0, &preview, GOLD);
+}
+
+#[test]
+fn civic_sport_buttons_select_each_ground_without_covering_architecture() {
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    g.act(Button::Tray(3));
+    for k in services::SPORTS {
+        panel::draw(&mut g);
+        let ([x, y, w, h], _) = g
+            .buttons
+            .iter()
+            .find(|(_, b)| *b == Button::Facility(k))
+            .unwrap();
+        assert!(*y + *h < 420.);
+        assert!(super::super::ui::width(0, k.label()) <= 170., "{k:?}");
+        g.cursor = (*x + *w / 2., *y + *h / 2.);
+        assert!(g.button() == Some(Button::Facility(k)));
+        g.act(Button::Facility(k));
+        assert_eq!(g.facility, Some(k));
+        panel::draw(&mut g);
+        assert!(g.buttons.iter().any(|(_, b)| *b == Civic(Action::Rotate)));
+    }
 }
 
 #[test]

@@ -109,7 +109,7 @@ impl Site {
                 Shelter => [("Occupancy", 25), ("Disaster safety", 30), ("Recovery", 20)],
                 Forge => [("Craft service", 15); 3],
                 Grove => [("Healing service", 15); 3],
-                Arena => [("Sports", 0); 3],
+                Arena | RaceTrack | RuneField | Archery | Pavilion => [("Sports", 0); 3],
                 _ => unreachable!(),
             },
         };

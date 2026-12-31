@@ -58,6 +58,68 @@ impl Sport {
         }
     }
 }
+
+impl Sport {
+    pub fn kind(self) -> services::Kind {
+        use services::Kind::*;
+        match self {
+            Self::Skyball => Arena,
+            Self::Drake => RaceTrack,
+            Self::Rune => RuneField,
+            Self::Moonbow => Archery,
+            Self::Craft => Pavilion,
+        }
+    }
+    pub fn from_kind(k: services::Kind) -> Option<Self> {
+        Self::ALL.into_iter().find(|s| s.kind() == k)
+    }
+}
+impl City {
+    pub fn sport_at(&self, id: Id) -> Option<Sport> {
+        let site = self.world.services.sites.get(&id)?;
+        Sport::from_kind(site.kind).filter(|_| site.progress == 6)
+    }
+    pub fn sport_open(&self, id: Id) -> bool {
+        self.sport_at(id).is_some()
+            && self.world.services.sites[&id].staff > 0
+            && self.service_road(id).is_some()
+    }
+    pub fn next_sport(&self, sport: Sport, after: Option<Id>) -> Option<Id> {
+        let mut ids = self
+            .world
+            .services
+            .sites
+            .keys()
+            .copied()
+            .filter(|&i| self.sport_at(i) == Some(sport));
+        let first = ids.next()?;
+        Some(
+            std::iter::once(first)
+                .chain(ids)
+                .find(|&i| after.is_none_or(|j| j < i))
+                .unwrap_or(first),
+        )
+    }
+    pub fn sport_status(&self, id: Id) -> String {
+        let Some(sport) = self.sport_at(id) else {
+            return "Under construction".into();
+        };
+        if self.service_road(id).is_none() {
+            return "Needs road access".into();
+        }
+        if !self.sport_open(id) {
+            return "Needs staff".into();
+        }
+        let (_, start, end) = sport.schedule();
+        let d = sport.next_day(self.day(), self.minute());
+        if sport.live(self.day(), self.minute()) {
+            format!("Live until {:02}:00", end / 60)
+        } else {
+            format!("Day {d}   {:02}:00 to {:02}:00", start / 60, end / 60)
+        }
+    }
+}
+
 #[test]
 fn weekly_fixtures_have_fifteen_rounds_at_simulation_speed() {
     for s in Sport::ALL {

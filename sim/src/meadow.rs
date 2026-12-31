@@ -464,7 +464,7 @@ impl City {
         )
     }
     pub fn door(&self, id: Id) -> Option<Id> {
-        if self.is_arena(id) {
+        if self.sport_at(id).is_some() {
             return self.service_road(id);
         }
         let id = self.root(id);

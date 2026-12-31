@@ -50,7 +50,7 @@ fn institution(k: Kind) -> &'static str {
         Kitchen | Shelter => "Social welfare",
         Exchange | Merchants => category(Commerce),
         Moonwell | Druids => category(Clinic),
-        Arena => "Sports",
+        Arena | RaceTrack | RuneField | Archery | Pavilion => "Sports",
         Library | Academy | Archive | Runes | Engineering => "Research",
     }
 }
@@ -73,9 +73,9 @@ pub struct ServiceTotals {
 
 impl City {
     pub fn service_advice(&self, k: Kind) -> String {
-        if k == Arena {
-            return if self.next_arena(None).is_some() {
-                self.skyball_status()
+        if let Some(sport) = sports::Sport::from_kind(k) {
+            return if let Some(id) = self.next_sport(sport, None) {
+                self.sport_status(id)
             } else {
                 "Optional sport. Build beside a road.".into()
             };

@@ -267,7 +267,8 @@ pub(super) fn package(m: &mut Mesh, dwarf: bool) {
     }
 }
 pub(super) fn spectator(g: &Meadow, id: Id, seat: u32, m: Option<&mut Mesh>) -> Option<(V, V)> {
-    let cells = services::Kind::Arena.cells(id)?;
+    let site = g.city.world.services.sites.get(&id)?;
+    let cells = site.kind.cells(id)?;
     let mut center = (point(cells[0]) + point(*cells.last()?)) * 0.5;
     if g.layer == 0 {
         for i in cells {
@@ -275,6 +276,20 @@ pub(super) fn spectator(g: &Meadow, id: Id, seat: u32, m: Option<&mut Mesh>) -> 
                 center.y = center.y.max(g.relief.rise(point(i) + corner));
             }
         }
+    }
+    if site.kind != services::Kind::Arena {
+        let front = site.road.map_or(V::Z, |road| {
+            let delta = point(road) - center;
+            if delta.x.abs() > delta.z.abs() {
+                V::X * delta.x.signum()
+            } else {
+                V::Z * delta.z.signum()
+            }
+        });
+        let right = V::new(front.z, 0., -front.x);
+        let local = institutions::sports_grounds::seat(site.kind, seat);
+        let delta = right * local.x + front * local.z;
+        return Some((center + delta + V::Y * local.y, -delta));
     }
     let along = V::Z;
     let side = V::X;

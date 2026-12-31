@@ -72,8 +72,14 @@ pub enum Kind {
     Druids,
     LifeTree,
     Arena,
+    RaceTrack,
+    RuneField,
+    Archery,
+    Pavilion,
 }
 use Kind::*;
+/// Dedicated municipal grounds, ordered by their introduction in the guide.
+pub const SPORTS: [Kind; 5] = [Arena, Archery, RuneField, RaceTrack, Pavilion];
 pub const ALL: [Kind; 15] = [
     TownHall, Bank, Granary, Hospital, University, Guild, Temple, Library, Academy, Forge, Grove,
     Watch, Fire, Kitchen, Shelter,
@@ -96,6 +102,10 @@ pub const SIGNATURES: [Kind; 15] = [
     LifeTree,
 ];
 impl Kind {
+    pub fn is_sport(self) -> bool {
+        SPORTS.contains(&self)
+    }
+
     pub fn signature(self) -> Option<u8> {
         SIGNATURES
             .iter()
@@ -118,6 +128,10 @@ impl Kind {
             Grove => "Elven grove",
             Watch => "Watch house",
             Arena => "Skyball arena",
+            RaceTrack => "Drake racing grounds",
+            RuneField => "Rune capture field",
+            Archery => "Moonbow archery range",
+            Pavilion => "Grand craft pavilion",
             Fire => "Fire station",
             Kitchen => "Soup kitchen",
             Shelter => "Night shelter",
@@ -153,6 +167,10 @@ impl Kind {
             Grove => "Elven healing and culture",
             Watch => "Street safety",
             Arena => "Hosts Skyball matches",
+            RaceTrack => "Hosts drake races",
+            RuneField => "Hosts rune capture matches",
+            Archery => "Hosts moonbow contests",
+            Pavilion => "Hosts artisan trials",
             Fire => "Stops local lightning fires",
             Kitchen => "Farm meals for hungry homes",
             Shelter => "Beds ease local crowding",
@@ -178,7 +196,8 @@ impl Kind {
             return 3;
         }
         match self {
-            Arena | TownHall | Hospital | University | Academy | Forge | Grove => 3,
+            Arena | RaceTrack | RuneField | Pavilion | TownHall | Hospital | University
+            | Academy | Forge | Grove => 3,
             _ => 2,
         }
     }
@@ -187,8 +206,8 @@ impl Kind {
             return 4;
         }
         match self {
-            University | Hospital | Academy => 4,
-            TownHall | Forge | Grove | Guild => 3,
+            University | Hospital | Academy | RaceTrack => 4,
+            TownHall | Forge | Grove | Guild | Pavilion | RuneField => 3,
             _ => 2,
         }
     }
@@ -207,6 +226,10 @@ impl Kind {
             Grove => 580,
             Watch => 270,
             Arena => 800,
+            RaceTrack => 1600,
+            RuneField => 900,
+            Archery => 600,
+            Pavilion => 750,
             Fire => 350,
             Kitchen => 240,
             Shelter => 290,
@@ -234,7 +257,10 @@ impl Kind {
         match self {
             University | Library | Temple | Fire | Watch => 75,
             Hospital | Forge | Grove => 60,
-            Arena => 64,
+            Arena | RuneField => 64,
+            RaceTrack => 96,
+            Archery => 40,
+            Pavilion => 48,
             Granary => 24,
             Kitchen => 16,
             Shelter => 12,

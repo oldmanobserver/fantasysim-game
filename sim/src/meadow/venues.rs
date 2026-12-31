@@ -313,8 +313,8 @@ impl City {
             && self.service_road(id).is_some()
     }
     pub fn venue_kind(&self, id: Id) -> &'static str {
-        if self.is_arena(id) {
-            "Skyball arena"
+        if let Some(sport) = self.sport_at(id) {
+            sport.kind().label()
         } else {
             kind(id)
         }
@@ -336,7 +336,7 @@ impl City {
                     .sites
                     .keys()
                     .copied()
-                    .filter(|&i| self.is_arena(i)),
+                    .filter(|&i| self.sport_at(i).is_some()),
             )
             .collect()
     }
@@ -349,6 +349,15 @@ impl City {
                 .find(|&i| after.is_none_or(|j| j < i))
                 .unwrap_or(first),
         )
+    }
+    pub fn last_sport_day(&self, id: Id) -> Option<u64> {
+        self.world
+            .economy
+            .life
+            .ledgers
+            .get(&id)
+            .map(|b| b.cup_day)
+            .filter(|&d| d > 0)
     }
     pub fn match_day(&self) -> bool {
         sports::Sport::Skyball.next_day(self.day(), 0) == self.day()
@@ -411,19 +420,17 @@ impl City {
             .count() as u32
     }
     pub fn venue_lines(&self, id: Id) -> Vec<String> {
-        if self.is_arena(id) {
+        if let Some(sport) = self.sport_at(id) {
             let site = &self.world.services.sites[&id];
             let mut lines = vec![
                 self.venue_name(id),
                 format!("Civic building    {} staff", site.staff),
-                self.skyball_status(),
-                if self.match_day() {
-                    "Cup match 18:00 to 21:00"
-                } else {
-                    "Practice 18:00 to 21:00"
-                }
-                .into(),
-                format!("Guests {} of 64", self.venue_attendance(id)),
+                self.sport_status(id),
+                format!(
+                    "Guests {} of {}",
+                    self.venue_attendance(id),
+                    sport.kind().capacity()
+                ),
             ];
             if let Some(b) = self.world.economy.life.ledgers.get(&id) {
                 if b.cup_day > 0 {

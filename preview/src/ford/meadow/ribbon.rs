@@ -180,6 +180,66 @@ pub(super) fn top(c: &mut Canvas<Button>, g: &Meadow) {
         )
     }
 }
+fn civic_menu(c: &mut Canvas<Button>, g: &Meadow) {
+    let mut choices = vec![
+        ("7", "Clinic", "300", Tool(Clinic)),
+        ("8", "School", "450", Tool(School)),
+        ("", "More buildings", "", Tray(7)),
+    ];
+    if g.layer == 0 {
+        choices.extend([
+            ("9", "Keep", "900", Estate(CastleKind::Keep)),
+            ("0", "Refuge", "1,300", Estate(CastleKind::Refuge)),
+            ("K", "Citadel", "1,800", Estate(CastleKind::Citadel)),
+        ]);
+    }
+    frame(c, [15., 63., 281., 350.]);
+    c.center(155., 70., 1, "Civic buildings", GOLD);
+    let row = |c: &mut Canvas<Button>, y, key: &str, name: &str, cost: &str, b| {
+        let on = match b {
+            Tool(t) => g.tool == t && g.build.is_none() && g.estate.is_none(),
+            Estate(k) => g.estate == Some(k),
+            Facility(k) => g.facility == Some(k),
+            _ => false,
+        };
+        let ink = if on { BG } else { WHITE };
+        c.button([24., y, 263., 25.], "", b, on);
+        let x = if key.is_empty() {
+            26.
+        } else {
+            c.center(38., y + 5., 0, key, ink);
+            51.
+        };
+        civic::miniature(c, g, b, x, y);
+        c.fitted(x + 28., y + 5., 224. - x - 28., 0, name, ink);
+        c.rect([225., y + 2., 60., 21.], BG);
+        crown(c, 228., y + 7.);
+        c.text(245., y + 5., 0, cost, GOLD);
+    };
+    let mut y = 92.;
+    for (key, name, cost, b) in choices {
+        if b == Tray(7) {
+            c.button([24., y, 263., 25.], name, b, false);
+        } else {
+            row(c, y, key, name, cost, b);
+        }
+        y += 26.;
+    }
+    c.center(155., y + 2., 1, "Sports & recreation", GOLD);
+    y += 26.;
+    for k in services::SPORTS {
+        row(
+            c,
+            y,
+            "",
+            k.label(),
+            &g.city.service_price(k).to_string(),
+            Facility(k),
+        );
+        y += 26.;
+    }
+}
+
 pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
     let city = &g.city;
     alerts::draw(c, g);
@@ -886,20 +946,8 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             "Roads"
         }
         3 => {
-            choices.extend([
-                ("7  Clinic    300", Tool(Clinic)),
-                ("8  School   450", Tool(School)),
-                ("More buildings", Tray(7)),
-                ("Skyball arena", Facility(services::Kind::Arena)),
-            ]);
-            if g.layer == 0 {
-                choices.extend([
-                    ("9  Keep     900", Estate(CastleKind::Keep)),
-                    ("0  Refuge  1300", Estate(CastleKind::Refuge)),
-                    ("K  Citadel  1800", Estate(CastleKind::Citadel)),
-                ])
-            }
-            "Civic buildings"
+            civic_menu(c, g);
+            ""
         }
         4 => {
             let works: &[(&str, Build)] = match g.layer {
@@ -954,15 +1002,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         _ => "",
     };
     if !choices.is_empty() {
-        frame(
-            c,
-            [
-                15.,
-                63.,
-                if g.tray == 3 { 220. } else { 188. },
-                54. + choices.len() as f32 * 38.,
-            ],
-        );
+        frame(c, [15., 63., 188., 54. + choices.len() as f32 * 38.]);
         c.center(109., 76., 2, title, GOLD);
         c.rect([30., 99., 158., 1.], [0.36, 0.21, 0.075]);
         for (i, (s, b)) in choices.into_iter().enumerate() {
@@ -997,51 +1037,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                 c.text(176., y + 9., 0, if i == 0 { "2" } else { "5" }, GOLD);
                 continue;
             }
-            if b == Facility(services::Kind::Arena) {
-                c.button(
-                    [24., y, 202., 33.],
-                    "",
-                    b,
-                    g.facility == Some(services::Kind::Arena),
-                );
-                civic::miniature(c, g, b, 28., y + 4.);
-                c.text(55., y + 9., 0, "Skyball arena", WHITE);
-                crown(c, 159., y + 11.);
-                c.text(
-                    176.,
-                    y + 9.,
-                    0,
-                    &city.service_price(services::Kind::Arena).to_string(),
-                    GOLD,
-                );
-                continue;
-            }
-            if g.tray == 3 && i != 2 {
-                let (key, name, cost) = [
-                    ("7", "Clinic", "300"),
-                    ("8", "School", "450"),
-                    ("", "", ""),
-                    ("", "", ""),
-                    ("9", "Keep", "900"),
-                    ("0", "Refuge", "1,300"),
-                    ("K", "Citadel", "1,800"),
-                ][i];
-                c.button([24., y, 202., 33.], "", b, on);
-                civic::miniature(c, g, b, 53., y + 4.);
-                c.rect([29., y + 5., 21., 23.], BG);
-                c.center(39., y + 9., 0, key, GOLD);
-                c.text(82., y + 9., 0, name, if on { BG } else { WHITE });
-                c.rect([155., y + 5., 68., 23.], BG);
-                crown(c, 159., y + 11.);
-                c.text(176., y + 9., 0, cost, GOLD);
-                continue;
-            }
-            c.button(
-                [24., y, if g.tray == 3 { 202. } else { 170. }, 33.],
-                s,
-                b,
-                on,
-            );
+            c.button([24., y, 170., 33.], s, b, on);
             if let Tool(t) = b {
                 c.rect([25., y + 3., 4., 27.], view::color(t))
             }

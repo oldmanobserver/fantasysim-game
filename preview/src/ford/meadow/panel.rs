@@ -344,7 +344,7 @@ fn inspection(c: &mut Canvas<Button>, g: &Meadow, id: Id) {
 
         _ => {}
     }
-    let mut lines = if city.is_arena(id) {
+    let mut lines = if city.sport_at(id).is_some() {
         vec![]
     } else {
         city.bonus_lines(id)

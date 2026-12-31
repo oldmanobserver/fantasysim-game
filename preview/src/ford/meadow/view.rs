@@ -1576,7 +1576,7 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
             layer == 0
                 && r.leisure
                 && r.at == r.next
-                && g.city.is_arena(i)
+                && g.city.sport_at(i).is_some()
                 && g.city.door(i) == Some(r.at)
         }) {
             let seat = seats.entry(root).or_insert(0);

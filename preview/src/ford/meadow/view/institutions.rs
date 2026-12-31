@@ -4,6 +4,8 @@
 pub(super) mod landmarks;
 #[path = "signatures.rs"]
 mod signatures;
+#[path = "sports_grounds.rs"]
+pub(super) mod sports_grounds;
 #[path = "wonders.rs"]
 mod wonders;
 use super::*;
@@ -81,6 +83,10 @@ fn finished(m: &mut Mesh, k: Kind) {
     landmarks::crown(m, k, p);
     match k {
         Arena => super::social::arena(m, V::Y * 0.08, 3., 3.),
+        RaceTrack => sports_grounds::track(m),
+        RuneField => sports_grounds::field(m),
+        Archery => sports_grounds::range(m),
+        Pavilion => sports_grounds::pavilion(m),
         Exchange | Mint | Engineering | Merchants | Cathedral | GreatForge | Runes | Vault
         | Masons | Ancestors | SacredGrove | Moonwell | Archive | Druids | LifeTree => {
             signatures::draw(m, k, p)
@@ -333,7 +339,7 @@ fn project(m: &mut Mesh, k: Kind, progress: u8, staff: u8, wonder: bool) {
 }
 pub(in crate::ford::meadow) fn portrait(m: &mut Mesh, k: Kind, style: u8) {
     project(m, k, 6, k.required(), false);
-    if k.signature().is_none() {
+    if !k.is_sport() && k.signature().is_none() {
         public_sites::tradition(m, style, 0, k.size() as f32, 0);
     }
 }
@@ -361,7 +367,7 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
             site.staff,
             seats.contains(&Some(id)),
         );
-        if site.progress >= 6 && site.kind != Arena && site.kind.signature().is_none() {
+        if site.progress >= 6 && !site.kind.is_sport() && site.kind.signature().is_none() {
             public_sites::tradition(
                 m,
                 g.city.civic_style(id),
@@ -405,7 +411,7 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
                 );
             }
         }
-        if site.progress == 6 {
+        if site.progress == 6 && !site.kind.is_sport() {
             super::interior::institution(g, m, start, id, front);
         }
         let right = V::new(front.z, 0., -front.x);
@@ -420,7 +426,11 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
 }
 #[test]
 fn models_fit_reserved_land() {
-    for k in services::ALL.into_iter().chain(services::SIGNATURES) {
+    for k in services::ALL
+        .into_iter()
+        .chain(services::SIGNATURES)
+        .chain(services::SPORTS)
+    {
         for progress in [0, 5, 6] {
             let mut m = Mesh::default();
             project(&mut m, k, progress, k.required(), false);
@@ -439,7 +449,11 @@ fn skyline_profiles_differ_at_town_scale() {
     // Compare orthographic heights in quarter-unit increments, independently
     // of the site colors and staff flag.
     let mut profiles = std::collections::BTreeSet::new();
-    for k in services::ALL.into_iter().chain(services::SIGNATURES) {
+    for k in services::ALL
+        .into_iter()
+        .chain(services::SIGNATURES)
+        .chain(services::SPORTS)
+    {
         let mut m = Mesh::default();
         finished(&mut m, k);
         let mut profile = [0u8; 24];
