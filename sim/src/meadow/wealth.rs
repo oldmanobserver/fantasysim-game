@@ -289,6 +289,18 @@ mod tests {
         }
         assert!(c.world.wealth.recoveries > 0);
         assert!(c.valid_finance() && c.valid_wealth());
+        // A recovered neighborhood can fall behind again if its employers leave.
+        let prior = c.world.wealth.clone();
+        c.finance_action(finance::Action::Trade)?;
+        c.edit(tile(1, 3).unwrap(), tile(18, 4).unwrap(), Erase);
+        for _ in 0..240 * 720 {
+            c.step();
+            if c.world.wealth.spells > prior.spells {
+                break;
+            }
+        }
+        assert!(c.world.wealth.falls > prior.falls && c.world.wealth.spells > prior.spells);
+        assert!(c.valid_finance() && c.valid_wealth());
         c.restore(&c.encode()?)?;
         Ok(())
     }

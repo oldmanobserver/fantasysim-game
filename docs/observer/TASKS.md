@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Mobility 5 | Verify a recovered neighborhood can fall back into poverty
+
+Extended the employment test to remove local businesses and close outside sales after a recovery. A new poverty spell and downward tier movement occurred, and the ledger and reload checks passed.
+
 ## 2026-12-30 | Mobility 4 | Show poverty and class movements in the civilization dashboard
 
 Five new annual measures track days below the threshold, spells, recoveries, rises and falls. Checked historical logs and 40 chart choices across nine interim years. Updated the player guide.
