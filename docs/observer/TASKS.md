@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Mobility 4 | Show poverty and class movements in the civilization dashboard
+
+Five new annual measures track days below the threshold, spells, recoveries, rises and falls. Checked historical logs and 40 chart choices across nine interim years. Updated the player guide.
+
 ## 2026-12-30 | Mobility 3 | Price household essentials by family size and expose cottage work to export interruptions
 
 Market households with hiring pay one quarter basket per additional resident. Cottage pay falls to a third when exports close. The isolated street test recorded poverty without jobs, save reload and recovery after reopening and building employers.

@@ -122,6 +122,9 @@ fn sample(w: &Realm, c: &City) -> Value {
             let [births,deaths,recruits]=town.demographics();
             json!({
                 "births":births,"deaths":deaths,"recruits":recruits,
+                "poor_home_days":town.world.wealth.poor_home_days,
+                "spells":town.world.wealth.spells,"recoveries":town.world.wealth.recoveries,
+                "rises":town.world.wealth.rises,"falls":town.world.wealth.falls,
                 "leases":town.independent_homes(),
                 "renewals":town.world.enterprises.reinvested,
                 "stipends":town.world.enterprises.bonuses,

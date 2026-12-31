@@ -63,6 +63,10 @@ if("leases" in data.annual[0])Object.assign(measures,{
  leases:"First leases by grown children",renewals:"Reinvestment including stipends",
  stipends:"Worker stipends in crowns"
 });
+if("spells" in data.annual[0])Object.assign(measures,{
+ poor_home_days:"Household-days below 8 crowns per person",spells:"Poverty spells begun",
+ recoveries:"Sustained recoveries",rises:"Household tier increases",falls:"Household tier decreases"
+});
 const count=data.annual.length-1;
 el("duration").textContent=count;
 document.querySelector("header").append(data.zoning ? " / WEEKLY ZONING" : " / HOUSING ASSISTANCE ONLY");
@@ -89,6 +93,9 @@ function draw(){
  el("ties").textContent=r.alliances+" of 15 pairs allied. "+r.formed+" formed and "+r.ended+" ended this year.";
  el("cities").innerHTML=data.towns.filter(t=>t.year===i).map(t=>"<tr><td>Map "+t.id+"</td>"+["people","cash","food_days","low_job_days","hardship_days","arrears_days","arrived"].map(k=>"<td>"+fmt(t[k])+"</td>").join("")+"</tr>").join("");
  el("events").textContent=fmt(r.loads)+" shipments, "+fmt(r.raids)+" raids and "+fmt(r.stolen)+" goods stolen. "+r.battles+" clashes, "+r.signed+" peace agreements, "+r.renewed+" extensions and "+r.expired+" expirations. Bandit campaigns won "+r.wins+" and lost "+r.defeats+".";
+ if("spells" in r){
+   el("events").textContent+=" "+fmt(r.poor_home_days)+" household-days below the cash threshold, "+fmt(r.spells)+" new poverty spells and "+fmt(r.recoveries)+" sustained recoveries.";
+ }
  if("leases" in r){
    const rates=["Human","Dwarf","Elf","Mixed"].map(name=>{
      const key=name.toLowerCase(), days=r[key+"_days"];

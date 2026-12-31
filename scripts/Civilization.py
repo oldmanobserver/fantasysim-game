@@ -86,6 +86,12 @@ def summarize(rows):
                 totals[key] = sum(t[key] for t in cities)
         if "expansions" in cities[0]:
             totals["expansions"] = sum(t["expansions"] for t in cities)
+        if "spells" in cities[0]:
+            for key in ("poor_home_days", "spells", "recoveries", "rises", "falls"):
+                totals[key] = sum(t[key] for t in cities)
+            if any(t["recoveries"] > t["spells"] or t["spells"] * 7 > t["poor_home_days"]
+                   for t in cities):
+                raise ValueError(f"Inconsistent poverty history at year {year}")
         if "leases" in cities[0]:
             for key in ("leases", "renewals", "stipends"):
                 totals[key] = sum(t[key] for t in cities)
