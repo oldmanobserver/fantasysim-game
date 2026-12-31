@@ -701,6 +701,70 @@ mod tests {
         Ok(())
     }
     #[test]
+    #[ignore = "five centuries of projected accounts with annual reconciliation"]
+    fn estate_projection_500() -> Result<(), String> {
+        let mut c = town()?;
+        c.development_policy();
+        for _ in 0..720 * 200 {
+            c.step();
+        }
+        let houses = c.world.finance.households.len();
+        let start = c.day();
+        for year in 1..=500u64 {
+            c.project(360, None);
+            assert_eq!(c.day(), start + year * 360);
+            assert!(c.valid_finance() && c.valid_banking(), "year {year}");
+            if year % 10 == 0 {
+                let before = c.world.finance.clone();
+                c.restore(&c.encode()?)?;
+                assert_eq!(c.world.finance, before);
+            }
+        }
+        assert_eq!(c.world.finance.households.len(), houses);
+        println!("500 projected years, {houses} live households held at checkpoint");
+        Ok(())
+    }
+    #[test]
+    #[ignore = "ten years of live housing, acquisitions and natural savings"]
+    fn estate_open_corner() -> Result<(), String> {
+        let mut c = City::new_game(46, [36, 12, 16, 250, 100]);
+        let a = tile(44, 46).unwrap();
+        c.start_residential_growth();
+        c.author(creator::Action::Village, a, a)?;
+        c.edit(a + SIDE - 4, a + 5 * SIDE, Homes);
+        let mut first = [0u32; 8];
+        let mut businesses = 0;
+        let mut footprint = 0;
+        for day in 1..=3600 {
+            for _ in 0..720 {
+                c.step();
+            }
+            let f = &c.world.finance;
+            let m = f.housing.as_ref().unwrap();
+            for (&id, &grade) in &m.improvements {
+                if first[grade as usize] == 0 {
+                    first[grade as usize] = day;
+                }
+                footprint = footprint.max(c.property(id).len());
+            }
+            businesses = businesses.max(
+                f.households
+                    .keys()
+                    .map(|&i| c.world.banking.portfolio(i).count())
+                    .sum::<usize>(),
+            );
+            if day % 360 == 0 {
+                c.restore(&c.encode()?)?;
+            }
+        }
+        println!(
+            "Open corner first days {first:?}, peak footprint {footprint}, businesses {businesses}"
+        );
+        assert!(first[2] > 0 && first[2] <= 720);
+        assert!(c.valid_finance() && c.valid_banking());
+        Ok(())
+    }
+    #[test]
     fn owner_exchange() -> Result<(), String> {
         let mut c = town()?;
         c.housing_day();
