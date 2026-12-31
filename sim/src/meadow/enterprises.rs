@@ -1,6 +1,7 @@
 //! Operating firms expand with retained earnings. Insolvency pauses production
 //! and auctions while preserving the building, inventory and existing debts.
 use super::*;
+mod development;
 
 fn no_interruptions(n: &u8) -> bool {
     *n == 0
@@ -35,6 +36,8 @@ pub struct Enterprises {
 struct Book {
     kind: Use,
     founded: u64,
+    #[serde(default)]
+    building: development::Building,
     #[serde(default)]
     normal_sales: i64,
     #[serde(default)]
@@ -358,6 +361,7 @@ impl City {
                 Book {
                     kind: lot.kind,
                     founded: day,
+                    building: Default::default(),
                     normal_sales: 0,
                     training: 0,
                     profitable: 0,
@@ -659,7 +663,7 @@ impl City {
                 }
             }
         }
-        if rebuild {
+        if self.develop_businesses(&staffed) || rebuild {
             self.rebuild();
         }
     }
@@ -693,6 +697,7 @@ impl City {
                                 .is_some_and(|l| l.kind == Homes && l.built())
                             && w.finance.households.contains_key(&s.home)
                     })
+                    && b.building.valid(id, b.kind, self.day())
                     && b.training <= 14
                     && (b.training == 0 || b.bankrupt.is_none())
                     && b.floors_added <= 2
