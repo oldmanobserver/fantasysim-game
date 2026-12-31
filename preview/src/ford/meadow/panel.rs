@@ -611,7 +611,28 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                 if !city.world.strata.trees.contains(&id) && link_status(g, id).is_empty() {
                     if let Some((hint, label, action)) = site_choice(city, id) {
                         c.text(x, y + 78., 0, hint, GOLD);
-                        c.text(x, y + 105., 0, "Homes grow when time runs.", SOFT);
+                        let rise = g.relief.rise(point(id));
+                        c.text(
+                            x,
+                            y + 110.,
+                            0,
+                            &format!("{}  /  +{rise:.1} m", city.world.landform.label()),
+                            WHITE,
+                        );
+                        let col = id / SIDE * SIDE;
+                        if let Some(bank) = (col..col + SIDE)
+                            .filter(|&n| river_tile(n))
+                            .min_by_key(|&n| id.abs_diff(n))
+                        {
+                            let side = if bank < id { "west" } else { "east" };
+                            let distance = id.abs_diff(bank);
+                            let note = if distance == 0 {
+                                "Protected river channel".into()
+                            } else {
+                                format!("River  /  {distance} tiles {side}")
+                            };
+                            c.text(x, y + 137., 0, &note, SOFT);
+                        }
                         c.button([x, y + 226., 295., 36.], label, action, false);
                     }
                 }

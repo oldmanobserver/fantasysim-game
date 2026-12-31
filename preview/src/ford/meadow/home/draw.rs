@@ -269,14 +269,15 @@ impl Meadow {
                             "Learn with a narrated, step-by-step guide.",
                             SOFT,
                         );
-                        row(&mut c, 326., "Free Play", Start(false), f);
-                        c.center(
-                            305.,
-                            389.,
-                            0,
-                            "Start paused on empty land with a normal budget.",
-                            SOFT,
+                        row(
+                            &mut c,
+                            281.,
+                            &format!("Terrain   /   {}   >", m.landscape.label()),
+                            Landscape,
+                            f,
                         );
+                        row(&mut c, 343., "Free Play", Start(false), f);
+                        c.center(305., 404., 0, "Terrain applies to Free Play only.", SOFT);
                         row(&mut c, 437., "Tutorial chapters", Browse, f);
                         c.center(
                             305.,

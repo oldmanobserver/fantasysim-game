@@ -32,6 +32,7 @@ enum Action {
     Browse,
     Launch(u8, bool),
     Skip(u8),
+    Landscape,
     Start(bool),
     Read(usize),
     Write(usize),
@@ -81,6 +82,7 @@ pub(super) struct Menu {
     binding: Option<usize>,
     pub(super) root: PathBuf,
     progress: [tutorial::Progress; 11],
+    landscape: Landform,
     seed: u32,
 }
 fn slot_path(base: &Path, index: usize) -> PathBuf {
@@ -382,7 +384,20 @@ impl Meadow {
             Go(LoadGame) => self.slots(false),
             Go(Tab(i)) => self.enter(Settings(i)),
             Resume => self.enter(Closed),
-            Start(guided) => self.install(self.blank(), guided),
+            Landscape => {
+                self.menu.landscape = match self.menu.landscape {
+                    Landform::Vale => Landform::Ridges,
+                    Landform::Ridges => Landform::Lowlands,
+                    Landform::Lowlands => Landform::Vale,
+                }
+            }
+            Start(guided) => {
+                let mut town = self.blank();
+                if !guided {
+                    town.world.landform = self.menu.landscape;
+                }
+                self.install(town, guided);
+            }
             Read(i) => {
                 let mut city = self.blank();
                 match city.load_verified(&slot_path(&self.menu.root, i)) {

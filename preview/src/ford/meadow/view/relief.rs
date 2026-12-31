@@ -9,6 +9,7 @@ pub(crate) struct Relief(Vec<f32>);
 impl Relief {
     pub(crate) fn bake(g: &Meadow) -> Self {
         let water = channel(g);
+        let phase = (g.city.world.seed % 997) as f32 * 0.13;
         let mut heights = vec![0.; N * N];
         for (i, h) in heights.iter_mut().enumerate() {
             let x = (i % N) as f32 * 2. - SIDE as f32;
@@ -18,6 +19,15 @@ impl Relief {
             let meadow = ((x.abs().max(z.abs()) - 8.) / 32.).clamp(0., 1.);
             *h = (1.48 + 1.1 * u + 0.98 * v + 0.31 * (x * 0.23 + z * 0.17).sin()).max(0.)
                 * (0.29 + 0.71 * meadow);
+            // Vary the contours before applying common bank and grade constraints.
+            match g.city.world.landform {
+                Landform::Vale => {}
+                Landform::Ridges => {
+                    let fold = (x * 0.106 + z * 0.038 + phase + v * 0.65).sin();
+                    *h = (*h * 0.42 + 3.1 * fold * fold).min(3.95);
+                }
+                Landform::Lowlands => *h = 0.14 * *h + 0.38 * (1. + (z * 0.05 + phase + u).sin()),
+            }
         }
         // Keep the banks at the water datum. Roads, parcels, trees and civic
         // reservations never participate in this mask.
@@ -150,4 +160,29 @@ fn hill_pick_and_permanent_grades() {
         .filter(|&i| river_tile(i))
         .all(|i| r.rise(point(i)) == 0.));
     assert!((0..PLANE).any(|i| i % SIDE > 96 && i / SIDE > 96 && r.rise(point(i)) > 1.));
+}
+
+#[test]
+fn landscapes_survive_reload_and_keep_banks_clear() -> Result<(), String> {
+    let mut g = Meadow::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
+    let mut previous = Relief::bake(&g);
+    for form in [Landform::Ridges, Landform::Lowlands] {
+        g.city.world.landform = form;
+        let bytes = g.city.encode()?;
+        g.city.world.landform = Landform::Vale;
+        g.city.restore(&bytes)?;
+        assert_eq!(g.city.world.landform, form);
+        let r = Relief::bake(&g);
+        assert!(r != previous);
+        assert!((0..PLANE)
+            .filter(|&i| river_tile(i))
+            .all(|i| r.rise(point(i)) == 0.));
+        assert!(r
+            .0
+            .iter()
+            .zip(r.0.iter().skip(N))
+            .all(|(a, b)| (a - b).abs() < 0.241));
+        previous = r;
+    }
+    Ok(())
 }

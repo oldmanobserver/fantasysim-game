@@ -198,9 +198,27 @@ pub struct District {
     pub needs: [u32; 5],
     extractors: u32,
 }
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Landform {
+    #[default]
+    Vale,
+    Ridges,
+    Lowlands,
+}
+impl Landform {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Vale => "Alder Vale",
+            Self::Ridges => "High ridges",
+            Self::Lowlands => "Low meadows",
+        }
+    }
+}
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct World {
+    #[serde(default)]
+    pub landform: Landform,
     #[serde(default)]
     pub civics: CivicSites,
     #[serde(default)]
@@ -321,6 +339,7 @@ impl City {
                 street: Street::default(),
                 trade: Trade::default(),
                 utilities: Utilities::default(),
+                landform: Landform::Vale,
                 strata: Strata::default(),
                 seed,
                 policies: [0, 1, 1, 0],

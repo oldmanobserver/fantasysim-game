@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | FO-D | Offer two additional Free Play landscapes and river bearings
+
+High ridges and low meadows retain the valley river and grade constraints. Landform persists per city. Two terrain tests passed including picking and reload.
+
 ## 2026-12-30 | FO-C | Distinguish surface cottages by traditional roof craft
 
 Stepped slate and copper ridges and paired leaf finials follow the existing building origin and rotated roof. All seven architecture checks passed.
