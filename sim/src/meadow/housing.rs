@@ -1,5 +1,7 @@
 //! Families between addresses wait outside the staffed street population.
 use super::*;
+#[path = "community.rs"]
+mod community;
 #[path = "integration.rs"]
 mod integration;
 use integration::{FollowUp, Outcomes};
@@ -16,6 +18,7 @@ pub(super) struct Housing {
     purses: BTreeMap<Id, (i64, i64)>,
     camp_closed: bool,
     cabin_days: u8,
+    hosted: u64,
     costs: u64,
     sheltered: u64,
     exposed: u64,
@@ -36,6 +39,8 @@ pub(in crate::meadow) struct Displaced {
     disaster: bool,
     days: u32,
     lodging: u8,
+    host: Option<Id>,
+    guest_days: u8,
     bills: i64,
     home: Id,
     members: Vec<(u64, u32)>,
@@ -62,6 +67,12 @@ impl Society {
                     .push((id, p.ages.get(&id).copied().unwrap_or(25 * YEAR)));
             }
         }
+        for g in &mut p.housing.waiting {
+            if g.host.is_some_and(|id| sites.get(&id) != Some(&Homes)) {
+                g.host = None;
+                g.lodging = 0;
+            }
+        }
         for (home, members) in displaced {
             if p.housing.reentry.remove(&home).is_some() {
                 p.housing.outcomes.interrupted += 1;
@@ -83,6 +94,8 @@ impl Society {
                 disaster: recovery.sites.contains_key(&home),
                 days: 0,
                 lodging: 0,
+                host: None,
+                guest_days: 0,
                 home,
                 training: members
                     .iter()
@@ -355,7 +368,19 @@ impl City {
         let mut seen = std::collections::BTreeSet::new();
         let h = &self.world.society.population.housing;
         let (camp, cabins) = self.refuge_beds();
-        if camp > 12
+        let mut hosts = std::collections::BTreeSet::new();
+        if h.waiting.iter().any(|g| {
+            (g.lodging == 3) != g.host.is_some()
+                || g.guest_days > 14
+                || g.host.is_some_and(|id| {
+                    !hosts.insert(id)
+                        || !self
+                            .world
+                            .lots
+                            .get(&id)
+                            .is_some_and(|l| l.kind == Homes && l.built())
+                })
+        }) || camp > 12
             || cabins > 6
             || h.job_days > h.tracked_days
             || h.reentry
@@ -380,7 +405,7 @@ impl City {
             .iter()
             .all(|g| {
                 g.home < SIZE
-                    && g.lodging <= 2
+                    && g.lodging <= 3
                     && (0..=60).contains(&g.bills)
                     && g.cash
                         .is_none_or(|n| (0..=1_000_000_000_000_000).contains(&n))
@@ -454,6 +479,13 @@ impl City {
         ];
         let (camp, cabins) = self.refuge_beds();
         lines.push(format!("Camp {camp}/12   Cabins {cabins}/6"));
+        let guests: usize = h
+            .waiting
+            .iter()
+            .filter(|g| g.host.is_some())
+            .map(|g| g.members.len())
+            .sum();
+        lines.push(format!("Hosted {guests} / {} person-days", h.hosted));
         lines.push(format!("Cabin lease {} days", h.cabin_days));
         lines.push(format!("Relief lodging {} cr", h.costs));
         lines.push(format!("Local returns {}", h.returns));
@@ -598,6 +630,8 @@ impl Party {
             && n == g.training.len()
             && g.home < SIZE
             && g.lodging == 0
+            && g.host.is_none()
+            && g.guest_days <= 14
             && (0..=60).contains(&g.bills)
             && g.cash
                 .is_none_or(|c| (0..=1_000_000_000_000_000).contains(&c))
@@ -672,6 +706,7 @@ impl Society {
         let h = &mut self.population.housing;
         let mut group = h.waiting.remove(index)?;
         group.lodging = 0;
+        group.host = None;
         let identities = group
             .members
             .iter()
@@ -706,6 +741,13 @@ impl City {
             .filter_map(|&h| {
                 let n = self.family(h).0;
                 (n > 0
+                    && !w
+                        .society
+                        .population
+                        .housing
+                        .waiting
+                        .iter()
+                        .any(|g| g.host == Some(h))
                     && n < self.room(h)
                     && !self.hungry(h)
                     && self.appeal(h) > 0
@@ -804,6 +846,8 @@ impl City {
                 disaster: false,
                 days: 0,
                 lodging: 0,
+                host: None,
+                guest_days: 0,
                 bills: 0,
                 arriving: false,
                 members: vec![(id, age)],
@@ -886,6 +930,7 @@ impl City {
         (beds[1], beds[2])
     }
     pub(in crate::meadow) fn refuge_day(&mut self) {
+        let mut hosts = self.host_offers();
         let w = &mut self.world;
         let h = &mut w.society.population.housing;
         let f = &mut w.finance;
@@ -927,6 +972,7 @@ impl City {
             // Keep the next reconstruction shift affordable.
             let available = if f.arrears == 0 { f.available() - 4 } else { 0 };
             let lease = if h.cabin_days == 0 { 90 } else { 0 };
+            g.host = None;
             let fee = if g.days >= 7
                 && n <= cabins
                 && (lease == 0 || (!h.camp_closed && available >= lease))
@@ -945,8 +991,20 @@ impl City {
                 g.lodging = 0;
                 0
             };
+            if g.lodging == 0 && g.guest_days < 14 {
+                if let Some(at) = hosts.iter().position(|&(_, beds)| beds >= n) {
+                    let (id, _) = hosts.remove(at);
+                    let host = f.households.get_mut(&id).unwrap();
+                    host.cash -= n as i64;
+                    f.outside += n as i64;
+                    g.host = Some(id);
+                    g.guest_days += 1;
+                    g.lodging = 3;
+                    h.hosted += n as u64;
+                }
+            }
             // Cabin leases already include meals. Camp rations offset provisioning.
-            let fed = if g.lodging == 2 {
+            let fed = if g.lodging >= 2 {
                 0
             } else {
                 w.economy.ration(n as u32)

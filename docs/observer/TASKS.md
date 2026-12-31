@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Housing relief 1 | Let established households shelter whole displaced families
+
+Solvent households with spare beds can pay one crown per guest per night for up to 14 nights of overflow lodging. Guests stay in the permanent housing queue. Tested capacity, duration, accounting and reload.
+
 ## 2026-12-30 | Integration 4 | Record integration tradeoffs in two eight-year regional trials
 
 Desktop verification 20261230-204715-731 passed 525 tests, replay, capture and route targets. Both eight-year trials passed reload comparisons. All 68 measures rendered. Fewer disaster arrivals and more local returns came with increased unsheltered exposure. See Civilization.md.
