@@ -688,7 +688,9 @@ fn selection(c: &mut Canvas<Button>, g: &Meadow, project: impl Fn(V) -> Option<g
 
 /// Keep labels legible in crowded towns. Inspect still shows the exact parcel rule.
 pub(super) fn overlay(c: &mut Canvas<Button>, g: &Meadow) {
-    if g.in_district || (g.selected.is_none() && (!g.zone.overlay || !g.zone_active())) {
+    let estates = g.tray == 42;
+    if g.in_district || (!estates && g.selected.is_none() && (!g.zone.overlay || !g.zone_active()))
+    {
         return;
     }
     let cam = g.surface_camera();
@@ -710,7 +712,7 @@ pub(super) fn overlay(c: &mut Canvas<Button>, g: &Meadow) {
             )
         })
     });
-    if !g.zone.overlay || !g.zone_active() {
+    if !estates && (!g.zone.overlay || !g.zone_active()) {
         return;
     }
     let small = cam.radius > 42.;
@@ -724,7 +726,10 @@ pub(super) fn overlay(c: &mut Canvas<Button>, g: &Meadow) {
             continue;
         }
         let rule = g.city.zone_rule(id);
-        if small && rule.mode == 0 {
+        if estates && (lot.kind != Homes || !lot.built()) {
+            continue;
+        }
+        if !estates && small && rule.mode == 0 {
             continue;
         }
         let p = point(id);
@@ -750,6 +755,32 @@ pub(super) fn overlay(c: &mut Canvas<Button>, g: &Meadow) {
             continue;
         }
         taken.push((x, y));
+        if estates {
+            if x < 880. {
+                if let Some(m) = &g.city.world.finance.housing {
+                    let label = if small {
+                        format!("T{}", m.grade(id) + 1)
+                    } else {
+                        m.residence(id).to_string()
+                    };
+                    let w = if small { 40. } else { 78. };
+                    c.panel([x - w * 0.5, y - 10., w, 20.], BG);
+                    c.fitted(
+                        x - w * 0.5 + 2.,
+                        y - 8.,
+                        w - 4.,
+                        0,
+                        &label,
+                        if m.wear(id) >= 2 {
+                            [1., 0.54, 0.32]
+                        } else {
+                            WHITE
+                        },
+                    );
+                }
+            }
+            continue;
+        }
         badge(c, rule, x, y, small);
         if (g.cursor.0 - x).abs() < if small { 21. } else { 38. } && (g.cursor.1 - y).abs() < 11. {
             tip = Some((x, y, rule));

@@ -234,6 +234,19 @@ impl City {
                         deed.since, deed.transfers
                     ));
                 }
+                let p = self.world.plots[&id];
+                rows.push(format!(
+                    "{} x {} plots · upkeep {}/month",
+                    p.width,
+                    p.depth,
+                    4 * i64::from(m.grade(id).saturating_sub(2)).pow(2)
+                ));
+                if let Some(&(day, grade)) = m.building_log.get(&id).and_then(|v| v.last()) {
+                    rows.push(format!("Day {day} · {}", estate::NAMES[grade as usize]));
+                }
+                if let Some(&(day, old, new)) = m.deeds.get(&id).and_then(|d| d.history.last()) {
+                    rows.push(format!("Day {day} · #{old} to #{new}"));
+                }
                 if let Some(end) = m.projects.get(&id) {
                     rows.push(format!(
                         "Building {} · day {end}",

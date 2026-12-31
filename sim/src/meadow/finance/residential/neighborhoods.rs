@@ -30,6 +30,7 @@ impl HousingMarket {
     pub(in crate::meadow) fn demolish(&mut self, id: Id) {
         self.remove(id);
         self.projects.remove(&id);
+        self.building_log.remove(&id);
         self.improvements.remove(&id);
         self.ratings.remove(&id);
     }
@@ -181,6 +182,11 @@ impl City {
             if let Some(&end) = m.projects.get(&id) {
                 if end <= day && m.wear(id) == 0 {
                     m.improvements.insert(id, grade + 1);
+                    let log = m.building_log.entry(id).or_default();
+                    if log.len() == 16 {
+                        log.remove(0);
+                    }
+                    log.push((day, grade + 1));
                     m.projects.remove(&id);
                 }
                 continue;

@@ -24,6 +24,8 @@ pub struct HousingMarket {
     #[serde(default)]
     pub investments: u64,
     #[serde(default)]
+    building_log: BTreeMap<Id, Vec<(u64, u8)>>,
+    #[serde(default)]
     commissions: u64,
     #[serde(default)]
     deeds: BTreeMap<Id, estate::Deed>,
@@ -213,6 +215,13 @@ impl City {
             m.wear.iter().all(|(id, n)| {
                 (1..=6).contains(n) && (m.contracts.contains_key(id) || m.turnover.contains_key(id))
             }) && m.valid_rentals()
+                && m.building_log.iter().all(|(id, log)| {
+                    m.improvements.contains_key(id)
+                        && log.len() <= 16
+                        && log
+                            .iter()
+                            .all(|&(day, g)| day <= self.day() && (1..=7).contains(&g))
+                })
                 && m.deeds.iter().all(|(&i, d)| {
                     m.owns(i)
                         && d.since <= self.day()
@@ -480,6 +489,7 @@ mod tests {
         }
         let m = c.world.finance.housing.as_ref().unwrap();
         assert_eq!(m.grade(id), 2);
+        assert_eq!(m.building_log[&id].len(), 2);
         assert!(c.room(id) > before && m.rating(id) > 50);
         c.restore(&c.encode()?)?;
         c.edit(id, id, Erase);
