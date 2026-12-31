@@ -238,6 +238,7 @@ impl City {
             dest,
             kin::Family::independent(id, parents, (w.ticks + 240) / 720),
         );
+        p.families.get_mut(&dest).unwrap().background = w.wealth.background(old);
         w.finance.households.get_mut(&old).unwrap().cash -= share;
         w.finance.outside += share;
         p.housing.purses.insert(dest, share - fee);

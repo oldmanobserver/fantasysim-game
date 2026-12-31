@@ -3,12 +3,19 @@ use super::*;
 #[derive(Default, Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Family {
+    #[serde(default)]
+    pub(super) background: Option<(u8, bool)>,
     head: u64,
     pub(super) last_birth: Option<u64>,
     since: u64,
     partner: Option<(u64, u64)>,
     pub(super) parents: BTreeMap<u64, [u64; 2]>,
     inheritance: Option<(u64, u64, i64)>,
+}
+impl Society {
+    pub(in crate::meadow) fn family_background(&self, h: Id) -> Option<(u8, bool)> {
+        self.population.families.get(&h)?.background
+    }
 }
 impl Family {
     pub(super) fn independent(head: u64, parents: [u64; 2], since: u64) -> Self {
@@ -30,7 +37,8 @@ impl Family {
                 .zip(roots)
                 .any(|(&(i, a), &r)| i == id && a >= span(r).grown)
         };
-        present(self.head)
+        self.background.is_none_or(|(tier, _)| tier < 4)
+            && present(self.head)
             && self.partner.is_none_or(|(i, _)| present(i))
             && self
                 .parents
@@ -97,6 +105,7 @@ impl City {
             f.partner = None;
             if old != 0 {
                 let cash = w.finance.households.get(&home).map_or(0, |a| a.cash);
+                f.background = w.wealth.background(home);
                 f.inheritance = Some((old, day, cash));
                 p.successions += 1;
                 w.lineage.succeed(w.archive.through, home, old, f.head);
@@ -131,7 +140,8 @@ impl City {
                 w.economy.residents.get(&id).is_some_and(|r| r.home == h) && self.working_age(id)
             };
             let known = |id| id > 0 && id <= w.economy.next_id;
-            f.last_birth.is_none_or(|d| d <= now)
+            f.background.is_none_or(|(tier, _)| tier < 4)
+                && f.last_birth.is_none_or(|d| d <= now)
                 && f.since <= now
                 && live(f.head)
                 && f.partner

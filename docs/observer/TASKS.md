@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Mobility 1 | Track sustained poverty, family origins and a path back into work
+
+Track seven-day poverty spells and two weeks of secure reserves. Households in a spell receive priority for new vacancies after incumbents. First leases and succession retain the prior household tier and hardship status. Four wealth tests passed.
+
 ## 2026-12-30 | Generations 5 | Record ordinary and hardship trials and verification
 
 Desktop verification passed with 506 tests, replay, capture and route targets met. Both twenty-year trials passed, and 35 dashboard metrics rendered for every year in both reports. See docs/observer/Civilization.md for limits. Design documents and content in fantasysim-items updated at 3557ab5.

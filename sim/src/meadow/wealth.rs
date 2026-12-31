@@ -16,10 +16,27 @@ struct Snapshot {
     cash: i64,
     people: u32,
     poor_days: u32,
+    #[serde(default)]
+    distressed: bool,
+    #[serde(default)]
+    secure_days: u8,
     change: i8,
     gift: i64,
 }
 impl Snapshot {
+    fn review(&mut self, previous: Option<&Self>) {
+        self.distressed = previous.is_some_and(|p| p.distressed);
+        if self.per_head() < POVERTY {
+            self.poor_days = previous.map_or(0, |p| p.poor_days).saturating_add(1);
+            self.distressed |= self.poor_days >= 7;
+        } else if self.distressed && self.per_head() >= 2 * POVERTY {
+            self.secure_days = previous.map_or(0, |p| p.secure_days) + 1;
+            if self.secure_days >= 14 {
+                self.distressed = false;
+                self.secure_days = 0;
+            }
+        }
+    }
     fn per_head(&self) -> i64 {
         self.cash / i64::from(self.people)
     }
@@ -34,11 +51,23 @@ impl Snapshot {
 pub struct Wealth {
     day: u64,
     homes: BTreeMap<Id, Snapshot>,
-    rises: u64,
-    falls: u64,
+    #[serde(default)]
+    pub spells: u64,
+    #[serde(default)]
+    pub recoveries: u64,
+    #[serde(default)]
+    pub poor_home_days: u64,
+    pub rises: u64,
+    pub falls: u64,
 }
 
 impl Wealth {
+    pub(in crate::meadow) fn background(&self, id: Id) -> Option<(u8, bool)> {
+        self.homes.get(&id).map(|h| (h.class() as u8, h.distressed))
+    }
+    pub(super) fn needs_work(&self, id: Id) -> bool {
+        self.homes.get(&id).is_some_and(|h| h.distressed)
+    }
     pub(super) fn hardship_days(&self, home: Id) -> u32 {
         self.homes.get(&home).map_or(0, |h| h.poor_days)
     }
@@ -85,6 +114,8 @@ impl City {
                         cash: a.cash,
                         people: 0,
                         poor_days: 0,
+                        distressed: false,
+                        secure_days: 0,
                         change: 0,
                         gift: 0,
                     })
@@ -124,8 +155,14 @@ impl City {
         }
         for (&id, h) in &mut now {
             let old = roll.homes.get(&id).filter(|old| old.tenant == h.tenant);
-            if h.per_head() < POVERTY {
-                h.poor_days = old.map_or(0, |a| a.poor_days).saturating_add(1);
+            h.review(old);
+            roll.poor_home_days = roll
+                .poor_home_days
+                .saturating_add(u64::from(h.poor_days > 0));
+            if h.distressed && !old.is_some_and(|a| a.distressed) {
+                roll.spells = roll.spells.saturating_add(1);
+            } else if !h.distressed && old.is_some_and(|a| a.distressed) {
+                roll.recoveries = roll.recoveries.saturating_add(1);
             }
             if let Some(previous) = old {
                 h.change = h.class() as i8 - previous.class() as i8;
@@ -144,6 +181,8 @@ impl City {
         let r = &self.world.wealth;
         r.day <= self.day()
             && (r.day != 0 || *r == Wealth::default())
+            && r.recoveries <= r.spells
+            && r.spells <= r.poor_home_days / 7
             && r.homes.values().map(|a| i128::from(a.gift)).sum::<i128>() == 0
             && r.homes.iter().all(|(&id, h)| {
                 id < SIZE
@@ -156,6 +195,9 @@ impl City {
                     && (0..=3).contains(&(h.class() as i16 - i16::from(h.change)))
                     && (-3..=3).contains(&h.change)
                     && (h.poor_days > 0) == (h.per_head() < POVERTY)
+                    && h.secure_days < 14
+                    && (h.secure_days == 0 || h.distressed && h.per_head() >= 2 * POVERTY)
+                    && (h.poor_days < 7 || h.distressed)
                     && u64::from(h.poor_days) <= r.day
             })
     }
@@ -202,6 +244,16 @@ impl City {
             format!("{} cr each   Aid {:+}", h.per_head(), h.gift),
             format!("Days below 8 cr cash   {}", h.poor_days),
         ];
+        if h.distressed {
+            lines.push(format!("Poverty / secure days {}/14", h.secure_days));
+        }
+        if let Some((tier, poor)) = self.world.society.family_background(*id) {
+            lines.push(format!(
+                "Prior generation {}{}",
+                LABELS[usize::from(tier)],
+                if poor { " / hardship" } else { "" }
+            ));
+        }
         if self.world.finance.housing.is_some() {
             lines.push(format!("Home equity {} cr", h.equity));
         }
@@ -214,6 +266,32 @@ mod tests {
     use super::*;
 
     #[test]
+    fn recovery_needs_two_unbroken_weeks() {
+        let mut old = None;
+        for (day, cash) in (0..7)
+            .map(|_| 0)
+            .chain([16; 13])
+            .chain([15])
+            .chain([16; 14])
+            .enumerate()
+        {
+            let mut h = Snapshot {
+                tenant: 1,
+                cash,
+                people: 1,
+                equity: 0,
+                change: 0,
+                gift: 0,
+                poor_days: 0,
+                distressed: false,
+                secure_days: 0,
+            };
+            h.review(old.as_ref());
+            assert_eq!(h.distressed, (6..34).contains(&day));
+            old = Some(h);
+        }
+    }
+    #[test]
     fn housing_market_equity() {
         let mut h = Snapshot {
             tenant: 1,
@@ -223,6 +301,8 @@ mod tests {
             change: 0,
             gift: 0,
             poor_days: 1,
+            distressed: false,
+            secure_days: 0,
         };
         assert_eq!(h.class(), 0);
         h.equity = 200;
@@ -244,6 +324,8 @@ mod tests {
                     gift: 0,
                     change: 0,
                     poor_days: 1,
+                    distressed: false,
+                    secure_days: 0,
                 },
             );
         }
