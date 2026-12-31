@@ -75,3 +75,37 @@ fn housing_relief_host_keeps_family_together() -> Result<(), String> {
     assert_eq!(c.world.society.population.housing.waiting[0].host, None);
     Ok(())
 }
+
+impl Housing {
+    pub(super) fn capacity(&self) -> usize {
+        12 + 6 * self.wings.iter().filter(|&&days| days > 0).count()
+    }
+}
+pub(super) fn expand(wings: &mut [u8; 2], available: i64, people: usize) -> bool {
+    // Leave a week of operating costs for the additional beds.
+    if available < 36 + 6 * 7 + people as i64 {
+        return false;
+    }
+    let Some(wing) = wings.iter_mut().find(|v| **v == 0) else {
+        return false;
+    };
+    *wing = 30;
+    true
+}
+#[test]
+fn housing_relief_expansion_is_bounded_and_expires() {
+    let mut h = Housing::default();
+    assert!(!expand(&mut h.wings, 83, 6));
+    assert_eq!(h.capacity(), 12);
+    assert!(expand(&mut h.wings, 84, 6));
+    assert_eq!(h.capacity(), 18);
+    assert!(expand(&mut h.wings, 100, 6));
+    assert!(!expand(&mut h.wings, 500, 1));
+    assert_eq!(h.capacity(), 24);
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    c.world.society.population.housing = h;
+    for _ in 0..30 {
+        c.refuge_day();
+    }
+    assert_eq!(c.world.society.population.housing.capacity(), 12);
+}

@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Housing relief 2 | Lease temporary camp beds under sustained pressure
+
+Two six-bed leases expire after thirty days. Both housing relief tests passed including the treasury boundary.
+
 ## 2026-12-30 | Housing relief 1 | Let established households shelter whole displaced families
 
 Solvent households with spare beds can pay one crown per guest per night for up to 14 nights of overflow lodging. Guests stay in the permanent housing queue. Tested capacity, duration, accounting and reload.

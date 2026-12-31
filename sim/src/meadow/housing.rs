@@ -19,6 +19,8 @@ pub(super) struct Housing {
     camp_closed: bool,
     cabin_days: u8,
     hosted: u64,
+    wings: [u8; 2],
+    expansions: u64,
     costs: u64,
     sheltered: u64,
     exposed: u64,
@@ -41,6 +43,7 @@ pub(in crate::meadow) struct Displaced {
     lodging: u8,
     host: Option<Id>,
     guest_days: u8,
+    outside_days: u32,
     bills: i64,
     home: Id,
     members: Vec<(u64, u32)>,
@@ -96,6 +99,7 @@ impl Society {
                 lodging: 0,
                 host: None,
                 guest_days: 0,
+                outside_days: 0,
                 home,
                 training: members
                     .iter()
@@ -380,7 +384,8 @@ impl City {
                             .get(&id)
                             .is_some_and(|l| l.kind == Homes && l.built())
                 })
-        }) || camp > 12
+        }) || camp > h.capacity()
+            || h.wings.iter().any(|&v| v > 30)
             || cabins > 6
             || h.job_days > h.tracked_days
             || h.reentry
@@ -406,6 +411,7 @@ impl City {
             .all(|g| {
                 g.home < SIZE
                     && g.lodging <= 3
+                    && g.outside_days <= g.days
                     && (0..=60).contains(&g.bills)
                     && g.cash
                         .is_none_or(|n| (0..=1_000_000_000_000_000).contains(&n))
@@ -478,7 +484,7 @@ impl City {
             ),
         ];
         let (camp, cabins) = self.refuge_beds();
-        lines.push(format!("Camp {camp}/12   Cabins {cabins}/6"));
+        lines.push(format!("Camp {camp}/{}   Cabins {cabins}/6", h.capacity()));
         let guests: usize = h
             .waiting
             .iter()
@@ -632,6 +638,7 @@ impl Party {
             && g.lodging == 0
             && g.host.is_none()
             && g.guest_days <= 14
+            && g.outside_days <= g.days
             && (0..=60).contains(&g.bills)
             && g.cash
                 .is_none_or(|c| (0..=1_000_000_000_000_000).contains(&c))
@@ -848,6 +855,7 @@ impl City {
                 lodging: 0,
                 host: None,
                 guest_days: 0,
+                outside_days: 0,
                 bills: 0,
                 arriving: false,
                 members: vec![(id, age)],
@@ -961,7 +969,10 @@ impl City {
             });
         }
         h.cabin_days = h.cabin_days.saturating_sub(1);
-        let mut tents = 12;
+        for wing in &mut h.wings {
+            *wing = wing.saturating_sub(1);
+        }
+        let mut tents = h.capacity();
         let mut cabins = 6;
         for g in &mut h.waiting {
             if !g.disaster {
@@ -1003,6 +1014,26 @@ impl City {
                     h.hosted += n as u64;
                 }
             }
+            // Only expand when an intact family has already spent a night
+            // outside and neither a cabin nor a host can take them.
+            let mut fee = fee;
+            if g.lodging == 0
+                && n > tents
+                && g.outside_days > 0
+                && !h.camp_closed
+                && community::expand(&mut h.wings, available, n)
+            {
+                h.expansions += 1;
+                tents += 6;
+                tents -= n;
+                fee = 36 + n as i64;
+                g.lodging = 1;
+            }
+            g.outside_days = if g.lodging == 0 {
+                g.outside_days.saturating_add(1)
+            } else {
+                0
+            };
             // Cabin leases already include meals. Camp rations offset provisioning.
             let fed = if g.lodging >= 2 {
                 0
