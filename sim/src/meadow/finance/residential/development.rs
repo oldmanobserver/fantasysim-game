@@ -219,11 +219,7 @@ impl City {
                     if t.owned { "Owner" } else { "Tenant" },
                     m.wear(id)
                 ));
-                rows.push(format!(
-                    "Appeal {}/100   Grade {}/2",
-                    m.rating(id),
-                    m.grade(id)
-                ));
+                rows.push(format!("Appeal {}/100   {}", m.rating(id), m.residence(id)));
                 rows.push(format!(
                     "Residents {}   Beds {}",
                     self.family(id).0,

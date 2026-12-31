@@ -1,6 +1,7 @@
 //! Live midnight settlement with outside builders and landlords.
 use super::*;
 mod development;
+mod estate;
 mod neighborhoods;
 #[derive(Default, Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -195,7 +196,7 @@ impl City {
                 (1..=6).contains(n) && (m.contracts.contains_key(id) || m.turnover.contains_key(id))
             }) && m.valid_rentals()
                 && m.improvements.iter().all(|(id, n)| {
-                    (1..=2).contains(n)
+                    (1..=7).contains(n)
                         && self.world.lots.get(id).is_some_and(|l| l.kind == Homes)
                         && self.world.plots.contains_key(id)
                 })

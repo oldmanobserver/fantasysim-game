@@ -140,9 +140,9 @@ impl City {
             // Stagger improvements across the month. Crowded owners may
             // add space even where resale demand is weak.
             let grade = m.grade(id);
-            if grade >= 2
+            if grade >= 7
                 || m.wear(id) > 0
-                || day % 30 != u64::from(id) % 30
+                || !estate::review_due(id, grade, day)
                 || (!crowded && score < 50)
                 || !m.contracts.get(&id).is_some_and(|t| t.owned && t.debt == 0)
             {
@@ -151,8 +151,7 @@ impl City {
             let Some(a) = f.households.get_mut(&id) else {
                 continue;
             };
-            let cost = 120 + 80 * i64::from(grade);
-            if a.cash >= cost + 200 + 30 * i64::from(n) {
+            if let Some(cost) = estate::budget(id, grade, a.cash, a.wages, n) {
                 a.cash -= cost;
                 f.outside += cost;
                 m.improvements.insert(id, grade + 1);
