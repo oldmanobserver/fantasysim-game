@@ -49,6 +49,7 @@ impl City {
             .copied()
             .filter(|&id| self.district(id).is_none())
             .collect();
+        let mut jobs = vec![];
         let f = &mut self.world.finance;
         let m = f.housing.as_mut().unwrap();
         for (&id, t) in &m.contracts {
@@ -66,6 +67,7 @@ impl City {
                     }
                     continue;
                 }
+                jobs.push((id, grade));
             }
             if t.missed > 0 || t.late > 0 || disconnected.contains(&id) {
                 m.wear.insert(id, (wear + 1).min(6));
@@ -91,6 +93,7 @@ impl City {
                 m.repairs = m.repairs.saturating_add(1);
             }
         }
+        self.estate_jobs(jobs);
     }
     pub(super) fn review_blocks(&mut self) {
         let f = &self.world.finance;

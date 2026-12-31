@@ -210,7 +210,10 @@ impl City {
                 m.resales
             ));
             rows.push(format!("Local rent {} crowns today", m.local_rent));
-            rows.push(format!("Fixes {}   Rebuilt {}", m.repairs, m.redeveloped));
+            rows.push(format!(
+                "Repairs {} · Refits {} · Jobs {}",
+                m.repairs, m.redeveloped, m.commissions
+            ));
             if let Some((&id, t)) = selected
                 .filter(|&i| i < SIZE)
                 .and_then(|i| m.contracts.get_key_value(&self.root(i)))

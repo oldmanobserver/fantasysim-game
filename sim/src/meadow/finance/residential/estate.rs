@@ -91,6 +91,9 @@ impl City {
         f.households.get_mut(&id).unwrap().cash -= cost;
         f.outside += cost;
         f.housing.as_mut().unwrap().projects.insert(id, end);
+        if g >= 2 {
+            self.estate_jobs(vec![(id, g + 1)]);
+        }
     }
 }
 #[test]
@@ -226,6 +229,41 @@ impl City {
                         accounts.get_mut(&home).unwrap().cash += 20;
                     }
                 }
+            }
+        }
+    }
+}
+
+impl City {
+    // Redirect half the prepaid maintenance budget to a local day worker.
+    pub(super) fn estate_jobs(&mut self, jobs: Vec<(Id, u8)>) {
+        let mut hired = std::collections::BTreeSet::new();
+        for (home, grade) in jobs {
+            let Some(net) = self.district(home) else {
+                continue;
+            };
+            let candidate = self
+                .world
+                .economy
+                .residents
+                .iter()
+                .filter(|&(&i, r)| {
+                    r.home != home
+                        && r.job.is_none()
+                        && !hired.contains(&i)
+                        && self.working_age(i)
+                        && self.district(r.home) == Some(net)
+                        && self.world.finance.households.contains_key(&r.home)
+                })
+                .min_by_key(|&(&i, r)| (self.world.finance.households[&r.home].cash, i));
+            if let Some((&i, r)) = candidate {
+                hired.insert(i);
+                let f = &mut self.world.finance;
+                let pay = 2 * i64::from(grade.saturating_sub(2)).pow(2);
+                f.households.get_mut(&r.home).unwrap().cash += pay;
+                f.outside -= pay;
+                let m = f.housing.as_mut().unwrap();
+                m.commissions = m.commissions.saturating_add(1);
             }
         }
     }

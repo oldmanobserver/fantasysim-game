@@ -24,6 +24,8 @@ pub struct HousingMarket {
     #[serde(default)]
     pub investments: u64,
     #[serde(default)]
+    commissions: u64,
+    #[serde(default)]
     deeds: BTreeMap<Id, estate::Deed>,
     #[serde(default)]
     projects: BTreeMap<Id, u64>,
@@ -415,6 +417,19 @@ mod tests {
     fn fund(c: &mut City, id: Id, n: i64) {
         let f = &mut c.world.finance;
         f.outside += std::mem::replace(&mut f.households.get_mut(&id).unwrap().cash, n) - n;
+    }
+    #[test]
+    fn estate_employment() -> Result<(), String> {
+        let mut c = town()?;
+        for resident in c.world.economy.residents.values_mut() {
+            resident.job = None;
+        }
+        let home = *c.world.finance.households.keys().next().unwrap();
+        let before = c.world.finance.outside;
+        c.estate_jobs(vec![(home, 4)]);
+        assert_eq!(before - c.world.finance.outside, 8);
+        assert!(c.valid_finance());
+        Ok(())
     }
     #[test]
     fn property_upgrade() -> Result<(), String> {
