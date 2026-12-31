@@ -51,6 +51,31 @@ impl Banking {
     pub(super) fn city_owned(&self, id: Id) -> bool {
         self.equity.get(&id) == Some(&None)
     }
+    pub(in crate::meadow) fn move_assets(&mut self, a: Id, b: Id) {
+        for id in self.equity.values_mut().flatten() {
+            if *id == a {
+                *id = b
+            } else if *id == b {
+                *id = a
+            }
+        }
+        fn swap<T>(m: &mut BTreeMap<Id, T>, a: Id, b: Id) {
+            let first = m.remove(&a);
+            if let Some(v) = m.remove(&b) {
+                m.insert(a, v);
+            }
+            if let Some(v) = first {
+                m.insert(b, v);
+            }
+        }
+        swap(&mut self.notes, a, b);
+        swap(&mut self.barred, a, b);
+    }
+    pub(in crate::meadow) fn portfolio(&self, home: Id) -> impl Iterator<Item = Id> + '_ {
+        self.equity
+            .iter()
+            .filter_map(move |(&id, &owner)| (owner == Some(home)).then_some(id))
+    }
     fn settle(f: &mut Finance, id: Id, n: &mut Note, amount: i64) {
         if let Some(a) = loan_account(f, id, n.firm) {
             let paid = amount.min(n.due).min(a.cash);
@@ -507,4 +532,59 @@ fn public_losses_survive_a_failed_payroll_without_touching_private_accounts() {
     assert_eq!(w.finance.households, private);
     assert_eq!(w.finance.arrears, 11);
     assert!(city.valid_finance());
+}
+
+impl City {
+    // Match a single outside-owned operating business each month. A local
+    // employee has priority and the buyer retains a working reserve.
+    pub(in crate::meadow) fn family_acquisition(&mut self) {
+        let w = &self.world;
+        let bank = &w.banking;
+        let f = &w.finance;
+        let Some(m) = &f.housing else { return };
+        if f.unlimited || w.cycles.frozen() {
+            return;
+        }
+        let offer = f
+            .firms
+            .iter()
+            .filter(|&(&id, a)| {
+                !bank.equity.contains_key(&id)
+                    && !bank.notes.contains_key(&id)
+                    && a.profit() > 0
+                    && self.district(id).is_some()
+                    && !self.premises(id).cooperative
+                    && !self.premises(id).closed
+            })
+            .min_by_key(|&(&i, a)| (a.value + a.cash, i));
+        let Some((&firm, account)) = offer else {
+            return;
+        };
+        let price = account.value + account.cash;
+        let staff: std::collections::BTreeSet<_> = w
+            .economy
+            .residents
+            .values()
+            .filter_map(|r| (r.job == Some(firm)).then_some(r.home))
+            .collect();
+        let Some((&home, _)) = f
+            .households
+            .iter()
+            .filter(|&(&home, a)| {
+                m.grade(home) >= 2
+                    && a.cash >= price + 900
+                    && self.district(home) == self.district(firm)
+                    && !bank.notes.contains_key(&home)
+                    && !bank.barred.contains_key(&home)
+                    && bank.portfolio(home).count() < 4
+            })
+            .max_by_key(|&(&id, a)| (staff.contains(&id), a.cash, std::cmp::Reverse(id)))
+        else {
+            return;
+        };
+        let w = &mut self.world;
+        w.finance.households.get_mut(&home).unwrap().cash -= price;
+        w.finance.outside += price;
+        w.banking.equity.insert(firm, Some(home));
+    }
 }

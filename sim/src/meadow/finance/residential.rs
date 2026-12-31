@@ -294,6 +294,7 @@ impl City {
                 self.share_estate();
                 self.trade_homes();
                 self.commission_gardens();
+                self.family_acquisition();
             }
         }
         let f = &self.world.finance;
@@ -593,6 +594,30 @@ mod tests {
             assert!(first[2] > 0 && first[2] <= 720);
             assert!(c.valid_finance());
         }
+        Ok(())
+    }
+    #[test]
+    fn family_business() -> Result<(), String> {
+        let mut c = town()?;
+        c.housing_day();
+        let home = *c.world.finance.households.keys().next().unwrap();
+        fund(&mut c, home, 50000);
+        let f = &mut c.world.finance;
+        f.housing.as_mut().unwrap().improvements.insert(home, 2);
+        for a in f.firms.values_mut() {
+            a.sales = a.wages + a.levy + a.overhead + 10;
+        }
+        let before = f.outside;
+        c.family_acquisition();
+        let firm = c.world.banking.portfolio(home).next().unwrap();
+        let f = &c.world.finance;
+        assert_eq!(
+            f.outside - before,
+            f.firms[&firm].value + f.firms[&firm].cash
+        );
+        assert!(c.valid_banking() && c.valid_finance());
+        c.restore(&c.encode()?)?;
+        assert_eq!(c.world.banking.portfolio(home).next(), Some(firm));
         Ok(())
     }
     #[test]

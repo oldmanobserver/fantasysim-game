@@ -55,6 +55,7 @@ impl City {
     pub(super) fn close_exchange(&mut self, a: Id, b: Id, price: i64) {
         let day = self.day();
         self.exchange_families(a, b);
+        self.world.banking.move_assets(a, b);
         let f = &mut self.world.finance;
         let mut buyer = f.households.remove(&a).unwrap();
         let mut seller = f.households.remove(&b).unwrap();
