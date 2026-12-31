@@ -401,6 +401,17 @@ impl City {
         let mut lines = vec![];
         if let Some(id) = target {
             lines.push(format!("Home {id} · {}", m.residence(id)));
+            if let Some((_, who, generation, firms)) = self.dynasty(id) {
+                lines.push(format!(
+                    "{} · generation {}",
+                    self.resident_name(who),
+                    generation.saturating_add(1)
+                ));
+                lines.push(format!(
+                    "Firms {} · inherited {firms}",
+                    self.world.banking.portfolio(id).count()
+                ));
+            }
             let extras = ["Banner", "Pond", "Arbour"]
                 .iter()
                 .enumerate()

@@ -5,6 +5,10 @@ use super::*;
 pub(super) struct Family {
     #[serde(default)]
     pub(super) background: Option<(u8, bool)>,
+    #[serde(default)]
+    founder: u64,
+    #[serde(default)]
+    inherited_firms: u32,
     generation: u32,
     history: VecDeque<Recovery>,
     head: u64,
@@ -74,6 +78,11 @@ impl Family {
         }
     }
     pub(super) fn inherit_record(&mut self, parent: &Self) {
+        self.founder = if parent.founder > 0 {
+            parent.founder
+        } else {
+            parent.head
+        };
         self.generation = parent.generation.saturating_add(1);
         self.history.clone_from(&parent.history);
         // The parent retains the live observation when a child takes a new lease.
@@ -115,6 +124,7 @@ impl Family {
         }
         self.inherited_bills = 0;
         self.inheritance = None;
+        self.founder = ids.get(&self.founder).copied().unwrap_or(0);
         self.parents
             .retain(|_, p| p.iter().all(|i| ids.contains_key(i)));
         self.relocate(ids);
@@ -164,6 +174,9 @@ impl City {
                     (!child, f.partner.is_none_or(|(s, _)| s != **i), **i)
                 })
                 .unwrap();
+            if f.founder == 0 {
+                f.founder = if old == 0 { f.head } else { old };
+            }
             f.since = day;
             f.partner = None;
             if old != 0 {
@@ -181,6 +194,7 @@ impl City {
                     .get(&home)
                     .map_or(0, |a| a.emergency_due);
                 f.inheritance = Some((old, day, cash));
+                f.inherited_firms = w.banking.portfolio(home).count() as u32;
                 if let Some(m) = &mut w.finance.housing {
                     m.pass_deed(home, w.archive.through, old, f.head);
                 }
@@ -218,6 +232,8 @@ impl City {
             };
             let known = |id| id > 0 && id <= w.economy.next_id;
             f.valid_history()
+                && f.founder <= w.economy.next_id
+                && f.inherited_firms <= u32::from(SIZE)
                 && (0..=60).contains(&f.inherited_bills)
                 && f.background.is_none_or(|(tier, _)| tier < 4)
                 && f.last_birth.is_none_or(|d| d <= now)
@@ -260,6 +276,19 @@ impl City {
             f.parents.get(&id).copied(),
             f.parents.values().filter(|pair| pair.contains(&id)).count(),
         )
+    }
+    pub(in crate::meadow) fn dynasty(&self, home: Id) -> Option<(u64, u64, u32, u32)> {
+        let family = self.world.society.population.families.get(&home)?;
+        Some((
+            if family.founder == 0 {
+                family.head
+            } else {
+                family.founder
+            },
+            family.head,
+            family.generation,
+            family.inherited_firms,
+        ))
     }
     pub fn family_lines(&self, selected: Option<Id>) -> Vec<String> {
         let p = &self.world.society.population;
@@ -469,6 +498,32 @@ fn first_lease_requires_savings_and_moves_existing_resident() -> Result<(), Stri
     Ok(())
 }
 
+#[test]
+fn enterprise_succession() -> Result<(), String> {
+    let (mut c, home, child) = family_with_child();
+    c.start_residential_growth();
+    let f = &mut c.world.finance;
+    let a = f.households.get_mut(&home).unwrap();
+    f.outside += a.cash - 20000;
+    a.cash = 20000;
+    c.housing_day();
+    let firm = *c.world.finance.firms.keys().next().unwrap();
+    c.world.banking.grant_test_firm(home, firm);
+    let p = &mut c.world.society.population;
+    p.ages.insert(child, 18 * YEAR - 1);
+    p.ages.insert(1, 80 * YEAR - 1);
+    for _ in 0..720 {
+        c.step();
+    }
+    assert_eq!(c.dynasty(home), Some((1, child, 1, 1)));
+    assert_eq!(c.world.banking.portfolio(home).next(), Some(firm));
+    c.restore(&c.encode()?)?;
+    assert!(c
+        .estate_history(Some(home))
+        .iter()
+        .any(|s| s.contains("inherited 1")));
+    Ok(())
+}
 #[test]
 fn child_inherits_shared_savings() {
     let (mut c, home, child) = family_with_child();
