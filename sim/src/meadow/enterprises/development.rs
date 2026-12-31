@@ -22,6 +22,7 @@ pub(super) struct Building {
 fn dimensions(kind: Use) -> &'static [(u8, u8)] {
     match kind {
         Commerce => &[(1, 1), (1, 2), (2, 2), (3, 3), (4, 4), (5, 5)],
+        Industry => &[(1, 2), (2, 2), (2, 3), (3, 3), (4, 4), (5, 5)],
         _ => &[],
     }
 }
@@ -238,4 +239,10 @@ fn commerce_development() {
         c.world.plots[&id]
     );
     assert!(c.quote_building(id, Commerce, 2).is_none());
+}
+
+#[test]
+fn workshop_development() {
+    check_growth(Industry, [2, 4, 6, 9, 16, 25]);
+    assert!(price(Industry, 4) > price(Commerce, 4));
 }
