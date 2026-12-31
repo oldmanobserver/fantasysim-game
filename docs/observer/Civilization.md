@@ -49,6 +49,30 @@ The corrected run completed 5,184,000 realm steps and 31,104,000 city steps. All
 
 Stopped the original pre-fix run after five complete checkpoints. Population rose from 84 to 677 in year one and 2,361 in year five. Yearly processing rose from 37.6 to 407.2 seconds. The 95th percentile day rose from 204 to 1,513 ms. At year five, cash totaled 406,227 crowns, but Map 2 held only 1,260. Employment ranged from 27% to 47% and every city was below 75% on every daily sample in years three through five. Map 5 reached only 103 residents while the other five each passed 440. This is evidence of uneven development and a scaling concern. The different code revisions and overlapping verification work limit precise timing comparisons.
 
+## Housing relief trials
+
+Repeated the Integration scenarios with six cities and eight years apiece. Set OBSERVER_CIV_STRESS and OBSERVER_CIV_AID to on, OBSERVER_CIV_ZONING to off and OBSERVER_CIV_YEARS to 8. Leave OBSERVER_CIV_RENT unset. Set OBSERVER_CIV_PREPARED to on only for the second run. Logs are target/civ-housing.log and target/civ-housing-plus.log. Each completed 48 town reload comparisons. Checked the generated dashboard code with a simulated document for all 72 measures and all eight years.
+
+| Measure | Standard before | Standard now | Grain and levees before | Grain and levees now |
+| --- | ---: | ---: | ---: | ---: |
+| Unsheltered person-days | 336 | 58 | 362 | 65 |
+| Six-bed leases opened | 0 | 10 | 0 | 11 |
+| Lodging cost in crowns | 9,740 | 10,412 | 6,409 | 7,454 |
+| Household-days waiting from day 30 | 629 | 617 | 628 | 680 |
+| Disaster arrivals in people | 104 | 105 | 97 | 129 |
+| Local returns in families | 50 | 50 | 40 | 35 |
+| Stable at day 90 / reviews | 43 / 60 | 41 / 60 | 33 / 48 | 37 / 48 |
+| High strain in city-days | 622 | 702 | 558 | 577 |
+| Low employment in city-days | 5,387 | 6,588 | 5,050 | 4,886 |
+| Food shortfalls in city-days | 1,927 | 1,828 | 1,062 | 1,274 |
+| Closing residents | 289 | 291 | 264 | 290 |
+
+Outdoor exposure fell 83% and 82% respectively. Spending rose 7% and 16%. These are paired deterministic scenarios with several simultaneous changes. Prepared towns had more prolonged displacement even as a larger share passed the stability review. Standard towns recorded 1,201 more low-employment city-days. Next, compare permanent housing construction near available work and measure how often emergency job waivers are used.
+
+**Private rent trial.** Use the standard setup with OBSERVER_CIV_RENT=on and OBSERVER_CIV_YEARS=4. In target/civ-rents.log all six towns quoted rents at each year end. The mean of town quotes was 4.17, 4.83, 4.00 and 4.00 crowns. No aid gap appeared on those four dates. These snapshots cannot rule out shortfalls during the year. The dashboard check covered all 75 measures across four years.
+
+None of the three regional runs recorded guest nights or displacement gifts. Focused village tests exercised these pathways with a qualifying spare room, low family reserves and a funded congregation. A separate low-cash scenario with uneven housing capacity would help assess their frequency.
+
 ## Integration trials
 
 Repeated the two eight-year scenarios in Refuge trials with the new admission rules and 90-day reviews. Each includes six towns, 17,280 city-days and 48 town comparisons across annual reloads. Both report dashboards rendered all 68 measures across eight years. Logs are target/civ-integration.log and target/civ-integration-plus.log. The prepared run enables both surplus grain collection and levee maintenance.

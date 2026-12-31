@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Housing relief 7 | Record housing relief outcomes and player guidance
+
+Verify.ps1 passed with 528 tests, replay, capture and route targets. Additional Hearth regression and simulation lint passed. Eight-year trials reduced outdoor exposure to 58 and 65 person-days with mixed recovery. Design and technical documentation committed in items dc185d2.
+
 ## 2026-12-30 | Housing relief 6 | Measure shelter use and verify religious relief
 
 Four focused tests passed including a real temple distribution. Four years with rent aid passed annual reload checks and 75 dashboard measures. The six-city harness now records camp leases, hosted nights, relief gifts and rent snapshots.
