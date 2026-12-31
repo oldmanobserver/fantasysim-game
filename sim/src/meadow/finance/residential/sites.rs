@@ -181,6 +181,7 @@ fn handover_preserves_residents_and_reopens_old_house() -> Result<(), String> {
     for _ in 0..720 {
         c.step();
     }
+    c.edit(125, 125, Commerce);
     c.start_residential_growth();
     let f = &mut c.world.finance;
     f.outside += std::mem::replace(&mut f.households.get_mut(&124).unwrap().cash, 10000) - 10000;

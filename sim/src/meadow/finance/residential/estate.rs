@@ -50,6 +50,12 @@ impl City {
         // Changing frontage must never roll a new founding household.
         let base = self.family(id).0 - self.world.society.arrival(id);
         self.world.society.grown_family(id, base);
+        for i in p.cells(id) {
+            self.world.lots.entry(i).or_insert(Lot {
+                kind: Homes,
+                progress: 0,
+            });
+        }
         self.claim(id, p);
     }
     pub(super) fn extension(&self, id: Id, g: u8) -> Option<Plot> {
@@ -68,6 +74,7 @@ impl City {
                 && old.cells(id).iter().all(|i| cells.contains(i))
                 && cells.iter().all(|&i| {
                     self.root(i) == id
+                        || (g >= 3 && rule == ZoneRule::default() && self.estate_land(i))
                         || (self.root(i) == i
                             && self
                                 .world
@@ -111,6 +118,21 @@ impl City {
             return;
         }
         if let Some(p) = plot {
+            let land = p
+                .cells(id)
+                .iter()
+                .filter(|i| !self.world.lots.contains_key(i))
+                .count() as i64
+                * 20;
+            if land > 0 {
+                let f = &mut self.world.finance;
+                let a = f.households.get_mut(&id).unwrap();
+                if a.cash < cost + land + 500 {
+                    return;
+                }
+                a.cash -= land;
+                f.outside += land;
+            }
             self.extend_plot(id, p);
         }
         let end = self.day() + 3 + u64::from(g) * 5;
@@ -139,6 +161,8 @@ fn adjoining_land() {
     c.extend_plot(124, p);
     assert_eq!(before, c.family(124));
     assert_eq!(c.root(248), 124);
+    assert!(c.extension(124, 3).is_some());
+    c.edit(249, 249, Commerce);
     assert!(c.extension(124, 3).is_none());
     c.restore(&c.encode().unwrap()).unwrap();
     assert_eq!(c.root(248), 124);
