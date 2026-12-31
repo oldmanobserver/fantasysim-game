@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Refuge 5 | Draw occupied tents and cabins and document preparedness choices
+
+Roadside tents and cabins show temporary lodging without consuming land. The rendering test passed. Updated Alder-Vale.md and the requirements, design and technical references in fantasysim-items b0c699f.
+
 ## 2026-12-30 | Refuge 4 | Prioritize rehoused families for local jobs and count migration outcomes
 
 Displaced households join hardship priority for one available job during 30 daily reviews after resettlement. Count bill balances at displaced addresses and track emergency housing, work and disaster arrivals. The return-to-work and restored flood accounting tests passed.
