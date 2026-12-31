@@ -138,8 +138,19 @@ impl City {
             "Going home"
         } else if r.leisure {
             if r.at == r.next {
+                if let Some(s) = r.target.and_then(|i| self.sport_at(i)) {
+                    if !s.live(self.day(), self.minute()) {
+                        return "Watching practice";
+                    }
+                    return match s {
+                        sports::Sport::Skyball => "Watching Skyball",
+                        sports::Sport::Rune => "Watching rune capture",
+                        sports::Sport::Moonbow => "Watching archery",
+                        sports::Sport::Craft => "Watching craft trials",
+                        sports::Sport::Drake => "Watching drake racing",
+                    };
+                }
                 match r.target.map(|id| self.venue_kind(id)) {
-                    Some("Skyball arena") if self.match_day() => "Watching Skyball",
                     Some("Restaurant" | "Inn") => "Dining out",
                     Some("Tea house") => "Sharing tea",
                     Some("Banquet hall") => "Dancing",
@@ -823,17 +834,24 @@ impl City {
         // Keep household shoppers available. Other unassigned residents can
         // visit before the evening market opens, then head back for supper.
         let evening = if e.short_shifts { 960 } else { 1080 };
-        let mut destinations = std::borrow::Cow::Borrowed(&markets);
-        for &id in arenas.iter().filter(|&&i| self.is_arena(i)) {
+        let mut events = BTreeMap::<Id, Vec<Id>>::new();
+        let mut practice = BTreeMap::<Id, Vec<Id>>::new();
+        for &id in &arenas {
+            let sport = self.sport_at(id).unwrap();
             if let Some(net) = network_for(self, id) {
-                let list = destinations.to_mut().entry(net).or_default();
-                list.push(id);
-                list.sort_unstable();
+                if sport.live(self.day(), self.minute()) {
+                    events.entry(net).or_default().push(id);
+                } else if sport.next_day(self.day(), 0) != self.day()
+                    && (1080..1200).contains(&self.minute())
+                {
+                    practice.entry(net).or_default().push(id);
+                }
             }
         }
+        let outings = (evening..1200).contains(&self.minute());
         let mut booked = BTreeMap::new();
         let mut arrivals = Vec::new();
-        if advance && (evening..1200).contains(&self.minute()) {
+        if advance && (outings || !events.is_empty()) {
             for t in e
                 .residents
                 .values()
@@ -948,7 +966,17 @@ impl City {
                     && r.target.is_some()
                     && r.target != Some(home)
                     && (if r.leisure {
-                        !(960..1260).contains(&minute)
+                        self.sport_at(r.target.unwrap()).map_or_else(
+                            || !(960..1260).contains(&minute),
+                            |s| {
+                                working
+                                    || if s.next_day(self.day(), 0) == self.day() {
+                                        !s.live(self.day(), minute)
+                                    } else {
+                                        !(1080..1260).contains(&minute)
+                                    }
+                            },
+                        )
                     } else {
                         !working
                     })
@@ -1069,24 +1097,38 @@ impl City {
                                 r,
                                 (id ^ (self.world.ticks / 48)).wrapping_mul(0x9e3779b97f4a7c15),
                             );
-                        } else if (evening..1200).contains(&minute)
+                        } else if (outings || !events.is_empty())
                             && r.leisure_day != self.day()
                             && e.stock[&home] >= self.family(home).0
                         {
-                            if let Some(shops) = network_for(self, home).and_then(|d| {
-                                if minute < 1080 {
-                                    markets.get(&d)
-                                } else {
-                                    destinations.get(&d)
+                            if let Some(net) = network_for(self, home) {
+                                let grounds = events.get(&net).or_else(|| practice.get(&net));
+                                let preferred = sports::Sport::favorite(id);
+                                let ticket =
+                                    grounds.and_then(|ids| {
+                                        let live = events.contains_key(&net);
+                                        let offset = id as usize % ids.len();
+                                        ids[offset..].iter().chain(&ids[..offset]).copied().find(
+                                            |&i| {
+                                                let sport = self.sport_at(i).unwrap();
+                                                let fan = preferred == sport;
+                                                let interested = if live {
+                                                    fan || !id.is_multiple_of(3)
+                                                } else {
+                                                    fan && id.is_multiple_of(2)
+                                                };
+                                                interested
+                                                    && booked.get(&i).copied().unwrap_or_default()
+                                                        < sport.kind().capacity()
+                                            },
+                                        )
+                                    });
+                                if let Some(i) = ticket {
+                                    *booked.entry(i).or_default() += 1;
+                                    r.target = Some(i);
+                                } else if let Some(shops) = markets.get(&net).filter(|_| outings) {
+                                    r.target = e.life.choose(id, shops, &mut booked);
                                 }
-                            }) {
-                                r.target = e.life.choose(
-                                    id,
-                                    shops,
-                                    &mut booked,
-                                    self.match_day() && minute >= 1080,
-                                    &arenas,
-                                );
                                 r.leisure = r.target.is_some();
                             }
                         }
@@ -1104,7 +1146,21 @@ impl City {
                 .play(self.day(), self.minute(), &arenas, &e.residents, self);
         }
         for (who, home, site) in arrivals {
-            e.life.visit(who, home, site, self.day(), &mut self.world);
+            // A spectator can buy refreshments from the nearest open market on this road network.
+            let vendor = if arenas.contains(&site) {
+                network_for(self, site)
+                    .and_then(|net| markets.get(&net))
+                    .and_then(|shops| {
+                        shops.iter().copied().min_by_key(|s| {
+                            (site % SIDE).abs_diff(s % SIDE) + (site / SIDE).abs_diff(s / SIDE)
+                        })
+                    })
+                    .unwrap_or(site)
+            } else {
+                site
+            };
+            e.life
+                .visit(who, home, site, self.day(), vendor, &mut self.world);
         }
         debug_assert!(e.conserved());
         if !advance {

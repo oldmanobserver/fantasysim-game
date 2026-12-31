@@ -11,6 +11,8 @@ pub struct Contest {
     marks: [u16; 4],
     entrants: [u64; 4],
     wind: u16,
+    #[serde(default)]
+    training: [u16; 4],
     // Round of elimination at the range, zero while still in contention.
     out: [u16; 4],
     rune: Rune,
@@ -34,6 +36,12 @@ fn draw(mut seed: u64, lane: usize) -> u16 {
 }
 
 impl Contest {
+    pub(crate) fn marks(&self) -> ([u16; 4], [u16; 4]) {
+        (self.marks, self.out)
+    }
+    pub(crate) fn train(&mut self, skills: [u16; 4]) {
+        self.training = skills;
+    }
     pub fn prepare(&mut self, weather: &str, entrants: [u64; 4]) {
         if self.round == 0 {
             self.entrants = entrants;
@@ -59,7 +67,7 @@ impl Contest {
             let form = draw(self.entrants[lane], lane);
             let roll = draw(seed, lane);
             let pace = form % 5;
-            let focus = (form / 5) % 5;
+            let focus = ((form / 5) % 5 + self.training[lane]).min(4);
             let stamina = (form / 25) % 5;
             self.marks[lane] += match sport {
                 Sport::Drake => {
@@ -208,7 +216,7 @@ impl Contest {
         if self.round == 0 || sport == Sport::Skyball {
             return self == &Self::default();
         }
-        if self.round > 15 || self.wind > 3 {
+        if self.round > 15 || self.wind > 3 || self.training.iter().any(|&n| n > 3) {
             return false;
         }
         if sport != Sport::Moonbow && self.out != [0; 4] {

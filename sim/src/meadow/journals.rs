@@ -519,7 +519,8 @@ impl City {
                 hours.end / 60
             ));
         }
-        lines.push(format!("Evenings out   {}", r.leisure_visits));
+        lines.push(format!("Outings   {}", r.leisure_visits));
+        lines.push(self.club_line(id));
         let Some(p) = self.world.journals.pages.get(&id) else {
             lines.push("Check after a live midnight".into());
             return lines;

@@ -18,6 +18,9 @@ impl Sport {
         Self::Craft,
         Self::Drake,
     ];
+    pub fn favorite(id: u64) -> Self {
+        Self::ALL[(id.wrapping_mul(0x9e3779b97f4a7c15).rotate_left(19) % 5) as usize]
+    }
     pub fn name(self) -> &'static str {
         match self {
             Self::Skyball => "Skyball",

@@ -58,6 +58,8 @@ struct Ledger {
     contest: Contest,
     #[serde(default)]
     round: u16,
+    #[serde(default)]
+    roster: [u64; 4],
     latest: Option<(u64, Id)>,
 }
 
@@ -89,6 +91,8 @@ struct Consignment {
 #[serde(deny_unknown_fields)]
 pub(super) struct StreetLife {
     ledgers: BTreeMap<Id, Ledger>,
+    #[serde(default)]
+    careers: BTreeMap<u64, [u32; 2]>,
     last_visit: BTreeMap<u64, Id>,
     parcels: BTreeMap<u64, Consignment>,
     issued: u64,
@@ -118,6 +122,7 @@ impl StreetLife {
                 *stands.entry(id).or_default() += 1;
             }
         }
+        let mut selected = std::collections::BTreeSet::new();
         for &arena in active {
             let Some(sport) = city.sport_at(arena) else {
                 continue;
@@ -131,9 +136,37 @@ impl StreetLife {
                 l.score = [0, 0];
                 l.round = 0;
                 l.contest = Contest::default();
-                l.contest.prepare(city.weather(), [0; 4]);
-                if sport == Sport::Skyball {
-                    l.contest = Contest::default();
+                {
+                    let mut entrants = [0; 4];
+                    let eligible = residents
+                        .iter()
+                        .filter(|(who, r)| {
+                            Sport::favorite(**who) == sport
+                                && city.can_work(**who, r.ancestry)
+                                && !city.on_duty(**who)
+                                && !selected.contains(*who)
+                                && self.careers.get(*who).is_none_or(|c| c[0] < 32)
+                                && city.district(r.home) == city.district(arena)
+                        })
+                        .map(|(&who, _)| who);
+                    let lanes = if matches!(sport, Sport::Skyball | Sport::Rune) {
+                        2
+                    } else {
+                        4
+                    };
+                    for (slot, who) in entrants[..lanes].iter_mut().zip(eligible) {
+                        *slot = who;
+                    }
+                    selected.extend(entrants);
+                    l.roster = entrants;
+                    if sport != Sport::Skyball {
+                        l.contest.prepare(city.weather(), entrants);
+                        l.contest.train(entrants.map(|who| {
+                            self.careers
+                                .get(&who)
+                                .map_or(0, |c| (c[0] / 4).min(3) as u16)
+                        }));
+                    }
                 }
             }
             // Never award a result for missed rounds after closure.
@@ -152,6 +185,20 @@ impl StreetLife {
             } else if roll >= 70 {
                 l.score[1] += 1;
             }
+            if round == 15 {
+                let winner = if sport == Sport::Skyball {
+                    (l.score[0] != l.score[1]).then_some(usize::from(l.score[0] < l.score[1]))
+                } else {
+                    l.contest.winner(sport)
+                };
+                for (i, who) in l.roster.into_iter().enumerate() {
+                    if who != 0 && residents.contains_key(&who) {
+                        let stats = self.careers.entry(who).or_default();
+                        stats[0] += 1;
+                        stats[1] += u32::from(Some(i) == winner);
+                    }
+                }
+            }
         }
     }
     pub(super) fn retain(
@@ -160,6 +207,7 @@ impl StreetLife {
         sites: &BTreeMap<Id, Use>,
         people: &BTreeMap<u64, Resident>,
     ) {
+        self.careers.retain(|who, _| people.contains_key(who));
         self.ledgers
             .retain(|id, _| arenas.contains(id) || sites.get(id) == Some(&Commerce));
         self.last_visit.retain(|id, shop| {
@@ -185,7 +233,9 @@ impl StreetLife {
                 .get(&i)
                 .is_some_and(|l| l.kind == Commerce && l.built())
         };
-        self.issued <= u64::MAX / 4
+        self.careers.iter().all(|(&who, &[starts, wins])| {
+            who > 0 && who <= e.next_id && wins <= starts && starts <= 32
+        }) && self.issued <= u64::MAX / 4
             && self
                 .delivered
                 .checked_add(self.returned)
@@ -201,6 +251,7 @@ impl StreetLife {
                     && l.fixtures <= self.delivered
                     && l.cup_day <= city.day()
                     && l.round <= 15
+                    && l.roster.iter().all(|&who| who <= e.next_id)
                     && city.sport_at(id).map_or_else(
                         || l.contest == Contest::default() && l.round == 0,
                         |sport| l.contest.valid(sport),
@@ -252,12 +303,26 @@ impl StreetLife {
         }
         diners
     }
-    pub(super) fn visit(&mut self, who: u64, home: Id, site: Id, day: u64, world: &mut World) {
+    pub(super) fn visit(
+        &mut self,
+        who: u64,
+        home: Id,
+        site: Id,
+        day: u64,
+        vendor: Id,
+        world: &mut World,
+    ) {
         let book = self.ledgers.entry(site).or_default();
         book.visitors += 1;
         book.returning += u64::from(self.last_visit.insert(who, site) == Some(site));
-        book.spectators +=
-            u64::from(world.services.sites.contains_key(&site) && (day - 1).is_multiple_of(7));
+        book.spectators += u64::from(
+            world
+                .services
+                .sites
+                .get(&site)
+                .and_then(|s| Sport::from_kind(s.kind))
+                .is_some_and(|s| s.next_day(day, 0) == day),
+        );
         if let Some((d, other)) = book.latest {
             if day == d && other != home {
                 world.society.introduce(home, other, day)
@@ -267,7 +332,7 @@ impl StreetLife {
         // Voluntary admission comes from discretionary spending only. New
         // households and those without a month's reserve enter for free.
         let f = &mut world.finance;
-        if let (Some(h), Some(v)) = (f.households.get_mut(&home), f.firms.get_mut(&site)) {
+        if let (Some(h), Some(v)) = (f.households.get_mut(&home), f.firms.get_mut(&vendor)) {
             if h.cash > 30 * f.price.max(h.sales) && v.cash < finance::LIMIT {
                 h.cash -= 1;
                 v.cash += 1;
@@ -280,23 +345,14 @@ impl StreetLife {
         who: u64,
         shops: &[Id],
         booked: &mut BTreeMap<Id, u32>,
-        cup: bool,
-        arenas: &std::collections::BTreeSet<Id>,
     ) -> Option<Id> {
-        let free = |s: Id| {
-            booked.get(&s).copied().unwrap_or_default()
-                < if arenas.contains(&s) { 64 } else { seats(s) }
-        };
+        let free = |s: Id| booked.get(&s).copied().unwrap_or_default() < seats(s);
         let slot = who as usize % shops.len();
         let route = || shops[slot..].iter().chain(&shops[..slot]).copied().take(24);
         let fav = self.last_visit.get(&who).copied();
-        let place = if cup && !who.is_multiple_of(3) {
-            route().find(|&s| arenas.contains(&s) && free(s))
-        } else {
-            None
-        }
-        .or_else(|| fav.filter(|s| free(*s) && shops.binary_search(s).is_ok()))
-        .or_else(|| route().find(|&s| free(s)))?;
+        let place = fav
+            .filter(|s| free(*s) && shops.binary_search(s).is_ok())
+            .or_else(|| route().find(|&s| free(s)))?;
         *booked.entry(place).or_default() += 1;
         Some(place)
     }
@@ -378,6 +434,10 @@ impl City {
                 .unwrap_or(first),
         )
     }
+    pub fn sport_marks(&self, id: Id) -> Option<([u16; 4], [u16; 4])> {
+        let b = self.world.economy.life.ledgers.get(&id)?;
+        (b.cup_day == self.day()).then(|| b.contest.marks())
+    }
     pub fn last_sport_day(&self, id: Id) -> Option<u64> {
         self.world
             .economy
@@ -438,6 +498,24 @@ impl City {
             self.venue_kind(id)
         )
     }
+    pub fn club_line(&self, who: u64) -> String {
+        let s = Sport::favorite(who);
+        let [starts, wins] = self
+            .world
+            .economy
+            .life
+            .careers
+            .get(&who)
+            .copied()
+            .unwrap_or_default();
+        let role = match starts {
+            0 => "Fan",
+            1..=3 => "Amateur",
+            4..=31 => "Pro",
+            _ => "Coach",
+        };
+        format!("{}   {role}   {wins}/{starts} wins", s.name())
+    }
     pub fn venue_attendance(&self, id: Id) -> u32 {
         let Some(place) = self.door(id) else { return 0 };
         self.world
@@ -477,9 +555,16 @@ impl City {
                         lines.push(format!("Kites {} - {} Drakes", b.score[0], b.score[1]));
                     } else {
                         lines.extend(b.contest.lines(sport));
+                        if let Some(who) = b
+                            .contest
+                            .winner(sport)
+                            .and_then(|slot| b.contest.entrant(slot))
+                        {
+                            lines.push(format!("Winner  {}", self.resident_name(who)));
+                        }
                     }
                 }
-                lines.push(format!("Cup visits {}", b.spectators));
+                lines.push(format!("Visits {}   Trade {} cr", b.spectators, b.receipts));
             }
             return lines;
         }
@@ -587,6 +672,34 @@ mod tests {
         assert_eq!(c.world.economy.life.delivered, 1);
         assert_eq!(cut.world.economy.life.delivered, 0);
         assert_eq!(cut.world.economy.life.returned, 1);
+    }
+
+    #[test]
+    fn all_grounds_fill_finish_and_empty() {
+        for sport in Sport::ALL {
+            let mut c = village();
+            let id = tile(51, 46 - i32::from(sport.kind().size())).unwrap();
+            c.place_service(id, sport.kind()).unwrap();
+            let (day, start, end) = sport.schedule();
+            while c.day() < day || c.minute() < start + 60 {
+                c.step();
+            }
+            assert!(c.sport_open(id), "{sport:?}");
+            assert!(c.venue_attendance(id) > 0, "{sport:?}");
+            assert!(c.venue_attendance(id) <= sport.kind().capacity());
+            let mut loaded = village();
+            loaded.restore(&c.encode().unwrap()).unwrap();
+            while c.minute() < end {
+                c.step();
+                loaded.step();
+            }
+            assert_eq!(c.world, loaded.world);
+            assert_eq!(c.venue_attendance(id), 0);
+            let book = &c.world.economy.life.ledgers[&id];
+            assert_eq!(book.round, 15, "{sport:?}");
+            assert!(book.spectators > 0);
+            assert!(c.validate_economy());
+        }
     }
 
     fn evening() -> City {
