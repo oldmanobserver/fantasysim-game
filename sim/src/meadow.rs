@@ -1,6 +1,7 @@
 // A free-building map. All edits are immediate. Only development consumes time.
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
+mod investment;
 mod lives;
 mod metro;
 pub mod needs;
@@ -204,6 +205,7 @@ pub struct District {
     pub pending: [u32; 5],
     pub needs: [u32; 5],
     extractors: u32,
+    food_gap: bool,
 }
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Landform {
@@ -805,6 +807,8 @@ impl City {
     fn census(&mut self) {
         let mut occupied = vec![false; usize::from(SIZE)];
         let mut pupils = BTreeMap::<Id, u32>::new();
+        let mut shortages = std::collections::BTreeSet::new();
+        let relief = &self.world.economy.relief;
         let mut mixed_dwarves = BTreeMap::<Id, u32>::new();
         for (&pid, r) in &self.world.economy.residents {
             if let Some(job) = r.job.filter(|&j| j < SIZE) {
@@ -838,6 +842,9 @@ impl City {
             if l.kind == Homes && l.built() {
                 d.people += size;
                 d.households += 1;
+                if relief.missed > 0 && relief.last_shortage.contains_key(&id) {
+                    shortages.insert(key);
+                }
                 if let Some(count) = mixed_dwarves.get(&id) {
                     d.dwarves += count;
                 } else if elf {
@@ -866,6 +873,7 @@ impl City {
             self.total.dwarves += d.dwarves;
             self.total.elves += d.elves;
             self.total.households += d.households;
+            d.food_gap = shortages.contains(&net);
             for (i, capacity) in capacities.into_iter().enumerate() {
                 let threshold = [1, 2, 4, 8, 12][i];
                 let target = if i >= 3 {
@@ -966,19 +974,7 @@ impl City {
                     continue;
                 }
                 let d = &self.districts[&key];
-                if self.extraction(id) {
-                    if d.people.div_ceil(self.effective_capacity(2).max(1)) <= d.extractors {
-                        continue;
-                    }
-                } else if let Some(i) = l.kind.service() {
-                    if d.needs[i] == 0 {
-                        continue;
-                    }
-                } else if !self.world.society.awaiting()
-                    && d.people >= 18
-                    && d.needs[..2].iter().any(|n| *n > 0)
-                    && !self.world.ticks.is_multiple_of(5)
-                {
+                if !self.investment_review(id, l.kind, d) {
                     continue;
                 }
                 let Some(p) = self.placement(id, l.kind) else {
@@ -991,15 +987,18 @@ impl City {
                 {
                     continue;
                 }
-                let key = self.network[p.front as usize];
+                let front_net = self.network[p.front as usize];
+                if key != front_net
+                    && !self.investment_review(id, l.kind, &self.districts[&front_net])
+                {
+                    continue;
+                }
+                let key = front_net;
                 if self.extraction(id) {
                     self.districts.get_mut(&key).unwrap().extractors += 1;
                 } else if let Some(i) = l.kind.service() {
                     let n = &mut self.districts.get_mut(&key).unwrap().needs[i];
-                    if *n == 0 {
-                        continue;
-                    }
-                    *n -= 1;
+                    *n = n.saturating_sub(1);
                 }
                 if l.kind == Homes {
                     self.admit(id);

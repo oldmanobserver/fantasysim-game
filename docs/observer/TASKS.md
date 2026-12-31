@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## Private development | PD-01 through PD-08
+
+- PD-01 Replaced the interim food exception below with staggered speculative reviews. Planning totals remain estimates. The long street and commercial-only street tests passed. See sibling items commit 80d0b41 for all eight acceptance gates.
+
 ## 2026-12-31 | Estate sites, families and scale, GE23 through GE30
 
 See [Watching a family build an estate](../../Alder-Vale.md#watching-a-family-build-an-estate). Game work in sim/src/meadow/finance/residential, kin.rs, banking.rs, prosperity.rs and preview/src/ford/meadow. No sibling fantasysim-items source or fixture changes. Earlier observations below describe their original builds.
@@ -22,6 +26,12 @@ See [Prominent families and the property market](../../Alder-Vale.md#prominent-f
 - With an extra 5×5 corner on seed 46, Auto filled space with a hall. Improved homes peaked at two squares. Surface reached 25 without extra capital. Both ten-year runs reached three resident-owned businesses. The player guide records the timings.
 - The funded single-estate century trial used 400 quarterly reloads. At day 36,000 the isolated property was damaged and the treasury could not cover the remaining 84 crowns. Unlimited public repairs restored occupancy after 15,600 ticks. The separate 500-year projection checked accounts annually and reloaded every decade with seven households held at the live checkpoint. Projections do not simulate 500 years of household turnover.
 - Review automatic exchanges in a more diverse town and test how often children stay long enough to open lodges. The lodge and succession regressions use controlled arrangements. The estate panel counts founder branches, properties, current firms and generation. Prestige follows household stewardship and patronage. No human visual acceptance claimed.
+
+## 2026-12-31 | Playtest report 2, farm and market construction
+
+In sim/src/meadow.rs a district where households missed the latest meal can support one farm and one shop above the usual population targets when both kinds are present and all are staffed. Pending sites count toward the limit. Only baseline food deficits slow housing. Road, zoning, footprint and finance checks still apply.
+
+Run `cargo test --locked -p observer-sim --lib food_zones_expand` for the long street in sim/src/meadow/food.rs. Before the change 160 residents missed 32 portions with five staffed farms and fourteen staffed shops and no demand for either. After the change both new sites opened on available frontage near the homes. The simulation library had 386 passes and 20 ignored tests. Strict library Clippy passed. No sibling content changes. The original 0.2.0-rc.3 town and the impact on later meal deliveries remain unverified.
 
 ## 2026-12-31 | Prosperity playtest
 

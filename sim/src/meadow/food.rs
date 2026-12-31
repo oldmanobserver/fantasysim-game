@@ -227,6 +227,48 @@ impl City {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn food_zones_expand_after_missed_meals() {
+        let mut c = City::new(46, [36, 12, 16, 250, 100]);
+        for (k, x, z, a, b) in [
+            (Road, 2, 6, 110, 6),
+            (Homes, 2, 7, 47, 9),
+            (Farms, 75, 2, 108, 5),
+            (Commerce, 75, 7, 108, 9),
+        ] {
+            assert!(c.edit(tile(x, z).unwrap(), tile(a, b).unwrap(), k) > 0);
+        }
+        for _ in 0..960 {
+            c.step();
+            if c.world.economy.relief.missed > 0 && c.total.open[..2] == c.total.staffed[..2] {
+                break;
+            }
+        }
+        assert!(c.world.economy.relief.missed > 0);
+        let target = [c.total.people.div_ceil(36), c.total.people.div_ceil(12)];
+        assert_eq!(c.total.staffed[..2], target);
+        assert!(c.districts.values().any(|d| d.food_gap));
+        // A separate road network cannot claim the shortage.
+        c.edit(tile(2, 16).unwrap(), tile(22, 16).unwrap(), Road);
+        c.edit(tile(2, 13).unwrap(), tile(9, 15).unwrap(), Farms);
+        c.edit(tile(10, 13).unwrap(), tile(18, 15).unwrap(), Commerce);
+        // Newly painted frontage by the homes can respond immediately.
+        c.edit(tile(2, 2).unwrap(), tile(9, 5).unwrap(), Farms);
+        c.edit(tile(10, 2).unwrap(), tile(18, 5).unwrap(), Commerce);
+        assert_eq!(c.total.open[..2], target);
+        for _ in 0..96 {
+            c.step();
+        }
+        assert!((0..2).all(|i| c.total.open[i] > target[i]));
+        let isolated = c.network[tile(2, 16).unwrap() as usize];
+        assert!(!c.districts[&isolated].food_gap);
+        assert!(c
+            .world
+            .plots
+            .keys()
+            .any(|&i| i / SIDE == 5 && i % SIDE < 19));
+    }
     fn village() -> City {
         let mut c = City::new(46, [36, 12, 16, 30, 24]);
         for (k, x, z, a, b) in [
