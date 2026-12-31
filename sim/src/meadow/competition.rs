@@ -192,7 +192,7 @@ impl City {
                     lines.push("No local offer last review".into());
                 }
                 lines.push(format!("Sales {}   Payroll {}", a.sales, a.wages));
-                lines.push(format!("After tax   {:+} cr", a.sales - a.wages - a.levy));
+                lines.push(format!("Costs {}   Net {:+} cr", a.overhead, a.profit()));
                 return lines;
             }
         }

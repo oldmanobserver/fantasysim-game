@@ -74,6 +74,8 @@ pub struct Account {
     pub wages: i64,
     pub levy: i64,
     pub sales: i64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub(in crate::meadow) overhead: i64,
     // Seller's quote in hundredths of a crown, and orders in the last statement.
     levy_fraction: i64,
     quote: i64,
@@ -165,6 +167,35 @@ impl Account {
         self.levy_fraction = charge % 100;
         charge / 100
     }
+}
+impl Account {
+    pub(in crate::meadow) fn net_sales(&self) -> i64 {
+        self.sales - self.overhead
+    }
+    pub(in crate::meadow) fn profit(&self) -> i64 {
+        self.net_sales() - self.wages - self.levy
+    }
+    fn pay_overhead(&mut self, area: i64, days: i64) {
+        // Premises and consumables are paid after wages, before profit tax.
+        self.overhead = (days * (1 + area / 6) + self.sales / 10).min(self.cash);
+        self.cash -= self.overhead;
+    }
+}
+#[test]
+fn operating_costs_are_cash_limited_and_reduce_profit() {
+    let mut firm = Account {
+        cash: 40,
+        sales: 60,
+        wages: 30,
+        levy: 2,
+        ..Default::default()
+    };
+    firm.pay_overhead(6, 1);
+    assert_eq!((firm.cash, firm.overhead, firm.profit()), (32, 8, 20));
+    firm.cash = 1;
+    firm.sales = 0;
+    firm.pay_overhead(6, 1);
+    assert_eq!((firm.cash, firm.overhead), (0, 1));
 }
 impl Finance {
     // The projection shows operating cash flow. Construction and borrowing
@@ -439,6 +470,7 @@ impl City {
                 a.value += budget - previous;
                 a.domestic = 0;
                 a.comforts = [0; 2];
+                a.overhead = 0;
                 a.sales = 0;
                 a.receipts = 0;
                 a.wages = 0;
@@ -732,7 +764,17 @@ impl City {
         for (&id, firm) in &mut f.firms {
             let local = f.councils.iter_mut().find(|v| v.contains(id));
             let rate = local.as_ref().map_or(f.tax, |v| v.tax);
-            let levy = firm.assess((firm.sales - firm.wages).max(0), rate);
+            if f.market.is_some()
+                && w.enterprises.hiring
+                && !f.unlimited
+                && w.enterprises.open(id)
+                && matches!(w.lots[&id].kind, Farms | Commerce | Industry)
+            {
+                let plot = &w.plots[&id];
+                firm.pay_overhead(i64::from(plot.depth) * i64::from(plot.width), days);
+                f.outside += firm.overhead;
+            }
+            let levy = firm.assess((firm.net_sales() - firm.wages).max(0), rate);
             firm.levy = levy.min(firm.cash);
             firm.cash -= firm.levy;
             // Compete for tomorrow's crews with a share of realized margin.
@@ -742,7 +784,7 @@ impl City {
                 && firm.wages > 0
                 && firm.cash >= 2 * firm.wages
             {
-                let profit = firm.sales - firm.wages - firm.levy;
+                let profit = firm.profit();
                 (profit * 4 / firm.wages).clamp(0, 3)
             } else {
                 0
@@ -897,13 +939,16 @@ impl City {
                     && (0..100).contains(&a.levy_fraction)
                     && (0..=3).contains(&a.bid)
                     && (a.bid == 0 || (f.market.is_some() && self.world.enterprises.hiring))
-                    && [a.cash, a.levy, a.sales, a.wages, a.value, a.carts]
-                        .iter()
-                        .all(|n| (0..=LIMIT).contains(n))
+                    && [
+                        a.cash, a.levy, a.sales, a.wages, a.value, a.carts, a.overhead,
+                    ]
+                    .iter()
+                    .all(|n| (0..=LIMIT).contains(n))
             })
             && f.households.values().all(|h| {
                 let [a, b] = h.comforts;
-                h.domestic <= a.max(b)
+                h.overhead == 0
+                    && h.domestic <= a.max(b)
                     && (a == 0 || b == 0)
                     && a.max(b) <= 64
                     && i64::from(a.max(b)) <= h.sales

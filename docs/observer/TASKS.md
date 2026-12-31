@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Opportunity 1 | Charge business premises and supply costs before tax and growth
+
+Active market employers pay for space and consumables after payroll. Profit now informs tax, bidding, investment, banking, grants and expansion. The cash cap and profit test passed.
+
 ## 2026-12-30 | Mobility 6 | Record the 25-year housing and hardship comparisons
 
 Both 25-year runs passed. Checked 40 dashboard measures over both full histories. Verify passed 508 tests, replay, capture and route targets. The extended relapse test passed separately. Updated design documents in fantasysim-items at 07f3837. See docs/observer/Civilization.md for findings and limits.

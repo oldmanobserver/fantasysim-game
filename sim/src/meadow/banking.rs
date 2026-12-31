@@ -85,7 +85,7 @@ impl Banking {
             let Some(a) = f.firms.get_mut(id) else {
                 return false;
             };
-            let profit = a.sales - a.wages - a.levy;
+            let profit = a.profit();
             let payout = profit.min(a.cash);
             match owner {
                 Some(i) => {

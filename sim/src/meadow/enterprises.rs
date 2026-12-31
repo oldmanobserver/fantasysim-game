@@ -199,10 +199,7 @@ impl City {
                             && w.enterprises.open(other)
                             && w.society.open(other)
                             && self.district(other) == Some(net)
-                            && w.finance
-                                .firms
-                                .get(&other)
-                                .is_some_and(|a| a.sales > a.wages + a.levy)
+                            && w.finance.firms.get(&other).is_some_and(|a| a.profit() > 0)
                         {
                             peers += 1;
                             if peers == 2 {
@@ -274,7 +271,7 @@ impl City {
                     // A trained relief worker can stay on during a dip, within cash limits.
                     jobs + i64::from(b.training > 0 && jobs > 0 && a.cash >= 7 * wage * (jobs + 1))
                 });
-                let current = a.sales / wage + i64::from(a.sales > a.wages + a.levy);
+                let current = a.net_sales().max(0) / wage + i64::from(a.profit() > 0);
                 funding.min(current.max(buffered).clamp(1, 24) as usize)
             } else if w.finance.exports && !w.society.embargo() {
                 funding
@@ -385,7 +382,7 @@ impl City {
                 && !shock
                 && book.bankrupt.is_none()
             {
-                (6 * book.normal_sales + account.sales.clamp(0, 10000)) / 7
+                (6 * book.normal_sales + account.net_sales().clamp(0, 10000)) / 7
             } else {
                 0
             };
@@ -393,11 +390,11 @@ impl City {
             if commercial {
                 if book.bankrupt.is_some()
                     || book.interrupted == 3
-                    || account.sales < account.wages + account.levy
+                    || account.profit() < 0
                     || account.cash < PAYROLL
                 {
                     book.wear = (book.wear + 1).min(6);
-                } else if account.sales > account.wages + account.levy {
+                } else if account.profit() > 0 {
                     book.wear = book.wear.saturating_sub(1);
                 }
             }
@@ -474,7 +471,7 @@ impl City {
                 rebuild = true;
                 continue;
             }
-            if shock && account.sales < account.wages && staffed.contains_key(&id) {
+            if shock && account.net_sales() < account.wages && staffed.contains_key(&id) {
                 book.interrupted += 1;
                 if book.interrupted == 3 {
                     book.short = 0;
@@ -509,10 +506,7 @@ impl City {
             };
             if let Some(stake) = &mut book.stake {
                 if let Some(home) = f.households.get_mut(&stake.home) {
-                    let amount = stake.dividend(
-                        account.sales - account.wages - account.levy,
-                        account.cash - reserve,
-                    );
+                    let amount = stake.dividend(account.profit(), account.cash - reserve);
                     home.cash += amount;
                     account.cash -= amount;
                     roll.distributions = roll.distributions.saturating_add(amount as u64);
@@ -531,12 +525,7 @@ impl City {
                 && w.society.open(id)
                 && now.is_multiple_of(7)
             {
-                if let Some(cost) = renewal_price(
-                    staff,
-                    account.cash,
-                    payroll,
-                    account.sales - account.wages - account.levy,
-                ) {
+                if let Some(cost) = renewal_price(staff, account.cash, payroll, account.profit()) {
                     let mut paid = 0;
                     for worker in w.economy.residents.values().filter(|r| r.job == Some(id)) {
                         if let Some(home) = f.households.get_mut(&worker.home) {
@@ -554,7 +543,7 @@ impl City {
                 }
             }
             if book.expanded && roll.hiring {
-                let profit = account.sales - account.wages - account.levy;
+                let profit = account.profit();
                 book.losses = if profit < 0 || staff == 0 {
                     book.losses + 1
                 } else {
@@ -592,7 +581,7 @@ impl City {
                 }
             }
             if !book.expanded {
-                if account.sales > account.wages + account.levy && staffed.contains_key(&id) {
+                if account.profit() > 0 && staffed.contains_key(&id) {
                     book.profitable = (book.profitable + progress).min(RUN);
                 } else if roll.hiring && f.market.is_some() && staffed.contains_key(&id) {
                     // A quiet day delays investment without wiping out weeks of gains.
@@ -610,7 +599,7 @@ impl City {
                     && !f.unlimited
                     && !shock
                     && !w.banking.city_owned(id)
-                    && account.sales > account.wages + account.levy
+                    && account.profit() > 0
                     && account.cash >= reserve + cost / 2
                 {
                     let investor = w
@@ -782,6 +771,7 @@ impl City {
             }
             if let Some(a) = self.world.finance.firms.get(&id) {
                 out.push(format!("Cash {}   Sales {}", a.cash, a.sales));
+                out.push(format!("Costs {}   Net {:+}", a.overhead, a.profit()));
                 out.push(format!("Pay {}   Levy {}", a.wages, a.levy));
             }
             if b.interrupted == 3 {

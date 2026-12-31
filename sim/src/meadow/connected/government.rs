@@ -151,7 +151,7 @@ impl Government {
             Trade => f
                 .firms
                 .iter_mut()
-                .filter(|(_, a)| a.sales > a.wages + a.levy && a.cash < 230)
+                .filter(|(_, a)| a.profit() > 0 && a.cash < 230)
                 .min_by_key(|(i, a)| (a.cash, **i)),
         };
         let Some((&id, a)) = target else {
