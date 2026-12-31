@@ -1924,9 +1924,15 @@ impl Meadow {
                 }
                 if self.city.day() != day
                     && !self.guided()
-                    && (self.message.is_empty() || self.message.starts_with("Estate news"))
+                    && (self.message.is_empty()
+                        || self.message.starts_with("Estate news")
+                        || self.message.starts_with("Business news"))
                 {
-                    if let Some(note) = self.city.estate_notice() {
+                    if let Some(note) = self
+                        .city
+                        .estate_notice()
+                        .or_else(|| self.city.business_notice())
+                    {
                         self.message = note;
                     }
                 }

@@ -761,6 +761,9 @@ impl City {
             })
             .or_else(|| r.books.iter().next());
         if let Some((&id, b)) = focus {
+            if selected.is_some_and(|i| i < SIZE && self.root(i) == id) {
+                out = self.building_report(id, b);
+            }
             let label = match b.kind {
                 Farms => "Farm",
                 Commerce => "Market",

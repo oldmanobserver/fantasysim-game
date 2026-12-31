@@ -198,6 +198,9 @@ impl City {
             if !self.world.enterprises.open(id) {
                 return Some("Shut".into());
             }
+            if self.business_stage(id).1 {
+                return Some("Grow".into());
+            }
             return self
                 .world
                 .finance
