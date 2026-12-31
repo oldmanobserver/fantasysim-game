@@ -49,6 +49,24 @@ The corrected run completed 5,184,000 realm steps and 31,104,000 city steps. All
 
 Stopped the original pre-fix run after five complete checkpoints. Population rose from 84 to 677 in year one and 2,361 in year five. Yearly processing rose from 37.6 to 407.2 seconds. The 95th percentile day rose from 204 to 1,513 ms. At year five, cash totaled 406,227 crowns, but Map 2 held only 1,260. Employment ranged from 27% to 47% and every city was below 75% on every daily sample in years three through five. Map 5 reached only 103 residents while the other five each passed 440. This is evidence of uneven development and a scaling concern. The different code revisions and overlapping verification work limit precise timing comparisons.
 
+## Disaster recovery trials
+
+Two eight-year runs used six towns, the Mobility stress settings below, automatic housing and mutual aid. Each covered 17,280 city-days and 48 annual town comparisons after reload. The first used simultaneous fire, quake and drought dates. The final build varies first dates using seed and membership and starts long drought in the third summer. The comparison changes timing and exposure together. The final local log is target/civ-recovery-aid.log.
+
+| Measure | Initial schedule | Final schedule |
+| --- | ---: | ---: |
+| Floods resolved | 48 | 48 |
+| Sites cleared | 96 | 93 |
+| Sites awaiting work at end | 0 | 3 |
+| Public repair costs | 7,824 | 7,692 |
+| Immediate household losses | 8,300 | 8,480 |
+| Incoming person journeys | 3 | 350 |
+| Closing population | 215 | 363 |
+| Low-employment city-days | 4,221 | 8,393 |
+| Food shortfall city-days | 1,713 | 1,975 |
+
+Clearance allows regular builders to finish the property. Three sites still needed work at the second anniversary of the final run and all three cleared by the third. No dispatch fees or grants were recorded in either trial. Separate controlled tests confirmed crew protection, aid restarting repairs and a family migration with savings. The final run recorded 149 arrivals in year two, 112 in year six and 76 in year eight. Arrivals count people per crossing and include voluntary movement. Families already waiting after arrival cannot depart again directly from the queue. Separate returning residents, volunteers and displaced families before tuning job creation or disaster risk.
+
 ## Opportunity trials
 
 Repeated the Mobility settings below for 25 years per region. Both completed 54,000 city-days and 150 city reload comparisons. The stress scenario combines ancestry, aid and export interruptions. Use the existing report command with target/civ-opportunity.log and target/civ-opportunity-aid.log respectively. All 47 metrics rendered across both timelines.

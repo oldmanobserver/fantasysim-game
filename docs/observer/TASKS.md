@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Disasters 7 | Record eight-year disaster outcomes and recovery balance risks
+
+Verification 20261230-201342-570 passed all 518 tests, replay, graphics and route targets. The final eight-year stress trial cleared 93 sites with 3 remaining. All 50 dashboard metrics rendered for each year. Follow up on migration and low employment. See Civilization.md.
+
 ## 2026-12-30 | Disasters 6 | Stagger destructive hazard forecasts across connected towns
 
 The first trial exposed synchronized year-end lightning across identical maps. The new schedule uses seed and persistent membership offsets for fires, quakes and long droughts. The unchanged frontier_region and six disaster tests passed. Updated the player guide and sibling requirements in fantasysim-items 0fbad3d.

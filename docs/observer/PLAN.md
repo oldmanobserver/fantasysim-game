@@ -2,6 +2,10 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Disasters | December 30
+
+See [disaster recovery trials](Civilization.md#disaster-recovery-trials). Next follow displaced families from their original address to stable housing and employment. Compare rebuilding in place with migration, check for repeated moves and track new arrivals at reconstructed homes. Investigate the high low-employment exposure across several seeds and response policies before increasing risk.
+
 ## Opportunity | December 30
 
 See the [25-year comparisons](Civilization.md#opportunity-trials). Next compare exposed and protected districts across several seeds with identical economic settings. Track missed work, food access, emergency bills and recovery by household. Investigate rising business balances after year 21 alongside extended unemployment before raising operating costs again.
