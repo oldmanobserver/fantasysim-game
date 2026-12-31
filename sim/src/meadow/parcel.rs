@@ -245,6 +245,7 @@ impl World {
             if cells.is_empty()
                 || l.progress == 0
                 || !(l.kind.sizes(civic).contains(&(p.width, p.depth))
+                    || l.kind == Homes && (p.width, p.depth) == (5, 5)
                     || l.kind.special() && l.kind.sizes(civic).contains(&(p.depth, p.width)))
                 || !cells.into_iter().all(|i| {
                     used.insert(i)

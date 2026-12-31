@@ -34,3 +34,78 @@ fn early_growth() {
         assert!(!review_due(id, 2, 45));
     }
 }
+
+impl City {
+    fn extend_plot(&mut self, id: Id, p: Plot) {
+        // Changing frontage must never roll a new founding household.
+        let base = self.family(id).0 - self.world.society.arrival(id);
+        self.world.society.grown_family(id, base);
+        self.claim(id, p);
+    }
+    fn extension(&self, id: Id, g: u8) -> Option<Plot> {
+        let old = self.world.plots[&id];
+        let (w, d) = [(1, 1), (1, 2), (2, 2), (3, 3), (4, 4), (5, 5), (5, 5)][g as usize];
+        let rule = self.zone_rule(id);
+        for reverse in [old.reverse, !old.reverse] {
+            let p = Plot {
+                width: w.max(old.width),
+                depth: d.max(old.depth),
+                reverse,
+                ..old
+            };
+            let cells = p.cells(id);
+            if !cells.is_empty()
+                && old.cells(id).iter().all(|i| cells.contains(i))
+                && cells.iter().all(|&i| {
+                    self.root(i) == id
+                        || (self.root(i) == i
+                            && self
+                                .world
+                                .lots
+                                .get(&i)
+                                .is_some_and(|l| l.kind == Homes && l.progress == 0)
+                            && !self.world.plots.contains_key(&i)
+                            && self.zone_rule(i) == rule
+                            && self.can_zone(i, Homes)
+                            && self.permits_vertical(i, rule))
+                })
+            {
+                return Some(p);
+            }
+        }
+        None
+    }
+    pub(super) fn expand_home(&mut self, id: Id, g: u8, cost: i64) {
+        let plot = self.extension(id, g);
+        if g >= 3 && plot.is_none() {
+            return;
+        }
+        if let Some(p) = plot {
+            self.extend_plot(id, p);
+        }
+        let f = &mut self.world.finance;
+        f.households.get_mut(&id).unwrap().cash -= cost;
+        f.outside += cost;
+        f.housing.as_mut().unwrap().improvements.insert(id, g + 1);
+    }
+}
+#[test]
+fn adjoining_land() {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    c.edit(0, 5, Road);
+    c.edit(124, 124, Homes);
+    for _ in 0..720 {
+        c.step();
+    }
+    assert!(c.extension(124, 1).is_none());
+    c.restore(&c.encode().unwrap()).expect("baseline");
+    c.edit(248, 248, Homes);
+    let p = c.extension(124, 1).unwrap();
+    let before = c.family(124);
+    c.extend_plot(124, p);
+    assert_eq!(before, c.family(124));
+    assert_eq!(c.root(248), 124);
+    assert!(c.extension(124, 3).is_none());
+    c.restore(&c.encode().unwrap()).unwrap();
+    assert_eq!(c.root(248), 124);
+}

@@ -131,6 +131,7 @@ impl City {
             }
         }
         let day = self.day();
+        let mut projects = Vec::new();
         let f = &mut self.world.finance;
         let m = f.housing.as_mut().unwrap();
         m.ratings.clear();
@@ -152,10 +153,11 @@ impl City {
                 continue;
             };
             if let Some(cost) = estate::budget(id, grade, a.cash, a.wages, n) {
-                a.cash -= cost;
-                f.outside += cost;
-                m.improvements.insert(id, grade + 1);
+                projects.push((id, grade, cost));
             }
+        }
+        for (id, g, cost) in projects {
+            self.expand_home(id, g, cost);
         }
     }
 }

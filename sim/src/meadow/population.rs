@@ -65,7 +65,6 @@ impl Society {
     pub(in crate::meadow) fn has_births(&self) -> bool {
         self.population.births > 0
     }
-    #[cfg(test)]
     pub(in crate::meadow) fn grown_family(&mut self, home: Id, size: u32) {
         self.population.sizes.insert(home, size);
     }
