@@ -77,6 +77,7 @@ pub mod crisis;
 pub mod cultures;
 pub mod cycles;
 pub mod diplomacy;
+mod disasters;
 pub mod economy;
 pub mod enterprises;
 pub mod evidence;
@@ -581,6 +582,7 @@ impl City {
                 self.world.zoning.paint(id, r);
             }
             if k == Erase {
+                self.world.crises.recovery.sites.remove(&id);
                 if let Some(old) = &mut self.world.legacy_overlap {
                     old.remove(&id);
                 }
@@ -659,7 +661,8 @@ impl City {
         self.rebuild_routes(self.world.lots.len() >= 2048);
     }
     fn rebuild_routes(&mut self, parallel: bool) {
-        if self.lantern().is_none()
+        if self.world.crises.recovery.sites.is_empty()
+            && self.lantern().is_none()
             && self.world.strata.stairs.is_empty()
             && self.world.strata.lifts.is_empty()
         {
@@ -860,7 +863,10 @@ impl City {
             .collect::<Vec<_>>()
         {
             let l = self.world.lots[&id];
-            if l.built() || self.root(id) != id {
+            if l.built()
+                || self.root(id) != id
+                || self.world.crises.recovery.sites.contains_key(&id)
+            {
                 continue;
             }
             let Some(key) = self.district(id) else {

@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Disasters 1 | Destroy flood sites and fund staged reconstruction
+
+Physical flood damage takes homes and farms out of service and blocks road freight. A single public crew handles roads, housing and workplaces in order. The severe flood test passed displacement, reload and recovery. Manual starts now explicitly mark the first impact.
+
 ## 2026-12-30 | Opportunity 7 | Record two 25-year trials and the cost of emergencies
 
 Desktop verification 20261230-195450-113 passed including 512 tests, replay, graphics and route targets. Both trials passed 25 annual checkpoints. Business reserves declined against Mobility but late accumulation and longer employment shortfalls merit follow-up. See Civilization.md.

@@ -32,6 +32,8 @@ struct Incident {
     day: u64,
     people: u32,
     burden: u32,
+    manual: bool,
+    impacted: bool,
     teams: bool,
     protected: bool,
 }
@@ -40,6 +42,7 @@ struct Incident {
 pub struct Crises {
     hazards: [Hazard; 3],
     selected: usize,
+    pub(super) recovery: disasters::Recovery,
     reviewed: u64,
 }
 impl Crises {
@@ -128,6 +131,8 @@ impl City {
             people,
             day: self.day(),
             burden: ((scale * burden).min(people) * (100 - prevention) / 100).max(1),
+            manual: false,
+            impacted: false,
             teams: false,
             protected: false,
         })
@@ -176,6 +181,7 @@ impl City {
             Dispatch => h.dispatch(&mut w.finance)?,
             Trigger => {
                 h.active = start;
+                h.active.as_mut().unwrap().manual = true;
                 "Emergency started. Undo to restore the town."
             }
         })
@@ -186,6 +192,7 @@ impl City {
             return;
         }
         self.world.crises.reviewed = day;
+        self.repair_day();
         for i in 0..3 {
             let h = &self.world.crises.hazards[i];
             if h.rate == 2 {
@@ -252,6 +259,12 @@ impl City {
                 let _ = h.dispatch(f);
             }
             let e = h.active.as_mut().unwrap();
+            let flood = i == 1
+                && !e.impacted
+                && !e.teams
+                && !care
+                && (h.severe || h.resolved % 4 == 3 || e.manual);
+            e.impacted = true;
             e.protected = care;
             let base = u32::from(care) * 2 + u32::from(e.teams) * 4;
             let response = base + (((1 + base) * recovery + 50) / 100);
@@ -289,13 +302,17 @@ impl City {
                 h.last = day;
                 h.active = None;
             }
+            if flood {
+                self.flood_damage(origin);
+            }
         }
     }
 }
 impl City {
     pub(super) fn valid_crises(&self) -> bool {
         let c = &self.world.crises;
-        c.selected < 3
+        self.valid_recovery()
+            && c.selected < 3
             && c.reviewed <= self.day()
             && c.hazards.iter().all(|h| {
                 h.rate <= 2
@@ -352,8 +369,8 @@ impl City {
                 "Academy wards mana storms",
             ][i]
                 .into(),
-            "Connect local services by road".into(),
-            "Crews cover family expenses".into(),
+            self.repair_line(),
+            format!("Rebuilt {} / {} cr", c.recovery.finished, c.recovery.spent),
             format!("Family losses {} cr", h.losses),
             format!("Crews spent {} cr", h.dispatches * FEE as u64),
             format!("Recovered {}   Last D{}", h.resolved, h.last),

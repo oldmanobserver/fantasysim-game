@@ -122,7 +122,8 @@ impl City {
         self.world.street.stations.keys().next().copied()
     }
     pub fn cart_open(&self, id: Id) -> bool {
-        self.world.street.open(id, self.minute(), self.world.ticks)
+        !self.world.crises.recovery.sites.contains_key(&id)
+            && self.world.street.open(id, self.minute(), self.world.ticks)
     }
     pub fn street_reserved(&self, id: Id) -> bool {
         adjacent(id).any(|n| {
