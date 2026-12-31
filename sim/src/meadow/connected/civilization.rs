@@ -123,6 +123,9 @@ fn sample(w: &Realm, c: &City) -> Value {
             let [births,deaths,recruits]=town.demographics();
             json!({
                 "births":births,"deaths":deaths,"recruits":recruits,
+                "repair_cost":town.world.crises.recovery.spent,
+                "cleared":town.world.crises.recovery.finished,
+                "damaged":town.world.crises.recovery.sites.len(),
                 "crisis_losses":losses,"crew_cost":crews,"floods":floods,
                 "emergency_due":f.households.values().map(|a|a.emergency_due).sum::<i64>(),
                 "gini":town.world.wealth.inequality().unwrap_or_default().1,

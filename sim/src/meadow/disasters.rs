@@ -7,6 +7,7 @@ pub(super) struct Recovery {
     pub sites: BTreeMap<Id, u8>,
     pub finished: u64,
     pub spent: u64,
+    work: u64,
 }
 fn duration(kind: Use) -> u8 {
     match kind {
@@ -20,8 +21,9 @@ impl City {
     pub(super) fn valid_recovery(&self) -> bool {
         let r = &self.world.crises.recovery;
         r.spent.is_multiple_of(4)
-            && r.spent <= self.day().saturating_mul(4)
-            && r.finished <= r.spent / 28
+            && r.work <= self.day()
+            && r.spent / 4 <= r.work
+            && r.finished <= r.work / 7
             && r.sites.iter().all(|(&id, &left)| {
                 self.world.lots.get(&id).is_some_and(|l| {
                     left > 0
@@ -33,13 +35,31 @@ impl City {
                 })
             })
     }
+    pub fn disaster_work(&self, id: Id) -> Option<u8> {
+        if id >= SIZE {
+            return None;
+        }
+        self.world
+            .crises
+            .recovery
+            .sites
+            .get(&self.root(id))
+            .copied()
+    }
     pub(super) fn repair_line(&self) -> String {
         let sites = &self.world.crises.recovery.sites;
         if sites.is_empty() {
             return "No damaged sites".into();
         }
         let days: u32 = sites.values().map(|&n| u32::from(n)).sum();
-        format!("{} sites / {} days / {} cr", sites.len(), days, days * 4)
+        let f = &self.world.finance;
+        if f.unlimited {
+            format!("{} sites / {} days", sites.len(), days)
+        } else if f.cash < 4 || f.arrears > 0 {
+            format!("Repairs stalled / {} cr due", days * 4)
+        } else {
+            format!("{} sites / {} days / {} cr", sites.len(), days, days * 4)
+        }
     }
     pub(super) fn repair_day(&mut self) {
         let w = &mut self.world;
@@ -57,8 +77,9 @@ impl City {
             }
             w.finance.cash -= 4;
             w.finance.outside += 4;
+            r.spent += 4;
         }
-        r.spent += 4;
+        r.work += 1;
         *left -= 1;
         if *left == 0 {
             r.sites.remove(&id);

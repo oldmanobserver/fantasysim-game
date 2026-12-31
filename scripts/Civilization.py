@@ -93,6 +93,10 @@ def summarize(rows):
                 totals[key] = sum(t[key] for t in cities)
             finances["emergency_due"] = sum(t["emergency_due"] for t in cities)
             finances["gini"] = round(sum(t["gini"] for t in cities) / TOWNS, 1)
+        if "repair_cost" in cities[0]:
+            for key in ("repair_cost", "cleared"):
+                totals[key] = sum(t[key] for t in cities)
+            finances["damaged"] = sum(t["damaged"] for t in cities)
         if "spells" in cities[0]:
             for key in ("poor_home_days", "spells", "recoveries", "rises", "falls"):
                 totals[key] = sum(t[key] for t in cities)

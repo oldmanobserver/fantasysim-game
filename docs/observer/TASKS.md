@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Disasters 5 | Show ruins and freight barricades with repair costs in city reports
+
+Inspect damaged sites for remaining work. Added rubble, barricades, stalled repair notices and annual spending, clearance and backlog metrics. Unlimited funds incur no payments. Desktop build and lint passed and the first two years rendered across all 50 measures.
+
 ## 2026-12-30 | Disasters 4 | Fund disaster recovery across realms and verify displaced family journeys
 
 Mutual aid accounts for reconstruction expenses and persistent missed meals when a financing gap exists. A grant resumed stalled work. A displaced family traveled to another map with its savings intact through reload. All six disaster tests passed.

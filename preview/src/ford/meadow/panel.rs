@@ -407,7 +407,14 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                     |p| format!("{}  {}x{}  /  Gate {}", label, p.width, p.depth, p.front),
                 );
                 c.text(x, y + 37., 1, &title, WHITE);
-                let line = if l.kind.road() {
+                let line = if let Some(days) = city.disaster_work(id) {
+                    let status = if l.kind.road() {
+                        "Freight closed"
+                    } else {
+                        "Ruined"
+                    };
+                    format!("{status} / {days} workdays left")
+                } else if l.kind.road() {
                     format!("Road network {}", network.unwrap_or(SIZE))
                 } else if l.progress == 0 && l.kind == Farms && city.placement(id, Farms).is_none()
                 {

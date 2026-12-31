@@ -489,6 +489,60 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
             terrain_follow(g, &mut m.0[start..]);
             continue;
         }
+        if g.city.disaster_work(id).is_some() {
+            for cell in g.city.property(id) {
+                let at = point(cell);
+                block(&mut m, at, 1.93, 0.055, 1.93, [0.14, 0.11, 0.09]);
+                for j in 0..6 {
+                    let n = hash(u32::from(cell) * 7 + j);
+                    let offset = V::new(
+                        (n % 13) as f32 * 0.1 - 0.6,
+                        0.05,
+                        ((n / 13) % 13) as f32 * 0.1 - 0.6,
+                    );
+                    block(
+                        &mut m,
+                        at + offset,
+                        0.37,
+                        0.10 + (n % 5) as f32 * 0.065,
+                        0.28,
+                        [0.38, 0.33, 0.29],
+                    );
+                }
+                if l.kind.road() {
+                    for x in [-0.61, 0.61] {
+                        block(&mut m, at + V::X * x, 0.11, 0.8, 0.11, [0.26, 0.16, 0.08]);
+                    }
+                    block(
+                        &mut m,
+                        at + V::Y * 0.51,
+                        1.62,
+                        0.23,
+                        0.12,
+                        [0.93, 0.38, 0.06],
+                    );
+                } else {
+                    block(
+                        &mut m,
+                        at + V::Z * 0.76,
+                        1.51,
+                        0.41,
+                        0.18,
+                        [0.3, 0.23, 0.19],
+                    );
+                    block(
+                        &mut m,
+                        at - V::X * 0.72,
+                        0.19,
+                        0.62,
+                        1.64,
+                        [0.23, 0.18, 0.15],
+                    );
+                }
+            }
+            terrain_follow(g, &mut m.0[start..]);
+            continue;
+        }
         if layer == 3 && l.built() && l.kind == Homes {
             for i in g.city.property(id) {
                 heights_view::loft(&mut m, point(i));
