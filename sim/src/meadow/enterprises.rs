@@ -320,7 +320,7 @@ impl City {
         }
         // Count occupied addresses once, only while a private site awaits reuse.
         let mut homes = BTreeMap::<Id, usize>::new();
-        if w.enterprises.hiring && w.enterprises.books.values().any(|b| b.bankrupt.is_some()) {
+        if w.enterprises.books.values().any(|b| b.bankrupt.is_some()) {
             for &id in w.finance.households.keys() {
                 if let Some(p) = w.plots.get(&id) {
                     *homes.entry(self.network[p.front as usize]).or_default() += 1;
@@ -412,10 +412,19 @@ impl City {
                     .plots
                     .get(&id)
                     .is_some_and(|p| self.network[p.front as usize] != SIZE);
-                let refinance = f.exports && !w.society.embargo() && connected && now - since >= 7;
+                // A vacant shell needs a local workforce before outside owners
+                // will refinance. Opening exports alone cannot fund an empty town.
+                let occupied =
+                    connected && homes.contains_key(&self.network[w.plots[&id].front as usize]);
+                let refinance = f.exports
+                    && !w.society.embargo()
+                    && !w.cycles.frozen()
+                    && occupied
+                    && now - since >= 7;
                 // A local tenant can take over once per address. Retain the
                 // plot, stock and liabilities and account for outside capital.
-                let convert = commercial
+                let convert = roll.hiring
+                    && commercial
                     && !book.cooperative
                     && !refinance
                     && !shock
@@ -451,7 +460,10 @@ impl City {
             let short = account.cash < PAYROLL
                 && account.sales < PAYROLL
                 && !w.banking.city_owned(id)
-                && (staffed.contains_key(&id) || book.short > 0 || !w.society.open(id));
+                && (staffed.contains_key(&id)
+                    || book.short > 0
+                    || !w.society.open(id)
+                    || w.capital.projects.contains_key(&id));
             book.short = if short { book.short + 1 } else { 0 };
             if book.short == 3 {
                 book.interrupted = 0;
@@ -1027,6 +1039,33 @@ mod tests {
         assert_eq!(c.labour(), original);
         Ok(())
     }
+    #[test]
+    fn private_development_vacant_shell() -> Result<(), String> {
+        let mut c = City::new(46, [36, 12, 16, 250, 100]);
+        c.edit(124, 163, Road);
+        c.edit(248, 287, Commerce);
+        for _ in 0..1440 {
+            c.step();
+        }
+        let id = *c.world.finance.firms.keys().next().unwrap();
+        let plot = c.world.plots[&id];
+        let f = &mut c.world.finance;
+        f.outside += std::mem::take(&mut f.firms.get_mut(&id).unwrap().cash);
+        for _ in 0..11 * 720 {
+            c.step();
+        }
+        assert!(c.premises(id).closed);
+        c.restore(&c.encode()?)?;
+        c.edit(1, 20, Homes);
+        for _ in 0..1440 {
+            c.step();
+        }
+        assert!(!c.premises(id).closed);
+        assert_eq!(plot, c.world.plots[&id]);
+        assert!(c.valid_finance());
+        Ok(())
+    }
+
     #[test]
     fn trading_workshop_expands_fails_and_restarts() -> Result<(), String> {
         let mut c = City::new(46, [36, 12, 16, 30, 24]);

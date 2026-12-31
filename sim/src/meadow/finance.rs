@@ -1025,8 +1025,9 @@ impl City {
                 _ => f.tax,
             };
             let rate = local.as_ref().map_or(sector, |v| v.tax);
-            if f.market.is_some()
-                && w.enterprises.hiring
+            let idle_site =
+                firm.wages == 0 && firm.sales == 0 && w.capital.projects.contains_key(&id);
+            if (idle_site || (f.market.is_some() && w.enterprises.hiring))
                 && !f.unlimited
                 && w.enterprises.open(id)
                 && matches!(w.lots[&id].kind, Farms | Commerce | Industry)
