@@ -1,5 +1,21 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-31 | Generational wealth and estates
+
+GE01 through GE12 are individual game commits from 2492515 through 7fbb069. The later replay and observer checks are 1c1fffd, 6b07c62 and f00002a. See [Watching a family build an estate](../../Alder-Vale.md#watching-a-family-build-an-estate). New Free Play towns activate the private market, development and rent aid. Guided settlements and loaded settings keep their previous behavior.
+
+Game paths include sim/src/meadow/finance/residential, kin, parcel, population and society, plus preview/src/ford/meadow. The sibling fantasysim-items/2026/Requirements and docs/observer/CONTENT.md informed the work. No changes to authored assets or the sibling repo.
+
+**Automated evidence**
+
+- The same starter village on seeds 42, 46 and 57 reached a completed family house after 169 live days without extra savings. This checks one layout.
+- A single home funded with 80,000 crowns and an unobstructed corner reached grade six on 25 squares within three years. The live century trial ran 25,920,000 ticks with 400 quarterly reloads. At year 100 public repairs had stopped with 44 crowns due. Unlimited public works restored occupancy after 8,400 more ticks. The original building and family did not persist throughout. Reproduce with `cargo test -p observer-sim --lib estate_century -- --ignored --nocapture`.
+- The property map controls retained a selected home. Geometry tests checked the bounds of the large surface models. Rerun standard checks with `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo test --workspace --locked`.
+
+**Playtest and follow-up**
+
+Check visually at multiple zoom levels and review whether rent aid puts too much pressure on a new treasury. Try a corner block with a single street access, a dense street and a road cut. Review the incidence of unassisted manors and compounds across towns. Compounds link existing addresses, day work uses individual commissions and the street simulation handles improvements. Inheritance follows the existing household successor. Voluntary purchase of occupied land, family relocation for luxury, alternative probate rules, separately commissioned amenities and independent households inside a single lot remain open. No human acceptance claimed.
+
 ## 2026-12-31 | Five Civic sports and regional cups
 
 See Alder-Vale.md for the calendar and fantasysim-items/docs/observer/Sports-Playtest.md (408784c) for PT10. Open Civic > Sports & recreation. In free play, F1 Guide > Sports lessons starts an optional text coach in the current town. Council > Neighborhood life finds each venue. The connected First Settlement route still features Skyball. The optional sports coach is session-local.

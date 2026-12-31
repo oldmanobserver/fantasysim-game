@@ -163,7 +163,7 @@ Turning off crises clears the local cycle, deposit records, low score and aid hi
 
 ### Private housing
 
-Press **B** and choose **Housing > Start market**. This is optional in each town, including standalone games. Inspect a home to see the household's cash, rent, missed payments and savings needed to buy. With no private home selected the panel shows a household at risk if one exists. The market settles at live midnight. Pausing preserves deeds and stops new private charges.
+New Free Play towns start with the private market, development and rent aid active. Open **B > Housing** to change these settings. In other towns choose **Start market** if it is off. Inspect a home to see the household's cash, rent, missed payments and savings needed to buy. With no private home selected the panel shows a household at risk if one exists. The market settles at live midnight. Pausing preserves deeds and stops new private charges.
 
 - Daily asking rents reflect local amenities, home size, crowding and basket prices. An unserved home pays no private rent. Municipal ground leases remain separate. End a ground lease to return a rental to the private market.
 - A household automatically buys its current home when it can afford the price and retain 30 crowns per resident plus 14 days of rent. The purchase price is the assessed value plus 30 days of rent. The family keeps the deed through succession. Owners stop paying rent. Home equity counts toward social class, while poverty and Gini still measure liquid cash.
@@ -173,21 +173,41 @@ Press **B** and choose **Housing > Start market**. This is optional in each town
 
 ### Real estate and neighborhoods
 
-Choose **B > Housing > Real estate > Develop homes** separately in each town. This starts private housing too. **Stop projects** suspends new mortgages, investments and improvements. Existing loans and local rent payments continue while the home market runs. **Pause market** freezes private settlements.
+Where projects are off, choose **B > Housing > Real estate > Develop homes**. This starts private housing too. **Stop projects** suspends new mortgages, investments and improvements. Existing loans and local rent payments continue while the home market runs. **Pause market** freezes private settlements.
 
 Inspect a private home and open **Real estate**. The top rows summarize the town. The lower rows show that address. Prices and payments are in crowns.
 
 - **Mortgage**. A tenant who cannot buy outright can put down 25% if they have no missed rent, can keep the usual cash reserve and earn three times the daily installment in wages. The lender adds a one-time 5% fee on the financed balance. Payments end within 180 paid days. Seven consecutive short payments force a sale. The family stays as tenants and keeps any surplus after payoff.
 - **Rental investment**. A debt-free owner may buy one other occupied rental for cash while keeping 500 crowns. The local owner receives rent, including any city subsidy. A tenant who later buys pays the local owner. The wealth ledger counts the family's home and rental equity after mortgage debt.
 - **Resale**. Select an owner's home and check the sale address and net offer before pressing **Sell at offer**. The rental sells first if the family holds one. An outside buyer offers 90% of current value less outstanding debt. A voluntary sale cannot leave a shortfall. Selling the family home returns it to rental status with a 30-day wait before repurchase.
-- **Improvements**. Debt-free owners review their homes monthly. They can buy two upgrades for 120 and 200 crowns while retaining 200 plus 30 per resident. Each adds one bed up to six, increases assessed value and helps the block. Surface cottages change appearance as they improve.
+- **Improvements**. Owners can finance seven successive projects with household savings once their mortgage is paid. Improvements increase bed capacity up to six and raise assessed value.
 - **Neighborhoods**. Nearby homes on the same floor and road network share a block rating. Schools, clinics, staffed shops and upgrades raise the score. Crowding, late payments and staffed industry reduce it. The score affects property values, rents and lodging appeal.
 
-### Watch a neighborhood change
+### Watching a family build an estate
 
-Choose **B > Housing > Real estate > Develop homes**. Look along a surface street and inspect an address. **Grade** tracks upgrades. **Wear** runs from zero to six and indicates deferred maintenance.
+Start **Free Play** and open **B > Housing > Real estate**. Inspect a house to see the family’s cash, its deed, wear, project and completion date. **History & maps** shows construction dates and recent transfers. Switch between value, cash, condition and ownership. With no house selected the history lists recent work around town.
 
-- Improved homes gain taller facades, garden beds and new gates. Grade two adds a timber upper floor, balcony and lanterns. Healthy improved homes in blocks rated at least 50 dress the dirt lane at their entrance with paving. This is cosmetic and leaves travel rules unchanged.
+**For early growth**, give families paid work and a connected street. A debt-free owner with enough savings can add an upper floor even on a crowded street. The first two reviews repeat every 14 live days. Later reviews repeat every 90 days. Construction takes 3 to 33 days, depending on tier. A damaged home must be repaired before work finishes. The clock for these decisions is live street time. Generations projections skip the street simulation.
+
+| Residence | Project cost in crowns | Space | Monthly upkeep |
+| --- | ---: | --- | ---: |
+| Cottage | — | Founding plot | 0 |
+| Improved cottage | 60 | Existing plot | 0 |
+| Family house | 100 | Prefers 1×2 | 0 |
+| Prosperous home | 350 | Prefers 2×2 | 4 |
+| Manor | 800 | At least 3×3 | 16 |
+| Mansion | 1,600 | At least 4×4 | 36 |
+| Grand estate | 3,200 | 5×5 | 64 |
+| Family compound | 6,400 | 5×5 and nearby relatives | 100 |
+
+**For a larger garden**, end a road beside the corner of a deep block of Homes. Keep the rest of the block away from road frontage so other families have fewer reasons to settle there first. Owners can acquire matching vacant residential squares in the same direction from their entrance. They leave streets, unzoned ground and occupied properties alone. A lack of matching land can prevent a manor even when a family is wealthy.
+
+A household keeps a cash reserve based on family size and address. After the first two projects, a household without wages needs additional savings. Local unemployed adults can earn day pay from building or upkeep. If upkeep would leave fewer than 50 crowns, the estate takes wear. Repeated neglect can cost an improvement.
+
+A compound connects separate homes of parents and children on the same level and street network, within 12 squares by horizontal and vertical distance combined. Every month it can send 20 crowns to each branch below 100 while keeping 500. A maintained inherited estate can contribute up to four points of confidence at council review.
+
+A house becomes historic 25 game years after its first recorded improvement. An evicted manor or larger home can reopen as lodging at up to two crowns per day when another family is waiting. Purchase returns the building to private use. A disaster can destroy improvements and displace the household. The original lot stays reserved while public repairs are pending.
+
 - Missing payments or losing road access increases wear. At two points, the plaster darkens and a window is boarded. Restore road access or fund rent aid for struggling tenants. A current, connected home can recover one point a day. A local owner pays six crowns per point and keeps at least 50 in reserve.
 - An evicted family's home stands empty for four days, then shows scaffolding for three days. Once the site has road access and the work is complete, the unit reopens. When families are waiting, the outside builder brings a basic home up to grade one. Existing higher grades survive.
 - **Fixes** counts repaired wear points. **Rebuilt** counts completed refits. Inspect an empty address to see the remaining wait.
