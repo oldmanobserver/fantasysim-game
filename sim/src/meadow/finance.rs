@@ -1030,6 +1030,9 @@ impl City {
             {
                 let plot = &w.plots[&id];
                 firm.pay_overhead(i64::from(plot.depth) * i64::from(plot.width), days);
+                let maintenance = (days * w.enterprises.maintenance(id)).min(firm.cash);
+                firm.cash -= maintenance;
+                firm.overhead += maintenance;
                 f.outside += firm.overhead;
             }
             let levy = firm.assess((firm.net_sales() - firm.wages).max(0), rate);

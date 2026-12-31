@@ -175,6 +175,11 @@ impl Enterprises {
             .get(&id)
             .is_none_or(|b| b.bankrupt.is_none() && b.interrupted < 3)
     }
+    pub(super) fn maintenance(&self, id: Id) -> i64 {
+        self.books
+            .get(&id)
+            .map_or(0, |b| i64::from(b.building.grade) / 3)
+    }
     pub(super) fn expanded(&self, id: Id) -> bool {
         self.books.get(&id).is_some_and(|b| b.expanded)
     }
@@ -411,7 +416,7 @@ impl City {
                 0
             };
             let commercial = matches!(book.kind, Commerce | Industry);
-            if commercial {
+            if commercial || book.building.grade > 0 {
                 if book.bankrupt.is_some()
                     || book.interrupted == 3
                     || account.profit() < 0
@@ -475,6 +480,7 @@ impl City {
                     account.cash += investment;
                 }
                 if account.cash >= 4 * PAYROLL || w.banking.city_owned(id) {
+                    book.building.vacant = false;
                     book.bankrupt = None;
                     roll.rescues += 1;
                     rebuild = true;
@@ -494,7 +500,7 @@ impl City {
                 book.training = 0;
                 book.bankrupt = Some(now);
                 book.stake = None;
-                if commercial {
+                if commercial || book.building.grade > 0 {
                     book.wear = 6;
                 }
                 book.short = 0;
@@ -710,7 +716,11 @@ impl City {
                     && (b.training == 0 || b.bankrupt.is_none())
                     && b.floors_added <= 2
                     && b.wear <= 6
-                    && (b.kind != Farms || (!b.cooperative && b.wear == 0 && b.floors_added == 0))
+                    && (!b.building.vacant || b.bankrupt.is_some())
+                    && (b.kind != Farms
+                        || (!b.cooperative
+                            && (b.building.grade > 0 || b.wear == 0)
+                            && b.floors_added == 0))
                     && b.interrupted <= 3
                     && (b.interrupted == 0 || b.bankrupt.is_none())
                     && b.short < 3
@@ -818,7 +828,14 @@ impl City {
                 out.push("Reopens in recovery".into());
             } else if let Some(since) = b.bankrupt {
                 let n = 7u64.saturating_sub((self.world.ticks + 240) / 720 - since);
-                out.push("Bankrupt / payroll failed".into());
+                out.push(
+                    if b.building.vacant {
+                        "Vacant after relocation"
+                    } else {
+                        "Bankrupt / payroll failed"
+                    }
+                    .into(),
+                );
                 out.push("Restart needs 44 crowns or city".into());
                 out.push("Try Bank credit or exports".into());
                 out.push(format!("Trade review in {n} live days"));

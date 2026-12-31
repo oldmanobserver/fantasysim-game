@@ -13,7 +13,9 @@ struct Order {
 #[derive(Default, Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Building {
-    grade: u8,
+    pub(super) grade: u8,
+    #[serde(default)]
+    pub(super) vacant: bool,
     good_days: u16,
     order: Option<Order>,
     history: Vec<(u64, Id)>,
@@ -393,6 +395,7 @@ impl City {
         shell.floors_added = firm.floors_added;
         shell.building = firm.building.clone();
         shell.building.order = None;
+        shell.building.vacant = true;
         shell.building.good_days = 0;
         shell.bankrupt = Some((w.ticks + 240) / 720);
         roll.books.insert(old, shell);
@@ -424,4 +427,27 @@ fn connected_development_move() {
     assert!(c.world.banking.can_borrow(id));
     assert!(!c.world.enterprises.open(id));
     assert!(c.world.valid_plots(&c.civic));
+}
+
+#[test]
+fn developed_farm_reopens_without_losing_land() {
+    let (mut c, id) = growing_site(Farms);
+    let q = c.quote_building(id, Farms, 3).unwrap();
+    c.extend_property(id, q.plot, Farms);
+    let mut book = Book::new(Farms, 1);
+    book.building.grade = 4;
+    book.building.history = (1..=4).map(|t| (t, id)).collect();
+    book.bankrupt = Some(4);
+    book.building.vacant = true;
+    c.world.enterprises.books.insert(id, book);
+    c.world.enterprises.opened = 1;
+    c.world.enterprises.vacated = 1;
+    c.world.finance.firms.entry(id).or_default().cash = 44;
+    c.world.ticks = 5 * 720 + 480;
+    c.enterprises_day();
+    assert_eq!(c.property(id).len(), 25);
+    assert_eq!(c.world.enterprises.maintenance(id), 1);
+    assert!(c.world.enterprises.open(id));
+    assert!(!c.world.enterprises.books[&id].building.vacant);
+    assert!(c.valid_enterprises());
 }
