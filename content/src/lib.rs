@@ -12,17 +12,19 @@ pub struct Specialty {
     pub residents: u32,
 }
 fn specialties() -> [Specialty; 2] {
-    [("clinic", "health", 2, 30), ("school", "education", 3, 24)].map(
-        |(id, service, frontage, residents)| Specialty {
-            id: id.into(),
-            service: service.into(),
-            frontage,
-            depth: 2,
-            entrance: "road".into(),
-            workers: 1,
-            residents,
-        },
-    )
+    [
+        ("clinic", "health", 2, 250),
+        ("school", "education", 3, 100),
+    ]
+    .map(|(id, service, frontage, residents)| Specialty {
+        id: id.into(),
+        service: service.into(),
+        frontage,
+        depth: 2,
+        entrance: "road".into(),
+        workers: 1,
+        residents,
+    })
 }
 
 use std::{io::Read, path::Path};
@@ -223,7 +225,7 @@ impl Default for Valley {
     }
 }
 fn service_capacity() -> [u32; 5] {
-    [36, 12, 16, 30, 24]
+    [36, 12, 16, 250, 100]
 }
 pub fn load(path: &Path) -> Result<Terrain, String> {
     let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;

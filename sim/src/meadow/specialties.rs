@@ -176,8 +176,8 @@ mod tests {
     #[test]
     fn specialty_output_uses_real_units() {
         let ward = staffed(Hospital, 20);
-        assert_eq!(ward.capacity(1), 72);
-        assert_eq!(ward.capacity(2), 60);
+        assert_eq!(ward.capacity(1), 1200);
+        assert_eq!(ward.capacity(2), 1000);
         assert_eq!(staffed(Shelter, 25).capacity(1), 15);
         assert_eq!(staffed(Kitchen, 25).capacity(4), 20);
         assert_eq!(staffed(Granary, 20).capacity(1), 28);

@@ -565,7 +565,8 @@ impl City {
     }
     pub(super) fn basic_capacity(&self, id: Id, k: Use, rate: u32) -> u32 {
         let style = self.world.civics.get(id).style.max(1);
-        let base = self.effective_capacity(k.service().unwrap());
+        let base =
+            self.effective_capacity(k.service().unwrap()) * (1 + u32::from(self.classrooms(id)));
         if k == Clinic {
             Self::care_places(base, style, rate, self.clinic_wing(id))
         } else if style == 1 {

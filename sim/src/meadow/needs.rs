@@ -144,6 +144,9 @@ impl City {
         for (_, net, n) in self.hospital_allocations() {
             seats.entry(net).or_default()[0] += n;
         }
+        for (net, places) in self.learning_places() {
+            seats.entry(net).or_default()[1] = places.count();
+        }
         let services = std::array::from_fn(|i| {
             let mut capacity = 0;
             let mut need = 0;
@@ -162,13 +165,11 @@ impl City {
                 let additional = if i < 3 {
                     local.needs[i]
                 } else {
-                    let unit = self.effective_capacity(i).max(1);
-                    local.needs[i].min(
-                        local
-                            .people
-                            .saturating_sub(available + local.pending[i] * unit)
-                            .div_ceil(unit),
-                    )
+                    let unit = self.capacity[i].max(1);
+                    let demand = if i == 4 { local.pupils } else { local.people };
+                    // Never recommend construction to replace temporarily lost seats.
+                    let physical = (local.open[i] * unit).max(available) + local.pending[i] * unit;
+                    local.needs[i].min(demand.saturating_sub(physical).div_ceil(unit))
                 };
                 need += additional;
                 gaps += u32::from(additional > 0);
@@ -228,6 +229,10 @@ impl City {
                 )
             } else if d.pending[i] > 0 {
                 (Covered, format!("Under construction   {}", d.pending[i]))
+            } else if i >= 3 && capacity < if i == 4 { d.pupils } else { population } {
+                (Consider, "Check funding and access".into())
+            } else if i == 4 && d.pupils == 0 {
+                (Optional, "No pupils waiting".into())
             } else if population > 0 && capacity == population {
                 (Consider, "At capacity".into())
             } else if capacity == 0 {
@@ -382,6 +387,23 @@ impl City {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn shortfall_measures_physical_places_even_in_arrears() {
+        let mut c = City::new_game(46, [36, 12, 16, 250, 100]);
+        c.total.people = 633;
+        c.total.pupils = 142;
+        c.total.needs = [0, 0, 0, 3, 2];
+        c.districts.insert(0, c.total.clone());
+        c.world.finance.arrears = 1331;
+        assert_eq!(c.effective_capacity(4), 75);
+        let t = c.planning_totals(None);
+        assert_eq!((t.services[3].need, t.services[4].need), (3, 2));
+        let d = c.districts.get_mut(&0).unwrap();
+        d.open = [0, 0, 0, 3, 1];
+        d.pending[4] = 1;
+        let t = c.planning_totals(None);
+        assert_eq!((t.services[3].need, t.services[4].need), (0, 0));
+    }
     fn town() -> City {
         City::new_game(46, [36, 12, 16, 30, 24])
     }
@@ -416,7 +438,7 @@ mod tests {
         };
         assert_eq!(lookup(Commerce).reason, "Extra sites needed   1");
         assert_eq!(lookup(Industry).reason, "Extra sites needed   2");
-        assert_eq!(lookup(Clinic).priority, Optional);
+        assert_eq!(lookup(Clinic).priority, Consider);
         assert!(city.service_advice(Temple).contains("Recommended"));
         city.world.services.culture = 85;
         assert!(city.service_advice(Temple).contains("Optional"));

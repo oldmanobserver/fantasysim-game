@@ -243,15 +243,15 @@ mod tests {
         assert!(c.world.lots[&clinic].built());
         let mut regular = c.clone();
         c.budget_action(Action::Care)?;
-        assert_eq!(c.effective_capacity(3), 15);
+        assert_eq!(c.effective_capacity(3), 22);
         assert_eq!(c.effective_capacity(4), 24);
         c.project(2, None);
         regular.project(2, None);
         assert!(c.world.finance.cash > regular.world.finance.cash);
         c.budget_action(Action::Care)?;
-        assert_eq!(c.effective_capacity(3), 45);
+        assert_eq!(c.effective_capacity(3), 36);
         c.budget_action(Action::Schools)?;
-        assert_eq!(c.effective_capacity(4), 12);
+        assert_eq!(c.effective_capacity(4), 18);
         c.budget_action(Action::Safety)?;
         assert_eq!(c.world.budgets.service(Kind::Watch), 50);
         assert_eq!(c.world.budgets.service(Kind::Bank), 100);

@@ -228,13 +228,18 @@ impl Careers {
 }
 
 impl City {
-    pub(super) fn careers_day(&mut self) {
-        let tick = self.world.ticks;
-        if tick % 720 != 480 || tick <= self.world.careers.last_tick {
-            return;
-        }
+    pub(super) fn requires_school(&self, id: u64, roots: u8) -> bool {
+        self.live_age(id)
+            .is_some_and(|age| age >= 5 * lives::YEAR && age < lives::span(roots).grown)
+            && self
+                .world
+                .careers
+                .records
+                .get(&id)
+                .is_none_or(|r| r.lessons < 35)
+    }
+    pub(super) fn learning_places(&self) -> BTreeMap<Id, civic::Allocation> {
         let mut seats = self.public_places(School);
-        let schools = self.school_or_clinic(School);
         for (&site_id, site) in &self.world.services.sites {
             use services::Kind::*;
             if matches!(site.kind, University | Guild | Library | Academy) && site.served > 0 {
@@ -251,24 +256,35 @@ impl City {
             }
         }
 
+        seats
+    }
+    pub(super) fn careers_day(&mut self) {
+        let tick = self.world.ticks;
+        if tick % 720 != 480 || tick <= self.world.careers.last_tick {
+            return;
+        }
+        let mut seats = self.learning_places();
+        let schools = self.school_or_clinic(School);
         let mut learners = Vec::new();
         for (&id, person) in &self.world.economy.residents {
             let district = self.district(person.home);
             let field = person.job.and_then(|j| self.world.lots[&j].kind.service());
             let employed = field.filter(|_| self.working_age(id) && !person.blocked);
+            let adult = self.working_age(id);
+            let pupil = self.requires_school(id, person.ancestry);
             let record = self.world.careers.records.entry(id).or_default();
             if let Some(index) = employed {
                 record.practice[index] = record.practice[index].saturating_add(1).min(70);
             }
             if let Some(d) = district.filter(|d| seats.contains_key(d)) {
-                if record.lessons < 35 {
-                    learners.push((record.lessons, id, d, person.ancestry));
+                if record.lessons < 35 && (adult || pupil) {
+                    learners.push((!pupil, record.lessons, id, d, person.ancestry));
                 }
             }
         }
         // Give scarce seats to the least educated, including new arrivals.
         learners.sort_unstable();
-        for (_, id, net, roots) in learners {
+        for (_, _, id, net, roots) in learners {
             let n = seats.get_mut(&net).unwrap();
             if n.take(roots, 1) > 0 {
                 let mut rates = [0; 3];

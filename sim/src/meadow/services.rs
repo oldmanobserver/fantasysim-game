@@ -256,7 +256,8 @@ impl Kind {
     pub fn capacity(self) -> u32 {
         match self {
             University | Library | Temple | Fire | Watch => 75,
-            Hospital | Forge | Grove => 60,
+            Hospital => 1000,
+            Forge | Grove => 60,
             Arena | RuneField => 64,
             RaceTrack => 96,
             Archery => 40,
@@ -473,7 +474,8 @@ impl City {
                 }
             }
         }
-        let funding = self.finance_budget() + 15 * u32::from(self.world.ambitions.medicine());
+        let funding = Self::service_output(self.finance_budget())
+            + 15 * u32::from(self.world.ambitions.medicine());
         let mut remaining = BTreeMap::new();
         let ids = self
             .world
@@ -573,7 +575,8 @@ impl City {
             let road = self.service_road(root)?;
             let net = self.network[road as usize];
             let plan = self.world.civics.get(root);
-            let funding = self.finance_budget() + 15 * u32::from(self.world.ambitions.medicine());
+            let funding = Self::service_output(self.finance_budget())
+                + 15 * u32::from(self.world.ambitions.medicine());
             let capacity = s.capacity(plan.style)
                 * u32::from(s.staff)
                 * funding
@@ -910,7 +913,7 @@ fn district_trial() -> Result<serde_json::Value, String> {
     city.finance_action(finance::Action::FundingDown)?;
     let reduced = city.institution_costs().0;
     if reduced != (expected * 75 + 99) / 100
-        || city.world.services.sites[&library].served != Library.capacity() * 75 / 100
+        || city.world.services.sites[&library].served != Library.capacity() * 90 / 100
     {
         return Err("Reduced spending did not affect costs and reach together".into());
     }

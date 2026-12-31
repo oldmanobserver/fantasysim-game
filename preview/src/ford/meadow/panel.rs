@@ -360,8 +360,26 @@ fn inspection(c: &mut Canvas<Button>, g: &Meadow, id: Id) {
     };
     let y = 239.;
     let spacing = if lines.len() > 12 { 18. } else { 23. };
-    let height = 53. + lines.len() as f32 * spacing;
+    let school = city
+        .world
+        .lots
+        .get(&id)
+        .is_some_and(|l| l.built() && l.kind == School)
+        && g.lesson.is_none();
+    let height = 53. + lines.len() as f32 * spacing + if school { 38. } else { 0. };
     ribbon::frame(c, [14., y, 318., height]);
+    if school {
+        if city.classrooms(id) {
+            c.text(27., y + height - 34., 1, "Classrooms expanded", GOLD);
+        } else {
+            c.button(
+                [23., y + height - 42., 298., 34.],
+                "Double classrooms   350 crowns",
+                Button::Civic(civic::Action::Classrooms(id)),
+                false,
+            );
+        }
+    }
     c.text(27., y + 12., 1, title, GOLD);
     for (n, line) in lines.iter().enumerate() {
         let row = y + 40. + n as f32 * spacing;

@@ -95,7 +95,10 @@ impl City {
         };
         // Grievances follow sustained unmet needs regardless of origin.
         let strain = w.society.social_strain();
-        let delta = if strain == 14 {
+        // A low levy provides a cash-free way out even during a prolonged shortage.
+        let delta = if f.tax <= 10 && (active || f.arrears > 0) {
+            -2
+        } else if strain == 14 {
             delta.max(1)
         } else if strain >= 7 {
             delta.max(0)

@@ -192,6 +192,7 @@ impl Lot {
 #[derive(Default, Debug, Clone)]
 pub struct District {
     pub people: u32,
+    pub pupils: u32,
     pub households: u32,
     pub dwarves: u32,
     pub elves: u32,
@@ -476,15 +477,26 @@ impl City {
     pub fn district(&self, id: Id) -> Option<Id> {
         self.door(id).map(|d| self.network[d as usize])
     }
+    pub(super) fn service_output(funding: u32) -> u32 {
+        match funding {
+            0 => 0,
+            1..=50 => 75,
+            51..=75 => 90,
+            76..=100 => 100,
+            101..=125 => 110,
+            _ => 120,
+        }
+    }
     pub fn effective_capacity(&self, i: usize) -> u32 {
         self.world.legacy.capacity(i)
             + if i >= 3 {
+                let department = self
+                    .world
+                    .budgets
+                    .civic(if i == 3 { Clinic } else { School });
                 (self.capacity[i]
-                    * self.finance_budget()
-                    * self
-                        .world
-                        .budgets
-                        .civic(if i == 3 { Clinic } else { School })
+                    * Self::service_output(self.finance_budget())
+                    * Self::service_output(department)
                     / 10000)
                     .max(1)
             } else {
@@ -789,10 +801,16 @@ impl City {
     }
     fn census(&mut self) {
         let mut occupied = vec![false; usize::from(SIZE)];
+        let mut pupils = BTreeMap::<Id, u32>::new();
         let mut mixed_dwarves = BTreeMap::<Id, u32>::new();
         for (&pid, r) in &self.world.economy.residents {
             if let Some(job) = r.job.filter(|&j| j < SIZE) {
                 occupied[job as usize] = true;
+            }
+            if self.requires_school(pid, r.ancestry) {
+                *pupils
+                    .entry(self.district(r.home).unwrap_or(SIZE))
+                    .or_default() += 1;
             }
             if pid.is_multiple_of(2) && self.mixed(r.home) {
                 *mixed_dwarves.entry(r.home).or_default() += 1;
@@ -838,14 +856,19 @@ impl City {
             }
         }
         let capacities = std::array::from_fn::<_, 5, _>(|i| self.effective_capacity(i));
-        for d in self.districts.values_mut() {
+        for (&net, d) in &mut self.districts {
+            d.pupils = pupils.get(&net).copied().unwrap_or_default();
+            self.total.pupils += d.pupils;
             self.total.people += d.people;
             self.total.dwarves += d.dwarves;
             self.total.elves += d.elves;
             self.total.households += d.households;
             for (i, capacity) in capacities.into_iter().enumerate() {
                 let threshold = [1, 2, 4, 8, 12][i];
-                let target = if d.people < threshold {
+                let target = if i >= 3 {
+                    let demand = if i == 4 { d.pupils } else { d.people };
+                    demand.div_ceil(self.capacity[i].max(1))
+                } else if d.people < threshold {
                     0
                 } else {
                     d.people.div_ceil(capacity)
@@ -1138,7 +1161,13 @@ pub fn verify(seed: u32, capacity: [u32; 5]) -> Result<serde_json::Value, String
         c.step();
     }
     let pop = c.total.people;
-    if pop <= 24 || c.total.needs.contains(&0) || c.total.dwarves == 0 || c.total.dwarves == pop {
+    if pop <= 24
+        || c.total.needs[..4].contains(&0)
+        || c.total.needs[4] != 0
+        || c.total.pupils != 0
+        || c.total.dwarves == 0
+        || c.total.dwarves == pop
+    {
         return Err("Variable housing and demand".into());
     }
     let saved = c.encode()?;

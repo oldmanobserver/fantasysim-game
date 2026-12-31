@@ -12,6 +12,7 @@ pub(super) enum Action {
     Zoom,
     CareDetails,
     Style(u8),
+    Classrooms(Id),
     Wing(Id, services::Wing),
     Access,
     Site,
@@ -27,6 +28,13 @@ impl Meadow {
             Action::Rotate => self.portraits.angle = (self.portraits.angle + 1) % 8,
             Action::Zoom => self.portraits.zoom = (self.portraits.zoom + 1) % 3,
             Action::CareDetails => self.portraits.details = !self.portraits.details,
+            Action::Classrooms(id) => {
+                self.message = self.city.expand_school(id).map_or_else(
+                    |e| e,
+                    |_| "Classrooms added. School capacity doubled.".into(),
+                );
+                self.world = true;
+            }
             Action::Wing(id, wing) => {
                 self.message = match self.city.fit_clinic_wing(id, wing) {
                     Ok(()) => format!(

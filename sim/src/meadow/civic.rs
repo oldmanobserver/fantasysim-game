@@ -30,6 +30,8 @@ pub struct CivicSites(BTreeMap<Id, SiteRecord>);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SiteRecord {
+    #[serde(default)]
+    classrooms: bool,
     style: u8,
     access: u8,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -62,6 +64,7 @@ impl CivicSites {
             SiteRecord {
                 style: p.style,
                 access: p.access,
+                classrooms: false,
                 wing: None,
             },
         );
@@ -87,6 +90,9 @@ impl Allocation {
         }
         need - remaining
     }
+    pub(super) fn count(&self) -> u32 {
+        self.0.iter().sum()
+    }
     pub(super) fn accepts(&self, roots: u8) -> bool {
         self.0[0] > 0 || (1..4).any(|i| roots & (1 << (i - 1)) != 0 && self.0[i] > 0)
     }
@@ -94,6 +100,39 @@ impl Allocation {
 impl City {
     pub fn household_room(&self, id: Id) -> u32 {
         self.room(id)
+    }
+    pub fn classrooms(&self, id: Id) -> bool {
+        self.world.civics.0.get(&id).is_some_and(|s| s.classrooms)
+    }
+    pub fn expand_school(&mut self, id: Id) -> Result<(), String> {
+        if self.classrooms(id)
+            || !self
+                .world
+                .lots
+                .get(&id)
+                .is_some_and(|l| l.kind == School && l.built())
+        {
+            return Err("Select an unexpanded, completed school.".into());
+        }
+        if self.world.finance.available() < 350 {
+            return Err("Reserve 350 crowns for classrooms.".into());
+        }
+        self.checkpoint();
+        if !self.finance_charge(350) {
+            return Err("Cannot fund classrooms.".into());
+        }
+        self.world
+            .civics
+            .0
+            .entry(id)
+            .or_insert(SiteRecord {
+                style: 1,
+                access: 0,
+                wing: None,
+                classrooms: false,
+            })
+            .classrooms = true;
+        Ok(())
     }
     pub fn clinic_wing(&self, root: Id) -> Option<services::Wing> {
         self.world.civics.0.get(&root).and_then(|p| p.wing)
@@ -129,6 +168,7 @@ impl City {
             .or_insert(SiteRecord {
                 style: 1,
                 access: 0,
+                classrooms: false,
                 wing: None,
             })
             .wing = Some(wing);
@@ -234,6 +274,12 @@ impl City {
         self.world.civics.0.iter().all(|(&i, p)| {
             i < SIZE
                 && p.plan().valid()
+                && (!p.classrooms
+                    || self
+                        .world
+                        .lots
+                        .get(&i)
+                        .is_some_and(|l| l.kind == School && l.built()))
                 && (p.wing.is_none() || self.world.lots.get(&i).is_some_and(|l| l.kind == Clinic))
                 && p.style > 0
                 && (self.world.services.sites.contains_key(&i)
