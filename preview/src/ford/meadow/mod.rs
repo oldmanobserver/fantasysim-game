@@ -1,3 +1,4 @@
+use crate::diagnostics::event as log_event;
 mod alerts;
 mod district;
 mod flight;
@@ -1204,7 +1205,10 @@ impl Meadow {
                 self.tool = k;
                 self.selected = None
             }
-            Button::Play => self.paused = !self.paused,
+            Button::Play => {
+                self.paused = !self.paused;
+                log_event(format_args!("paused={}", self.paused));
+            }
             Button::Speed => {
                 self.speed = match self.speed {
                     1 => 4,
@@ -1212,6 +1216,7 @@ impl Meadow {
                     _ => 1,
                 };
                 self.paused = false;
+                log_event(format_args!("speed={}", self.speed));
             }
             Button::Reset => {
                 self.region = Default::default();
@@ -1223,7 +1228,12 @@ impl Meadow {
             Button::Turn(d) => self.camera.yaw += d as f32 * std::f32::consts::FRAC_PI_4,
             Button::Undo | Button::Redo => {
                 let redo = b == Button::Redo;
-                if self.city.undo(redo) {
+                let applied = self.city.undo(redo);
+                log_event(format_args!(
+                    "redo={redo} applied={applied} tick={}",
+                    self.city.world.ticks
+                ));
+                if applied {
                     self.clock = 0.;
                     self.paused = true;
                     self.world = true;
@@ -1257,13 +1267,21 @@ impl Meadow {
         self.hover = self.hit();
         self.actors = true;
     }
+    pub(crate) fn log_snapshot(&self) {
+        crate::diagnostics::snapshot(&self.city, self.paused, self.speed, true);
+    }
     fn commit(&mut self, a: Id, b: Id) {
         if self.access.help || self.access.immersive {
             return;
         }
         if let Some(kind) = self.facility {
             self.hud = true;
-            match self.city.place_service_with(a, kind, self.civic) {
+            let outcome = self.city.place_service_with(a, kind, self.civic);
+            log_event(format_args!(
+                "service={kind:?} tile={a} success={}",
+                outcome.is_ok()
+            ));
+            match outcome {
                 Ok(()) => {
                     self.facility = None;
                     self.tray = 0;
@@ -1302,7 +1320,12 @@ impl Meadow {
             return;
         }
         if let Some(kind) = self.estate {
-            match self.city.place_estate_with(a, kind, self.civic) {
+            let outcome = self.city.place_estate_with(a, kind, self.civic);
+            log_event(format_args!(
+                "estate={kind:?} tile={a} success={}",
+                outcome.is_ok()
+            ));
+            match outcome {
                 Ok(()) => {
                     self.refresh();
                     self.selected = Some(a);
@@ -1310,7 +1333,12 @@ impl Meadow {
                 Err(err) => self.message = err,
             }
         } else if let Some(tool) = self.build {
-            match self.city.build_layer(a, b, tool) {
+            let outcome = self.city.build_layer(a, b, tool);
+            log_event(format_args!(
+                "layer={tool:?} tiles={a}..{b} success={}",
+                outcome.is_ok()
+            ));
+            match outcome {
                 Ok(_) => {
                     self.access.bells.place(false);
                     self.refresh();
@@ -1319,6 +1347,7 @@ impl Meadow {
                 Err(message) => self.message = message,
             }
         } else if self.tool == Inspect {
+            log_event(format_args!("inspect tile={b}"));
             self.resident_index = 0;
             self.selected = Some(self.city.root(b))
         } else {
@@ -1329,6 +1358,7 @@ impl Meadow {
                 match self.city.lay_road(&path, self.tool) {
                     Ok(n) => n,
                     Err(reason) => {
+                        log_event(format_args!("road rejected tiles={a}..{b}"));
                         self.message = reason;
                         self.hud = true;
                         self.mark = true;
@@ -1342,6 +1372,12 @@ impl Meadow {
             } else {
                 self.city.edit(a, b, self.tool)
             };
+            log_event(format_args!(
+                "tick={} tool={} tiles={a}..{b} changed={n} crowns={}",
+                self.city.world.ticks,
+                self.tool.label(),
+                self.city.world.finance.available()
+            ));
             if n > 0 && self.tool == Erase {
                 self.selected = None;
             }
@@ -1883,6 +1919,9 @@ impl Meadow {
                 };
                 self.vegetation |= trees != self.city.world.strata.trees.len();
                 self.access.bells.compare(sound_before, &self.city);
+                if self.city.world.ticks.is_multiple_of(60) {
+                    crate::diagnostics::snapshot(&self.city, self.paused, self.speed, false);
+                }
                 if self.city.day() != day
                     && !self.guided()
                     && (self.message.is_empty() || self.message.starts_with("Estate news"))

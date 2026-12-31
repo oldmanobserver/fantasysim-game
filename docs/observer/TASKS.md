@@ -1,5 +1,12 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-31 | F9 game logs and report archive
+
+The game preview records current and previous session logs under FantasyObserver/Logs, each capped at 2 MiB. F9 offers both together by default. See Alder-Vale.md, Sending feedback. No simulation or fantasysim-items changes for this work. The sibling fantasysim-website-manage adds private log viewing, ZIP download and migration v0.2. Roll out management first, apply v0.2, then release fantasysim-website and the game. No production changes made.
+
+Seven focused preview tests passed including the 720p F9 render. Preview Clippy passed with --no-deps --lib --tests and warnings denied. The public and management suites passed 11 and 8 tests respectively. Local cross-site verification covered authenticated log reads and ZIP contents. Live rollout and production checks remain pending.
+
+
 ## Private development | PD-01 through PD-08
 
 - PD-03 Nine focused tests passed. District profits, stock and unsold exchange orders influence interest. Simple export contracts share a finite sector budget. Existing household auctions continue to allocate orders and revise prices.

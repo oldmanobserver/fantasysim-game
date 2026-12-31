@@ -260,6 +260,10 @@ impl Meadow {
         self.replace_town(city, guided);
     }
     fn replace_town(&mut self, city: City, guided: bool) -> City {
+        log_event(format_args!(
+            "town opened tick={} guided={guided}",
+            city.world.ticks
+        ));
         let mut next = Self::from_city(city);
         next.load_advice(&self.menu.root);
         next.menu = std::mem::take(&mut self.menu);
@@ -426,7 +430,13 @@ impl Meadow {
             }
             Read(i) => {
                 let mut city = self.blank();
-                match city.load_verified(&slot_path(&self.menu.root, i)) {
+                let loaded = city.load_verified(&slot_path(&self.menu.root, i));
+                log_event(format_args!(
+                    "load slot={} success={}",
+                    i + 1,
+                    loaded.is_ok()
+                ));
+                match loaded {
                     Ok(msg) => {
                         self.install(city, false);
                         self.message = msg;

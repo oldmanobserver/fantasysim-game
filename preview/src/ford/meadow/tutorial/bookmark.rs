@@ -42,6 +42,11 @@ impl Meadow {
         let saved = self.city.world.journey;
         self.city.world.journey = self.journey_record();
         let result = self.city.save_verified(path);
+        log_event(format_args!(
+            "save tick={} success={}",
+            self.city.world.ticks,
+            result.is_ok()
+        ));
         self.city.world.journey = saved;
         result
     }

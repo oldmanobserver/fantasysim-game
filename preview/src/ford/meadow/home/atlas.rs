@@ -138,10 +138,13 @@ impl Meadow {
         self.realm.as_deref().or(self.menu.preview.as_deref())
     }
     pub(in crate::ford::meadow) fn save_realm(&mut self) -> Result<(), String> {
-        self.realm
+        let result = self
+            .realm
             .as_mut()
             .ok_or("No connected map")?
-            .save(&self.menu.root, &self.city)
+            .save(&self.menu.root, &self.city);
+        log_event(format_args!("realm save success={}", result.is_ok()));
+        result
     }
     pub(super) fn realm_op(&mut self, op: Op) {
         if let Err(e) = self.realm_change(op) {

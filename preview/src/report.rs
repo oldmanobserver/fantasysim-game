@@ -26,6 +26,8 @@ struct Draft {
     name: Option<String>,
     include_name: bool,
     include_image: bool,
+    logs: (Option<Vec<u8>>, Option<Vec<u8>>),
+    include_logs: bool,
     feature: bool,
     summary: String,
     description: String,
@@ -73,6 +75,7 @@ impl Dialog {
         } else {
             None
         };
+        let logs = crate::diagnostics::attachments();
         Self {
             view,
             draft: Draft {
@@ -80,6 +83,8 @@ impl Dialog {
                 name,
                 include_image: image.is_some(),
                 image,
+                include_logs: logs.0.is_some() || logs.1.is_some(),
+                logs,
                 metadata,
                 feature: false,
                 summary: String::new(),
@@ -149,11 +154,12 @@ impl Draft {
             .as_ref()
             .filter(|_| self.include_image)
             .map(|i| i.1.clone());
+        let attachments = net::Attachments::selected(jpeg, &self.logs, self.include_logs);
         let (tx, rx) = mpsc::channel();
         self.upload = Some(rx);
         self.status = "Sending report…".into();
         std::thread::spawn(move || {
-            let _ = tx.send(net::send(body, ticket, jpeg));
+            let _ = tx.send(net::send(body, ticket, attachments));
         });
     }
     fn poll(&mut self, platform: &mut dyn Platform) {
@@ -191,7 +197,7 @@ impl Draft {
                     "Account verification failed. Send anonymously or select your account to retry."
                         .into()
                 } else {
-                    "Report saved. Reconnect your account to retry the screenshot.".into()
+                    "Report saved. Reconnect your account to retry attachments.".into()
                 }
             }
             ResultState::Failed(text) => text.into(),
@@ -199,9 +205,9 @@ impl Draft {
                 self.done = true;
                 format!("Thank you! Report #{n} received.")
             }
-            ResultState::Partial(n) => {
+            ResultState::Partial(n, missing) => {
                 self.partial = true;
-                format!("Report #{n} saved. Screenshot failed. Retry or close.")
+                format!("Report #{n} saved. Failed to upload {missing}. Retry or close.")
             }
         };
     }
@@ -226,18 +232,39 @@ impl Draft {
         ui.add(
             egui::TextEdit::multiline(&mut self.description)
                 .char_limit(4000)
-                .desired_rows(5)
+                .desired_rows(if ui.ctx().screen_rect().height() < 540. {
+                    3
+                } else {
+                    5
+                })
                 .desired_width(f32::INFINITY)
                 .hint_text(hint),
         );
         if let Some((texture, _)) = &self.image {
             ui.horizontal_wrapped(|ui| {
                 let size = texture.size_vec2();
-                ui.image((texture.id(), size * (135. / size.x).min(85. / size.y)));
+                let height = if ui.ctx().screen_rect().height() < 540. {
+                    60.
+                } else {
+                    85.
+                };
+                ui.image((texture.id(), size * (135. / size.x).min(height / size.y)));
                 ui.checkbox(&mut self.include_image, "Include game screenshot");
             });
         } else {
             ui.label("Screenshot unavailable");
+        }
+        let log_label = match (&self.logs.0, &self.logs.1) {
+            (Some(_), Some(_)) => Some("Include game logs from this and the previous session"),
+            (Some(_), None) => Some("Include this session's game log"),
+            (None, Some(_)) => Some("Include the previous session's game log"),
+            (None, None) => None,
+        };
+        if let Some(label) = log_label {
+            ui.checkbox(&mut self.include_logs, label);
+            ui.small("Logs include recent actions, simulation details and errors.");
+        } else {
+            ui.label("Game logs unavailable");
         }
         if let Some(name) = &self.name {
             ui.checkbox(
@@ -255,7 +282,7 @@ impl Draft {
         if !self.done {
             let ready = !self.summary.trim().is_empty() && !self.description.trim().is_empty();
             let label = if self.partial {
-                "Retry screenshot"
+                "Retry attachments"
             } else if self.request.is_some() {
                 "Retry"
             } else if self.include_name {
@@ -300,7 +327,7 @@ impl Draft {
             .title_bar(false)
             .fixed_size(egui::vec2(
                 (ctx.screen_rect().width() - 46.).clamp(220., 530.),
-                (ctx.screen_rect().height() - 54.).clamp(160., 550.),
+                (ctx.screen_rect().height() - 54.).clamp(160., 630.),
             ))
             .frame(
                 egui::Frame::window(&ctx.style())
@@ -380,6 +407,8 @@ fn feedback_offscreen() -> Result<(), Box<dyn std::error::Error>> {
         Some("Playtester".into()),
     );
     assert!(dialog.draft.image.is_some());
+    dialog.draft.logs = (Some(b"current".to_vec()), Some(b"previous".to_vec()));
+    dialog.draft.include_logs = true;
     for _ in 0..5 {
         assert!(!dialog.render(&window, &gpu, &color, &mut Local));
     }

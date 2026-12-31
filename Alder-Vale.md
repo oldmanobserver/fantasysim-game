@@ -727,9 +727,9 @@ In town, click **Menu** or press **Home** to hold the simulation, change setting
 
 ### Sending feedback
 
-Press **F9** from any scene. The simulation stops while you write. Review the captured game image, choose a bug report or feature request, and enter a summary and description. Clear the screenshot checkbox to omit the image. If a distribution supplies your account identity, clear the account checkbox to send anonymously. Standalone builds send anonymously. Keep sensitive information out of your text and screenshots.
+Press **F9** from any scene. The simulation stops while you write. Review the captured game image, choose a bug report or feature request, and enter a summary and description. Clear the screenshot checkbox to omit the image. The game logs checkbox includes available diagnostics from this session and the previous one, up to 2 MiB each. These logs record recent actions, simulation details and errors. On Windows, find them in %LOCALAPPDATA%\FantasyObserver\Logs as game.log and game-prev.log. Clear the checkbox to keep both logs local. If a distribution supplies your account identity, clear the account checkbox to send anonymously. Standalone builds send anonymously. Keep sensitive information out of your text and screenshots.
 
-Nothing is submitted until you choose Send. Your report includes game version, operating system, resolution, scene, simulation time and camera position. The client sends it to [fantasyobserver.com](https://fantasyobserver.com/privacy) and uploads the optional image separately. A report number confirms receipt of the text. If the image fails, retry before closing the dialog. Closing discards the local draft. Network access is only needed to submit.
+Nothing is submitted until you choose Send. Your report includes game version, operating system, resolution, scene, simulation time and camera position. The client sends it to [fantasyobserver.com](https://fantasyobserver.com/privacy) and uploads each optional attachment separately. A report number confirms receipt of the text. If an upload fails, choose **Retry attachments** before closing the dialog to send only the missing files. Closing discards the local draft. Network access is only needed to submit.
 
 ### Saving and loading
 

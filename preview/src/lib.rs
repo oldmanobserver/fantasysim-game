@@ -5,6 +5,7 @@ mod actors;
 mod branding;
 mod cottage;
 mod density;
+mod diagnostics;
 mod foliage;
 mod ford;
 mod gpu;
@@ -38,7 +39,19 @@ pub trait Platform {
     fn cancel_ticket(&mut self) {}
 }
 
-pub fn run(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::Error>> {
+pub fn run(platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::Error>> {
+    if !std::env::args_os()
+        .skip(1)
+        .any(|arg| arg == "--capture" || arg == "--metro-check")
+    {
+        diagnostics::start();
+    }
+    let result = run_game(platform);
+    diagnostics::event(format_args!("session ended success={}", result.is_ok()));
+    result
+}
+
+fn run_game(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args_os().skip(1).peekable();
     let terrain = match args.peek() {
         Some(path) if path != "--capture" && path != "--metro-check" => {
@@ -163,6 +176,10 @@ pub fn run(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::Er
                             meadow.time(),
                         )
                     };
+                    diagnostics::event(format_args!("report opened scene={}", scene.0));
+                    if game.active && !legacy {
+                        meadow.log_snapshot();
+                    }
                     feedback = Some(report::Dialog::open(
                         &window,
                         &mut gpu,
@@ -201,9 +218,15 @@ pub fn run(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::Er
                             }
                         }
                         Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
+                            diagnostics::event(format_args!(
+                                "WARN display surface lost or outdated"
+                            ));
                             surface.configure(&gpu.device, &cfg)
                         }
-                        Err(wgpu::SurfaceError::OutOfMemory) => el.exit(),
+                        Err(wgpu::SurfaceError::OutOfMemory) => {
+                            diagnostics::event(format_args!("ERROR GPU out of memory"));
+                            el.exit()
+                        }
                         _ => {}
                     }
                 }
@@ -370,9 +393,15 @@ pub fn run(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::Er
                             frame.present();
                         }
                         Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
+                            diagnostics::event(format_args!(
+                                "WARN display surface lost or outdated"
+                            ));
                             surface.configure(&gpu.device, &cfg)
                         }
-                        Err(wgpu::SurfaceError::OutOfMemory) => el.exit(),
+                        Err(wgpu::SurfaceError::OutOfMemory) => {
+                            diagnostics::event(format_args!("ERROR GPU out of memory"));
+                            el.exit()
+                        }
                         _ => {}
                     }
                     return;
@@ -624,9 +653,11 @@ pub fn run(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::Er
                         return;
                     }
                     Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
+                        diagnostics::event(format_args!("WARN display surface lost or outdated"));
                         surface.configure(&gpu.device, &cfg)
                     }
                     Err(wgpu::SurfaceError::OutOfMemory) => {
+                        diagnostics::event(format_args!("ERROR GPU out of memory"));
                         eprintln!("GPU memory exhausted");
                         el.exit()
                     }
