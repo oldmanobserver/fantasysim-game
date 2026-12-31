@@ -38,6 +38,10 @@ pub struct HousingMarket {
     #[serde(default)]
     contest: Option<(Id, Id, i64)>,
     #[serde(default)]
+    auction: Option<(Id, Option<Id>, i64)>,
+    #[serde(default)]
+    pub auctions: u64,
+    #[serde(default)]
     pub exchanges: u64,
     #[serde(default)]
     projects: BTreeMap<Id, u64>,
@@ -225,6 +229,9 @@ impl City {
             m.wear.iter().all(|(id, n)| {
                 (1..=6).contains(n) && (m.contracts.contains_key(id) || m.turnover.contains_key(id))
             }) && m.valid_rentals()
+                && m.auction.is_none_or(|(id, b, n)| {
+                    id < SIZE && b.is_none_or(|i| i < SIZE && i != id) && (1..=LIMIT).contains(&n)
+                })
                 && m.contest
                     .is_none_or(|(x, y, n)| x < SIZE && y < SIZE && x != y && (1..=60).contains(&n))
                 && m.features
@@ -653,6 +660,44 @@ mod tests {
         assert_eq!(gifts, 60);
         assert!(m.patron_bonus(winner) > m.patron_bonus(loser));
         assert!(c.valid_finance());
+        Ok(())
+    }
+    #[test]
+    fn distress_auction() -> Result<(), String> {
+        let mut c = town()?;
+        c.housing_day();
+        let ids: Vec<_> = c.world.finance.households.keys().copied().collect();
+        for &i in &ids[..2] {
+            fund(&mut c, i, 10000);
+        }
+        c.housing_day();
+        let id = ids[0];
+        fund(&mut c, id, 0);
+        let m = c.world.finance.housing.as_mut().unwrap();
+        m.improvements.insert(id, 4);
+        m.wear.insert(id, 4);
+        let mut outside = c.clone();
+        fund(&mut outside, ids[1], 0);
+        outside.estate_auction(id);
+        assert_eq!(
+            outside
+                .world
+                .finance
+                .housing
+                .as_ref()
+                .unwrap()
+                .auction
+                .unwrap()
+                .1,
+            None
+        );
+        assert!(outside.valid_finance());
+        c.estate_auction(id);
+        let m = c.world.finance.housing.as_ref().unwrap();
+        assert_eq!(m.rentals[&ids[1]], id);
+        assert!(!m.owns(id));
+        assert!(c.world.finance.households[&id].cash > 0);
+        c.restore(&c.encode()?)?;
         Ok(())
     }
     #[test]

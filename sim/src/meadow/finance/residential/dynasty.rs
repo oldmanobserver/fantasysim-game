@@ -53,6 +53,12 @@ impl City {
             lines.push(format!("Patrons {a} vs {b} · {n} cr donated"));
             lines.push(format!("Home {a} leads · council confidence +2"));
         }
+        if let Some((id, buyer, price)) = m.auction {
+            lines.push(format!(
+                "Auction {id} · {} · {price} cr",
+                buyer.map_or_else(|| "outside".to_string(), |b| format!("home {b}"))
+            ));
+        }
         if let Some(home) = focus {
             if let Some((pos, (_, h))) = ranked
                 .iter()

@@ -55,6 +55,7 @@ impl City {
             .copied()
             .filter(|&id| self.district(id).is_none())
             .collect();
+        let mut failed = vec![];
         let mut jobs = vec![];
         let f = &mut self.world.finance;
         let m = f.housing.as_mut().unwrap();
@@ -67,7 +68,9 @@ impl City {
                 };
                 if !estate::upkeep(grade, account, &mut f.outside) {
                     m.wear.insert(id, (wear + 2).min(6));
-                    if wear >= 4 {
+                    if wear >= 4 && grade >= 4 && t.debt == 0 && !m.rentals.contains_key(&id) {
+                        failed.push(id);
+                    } else if wear >= 4 {
                         m.improvements.insert(id, grade - 1);
                         m.wear.insert(id, 2);
                     }
@@ -100,6 +103,9 @@ impl City {
             }
         }
         self.estate_jobs(jobs);
+        for home in failed {
+            self.estate_auction(home);
+        }
     }
     pub(super) fn review_blocks(&mut self) {
         let f = &self.world.finance;

@@ -79,3 +79,39 @@ impl City {
         self.rebuild();
     }
 }
+
+impl City {
+    // Distressed owner remains a tenant. External buyers guarantee a floor.
+    pub(super) fn estate_auction(&mut self, id: Id) {
+        let f = &mut self.world.finance;
+        let m = f.housing.as_mut().unwrap();
+        let reserve = (m.contracts[&id].price * 7 / 10).max(1);
+        let winner = m
+            .contracts
+            .iter()
+            .filter_map(|(&i, t)| {
+                if i == id || !t.owned || t.debt > 0 || m.rentals.contains_key(&i) {
+                    return None;
+                }
+                let cash = f.households.get(&i)?.cash;
+                let bid = (cash - 500).min(m.contracts[&id].price);
+                (bid >= reserve).then_some((bid, std::cmp::Reverse(i)))
+            })
+            .max();
+        let (price, buyer) = if let Some((bid, std::cmp::Reverse(i))) = winner {
+            f.households.get_mut(&i).unwrap().cash -= bid;
+            m.rentals.insert(i, id);
+            (bid, Some(i))
+        } else {
+            f.outside -= reserve;
+            (reserve, None)
+        };
+        f.households.get_mut(&id).unwrap().cash += price;
+        m.contracts.get_mut(&id).unwrap().release();
+        m.deeds.remove(&id);
+        m.projects.remove(&id);
+        m.auction = Some((id, buyer, price));
+        m.auctions = m.auctions.saturating_add(1);
+        m.resales = m.resales.saturating_add(1);
+    }
+}

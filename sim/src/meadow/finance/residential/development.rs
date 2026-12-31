@@ -89,7 +89,7 @@ impl Tenure {
         self.release();
         true
     }
-    fn release(&mut self) {
+    pub(super) fn release(&mut self) {
         self.owned = false;
         self.debt = 0;
         self.payment = 0;
