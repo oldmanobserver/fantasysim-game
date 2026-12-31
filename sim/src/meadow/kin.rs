@@ -181,6 +181,9 @@ impl City {
                     .get(&home)
                     .map_or(0, |a| a.emergency_due);
                 f.inheritance = Some((old, day, cash));
+                if let Some(m) = &mut w.finance.housing {
+                    m.pass_deed(home, w.archive.through, old, f.head);
+                }
                 p.successions += 1;
                 w.lineage.succeed(w.archive.through, home, old, f.head);
             }

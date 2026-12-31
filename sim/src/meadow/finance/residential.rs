@@ -24,6 +24,8 @@ pub struct HousingMarket {
     #[serde(default)]
     pub investments: u64,
     #[serde(default)]
+    deeds: BTreeMap<Id, estate::Deed>,
+    #[serde(default)]
     projects: BTreeMap<Id, u64>,
     #[serde(default)]
     improvements: BTreeMap<Id, u8>,
@@ -64,6 +66,7 @@ impl HousingMarket {
         self.rentals.remove(&id);
         self.rentals.retain(|_, unit| *unit != id);
         self.wear.remove(&id);
+        self.deeds.remove(&id);
         self.contracts.remove(&id);
         self.turnover.remove(&id);
     }
@@ -197,6 +200,14 @@ impl City {
             m.wear.iter().all(|(id, n)| {
                 (1..=6).contains(n) && (m.contracts.contains_key(id) || m.turnover.contains_key(id))
             }) && m.valid_rentals()
+                && m.deeds.iter().all(|(&i, d)| {
+                    m.owns(i)
+                        && d.since <= self.day()
+                        && d.history.len() <= 32
+                        && d.history.iter().all(|&(day, old, new)| {
+                            day <= self.day() && old > 0 && old != new && new > 0
+                        })
+                })
                 && m.projects.iter().all(|(&id, &end)| {
                     m.grade(id) < 7
                         && end <= self.day() + 42
@@ -248,6 +259,7 @@ impl City {
             self.review_blocks();
         }
         let f = &self.world.finance;
+        let day = self.day();
         let pressure = self.shortage_premium();
         let mut quotes = Vec::new();
         for (&id, a) in &f.households {
@@ -298,6 +310,7 @@ impl City {
             let a = f.households.get_mut(&id).unwrap();
             if t.owned {
                 if t.service(a, &mut f.outside) {
+                    m.deeds.remove(&id);
                     m.resales = m.resales.saturating_add(1);
                 }
                 continue;
@@ -306,6 +319,13 @@ impl City {
                 continue;
             }
             if t.purchase(a, people, m.development, &mut f.outside) {
+                m.deeds.insert(
+                    id,
+                    estate::Deed {
+                        since: day,
+                        ..Default::default()
+                    },
+                );
                 if let Some(&owner) = landlords.get(&id) {
                     m.rentals.remove(&owner);
                     credits.push((owner, price));

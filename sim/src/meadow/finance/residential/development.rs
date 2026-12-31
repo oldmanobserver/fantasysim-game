@@ -174,6 +174,7 @@ impl City {
         f.households.get_mut(&id).unwrap().cash += proceeds;
         f.outside -= proceeds;
         if id == unit {
+            m.deeds.remove(&id);
             "Home sold. Family remains as tenants."
         } else {
             "Rental sold. Tenants remain."
@@ -220,6 +221,12 @@ impl City {
                     m.wear(id)
                 ));
                 rows.push(format!("Appeal {}/100   {}", m.rating(id), m.residence(id)));
+                if let Some(deed) = m.deeds.get(&id) {
+                    rows.push(format!(
+                        "Owned since {} · {} transfers",
+                        deed.since, deed.transfers
+                    ));
+                }
                 if let Some(end) = m.projects.get(&id) {
                     rows.push(format!(
                         "Building {} · day {end}",

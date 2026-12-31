@@ -110,3 +110,44 @@ fn adjoining_land() {
     c.restore(&c.encode().unwrap()).unwrap();
     assert_eq!(c.root(248), 124);
 }
+
+#[derive(Default, Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Deed {
+    pub(super) since: u64,
+    pub(super) transfers: u32,
+    pub(super) history: Vec<(u64, u64, u64)>,
+}
+impl HousingMarket {
+    pub(in crate::meadow) fn pass_deed(&mut self, id: Id, day: u64, old: u64, new: u64) {
+        if !self.owns(id) {
+            return;
+        }
+        let deed = self.deeds.entry(id).or_insert_with(|| Deed {
+            since: day,
+            ..Default::default()
+        });
+        deed.transfers = deed.transfers.saturating_add(1);
+        if deed.history.len() == 32 {
+            deed.history.remove(0);
+        }
+        deed.history.push((day, old, new));
+    }
+}
+#[test]
+fn deed_keeps_mortgage() {
+    let mut m = HousingMarket::default();
+    m.contracts.insert(
+        12,
+        Tenure {
+            owned: true,
+            debt: 40,
+            ..Default::default()
+        },
+    );
+    m.pass_deed(12, 60, 2, 9);
+    assert_eq!(m.contracts[&12].debt, 40);
+    assert_eq!(m.deeds[&12].history, [(60, 2, 9)]);
+    m.remove(12);
+    assert!(m.deeds.is_empty());
+}
