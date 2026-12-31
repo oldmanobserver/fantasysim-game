@@ -370,8 +370,11 @@ impl City {
         }
     }
     pub(super) fn association_day(&mut self) {
+        let day = (self.world.ticks + 240) / 720;
+        if day.is_multiple_of(7) {
+            self.private_gift();
+        }
         let w = &mut self.world;
-        let day = (w.ticks + 240) / 720;
         let a = &mut w.associations;
         let f = &mut w.finance;
         for g in &mut a.groups {
@@ -418,7 +421,25 @@ impl City {
         }
         if day.is_multiple_of(7) {
             a.compete(f, w.politics.guild_chair(), week);
-            a.charity(f);
+            let hearth = &mut a.groups[3];
+            // The association fund and displaced purses are both outside local accounts.
+            if !f.unlimited
+                && hearth.members > 0
+                && hearth.fund >= 10
+                && w.society.waiting_gift(true, |roots| {
+                    w.services.sites.iter().any(|(&id, s)| {
+                        matches!(s.kind, services::Kind::Temple | services::Kind::Cathedral)
+                            && s.served > 0
+                            && w.civics.get(id).permits(roots)
+                    })
+                })
+            {
+                hearth.fund -= 2;
+                hearth.spent += 2;
+                hearth.relief += 2;
+            } else {
+                a.charity(f);
+            }
         }
         if day.is_multiple_of(30) && !f.unlimited {
             a.celebrate(day);

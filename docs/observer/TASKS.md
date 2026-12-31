@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Housing relief 3 | Extend weekly household and Hearth charity to displaced families
+
+Respect relief settings, religious access and the existing weekly Hearth budget. Gifts settle bills before adding to reserves. Focused tests passed.
+
 ## 2026-12-30 | Housing relief 2 | Lease temporary camp beds under sustained pressure
 
 Two six-bed leases expire after thirty days. Both housing relief tests passed including the treasury boundary.

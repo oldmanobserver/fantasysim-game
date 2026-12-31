@@ -18,9 +18,14 @@ pub(super) struct Housing {
     purses: BTreeMap<Id, (i64, i64)>,
     camp_closed: bool,
     cabin_days: u8,
+    #[serde(default)]
     hosted: u64,
+    #[serde(default)]
     wings: [u8; 2],
+    #[serde(default)]
     expansions: u64,
+    #[serde(default)]
+    gifts: [u64; 2],
     costs: u64,
     sheltered: u64,
     exposed: u64,
@@ -42,7 +47,9 @@ pub(in crate::meadow) struct Displaced {
     days: u32,
     lodging: u8,
     host: Option<Id>,
+    #[serde(default)]
     guest_days: u8,
+    #[serde(default)]
     outside_days: u32,
     bills: i64,
     home: Id,
@@ -492,8 +499,8 @@ impl City {
             .map(|g| g.members.len())
             .sum();
         lines.push(format!("Hosted {guests} / {} person-days", h.hosted));
-        lines.push(format!("Cabin lease {} days", h.cabin_days));
-        lines.push(format!("Relief lodging {} cr", h.costs));
+        lines.push(format!("Cabin {}d / lodging {} cr", h.cabin_days, h.costs));
+        lines.push(format!("Gifts {} / faith {} cr", h.gifts[0], h.gifts[1]));
         lines.push(format!("Local returns {}", h.returns));
         lines.push(format!(
             "Waiting bills {} cr",

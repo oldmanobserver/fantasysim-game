@@ -58,6 +58,20 @@ fn housing_relief_host_keeps_family_together() -> Result<(), String> {
     let stock = w.economy.stock.get_mut(&host).unwrap();
     *stock += 20;
     w.economy.produced += 20;
+    g.cash = Some(0);
+    g.bills = 5;
+    let before = w.finance.outside;
+    w.society.relief = false;
+    c.private_gift();
+    assert_eq!(c.world.finance.outside, before);
+    c.world.society.relief = true;
+    c.private_gift();
+    let w = &mut c.world;
+    assert_eq!(w.finance.outside, before + 4);
+    assert!(!w.society.waiting_gift(true, |_| false));
+    assert!(w.society.waiting_gift(true, |_| true));
+    let g = &w.society.population.housing.waiting[0];
+    assert_eq!((g.bills, g.cash), (0, Some(1)));
     let offers = c.host_offers();
     assert!(
         offers.iter().any(|&(id, beds)| id == host && beds >= n),
@@ -108,4 +122,55 @@ fn housing_relief_expansion_is_bounded_and_expires() {
         c.refuge_day();
     }
     assert_eq!(c.world.society.population.housing.capacity(), 12);
+}
+
+impl Society {
+    pub(in crate::meadow) fn waiting_gift(
+        &mut self,
+        faith: bool,
+        eligible: impl Fn(u8) -> bool,
+    ) -> bool {
+        let h = &mut self.population.housing;
+        let amount = if faith { 2 } else { 4 };
+        let Some(g) = h
+            .waiting
+            .iter_mut()
+            .filter(|g| {
+                g.disaster
+                    && (g.bills > 0 || g.cash.unwrap_or(0) < 8 * g.members.len() as i64)
+                    && eligible(g.roots.iter().fold(0, |mask, r| mask | r))
+            })
+            .max_by_key(|g| (g.outside_days, g.bills, g.days))
+        else {
+            return false;
+        };
+        let paid = g.bills.min(amount);
+        g.bills -= paid;
+        *g.cash.get_or_insert(0) += amount - paid;
+        h.gifts[usize::from(faith)] += amount as u64;
+        true
+    }
+}
+impl City {
+    pub(in crate::meadow) fn private_gift(&mut self) {
+        let w = &self.world;
+        if !w.society.relief || !w.society.awaiting() || w.finance.unlimited {
+            return;
+        }
+        let donor = w
+            .finance
+            .households
+            .iter()
+            .filter_map(|(&id, a)| {
+                let spare = a.cash - 100 * i64::from(self.family(id).0);
+                (spare >= 4 && a.emergency_due == 0 && !self.hungry(id)).then_some((spare, id))
+            })
+            .max();
+        let w = &mut self.world;
+        let Some((_, id)) = donor else { return };
+        if w.society.waiting_gift(false, |_| true) {
+            w.finance.households.get_mut(&id).unwrap().cash -= 4;
+            w.finance.outside += 4;
+        }
+    }
 }
