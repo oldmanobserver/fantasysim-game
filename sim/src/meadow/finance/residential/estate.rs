@@ -11,7 +11,17 @@ pub(super) const NAMES: [&str; 8] = [
 ];
 impl HousingMarket {
     pub fn residence(&self, id: Id) -> &'static str {
-        NAMES[self.grade(id) as usize]
+        if self.lodgings.contains(&id) {
+            "Lodging house"
+        } else {
+            NAMES[self.grade(id) as usize]
+        }
+    }
+    pub fn historic(&self, id: Id, day: u64) -> bool {
+        self.building_log
+            .get(&id)
+            .and_then(|v| v.first())
+            .is_some_and(|&(built, _)| day.saturating_sub(built) >= 25 * 360)
     }
 }
 pub(super) fn review_due(id: Id, g: u8, day: u64) -> bool {
@@ -267,4 +277,20 @@ impl City {
             }
         }
     }
+}
+
+#[test]
+fn restored_manor() {
+    let mut m = HousingMarket::default();
+    m.improvements.insert(10, 4);
+    m.building_log.insert(10, vec![(15, 4)]);
+    m.turnover.insert(10, 100);
+    m.wear.insert(10, 6);
+    m.reopen(10, true);
+    assert_eq!(m.residence(10), "Lodging house");
+    assert!(m.historic(10, 9015));
+    assert_eq!(m.grade(10), 4);
+    m.demolish(10);
+    assert!(!m.historic(10, 9015));
+    assert!(m.lodgings.is_empty());
 }

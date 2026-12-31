@@ -24,6 +24,8 @@ pub struct HousingMarket {
     #[serde(default)]
     pub investments: u64,
     #[serde(default)]
+    lodgings: std::collections::BTreeSet<Id>,
+    #[serde(default)]
     building_log: BTreeMap<Id, Vec<(u64, u8)>>,
     #[serde(default)]
     commissions: u64,
@@ -215,6 +217,7 @@ impl City {
             m.wear.iter().all(|(id, n)| {
                 (1..=6).contains(n) && (m.contracts.contains_key(id) || m.turnover.contains_key(id))
             }) && m.valid_rentals()
+                && m.lodgings.iter().all(|&id| m.grade(id) >= 4 && !m.owns(id))
                 && m.building_log.iter().all(|(id, log)| {
                     m.improvements.contains_key(id)
                         && log.len() <= 16
@@ -302,7 +305,13 @@ impl City {
             let appeal = i64::from(self.appeal(id));
             let rate = (1 + appeal / 30 + pressure + (f.price - 4).max(0)).min(8);
             let market = f.housing.as_ref().unwrap();
-            let premium = market.rating(id) as i64 - 50;
+            let rate = if market.lodgings.contains(&id) {
+                rate.min(2)
+            } else {
+                rate
+            };
+            let premium =
+                market.rating(id) as i64 - 50 + if market.historic(id, day) { 25 } else { 0 };
             let price = (a.value + 30 * rate + premium * 2 + 60 * i64::from(market.grade(id))
                 - 15 * i64::from(market.wear(id)))
             .max(1);
@@ -344,6 +353,7 @@ impl City {
                 continue;
             }
             if t.purchase(a, people, m.development, &mut f.outside) {
+                m.lodgings.remove(&id);
                 m.deeds.insert(
                     id,
                     estate::Deed {

@@ -234,6 +234,9 @@ impl City {
                         deed.since, deed.transfers
                     ));
                 }
+                if m.historic(id, self.day()) {
+                    rows.push("Historic residence · 25+ years".into());
+                }
                 let p = self.world.plots[&id];
                 rows.push(format!(
                     "{} x {} plots · upkeep {}/month",
