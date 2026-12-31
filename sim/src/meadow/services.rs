@@ -544,6 +544,11 @@ impl City {
             if s.served == 0 {
                 s.bonus = 0;
             }
+            // Clubs compete for actual ticket holders in the trip planner.
+            // A neighbouring stadium cannot consume every potential fan during staffing.
+            if kind.is_sport() {
+                continue;
+            }
             let mut supplied = s.served;
             for (mask, left) in demand.iter_mut().enumerate() {
                 if eligible(mask as u8) {

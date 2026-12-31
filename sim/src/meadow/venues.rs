@@ -702,6 +702,34 @@ mod tests {
         }
     }
 
+    #[test]
+    fn simultaneous_cups_and_interruption_do_not_award_false_wins() {
+        let mut c = village();
+        let a = tile(51, 43).unwrap();
+        let b = tile(56, 43).unwrap();
+        for id in [a, b] {
+            c.place_service(id, services::Kind::Arena).unwrap();
+        }
+        while c.minute() < 1130 {
+            c.step();
+        }
+        assert_eq!(c.next_arena(Some(a)), Some(b));
+        assert!(c.venue_attendance(a) > 0 && c.venue_attendance(b) > 0);
+        let mut life = c.world.economy.life.clone();
+        for minute in (1140..1260).step_by(12) {
+            let venues = if minute == 1140 {
+                [a].into_iter().collect()
+            } else {
+                [a, b].into_iter().collect()
+            };
+            life.play(1, minute, &venues, &c.world.economy.residents, &c);
+        }
+        assert_eq!(life.ledgers[&a].round, 15);
+        assert_eq!(life.ledgers[&b].round, 5);
+        assert!(life.valid(&c));
+        life.ledgers.get_mut(&a).unwrap().round = 16;
+        assert!(!life.valid(&c));
+    }
     fn evening() -> City {
         let mut c = village();
         while c.minute() < 1080 {

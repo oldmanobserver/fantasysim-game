@@ -834,6 +834,7 @@ impl City {
         // Keep household shoppers available. Other unassigned residents can
         // visit before the evening market opens, then head back for supper.
         let evening = if e.short_shifts { 960 } else { 1080 };
+        let mut later = BTreeMap::new();
         let mut events = BTreeMap::<Id, Vec<Id>>::new();
         let mut practice = BTreeMap::<Id, Vec<Id>>::new();
         for &id in &arenas {
@@ -841,6 +842,10 @@ impl City {
             if let Some(net) = network_for(self, id) {
                 if sport.live(self.day(), self.minute()) {
                     events.entry(net).or_default().push(id);
+                } else if sport.next_day(self.day(), 0) == self.day()
+                    && self.minute() < sport.schedule().1
+                {
+                    later.insert(net, sport);
                 } else if sport.next_day(self.day(), 0) != self.day()
                     && (1080..1200).contains(&self.minute())
                 {
@@ -1101,7 +1106,12 @@ impl City {
                             && r.leisure_day != self.day()
                             && e.stock[&home] >= self.family(home).0
                         {
-                            if let Some(net) = network_for(self, home) {
+                            if let Some(net) = network_for(self, home).filter(|net| {
+                                // Reserve tonight's outing for a later fixture on this road network.
+                                !later.get(net).is_some_and(|&s| {
+                                    s == sports::Sport::favorite(id) || !id.is_multiple_of(3)
+                                })
+                            }) {
                                 let grounds = events.get(&net).or_else(|| practice.get(&net));
                                 let preferred = sports::Sport::favorite(id);
                                 let ticket =

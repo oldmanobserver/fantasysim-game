@@ -1374,6 +1374,26 @@ mod tests {
         assert_eq!(g.tray, 12);
     }
     #[test]
+    fn every_live_sports_capture_has_a_crowd_and_reachable_calendar() {
+        for name in [
+            "vale_skyball",
+            "vale_drake",
+            "vale_moonbow",
+            "vale_craft",
+            "vale_rune",
+        ] {
+            let mut g = start();
+            g.capture(name);
+            let id = g.selected.expect(name);
+            assert!(g.city.sport_open(id), "{name}");
+            assert!(g.city.venue_attendance(id) > 0, "{name}");
+            assert_eq!(g.city.last_sport_day(id), Some(g.city.day()), "{name}");
+            g.act(VenuePage(0));
+            click(&mut g, GoVenue(id));
+            assert_eq!(g.venue_focus, Some(id));
+        }
+    }
+    #[test]
     fn neighborhood_directory_can_reach_first_cup() {
         let mut g = start();
         g.capture("vale_venues");

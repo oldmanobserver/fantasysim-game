@@ -2166,7 +2166,8 @@ impl Meadow {
             "vale_mine_lesson" => Some(33),
             "vale_canopy_lesson" => Some(35),
             "vale_budget" => Some(37),
-            "vale_venues" | "vale_skyball" | "vale_preview_tax" => Some(37),
+            "vale_venues" | "vale_skyball" | "vale_drake" | "vale_craft" | "vale_rune"
+            | "vale_moonbow" | "vale_preview_tax" => Some(37),
             "vale_goals_guide" => Some(39),
             "vale_towns_guide" => Some(47),
             "vale_road_choice" => Some(40),
@@ -2264,18 +2265,44 @@ impl Meadow {
                 }
                 return;
             }
-            if matches!(name, "vale_venues" | "vale_skyball" | "vale_preview_tax") {
+            if matches!(
+                name,
+                "vale_venues"
+                    | "vale_skyball"
+                    | "vale_drake"
+                    | "vale_craft"
+                    | "vale_rune"
+                    | "vale_moonbow"
+                    | "vale_preview_tax"
+            ) {
                 self.lesson_action(Button::LeaveLesson);
                 match name {
                     "vale_venues" => self.act(Button::VenuePage(0)),
-                    "vale_skyball" => {
+                    "vale_skyball" | "vale_drake" | "vale_craft" | "vale_rune" | "vale_moonbow" => {
+                        use observer_sim::meadow::sports::Sport::*;
+                        let sport = match name {
+                            "vale_drake" => Drake,
+                            "vale_craft" => Craft,
+                            "vale_rune" => Rune,
+                            "vale_moonbow" => Moonbow,
+                            _ => Skyball,
+                        };
                         self.city
-                            .place_service(tile(56, 43).unwrap(), services::Kind::Arena)
+                            .place_service(
+                                tile(56, 46 - i32::from(sport.kind().size())).unwrap(),
+                                sport.kind(),
+                            )
                             .unwrap();
-                        for _ in 0..195 {
+                        let (_, start, end) = sport.schedule();
+                        let target = sport.next_day(self.city.day(), self.city.minute());
+                        for _ in 0..5040 {
+                            if self.city.day() == target && self.city.minute() >= (start + end) / 2
+                            {
+                                break;
+                            }
                             self.city.step();
                         }
-                        if let Some(id) = self.city.next_arena(None) {
+                        if let Some(id) = self.city.next_sport(sport, None) {
                             self.act(Button::GoVenue(id));
                             assert!(!self.zone_active() && !self.city.venue_lines(id).is_empty());
                             self.camera.radius = 11.;
