@@ -568,6 +568,14 @@ impl City {
             return;
         };
         let price = account.value + account.cash;
+        let families = self.owner_families();
+        let mut counts = BTreeMap::<u64, usize>::new();
+        for owner in bank.equity.values().flatten() {
+            if let Some(&line) = families.get(owner) {
+                *counts.entry(line).or_default() += 1;
+            }
+        }
+        let limit = f.firms.len().div_ceil(4).clamp(1, 4);
         let staff: std::collections::BTreeSet<_> = w
             .economy
             .residents
@@ -583,7 +591,7 @@ impl City {
                     && self.district(home) == self.district(firm)
                     && !bank.notes.contains_key(&home)
                     && !bank.barred.contains_key(&home)
-                    && bank.portfolio(home).count() < 4
+                    && counts.get(&families[&home]).copied().unwrap_or(0) < limit
             })
             .max_by_key(|&(&id, a)| (staff.contains(&id), a.cash, std::cmp::Reverse(id)))
         else {

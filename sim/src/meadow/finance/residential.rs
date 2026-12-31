@@ -383,7 +383,14 @@ impl City {
             let appeal = i64::from(self.appeal(id));
             let rate = (1 + appeal / 30 + pressure + (f.price - 4).max(0)).min(8);
             let market = f.housing.as_ref().unwrap();
-            let rate = if market.lodgings.contains(&id) {
+            let rate = if market.affordable
+                && market.development
+                && market.grade(id) < 2
+                && pressure > 0
+                && !market.lodgings.contains(&id)
+            {
+                rate.min(4)
+            } else if market.lodgings.contains(&id) {
                 rate.min(2)
             } else {
                 rate
@@ -397,6 +404,7 @@ impl City {
         }
         // Limited public support reaches the lowest reserves per resident first.
         // Break ties by eviction risk, rotating equal claims daily.
+        let branches = self.owner_families();
         let contracts = &f.housing.as_ref().unwrap().contracts;
         let count = quotes.len().max(1);
         quotes.rotate_left(((self.world.ticks / 720) % count as u64) as usize);
@@ -491,7 +499,7 @@ impl City {
             }
         }
         if m.development {
-            m.invest(&mut f.households, &mut f.outside);
+            m.invest(&mut f.households, &mut f.outside, &branches);
         }
         if !evict.is_empty() {
             // Take vacant units out of service for a week. The standard

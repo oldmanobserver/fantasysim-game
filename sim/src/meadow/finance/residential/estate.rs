@@ -62,6 +62,7 @@ impl City {
         let old = self.world.plots[&id];
         let (w, d) = [(1, 1), (1, 2), (2, 2), (3, 3), (4, 4), (5, 5), (5, 5)][g as usize];
         let rule = self.zone_rule(id);
+        let protect = g >= 3 && self.world.society.awaiting();
         for reverse in [old.reverse, !old.reverse] {
             let p = Plot {
                 width: w.max(old.width),
@@ -81,6 +82,7 @@ impl City {
                                 .lots
                                 .get(&i)
                                 .is_some_and(|l| l.kind == Homes && l.progress == 0)
+                            && !(protect && self.district(i).is_some())
                             && !self.world.plots.contains_key(&i)
                             && self.zone_rule(i) == rule
                             && self.can_zone(i, Homes)

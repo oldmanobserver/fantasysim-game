@@ -166,3 +166,57 @@ impl City {
         }
     }
 }
+
+impl City {
+    pub(in crate::meadow) fn owner_families(&self) -> BTreeMap<Id, u64> {
+        self.world
+            .finance
+            .households
+            .keys()
+            .map(|&i| (i, self.dynasty(i).map_or(u64::MAX - u64::from(i), |v| v.0)))
+            .collect()
+    }
+}
+impl HousingMarket {
+    pub(super) fn landlords(&self, branches: &BTreeMap<Id, u64>) -> BTreeMap<u64, usize> {
+        let mut held = BTreeMap::new();
+        for i in self.rentals.keys() {
+            if let Some(&line) = branches.get(i) {
+                *held.entry(line).or_default() += 1;
+            }
+        }
+        held
+    }
+}
+#[test]
+fn related_buyers_leave_room_for_other_families() {
+    let mut m = HousingMarket::default();
+    let mut accounts = BTreeMap::new();
+    let mut branches = BTreeMap::new();
+    for id in 1..=8 {
+        accounts.insert(
+            id,
+            Account {
+                cash: 3000 - i64::from(id),
+                ..Default::default()
+            },
+        );
+        m.contracts.insert(
+            id,
+            Tenure {
+                owned: id <= 4,
+                price: 100,
+                rent: 2,
+                ..Default::default()
+            },
+        );
+        branches.insert(id, if id < 4 { 1 } else { u64::from(id) });
+    }
+    let mut outside = 0;
+    m.invest(&mut accounts, &mut outside, &branches);
+    m.invest(&mut accounts, &mut outside, &branches);
+    assert_eq!(m.rentals.len(), 3);
+    assert!(m.rentals.contains_key(&4));
+    assert_eq!(outside, 300);
+    assert!(m.valid_rentals());
+}

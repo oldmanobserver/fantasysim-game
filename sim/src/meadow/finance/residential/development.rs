@@ -114,7 +114,13 @@ impl HousingMarket {
                     && self.contracts.get(&unit).is_some_and(|t| !t.owned)
             })
     }
-    pub(super) fn invest(&mut self, accounts: &mut BTreeMap<Id, Account>, outside: &mut i64) {
+    pub(super) fn invest(
+        &mut self,
+        accounts: &mut BTreeMap<Id, Account>,
+        outside: &mut i64,
+        branches: &BTreeMap<Id, u64>,
+    ) {
+        let mut held = self.landlords(branches);
         // One additional rental per owner. Match cheapest occupied units
         // to the most liquid owners, retaining a 500 crown cash cushion.
         let taken: std::collections::BTreeSet<_> = self.rentals.values().copied().collect();
@@ -135,10 +141,20 @@ impl HousingMarket {
         }
         buyers.sort_unstable();
         units.sort_unstable();
-        for ((std::cmp::Reverse(cash), buyer), (price, unit)) in buyers.into_iter().zip(units) {
+        let mut units = units.into_iter().peekable();
+        for (std::cmp::Reverse(cash), buyer) in buyers {
+            let Some(&(price, unit)) = units.peek() else {
+                break;
+            };
+            let family = branches[&buyer];
+            if held.get(&family).copied().unwrap_or(0) >= 2 {
+                continue;
+            }
             if cash < price + 500 {
                 break;
             }
+            units.next();
+            *held.entry(family).or_default() += 1;
             accounts.get_mut(&buyer).unwrap().cash -= price;
             *outside += price;
             self.rentals.insert(buyer, unit);

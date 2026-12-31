@@ -93,14 +93,21 @@ impl City {
 impl City {
     // Distressed owner remains a tenant. External buyers guarantee a floor.
     pub(super) fn estate_auction(&mut self, id: Id) {
+        let branches = self.owner_families();
         let f = &mut self.world.finance;
         let m = f.housing.as_mut().unwrap();
         let reserve = (m.contracts[&id].price * 7 / 10).max(1);
+        let held = m.landlords(&branches);
         let winner = m
             .contracts
             .iter()
             .filter_map(|(&i, t)| {
-                if i == id || !t.owned || t.debt > 0 || m.rentals.contains_key(&i) {
+                if i == id
+                    || held.get(branches.get(&i)?).copied().unwrap_or(0) >= 2
+                    || !t.owned
+                    || t.debt > 0
+                    || m.rentals.contains_key(&i)
+                {
                     return None;
                 }
                 let cash = f.households.get(&i)?.cash;
