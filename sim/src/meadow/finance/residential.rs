@@ -450,22 +450,62 @@ mod tests {
     }
     #[test]
     fn first_year_growth() -> Result<(), String> {
-        let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+        for seed in [42, 46, 57] {
+            first_floor(seed)?;
+        }
+        Ok(())
+    }
+
+    fn first_floor(seed: u32) -> Result<(), String> {
+        let mut c = City::new_game(seed, [36, 12, 16, 30, 24]);
         c.start_residential_growth();
         let a = tile(44, 46).unwrap();
         c.author(creator::Action::Village, a, a)?;
-        for day in 1..=365 {
+        for day in 1..=360 {
             for _ in 0..720 {
                 c.step();
             }
             let market = c.world.finance.housing.as_ref().unwrap();
             if market.improvements.values().any(|&g| g >= 2) {
-                println!("First upper floor after {day} days");
+                println!("Seed {seed} first upper floor after {day} days");
                 c.restore(&c.encode()?)?;
                 return Ok(());
             }
         }
         Err(format!("No upper floor. {:?}", c.property_lines(None)))
+    }
+    #[test]
+    fn grand_estate_replay() -> Result<(), String> {
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        c.edit(0, 0, Road);
+        c.edit(SIDE, SIDE * 5 + 4, Homes);
+        for _ in 0..720 {
+            c.step();
+        }
+        c.start_residential_growth();
+        fund(&mut c, SIDE, 80000);
+        c.housing_day();
+        for day in 1..=1080 {
+            for _ in 0..720 {
+                c.step();
+            }
+            if day % 90 == 0 {
+                c.restore(&c.encode()?)?;
+            }
+        }
+        let m = c.world.finance.housing.as_ref().unwrap();
+        assert_eq!(m.grade(SIDE), 6, "{:?}", c.property_lines(Some(SIDE)));
+        assert_eq!(c.property(SIDE).len(), 25);
+        assert_eq!(c.world.finance.households.len(), 1);
+        assert!(c.valid_finance());
+        let mut copy = c.clone();
+        copy.restore(&c.encode()?)?;
+        for _ in 0..720 {
+            copy.step();
+            c.step();
+        }
+        assert_eq!(c.world.finance, copy.world.finance);
+        Ok(())
     }
     #[test]
     fn estate_employment() -> Result<(), String> {
