@@ -141,7 +141,7 @@ pub struct Account {
     orders: u32,
     receipts: i64,
     // Household's last suppliers and fractional balance carried to tomorrow.
-    suppliers: [Option<Id>; 2],
+    pub(super) suppliers: [Option<Id>; 2],
     fraction: i64,
 }
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]

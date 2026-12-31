@@ -45,6 +45,12 @@ fn loan_account(f: &mut Finance, id: Id, firm: bool) -> Option<&mut finance::Acc
     }
 }
 impl Banking {
+    pub(super) fn move_firm(&mut self, old: Id, new: Id) {
+        self.move_assets(old, new);
+        if let Some(owner) = self.equity.remove(&old) {
+            self.equity.insert(new, owner);
+        }
+    }
     pub(super) fn title(&self, id: Id) -> Option<String> {
         self.equity
             .get(&id)

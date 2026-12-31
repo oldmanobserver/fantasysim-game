@@ -109,10 +109,66 @@ impl City {
             site: id,
             plot,
             land,
-            due: self.day() + 4 + 5 * u64::from(g),
+            due: self.world.ticks / 720 + 4 + 5 * u64::from(g),
         })
     }
 
+    fn business_order(&self, id: Id, kind: Use, g: u8) -> Option<Order> {
+        if let Some(order) = self.quote_building(id, kind, g) {
+            return Some(order);
+        }
+        if id >= PLANE
+            || self.extraction(id)
+            || self.trade_protected(id)
+            || self.zone_rule(id) != ZoneRule::default()
+        {
+            return None;
+        }
+        let net = self.district(id)?;
+        let (width, depth) = *dimensions(kind).get(usize::from(g))?;
+        let old = self.world.plots[&id];
+        if width < old.width || depth < old.depth {
+            return None;
+        }
+        for (&front, l) in self.world.lots.range(..PLANE) {
+            if !l.kind.road()
+                || self.network[front as usize] != net
+                || self.freight_net[front as usize] != self.freight_net[old.front as usize]
+            {
+                continue;
+            }
+            for site in adjacent(front).filter(|&i| self.vacant_ground(i, kind)) {
+                if kind == Commerce && venues::kind(id) != venues::kind(site) {
+                    continue;
+                }
+                for reverse in [false, true] {
+                    let plot = Plot {
+                        front,
+                        width,
+                        depth,
+                        reverse,
+                    };
+                    let cells = plot.cells(site);
+                    if !cells.is_empty()
+                        && cells.iter().all(|&i| {
+                            self.vacant_ground(i, kind)
+                                && (!self.world.society.awaiting()
+                                    || i == site
+                                    || self.district(i).is_none())
+                        })
+                    {
+                        return Some(Order {
+                            site,
+                            plot,
+                            land: 20 * i64::from(width) * i64::from(depth),
+                            due: self.world.ticks / 720 + 7 + 5 * u64::from(g),
+                        });
+                    }
+                }
+            }
+        }
+        None
+    }
     pub(super) fn develop_businesses(&mut self, staff: &BTreeMap<Id, i64>) -> bool {
         let day = self.day();
         let mut candidates = Vec::new();
@@ -146,7 +202,7 @@ impl City {
                 s.order = None;
                 s.good_days = 0;
             }
-            if s.order.is_some_and(|o| o.due > day) {
+            if s.order.is_some_and(|o| o.due > w.ticks / 720) {
                 continue;
             }
             let pending = s.order.take();
@@ -167,7 +223,7 @@ impl City {
             if self.district(id).is_none() {
                 continue;
             }
-            let Some(q) = self.quote_building(id, kind, g) else {
+            let Some(q) = self.business_order(id, kind, g) else {
                 continue;
             };
             if cost + q.land > budget {
@@ -177,7 +233,8 @@ impl City {
                 if o.site != q.site || o.plot != q.plot || o.land != q.land {
                     continue;
                 }
-                self.extend_property(id, q.plot, kind);
+                self.handover(id, kind, q);
+                let id = q.site;
                 let f = &mut self.world.finance;
                 f.firms.get_mut(&id).unwrap().cash -= cost + q.land;
                 f.outside += cost + q.land;
@@ -271,4 +328,100 @@ fn farm_development() {
     let q = c.quote_building(id, Farms, 3).unwrap();
     assert_eq!((q.plot.width, q.plot.depth), (4, 6));
     assert!(qualifying_days(Farms, 0) >= 90);
+}
+
+fn rekey<T>(map: &mut BTreeMap<Id, T>, old: Id, new: Id) {
+    if let Some(value) = map.remove(&old) {
+        map.insert(new, value);
+    }
+}
+impl City {
+    fn handover(&mut self, old: Id, kind: Use, q: Order) {
+        let new = q.site;
+        let before = self.world.plots[&old];
+        if let Some(p) = self.world.capital.projects.get_mut(&old) {
+            p.initial_area.get_or_insert(before.width * before.depth);
+        }
+        self.extend_property(new, q.plot, kind);
+        if old == new {
+            return;
+        }
+        let day = self.day();
+        let operator = self.operator(old);
+        let w = &mut self.world;
+        w.lots.get_mut(&new).unwrap().progress = 6;
+        w.zoning.operators.insert(new, operator);
+        w.banking.move_firm(old, new);
+        rekey(&mut w.capital.projects, old, new);
+        rekey(&mut w.finance.firms, old, new);
+        w.finance.firms.insert(old, Default::default());
+        for a in w.finance.households.values_mut() {
+            for seller in a.suppliers.iter_mut().flatten() {
+                if *seller == old {
+                    *seller = new
+                }
+            }
+        }
+        rekey(&mut w.textiles.stock, old, new);
+        rekey(&mut w.zoning.stock, old, new);
+        rekey(&mut w.zoning.imports, old, new);
+        let e = &mut w.economy;
+        rekey(&mut e.stock, old, new);
+        if kind == Farms {
+            e.stock.insert(old, 0);
+        }
+        rekey(&mut e.deliveries, old, new);
+        for d in e.deliveries.values_mut() {
+            if d.farm == old {
+                d.farm = new
+            }
+            if d.market == old {
+                d.market = new
+            }
+        }
+        for r in e.residents.values_mut() {
+            if r.job == Some(old) {
+                r.job = Some(new)
+            }
+            if r.target == Some(old) {
+                r.target = Some(new)
+            }
+        }
+        let roll = &mut w.enterprises;
+        let firm = roll.books.remove(&old).unwrap();
+        let mut shell = Book::new(kind, day);
+        shell.floors_added = firm.floors_added;
+        shell.building = firm.building.clone();
+        shell.building.order = None;
+        shell.building.good_days = 0;
+        shell.bankrupt = Some((w.ticks + 240) / 720);
+        roll.books.insert(old, shell);
+        roll.books.insert(new, firm);
+        roll.opened += 1;
+        roll.vacated += 1;
+    }
+}
+#[test]
+fn connected_development_move() {
+    let (mut c, id) = growing_site(Farms);
+    c.edit(id + 3 * SIDE, id + 3 * SIDE, Road);
+    c.world.ticks = 720;
+    let q = c.business_order(id, Farms, 2).unwrap();
+    assert_ne!(q.site, id);
+    let w = &mut c.world;
+    w.enterprises.books.insert(id, Book::new(Farms, 1));
+    w.economy.stock.insert(id, 49);
+    w.finance.firms.entry(id).or_default().cash = 234;
+    w.banking.grant_test_firm(17, id);
+    w.banking.startup_note(id, 1);
+    c.handover(id, Farms, q);
+    assert_eq!(c.world.economy.stock[&q.site], 49);
+    assert_eq!(c.world.economy.stock[&id], 0);
+    assert_eq!(c.world.finance.firms[&q.site].cash, 234);
+    assert_eq!(c.world.finance.firms[&id].cash, 0);
+    assert_eq!(c.world.banking.portfolio(17).collect::<Vec<_>>(), [q.site]);
+    assert!(!c.world.banking.can_borrow(q.site));
+    assert!(c.world.banking.can_borrow(id));
+    assert!(!c.world.enterprises.open(id));
+    assert!(c.world.valid_plots(&c.civic));
 }

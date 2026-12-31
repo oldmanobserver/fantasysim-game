@@ -21,6 +21,8 @@ pub(super) struct Capital {
 pub(super) struct Project {
     investor: usize,
     cost: i64,
+    #[serde(default)]
+    pub(super) initial_area: Option<u8>,
     equity: i64,
     loan: bool,
     settled: bool,
@@ -87,11 +89,10 @@ impl City {
                     && self.world.lots.get(id).is_some_and(|l| {
                         matches!(l.kind, Farms | Industry | Commerce) && l.progress > 0
                     })
-                    && self
-                        .world
-                        .plots
-                        .get(id)
-                        .is_some_and(|s| p.cost == 4 * i64::from(s.width) * i64::from(s.depth))
+                    && self.world.plots.get(id).is_some_and(|s| {
+                        let area = p.initial_area.unwrap_or(s.width * s.depth);
+                        area > 0 && area <= s.width * s.depth && p.cost == 4 * i64::from(area)
+                    })
             })
     }
     fn investor(&self, id: Id) -> usize {
@@ -135,6 +136,7 @@ impl City {
             id,
             Project {
                 investor,
+                initial_area: None,
                 cost: 4 * i64::from(p.width) * i64::from(p.depth),
                 equity: i64::from(equity),
                 loan,
@@ -342,6 +344,7 @@ fn private_development_borrowing() {
         pool.projects.insert(
             id,
             Project {
+                initial_area: None,
                 investor: 2,
                 cost: 12,
                 equity: 200,

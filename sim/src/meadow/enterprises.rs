@@ -27,6 +27,8 @@ pub struct Enterprises {
     pub reinvested: u64,
     #[serde(default)]
     pub bonuses: u64,
+    #[serde(default)]
+    vacated: u64,
     failures: u64,
     rescues: u64,
 }
@@ -70,6 +72,29 @@ struct Book {
 struct Stake {
     home: Id,
     remaining: i64,
+}
+impl Book {
+    fn new(kind: Use, day: u64) -> Self {
+        Book {
+            kind,
+            founded: day,
+            building: Default::default(),
+            normal_sales: 0,
+            training: 0,
+            profitable: 0,
+            short: 0,
+            expanded: false,
+            large: false,
+            growth: 0,
+            losses: 0,
+            interrupted: 0,
+            wear: 0,
+            floors_added: 0,
+            cooperative: false,
+            bankrupt: None,
+            stake: None,
+        }
+    }
 }
 impl Stake {
     fn dividend(&mut self, profit: i64, spare: i64) -> i64 {
@@ -358,25 +383,7 @@ impl City {
             };
             let book = roll.books.entry(id).or_insert_with(|| {
                 roll.opened += 1;
-                Book {
-                    kind: lot.kind,
-                    founded: day,
-                    building: Default::default(),
-                    normal_sales: 0,
-                    training: 0,
-                    profitable: 0,
-                    short: 0,
-                    expanded: false,
-                    large: false,
-                    growth: 0,
-                    losses: 0,
-                    interrupted: 0,
-                    wear: 0,
-                    floors_added: 0,
-                    cooperative: false,
-                    bankrupt: None,
-                    stake: None,
-                }
+                Book::new(lot.kind, day)
             });
             if book.training > 0 {
                 book.training -= 1;
@@ -680,7 +687,8 @@ impl City {
             && r.household_investments <= r.expansions
             && r.distributions <= r.household_investments.saturating_mul(75)
             && r.failures <= events
-            && r.rescues <= r.failures
+            && r.vacated <= events
+            && r.rescues <= r.failures.saturating_add(r.vacated)
             && r.books.len() as u64 <= r.opened
             && r.books.iter().all(|(&id, b)| {
                 id < SIZE
