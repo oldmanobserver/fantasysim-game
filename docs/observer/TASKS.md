@@ -620,6 +620,12 @@ Six simulation tests passed. Nearby profitable peers reduce fitting costs. Enter
 
 Five enterprise tests passed including a 14-day local takeover and save round trip. Ordinary refinancing still takes priority.
 
+## 2026-12-31 | RC3 playtest | Owner feedback and next session
+
+Read sibling fantasysim-items/2026/Requirements/Alder_Vale_Playtest.md for PT01–PT10, status, decisions and the session log. Keep implementation evidence here in fantasysim-game/docs/observer/TASKS.md and update the corresponding items row. Review documented only. No game implementation or new tests. FO-I acceptance and the five-year missed-meals issue remain open.
+
+Next observation covers clinic inspection and Treasury across midnight. Pilot PT01–PT02 if implementation is requested. PT03 neighborhood venues lead new building work. Defer a dedicated comparison tool. Venue ownership, naming rules and tuning remain open.
+
 ## 2026-12-30 | Neighborhood evolution 4 | Report repairs and enforce property boundaries
 
 437 standard tests passed. Fixed rear posts and hedge overhangs, checked the exact footprint for a one by two home through both grades, vacancy and scaffolding, and documented surface presentation and repair costs.
