@@ -315,6 +315,15 @@ impl City {
         e: &mut Economy,
         buyers: &BTreeMap<Id, u64>,
     ) -> Option<u64> {
+        self.lease_from(dest, e, buyers, None)
+    }
+    fn lease_from(
+        &mut self,
+        dest: Id,
+        e: &mut Economy,
+        buyers: &BTreeMap<Id, u64>,
+        source: Option<Id>,
+    ) -> Option<u64> {
         let w = &self.world;
         let p = &w.society.population;
         if p.births == 0
@@ -336,7 +345,8 @@ impl City {
             .iter()
             .filter_map(|(&id, r)| {
                 let old = r.home;
-                if self.district(old) != Some(district)
+                if source.is_some_and(|h| h != old)
+                    || self.district(old) != Some(district)
                     || (rule.mode == 2 && r.ancestry & rule.mask == 0)
                 {
                     return None;
@@ -1219,5 +1229,57 @@ impl City {
             r.home = dest;
             w.journals.moved(person, dest, day);
         }
+    }
+}
+
+impl City {
+    // Give a branch a separate front door on the outer strip of a five-square estate.
+    pub(in crate::meadow) fn open_lodge(&mut self, home: Id) -> bool {
+        let plot = self.world.plots[&home];
+        if (plot.width, plot.depth) != (5, 5) {
+            return false;
+        }
+        let main = Plot { width: 4, ..plot };
+        let inside = main.cells(home);
+        let strip: Vec<_> = plot
+            .cells(home)
+            .into_iter()
+            .filter(|i| !inside.contains(i))
+            .collect();
+        let Some(net) = self.district(home) else {
+            return false;
+        };
+        let Some((door, lodge)) = strip.iter().find_map(|&id| {
+            adjacent(id).find_map(|front| {
+                let p = Plot {
+                    front,
+                    width: 1,
+                    depth: 5,
+                    reverse: false,
+                };
+                (self.network[front as usize] == net && p.cells(id) == strip).then_some((id, p))
+            })
+        }) else {
+            return false;
+        };
+        let mut roster = std::mem::take(&mut self.world.economy);
+        let mut buyers = BTreeMap::new();
+        for (&id, r) in &roster.residents {
+            if r.home == home {
+                buyers.entry(home).or_insert(id);
+            }
+        }
+        self.world.plots.insert(door, lodge);
+        let moved = self.lease_from(door, &mut roster, &buyers, Some(home));
+        self.world.economy = roster;
+        if moved.is_none() {
+            self.world.plots.remove(&door);
+            return false;
+        }
+        self.claim(home, main);
+        self.claim(door, lodge);
+        self.world.lots.get_mut(&door).unwrap().progress = 6;
+        self.rebuild();
+        true
     }
 }

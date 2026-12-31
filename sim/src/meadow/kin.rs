@@ -362,6 +362,56 @@ fn family_with_child() -> (City, Id, u64) {
     (c, home, child)
 }
 #[test]
+fn independent_estate_lodge() -> Result<(), String> {
+    let (mut c, home, child) = family_with_child();
+    c.finance_action(finance::Action::Markets)?;
+    c.finance_action(finance::Action::Hiring)?;
+    c.world.society.population.ages.insert(child, 25 * YEAR);
+    let n = c.family(home).0;
+    c.edit(home + 1, home + 4 + 4 * SIDE, Homes);
+    c.edit(home + 3 * SIDE, home + 4 * SIDE, Homes);
+    let p = Plot {
+        front: home - SIDE,
+        width: 5,
+        depth: 5,
+        reverse: false,
+    };
+    c.claim(home, p);
+    c.world
+        .society
+        .grown_family(home, n - c.world.society.arrival(home));
+    let e = &mut c.world.economy;
+    *e.stock.get_mut(&home).unwrap() += n;
+    e.starter += u64::from(n);
+    e.residents.get_mut(&child).unwrap().job = Some(tile(39, 3).unwrap());
+    let f = &mut c.world.finance;
+    let a = f.households.get_mut(&home).unwrap();
+    f.outside += a.cash - 30000;
+    a.cash = 30000;
+    assert!(c.open_lodge(home));
+    assert_eq!(c.property(home).len(), 20);
+    assert_eq!(c.property(home + 4).len(), 5);
+    assert_eq!(c.world.economy.residents[&child].home, home + 4);
+    for _ in 0..720 {
+        c.step();
+    }
+    assert!(c.world.finance.households.contains_key(&(home + 4)));
+    assert!(c.world.economy.conserved());
+    for id in [home, home + 4] {
+        assert_eq!(
+            c.family(id).0 as usize,
+            c.world
+                .economy
+                .residents
+                .values()
+                .filter(|r| r.home == id)
+                .count()
+        );
+    }
+    c.restore(&c.encode()?)?;
+    Ok(())
+}
+#[test]
 fn first_lease_requires_savings_and_moves_existing_resident() -> Result<(), String> {
     let (mut c, home, child) = family_with_child();
     c.finance_action(finance::Action::Markets)?;

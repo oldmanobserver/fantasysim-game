@@ -1039,6 +1039,11 @@ impl City {
         self.census();
         self.service_staff();
         self.record_day();
+        // Midnight payroll and new household accounts can change available posts
+        // after the street has moved. Keep the saved roster current with hiring.
+        if self.world.ticks % 720 == 480 && self.world.enterprises.hiring {
+            self.sync_economy();
+        }
         self.organic_step(plans) || relic_changed || changing || developed || castle_changed
     }
     pub fn encode(&self) -> Result<Vec<u8>, String> {

@@ -86,10 +86,26 @@ impl City {
         None
     }
     pub(super) fn expand_home(&mut self, id: Id, g: u8, cost: i64) {
+        if g == 6
+            && self.world.plots[&id].width == 5
+            && self.world.finance.households[&id].cash >= 2 * cost + 800
+            && self.open_lodge(id)
+        {
+            let f = &mut self.world.finance;
+            f.households.get_mut(&id).unwrap().cash -= cost;
+            f.outside += cost;
+            f.housing.as_mut().unwrap().improvements.insert(id, 7);
+            return;
+        }
         if g == 6 && self.estate_branches(id).is_empty() {
             return;
         }
-        let plot = self.extension(id, g);
+        let old = self.world.plots[&id];
+        let plot = if g == 6 && old.depth == 5 && old.width == 4 {
+            Some(old)
+        } else {
+            self.extension(id, g)
+        };
         if g >= 3 && plot.is_none() {
             return;
         }
