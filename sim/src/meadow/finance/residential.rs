@@ -476,6 +476,14 @@ mod tests {
     }
     #[test]
     fn grand_estate_replay() -> Result<(), String> {
+        estate_trial(1080)
+    }
+    #[test]
+    #[ignore = "100 live years, 25.92 million street ticks"]
+    fn estate_century() -> Result<(), String> {
+        estate_trial(36000)
+    }
+    fn estate_trial(days: u32) -> Result<(), String> {
         let mut c = City::new(46, [36, 12, 16, 30, 24]);
         c.edit(0, 0, Road);
         c.edit(SIDE, SIDE * 5 + 4, Homes);
@@ -485,17 +493,56 @@ mod tests {
         c.start_residential_growth();
         fund(&mut c, SIDE, 80000);
         c.housing_day();
-        for day in 1..=1080 {
+        for day in 1..=days {
             for _ in 0..720 {
                 c.step();
+            }
+            if day == 1080 {
+                assert_eq!(c.world.finance.housing.as_ref().unwrap().grade(SIDE), 6);
             }
             if day % 90 == 0 {
                 c.restore(&c.encode()?)?;
             }
         }
         let m = c.world.finance.housing.as_ref().unwrap();
-        assert_eq!(m.grade(SIDE), 6, "{:?}", c.property_lines(Some(SIDE)));
+        println!(
+            "Day {days} final grade {} · {} households",
+            m.grade(SIDE),
+            c.world.finance.households.len()
+        );
+        if days == 1080 {
+            assert_eq!(m.grade(SIDE), 6, "{:?}", c.property_lines(Some(SIDE)));
+        }
         assert_eq!(c.property(SIDE).len(), 25);
+        if days == 36000 && c.world.finance.households.is_empty() {
+            println!(
+                "Recovery {:?}, {}, progress {}",
+                c.world.crises.recovery,
+                c.repair_line(),
+                c.world.lots[&SIDE].progress
+            );
+            assert!(c.disaster_work(SIDE).is_some() || c.disaster_work(0).is_some());
+            c.finance_action(Action::Unlimited)?;
+            // Stop at first reoccupation. This isolated street has no jobs, so
+            // a new family may also face eviction shortly after the rebuild.
+            for tick in 1..=720 * 90 {
+                c.step();
+                if c.world.lots[&SIDE].built() && c.world.finance.households.contains_key(&SIDE) {
+                    println!("First reoccupation {tick} ticks after resuming public repairs");
+                    break;
+                }
+            }
+            assert!(c.disaster_work(SIDE).is_none());
+            assert_eq!(c.property(SIDE).len(), 25);
+            assert!(
+                c.world.lots[&SIDE].built(),
+                "lot {:?}, road {:?}, {:?}",
+                c.world.lots[&SIDE],
+                c.district(SIDE),
+                c.property_lines(Some(SIDE))
+            );
+        }
+
         assert_eq!(c.world.finance.households.len(), 1);
         assert!(c.valid_finance());
         let mut copy = c.clone();
