@@ -51,6 +51,7 @@ pub struct Crises {
     hazards: [Hazard; NAMES.len()],
     selected: usize,
     pub(super) recovery: disasters::Recovery,
+    pub(super) region_offset: u8,
     shortage_days: u64,
     reviewed: u64,
 }
@@ -93,13 +94,20 @@ impl Crises {
     }
 }
 impl Hazard {
-    fn remaining(&self, i: usize, day: u64) -> u64 {
+    fn remaining(&self, i: usize, day: u64, seed: u32, offset: u8) -> u64 {
         let period = if self.rate == 1 {
             120
         } else {
             360 * [1, 1, 1, 4, 6, 3][i]
         };
-        let first = if i == 5 { 461 } else { 121 + 80 * i as u64 };
+        // Spread new hazards across the season, even on copies of the same map.
+        let spread = (u64::from(seed) * 17 + u64::from(offset) * 13) % 75;
+        let first = match i {
+            3 => 451 + spread,
+            4 => 631 + spread,
+            5 => 811 + spread,
+            _ => 121 + 80 * i as u64,
+        };
         if day < first {
             first - day
         } else {
@@ -238,7 +246,9 @@ impl City {
             if h.rate == 2 {
                 continue;
             }
-            if h.active.is_none() && h.remaining(i, day - 1) == 1 {
+            if h.active.is_none()
+                && h.remaining(i, day - 1, self.world.seed, self.world.crises.region_offset) == 1
+            {
                 self.world.crises.hazards[i].active = self.crisis_start(i);
             }
             let Some(event) = self.world.crises.hazards[i].active.as_ref() else {
@@ -374,6 +384,7 @@ impl City {
         let c = &self.world.crises;
         self.valid_recovery()
             && c.selected < NAMES.len()
+            && c.region_offset < 75
             && c.shortage_days <= c.reviewed
             && c.reviewed <= self.day()
             && c.hazards.iter().all(|h| {
@@ -427,7 +438,10 @@ impl City {
                 .into(),
             ]);
         } else if h.rate != 2 {
-            out.push(format!("Forecast in {} days", h.remaining(i, self.day())));
+            out.push(format!(
+                "Forecast in {} days",
+                h.remaining(i, self.day(), self.world.seed, c.region_offset)
+            ));
         }
         out.extend([
             [

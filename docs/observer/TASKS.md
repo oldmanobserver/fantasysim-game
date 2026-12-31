@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Disasters 6 | Stagger destructive hazard forecasts across connected towns
+
+The first trial exposed synchronized year-end lightning across identical maps. The new schedule uses seed and persistent membership offsets for fires, quakes and long droughts. The unchanged frontier_region and six disaster tests passed. Updated the player guide and sibling requirements in fantasysim-items 0fbad3d.
+
 ## 2026-12-30 | Disasters 5 | Show ruins and freight barricades with repair costs in city reports
 
 Inspect damaged sites for remaining work. Added rubble, barricades, stalled repair notices and annual spending, clearance and backlog metrics. Unlimited funds incur no payments. Desktop build and lint passed and the first two years rendered across all 50 measures.

@@ -142,6 +142,7 @@ impl Realm {
                 return Err("This save slot is already linked".into());
             }
         }
+        town.world.crises.region_offset = (self.book.next % 75) as u8;
         town.undo.clear();
         town.redo.clear();
         self.book.members.push(Member {
