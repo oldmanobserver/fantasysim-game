@@ -6,6 +6,21 @@ Extract the whole folder on a Windows machine without a development checkout. Do
 
 Record the build, Windows version, graphics device, display scale, elapsed time and first point of confusion. Record whether the game starts, the first meal succeeds and the player can explain where it came from.
 
+## Second session | Observation sheet
+
+Finish the unaided first session before showing these tasks. Use disposable slots. Record the build, hardware, time, first wrong turn and whether a hint was necessary for every task. Mark each item independent, assisted or blocked.
+
+| Task for the player | Evidence for the observer |
+| --- | --- |
+| Start a hill town and choose a building site by the river. | Finds Free Play terrain, reads the bearing and explains frontage before spending. |
+| Build a short neighborhood and find a resident at work. | Finds a household, identifies the same person in the journal and follows a shift. |
+| Visit dwarf and elf homes. | Describes differences by shape at street level and can return to the surface. |
+| Find a potential ruin without paying, then decide whether to scout. | Explains the academy requirement and the change in cash after scouting. |
+| Silence sound, then recover a missed alert by keyboard. | Opens the caption log and closes it without losing the town. |
+| Save the town and reopen it from a fresh launch. | Sees the same terrain and homes. No existing slot changed. |
+
+Repeat on a second Windows machine without the development checkout. Record sound clarity separately. A blocked step is useful evidence. Stop before coaching and write down the wording that caused confusion.
+
 ## Planting on zoned land
 
 Pause with a road and empty Homes tiles. Drag Plant tree across both. Check that only eligible land gets trees and one Undo clears the stroke. Redo, resume and check for homes next door. Plant behind a finished home, save and reload. Remove a tree on an unbuilt roadside tile and watch the preserved zone develop when demand allows.

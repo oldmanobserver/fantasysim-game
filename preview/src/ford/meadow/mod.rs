@@ -1804,6 +1804,78 @@ impl Meadow {
             *self = g;
             return;
         }
+        if name == "vale_roofcraft" {
+            let mut g = Self::from_city(City::new(46, [36, 12, 16, 30, 24]));
+            g.size = self.size;
+            let a = tile(44, 46).unwrap();
+            g.city.edit(a, a + 10, Road);
+            for (offset, mask) in [(0, 1), (3, 2), (6, 4)] {
+                let h = a + offset + SIDE;
+                g.city.edit_zone(
+                    h,
+                    h + 2,
+                    Homes,
+                    ZoneRule {
+                        mode: 2,
+                        mask,
+                        ..Default::default()
+                    },
+                );
+            }
+            for _ in 0..720 {
+                g.city.step();
+            }
+            g.camera.target = point(a + 4 + SIDE) + V::Y * 1.25;
+            g.camera.radius = 13.;
+            g.camera.pitch = 0.34;
+            g.camera.yaw = 3.07;
+            g.zoom = g.camera.radius;
+            g.access.immersive = true;
+            g.refresh();
+            *self = g;
+            return;
+        }
+        if name == "vale_landforms" {
+            self.capture_new();
+            return;
+        }
+        if matches!(name, "vale_survey" | "vale_story" | "vale_captions") {
+            let mut g = Self::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
+            g.size = self.size;
+            let pos = tile(44, 46).unwrap();
+            if name == "vale_survey" {
+                g.city.world.landform = Landform::Ridges;
+                g.city.edit(pos, pos + 8, Road);
+                g.selected = Some(pos + SIDE);
+            } else {
+                g.city.author(creator::Action::Village, pos, pos).unwrap();
+                for _ in 0..1440 {
+                    let before = bells::State::from(&g.city);
+                    g.city.step();
+                    g.access.bells.compare(before, &g.city);
+                }
+                g.selected = g
+                    .city
+                    .world
+                    .economy
+                    .residents
+                    .values()
+                    .next()
+                    .map(|p| p.home);
+                if name == "vale_captions" {
+                    g.access_action(access::Action::Guide);
+                    g.access_action(access::Action::Captions);
+                }
+            }
+            g.tray = 0;
+            g.tool = Inspect;
+            g.camera.target = point(g.selected.unwrap_or(pos));
+            g.camera.radius = 15.;
+            g.zoom = g.camera.radius;
+            g.refresh();
+            *self = g;
+            return;
+        }
         if name == "vale_keys" {
             self.capture_options();
             return;

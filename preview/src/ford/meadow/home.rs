@@ -157,6 +157,10 @@ impl Meadow {
     pub(crate) fn review_options(&mut self, tab: usize) {
         self.enter(Settings(tab))
     }
+    pub(super) fn capture_new(&mut self) {
+        self.title_scene();
+        self.enter(New);
+    }
     pub(super) fn capture_options(&mut self) {
         self.title_scene();
         self.enter(Settings(3));

@@ -324,3 +324,79 @@ fn settings_layout_and_targets() {
         }
     }
 }
+
+#[test]
+fn free_play_from_terrain_picker_to_resident_journal() -> Result<(), String> {
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    g.title_scene();
+    g.enter(New);
+    for action in [Landscape, Landscape, Start(false)] {
+        g.home_draw();
+        let (index, ([x, y, w, h], _)) = g
+            .menu
+            .buttons
+            .iter()
+            .copied()
+            .enumerate()
+            .find(|(_, (_, a))| *a == action)
+            .unwrap();
+        g.cursor = (x + w / 2., y + h / 2.);
+        assert_eq!(g.menu_hit(), Some(index));
+        g.choose_home(action);
+    }
+    assert!(g.paused && !g.guided() && g.city.world.lots.is_empty());
+    assert_eq!(g.city.world.landform, Landform::Lowlands);
+    let a = tile(44, 46).unwrap();
+    let site = a + SIDE;
+    let choose = |g: &mut Meadow, b: Button| {
+        panel::draw(g);
+        assert!(g.buttons.iter().any(|(_, action)| *action == b));
+        g.act(b);
+    };
+    g.act(Button::Tool(Inspect));
+    g.commit(site, site);
+    choose(&mut g, Button::Tool(Road));
+    g.commit(a, a + 7);
+    g.act(Button::Tool(Inspect));
+    g.commit(site, site);
+    choose(&mut g, Button::Tray(2));
+    g.act(Button::Tool(Homes));
+    g.commit(site, site + 4);
+    for _ in 0..1440 {
+        g.city.step();
+    }
+    let (&pid, person) = g
+        .city
+        .world
+        .economy
+        .residents
+        .iter()
+        .next()
+        .ok_or("no household")?;
+    let home = person.home;
+    g.act(Button::Tool(Inspect));
+    g.commit(home, home);
+    panel::draw(&mut g);
+    let id = g
+        .buttons
+        .iter()
+        .find_map(|(_, b)| {
+            if let Button::Journal(i) = b {
+                Some(*i)
+            } else {
+                None
+            }
+        })
+        .ok_or("missing journal")?;
+    assert_eq!(
+        g.city.world.economy.residents[&id].home,
+        g.city.world.economy.residents[&pid].home
+    );
+    choose(&mut g, Button::Journal(id));
+    assert_eq!(g.city.journal_id(g.selected, g.resident_index), Some(id));
+    let save = g.city.encode()?;
+    let mut copy = City::new(46, g.city.capacity);
+    copy.restore(&save)?;
+    assert_eq!(copy.world, g.city.world);
+    Ok(())
+}

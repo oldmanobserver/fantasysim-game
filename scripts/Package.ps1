@@ -29,13 +29,14 @@ if errorlevel 1 (
     @'
 Fantasy Observer   /   Alder Vale   /   Windows playtest 0.2.0-rc.3
 
-Extract the ZIP and double-click fantasy-observer.exe. The game starts empty and paused.
+Extract the ZIP and double-click fantasy-observer.exe. Choose New Game, then First Settlement or Free Play.
+In New Game, Terrain cycles the Free Play landscape.
 Left-drag roads and zones. Click gold controls or skip with Esc. After the lesson,
 press F1 for the guide, accessibility and a village start. Space runs time.
 Your treasury starts with 20,000 crowns. L opens supply and O opens goals.
 F5 saves and F9 reloads. H opens Generations. Pin before a large jump.
 This build starts fresh in %LOCALAPPDATA%\FantasyObserver\Meadow-v16.
-F1 also controls optional bells. Audio starts off. Use captions to play silently.
+F1 controls optional bells and shows the caption log. F11 cycles sound levels.
 This local candidate has not completed human or clean-machine acceptance.
 See Playtest.md for independent evaluation and Alder-Vale.md for the full guide. Use a graphics adapter supported by wgpu.
 '@ | Set-Content -LiteralPath (Join-Path $stage 'Read me.txt') -Encoding ASCII
@@ -66,8 +67,9 @@ See Playtest.md for independent evaluation and Alder-Vale.md for the full guide.
             if ((Get-FileHash -LiteralPath $image.FullName).Hash -ne (Get-FileHash -LiteralPath (Join-Path $proof $image.Name)).Hash) {throw "Image mismatch $($image.Name)"}
         }
         $metro=Join-Path $run 'metro.json'
-        & (Join-Path $copy 'fantasy-observer.exe') --metro-check > $metro
-        if ($LASTEXITCODE) {throw 'Extracted metropolitan check failed'}
+        # Capture stdout explicitly for the Windows GUI subsystem on both PowerShell editions.
+        $process=Start-Process -WindowStyle Hidden -FilePath (Join-Path $copy 'fantasy-observer.exe') -ArgumentList '--metro-check' -RedirectStandardOutput $metro -Wait -PassThru
+        if ($process.ExitCode -ne 0) {throw 'Extracted metropolitan check failed'}
         $m=Get-Content -LiteralPath $metro -Raw | ConvertFrom-Json
         if (!$m.matched -or $m.people -lt 10000 -or $m.unlimited -ne $false -or $m.runs.Count -ne 3) {throw 'Invalid metropolitan results'}
         [ordered]@{version='0.2.0-rc.3';review=$Review;matching_images=$images.Count;people=$m.people;replay=$m.matched;public_release='hold';sha256=(Get-FileHash -LiteralPath $zip).Hash} |

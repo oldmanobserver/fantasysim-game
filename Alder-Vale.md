@@ -1,5 +1,17 @@
 # Alder Vale | Free Build
 
+## Exploring the new build
+
+Choose **New Game**. First Settlement keeps the original valley. For Free Play, click Terrain to cycle through Alder Vale, High ridges and Low meadows. Each town remembers its contours. The protected river, resources and construction rules remain common to all three. The terrain control changes the shape of the land within the valley.
+
+Use **Inspect** on clear surface land to check the local height and distance along the row to the river. Choose road or Choose zone selects a tool. Draw on the map to commit the work. A road alone does not guarantee a home will be built. Check demand and let time run. On a developed street look for copper and slate steps on dwarf rooflines and paired green leaves on elf ridges. The roof reflects the builders, even if a new family moves in.
+
+Inspect a home and choose **Read journal** to see the named resident's dated memories. The latest memory appears beside the household. Follow resident tracks the person through the day.
+
+Open **Council > Peoples > Magic**. Scholars at a working arcane academy can produce a research bonus at midnight. After a successful rite, **Scry land** points to the next possible scouting site without committing funds. Keep the route clear. **Scout** spends 40 crowns and checks the site again. Other construction or discoveries can change the result. Research and Expeditions open from the same panel.
+
+Use **F1 > Caption log** to review the eight most recent town bells, even with audio off. Escape returns to the guide. The log belongs to the current play session and clears on town changes. The guide shows the state of grayscale, magnification and static captions in text.
+
 ## Connected Realms
 
 ### Start with two towns
@@ -678,7 +690,7 @@ Open **L > Food** or click the missed meals alert. **Homes short now** counts ho
 
 **During a closure**  A cart that has crossed the break can finish its trip. A loaded cart cut off ahead tries another reachable market with room and waits if none is available. Uncollected stock stays at the farm. If the Food panel says **Check freight lifts or roads**, reconnect the route, give shoppers stairs to a supplied market, or fund temporary imports at a staffed market.
 
-Try a road with homes and commerce, leaving farms until later. Resume and watch the first supply run. **Local only** leaves provisioning to the town. Choose **Cover up to 24** or **Cover up to 96** to let the city buy the shortfall after every meal, every 3 hours and 12 minutes of street time. Each imported portion costs two crowns. The limit applies across all districts together. Check the treasury before leaving a standing order active. Unlimited funds waive the charge.
+Try a road with homes and commerce, leaving farms until later. Resume and watch the first supply run. **Local only** leaves provisioning to the town. Choose **24 / max 48 cr** or **96 / max 192 cr** to let the city buy the shortfall after every meal, every 3 hours and 12 minutes of street time. Each imported portion costs two crowns. The limit applies across all districts together. Full orders affordable divides the current treasury by the maximum charge. This estimate excludes future income and other bills. Switch back to Local only after supply recovers. Unlimited funds waive the charge.
 
 The order covers the next meal. It cannot undo a missed one. Only staffed markets can receive imports. Residents collect their share and carry it home. Restore broken routes, add local farms and switch back to local supply when the town can feed itself. Compare the next missed meal count and treasury balance.
 

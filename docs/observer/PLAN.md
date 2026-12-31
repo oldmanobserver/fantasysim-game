@@ -2,6 +2,10 @@
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Player experience | December 30
+
+Follow [FO-A through FO-I](FO-review.md) and the [independent observation sheet](../../Playtest.md). The priorities are city building, visible fantasy identity and observation. Keep public release on hold pending independent play, clean-machine evaluation and a decision on the unmanaged shortage gate. Use specific observed failures to select fixes before expanding simulation depth.
+
 ## Housing relief | December 30
 
 Implemented temporary hosting, leased camp expansion, weekly private and Hearth gifts, emergency migration and market competition. Keep support limited by local capacity and budgets. The extra shelter and charity rules cover disaster displacement. Private rents remain optional. See Alder-Vale.md for eligibility and Civilization.md for comparative trials.
