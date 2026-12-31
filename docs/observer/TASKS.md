@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | FO-B | Turn inspected frontage into a building choice
+
+Open land now distinguishes road access and river crossings. Shortcuts select tools without spending funds. The frontage regression passed.
+
 ## 2026-12-30 | FO-A | Audit the opening and set player-facing acceptance checks
 
 Reviewed six desktop captures and reran all 18 tutorial tests. See docs/observer/FO-review.md. Items main dc185d2 supplies current design guidance.

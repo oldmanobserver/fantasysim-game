@@ -302,7 +302,7 @@ const STEPS: &[(Task, &str, &str)] = &[
     (
         Choose(Graduate),
         "Continue in your own town",
-        "Resume to grow. Watch food and cash as you add more homes.",
+        "Inspect open land near a road. Zone homes, then resume.",
     ),
 ];
 impl Meadow {

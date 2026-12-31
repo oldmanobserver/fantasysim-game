@@ -108,6 +108,9 @@ fn ground_status(g: &Meadow, id: Id) -> &'static str {
             "Mine support"
         };
     }
+    if floor(id) == 0 && river_tile(id) {
+        return "River crossing";
+    }
     match (floor(id), g.city.ready(id)) {
         (1, true) => "Excavated tunnel",
         (1, false) => "Rock   /   Excavate here",
@@ -117,6 +120,37 @@ fn ground_status(g: &Meadow, id: Id) -> &'static str {
         (3, false) => "Open air   /   Build a loft",
         _ => "Open land",
     }
+}
+fn site_choice(city: &City, id: Id) -> Option<(&'static str, &'static str, Button)> {
+    if floor(id) != 0 || city.world.lots.contains_key(&id) {
+        return None;
+    }
+    if river_tile(id) && city.can_zone(id, Road) {
+        return Some(("Drag a road from bank to bank.", "Choose road", Tool(Road)));
+    }
+    if !city.can_zone(id, Homes) {
+        return None;
+    }
+    if city.door(id).is_some() {
+        Some(("Road access / zone along edge", "Choose zone", Tray(2)))
+    } else {
+        Some((
+            "No frontage / run a road beside it",
+            "Choose road",
+            Tool(Road),
+        ))
+    }
+}
+#[test]
+fn parcel_advice_tracks_frontage() {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let road = tile(44, 46).unwrap();
+    let site = road + SIDE;
+    assert!(matches!(site_choice(&c, site), Some((_, _, Tool(Road)))));
+    c.edit(road, road + 3, Road);
+    assert!(matches!(site_choice(&c, site), Some((_, _, Tray(2)))));
+    c.edit(site, site, Homes);
+    assert!(site_choice(&c, site).is_none());
 }
 fn link_status(g: &Meadow, id: Id) -> String {
     let s = &g.city.world.strata;
@@ -573,6 +607,13 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                         GOLD,
                     );
                     c.button([x, y + 115., 180., 34.], "Name tree", NameTree(id), false);
+                }
+                if !city.world.strata.trees.contains(&id) && link_status(g, id).is_empty() {
+                    if let Some((hint, label, action)) = site_choice(city, id) {
+                        c.text(x, y + 78., 0, hint, GOLD);
+                        c.text(x, y + 105., 0, "Homes grow when time runs.", SOFT);
+                        c.button([x, y + 226., 295., 36.], label, action, false);
+                    }
                 }
                 for (i, line) in link_status(g, id).lines().enumerate() {
                     c.text(x, y + 76. + i as f32 * 21., 0, line, GOLD);
