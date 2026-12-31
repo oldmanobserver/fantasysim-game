@@ -27,10 +27,10 @@ impl HousingMarket {
 pub(super) fn review_due(id: Id, g: u8, day: u64) -> bool {
     let period = if g < 2 { 14 } else { 90 };
     day % period == u64::from(id) % period
-        && day >= [0, 0, 120, 270, 540, 900, 1440, u64::MAX][g as usize]
+        && day >= [0, 0, 240, 540, 1080, 1800, 3600, u64::MAX][g as usize]
 }
 pub(super) fn budget(id: Id, g: u8, cash: i64, wages: i64, n: u32) -> Option<i64> {
-    let cost = *[60, 100, 350, 800, 1600, 3200, 6400].get(g as usize)?;
+    let cost = *[60, 100, 280, 650, 1450, 2850, 5600].get(g as usize)?;
     // More conservative households keep additional savings.
     let buffer = 80 + 30 * i64::from(n) + cost * i64::from(id % 3) / 4;
     (cash >= cost + buffer && (g < 2 || wages > 0 || cash >= cost * 3 + buffer)).then_some(cost)
