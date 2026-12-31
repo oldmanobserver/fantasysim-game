@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Disasters 4 | Fund disaster recovery across realms and verify displaced family journeys
+
+Mutual aid accounts for reconstruction expenses and persistent missed meals when a financing gap exists. A grant resumed stalled work. A displaced family traveled to another map with its savings intact through reload. All six disaster tests passed.
+
 ## 2026-12-30 | Disasters 3 | Add prolonged drought and detect famine from missed meals
 
 Drought cuts exposed farm yields for 30 or 60 days. Response and irrigation mitigate losses. Famine requires seven consecutive daily reviews with at least one in four residents missing meals. All four disaster tests passed.

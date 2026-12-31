@@ -448,6 +448,32 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn disaster_family_crossing() -> Result<(), String> {
+        let mut a = town();
+        let home = *a.world.finance.households.keys().next().unwrap();
+        let n = a.family(home).0;
+        let saved = a.world.finance.households[&home].cash;
+        a.quake(home, false, false);
+        assert!(a.world.society.awaiting());
+        let mut w = Realm::create(71);
+        w.add(a, None)?;
+        w.add(town(), None)?;
+        for m in &mut w.book.members {
+            m.frontier.migration = true;
+        }
+        let (mut w, mut a) = w.activate(0)?;
+        w.step(&mut a);
+        assert_eq!(w.book.journeys.len(), 1);
+        assert_eq!(w.book.journeys[0].party.savings(), Some(saved));
+        let (mut w, mut b) = w.stage(&a)?.activate(1)?;
+        for _ in 0..720 {
+            w.step(&mut b);
+        }
+        assert_eq!(w.book.members[1].frontier.arrived, u64::from(n));
+        w.stage(&b)?;
+        Ok(())
+    }
+    #[test]
     fn frontier_crossing() -> Result<(), String> {
         let mut a = town();
         let mut w = Realm::create(71);

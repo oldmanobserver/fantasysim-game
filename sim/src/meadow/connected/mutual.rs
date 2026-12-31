@@ -53,9 +53,20 @@ impl Realm {
             if !state.aid {
                 continue;
             }
-            let distressed = state.crop() < 100 || state.demand() < 100 || state.resting() > 0;
+            let shock = state.crop() < 100 || state.demand() < 100 || state.resting() > 0;
+            let repairs = c
+                .world
+                .crises
+                .recovery
+                .sites
+                .values()
+                .map(|&n| i64::from(n) * 4)
+                .sum::<i64>();
+            let famine = c.world.crises.famine();
             let f = &c.world.finance;
-            if f.unlimited || c.world.trade.closed || f.households.is_empty() {
+            let disaster = repairs > 0 || famine;
+            let distressed = shock || disaster;
+            if f.unlimited || c.world.trade.closed || (f.households.is_empty() && repairs == 0) {
                 continue;
             }
             let (_, paused, failed) = c.world.enterprises.health();
@@ -68,17 +79,24 @@ impl Realm {
             } else {
                 0
             };
-            let need =
-                f.hardship.max(chronic) + c.world.economy.relief.missed + (paused + failed) as u32;
+            let need = u32::from(famine) * 3
+                + u32::from(repairs > 0) * 2
+                + f.hardship.max(chronic)
+                + c.world.economy.relief.missed
+                + (paused + failed) as u32;
             // Once a week, cover gaps that persist outside a named shock.
             let recovery = self.book.tick.is_multiple_of(7 * DAY)
                 && f.cash - f.debt - f.arrears < (7 * f.spending).max(500) + 100;
             // A dynamic shock can affect affluent towns too. Reserve external
             // funds for towns unable to cover a month and projected losses.
-            let gap =
-                (30 * f.spending).max(500) + f.debt + f.arrears + (-f.monthly_net()).max(0) + 100
-                    - f.cash;
-            if (distressed || recovery) && need > 0 && (!dynamic || gap > 0) {
+            let gap = (30 * f.spending).max(500)
+                + f.debt
+                + f.arrears
+                + (-f.monthly_net()).max(0)
+                + 100
+                + repairs
+                - f.cash;
+            if (distressed || recovery) && need > 0 && (!(dynamic || disaster) || gap > 0) {
                 requests.push((need, i));
             } else if !distressed && need == 0 && f.arrears == 0 {
                 let reserve = (f.spending * 30).max(500);
@@ -241,6 +259,27 @@ mod tests {
         w.mutual_aid(&mut c);
         assert_eq!(c.cycle().unwrap().received, 9);
         assert_eq!(w.town(&c, 1).world.finance.cash, reserve);
+        Ok(())
+    }
+    #[test]
+    fn disaster_reconstruction_grant() -> Result<(), String> {
+        let (mut w, mut c) = pair()?;
+        let home = *c.world.finance.households.keys().next().unwrap();
+        c.flood_damage(home);
+        c.world.finance.cash = 0;
+        let donor = w.towns[1].as_mut().unwrap();
+        donor.world.finance.hardship = 0;
+        donor.world.economy.relief.missed = 0;
+        donor.world.finance.cash = 50000;
+        let sites = c.world.crises.recovery.sites.clone();
+        c.repair_day();
+        assert_eq!(sites, c.world.crises.recovery.sites);
+        w.mutual_aid(&mut c);
+        let aid = c.cycle().unwrap().received;
+        assert!(aid > 0 && aid <= 60);
+        assert_eq!(aid, w.town(&c, 1).cycle().unwrap().sent);
+        c.repair_day();
+        assert_ne!(sites, c.world.crises.recovery.sites);
         Ok(())
     }
     #[test]
