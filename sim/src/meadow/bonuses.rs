@@ -109,6 +109,7 @@ impl Site {
                 Shelter => [("Occupancy", 25), ("Disaster safety", 30), ("Recovery", 20)],
                 Forge => [("Craft service", 15); 3],
                 Grove => [("Healing service", 15); 3],
+                Arena => [("Sports", 0); 3],
                 _ => unreachable!(),
             },
         };
@@ -296,6 +297,115 @@ impl City {
         let (name, n) = site.effect(style);
         format!("{name} +{n}%")
     }
+    pub(super) fn clinic_speed(style: u8, rate: u32, wing: Option<services::Wing>) -> u32 {
+        let bonus = if matches!(style, 2 | 3) { rate } else { 0 };
+        bonus + 20 * u32::from(wing == Some(services::Wing::Trauma))
+    }
+
+    pub fn care_report(
+        &self,
+        id: Option<Id>,
+        preview: Option<CivicPlan>,
+    ) -> Option<services::CareReport> {
+        let loc = id.filter(|&v| v < SIZE);
+        let (plan, workers, wing, terrain, staff) = if let Some(plan) = preview {
+            let plan = loc.map_or(plan, |i| self.civic_design(i, plan));
+            if !plan.valid() || plan.style == 0 {
+                return None;
+            }
+            (
+                plan,
+                1,
+                None,
+                10 * u32::from(loc.is_some_and(|i| self.local_affinity(i, plan.style))),
+                0,
+            )
+        } else {
+            let root = self.root(loc?);
+            if self.world.lots.get(&root)?.kind != Clinic {
+                return None;
+            }
+            let plan = self.civic_plan(root)?;
+            let staff = self.basic_staff(root, Clinic);
+            let facts = self.factors(root, Site::Basic(Clinic), &staff);
+            (
+                plan,
+                staff.len() as u32,
+                self.clinic_wing(root),
+                facts.place,
+                facts.staff,
+            )
+        };
+        let recovery_design = matches!(plan.style, 2 | 3);
+        let design = Site::Basic(Clinic).effect(plan.style).1;
+        let rate = (design + terrain + staff).min(35);
+        let limit = (design + 15).min(35);
+        let base_places = self.effective_capacity(3);
+        let places = Self::care_places(base_places, plan.style, rate, wing) * workers;
+        let speed = Self::clinic_speed(plan.style, rate, wing);
+        Some(services::CareReport {
+            plan,
+            workers,
+            active: workers > 0,
+            recovery_design,
+            design,
+            terrain,
+            staff,
+            limit,
+            rate,
+            base_places,
+            places,
+            speed,
+            wing,
+        })
+    }
+    fn care_places(base: u32, style: u8, rate: u32, wing: Option<services::Wing>) -> u32 {
+        let extra = if matches!(style, 1 | 4) { rate } else { 0 };
+        let ward = 50 * u32::from(wing == Some(services::Wing::Ward));
+        base * (100 + extra + ward) / 100
+    }
+    pub fn clinic_preview(&self, plan: CivicPlan, id: Option<Id>) -> Vec<String> {
+        let id = id.filter(|&v| v < SIZE);
+        if plan.style == 0 && id.is_none() {
+            return vec![
+                "Auto follows nearby families".into(),
+                "Hover over land to see its effect".into(),
+                "Human or mixed   More places".into(),
+                "Dwarf or Elf   Faster recovery".into(),
+                "Choose access separately".into(),
+            ];
+        }
+        let plan = id.map_or(plan, |i| self.civic_design(i, plan));
+        let style = plan.style;
+        let (_, base) = Site::Basic(Clinic).effect(style);
+        let place = 10 * u32::from(id.is_some_and(|i| self.local_affinity(i, style)));
+        let estimate = (base + place).min(35);
+        let max = (base + 15).min(35);
+        let seats = self.effective_capacity(3);
+        let mut out = vec![
+            format!("{} design   +{base}%", plan.architecture()),
+            if id.is_some() {
+                format!("Site   +{place}%   /   Crew up to +5%")
+            } else {
+                "Site up to +10%   /   Crew up to +5%".into()
+            },
+        ];
+        if matches!(style, 2 | 3) {
+            out.push(format!("Recovery +{estimate}%   /   max +{max}%"));
+            out.push(format!("100 to {} units per day", 100 + estimate));
+            out.push(format!("{seats} care places per worker"));
+        } else {
+            out.push(format!("Capacity +{estimate}%   /   max +{max}%"));
+            out.push(format!(
+                "{seats} to {} places per worker",
+                seats * (100 + estimate) / 100
+            ));
+            out.push("No recovery speed increase".into());
+        }
+        out.push("Staffed estimate   /   Base 5 crowns per day".into());
+        out
+    }
+
     pub fn civic_capacity(&self, id: Id) -> u32 {
         if id >= SIZE {
             return 0;
@@ -348,21 +458,47 @@ impl City {
             "Trees, canopy or river",
             "Mixed neighborhood",
         ][(p.style - 1) as usize];
-        let crew = if p.style == 4 {
-            "Mixed crew"
-        } else {
-            "Staff majority"
-        };
+        let crew = [
+            "Human majority",
+            "Dwarf majority",
+            "Elf majority",
+            "Mixed crew",
+        ][(p.style - 1) as usize];
         let mut out = vec![
             format!("{name}  +{rate}%"),
             format!("{} design  +{base}%", p.architecture()),
-            format!("{crew}  +{} / 5%", f.staff),
-            format!("{where_label}  +{} / 10%", f.place),
+            format!("{crew}  +{}% / 5%", f.staff),
+            format!("{where_label}  +{}% / 10%", f.place),
         ];
+        if matches!(site, Site::Basic(Clinic)) && rate > 0 {
+            let limit = (base + 15).min(35);
+            if matches!(p.style, 2 | 3) {
+                out.insert(1, format!("100 to {} units per day", 100 + rate));
+                out.push(format!("Best possible   {} per day", 100 + limit));
+                out.push("Fastest connected care applies".into());
+            } else {
+                let seats = self.effective_capacity(3);
+                out.insert(
+                    1,
+                    format!(
+                        "{seats} to {} places per worker",
+                        self.basic_capacity(root, Clinic, rate)
+                    ),
+                );
+                out.push(format!(
+                    "Best possible   {} places",
+                    seats * (100 + limit) / 100
+                ));
+            }
+        }
         out.push(if rate == 0 {
             format!("Inactive   staff {}/{required}", workers.len())
         } else {
-            format!("Staff {}/{required}    Cap +35%", workers.len())
+            format!(
+                "Workers {}/{required}    Limit +{}%",
+                workers.len(),
+                (base + 15).min(35)
+            )
         });
         if rate == 0 {
             let reason = match site {
@@ -385,7 +521,9 @@ impl City {
             out.push(reason.into())
         } else if let Site::Basic(k) = site {
             let qty = self.basic_capacity(root, k, rate);
-            out.push(format!("Capacity   {qty} per worker"));
+            if k != Clinic || matches!(p.style, 2 | 3) {
+                out.push(format!("Places per worker   {qty}"));
+            }
             out.push(if p.style == 4 {
                 "All families   +5 joy".into()
             } else {
@@ -428,7 +566,9 @@ impl City {
     pub(super) fn basic_capacity(&self, id: Id, k: Use, rate: u32) -> u32 {
         let style = self.world.civics.get(id).style.max(1);
         let base = self.effective_capacity(k.service().unwrap());
-        if style == 1 || (k == Clinic && style == 4) {
+        if k == Clinic {
+            Self::care_places(base, style, rate, self.clinic_wing(id))
+        } else if style == 1 {
             base * (100 + rate) / 100
         } else {
             base

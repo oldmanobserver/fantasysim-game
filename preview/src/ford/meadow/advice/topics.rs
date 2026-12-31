@@ -4,8 +4,8 @@ pub(super) const TOPICS: [(&str, &str, &str, &str); COUNT] = [
     (
         "Missed meals",
         "Hunger",
-        "Check shops first. A staffed market can import at 2 cr.",
-        "Pruefe Ausfaelle vor Importen fuer 2 cr pro Mahlzeit.",
+        "Check shops first. A staffed market can import at 2 crowns.",
+        "Pruefe Ausfaelle vor Importen fuer 2 crowns pro Mahlzeit.",
     ),
     (
         "Unpaid bills",
@@ -82,8 +82,8 @@ pub(super) const TOPICS: [(&str, &str, &str, &str); COUNT] = [
     (
         "Missing road",
         "Strassenanschluss",
-        "Reconnect the entrance. Dirt costs 2 cr per tile.",
-        "Eingang verbinden. Erdwege kosten 2 cr je Feld.",
+        "Reconnect the entrance. Dirt costs 2 crowns per tile.",
+        "Eingang verbinden. Erdwege kosten 2 crowns je Feld.",
     ),
     (
         "Jobs and staff",

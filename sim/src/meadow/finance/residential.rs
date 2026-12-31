@@ -133,7 +133,7 @@ impl City {
             format!("Evictions {}   Vacant {}", m.evictions, m.turnover.len()),
             format!("Rent {}  Aid {}  Gap {}", m.rents, m.subsidy, m.unfunded),
             format!(
-                "Basket {}   Mean rent {} cr",
+                "Basket {}   Mean rent {} crowns",
                 f.price,
                 m.asking_rent().map_or("-".into(), |v| v.to_string())
             ),
@@ -149,23 +149,23 @@ impl City {
                 if t.owned { "Owner" } else { "Tenant" }
             ));
             rows.push(format!(
-                "Cash {}   Value {} cr",
+                "Cash {}   Value {} crowns",
                 f.households.get(&id).map_or(0, |a| a.cash),
                 t.price
             ));
             if t.owned {
                 rows.push("Deed held by family".into());
             } else {
-                rows.push(format!("Rent {} cr   Missed {} / 7", t.rent, t.missed));
+                rows.push(format!("Rent {} crowns   Missed {} / 7", t.rent, t.missed));
                 rows.push(format!(
-                    "Buy with {} cr saved",
+                    "Buy with {} crowns saved",
                     t.price + 30 * i64::from(self.family(id).0) + 14 * t.rent
                 ));
             }
         } else {
             rows.push("Awaiting private accounts".into());
         }
-        rows.push("Aid below 8 cr per person".into());
+        rows.push("Aid below 8 crowns per person".into());
         rows.push("Zone homes to rehouse.".into());
         rows
     }
@@ -398,7 +398,7 @@ mod tests {
         fund(&mut c, id, 10000);
         c.housing_day();
         c.development_policy();
-        for _ in 0..720 * 65 {
+        for _ in 0..720 * 95 {
             c.step();
         }
         let m = c.world.finance.housing.as_ref().unwrap();

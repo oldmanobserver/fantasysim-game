@@ -509,11 +509,17 @@ impl City {
             .map(|g| g.members.len())
             .sum();
         lines.push(format!("Hosted {guests} / {} person-days", h.hosted));
-        lines.push(format!("Cabin {}d / lodging {} cr", h.cabin_days, h.costs));
-        lines.push(format!("Gifts {} / faith {} cr", h.gifts[0], h.gifts[1]));
+        lines.push(format!(
+            "Cabin {}d / lodging {} crowns",
+            h.cabin_days, h.costs
+        ));
+        lines.push(format!(
+            "Gifts {} / faith {} crowns",
+            h.gifts[0], h.gifts[1]
+        ));
         lines.push(format!("Local returns {}", h.returns));
         lines.push(format!(
-            "Waiting bills {} cr",
+            "Waiting bills {} crowns",
             self.refugee_bills().map(|(_, n)| n).sum::<i64>()
         ));
         lines.push(format!(
@@ -1090,6 +1096,26 @@ impl City {
             .count();
         let jobless = h.reentry.values().filter(|r| r.idle >= 14).count();
         h.outcomes.strain(prolonged, jobless);
+    }
+}
+
+#[test]
+fn new_households_fit_their_plot() {
+    for seed in [1, 46, 127, 4096] {
+        let mut city = City::new(seed, [36, 12, 16, 30, 24]);
+        let road = tile(36, 46).unwrap();
+        city.edit(road, road + 25, Road);
+        city.edit(road + SIDE, road + SIDE + 25, Homes);
+        city.edit(road - 3 * SIDE, road - SIDE + 25, Homes);
+        for _ in 0..100 {
+            city.step();
+        }
+        assert!(city.total.households > 10);
+        for &id in city.world.plots.keys() {
+            let count = city.family(id).0;
+            assert!((1..=city.room(id)).contains(&count));
+        }
+        assert!(!city.short_on_housing());
     }
 }
 

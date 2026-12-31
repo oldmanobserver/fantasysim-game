@@ -602,7 +602,7 @@ pub(super) fn review(c: &mut Canvas<Button>, g: &Meadow) {
             for (x, m) in [(573., 5), (835., 15)] {
                 c.button(
                     [x, 48., 252., 38.],
-                    &format!("{} {m} min", tr("Snooze", "Pause")),
+                    &format!("{} {m} minutes", tr("Snooze", "Pause")),
                     Access(Advice(Snooze(m))),
                     false,
                 );
@@ -729,11 +729,6 @@ pub(super) fn review(c: &mut Canvas<Button>, g: &Meadow) {
         false,
     );
 }
-impl Meadow {
-    pub(in crate::ford::meadow) fn advisor_visible(&self) -> bool {
-        self.access.advisor.current.is_some() && eligible(self)
-    }
-}
 pub(super) fn toast(c: &mut Canvas<Button>, g: &Meadow) {
     let Some(i) = g.access.advisor.current.filter(|_| eligible(g)) else {
         return;
@@ -748,9 +743,9 @@ pub(super) fn toast(c: &mut Canvas<Button>, g: &Meadow) {
             g.city.world.finance.cash.max(0) / g.city.world.finance.net.saturating_neg().max(1),
             if de { "Tage" } else { "days" }
         ),
-        17 => format!("{title}    /    -{} cr", g.city.textile_trade_deficit()),
+        17 => format!("{title}    /    -{} crowns", g.city.textile_trade_deficit()),
         0 => format!("{title}    /    {}", g.city.world.economy.relief.missed),
-        1 => format!("{title}    /    {} cr", g.city.world.finance.arrears),
+        1 => format!("{title}    /    {} crowns", g.city.world.finance.arrears),
         _ => title.to_string(),
     };
     c.text(

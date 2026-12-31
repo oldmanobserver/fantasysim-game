@@ -34,6 +34,8 @@ const OPENING: i64 = 20000;
 pub(super) const LIMIT: i64 = 1_000_000_000_000_000;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Action {
+    Sector { industry: bool, raise: bool },
+    Allocation(budgets::Action),
     TaxUp,
     TaxDown,
     FundingUp,
@@ -104,6 +106,10 @@ pub struct Finance {
     pub cash: i64,
     pub net: i64,
     recent: VecDeque<i64>,
+    #[serde(default, skip_serializing_if = "VecDeque::is_empty")]
+    pub receipts: VecDeque<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sector_rates: Option<[u32; 2]>,
     pub debt: i64,
     pub price: i64,
     pub tax: u32,
@@ -138,6 +144,8 @@ impl Default for Finance {
             recent: VecDeque::new(),
             debt: 0,
             price: 3,
+            sector_rates: None,
+            receipts: VecDeque::new(),
             tax: 10,
             funding: 100,
             unlimited: false,
@@ -247,6 +255,12 @@ fn operating_costs_are_cash_limited_and_reduce_profit() {
 impl Finance {
     // The projection shows operating cash flow. Construction and borrowing
     // are one-off balance changes, outside this estimate.
+    pub fn booked_day(&self) -> u64 {
+        self.through
+    }
+    pub fn daily_balances(&self) -> impl DoubleEndedIterator<Item = i64> + '_ {
+        self.recent.iter().copied()
+    }
     pub fn monthly_net(&self) -> i64 {
         (self.net + self.recent.iter().sum::<i64>()) * 30 / (1 + self.recent.len() as i64)
     }
@@ -307,6 +321,9 @@ impl City {
     pub fn finance_action(&mut self, action: Action) -> Result<&'static str, String> {
         use Action::*;
         let f = &self.world.finance;
+        if let Allocation(a) = action {
+            return self.budget_action(a);
+        }
         match action {
             Borrow | Bond if self.world.banking.receivership(self.day()) => {
                 return Err("Court supervision. See Banking for the credit reopening day.".into())
@@ -342,7 +359,16 @@ impl City {
         }
         let f = &mut self.world.finance;
         let msg = match action {
-            Hiring => unreachable!(),
+            Allocation(_) | Hiring => unreachable!(),
+            Sector { industry, raise } => {
+                let rate = &mut f.sector_rates.get_or_insert([f.tax; 2])[usize::from(industry)];
+                *rate = if raise {
+                    (*rate + 5).min(30)
+                } else {
+                    rate.saturating_sub(5)
+                };
+                "Sector levy applies from the next settlement."
+            }
             Markets => {
                 if f.market.take().is_some() {
                     "Standard export income restored."
@@ -447,7 +473,13 @@ impl City {
             return true;
         }
         match k {
-            Industry | Commerce if f.tax >= 25 => self.world.ticks.is_multiple_of(12),
+            Industry | Commerce
+                if f.sector_rates
+                    .map_or(f.tax, |r| r[usize::from(k == Industry)])
+                    >= 25 =>
+            {
+                self.world.ticks.is_multiple_of(12)
+            }
             Clinic | School => f.arrears < 1500,
             _ => true,
         }
@@ -507,6 +539,10 @@ impl City {
                 f.recent.pop_front();
             }
             f.recent.push_back(f.net);
+            if f.receipts.len() == 29 {
+                f.receipts.pop_front();
+            }
+            f.receipts.push_back(f.revenue);
         }
         f.through = day;
         f.bank = bank;
@@ -834,7 +870,12 @@ impl City {
         }
         for (&id, firm) in &mut f.firms {
             let local = f.councils.iter_mut().find(|v| v.contains(id));
-            let rate = local.as_ref().map_or(f.tax, |v| v.tax);
+            let sector = match (f.sector_rates, w.lots.get(&id).map(|l| l.kind)) {
+                (Some(r), Some(Commerce)) => r[0],
+                (Some(r), Some(Industry)) => r[1],
+                _ => f.tax,
+            };
+            let rate = local.as_ref().map_or(sector, |v| v.tax);
             if f.market.is_some()
                 && w.enterprises.hiring
                 && !f.unlimited
@@ -936,7 +977,7 @@ impl City {
                 if f.bank { "local" } else { "outside" }
             ),
             format!("Homes {}   At risk {}", f.households.len(), f.hardship),
-            format!("Firms {}   Booked D{}", f.firms.len(), f.through),
+            format!("Firms {}   Booked Day {}", f.firms.len(), f.through),
         ];
         if let Some(id) = selected.filter(|&i| i < SIZE).map(|i| self.root(i)) {
             let home = f.households.get(&id);
@@ -963,7 +1004,7 @@ impl City {
         }
         lines.push(format!("{}d trend / 30 days  {trend:+}", f.through.min(30)));
         lines.push(format!(
-            "Cottage work  {} cr per home",
+            "Cottage work  {} crowns per home",
             f.cottage_pay(
                 self.world.cycles.cottage_delta(),
                 self.world.enterprises.hiring,
@@ -984,6 +1025,10 @@ impl City {
             && f.recent.len() == f.through.saturating_sub(1).min(29) as usize
             && f.recent.iter().all(|v| (-LIMIT..=LIMIT).contains(v))
             && matches!(f.funding, 50 | 75 | 100 | 125)
+            && f.receipts.len() <= f.recent.len()
+            && f.receipts.iter().all(|v| (0..=LIMIT).contains(v))
+            && f.sector_rates
+                .is_none_or(|r| r.iter().all(|v| *v <= 30 && v.is_multiple_of(5)))
             && f.tax <= 30
             && f.tax.is_multiple_of(5)
             && (2..=7).contains(&f.price)
@@ -1046,6 +1091,14 @@ pub fn finance_check() -> Result<serde_json::Value, String> {
     c.finance_action(Action::TaxDown)?;
     c.finance_action(Action::FundingDown)?;
     c.finance_action(Action::Trade)?;
+    c.finance_action(Action::Sector {
+        industry: true,
+        raise: true,
+    })?;
+    c.finance_action(Action::Allocation(budgets::Action::Care))?;
+    if c.world.finance.sector_rates != Some([5, 10]) || c.allocations()[1] != 50 {
+        return Err("Independent policy controls failed".into());
+    }
     c.project(3, None);
     let save = c.encode()?;
     let mut replay = c.clone();

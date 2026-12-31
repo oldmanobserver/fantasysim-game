@@ -470,6 +470,19 @@ impl City {
                 Healing(n) => e.at == 0 && e.injured && (1..=12).contains(&n),
             }
     }
+    pub fn show_expedition_action(&self, action: ExpeditionAction) -> bool {
+        let e = &self.world.expedition;
+        match action {
+            Survey => true,
+            Beneficiary | Hold => e.seam.is_some() && !e.active(),
+            Sponsor => e.opened.is_some() && !e.active() && !e.relic,
+            Study => e.seam.is_some() || e.studying,
+            Recall => matches!(e.journey, Outbound | Encounter(_)),
+            Care => matches!(e.journey, Healing(_)),
+            Rescue => e.stranded,
+            Revive => matches!(e.life,Fallen(deadline) if self.world.ticks<deadline),
+        }
+    }
     pub fn expedition_info(&self, _id: Id) -> Vec<String> {
         let e = &self.world.expedition;
         let mut lines = vec![
@@ -517,7 +530,7 @@ impl City {
                 ),
                 _ => format!("Linn and Oren   /   {}", self.party_state()),
             },
-            format!("Scout XP {}   /   Rations {}", e.xp, e.rations),
+            format!("Scout Experience {}   /   Rations {}", e.xp, e.rations),
             format!(
                 "Morale {}   /   {}",
                 e.morale,
@@ -538,7 +551,7 @@ impl City {
             Fallen(deadline) => format!("Revive before tick {deadline}"),
             Probate => "Estate pending   /   revival closed".into(),
             Inherited => format!(
-                "Paid 40 cr to {}",
+                "Paid 40 crowns to {}",
                 e.paid_home.map_or("Nia".into(), |h| format!("home {h}"))
             ),
             Alive if e.revivals > 0 => format!("Linn revived   /   purse {}", e.purse().0),

@@ -57,7 +57,7 @@ impl Meadow {
             if let Some(d) = state.elected {
                 let [a, h, t] = state.votes;
                 c.text(417., y, 0, &format!("{a} / {h} / {t}"), ink);
-                c.text(663., y, 0, &format!("D{}", d + 28), ink);
+                c.text(663., y, 0, &format!("Day {}", d + 28), ink);
             }
             if let Some(id) = state.partner {
                 c.text(810., y, 0, &format!("Map {id} / {} wk", state.weeks), ink);
@@ -74,12 +74,12 @@ impl Meadow {
         c.text(640., 388., 1, "Local record", GOLD);
         for (i, s) in [
             "28-day terms. Sustained dissent triggers an early vote.",
-            "Care helps homes below 8 cr. Work helps cash-poor firms.",
+            "Care helps homes below 8 crowns. Work helps cash-poor firms.",
             "Trade backs profitable firms saving for expansion.",
-            "Local grants cost up to 6 cr per week.",
-            "Two councils can agree to send up to 12 cr a week.",
+            "Local grants cost up to 6 crowns per week.",
+            "Two councils can agree to send up to 12 crowns a week.",
             "Pacts require open customs and normal funds.",
-            "Keep the larger of 500 cr or 30 days of costs after debt.",
+            "Keep the larger of 500 crowns or 30 days of costs after debt.",
             "Ending delegation cancels the pact immediately.",
         ]
         .iter()

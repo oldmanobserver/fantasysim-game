@@ -166,11 +166,14 @@ impl Meadow {
         let mut nearest = f32::INFINITY;
         let mut hit = None;
         for (&id, lot) in &self.city.world.lots {
-            if floor(id) != level || !lot.built() || lot.kind.road() {
+            if !(floor(id) == level || (level >= 2 && floor(id) == 0))
+                || !lot.built()
+                || lot.kind.road()
+            {
                 continue;
             }
             let base = point(id);
-            let rise = if level == 0 {
+            let rise = if floor(id) == 0 {
                 self.relief.rise(base)
             } else {
                 height(level)

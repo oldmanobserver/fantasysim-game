@@ -83,7 +83,7 @@ pub(super) const SEVEN: &[(Task, &str, &str)] = &[
     ),
     (
         Choose(Breach(Defense::Toggle)),
-        "Find Defense",
+        "Find Exploration",
         "Free companies search the wilds for relics.",
     ),
     (
@@ -290,6 +290,18 @@ pub(super) fn prepare(g: &mut Meadow, chapter: u8) {
         if chapter == 8 {
             c.scout_ruin().unwrap();
             while c.day() < 2 {
+                c.step();
+            }
+            // A projection freezes street movement. Let late shoppers deliver first.
+            for _ in 0..120 {
+                if !c
+                    .world
+                    .lots
+                    .iter()
+                    .any(|(&id, l)| l.kind == Homes && l.built() && c.hungry(id))
+                {
+                    break;
+                }
                 c.step();
             }
             c.project(360 * 50, None);

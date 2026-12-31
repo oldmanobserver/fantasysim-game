@@ -25,7 +25,7 @@ impl City {
             || self.world.services.culture < culture
         {
             Some(format!(
-                "Need {population} pop {research} study {culture} culture"
+                "Need {population} residents {research} research {culture} culture"
             ))
         } else {
             None
@@ -182,6 +182,7 @@ impl City {
             }
         }
         let homes = self.roots_by_home();
+        let extra = self.trauma_rates();
         for (home, burden) in injuries {
             let Some(&roots) = homes.get(&home) else {
                 continue;
@@ -192,6 +193,13 @@ impl City {
                 .into_iter()
                 .flatten()
                 .filter(|(p, _)| p.permits(roots) && matches!(p.style, 2 | 3))
+                .chain(
+                    self.district(home)
+                        .and_then(|net| extra.get(&net))
+                        .into_iter()
+                        .flatten()
+                        .filter(|(p, _)| p.permits(roots)),
+                )
                 .map(|(_, r)| *r)
                 .max()
                 .unwrap_or_default();
@@ -264,6 +272,86 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn staffed_hospital_shares_places_only_on_connected_roads() -> Result<(), String> {
+        let (mut c, road) = settlement();
+        let site = road + 3 - 3 * SIDE;
+        c.place_service_with(
+            site,
+            services::Kind::Hospital,
+            CivicPlan {
+                style: 1,
+                access: 0,
+            },
+        )?;
+        for _ in 0..12 {
+            c.step();
+        }
+        let front = c.service_road(site).unwrap();
+        let network = c.network[front as usize];
+        let available = c.hospital_places(Some(network));
+        assert!(available >= 60);
+        assert!(c.public_places(Clinic)[&network].accepts(1));
+        assert_eq!(c.hospital_places(Some(SIZE)), 0);
+        c.edit(front, front, Erase);
+        assert_eq!(c.hospital_places(None), 0);
+        c.edit(front, front, Road);
+        c.step();
+        assert_eq!(c.hospital_places(None), available);
+        Ok(())
+    }
+    #[test]
+    fn clinic_wings_charge_once_restore_and_change_live_care() -> Result<(), String> {
+        use services::Wing;
+        let (mut c, road) = settlement();
+        let site = road + 8 - SIDE;
+        assert_eq!(
+            c.place_civic(
+                site,
+                Clinic,
+                CivicPlan {
+                    style: 3,
+                    access: 0
+                }
+            ),
+            4
+        );
+        for _ in 0..90 {
+            c.step();
+        }
+        let old = c.care_report(Some(site), None).unwrap();
+        assert!(old.active);
+        let mut ward = c.clone();
+        ward.fit_clinic_wing(site, Wing::Ward)?;
+        assert_eq!(ward.civic_capacity(site), old.places * 3 / 2);
+        assert!(ward.fit_clinic_wing(site, Wing::Trauma).is_err());
+        let data = ward.encode()?;
+        c.restore(&data)?;
+        assert_eq!(c.civic_capacity(site), old.places * 3 / 2);
+        c = settlement().0;
+        c.place_civic(
+            site,
+            Clinic,
+            CivicPlan {
+                style: 3,
+                access: 0,
+            },
+        );
+        for _ in 0..90 {
+            c.step();
+        }
+        let cash = c.world.finance.cash;
+        c.fit_clinic_wing(site, Wing::Trauma)?;
+        assert_eq!(c.world.finance.cash, cash - Wing::Trauma.cost());
+        let report = c.care_report(Some(site), None).unwrap();
+        assert_eq!(report.speed, old.speed + 20);
+        let home = c.world.economy.residents.values().next().unwrap().home;
+        c.world.heritage.injuries.insert(home, 600);
+        c.injury_review(c.day() + 1, &c.school_or_clinic(Clinic));
+        assert_eq!(c.world.heritage.injuries[&home], 500 - report.speed);
+        Ok(())
+    }
+
+    #[test]
     fn clinic_majority_landscape_and_cap() {
         let (mut c, road) = settlement();
         let clinic = road + 8 - SIDE;
@@ -289,6 +377,20 @@ mod tests {
         c.world.strata.trees.insert(clinic - 1);
         assert_eq!(c.basic_rate(clinic, Clinic, &workers), 35);
         assert_eq!(c.bonus_lines(clinic)[0], "Healing  +35%");
+        assert!(c
+            .bonus_lines(clinic)
+            .iter()
+            .any(|line| line.contains("135 units per day")));
+        assert!(c
+            .clinic_preview(
+                CivicPlan {
+                    style: 3,
+                    access: 0
+                },
+                Some(clinic)
+            )
+            .iter()
+            .any(|l| l.contains("130 units per day")));
         assert_eq!(c.basic_rate(clinic, Clinic, &[]), 0);
     }
 }

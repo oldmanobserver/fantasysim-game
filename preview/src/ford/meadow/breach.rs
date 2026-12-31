@@ -644,7 +644,7 @@ fn peace_panel(c: &mut Canvas<Button>, g: &Meadow, index: usize) -> Vec<String> 
         format!("Payments reviewed {}/4", p.rounds),
         p.recipient.map_or_else(
             || "No reparations".into(),
-            |r| format!("Map {r} received {} cr", p.paid),
+            |r| format!("Map {r} received {} crowns", p.paid),
         ),
     ];
     c.panel([265., 416., 620., 193.], BG);
@@ -667,7 +667,7 @@ fn peace_panel(c: &mut Canvas<Button>, g: &Meadow, index: usize) -> Vec<String> 
         }
         c.rect([571., y, 2., 20.], GOLD);
         c.text(799., y, 1, &format!("{w}%"), WHITE);
-        lines.push(format!("Map {map} relief   {} cr", p.relief[s]));
+        lines.push(format!("Map {map} relief   {} crowns", p.relief[s]));
     }
     lines
 }
@@ -680,7 +680,7 @@ fn muster_panel(c: &mut Canvas<Button>, g: &Meadow, index: usize) -> Vec<String>
             m.training,
             g.city.militia_capacity()
         ),
-        format!("Pay {} cr   Wounded {}", m.spent, m.wounded.len()),
+        format!("Pay {} crowns   Wounded {}", m.spent, m.wounded.len()),
         format!("Used {} grain / {} tools", m.rations, m.equipment),
         if !g.city.threats_enabled() {
             "Peaceful / stood down"
@@ -689,7 +689,7 @@ fn muster_panel(c: &mut Canvas<Button>, g: &Meadow, index: usize) -> Vec<String>
         } else if g.city.world.finance.unlimited {
             "Free muster in sandbox"
         } else {
-            "Treasury floor   500 cr"
+            "Treasury floor   500 crowns"
         }
         .into(),
     ];
@@ -833,7 +833,7 @@ fn security_panel(c: &mut Canvas<Button>, g: &Meadow, index: usize) -> Vec<Strin
     let here = book.members[book.active].id;
     let s = &book.security;
     let mut lines = vec![
-        format!("Shared pool   {} cr", s.pool()),
+        format!("Shared pool   {} crowns", s.pool()),
         format!("Premiums {}   Claims {}", s.premiums, s.claims),
     ];
     let list: Vec<_> = s
@@ -888,7 +888,7 @@ fn security_panel(c: &mut Canvas<Button>, g: &Meadow, index: usize) -> Vec<Strin
         let price = if camp.bids[i] == 0 {
             "-".to_string()
         } else {
-            format!("{} cr", camp.bids[i])
+            format!("{} crowns", camp.bids[i])
         };
         lines.push(format!(
             "{}   {} / {}",
@@ -897,7 +897,7 @@ fn security_panel(c: &mut Canvas<Button>, g: &Meadow, index: usize) -> Vec<Strin
             camp.wins[i]
         ));
     }
-    lines.push("Town warden   3 cr".into());
+    lines.push("Town warden   3 crowns".into());
     let load = book
         .lines
         .iter()
@@ -991,7 +991,36 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
         c.panel(area, BG);
         c.buttons.push((area, Button::Ignore));
     }
-    c.text(30., 100., 1, "THE BREACH", GOLD);
+    c.text(
+        30.,
+        100.,
+        1,
+        match tab {
+            Tab::Frontiers => "Surface ruins",
+            Tab::Expedition => "Mine expeditions",
+            Tab::Defense => "City defense",
+        },
+        GOLD,
+    );
+    if g.lesson.is_none() && !m.security && !m.forces && !m.allies && !m.ledger {
+        ribbon::frame(c, [248., 73., 657., 75.]);
+        c.text(264., 83., 2, "Exploration and defense", GOLD);
+        c.text(
+            264.,
+            115.,
+            0,
+            match tab {
+                Tab::Expedition => {
+                    "Underground expeditions need stairs. Choose Frontiers for surface ruins."
+                }
+                Tab::Frontiers => {
+                    "Scout once. Keep access clear and companies will explore on their own."
+                }
+                Tab::Defense => "Protect your roads and explorers. Hostile threats are optional.",
+            },
+            WHITE,
+        );
+    }
     let mut y = 132.;
     let mut tool = |label: &str, cmd, sel| {
         c.button([26., y, 197., 32.], label, Breach(cmd), sel);
@@ -1023,7 +1052,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                     "Talks at 45% weariness.",
                     "Peace lasts 28 days.",
                     "Relief goes to poor homes.",
-                    "Towns retain 500 cr.",
+                    "Towns retain 500 crowns.",
                 ],
             )
         }
@@ -1036,7 +1065,11 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 tool("Locate troops", Locate, false);
             }
             tool(
-                ["Funding OFF", "Watch   6 cr/wk", "Levy   12 cr/wk"][local.budget as usize],
+                [
+                    "Funding OFF",
+                    "Watch   6 crowns per week",
+                    "Levy   12 crowns per week",
+                ][local.budget as usize],
                 Recruit(Muster::Budget),
                 local.budget > 0,
             );
@@ -1062,7 +1095,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 "Frontier defense",
                 muster_panel(c, g, m.corridor),
                 [
-                    "Weekly pay   2 cr per guard",
+                    "Weekly pay   2 crowns per guard",
                     "1 tool per departing guard",
                     "1 grain per guard per day",
                     "Armed claims need both.",
@@ -1114,7 +1147,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                     "Insurance costs 5% extra.",
                     "Claims use pooled funds.",
                     "Patrols need both towns.",
-                    "Each pays 2 cr for 7 days.",
+                    "Each pays 2 crowns for 7 days.",
                 ],
             )
         }
@@ -1187,8 +1220,11 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 "Or clear a completed castle.".into(),
                 "Free companies seek relics.".into(),
                 "".into(),
-                format!("Guild fund   {} cr", g.city.world.associations.guild_fund()),
-                "Contracts cost 10 to 14 cr.".into(),
+                format!(
+                    "Guild fund   {} crowns",
+                    g.city.world.associations.guild_fund()
+                ),
+                "Contracts cost 10 to 14 crowns.".into(),
                 "Serve homes with a Guild.".into(),
                 "Need members, influence 10".into(),
                 "and a limited treasury.".into(),
@@ -1219,13 +1255,13 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                     },
                     if r.contract {
                         format!(
-                            "{} {}   {} cr each",
+                            "{} {}   {} crowns each",
                             if r.artisan { "Artisan" } else { "Merchant" },
                             r.job.label(),
                             r.job.pay()
                         )
                     } else {
-                        format!("Retreat costs   {} cr", r.losses)
+                        format!("Retreat costs   {} crowns", r.losses)
                     },
                 ];
                 if let Some([a, b]) = r.party {
@@ -1261,7 +1297,10 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 }
                 if let Some(i) = r.company {
                     let t = &w.teams[i as usize];
-                    lines.push(format!("{}   XP {}", COMPANIES[i as usize], t.experience));
+                    lines.push(format!(
+                        "{}   Experience {}",
+                        COMPANIES[i as usize], t.experience
+                    ));
                     if let Some(day) = r.found {
                         lines.push(format!("Day {day}   {}", r.relic()));
                     }
@@ -1273,7 +1312,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                     } else {
                         let guard = g.city.guard_bonus(t.route[0]);
                         lines.push(format!(
-                            "Base 3 + XP {} + guards {guard}",
+                            "Base 3 + Experience {} + guards {guard}",
                             t.experience.min(5)
                         ));
                         lines.push(if t.retreat {
@@ -1309,7 +1348,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 } else if !g.city.ruins_clear(r.at) {
                     lines.push("Buried under development".into());
                 } else {
-                    lines.push("Awaiting a company and road".into());
+                    lines.push(g.city.departure_status(r, g.paused).into());
                 }
             }
             if let Some(r) = w
@@ -1326,7 +1365,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                         g.city.world.associations.guild_fund(),
                         g.city.world.associations.artisan_fund()
                     ),
-                    "Name / Role / Lv / Gear / XP / cr".into(),
+                    "Name / Role / Level / Gear / Experience / crowns".into(),
                 ];
                 for (i, h) in w.heroes.iter().enumerate() {
                     let rest = h.ready.saturating_sub(g.city.world.ticks);
@@ -1369,7 +1408,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 ];
                 if let Some(b) = &board.active {
                     lines.push(format!(
-                        "{}   4 cr held",
+                        "{}   4 crowns held",
                         if b.artisan { "Artisans" } else { "Merchants" }
                     ));
                     lines.push(format!(
@@ -1410,7 +1449,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                                 "Going home".into()
                             };
                         lines.push(format!(
-                            "{}  {}  {} cr",
+                            "{}  {}  {} crowns",
                             member.rider(),
                             location,
                             member.warden.trips * 3
@@ -1435,8 +1474,8 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                     "Bounty board",
                     lines,
                     [
-                        "Weekly trails cost 4 cr.",
-                        "Caravan guards cost 3 cr.",
+                        "Weekly trails cost 4 crowns.",
+                        "Caravan guards cost 3 crowns.",
                         "Threats can delay carts.",
                         "Clear trails cover 7 days.",
                     ],
@@ -1464,16 +1503,21 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
         }
         Tab::Expedition => {
             for &(a, label) in EXPEDITION_ACTIONS {
+                if !g.city.show_expedition_action(a) {
+                    continue;
+                }
                 let cost;
                 let label = if a == ExpeditionAction::Sponsor {
-                    cost = format!("Sponsor   {} cr", g.city.sponsorship_cost());
+                    cost = format!("Sponsor   {} crowns", g.city.sponsorship_cost());
                     &cost
                 } else {
                     label
                 };
                 tool(label, Party(a), !m.look && a == m.party);
             }
-            tool("Follow party", Watch, g.follow == Some(Focus::Party));
+            if g.city.party_at().is_some() {
+                tool("Follow party", Watch, g.follow == Some(Focus::Party));
+            }
             tool(
                 if g.city.threats_enabled() {
                     "Threats   ON"
@@ -1485,7 +1529,18 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             );
             (
                 "Expedition log",
-                g.city.expedition_info(id),
+                if g.city.explored().is_empty() && g.city.breach_at().is_none() {
+                    vec![
+                        "Underground expedition".into(),
+                        "1. Exit and open Land.".into(),
+                        "2. Build Mine stairs.".into(),
+                        "3. Survey the stair here.".into(),
+                        "4. Dig to the marker.".into(),
+                        "5. Run time before sponsoring.".into(),
+                    ]
+                } else {
+                    g.city.expedition_info(id)
+                },
                 if m.party == ExpeditionAction::Beneficiary && !m.look {
                     [
                         "Click an enrolled home to name",
@@ -1495,10 +1550,10 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                     ]
                 } else if g.city.breach_at().is_none() {
                     [
-                        "In Land, build Mine stairs.",
-                        "Exit with C and dig to the mark.",
-                        "Resume time, then sponsor a party.",
-                        "Study healing to prepare revival.",
+                        "Prefer surface exploration?",
+                        "Choose Frontiers above.",
+                        "Scout near a road for 40 crowns.",
+                        "No mine or monster attacks needed.",
                     ]
                 } else {
                     [
@@ -1552,7 +1607,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
         942.,
         131.,
         0,
-        &format!("{}     /     Tick {}", position, g.city.world.ticks),
+        &format!("{}     /     Day {}", position, g.city.day()),
         SOFT,
     );
     for (i, s) in lines.iter().take(13).enumerate() {

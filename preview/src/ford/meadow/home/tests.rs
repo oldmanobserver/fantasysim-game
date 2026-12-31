@@ -18,6 +18,8 @@ fn front_door_round_trip() {
     for page in [
         Root,
         New,
+        Lessons,
+        Confirm(ExtendedTour),
         Save,
         Load,
         Settings(0),
@@ -103,6 +105,42 @@ fn front_door_round_trip() {
     g.choose_home(Accept);
     assert!(g.quitting());
     fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn extended_tour_protects_current_town_and_starts_separately() {
+    let mut g = Meadow::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
+    g.menu.seed = 46;
+    g.menu.playing = true;
+    g.city.step();
+    let original = g.city.encode().unwrap();
+    g.open_chapters();
+    for size in [(1024, 768), (1280, 720), (3840, 2054)] {
+        g.size = size;
+        g.home_draw();
+        let ([x, y, w, h], _) = *g
+            .menu
+            .buttons
+            .iter()
+            .find(|(_, a)| *a == ExtendedTour)
+            .unwrap();
+        g.cursor = (x + w / 2., y + h / 2.);
+        let (_, action) = g.menu.buttons[g.menu_hit().unwrap()];
+        g.choose_home(action);
+        assert!(g.menu.page == Confirm(ExtendedTour));
+        g.choose_home(Back);
+        assert!(g.menu.page == Lessons);
+        assert_eq!(g.city.encode().unwrap(), original);
+    }
+    g.choose_home(ExtendedTour);
+    g.choose_home(Accept);
+    assert!(!g.menu_open() && g.paused && g.guided());
+    assert_eq!(g.lesson_count(), 30);
+    assert_eq!(g.lesson, Some(0));
+    assert_eq!(g.city.world.ticks, 0);
+    g.choose_home(Start(true));
+    g.choose_home(Accept);
+    assert!(g.guided() && g.lesson_count() < 55);
 }
 
 #[test]
@@ -399,4 +437,41 @@ fn free_play_from_terrain_picker_to_resident_journal() -> Result<(), String> {
     copy.restore(&save)?;
     assert_eq!(copy.world, g.city.world);
     Ok(())
+}
+
+#[test]
+fn journey_save_from_menu_reopens_the_same_town() {
+    let dir = std::env::temp_dir().join(format!(
+        "vale-journey-menu-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let mut game = Meadow::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
+    game.menu.root = dir.clone();
+    game.menu.seed = 46;
+    game.menu.playing = true;
+    game.walk_opening(29);
+    game.lesson_action(Button::Journey(1));
+    game.lesson_action(Button::Menu);
+    game.home_draw();
+    assert!(game.menu.buttons.iter().any(|(_, a)| *a == Go(SaveGame)));
+    game.choose_home(Go(SaveGame));
+    game.choose_home(Write(0));
+    assert!(game.guided() && !game.menu_open());
+    let before = game.city.encode().unwrap();
+    game.scan();
+    assert!(game.menu.slots[0].summary.contains("Guide"));
+    game.open_menu();
+    game.choose_home(Read(0));
+    game.choose_home(Accept);
+    assert!(!game.guided() && game.paused && game.training.can_review);
+    game.access_action(access::Action::Guide);
+    game.access_action(access::Action::ReviewTown);
+    game.lesson_action(Button::NextGuide);
+    assert!(game.guided() && game.lesson == Some(0));
+    assert_eq!(before, game.city.encode().unwrap());
+    fs::remove_dir_all(dir).unwrap();
 }

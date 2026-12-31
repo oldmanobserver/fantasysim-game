@@ -9,6 +9,8 @@ use std::collections::BTreeSet;
 #[derive(Default, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Economy {
+    #[serde(default)]
+    pub(super) life: venues::StreetLife,
     pub relief: Relief,
     pub short_shifts: bool,
     pub shift_harvest: u64,
@@ -87,11 +89,37 @@ impl Resident {
     }
 }
 
-pub fn shift(id: u64, short: bool) -> std::ops::Range<u16> {
-    let start = 360 + (id % 3) as u16 * 120;
-    start..start + if short { 360 } else { 480 }
+// Business opening routines and street movement use one timetable. Short
+// shifts keep the evening closing crew and let day workers leave earlier.
+fn job_hours(site: Id, role: Use, short: bool) -> std::ops::Range<u16> {
+    let length = if short { 360 } else { 480 };
+    let start = match role {
+        Farms => 360,
+        Industry => 420,
+        School => 480,
+        Clinic => 540,
+        Commerce => match venues::kind(site) {
+            "Bakery" => 360,
+            "Brewery" => 420,
+            "Pub" | "Tavern" | "Skyball arena" | "Banquet hall" => 1260 - length,
+            "Restaurant" | "Inn" => 1200 - length,
+            "Tea house" => 600,
+            _ => 480,
+        },
+        _ => 480,
+    };
+    start..start + length
 }
 impl City {
+    pub fn working_hours(&self, id: u64) -> Option<std::ops::Range<u16>> {
+        let e = &self.world.economy;
+        let site = e.residents.get(&id)?.job?;
+        Some(job_hours(
+            site,
+            self.world.lots.get(&site)?.kind,
+            e.short_shifts,
+        ))
+    }
     pub fn activity(&self, id: u64) -> &'static str {
         let r = &self.world.economy.residents[&id];
         if self.recovering(id) {
@@ -100,6 +128,8 @@ impl City {
             "On duty"
         } else if r.blocked {
             "Blocked"
+        } else if self.world.economy.life.shipment(id).is_some() {
+            "Delivering furnishings"
         } else if r.basket > 0 {
             "Taking food home"
         } else if r.shopping {
@@ -108,9 +138,15 @@ impl City {
             "Going home"
         } else if r.leisure {
             if r.at == r.next {
-                "Socializing"
+                match r.target.map(|id| self.venue_kind(id)) {
+                    Some("Skyball arena") if self.match_day() => "Watching Skyball",
+                    Some("Restaurant" | "Inn") => "Dining out",
+                    Some("Tea house") => "Sharing tea",
+                    Some("Banquet hall") => "Dancing",
+                    _ => "Socializing",
+                }
             } else {
-                "To the square"
+                "Going out"
             }
         } else if r
             .target
@@ -123,7 +159,18 @@ impl City {
             }
         } else if r.target.is_some() {
             if r.at == r.next {
-                "Working"
+                match r
+                    .job
+                    .filter(|j| self.world.lots[j].kind == Commerce)
+                    .map(venues::kind)
+                {
+                    Some("Bakery") => "Baking bread",
+                    Some("Restaurant") => "Serving meals",
+                    Some("Tavern" | "Pub") => "Tending bar",
+                    Some("Skyball arena") => "Running the arena",
+                    Some("Inn") => "Welcoming guests",
+                    _ => "Working",
+                }
             } else {
                 "To work"
             }
@@ -316,6 +363,19 @@ impl City {
                 sites.insert(id, l.kind);
             }
         }
+        let built_arenas = self
+            .world
+            .services
+            .sites
+            .keys()
+            .copied()
+            .filter(|&id| self.is_arena(id))
+            .collect::<std::collections::BTreeSet<_>>();
+        let arenas = built_arenas
+            .iter()
+            .copied()
+            .filter(|&id| self.arena_open(id))
+            .collect::<std::collections::BTreeSet<_>>();
         if !advance {
             // Only edits remove sites. New lots and demographic changes are handled
             // below or by their explicit rebuild, not by rescanning every registry each tick.
@@ -347,6 +407,7 @@ impl City {
                 }
             });
             self.world.society.retain_population(&e, &sites);
+            e.life.retain(&built_arenas, &sites, &e.residents);
         }
         let mut heads = BTreeMap::new();
         for (&id, r) in &e.residents {
@@ -419,6 +480,11 @@ impl City {
                 }
             }
         }
+        let mut dining = if meal {
+            e.life.dining(&e.residents, self, &mut e.stock)
+        } else {
+            BTreeMap::new()
+        };
         for (&id, &kind) in &sites {
             if kind == Homes {
                 let count = self.family(id).0;
@@ -456,8 +522,10 @@ impl City {
                 }
                 if meal {
                     let n = e.stock.get_mut(&id).unwrap();
-                    let meals = (*n).min(count);
-                    *n -= meals;
+                    let away = dining.remove(&id).unwrap_or_default();
+                    let here = (*n).min(count - away);
+                    *n -= here;
+                    let meals = here + away;
                     e.consumed += u64::from(meals);
                     let meals = if count > meals
                         && e.relief.reserve > 0
@@ -755,11 +823,54 @@ impl City {
         // Keep household shoppers available. Other unassigned residents can
         // visit before the evening market opens, then head back for supper.
         let evening = if e.short_shifts { 960 } else { 1080 };
+        let mut destinations = std::borrow::Cow::Borrowed(&markets);
+        for &id in &arenas {
+            if let Some(net) = network_for(self, id) {
+                let list = destinations.to_mut().entry(net).or_default();
+                list.push(id);
+                list.sort_unstable();
+            }
+        }
+        let mut booked = BTreeMap::new();
+        let mut arrivals = Vec::new();
+        if advance && (evening..1200).contains(&self.minute()) {
+            for t in e
+                .residents
+                .values()
+                .filter(|r| r.leisure)
+                .filter_map(|r| r.target)
+            {
+                *booked.entry(t).or_default() += 1;
+            }
+        }
         let estate_staff = self.estate_workers();
         for (&id, r) in &mut e.residents {
             let home = r.home;
             if advance {
                 r.at = r.next
+            }
+            // Workshops send one parcel at shift end with a non-shopping worker.
+            // Interrupted consignments return to the maker without creating another item.
+            if let Some((maker, dest)) = e.life.shipment(id) {
+                let connected = active.contains(&dest)
+                    && r.job == Some(maker)
+                    && network_for(self, dest) == network_for(self, home)
+                    && !self.on_duty(id)
+                    && !r.shopping;
+                if connected && advance && entrance(self, dest) == Some(r.at) {
+                    e.life.finish(id, true);
+                    r.target = Some(home);
+                } else if let Some(next) = connected
+                    .then(|| self.route_step(r.at, entrance(self, dest)?, false))
+                    .flatten()
+                {
+                    r.blocked = false;
+                    r.next = next;
+                    continue;
+                } else {
+                    e.life.finish(id, false);
+                    r.target = Some(home);
+                }
             }
             if self.on_duty(id) {
                 r.target = None;
@@ -794,8 +905,8 @@ impl City {
                 t != home
                     && (r.leisure || Some(t) != r.job)
                     && !((r.shopping || r.leisure)
-                        && active.contains(&t)
-                        && sites[&t] == Commerce
+                        && ((active.contains(&t) && sites[&t] == Commerce)
+                            || (r.leisure && arenas.contains(&t)))
                         && network_for(self, t) == network_for(self, home))
             }) {
                 r.target = Some(home);
@@ -803,7 +914,35 @@ impl City {
             }
             if advance {
                 let minute = self.minute();
-                let working = r.job.is_some() && shift(id, e.short_shifts).contains(&minute);
+                let hours = r
+                    .job
+                    .map_or(0..0, |j| job_hours(j, sites[&j], e.short_shifts));
+                let working = r.job.is_some() && hours.contains(&minute);
+                if minute == hours.end
+                    && !r.shopping
+                    && !r.leisure
+                    && (heads[&home] != id || e.stock[&home] >= self.family(home).0)
+                {
+                    if let Some(j) = r.job.filter(|&j| {
+                        sites.get(&j) == Some(&Industry)
+                            && r.target == Some(j)
+                            && entrance(self, j) == Some(r.at)
+                            && !self.extraction(j)
+                    }) {
+                        if let Some(list) = network_for(self, home).and_then(|d| markets.get(&d)) {
+                            let dest = list[id as usize % list.len()];
+                            if let Some(next) =
+                                entrance(self, dest).and_then(|d| self.route_step(r.at, d, false))
+                            {
+                                e.life.dispatch(id, j, dest);
+                                r.target = Some(dest);
+                                r.next = next;
+                                r.blocked = false;
+                                continue;
+                            }
+                        }
+                    }
+                }
                 if visiting.is_none()
                     && !r.shopping
                     && r.target.is_some()
@@ -826,6 +965,7 @@ impl City {
                             r.shopping = false;
                         } else if r.leisure {
                             if r.leisure_day != self.day() {
+                                arrivals.push((id, home, t));
                                 r.leisure_day = self.day();
                                 r.leisure_visits = r.leisure_visits.saturating_add(1);
                             }
@@ -933,11 +1073,21 @@ impl City {
                             && r.leisure_day != self.day()
                             && e.stock[&home] >= self.family(home).0
                         {
-                            if let Some(shops) =
-                                network_for(self, home).and_then(|d| markets.get(&d))
-                            {
-                                r.target = Some(shops[id as usize % shops.len()]);
-                                r.leisure = true;
+                            if let Some(shops) = network_for(self, home).and_then(|d| {
+                                if minute < 1080 {
+                                    markets.get(&d)
+                                } else {
+                                    destinations.get(&d)
+                                }
+                            }) {
+                                r.target = e.life.choose(
+                                    id,
+                                    shops,
+                                    &mut booked,
+                                    self.match_day() && minute >= 1080,
+                                    &arenas,
+                                );
+                                r.leisure = r.target.is_some();
                             }
                         }
                     }
@@ -948,6 +1098,13 @@ impl City {
                 .and_then(|t| self.route_step(r.at, entrance(self, t)?, false));
             r.blocked = r.target.is_some() && next.is_none();
             r.next = next.unwrap_or(r.at);
+        }
+        if advance {
+            e.life
+                .play(self.day(), self.minute(), &arenas, &e.residents, self);
+        }
+        for (who, home, site) in arrivals {
+            e.life.visit(who, home, site, self.day(), &mut self.world);
         }
         debug_assert!(e.conserved());
         if !advance {
@@ -1119,13 +1276,16 @@ impl City {
                 || u64::from(r.leisure_visits) > r.leisure_day
                 || (r.leisure && (r.shopping || r.target.is_none() || r.target == Some(r.home)))
                 || r.basket > 12
-                || r.target.is_some_and(|t| !self.world.plots.contains_key(&t))
+                || r.target.is_some_and(|t| {
+                    !(self.world.plots.contains_key(&t) || r.leisure && self.is_arena(t))
+                })
             {
                 return false;
             }
             *counts.entry(r.home).or_default() += 1;
         }
-        if e.tool_use.iter().any(|&n| n > 4)
+        if !e.life.valid(self)
+            || e.tool_use.iter().any(|&n| n > 4)
             || e.spares > 1000
             || e.realm_in > u64::MAX / 4
             || e.realm_out > u64::MAX / 4
@@ -1360,4 +1520,13 @@ mod tests {
         assert!(e.repairs > 0 && e.consumed > e.starter && e.conserved());
         assert!(c.validate_economy());
     }
+}
+
+#[test]
+fn trade_hours_follow_the_occupation_and_short_shift_policy() {
+    let arena = tile(55, 47).unwrap();
+    assert_ne!(venues::kind(arena), "Skyball arena");
+
+    assert_eq!(job_hours(arena, Farms, false), 360..840);
+    assert_eq!(job_hours(arena, Farms, true), 360..720);
 }

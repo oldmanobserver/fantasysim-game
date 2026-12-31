@@ -113,7 +113,7 @@ impl City {
         let n = a.earned.len();
         let mut lines = vec![format!("{}   /   {} prestige", AGES[n], a.prestige())];
         for (i, &(d, t)) in a.earned.iter().enumerate() {
-            lines.push(format!("D{d}  {}  {}", AGES[i + 1], PATHS[t]));
+            lines.push(format!("Day {d}  {}  {}", AGES[i + 1], PATHS[t]));
         }
         if n == 4 {
             lines.push("The city has come of age.".into());

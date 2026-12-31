@@ -179,6 +179,23 @@ impl City {
             && p.aid.is_multiple_of(60)
             && p.aid / 60 <= reviews
     }
+    /// A sample election uses current household balances and neutral trust.
+    pub fn practice_ballot(&self) -> String {
+        let mut p = Politics::default();
+        p.ballot(
+            self.day(),
+            true,
+            self.world
+                .finance
+                .households
+                .iter()
+                .map(|(&id, a)| (id, a.cash, 50, 0)),
+        );
+        format!(
+            "Practice vote    /    Commons {}    Guild {}    /    Trust 50",
+            p.votes[0], p.votes[1]
+        )
+    }
     pub fn politics_lines(&self) -> Vec<String> {
         let p = &self.world.politics;
         let name = |id: Option<Id>| id.map_or("-".into(), |n| n.to_string());
@@ -195,7 +212,11 @@ impl City {
                 "Housing and work strain {} / 14",
                 self.world.society.social_strain()
             ),
-            format!("Last election D{}", p.ballot_day),
+            if p.chair.is_none() {
+                "No election yet".into()
+            } else {
+                format!("Last election Day {}", p.ballot_day)
+            },
             format!("Commons {}   Guild {}", p.votes[0], p.votes[1]),
             format!(
                 "Chair home {}   {}",
@@ -209,26 +230,26 @@ impl City {
                 }
             ),
             format!("Previous home {}", name(p.former)),
-            "Guild needs 100 cr + 50 trust".into(),
+            "Guild vote needs 100 crowns and 50 trust".into(),
             match p.response {
                 1 => "At 7 pay 60, keep 500".into(),
                 2 => format!("At 7 cut to 10%   Cuts {}", p.reforms),
-                _ => "Manual   act before 14".into(),
+                _ => "Manual response before pressure 14".into(),
             },
             if p.response == 1 && (self.world.finance.cash < 560 || self.world.finance.arrears > 0)
             {
                 "Auto aid blocked by budget"
             } else {
-                "Change policy to cycle"
+                "Change policy selects a response"
             }
             .into(),
             "25% tax or late bills   +1/day".into(),
             "30% tax   +2/day".into(),
             "Tax 10% calms even late bills".into(),
-            "At 14 a new ballot opens".into(),
+            "Pressure 14 triggers a revolt and vote".into(),
             "Homes stop paying during revolt".into(),
-            format!("Rebellions {}   Aid {} cr", p.revolts, p.aid),
-            "60 cr to poorest households".into(),
+            format!("Rebellions {}   Aid {} crowns", p.revolts, p.aid),
+            "60 crowns to poorest households".into(),
             format!("Truce {} of 14 live days", p.respite),
         ]
     }

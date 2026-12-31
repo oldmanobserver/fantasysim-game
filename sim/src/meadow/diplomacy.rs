@@ -285,6 +285,22 @@ impl City {
         }
     }
 
+    pub fn trade_preview(&self) -> (&'static str, u8, usize, i64, bool) {
+        let dip = &self.world.diplomacy;
+        let partner = &dip.ties[dip.realm];
+        let f = &self.world.finance;
+        let firms = f.firms.values().filter(|a| a.sales > 0).take(12).count();
+        (
+            REALMS[dip.realm],
+            partner.trust,
+            firms,
+            partner
+                .agreement
+                .as_ref()
+                .map_or_else(|| dip.rate(), |t| t.weekly),
+            f.exports && !self.world.society.embargo(),
+        )
+    }
     pub fn diplomacy_lines(&self) -> Vec<String> {
         let dip = &self.world.diplomacy;
         let i = dip.realm;
@@ -297,7 +313,7 @@ impl City {
                 None if tie.dispute.is_some() => "Dispute",
                 None => "Open",
             };
-            lines.push(format!("{name} {}%  {status}", tie.trust))
+            lines.push(format!("{name}  Trust {}  {status}", tie.trust))
         }
         let f = &self.world.finance;
         lines.push(format!("Cash {}  Net here {:+}", f.cash, partner.net));
@@ -315,10 +331,10 @@ impl City {
             ));
             lines.push(TERMS[t.clause].into());
             if let Some(start) = t.signed {
-                lines.push(format!("D{start} to D{}", start + TERM));
+                lines.push(format!("Day {start} to Day {}", start + TERM));
                 lines.push("Early exit costs 25 trust.".into())
             } else {
-                lines.push(format!("Ratify by D{} for 84 days", t.offered + 6));
+                lines.push(format!("Ratify by Day {} for 84 days", t.offered + 6));
                 lines.push(format!("Total fees {} crowns", 12 * t.weekly))
             }
         } else {
@@ -331,7 +347,7 @@ impl City {
         }
         lines.push("Diplomatic record".into());
         for (d, j, r, e) in dip.log.iter().take(6) {
-            lines.push(format!("D{d} {} #{r} {e:?}", REALMS[*j]))
+            lines.push(format!("Day {d} {} #{r} {e:?}", REALMS[*j]))
         }
         lines
     }

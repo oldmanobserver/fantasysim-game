@@ -4,6 +4,158 @@ const GLASS: Color = [0.035, 0.12, 0.145];
 const GLOW: Color = [19., 1., 0.];
 const OAK: Color = [0.122, 0.048, 0.024];
 
+// Two half-segments sharing a quadratic tangent at each tile boundary.
+// The transverse coordinate rides in the dirt material for tire tracks and grass.
+fn curved_way(m: &mut Mesh, city: &City, id: Id, stone: bool) {
+    let mid = roads::center(city, id);
+    let ink = [17., 1., if stone { 1. } else { -0.02 }];
+    let radius = if stone { 0.82 } else { 0.9 };
+    let spoke = |i: Id| {
+        let dest = roads::center(city, i);
+        if city.world.bends.contains_key(&i) {
+            mid.lerp(dest, 0.5)
+        } else {
+            dest
+        }
+    };
+    let mut legs = adjacent(id).filter(|i| city.world.lots.get(i).is_some_and(|l| l.kind.road()));
+    let (one, two, three) = (legs.next(), legs.next(), legs.next());
+    let strip = |m: &mut Mesh, a: V, b: V, na: V, nb: V| {
+        for s in [-1., 1.] {
+            let start = m.0.len();
+            quad(m, [a, a + na * s, b + nb * s, b], ink);
+            if !stone {
+                for i in [1, 2, 4] {
+                    m.0[start + i][5] = -1.02;
+                }
+            }
+        }
+    };
+    let normal = |v: V| V::new(-v.z, 0., v.x).normalize_or_zero() * radius;
+    if let (Some(first), Some(last), None) = (one, two, three) {
+        let (a, b) = (spoke(first), spoke(last));
+        let mut prev = (a, normal(mid - a));
+        for j in 1..=8 {
+            let t = j as f32 / 8.;
+            let (l, r) = (a.lerp(mid, t), mid.lerp(b, t));
+            let next = (l.lerp(r, t), normal(r - l));
+            strip(m, prev.0, next.0, prev.1, next.1);
+            prev = next;
+        }
+        return;
+    }
+    for i in [one, two, three].into_iter().flatten().chain(legs) {
+        let b = spoke(i);
+        let n = normal(b - mid);
+        strip(m, mid, b, n, n);
+    }
+    let edge = |i: usize| {
+        let (s, c) = (std::f32::consts::TAU * i as f32 / 24.).sin_cos();
+        mid + V::new(c, 0., s) * radius
+    };
+    for j in 0..24 {
+        let first = m.0.len();
+        m.tri(
+            mid.to_array(),
+            edge(j + 1).to_array(),
+            edge(j).to_array(),
+            ink,
+        );
+        if !stone {
+            m.0[first + 1][5] = -1.02;
+            m.0[first + 2][5] = -1.02;
+        }
+    }
+}
+
+// These additions use the same street-facing frame as the cottage and its doors.
+pub(super) fn adorn(m: &mut Mesh, p: V, w: f32, style: u8) {
+    if style == 1 {
+        for s in [-1., 1.] {
+            let tower = p + V::new(0.67 * s, 0., 0.63);
+            for i in 0..5 {
+                let level = tower + V::Y * (0.177 * i as f32);
+                let d = if i % 2 == 0 { 0.29 } else { 0.246 };
+                block(m, level, d, 0.175, d, ROCK);
+            }
+            block(m, tower + V::Y * 0.889, 0.32, 0.09, 0.31, SLATE);
+            m.ring(
+                (tower + V::Y * 0.98).to_array(),
+                0.16,
+                0.055,
+                0.15,
+                4,
+                [0.88, 0.42, 0.04],
+            );
+        }
+    } else if style == 2 {
+        for s in [-1., 1.] {
+            let foot = p + V::new(0.7 * s, 0., 0.65);
+            let tip = p + V::new(0.18 * s, 1.44, 0.78);
+            let elbow = foot + V::new(-0.16 * s, 0.92, 0.04);
+            crate::actors::rod(m, foot, elbow, 0.083, 0.062, WOOD);
+            crate::actors::rod(m, elbow, tip, 0.062, 0.018, WOOD);
+            for j in 0..4 {
+                let a = elbow.lerp(tip, j as f32 / 4.);
+                m.ring(a.to_array(), 0.144, 0.018, 0.208, 6, [0.036, 0.39, 0.153]);
+                m.ring(
+                    (a - V::Y * 0.164).to_array(),
+                    0.044,
+                    0.092,
+                    0.16,
+                    6,
+                    [0.56, 0.22, 0.69],
+                );
+            }
+            let b = p + V::new((w - 0.16) * s, 0., 0.51);
+            m.ring(b.to_array(), 0.147, 0.066, 0.58, 6, ROCK);
+            m.ring(
+                (b + V::Y * 0.58).to_array(),
+                0.105,
+                0.,
+                0.218,
+                6,
+                [0.044, 0.84, 0.72],
+            );
+        }
+    }
+}
+
+pub(super) fn pennant(m: &mut Mesh, p: V, w: f32, r: ZoneRule) {
+    if r.mode == 0 {
+        return;
+    }
+    let base = p + V::new(-w + 0.08, 0., 0.887);
+    block(m, base, 0.05, 1.28, 0.05, WOOD);
+    m.ring(
+        (base + V::Y * 1.28).to_array(),
+        0.066,
+        0.,
+        0.129,
+        5,
+        [0.91, 0.53, 0.051],
+    );
+    let mut edge = base + V::Y * 1.24;
+    for (j, &tint) in zoning::HERALDRY.iter().enumerate() {
+        if r.mask & (1 << j) == 0 {
+            continue;
+        }
+        let next = edge + V::new(0.49, -0.043, 0.04) / r.mask.count_ones() as f32;
+        quad(
+            m,
+            [edge, next, next - V::Y * 0.28, edge - V::Y * 0.28],
+            tint,
+        );
+        edge = next;
+    }
+    let emblem = base + V::new(0.239, 1.066, 0.026);
+    if r.mode == 2 {
+        block(m, emblem, 0.081, 0.072, 0.033, PLASTER);
+    } else {
+        m.ring(emblem.to_array(), 0.072, 0., 0.096, 4, PLASTER);
+    }
+}
+
 fn way(m: &mut Mesh, p: V, id: Id, k: Use, city: &City) {
     // Dressed frontage is cosmetic. Keep the player's transport class,
     // routing graph and bridge permissions intact.
@@ -21,39 +173,7 @@ fn way(m: &mut Mesh, p: V, id: Id, k: Use, city: &City) {
         });
     let stone = k == Stone || improved;
     if city.world.bends.contains_key(&id) {
-        let center = roads::center(city, id);
-        let ink = [17., 1., if stone { 1. } else { 0. }];
-        // Round caps join the two half-spans. Ordinary and river roads
-        // retain their full-width grid junctions and bridge kit.
-        let radius = 0.68;
-        for other in adjacent(id).filter(|i| city.world.lots.get(i).is_some_and(|l| l.kind.road()))
-        {
-            let dest = roads::center(city, other);
-            let end = if city.world.bends.contains_key(&other) {
-                center.lerp(dest, 0.5)
-            } else {
-                dest
-            };
-            let axis = (end - center).normalize_or_zero();
-            let side = V::new(-axis.z, 0., axis.x) * radius;
-            quad(
-                m,
-                [center - side, center + side, end + side, end - side],
-                ink,
-            );
-        }
-        let edge = |i: usize| {
-            let (s, c) = (std::f32::consts::TAU * i as f32 / 16.).sin_cos();
-            center + V::new(c, 0., s) * radius
-        };
-        for i in 0..16 {
-            m.tri(
-                center.to_array(),
-                edge(i + 1).to_array(),
-                edge(i).to_array(),
-                ink,
-            );
-        }
+        curved_way(m, city, id, stone);
         return;
     }
     let connected = |dx: i32, dz: i32| {

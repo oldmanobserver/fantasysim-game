@@ -1,5 +1,78 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-31 | One settlement across sixteen chapters
+
+Start First Settlement and continue through the journey board. Opening Night and The People's Voice can be taken early. Every chapter runs on the same city. Eleven separate practice scenarios remain available, and the old extended entry now starts the connected journey. Guided movement accepts pan, both zoom directions, rotation and reset throughout. Exercises retain credit while the player practices. The lower hint button reveals the current target. City needs checks live staffing and demand.
+
+The full route adds workshops, housing, a mixed street, a second shop, a river crossing and branch practice, a choice of service and architecture, resident follow, a staffed arena and cup, emergency supplies and farming, budget and policy decisions, advisor and petition review, trade and diplomacy, an expedition, Keep patrol and a pledge. No forced shortages or unrest. Fast forward to a cup runs normal household and budget simulation. Menu > Save Game stores journey progress with the town. Opening restores at safe tool checkpoints. After graduation, use F1 Guide > Town tutorials to resume at chapter granularity. Future free-play construction can conflict with marked plots.
+
+Review 20261231-152921-412 passed 595 active tests (21 ignored), replay and route checks. Automated walkthroughs covered normal and early match/politics order, different budgets and civic services, existing arena, late chapter branches, verified saves, backups, 29 opening checkpoints and free camera controls. Decoded 136 narration files and listened to samples. Package 20261231-153124-093 matched 272 captures and replayed 12,197 residents. Human Windows playthrough, perceived pacing, camera comfort and clean-machine acceptance are pending.
+
+## 2026-12-31 | Player-built Skyball arena and tutorial practice
+
+After the clinic and growth, practice pan, zoom in, zoom out and rotation as long as desired. Each requires a successful input followed by Continue or Enter. Reset and focus on the cottage to return to school. The next lesson button identifies its destination.
+
+Politics offers a practice ballot using local savings and assumed trust of 50. Three questions allow retries without changing the town. Skyball guides construction of a 3 by 3 Civic arena (800 crowns, two jobs, four crowns daily), then opens Neighborhood life and locates the venue. Matches require a completed arena, road access and staff. Old Commerce arenas now function as markets. No Civic building is granted on load.
+
+Review 20261231-144333-743 passed 588 tests with 21 ignored, replay and route checks. Automated coverage includes both tutorial orders, camera practice at three resolutions, ballot retries and unchanged town data, alternate placement on a partially occupied street, spectator attendance, reload and departure. Decoded all 14 revised clips and sampled Politics and Skyball. Reviewed rendered prompts, placement and completion. Package 20261231-144600-869 matched 269 captures and replayed 12,197 residents. Human Windows input, pacing and clean-machine acceptance are pending.
+
+## 2026-12-31 | Continuous town tutorials
+
+Choose New Game > First Settlement. The completion screen offers Politics, Skyball and Free play. Take both visits in either order and use Next tutorial for 11 more topics in the same town. Each ending offers Free play. F1 Guide > Town tutorials returns to the first unfinished topic during the session. The menu's standalone practice towns and extended tour retain separate starting conditions.
+
+Review 20261231-123957-930 passed 588 tests (21 ignored), replay and route checks. Automated input covered both visit orders at 1280 by 720 and 3840 by 2054, all 89 follow-on steps, the Free play return path, original lots, the workshop, road extension, second market and clock continuity. Decoded 93 narration clips and listened to samples. Reviewed rendered choices, visits, chapter ending and Guide. Package 20261231-124213-335 matched 266 captures and replayed 12,197 residents. Native Windows input, pacing and clean-machine acceptance still need human playtesting.
+
+## 2026-12-31 | Required camera practice after the clinic
+
+Start with Dirt. After the clinic, the town runs for 36 ticks then pauses. Complete movement, zoom in and out, rotation, reset and cottage focus to reach Continue to school. Key taps move immediately. Automatic framing cannot complete the movement task. Focus uses the visible cottage west of the canopy. Exit tutorial leaves the entire walkthrough.
+
+Review 20261231-121430-110 passed 586 tests (21 ignored), replay and route checks. Package 20261231-121636-696 matched 264 captures and replayed 12,197 residents. Reviewed the opening, camera and cottage images and listened to both new transition clips. Input was exercised in automated tests. Native Windows input and human pacing still need playtesting.
+
+## 2026-12-31 | First Settlement camera lesson (superseded)
+
+Explore your settlement teaches movement, zoom in and out, rotation and reset before the first street. The sixth prompt teaches focus once the cottage exists. Skip camera lesson preserves the 30 settlement steps and the original cottage inspection. Elevation stays with the hall and canopy visits. Free play adds keyboard zoom and Camera controls in the F1 guide.
+
+Review 20261231-103818-301 passed 586 tests (21 ignored), replay and route targets. Checked six narration clips directly and reviewed vale_tutorial and vale_open_focus. Automated tests exercised gestures, skip, keyboard, buttons and cottage focus. Package 20261231-104049-758 reproduced 263 captures and the 12,197-resident replay. Human pacing and input comfort remain open for playtesting.
+
+## 2026-12-31 | City Needs and playtest feedback
+
+City and Civic now share 14 City Needs categories, shortcut actions and consistent zone names. Housing reports waiting families and missing beds. Initial families fit their plots. Temple and defence recommendations are advisory. The civic catalogue includes daylight building previews and thumbnails. Alerts and Decisions shows deadlines in full and keeps 32 entries per session. Four narration lines were rewritten and rendered again to avoid ambiguous pronunciation. Windows uses the golden eye for the executable, window and taskbar icon requests.
+
+Full source review 20261231-102648-931 passed format, build, lint, 583 tests, replay, route targets and 262 captures. The default run skipped 21 tests. The separate muted Windows playback check passed and all 316 voice clips decoded. The extracted package 20261231-102951-439 matched all 262 images and replayed 12,197 residents. The larger population fixtures now provide enough homes without starting overcrowded.
+
+Human checks remain open. The running title bar showed the golden eye. Check the Windows taskbar, pinned shortcut and window switcher on a clean machine. No public release or human acceptance recorded.
+
+## 2026-12-31 | Eight-chapter First Settlement
+
+New Game > First Settlement now runs 30 steps in a funded town. Time starts after six actions. The player picks a resident and school site. Both family visits wait for the matching occupied property. The first statement arrives at midnight. Keep playing continues the town. Optional Politics and Skyball visits return to the closing view. Tutorial chapters also offers the older 55-step Extended tour as a separate town. Preserve the existing 11 checkpointed exercises.
+
+Keep tutorial/settlement.rs, tutorial/presentation.rs, tutorial/playtest.rs and voice/600.mp3 through 634.mp3. Render-Voice.py regenerates the new Kokoro lines using those IDs. See Alder-Vale.md and Playtest.md. The design discussion in First-Settlement-Review.md describes the previous route.
+
+Source verification passed in target/reviews/20261231-092715-241 with 570 tests passed, 21 ignored, release replay, 260 captures and route performance. Windows muted playback passed separately. FFmpeg decoded 316 voice files. Review vale_open_roster, vale_open_journal, vale_open_hall, vale_open_canopy, vale_open_school, vale_open_accounts, vale_graduate, vale_open_politics and vale_open_skyball. Human acceptance remains open.
+
+## 2026-12-31 | First Settlement verification
+
+See [review](First-Settlement-Review.md) for the report navigation and scouted-site fixes, five new regression tests and proposed gameplay discussion. Keep tutorial/playtest.rs with this work. Verify.ps1 passed with 563 tests and 21 ignored. Evidence in target/reviews/20261231-080340-315. Owner acceptance remains open.
+
+## 2026-12-31 | Second playtest pass
+
+Resume from the second checklist in sibling fantasysim-items/2026/Requirements/Alder_Vale_Playtest.md and the opening steps of Alder-Vale.md. This revision supersedes the combined replay notes below. Owner acceptance is open. Keep the dedicated comparison tool deferred.
+
+- Review the clinic card and paid wings, cultural overlay and group edit, household roster and resident history. Test clicking through empty canopy air and using Places & map. Check automatic work schedules, interactive Treasury and Goals steps, and both road drawing modes. Bookmarks and the pinned goal are session-only. The narration follow-up restores the eight missing cues and adds six optional report clips. Render-Voice.py uses the existing Kokoro voice. The muted Windows media test exercised Badges, Lower and the hall visit. All 62 main lesson and report MP3s decoded.
+- Narration and label follow-up passed scripts/Verify.ps1 with 558 tests, 21 ignored, release replay, capture and route targets. See target/reviews/20261231-075358-344 and target/voice-hardware.log in the game repository.
+- Earlier scripts/Verify.ps1 passed formatting, build, strict Clippy, 557 tests (21 ignored), release replay, 251 PNG captures and route targets. Evidence in game target/reviews/20261231-073802-385. Verified the updated goal review and roster in vale_goals_guide.png and vale_visit.png. Mouse graduation ran at three sizes including 3840 by 2054. Owner visual acceptance remains open.
+- Preserve the new civic/care.rs and ribbon/residents.rs alongside the earlier new files. No commits or release packaging requested.
+
+## 2026-12-31 | PT01 to PT10 | Combined First Settlement replay
+
+Resume with sibling fantasysim-items/2026/Requirements/Alder_Vale_Playtest.md. Its delivery record distinguishes implemented features from proposals. This block supersedes the earlier review-only plan. Working copies started at game 23747cd and items 76e2c87. No owner verdict yet. Keep the comparison tool deferred.
+
+- See Alder-Vale.md for one walkthrough covering inspection, Treasury, neighborhoods, families, cargo, goals, civic buildings, neighboring towns, exploration and Skyball. After graduation use Council > Neighborhood life > Find arena. Directory focus shows the score. Selecting Inspect again restores parcel controls.
+- Main additions live in sim/src/meadow/venues.rs, preview/src/ford/meadow/view/social.rs and preview/src/ford/meadow/ribbon/desks.rs. Include these new files when preserving the working copy.
+- Test changes include avoiding a fountain on the court, checking freight at its delivery time and allowing up to seven extra training days for changing academy staffing while still requiring the full 16 bonus. Recheck training cadence when tuning hospital employment.
+- scripts/Verify.ps1 passed formatting, build, strict lint, 548 tests (21 ignored), replay, capture and route targets. Local game evidence in target/reviews/20261231-064916-060 contains report.json and 251 PNGs. Manually checked vale_skyball.png at 19:18 with 24 guests and a live 3-3 score after separating venue and zoning panels. Owner replay and 4K review pending.
+- Next session should attach the owner's observations to PT IDs with day, time, step and property. Confirm 4K legibility, evening attendance, service balance and delivery interruption. Reopen specific rows as needed. FO-I and the long-run missed-meals issue remain separate.
+
 ## 2026-12-30 | FO-I | Verify the Windows candidate and prepare the player review
 
 Source review 20261230-213134-626 passed 536 tests and all six checks. Final package 20261230-213446-611 matched 246 images and the funded metro replay. See FO-review.md for the open beta failure and human sign-off. Items b0afcf1 updates GDD and roadmap. Local walkthrough in target/Fantasy-Observer-Review.html.
@@ -624,7 +697,7 @@ Five enterprise tests passed including a 14-day local takeover and save round tr
 
 Read sibling fantasysim-items/2026/Requirements/Alder_Vale_Playtest.md for PT01–PT10, status, decisions and the session log. Keep implementation evidence here in fantasysim-game/docs/observer/TASKS.md and update the corresponding items row. Review documented only. No game implementation or new tests. FO-I acceptance and the five-year missed-meals issue remain open.
 
-Next observation covers clinic inspection and Treasury across midnight. Pilot PT01–PT02 if implementation is requested. PT03 neighborhood venues lead new building work. Defer a dedicated comparison tool. Venue ownership, naming rules and tuning remain open.
+Historical plan superseded by the combined PT01-PT10 replay above. Defer a dedicated comparison tool. Venue ownership, naming rules and tuning remain open.
 
 ## 2026-12-30 | Neighborhood evolution 4 | Report repairs and enforce property boundaries
 

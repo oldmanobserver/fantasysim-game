@@ -4,7 +4,7 @@ use std::time::Instant;
 struct Scratch(PathBuf);
 impl Scratch {
     fn new() -> Self {
-        let dir = std::env::temp_dir().join(format!("cr-test-{}", getrandom::u64().unwrap()));
+        let dir = std::env::temp_dir().join(format!("crowns-test-{}", getrandom::u64().unwrap()));
         fs::create_dir(&dir).unwrap();
         Self(dir)
     }
@@ -340,7 +340,7 @@ fn frontier_menu() -> Result<(), String> {
     let dir = Scratch::new();
     let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
     g.menu.root = dir.0.clone();
-    g.title_scene();
+    g.frontier_example();
     g.city.save_verified(&dir.0)?;
     atlas(&mut g);
     press(&mut g, RealmOp(Link(0)));

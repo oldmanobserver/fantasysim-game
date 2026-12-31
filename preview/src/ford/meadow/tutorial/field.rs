@@ -246,7 +246,7 @@ pub(super) const ELEVEN: &[(Task, &str, &str)] = &[
     (
         Choose(Graduate),
         "The next council",
-        "The town is yours to guide. Its people will choose how to live.",
+        "The town is yours to guide. Its people will choose their own paths.",
     ),
 ];
 
@@ -281,7 +281,20 @@ pub(super) fn prepare(g: &mut Meadow, n: u8) {
     g.lesson_camera();
 }
 pub(super) fn resolve(g: &Meadow, b: Button) -> Button {
-    if b == Appoint(None) && g.training.number == 11 {
+    if b == GoVenue(SIZE) {
+        return g.city.next_arena(g.selected).map_or(b, GoVenue);
+    }
+    if g.settlement() && b == Journal(0) {
+        return g
+            .city
+            .world
+            .economy
+            .residents
+            .iter()
+            .find(|(_, r)| Some(r.home) == g.selected)
+            .map_or(b, |(&pid, _)| Journal(pid));
+    }
+    if b == Appoint(None) && (g.training.number == 11 || g.training.journey == 11) {
         Appoint(g.city.advisor_lines(g.desk, g.selected, g.nominee).1)
     } else {
         b

@@ -71,7 +71,7 @@ const CHECKS: [Check; 11] = [
     },
     Check {
         summary: "You traced a family, its deed and an artifact across generations.",
-        prompt: "Which mode lets the next generation live through daily shortages?",
+        prompt: "Which mode lets the next generation face daily shortages?",
         choices: ["Ledger", "Museum", "Living"],
         correct: 2,
         why: "Living advances street life. Ledger projects the long family history.",
@@ -262,11 +262,12 @@ pub(super) fn summary(g: &Meadow, c: &mut Canvas<Button>) {
     finish(c, n, 451.);
 }
 fn finish(c: &mut Canvas<Button>, n: u8, y: f32) {
-    c.button([320., y, 302., 43.], "Finish chapter", Graduate, true);
+    c.button([320., y, 162., 43.], "Chapter list", Graduate, false);
+    c.button([798., y, 157., 43.], "Free play", FreeGuide, false);
     if n < 11 {
         c.button(
-            [640., y, 315., 43.],
-            "Finish and go to next",
+            [491., y, 298., 43.],
+            TITLES[n as usize].0,
             Mentor(Next),
             false,
         );
@@ -381,7 +382,9 @@ impl Meadow {
     }
 }
 pub(super) fn route(g: &Meadow, c: &mut Canvas<Button>, pulse: f32) {
-    let points = if g.practice_road() {
+    let points = if g.practice_road() && g.training.journey == 4 {
+        &[(22, 46), (19, 41)][..]
+    } else if g.practice_road() {
         &[(53, 46), (56, 40)][..]
     } else if g.path.mode == 2 {
         &[(48, 40), (51, 43), (54, 43)][..]

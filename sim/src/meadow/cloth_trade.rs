@@ -129,14 +129,14 @@ impl City {
         };
         vec![
             gate.into(),
-            format!("Import flax {}   {buy} cr", flag(x.imports)),
-            format!("Export coats {}   {sell} cr", flag(x.exports)),
+            format!("Import flax {}   {buy} crowns", flag(x.imports)),
+            format!("Export coats {}   {sell} crowns", flag(x.exports)),
             format!("City exports {}", flag(self.world.finance.exports)),
             "Quotes move with trade".into(),
             "Mills buy missing flax".into(),
             "Markets retain one spare".into(),
-            format!("Bought {}   Paid {} cr", x.bought, x.paid),
-            format!("Sold {}   Earned {} cr", x.sold, x.earned),
+            format!("Bought {}   Paid {} crowns", x.bought, x.paid),
+            format!("Sold {}   Earned {} crowns", x.sold, x.earned),
             format!(
                 "Last mill {}",
                 x.last_buy.map_or("-".into(), |i| i.to_string())

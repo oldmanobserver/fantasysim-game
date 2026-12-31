@@ -17,7 +17,7 @@ pub fn color(k: Use) -> Color {
         School => [0.61, 0.29, 0.96],
         Clinic => [0.02, 0.83, 0.83],
         Erase => [1., 0.08, 0.04],
-        Inspect => [1., 0.94, 0.6],
+        Inspect => [1., 1., 1.],
     }
 }
 fn hash(i: u32) -> u32 {
@@ -30,6 +30,7 @@ fn noise(i: u32) -> f32 {
 mod interior;
 pub(super) use interior::interior_key;
 mod regions;
+mod social;
 mod wilds;
 mod world;
 pub(super) use world::{
@@ -225,7 +226,7 @@ mod fountain;
 mod garlands;
 #[path = "grounds.rs"]
 mod grounds;
-mod institutions;
+pub(super) mod institutions;
 mod premises;
 pub(super) mod public_sites;
 use architecture::build;
@@ -311,7 +312,15 @@ fn courts(g: &Meadow) -> std::collections::BTreeSet<Id> {
     }
     rows.values()
         .filter(|lots| lots.len() >= 2)
-        .map(|lots| lots[1])
+        // Leave arenas open for spectators. If the usual second frontage is
+        // a pitch, give the fountain to the next eligible shop in the block.
+        .filter_map(|lots| {
+            lots[1..]
+                .iter()
+                .chain(&lots[..1])
+                .copied()
+                .find(|&i| venues::kind(i) != "Skyball arena")
+        })
         .collect()
 }
 // Follow a real, occupied red-roof cottage on the western river road.
@@ -554,7 +563,13 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
             continue;
         }
         let private = matches!(l.kind, Homes | Commerce | Industry | Farms) && l.built();
-        let operator = if private { g.city.operator(id) } else { 0 };
+        let operator = if private && l.kind == Homes && layer == 0 {
+            g.city.home_design(id)
+        } else if private {
+            g.city.operator(id)
+        } else {
+            0
+        };
         let style = match operator {
             1 | 2 => operator,
             _ if matches!(layer, 1 | 2) => layer as u8,
@@ -586,54 +601,58 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
             }
             // Preserve parcel scale, access direction and distinct roof palettes
             // while omitting individual fixtures beyond the detailed streets.
-            let (walls, tiles, height) = match l.kind {
-                Industry if extract => (WOOD, ROCK, 1.52),
-                Farms if style == 1 => (ROCK, [0.59, 0.25, 0.2], 0.31),
-                Farms if style == 2 => (WOOD, [0.18, 0.43, 0.08], 0.61),
-                Commerce if style == 1 => (ROCK, [0.49, 0.04, 0.14], 0.92),
-                Commerce if style == 2 => (WOOD, [0.02, 0.39, 0.34], 0.92),
-                Industry if style == 2 => (WOOD, [0.12, 0.3, 0.15], 1.18),
-                Homes if style == 1 => (ROCK, SLATE, 0.81),
-                Homes if style == 2 => (PLASTER, [0.03, 0.31, 0.24], 1.19),
-                Farms => (WOOD, BRICK, 0.64),
-                Industry => (ROCK, SLATE, 1.18),
-                Commerce => (PLASTER, BRICK, 0.92),
-                _ => (
-                    PLASTER,
-                    if id.is_multiple_of(2) { SLATE } else { BRICK },
-                    0.77 + 0.23 * noise(id.into()),
-                ),
-            };
-            rect(
-                &mut m,
-                p + V::Z * (1. - d),
-                1.96 * w,
-                1.96 * d,
-                if l.kind == Farms {
-                    [0.51, 0.50, 0.13]
+            if l.kind == Commerce && venues::kind(id) == "Skyball arena" {
+                social::distant_arena(&mut m, p, w, d);
+            } else {
+                let (walls, tiles, height) = match l.kind {
+                    Industry if extract => (WOOD, ROCK, 1.52),
+                    Farms if style == 1 => (ROCK, [0.59, 0.25, 0.2], 0.31),
+                    Farms if style == 2 => (WOOD, [0.18, 0.43, 0.08], 0.61),
+                    Commerce if style == 1 => (ROCK, [0.49, 0.04, 0.14], 0.92),
+                    Commerce if style == 2 => (WOOD, [0.02, 0.39, 0.34], 0.92),
+                    Industry if style == 2 => (WOOD, [0.12, 0.3, 0.15], 1.18),
+                    Homes if style == 1 => (ROCK, SLATE, 0.81),
+                    Homes if style == 2 => (PLASTER, [0.03, 0.31, 0.24], 1.19),
+                    Farms => (WOOD, BRICK, 0.64),
+                    Industry => (ROCK, SLATE, 1.18),
+                    Commerce => (PLASTER, BRICK, 0.92),
+                    _ => (
+                        PLASTER,
+                        if id.is_multiple_of(2) { SLATE } else { BRICK },
+                        0.77 + 0.23 * noise(id.into()),
+                    ),
+                };
+                rect(
+                    &mut m,
+                    p + V::Z * (1. - d),
+                    1.96 * w,
+                    1.96 * d,
+                    if l.kind == Farms {
+                        [0.51, 0.50, 0.13]
+                    } else {
+                        [0.35, 0.37, 0.19]
+                    },
+                );
+                let state = if l.kind == Homes {
+                    architecture::Facade::at(&g.city, id)
                 } else {
-                    [0.35, 0.37, 0.19]
-                },
-            );
-            let state = if l.kind == Homes {
-                architecture::Facade::at(&g.city, id)
-            } else {
-                Default::default()
-            };
-            let height = height + 0.56 * f32::from(state.grade.max(site.grade));
-            let walls = if state.wear >= 2 || site.wear >= 2 || site.closed {
-                [0.39, 0.315, 0.225]
-            } else {
-                walls
-            };
-            let tiles = if state.grade == 2 {
-                [0.03, 0.31, 0.24]
-            } else {
-                tiles
-            };
-            let width = (w * 1.58).min(3.0);
-            block(&mut m, p, width, height, 1.48, walls);
-            roof(&mut m, p + V::Y * height, width + 0.12, 1.62, 0.52, tiles);
+                    Default::default()
+                };
+                let height = height + 0.56 * f32::from(state.grade.max(site.grade));
+                let walls = if state.wear >= 2 || site.wear >= 2 || site.closed {
+                    [0.39, 0.315, 0.225]
+                } else {
+                    walls
+                };
+                let tiles = if state.grade == 2 {
+                    [0.03, 0.31, 0.24]
+                } else {
+                    tiles
+                };
+                let width = (w * 1.58).min(3.0);
+                block(&mut m, p, width, height, 1.48, walls);
+                roof(&mut m, p + V::Y * height, width + 0.12, 1.62, 0.52, tiles);
+            }
         } else if matches!(layer, 1 | 2) && l.kind == Homes && l.built() {
             if layer == 2 && dedicated(g, id) {
                 bough::complex(&mut m, p, id, w, d);
@@ -656,6 +675,15 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
             }
         } else if l.built() && l.kind.special() && g.city.civic_style(id) != 0 {
             public_sites::local(&mut m, p, l.kind, id, (w, d), g.city.civic_style(id));
+        } else if squares.contains(&id) {
+            grounds::square(&mut m, p, id, w, d);
+        } else if private
+            && l.kind == Commerce
+            && !site.closed
+            && site.wear < 2
+            && venues::kind(id) != "Market"
+        {
+            social::draw(&mut m, p, (w, d), id, style, site.grade, venues::kind(id));
         } else if private && l.kind != Homes && (extract || style != 0) {
             trades::workplace(&mut m, p, (w, d), id, l.kind, style, extract);
         } else if site.grade > 0
@@ -665,13 +693,10 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
             || site.district
         {
             premises::draw(&mut m, p, l.kind, (w, d), site);
-        } else if squares.contains(&id) {
-            grounds::square(&mut m, p, id, w, d);
         } else {
             build(&mut m, p, l, id, (w, d), &g.city);
             if private && l.kind == Homes && style != 0 {
-                // Keep surface gardens and raised foundations. Only change
-                // the cottage's roof material and upper-storey proportions.
+                // Keep gardens and foundations under the cultural facade.
                 let sill = p.y + 0.4;
                 for v in &mut m.0[start..] {
                     if v[3] == 18. {
@@ -682,6 +707,16 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
                     }
                 }
             }
+        }
+        if layer == 0 && private {
+            if l.kind == Homes
+                && style != 0
+                && g.detail_center
+                    .is_none_or(|center| center.distance(p) < 32.)
+            {
+                architecture::adorn(&mut m, p, w, style);
+            }
+            architecture::pennant(&mut m, p, w, g.city.zone_rule(id));
         }
         if layer == g.layer && l.built() && !l.kind.road() && !squares.contains(&id) {
             interior::reveal(g, &mut m, start, p, id, front);
@@ -800,7 +835,7 @@ fn flat_brush(g: &Meadow) -> Mesh {
                 point(plot.front) + V::Y * 0.08,
                 0.58,
                 0.58,
-                color(Inspect),
+                [0.05, 0.93, 1.],
             );
         }
         let cells = g
@@ -809,7 +844,7 @@ fn flat_brush(g: &Meadow) -> Mesh {
             .and_then(|root| g.city.world.services.sites[&root].kind.cells(root))
             .unwrap_or_else(|| g.city.property(id));
         for i in cells {
-            outline(&mut m, i, color(Inspect))
+            outline(&mut m, i, [0.05, 0.93, 1.])
         }
     }
     if g.hover.is_some_and(|i| g.city.estate_at(i).is_some())
@@ -1398,6 +1433,7 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
     let minute = g.city.minute();
     let workers = g.city.estate_workers();
     let mut groups = std::collections::BTreeMap::new();
+    let mut seats = std::collections::BTreeMap::new();
     let indoors = if poses.is_none() {
         interior::resident(g, &mut m, layer)
     } else {
@@ -1536,6 +1572,22 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         if layer == 0 && !climbing {
             pos.y = point(r.at).y + 0.016 + g.relief.rise(pos);
         }
+        if let Some(root) = r.target.filter(|&i| {
+            layer == 0
+                && r.leisure
+                && r.at == r.next
+                && g.city.is_arena(i)
+                && g.city.door(i) == Some(r.at)
+        }) {
+            let seat = seats.entry(root).or_insert(0);
+            if let Some((spot, dir)) =
+                social::spectator(g, root, *seat, poses.is_none().then_some(&mut m))
+            {
+                *seat += 1;
+                pos = spot;
+                facing = dir;
+            }
+        }
         let sway = if r.at == r.next {
             0.16 * (g.time() * 1.6 + seed as f32).sin()
         } else {
@@ -1592,6 +1644,9 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
             r.at != r.next,
         );
         if range < 17. {
+            if r.basket == 0 && g.city.carrying_goods(id) {
+                social::package(&mut m, dwarf);
+            }
             figures::carry(&mut m, phase, dwarf, r.basket, minute, seed, r.at != r.next);
         }
         for v in &mut m.0[start..] {

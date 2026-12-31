@@ -400,7 +400,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             29.,
             530.,
             0,
-            &format!("D{start}   {} left", h.remaining),
+            &format!("Day {start}   {} left", h.remaining),
             GOLD,
         );
         c.text(

@@ -299,9 +299,13 @@ impl City {
             format!("{}   Cash {}", f.condition(), f.cash),
             format!("30d forecast {:+}", f.cash - f.arrears + f.monthly_net()),
             format!("Debt {}   Unpaid {}", f.debt, f.arrears),
-            format!("Bankruptcies {}   Aid D{}", b.filings, b.aid_until.max(day)),
+            format!(
+                "Bankruptcies {}   Aid Day {}",
+                b.filings,
+                b.aid_until.max(day)
+            ),
             if b.receivership(day) {
-                format!("Court order through D{}", b.court_until - 1)
+                format!("Court order through Day {}", b.court_until - 1)
             } else {
                 "Court at 1500 unpaid crowns".into()
             },
@@ -329,14 +333,14 @@ impl City {
                 ));
                 if let Some(n) = b.notes.get(&i) {
                     lines.push(format!(
-                        "{} due {} by D{}",
+                        "{} due {} by Day {}",
                         if n.public { "City" } else { "Private" },
                         n.due,
                         n.issued + 30
                     ))
                 }
                 if let Some(d) = b.barred.get(&i) {
-                    lines.push(format!("No credit until D{d}"))
+                    lines.push(format!("No credit until Day {d}"))
                 }
                 if firm.is_some() {
                     let price = a.cash + a.value;

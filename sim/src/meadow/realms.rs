@@ -348,16 +348,23 @@ impl Realms {
         out.push(format!("Trade {} | Aid {}", self.delivered, self.relief));
         out.push(self.fleet.as_ref().map_or_else(
             || "Fleet docked".into(),
-            |f| format!("{} crates due D{} pact {}", f.crates, f.due, f.revision + 1),
+            |f| {
+                format!(
+                    "{} crates due Day {} pact {}",
+                    f.crates,
+                    f.due,
+                    f.revision + 1
+                )
+            },
         ));
         out.push(if let Some(d) = self.reclaimed {
-            format!("Tor castle reclaimed D{d}")
+            format!("Tor castle reclaimed Day {d}")
         } else if let Some(d) = self.visit {
-            format!("Heirs visited ruins D{d}")
+            format!("Heirs visited ruins Day {d}")
         } else if let Some(d) = self.successor {
-            format!("New Tor founded D{d}")
+            format!("New Tor founded Day {d}")
         } else if let Some(d) = self.ruin {
-            format!("Ore exhausted | Tor fell D{d}")
+            format!("Ore exhausted | Tor fell Day {d}")
         } else {
             format!("Tor ore: {} years left", self.ore)
         });

@@ -26,7 +26,24 @@ impl CivicPlan {
 }
 
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CivicSites(BTreeMap<Id, CivicPlan>);
+pub struct CivicSites(BTreeMap<Id, SiteRecord>);
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SiteRecord {
+    style: u8,
+    access: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    wing: Option<services::Wing>,
+}
+impl SiteRecord {
+    fn plan(&self) -> CivicPlan {
+        CivicPlan {
+            style: self.style,
+            access: self.access,
+        }
+    }
+}
+
 impl CivicSites {
     pub(super) fn relocate(&mut self, old: Id, root: Id) {
         if let Some(plan) = self.0.remove(&old) {
@@ -37,10 +54,17 @@ impl CivicSites {
         self.0.remove(&i);
     }
     pub(super) fn get(&self, i: Id) -> CivicPlan {
-        self.0.get(&i).copied().unwrap_or_default()
+        self.0.get(&i).map(SiteRecord::plan).unwrap_or_default()
     }
     pub(super) fn insert(&mut self, id: Id, p: CivicPlan) {
-        self.0.insert(id, p);
+        self.0.insert(
+            id,
+            SiteRecord {
+                style: p.style,
+                access: p.access,
+                wing: None,
+            },
+        );
     }
 }
 
@@ -68,6 +92,72 @@ impl Allocation {
     }
 }
 impl City {
+    pub fn household_room(&self, id: Id) -> u32 {
+        self.room(id)
+    }
+    pub fn clinic_wing(&self, root: Id) -> Option<services::Wing> {
+        self.world.civics.0.get(&root).and_then(|p| p.wing)
+    }
+    pub fn fit_clinic_wing(&mut self, id: Id, wing: services::Wing) -> Result<(), String> {
+        if id >= SIZE {
+            return Err("Select a clinic.".into());
+        }
+        let root = self.root(id);
+        if !self
+            .world
+            .lots
+            .get(&root)
+            .is_some_and(|l| l.kind == Clinic && l.built())
+            || !self.world.plots.contains_key(&root)
+        {
+            return Err("Finish building the clinic first.".into());
+        }
+        if self.clinic_wing(root).is_some() {
+            return Err("A clinic can have one wing.".into());
+        }
+        if self.world.finance.available() < wing.cost() {
+            return Err("Insufficient funds for this wing.".into());
+        }
+        self.checkpoint();
+        if !self.finance_charge(wing.cost()) {
+            return Err("Cannot fund this wing.".into());
+        }
+        self.world
+            .civics
+            .0
+            .entry(root)
+            .or_insert(SiteRecord {
+                style: 1,
+                access: 0,
+                wing: None,
+            })
+            .wing = Some(wing);
+        Ok(())
+    }
+
+    /// Only equipped, staffed and connected sites can improve recovery.
+    /// The strongest single eligible site wins, just as with ordinary clinic care.
+    pub(super) fn trauma_rates(&self) -> BTreeMap<Id, Vec<(CivicPlan, u32)>> {
+        let mut by_net = BTreeMap::<Id, Vec<(CivicPlan, u32)>>::new();
+        for (&id, site) in &self.world.civics.0 {
+            if site.wing != Some(services::Wing::Trauma) {
+                continue;
+            }
+            if let Some(net) = self.district(id) {
+                let workers = self.basic_staff(id, Clinic);
+                if !workers.is_empty() {
+                    let speed = Self::clinic_speed(
+                        site.style,
+                        self.basic_rate(id, Clinic, &workers),
+                        site.wing,
+                    );
+                    by_net.entry(net).or_default().push((site.plan(), speed));
+                }
+            }
+        }
+        by_net
+    }
+
     pub fn civic_plan(&self, id: Id) -> Option<CivicPlan> {
         if id >= SIZE {
             return None;
@@ -88,7 +178,7 @@ impl City {
                 .civics
                 .0
                 .get(&root)
-                .copied()
+                .map(SiteRecord::plan)
                 .unwrap_or(CivicPlan {
                     style: 1,
                     access: 0,
@@ -98,7 +188,7 @@ impl City {
     pub fn civic_style(&self, id: Id) -> u8 {
         self.civic_plan(id).map_or(0, |p| p.style.saturating_sub(1))
     }
-    pub(super) fn civic_design(&self, id: Id, mut p: CivicPlan) -> CivicPlan {
+    pub fn civic_design(&self, id: Id, mut p: CivicPlan) -> CivicPlan {
         if p.style == 0 {
             let mut votes = [0u32; 3];
             for resident in self.world.economy.residents.values() {
@@ -143,7 +233,8 @@ impl City {
     pub(super) fn valid_civics(&self) -> bool {
         self.world.civics.0.iter().all(|(&i, p)| {
             i < SIZE
-                && p.valid()
+                && p.plan().valid()
+                && (p.wing.is_none() || self.world.lots.get(&i).is_some_and(|l| l.kind == Clinic))
                 && p.style > 0
                 && (self.world.services.sites.contains_key(&i)
                     || self.world.castle.estates.contains_key(&i)
@@ -173,6 +264,11 @@ impl City {
                 .entry(self.network[p.front as usize])
                 .or_default()
                 .add(self.world.civics.get(job), capacity * staff.len() as u32);
+        }
+        if k == Clinic {
+            for (plan, net, n) in self.hospital_allocations() {
+                seats.entry(net).or_default().add(plan, n);
+            }
         }
         seats
     }

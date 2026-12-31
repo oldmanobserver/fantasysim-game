@@ -489,7 +489,7 @@ impl City {
         if let Some(e) = &h.active {
             let unit = if i == 0 { "Ill" } else { "Affected" };
             out.extend([
-                format!("Since D{}   Home {}", e.day, e.home),
+                format!("Since Day {}   Home {}", e.day, e.home),
                 format!("{unit} {} of {}", e.burden, e.people),
                 format!("Local help   {}", if e.protected { "yes" } else { "no" }),
                 if e.teams {
@@ -516,14 +516,17 @@ impl City {
             ][i]
                 .into(),
             self.repair_line(),
-            format!("Rebuilt {} / {} cr", c.recovery.finished, c.recovery.spent),
+            format!(
+                "Rebuilt {} / {} crowns",
+                c.recovery.finished, c.recovery.spent
+            ),
             if c.famine() {
                 format!("Famine / {} days short", c.shortage_days)
             } else {
-                format!("Family losses {} cr", h.losses)
+                format!("Family losses {} crowns", h.losses)
             },
-            format!("Crews spent {} cr", h.dispatches * FEE as u64),
-            format!("Recovered {}   Last D{}", h.resolved, h.last),
+            format!("Crews spent {} crowns", h.dispatches * FEE as u64),
+            format!("Recovered {}   Last Day {}", h.resolved, h.last),
             format!(
                 "Reserve {} / {} issued / {}",
                 self.world.economy.relief.reserve,

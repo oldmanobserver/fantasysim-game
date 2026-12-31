@@ -360,8 +360,8 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             let r = &e.relief;
             for (label, policy) in [
                 ("Local only", FoodPolicy::Local),
-                ("24   /   max 48 cr", FoodPolicy::SafetyNet),
-                ("96   /   max 192 cr", FoodPolicy::Emergency),
+                ("24   /   up to 48 crowns", FoodPolicy::SafetyNet),
+                ("96   /   up to 192 crowns", FoodPolicy::Emergency),
             ] {
                 tool(label, ReliefOrder(policy), policy == r.policy);
             }
@@ -397,7 +397,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                     format!("Site {id}   {n} missed")
                 } else if r.shortage_tick > 0 {
                     format!(
-                        "{} min ago   Cycle sites",
+                        "{} minutes ago   Cycle sites",
                         2 * (city.world.ticks - r.shortage_tick)
                     )
                 } else {
@@ -441,7 +441,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 vec![
                     format!("{}   /   {}", clock(m), s.phase),
                     format!(
-                        "Width   {} m     Historic   {}",
+                        "Width   {} metres     Historic   {}",
                         s.width,
                         if s.locked { "Yes" } else { "No" }
                     ),
@@ -449,7 +449,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                         "Stalls   {} / {}     Sales   {}",
                         s.occupied, s.pitches, s.sales
                     ),
-                    format!("Noise   {}     Repair   {} min", s.noise, s.repair),
+                    format!("Noise   {}     Repair   {} minutes", s.noise, s.repair),
                     format!("Flour delivered   {}   /   Stock   {}", s.flour, s.stock),
                     format!(
                         "Crew   {}     Packing   {}",
@@ -554,7 +554,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 city.utility_info(id),
                 [
                     "Click a road to change its services.",
-                    "Lift reserve costs 5 cr per start.",
+                    "Lift reserve costs 5 crowns per start.",
                     "Oil sheds lamp load. Widen adds 30.",
                     "Inspect the main after a storm.",
                 ],

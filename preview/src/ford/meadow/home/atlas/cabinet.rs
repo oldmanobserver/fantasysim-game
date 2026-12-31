@@ -31,7 +31,7 @@ impl Meadow {
                 196.,
                 0,
                 &format!(
-                    "{:?}   /   Backs {:?}   /   In office since D{}",
+                    "{:?}   /   Backs {:?}   /   In office since Day {}",
                     p.temper(),
                     p.ambition(),
                     p.since
@@ -54,8 +54,8 @@ impl Meadow {
                 255.,
                 0,
                 match p.temper() {
-                    Steward => "Reserves another 60 cr before local grants.",
-                    Builder => "Work grants reach firms below 60 cr.",
+                    Steward => "Reserves another 60 crowns before local grants.",
+                    Builder => "Work grants reach firms below 60 crowns.",
                     Envoy => "Builds trust and resolves grievances faster.",
                 },
                 WHITE,
@@ -80,10 +80,10 @@ impl Meadow {
                 287.,
                 0,
                 &format!(
-                    "Aid offer {} cr    /    Weekly agreement {}",
+                    "Aid offer {} crowns    /    Weekly agreement {}",
                     g.proposal(),
                     b.pact_limit(b.active)
-                        .map_or("None".into(), |n| format!("{n} cr"))
+                        .map_or("None".into(), |n| format!("{n} crowns"))
                 ),
                 GOLD,
             );

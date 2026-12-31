@@ -151,14 +151,14 @@ impl City {
             format!("Exports blocked   {}", state(c.trade_cut)),
             format!("Debt stress   {}", state(c.leverage)),
             format!("Private loans frozen   {}", state(c.frozen())),
-            format!("Cottage pay change {:+} cr", c.cottage_delta()),
+            format!("Cottage pay change {:+} crowns", c.cottage_delta()),
             "Prosperity +35   Recession -8".into(),
             "Debt 4000+ and -12 risks crisis".into(),
             "Restore trade or cut debt".into(),
             format!("Bridge aid   {} days left", c.support()),
             format!("Next aid in {} live days", c.cooldown),
-            format!("Total aid {} cr", c.spent),
-            "200 cr to low-cash firms".into(),
+            format!("Total aid {} crowns", c.spent),
+            "200 crowns to low-cash firms".into(),
             "Ten days of demand support".into(),
         ]
     }

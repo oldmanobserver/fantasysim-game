@@ -79,7 +79,7 @@ impl City {
             return "Reopen trade and wait for council.";
         }
         if self.world.finance.arrears > 0 || self.world.finance.available() < 100 {
-            return "Need 100 cr and no arrears.";
+            return "Need 100 crowns and no arrears.";
         }
         self.checkpoint();
         self.finance_charge(100);

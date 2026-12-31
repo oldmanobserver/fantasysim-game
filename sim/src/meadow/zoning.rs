@@ -11,10 +11,16 @@ pub struct ZoneRule {
     /// Auto, surface, underground, canopy.
     pub habitat: u8,
     pub density: u8,
+    /// Surface architecture independent of who may move in. 0 follows the household.
+    #[serde(default, skip_serializing_if = "auto_facade")]
+    pub facade: u8,
     /// Exclusive, same community, shared.
     #[serde(default)]
     pub vertical: u8,
     pub extraction: bool,
+}
+fn auto_facade(value: &u8) -> bool {
+    *value == 0
 }
 impl Default for ZoneRule {
     fn default() -> Self {
@@ -23,6 +29,7 @@ impl Default for ZoneRule {
             mode: 0,
             habitat: 0,
             density: 0,
+            facade: 0,
             vertical: 0,
             extraction: false,
         }
@@ -34,6 +41,7 @@ impl ZoneRule {
             && self.mode <= 2
             && self.habitat <= 3
             && self.density <= 3
+            && self.facade <= 3
             && self.vertical <= 2
     }
     fn compatible(self, id: Id, k: Use) -> bool {
@@ -168,26 +176,77 @@ impl City {
         }
         roads.len()
     }
-    pub fn set_rule(&mut self, id: Id, rule: ZoneRule) -> bool {
+    /// Adjacent properties in the same zone. A road, different policy or use ends a group.
+    pub fn zone_group(&self, id: Id) -> Vec<Id> {
+        let Some(lot) = self.world.lots.get(&id).filter(|l| private(l.kind)) else {
+            return vec![];
+        };
+        let root = self.root(id);
+        let rule = self.zone_rule(root);
+        let mut seen = std::collections::BTreeSet::from([root]);
+        let mut queue = vec![root];
+        while let Some(h) = queue.pop() {
+            for i in self.property(h).into_iter().flat_map(adjacent) {
+                let r = self.root(i);
+                if !seen.contains(&r)
+                    && self.world.lots.get(&r).is_some_and(|l| l.kind == lot.kind)
+                    && self.zone_rule(r) == rule
+                    && self.rule_source(r) == self.rule_source(root)
+                {
+                    seen.insert(r);
+                    queue.push(r);
+                }
+            }
+        }
+        seen.into_iter().collect()
+    }
+
+    pub fn set_zone_group(&mut self, id: Id, rule: ZoneRule) -> usize {
+        let group = self.zone_group(id);
+        if group.is_empty() || !group.iter().all(|&r| self.can_set_rule(r, rule)) {
+            return 0;
+        }
+        self.checkpoint();
+        for &r in &group {
+            self.write_rule(r, rule);
+        }
+        group.len()
+    }
+
+    pub fn home_design(&self, id: Id) -> u8 {
+        let r = self.zone_rule(id);
+        if floor(id) == 0 && r.facade > 0 {
+            r.facade - 1
+        } else {
+            self.operator(id)
+        }
+    }
+
+    fn can_set_rule(&self, id: Id, rule: ZoneRule) -> bool {
         let Some(l) = self.world.lots.get(&id) else {
             return false;
         };
-        if !private(l.kind)
-            || !rule.compatible(id, l.kind)
-            || !self
+        private(l.kind)
+            && rule.compatible(id, l.kind)
+            && self
                 .property(id)
                 .into_iter()
                 .all(|i| self.permits_vertical(i, rule))
-            || (self.world.lots[&self.root(id)].progress > 0
-                && rule.extraction != self.extraction(id))
-        {
-            return false;
-        }
-        self.checkpoint();
+            && (self.world.lots[&self.root(id)].progress == 0
+                || rule.extraction == self.extraction(id))
+    }
+    fn write_rule(&mut self, id: Id, rule: ZoneRule) {
         for cell in self.property(id) {
             self.world.zoning.inherited.remove(&cell);
             self.world.zoning.rules.insert(cell, rule);
         }
+    }
+    pub fn set_rule(&mut self, id: Id, rule: ZoneRule) -> bool {
+        if !self.can_set_rule(id, rule) {
+            return false;
+        }
+        self.checkpoint();
+        self.write_rule(id, rule);
         true
     }
     pub fn clear_rule(&mut self, id: Id) -> bool {
@@ -268,7 +327,7 @@ impl City {
             Homes => match floor(id) {
                 1 => "Stone hall",
                 2 => "Treehouse",
-                _ => ["Cottage", "Stone cottage", "Elven cottage"][race],
+                _ => ["Cottage", "Stone cottage", "Elven cottage"][self.home_design(id) as usize],
             },
             Industry if self.extraction(id) => ["Quarry", "Ore mine", "Resin grove"][race],
             Industry => ["Workshop", "Forge", "Woodcraft studio"][race],
@@ -743,4 +802,24 @@ mod tests {
             c.restore(&c.encode().unwrap()).unwrap();
         }
     }
+}
+
+#[test]
+fn adjacent_zones_edit_once_and_keep_facade_independent() {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let a = tile(45, 46).unwrap();
+    c.edit(a, a + SIDE + 2, Homes);
+    c.edit(a + 4, a + 5, Homes);
+    let rule = ZoneRule {
+        mask: 1,
+        mode: 2,
+        facade: 3,
+        ..Default::default()
+    };
+    assert_eq!(c.set_zone_group(a, rule), 6);
+    assert_eq!(c.home_design(a + SIDE + 1), 2);
+    assert!(c.allows(a, 0) && !c.allows(a, 2));
+    assert_eq!(c.zone_rule(a + 4), ZoneRule::default());
+    assert!(c.undo(false));
+    assert_eq!(c.zone_rule(a + SIDE + 1), ZoneRule::default());
 }

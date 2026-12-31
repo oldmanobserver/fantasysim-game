@@ -25,6 +25,8 @@ pub(super) enum Action {
     Overlay,
     Apply,
     SetDistrict,
+    ApplyGroup,
+    Facade,
     Clear,
     CopyRule,
 }
@@ -50,6 +52,10 @@ impl Meadow {
             return None;
         }
         let id = self.city.root(self.selected?);
+        // Directory visits use this space for guests and scores. Inspect restores zoning.
+        if self.venue_focus == Some(id) {
+            return None;
+        }
         self.city
             .world
             .lots
@@ -117,13 +123,14 @@ impl Meadow {
                     0
                 };
             }
+            Facade => r.facade = (r.facade + 1) % 4,
             Vertical => r.vertical = (r.vertical + 1) % 3,
             Density => r.density = (r.density + 1) % 4,
             Overlay => {
                 self.zone.overlay = !self.zone.overlay;
                 return;
             }
-            Apply | SetDistrict | Clear | CopyRule => {
+            Apply | ApplyGroup | SetDistrict | Clear | CopyRule => {
                 let Some(id) = target else { return };
                 if a == CopyRule {
                     self.act(Tool(self.city.world.lots[&id].kind));
@@ -131,6 +138,7 @@ impl Meadow {
                     return;
                 }
                 let ok = match a {
+                    ApplyGroup => self.city.set_zone_group(id, r) > 0,
                     Apply => self.city.set_rule(id, r),
                     Clear => self.city.clear_rule(id),
                     _ => self.city.set_district_rule(id, r) > 0,
@@ -139,6 +147,7 @@ impl Meadow {
                     self.zone.pending = None;
                     self.refresh();
                     let note = match a {
+                        ApplyGroup => "Matching adjacent lots updated. Occupants stay.",
                         SetDistrict => "District updated. Overrides and occupants stay.",
                         Clear => "Parcel now follows its district community.",
                         _ => "Parcel updated. Existing occupants stay.",
@@ -279,7 +288,14 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
         );
     }
     c.text(26., 204., 1, "Community", GOLD);
-    c.text(26., 231., 0, "Households and business owners", SOFT);
+    if g.zone.overlay {
+        symbol(c, 35., 238., 1);
+        c.text(49., 231., 0, "Preferred", SOFT);
+        symbol(c, 162., 238., 2);
+        c.text(177., 231., 0, "Restricted", SOFT);
+    } else {
+        c.text(26., 231., 0, "Households and business owners", SOFT);
+    }
     for (i, mode) in MODES.into_iter().enumerate() {
         let x = 26. + 88. * i as f32;
         let bit = 1 << i;
@@ -291,10 +307,11 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
         );
         c.button(
             [x, 289., 84., 29.],
-            RACES[i],
+            ["    Human", "    Dwarf", "    Elf"][i],
             Zone(Race(bit)),
             r.mask & bit != 0,
         );
+        crest(c, x + 12., 303., i);
     }
     let mut name = g.city.group_name(r.mask).unwrap_or(GROUPS[r.mask as usize]);
     while super::super::ui::width(0, name) > 157. {
@@ -329,9 +346,21 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
         Zone(Density),
         false,
     );
+    let homes = g.layer == 0 && id.map_or(g.tool == Homes, |i| g.city.world.lots[&i].kind == Homes);
+    if homes {
+        c.button(
+            [132., 427., 154., 29.],
+            &format!(
+                "Style   {}",
+                ["Auto", "Human", "Dwarf", "Elf"][usize::from(r.facade)]
+            ),
+            Zone(Facade),
+            r.facade > 0,
+        );
+    }
     c.button(
-        [26., 427., 260., 29.],
-        "Community overlay",
+        [26., 427., if homes { 102. } else { 260. }, 29.],
+        if homes { "Badges" } else { "Community overlay" },
         Zone(Overlay),
         g.zone.overlay,
     );
@@ -343,8 +372,24 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             "Both plots need one matching race."
         } else if r.vertical == 2 {
             "Both plots must allow sharing."
+        } else if let Some(i) =
+            id.filter(|&i| homes && g.zone.pending.is_none() && g.city.world.lots[&i].progress == 0)
+        {
+            g.city.family_project_hint(i)
+        } else if homes && r.habitat == 1 {
+            "Style changes looks, not access."
+        } else if homes && !g.city.world.organic.enabled {
+            "Family projects paused."
+        } else if homes && r.habitat == 0 && r.mode == 2 && matches!(r.mask, 2 | 4) {
+            if g.city.world.finance.arrears > 0 || g.city.world.finance.cash < 502 {
+                "Access needs 502 crowns, no arrears"
+            } else if r.mask == 2 {
+                "Hall needs clear 2x2+ by road"
+            } else {
+                "Tree needs clear 2x3+ by road"
+            }
         } else if g.zone.overlay {
-            "* Preferred     ! Restricted"
+            "Hover a crest for its rule."
         } else {
             "Select races to restrict eligibility."
         },
@@ -364,9 +409,16 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 })
                 .count()
         });
+        let count_group = g.city.zone_group(id).len();
         c.button(
-            [26., 491., 260., 30.],
-            "Apply to parcel",
+            [154., 491., 132., 30.],
+            &format!("Group ({count_group})"),
+            Zone(ApplyGroup),
+            false,
+        );
+        c.button(
+            [26., 491., 124., 30.],
+            "Apply parcel",
             Zone(Apply),
             g.zone.pending.is_some(),
         );
@@ -386,7 +438,17 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 }
             },
         );
-        c.text(26., 566., 0, &affected, SOFT);
+        c.text(
+            26.,
+            566.,
+            0,
+            if (154.0..286.).contains(&g.cursor.0) && (491.0..521.).contains(&g.cursor.1) {
+                "Adjacent lots with this rule."
+            } else {
+                &affected
+            },
+            SOFT,
+        );
     } else {
         c.text(
             26.,
@@ -435,7 +497,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
         let tip = if g.tool == Inspect {
             "Choose land use, then drag."
         } else if r.habitat >= 2 && g.layer == 0 {
-            "Adds access roads at 2 cr / tile."
+            "Adds access roads at 2 crowns per tile."
         } else {
             "Inspect a plot to edit its rules."
         };
@@ -443,9 +505,190 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
     }
 }
 
+pub(super) const HERALDRY: [[f32; 3]; 3] = [
+    [0.74, 0.115, 0.06],
+    [0.098, 0.28, 0.73],
+    [0.027, 0.42, 0.166],
+];
+fn crest(c: &mut Canvas<Button>, x: f32, y: f32, i: usize) {
+    let ink = HERALDRY[i];
+    for (w, col) in [(8., GOLD), (7., ink)] {
+        c.rect([x - w, y - w, 2. * w, w + 3.], col);
+        c.triangle([[x - w, y + 3.], [x + w, y + 3.], [x, y + w + 2.]], col);
+    }
+    match i {
+        0 => {
+            // castle
+            c.rect([x - 4., y - 2., 8., 5.], WHITE);
+            for s in [-4., -1., 2.] {
+                c.rect([x + s, y - 4., 2., 3.], WHITE);
+            }
+            c.rect([x - 1., y, 2., 3.], ink);
+        }
+        1 => {
+            // hammer
+            c.rect([x - 5., y - 4., 9., 4.], WHITE);
+            c.rect([x - 1., y, 2., 5.], WHITE);
+        }
+        _ => {
+            c.triangle(
+                [[x - 4., y + 2.], [x - 3., y - 3.], [x + 4., y - 6.]],
+                WHITE,
+            );
+            c.triangle(
+                [[x - 4., y + 2.], [x + 4., y - 6.], [x + 3., y + 1.]],
+                WHITE,
+            );
+            c.rect([x - 4., y + 2., 2., 3.], WHITE);
+        }
+    }
+}
+fn symbol(c: &mut Canvas<Button>, x: f32, y: f32, mode: u8) {
+    if mode == 1 {
+        for i in 0..5 {
+            let p = |j: f32, r: f32| {
+                let (s, t) = ((j + i as f32) * std::f32::consts::TAU / 5.).sin_cos();
+                [x + s * r, y - t * r]
+            };
+            c.triangle([p(0., 7.5), p(-0.5, 3.6), p(0.5, 3.6)], GOLD);
+            c.triangle([[x, y], p(-0.5, 3.6), p(0.5, 3.6)], GOLD);
+        }
+    } else {
+        c.rect([x - 4., y - 7., 8., 7.], GOLD);
+        c.rect([x - 2., y - 5., 4., 5.], BG);
+        c.rect([x - 6., y - 1., 12., 8.], GOLD);
+        c.rect([x - 1., y + 1., 2., 4.], BG);
+    }
+}
+fn badge(c: &mut Canvas<Button>, rule: ZoneRule, x: f32, y: f32, small: bool) {
+    if rule.mode == 0 {
+        if !small {
+            c.panel([x - 20., y - 10., 40., 20.], BG);
+            c.center(x, y - 8., 0, "Open", WHITE);
+        }
+        return;
+    }
+    let count = rule.mask.count_ones() as f32;
+    let spacing = if small { 6. } else { 18. };
+    let mut left = x - spacing * count * 0.5;
+    c.panel([left - 10., y - 11., spacing * count + 20., 22.], BG);
+    for (i, &color) in HERALDRY.iter().enumerate() {
+        if rule.mask & (1 << i) != 0 {
+            if small {
+                c.rect([left - 2., y - 7., 5., 14.], color);
+            } else {
+                crest(c, left, y, i);
+            }
+            left += spacing;
+        }
+    }
+    symbol(c, left + if small { 4. } else { 0. }, y, rule.mode);
+}
+
+const SELECTED: [f32; 3] = [0.05, 0.93, 1.];
+
+/// Dashed tutorial footprints stay distinct from an inspected site and from button focus.
+pub(super) fn target(c: &mut Canvas<Button>, [x, y, w, h]: [f32; 4], pulse: f32) {
+    let color = [1., 0.54 + 0.3 * pulse, 0.09];
+    for (a, b, len, vertical) in [
+        (x, y, w, false),
+        (x, y + h, w, false),
+        (x, y, h, true),
+        (x + w, y, h, true),
+    ] {
+        let n = ((len.abs() / 17.).round() as usize).clamp(2, 120);
+        let d = len / n as f32;
+        for i in 0..n {
+            let pos = d * (i as f32 + 0.1);
+            for (t, ink) in [(2.6, BG), (1.5, color)] {
+                c.rect(
+                    if vertical {
+                        [a - t, b + pos, 2. * t, d * 0.8]
+                    } else {
+                        [a + pos, b - t, d * 0.8, 2. * t]
+                    },
+                    ink,
+                );
+            }
+        }
+    }
+}
+
+fn selection(c: &mut Canvas<Button>, g: &Meadow, project: impl Fn(V) -> Option<glam::Vec2>) {
+    let Some(id) = g
+        .selected
+        .filter(|&i| i < SIZE && g.city.estate_at(i).is_none())
+    else {
+        return;
+    };
+    let cells = g
+        .city
+        .service_at(id)
+        .and_then(|root| g.city.world.services.sites[&root].kind.cells(root))
+        .unwrap_or_else(|| g.city.property(id));
+    let mut lo = point(id);
+    let mut hi = lo;
+    let base = if floor(id) == 0
+        || (g.layer != floor(id) && g.city.surface_owner(id % PLANE) == Some(g.city.root(id)))
+    {
+        cells
+            .iter()
+            .flat_map(|&i| {
+                [V::X + V::Z, V::X - V::Z, -V::X + V::Z, -V::X - V::Z]
+                    .map(|d| g.relief.rise(point(i) + d))
+            })
+            .fold(0f32, f32::max)
+    } else {
+        height(floor(id))
+    };
+    lo.y += base;
+    hi.y += base;
+    for i in cells {
+        lo = lo.min(point(i) + V::Y * base);
+        hi = hi.max(point(i) + V::Y * base);
+    }
+    let pad = V::new(0.96, 0., 0.96);
+    lo -= pad;
+    hi += pad;
+    let corners = [lo, V::new(lo.x, lo.y, hi.z), hi, V::new(hi.x, hi.y, lo.z)].map(&project);
+    if (154.0..286.).contains(&g.cursor.0)
+        && (491.0..521.).contains(&g.cursor.1)
+        && g.zone_target().is_some()
+    {
+        for root in g.city.zone_group(id) {
+            let delta = point(root) + V::Y * base;
+            let Some(p) = project(delta) else { continue };
+            if (308.0..1230.).contains(&p.x) && (60.0..606.).contains(&p.y) {
+                c.rect([p.x - 5., p.y - 5., 10., 10.], BG);
+                c.rect([p.x - 3., p.y - 3., 6., 6.], SELECTED);
+            }
+        }
+    }
+    // A screen-space perimeter stays visible even behind canopy and roof geometry.
+    for i in 0..4 {
+        let (Some(a), Some(b)) = (corners[i], corners[(i + 1) % 4]) else {
+            continue;
+        };
+        let normal = (b - a).normalize_or_zero().perp();
+        for (t, ink) in [(2.6, BG), (1.5, SELECTED)] {
+            let n = normal * t;
+            c.triangle([a - n, a + n, b + n].map(|p| p.to_array()), ink);
+            c.triangle([a - n, b + n, b - n].map(|p| p.to_array()), ink);
+        }
+    }
+    if let Some(p) = corners
+        .into_iter()
+        .flatten()
+        .max_by(|a, b| a.y.total_cmp(&b.y))
+    {
+        c.panel([p.x - 35., p.y + 3., 70., 19.], BG);
+        c.center(p.x, p.y + 4., 0, "Selected", SELECTED);
+    }
+}
+
 /// Keep labels legible in crowded towns. Inspect still shows the exact parcel rule.
 pub(super) fn overlay(c: &mut Canvas<Button>, g: &Meadow) {
-    if !g.zone.overlay || !g.zone_active() {
+    if g.in_district || (g.selected.is_none() && (!g.zone.overlay || !g.zone_active())) {
         return;
     }
     let cam = g.surface_camera();
@@ -457,6 +700,21 @@ pub(super) fn overlay(c: &mut Canvas<Button>, g: &Meadow) {
     let right = V::new(r, 0., -s);
     let up = right.cross(view);
     let pixels = g.size.1 as f32 / (2. * g.scale() * 0.39_f32.tan());
+    selection(c, g, |p| {
+        let delta = p - eye;
+        let depth = delta.dot(view);
+        (depth > 0.08).then(|| {
+            glam::Vec2::new(
+                640. + delta.dot(right) * pixels / depth,
+                360. - delta.dot(up) * pixels / depth,
+            )
+        })
+    });
+    if !g.zone.overlay || !g.zone_active() {
+        return;
+    }
+    let small = cam.radius > 42.;
+    let mut tip = None;
     let mut taken = Vec::<(f32, f32)>::new();
     for (&id, lot) in &g.city.world.lots {
         if (floor(id) != g.layer && !(g.layer == 0 && g.city.surface_owner(id % PLANE) == Some(id)))
@@ -465,8 +723,18 @@ pub(super) fn overlay(c: &mut Canvas<Button>, g: &Meadow) {
         {
             continue;
         }
+        let rule = g.city.zone_rule(id);
+        if small && rule.mode == 0 {
+            continue;
+        }
         let p = point(id);
-        let offset = p + V::Y * (if g.layer == 0 { g.relief.rise(p) } else { 0. } + 0.55) - eye;
+        let offset = p + V::Y
+            * (if g.layer == 0 {
+                g.relief.rise(p)
+            } else {
+                height(g.layer)
+            } + 0.55)
+            - eye;
         let depth = offset.dot(view);
         if depth <= 0.08 {
             continue;
@@ -477,27 +745,33 @@ pub(super) fn overlay(c: &mut Canvas<Button>, g: &Meadow) {
             || !(70.0..600.).contains(&y)
             || taken
                 .iter()
-                .any(|(a, b)| (x - a).abs() < 48. && (y - b).abs() < 23.)
+                .any(|(a, b)| (x - a).abs() < if small { 43. } else { 79. } && (y - b).abs() < 23.)
         {
             continue;
         }
         taken.push((x, y));
-        let rule = g.city.zone_rule(id);
-        let tag = if rule.mode == 0 {
-            "Open".into()
-        } else {
-            format!(
-                "{}{}",
-                if rule.mode == 1 { "*" } else { "!" },
-                ["", "H", "D", "HD", "E", "HE", "DE", "HDE"][rule.mask as usize]
-            )
-        };
-        c.panel([x - 22., y - 10., 44., 20.], BG);
-        c.rect([x - 22., y + 9., 44., 2.], view::color(lot.kind));
-        c.center(x, y - 8., 0, &tag, if rule.mode == 0 { SOFT } else { GOLD });
+        badge(c, rule, x, y, small);
+        if (g.cursor.0 - x).abs() < if small { 21. } else { 38. } && (g.cursor.1 - y).abs() < 11. {
+            tip = Some((x, y, rule));
+        }
         if taken.len() >= 128 {
             break;
         }
+    }
+    if let Some((x, y, r)) = tip {
+        let x = x.clamp(464., 1088.);
+        c.panel([x - 142., y - 37., 284., 23.], BG);
+        c.center(
+            x,
+            y - 35.,
+            0,
+            &format!(
+                "{}   {}",
+                MODES[usize::from(r.mode)],
+                GROUPS[usize::from(r.mask)]
+            ),
+            WHITE,
+        );
     }
 }
 

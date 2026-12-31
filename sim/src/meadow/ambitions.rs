@@ -112,11 +112,38 @@ impl Ambitions {
             .zip(RECORDS)
             .filter(|(d, _)| *d != 0)
     }
+    pub fn review_day(&self) -> u64 {
+        self.last
+    }
+    pub fn awaiting_decision(&self) -> bool {
+        self.selected()
+            .is_some_and(|i| self.petitions[i].accepted == 0)
+    }
+    pub fn open_petitions(
+        &self,
+    ) -> impl Iterator<Item = (usize, u64, &'static str, &'static str, Option<u8>)> + '_ {
+        self.petitions.iter().enumerate().filter_map(|(i, p)| {
+            (p.opened != 0).then_some((
+                i,
+                p.opened,
+                CHARTERS[i].0,
+                CHARTERS[i].1,
+                (p.accepted != 0).then_some(p.streak),
+            ))
+        })
+    }
+    pub fn review_petition(&mut self, index: usize, opened: u64) -> bool {
+        if opened == 0 || self.petitions.get(index).is_none_or(|p| p.opened != opened) {
+            return false;
+        }
+        self.cursor = index;
+        true
+    }
     pub fn prompt(&self) -> Option<String> {
         let i = self.selected()?;
         let request = &self.petitions[i];
         Some(if request.accepted > 0 {
-            format!("{}   {} / 3 days", CHARTERS[i].1, request.streak)
+            format!("{}   {} of 3 days", CHARTERS[i].1, request.streak)
         } else {
             format!("{} petition   /   Review goals", CHARTERS[i].0)
         })
@@ -354,7 +381,7 @@ impl City {
     pub fn scorecard(&self) -> String {
         let a = &self.world.ambitions;
         format!(
-            "D{} P{} H{} Fame {}",
+            "Day {}  Prosperity {}  Happiness {}  Fame {}",
             self.day(),
             a.prosperity,
             a.happiness,
@@ -363,7 +390,11 @@ impl City {
     }
     pub fn ambition_lines(&self, page: u8) -> Vec<String> {
         let a = &self.world.ambitions;
-        let mut lines = vec![self.scorecard()];
+        let mut lines = vec![format!(
+            "Day {}    Fame {}",
+            self.day(),
+            a.prestige() + self.world.legacy.prestige() + self.world.objectives.fame()
+        )];
         match page {
             0 => {
                 lines.push(format!(
@@ -375,7 +406,7 @@ impl City {
                     let (issuer, condition, tip) = CHARTERS[i];
                     let p = a.petitions[i];
                     lines.extend([
-                        format!("{issuer}   D{}", p.opened),
+                        format!("{issuer}   Day {}", p.opened),
                         condition.into(),
                         if p.accepted == 0 {
                             "Optional   /   Hold for 3 days".into()
@@ -400,7 +431,7 @@ impl City {
                     .filter(|(_, p)| p.done > 0)
                     .take(5)
                 {
-                    lines.push(format!("D{}   {} helped", p.done, CHARTERS[i].0))
+                    lines.push(format!("Day {}   {} helped", p.done, CHARTERS[i].0))
                 }
             }
             1 => {
@@ -435,18 +466,20 @@ impl City {
                 } else if a.project == 0 {
                     "Needs metallurgy and workshop".into()
                 } else {
-                    format!("D{}   {} / {} work", a.project, a.work, WORK)
+                    format!("Day {}   {} of {} work", a.project, a.work, WORK)
                 });
-                lines.push("Two shops max. Debt arrears halt.".into());
+                lines.push("At most two shops. Debt arrears halt.".into());
             }
             2 => {
                 lines.push("P prosperity   H happiness".into());
                 lines.push("Food, services and income matter".into());
                 for (d, title) in a.honors() {
-                    lines.push(format!("D{d}   {title}"))
+                    lines.push(format!("Day {d}   {title}"))
                 }
                 for (d, pop, p, h) in a.trend.iter().rev().step_by(6).take(3) {
-                    lines.push(format!("D{d}   {pop} people P{p} H{h}"))
+                    lines.push(format!(
+                        "Day {d}   {pop} people  Prosperity {p}  Happiness {h}"
+                    ))
                 }
             }
             _ => {

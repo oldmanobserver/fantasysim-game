@@ -21,6 +21,9 @@ enum Event {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Page {
+    // Cache the inherited family line even after a move or the parent's death.
+    #[serde(default)]
+    family: Option<(u64, u8)>,
     home: Id,
     job: Option<Id>,
     hungry: bool,
@@ -75,31 +78,194 @@ impl Journals {
         self.pages.len()
     }
 }
-fn memory(event: Event) -> String {
-    use Event::*;
-    let text = match event {
-        FormerHome(h) => format!("Former home {h}"),
-        Home(h) => format!("Home {h}"),
-        Job(j) => format!("Started at {j}"),
-        Left(j) => format!("Left post {j}"),
-        Friend(f) => format!("Met {}", name(f)),
-        Farewell(f) => format!("Lost touch #{f}"),
-        Hungry => "Short of food".into(),
-        Fed => "Pantry refilled".into(),
-        Gave(f) => format!("Fed {}", name(f)),
-        Received(f) => format!("Meal from #{f}"),
-    };
-    text
-}
-fn name(id: u64) -> String {
-    let given = [
-        "Aster", "Rowan", "Sage", "Pip", "Elm", "Juno", "Ivy", "Finch", "Otis", "Ash", "Bram",
-        "Rue", "Lark", "Nell", "Kit", "Sorrel",
-    ];
-    format!("{} #{id}", given[id as usize % given.len()])
+pub fn address(id: Id) -> String {
+    named_address(id, id)
 }
 
+fn named_address(id: Id, gate: Id) -> String {
+    let vertical = id.abs_diff(gate) == 1;
+    let (along, across) = if vertical {
+        (id % PLANE / SIDE, gate % SIDE)
+    } else {
+        (id % SIDE, gate % PLANE / SIDE)
+    };
+    let number = if id == gate {
+        along + 1
+    } else {
+        along * 2 + 1 + u16::from(id > gate)
+    };
+    let stem = [
+        "Ash", "Briar", "Hazel", "Oak", "Elm", "Ivy", "Beech", "Fox", "Rose", "Pine", "Moss",
+        "Pear", "Lark", "Snow", "Willow", "Alder",
+    ][usize::from(across) % 16];
+    let tail =
+        ["", "bank", "mere", "field", "wood", "hill", "vale", "brook"][usize::from(across) / 16];
+    let suffix = if vertical { "Lane" } else { "Street" };
+    let level = match floor(id) {
+        1 => "Mine ",
+        2 => "Canopy ",
+        3 => "Loft ",
+        _ => "",
+    };
+    format!("{level}{number} {stem}{tail} {suffix}")
+}
+
+fn personal_name(id: u64, roots: u8, family: (u64, u8)) -> String {
+    let given = match roots {
+        2 => [
+            "Dagna", "Borin", "Orik", "Astrid", "Tova", "Gimliar", "Vera", "Garr", "Bera", "Kora",
+            "Ulf", "Gerta", "Tarn", "Runa", "Dori", "Falk",
+        ],
+        4 => [
+            "Neris", "Aelira", "Thalen", "Lyra", "Fael", "Eryl", "Linde", "Sylan", "Maia", "Laer",
+            "Oriel", "Aster", "Nell", "Veya", "Ari", "Fae",
+        ],
+        _ => [
+            "Aster", "Rowan", "Sage", "Pip", "Elm", "Juno", "Ivy", "Finch", "Otis", "Ash", "Bram",
+            "Rue", "Lark", "Nell", "Kit", "Sorrel",
+        ],
+    };
+    let (prefix, suffix) = match family.1 {
+        2 => (
+            [
+                "Iron", "Deep", "Bram", "Rune", "Stone", "Flint", "Fire", "Grey",
+            ],
+            [
+                "hall", "helm", "forge", "beard", "hand", "vein", "ore", "peak",
+            ],
+        ),
+        4 => (
+            [
+                "Moon", "Silver", "Sun", "Mist", "Leaf", "Rose", "Lark", "Star",
+            ],
+            [
+                "leaf", "wood", "veil", "wind", "dew", "bow", "song", "bloom",
+            ],
+        ),
+        _ => (
+            [
+                "Ash", "West", "Black", "Oak", "Red", "Fox", "Birch", "White",
+            ],
+            [
+                "ford", "field", "brook", "hill", "wood", "vale", "bank", "well",
+            ],
+        ),
+    };
+    let key = family.0.saturating_sub(1) as usize;
+    // Rotate over blocks of given names so namesakes meet different surnames.
+    let n = (key % 16 * 17 + key / 16) % 64;
+    format!(
+        "{} {}{}",
+        given[id as usize % 16],
+        prefix[n % 8],
+        suffix[n / 8]
+    )
+}
 impl City {
+    pub fn street_address(&self, id: Id) -> String {
+        named_address(id, self.world.plots.get(&id).map_or(id, |p| p.front))
+    }
+    pub fn workplace_site(&self, who: u64) -> Option<Id> {
+        self.world
+            .services
+            .sites
+            .iter()
+            .find_map(|(&id, s)| s.workers.contains(&who).then_some(id))
+            .or_else(|| {
+                self.world
+                    .castle
+                    .estates
+                    .iter()
+                    .find_map(|(&id, s)| s.workers.contains(&who).then_some(id))
+            })
+            .or_else(|| self.world.economy.residents.get(&who)?.job)
+    }
+    pub fn journal_friend(&self, who: u64) -> Option<u64> {
+        self.world
+            .journals
+            .pages
+            .get(&who)?
+            .friend
+            .filter(|i| self.world.economy.residents.contains_key(i))
+    }
+    pub fn resident_history(&self, who: u64) -> Vec<String> {
+        let Some(r) = self.world.economy.residents.get(&who) else {
+            return Vec::new();
+        };
+        if let Some(p) = self.world.journals.pages.get(&who) {
+            p.events
+                .iter()
+                .rev()
+                .map(|&(day, e)| format!("Day {day}   {}", self.memory(e)))
+                .collect()
+        } else {
+            let mut lines = vec![format!("Settled at {}", self.street_address(r.home))];
+            if self.workplace_site(who).is_some() {
+                lines.push(format!("Joined the staff at {}", self.workplace_label(who)));
+            }
+            lines
+        }
+    }
+    fn family_line(&self, id: u64) -> (u64, u8) {
+        let cached = |key: &u64| self.world.journals.pages.get(key).and_then(|p| p.family);
+        let people = &self.world.economy.residents;
+        let Some(r) = people.get(&id) else {
+            return (id, 1);
+        };
+        if let Some(line) = cached(&id) {
+            return line;
+        }
+        if let (_, Some([parent, _]), _) = self.close_kin(r.home, id) {
+            return cached(&parent).unwrap_or_else(|| {
+                (
+                    parent,
+                    people.get(&parent).map_or(r.ancestry, |p| p.ancestry),
+                )
+            });
+        }
+        (id, r.ancestry)
+    }
+    pub fn resident_name(&self, id: u64) -> String {
+        self.world.economy.residents.get(&id).map_or_else(
+            || "Former resident".into(),
+            |r| personal_name(id, r.ancestry, self.family_line(id)),
+        )
+    }
+    pub fn workplace_label(&self, id: u64) -> String {
+        if let Some(kind) = self.institution_job(id) {
+            return kind.label().into();
+        }
+        if let Some(kind) = self.castle_job(id) {
+            return format!("{kind:?} staff");
+        }
+        let Some(job) = self.world.economy.residents.get(&id).and_then(|r| r.job) else {
+            return "No regular job".into();
+        };
+        let Some(lot) = self.world.lots.get(&job) else {
+            return "Workplace closed".into();
+        };
+        match lot.kind {
+            Commerce => self.venue_name(job),
+            Industry => "Workshop".into(),
+            Farms => "Farm".into(),
+            _ => lot.kind.label().into(),
+        }
+    }
+    fn memory(&self, event: Event) -> String {
+        use Event::*;
+        match event {
+            FormerHome(h) => format!("Former home at {}", address(h)),
+            Home(h) => format!("Home at {}", self.street_address(h)),
+            Job(j) => format!("Started work at {}", self.street_address(j)),
+            Left(j) => format!("Left job at {}", self.street_address(j)),
+            Friend(f) => format!("Met {}", self.resident_name(f)),
+            Farewell(_) => "A friend moved away".into(),
+            Hungry => "Short of food".into(),
+            Fed => "Pantry refilled".into(),
+            Gave(f) => format!("Fed {}", self.resident_name(f)),
+            Received(f) => format!("Meal from {}", self.resident_name(f)),
+        }
+    }
     pub(super) fn journals_day(&mut self) {
         let ticks = self.world.ticks;
         if ticks % 720 != 480 || ticks <= self.world.journals.last_tick {
@@ -121,13 +287,31 @@ impl City {
         // most five tiles per walker even in crowded markets.
         let mut waiting = BTreeMap::<(Id, Id), u64>::new();
         for (&id, r) in people {
+            let family = if journal.pages.get(&id).is_some_and(|p| p.family.is_some()) {
+                None
+            } else {
+                self.close_kin(r.home, id).1.map(|[parent, _]| {
+                    journal
+                        .pages
+                        .get(&parent)
+                        .and_then(|p| p.family)
+                        .unwrap_or_else(|| {
+                            (
+                                parent,
+                                people.get(&parent).map_or(r.ancestry, |p| p.ancestry),
+                            )
+                        })
+                })
+            };
             let page = journal.pages.entry(id).or_insert_with(|| Page {
+                family,
                 home: r.home,
                 job: None,
                 hungry: false,
                 friend: None,
                 events: VecDeque::from([(day, Event::Home(r.home))]),
             });
+            page.family = page.family.or(family);
             page.record(
                 day,
                 r.job.or_else(|| civic.get(&id).copied()),
@@ -210,6 +394,9 @@ impl City {
                 let peer = |n| n > 0 && n <= next && n != id;
                 id > 0
                     && id <= next
+                    && p.family.is_none_or(|(key, roots)| {
+                        key > 0 && key <= next && (1..=7).contains(&roots)
+                    })
                     && p.home < SIZE
                     && p.job.is_none_or(|s| s < SIZE)
                     && self
@@ -252,8 +439,8 @@ impl City {
             .pages
             .get(&id)
             .and_then(|p| p.events.back())
-            .map(|&(day, event)| format!("D{day}  {}", memory(event)));
-        Some((name(id), last))
+            .map(|&(day, event)| format!("Day {day}  {}", self.memory(event)));
+        Some((self.resident_name(id), last))
     }
     pub fn journal_id(&self, home: Option<Id>, index: usize) -> Option<u64> {
         let residents = &self.world.economy.residents;
@@ -272,51 +459,79 @@ impl City {
         }
         residents.keys().nth(index % residents.len()).copied()
     }
+    pub fn family_links(&self, id: u64) -> Vec<(&'static str, u64)> {
+        let people = &self.world.economy.residents;
+        let Some(person) = people.get(&id) else {
+            return Vec::new();
+        };
+        let (spouse, parents, _) = self.close_kin(person.home, id);
+        let mut links = Vec::new();
+        if let Some(partner) = spouse {
+            links.push(("Spouse", partner));
+        }
+        if let Some(pair) = parents {
+            links.extend(pair.map(|p| ("Parent", p)));
+        }
+        for (&child, r) in people {
+            if self
+                .close_kin(r.home, child)
+                .1
+                .is_some_and(|p| p.contains(&id))
+            {
+                links.push(("Child", child));
+            }
+        }
+        links.retain(|(_, pid)| people.contains_key(pid));
+        links
+    }
     pub fn journal_lines(&self, home: Option<Id>, index: usize) -> Vec<String> {
         let Some(id) = self.journal_id(home, index) else {
             return vec!["Waiting for new residents".into()];
         };
         let r = &self.world.economy.residents[&id];
-        let mut lines = vec![
-            format!("{}   Home {}", name(id), r.home),
-            format!("Now   {}", self.activity(id)),
-            if let Some(job) = r.job {
-                let hours = economy::shift(id, self.world.economy.short_shifts);
-                format!(
-                    "{} {job}   {:02}:00 - {:02}:00",
-                    match self.world.lots.get(&job).map(|l| l.kind) {
-                        Some(Use::Farms) => "Farm",
-                        Some(Use::Commerce) => "Market",
-                        Some(Use::Industry) => "Workshop",
-                        _ => "Post",
-                    },
-                    hours.start / 60,
-                    hours.end / 60
-                )
-            } else {
-                "No regular shift".into()
-            },
-            format!("Evenings out   {}", r.leisure_visits),
-            format!("Extra farm meals   {}", self.world.economy.shift_harvest),
-            format!("Meals shared in Vale {}", self.world.journals.shared),
-        ];
-        lines.splice(1..1, self.life_lines(id, r));
+        let mut lines = vec![self.resident_name(id)];
+        lines.extend(self.life_lines(id, r));
+        lines.push(format!("Home   {}", self.street_address(r.home)));
+        let (spouse, parents, children) = self.close_kin(r.home, id);
+        if let Some(i) = spouse {
+            lines.push(format!("Spouse   {}", self.resident_name(i)))
+        }
+        if let Some([a, b]) = parents {
+            lines.push(format!("Parent   {}", self.resident_name(a)));
+            lines.push(format!("Parent   {}", self.resident_name(b)));
+        }
+        if children > 0 {
+            lines.push(format!("Children at home   {children}"))
+        }
+        lines.push(format!("Now   {}", self.activity(id)));
+        if let Some(cargo) = self.carrying_line(id) {
+            lines.push(cargo)
+        }
+        lines.push(self.workplace_label(id));
+        if let Some(job) = r.job {
+            let hours = self
+                .working_hours(id)
+                .expect("assigned job has a timetable");
+            lines.push(format!(
+                "{}   {:02}:00 - {:02}:00",
+                self.street_address(job),
+                hours.start / 60,
+                hours.end / 60
+            ));
+        }
+        lines.push(format!("Evenings out   {}", r.leisure_visits));
         let Some(p) = self.world.journals.pages.get(&id) else {
             lines.push("Check after a live midnight".into());
             return lines;
         };
         lines.push(p.friend.map_or_else(
             || "No close friend yet".into(),
-            |f| format!("Friend {}", name(f)),
+            |f| format!("Friend {}", self.resident_name(f)),
         ));
-        lines.push(
-            p.job
-                .map_or_else(|| "No recorded post".into(), |s| format!("Last post {s}")),
-        );
         lines.push("Latest memories".into());
         for &(day, event) in p.events.iter().rev() {
-            let text = memory(event);
-            lines.push(format!("D{day}   {text}"));
+            let text = self.memory(event);
+            lines.push(format!("Day {day}   {text}"));
         }
         lines
     }
@@ -395,6 +610,7 @@ fn contact_meals_are_local_and_replayable() {
 #[test]
 fn bounded_work_and_hardship_changes() {
     let mut p = Page {
+        family: None,
         home: 1,
         job: None,
         hungry: false,
@@ -408,4 +624,34 @@ fn bounded_work_and_hardship_changes() {
     assert_eq!(p.events.back(), Some(&(39, Event::Hungry)));
     assert!(p.events.contains(&(39, Event::Left(39))));
     assert!(p.events.contains(&(39, Event::Job(40))));
+}
+
+#[test]
+fn names_and_addresses_are_stable_and_readable() {
+    assert_eq!(personal_name(1, 1, (1, 1)), "Rowan Ashford");
+    assert_eq!(personal_name(8, 4, (1, 1)), "Maia Ashford");
+    assert_ne!(personal_name(1, 1, (1, 1)), personal_name(17, 1, (17, 1)));
+    assert_eq!(address(tile(44, 46).unwrap()), "45 Willowmere Street");
+}
+
+#[test]
+fn resident_arrival_uses_the_live_clock_and_street_frontage() {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let road = tile(44, 46).unwrap();
+    c.edit(road, road + 8, Road);
+    c.edit(road + SIDE, road + SIDE + 1, Homes);
+    for _ in 0..90 {
+        c.step();
+    }
+    let person = c.journal_id(None, 0).unwrap();
+    let age = c.live_age(person).unwrap();
+    assert!(c.resident_profile(person).unwrap()[0].contains(&format!("Age {}", age / lives::YEAR)));
+    let residence = c.world.economy.residents[&person].home;
+    assert_eq!(c.street_address(residence), "90 Willowmere Street");
+    assert_eq!(named_address(road - SIDE, road), "89 Willowmere Street");
+    assert_eq!(named_address(road + 1, road), "94 Larkmere Lane");
+    while c.world.ticks < 480 {
+        c.step();
+    }
+    assert_eq!(c.live_age(person), Some(age + 1));
 }

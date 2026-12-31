@@ -258,10 +258,10 @@ impl City {
             format!("Middle {}   Affluent {}", groups[2], groups[3]),
             format!("Top fifth owns {share}% of cash"),
             format!("Moves up {}   Down {}", w.rises, w.falls),
-            format!("Mutual aid {aid}   {gifts} cr given"),
+            format!("Mutual aid {aid}   {gifts} crowns given"),
             format!("Home {id}   {}   {:+} tiers", LABELS[h.class()], h.change),
-            format!("{} cr each   Aid {:+}", h.per_head(), h.gift),
-            format!("Days below 8 cr cash   {}", h.poor_days),
+            format!("{} crowns each   Aid {:+}", h.per_head(), h.gift),
+            format!("Days below 8 crowns cash   {}", h.poor_days),
         ];
         if let Some(a) = self
             .world
@@ -270,7 +270,7 @@ impl City {
             .get(id)
             .filter(|a| a.emergency_due > 0)
         {
-            lines.push(format!("Emergency bills {} cr", a.emergency_due));
+            lines.push(format!("Emergency bills {} crowns", a.emergency_due));
         }
         if self.world.enterprises.hiring
             && self.world.finance.market.is_some()
@@ -294,7 +294,7 @@ impl City {
             ));
         }
         if self.world.finance.housing.is_some() {
-            lines.push(format!("Home equity {} cr", h.equity));
+            lines.push(format!("Home equity {} crowns", h.equity));
         }
         lines
     }

@@ -516,7 +516,7 @@ impl Meadow {
                 if let Err(e) = if self.realm.is_some() {
                     self.save_realm()
                 } else {
-                    self.city.save_verified(&self.menu.root.join("autosave"))
+                    self.save_town(&self.menu.root.join("autosave"))
                 } {
                     self.message = e;
                     self.hud = true

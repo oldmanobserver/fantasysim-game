@@ -34,6 +34,7 @@ enum Action {
     Skip(u8),
     Landscape,
     Start(bool),
+    ExtendedTour,
     Read(usize),
     Write(usize),
     Quit,
@@ -197,7 +198,13 @@ impl Meadow {
                         probe.minute() / 60,
                         probe.minute() % 60,
                         probe.total.people,
-                        if recovered { "    Backup" } else { "" }
+                        if recovered {
+                            "    Backup"
+                        } else if probe.world.journey.is_some() {
+                            "   Guide"
+                        } else {
+                            ""
+                        }
                     ),
                 }
             } else {
@@ -229,6 +236,14 @@ impl Meadow {
         }
         self.menu.session.drag = None;
         self.menu.show(page);
+    }
+    pub(super) fn resume_original(&mut self) {
+        self.menu.playing = true;
+        self.enter(Closed);
+        if self.guided() {
+            self.lesson_action(Button::LeaveLesson);
+        }
+        self.paused = true;
     }
     pub(super) fn open_menu(&mut self) {
         self.enter(Root);
@@ -352,7 +367,7 @@ impl Meadow {
                 | observer_sim::meadow::connected::Policy::Release,
             )) => true,
             RealmOp(atlas::Op::Visit(_)) => self.menu.playing && self.realm.is_none(),
-            Start(_) | Read(_) => self.menu.playing,
+            Start(_) | ExtendedTour | Read(_) => self.menu.playing,
             Write(i) => self.menu.slots[i].occupied,
             Quit => true,
             _ => false,
@@ -367,7 +382,7 @@ impl Meadow {
         } else {
             action
         };
-        if self.realm.is_some() && matches!(action, Start(_) | Read(_) | Quit) {
+        if self.realm.is_some() && matches!(action, Start(_) | ExtendedTour | Read(_) | Quit) {
             if let Err(e) = self.save_realm() {
                 self.enter(Atlas);
                 self.menu.note = e;
@@ -398,6 +413,9 @@ impl Meadow {
                     Landform::Lowlands => Landform::Vale,
                 }
             }
+            ExtendedTour => {
+                self.install(self.blank(), true);
+            }
             Start(guided) => {
                 let mut town = self.blank();
                 if !guided {
@@ -411,6 +429,7 @@ impl Meadow {
                     Ok(msg) => {
                         self.install(city, false);
                         self.message = msg;
+                        self.restore_journey();
                     }
                     Err(e) => {
                         self.slots(false);
@@ -418,7 +437,7 @@ impl Meadow {
                     }
                 }
             }
-            Write(i) => match self.city.save_verified(&slot_path(&self.menu.root, i)) {
+            Write(i) => match self.save_town(&slot_path(&self.menu.root, i)) {
                 Ok(()) => {
                     self.enter(Closed);
                     self.message = format!("Saved to slot {}", i + 1);

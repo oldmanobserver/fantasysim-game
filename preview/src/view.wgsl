@@ -344,6 +344,13 @@ fn vale(v:Vertex)->vec4f{
    let gravel=wash(uv*1.5)*0.25+0.84;
    let scuff=mix(0.77+0.44*grain(floor(uv*21.)),1.,smoothstep(0.025,0.09,footprint));
    base=vec3f(0.61,0.368,0.164)*v.tint.y*gravel*scuff;
+   if v.tint.z < -0.01 {
+     let across = -v.tint.z - 0.02;
+     let rut = 1.-smoothstep(0.018,0.085+footprint,abs(across-0.45));
+     let flecks = wash(uv*13.);
+     let shoulder = smoothstep(0.67,1.04,across+(flecks-0.5)*0.21);
+     base=mix(base*(1.-0.26*rut),vec3f(0.172,0.294,0.049)*(0.43+flecks),shoulder);
+   }
    if v.tint.z>0.01 && v.tint.z<0.49 {
      let q=fract(uv*0.5)*2.-1.;
      let mask=u32(round(v.tint.z*40.))-1u;

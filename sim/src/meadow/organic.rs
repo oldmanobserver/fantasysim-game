@@ -3,7 +3,6 @@
 use super::*;
 use std::collections::BTreeSet;
 
-const LIMIT: usize = 8;
 const RESERVE: i64 = 500;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -27,7 +26,7 @@ impl City {
         let g = &mut self.world.organic;
         g.enabled = !g.enabled;
         if g.enabled {
-            "Family access costs 2 cr per road tile."
+            "Family access costs 2 crowns per road tile."
         } else {
             "New family projects paused. Existing homes remain."
         }
@@ -97,7 +96,7 @@ impl City {
         let name = if level == 1 { "dwarf" } else { "elf" };
         if g.waiting[i] {
             if !self.can_fund_access() {
-                return "Need 502 cr and no arrears".into();
+                return "Need 502 crowns and no arrears".into();
             }
             return if level == 1 {
                 "Need 2x2 dwarf frontage"
@@ -110,13 +109,60 @@ impl City {
             return format!("Latest {} stairs {},{}", name, id % SIDE, id % PLANE / SIDE);
         }
         if !g.landings[i].is_empty() {
-            return if g.landings[i].len() == LIMIT {
-                "Family permits spent".into()
-            } else {
-                format!("Need {} {} residents", g.landings[i].len() * 32, name)
-            };
+            return format!("Find fresh {} frontage", name);
         }
         format!("Awaiting {} families", name)
+    }
+
+    /// Explain the current saved paint using the same reservation pass as the builder.
+    /// Only requested for an inspected vacant surface lot.
+    pub fn family_project_hint(&self, id: Id) -> &'static str {
+        if id >= PLANE
+            || !self
+                .world
+                .lots
+                .get(&id)
+                .is_some_and(|l| l.kind == Homes && l.progress == 0)
+        {
+            return "Style affects surface homes.";
+        }
+        let rule = self.zone_rule(id);
+        if rule.habitat == 1 {
+            return "Surface only. No family project.";
+        }
+        if !self.world.organic.enabled {
+            return "Family projects paused.";
+        }
+        if rule.mode == 2 && rule.mask == 1 {
+            return "Human homes stay on surface.";
+        }
+        if let Some(site) = self.family_plans().iter().find(|p| p.cells.contains(&id)) {
+            return if !self.can_fund_access() {
+                "Need 502 crowns and no arrears"
+            } else if floor(site.landing) == 1 {
+                "Hall reserved. Await next build."
+            } else {
+                "Tree reserved. Await next build."
+            };
+        }
+        let Some(road) = self.door(id) else {
+            return "Needs clear road frontage.";
+        };
+        if self.world.strata.trees.contains(&id) {
+            return "Trees occupy project ground.";
+        }
+        if (1..4).any(|n| {
+            self.world.strata.stairs.contains(&(road + n * PLANE))
+                || self.world.strata.lifts.contains(&(road + n * PLANE))
+        }) {
+            return "Access already on this road tile.";
+        }
+        match (rule.density, rule.mask) {
+            (3, _) => "Need free 4x4 + landing.",
+            (2, _) => "Need free 3x3 + landing.",
+            (_, 4) => "Check 2x3 land, demand and road.",
+            _ => "Check lots, demand and access.",
+        }
     }
 
     pub(super) fn organic_origin(&self, id: Id, pick: u8) -> u8 {
@@ -151,10 +197,10 @@ impl City {
             .iter()
             .enumerate()
             .all(|(i, v)| {
-                v.len() <= LIMIT
+                let mut seen = BTreeSet::new();
+                v.len() <= usize::from(PLANE)
                     && v.iter()
-                        .enumerate()
-                        .all(|(j, &id)| usize::from(floor(id)) == i + 1 && !v[..j].contains(&id))
+                        .all(|&id| usize::from(floor(id)) == i + 1 && seen.insert(id))
             })
     }
 
@@ -174,10 +220,13 @@ impl City {
         for layer in [1, 2] {
             let grants = &self.world.organic.landings[usize::from(layer - 1)];
             let offset = layer * PLANE;
-            if grants.len() >= LIMIT {
-                continue;
+            // Retain site history after clearing, but only count active projects against demand.
+            let mut funded = std::collections::BTreeMap::<Id, u32>::new();
+            for &r in grants.iter().filter(|&&r| self.family_site_present(r)) {
+                *funded
+                    .entry(self.network[(r % PLANE) as usize])
+                    .or_default() += 1;
             }
-            let mut available = LIMIT - grants.len();
             for (&id, l) in self.world.lots.range(..PLANE) {
                 if l.kind != Homes
                     || l.progress != 0
@@ -197,10 +246,7 @@ impl City {
                 if !strict && networks.contains(&(layer, net)) {
                     continue;
                 }
-                let count = grants
-                    .iter()
-                    .filter(|&&r| self.network[(r % PLANE) as usize] == net)
-                    .count();
+                let count = funded.get(&net).copied().unwrap_or_default();
                 if !strict && count > 0 {
                     let local = &self.districts[&net];
                     let families = if layer == 1 {
@@ -208,9 +254,7 @@ impl City {
                     } else {
                         local.elves
                     };
-                    if families < count as u32 * 32
-                        || grants.last().is_some_and(|&r| r % PLANE == road)
-                    {
+                    if families < count * 32 || grants.last().is_some_and(|&r| r % PLANE == road) {
                         continue;
                     }
                 }
@@ -278,10 +322,6 @@ impl City {
                     cells,
                     rule,
                 });
-                available -= 1;
-                if available == 0 {
-                    break;
-                }
             }
         }
         plans
@@ -631,4 +671,27 @@ mod tests {
         assert!(c.organic_focus(1).is_none() && c.world.organic.waiting[0]);
         Ok(())
     }
+}
+
+#[test]
+fn ninth_family_project_can_use_fresh_land() {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    c.world.organic.enabled = true;
+    let a = tile(44, 46).unwrap();
+    c.edit(a, a + 21, Road);
+    c.edit_zone(
+        a + SIDE,
+        a + 2 * SIDE + 21,
+        Homes,
+        ZoneRule {
+            mask: 2,
+            mode: 2,
+            ..Default::default()
+        },
+    );
+    for _ in 0..1080 {
+        c.step();
+    }
+    assert!(c.world.organic.landings[0].len() > 8);
+    assert!(c.valid_organic());
 }

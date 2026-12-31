@@ -11,15 +11,8 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
         let x = i32::from(r.at % SIDE);
         let z = i32::from(r.at / SIDE);
         if r.cave() && g.city.ruins_clear(r.at) {
-            let q = point(r.at);
-            for i in -2i32..=2 {
-                let h = 2.65 - i.abs() as f32 * 0.56;
-                let base = q + V::new(i as f32 * 0.65, 0., -0.62);
-                block(m, base, 0.72, h, 1.55, STONE);
-                block(m, base + V::Y * h, 0.74, 0.15, 1.57, LICHEN);
-            }
-            block(m, q + V::Z * 0.18, 1.26, 1.44, 0.11, [0.045, 0.036, 0.052]);
-            block(m, q + V::Z * 0.18, 0.76, 1.73, 0.11, [0.045, 0.036, 0.052]);
+            cave(m, point(r.at), u32::from(r.at), r.found.is_some());
+            continue;
         } else {
             for i in -s..=s {
                 for j in -s..=s {
@@ -70,7 +63,7 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
             }
         }
         if g.city.ruins_clear(r.at) {
-            let q = point(r.at) + V::Z * if r.cave() { 0.82 } else { 0. };
+            let q = point(r.at);
             block(m, q, 0.81, 0.28, 0.81, SLATE);
             block(m, q + V::Y * 0.28, 0.95, 0.12, 0.95, STONE);
             if r.found.is_none() && r.job == QuestKind::Relic {
@@ -218,4 +211,123 @@ fn creature(m: &mut Mesh, q: V, phase: f32, species: Id) {
             );
         }
     }
+}
+
+// Build an actual arch with a recessed tunnel. The sloping apron lets a camera
+// high above the valley see into the cave without a flat black facade.
+fn cave(m: &mut Mesh, q: V, seed: u32, explored: bool) {
+    let rim = [
+        (-0.69, 0.),
+        (-0.70, 0.62),
+        (-0.55, 1.22),
+        (-0.24, 1.53),
+        (0.16, 1.62),
+        (0.58, 1.17),
+        (0.71, 0.57),
+        (0.69, 0.),
+    ];
+    let opening = rim.map(|(x, y)| q + V::new(x, y, 0.58 - y * 0.38));
+    let inner = opening.map(|p| q + (p - q) * 0.76 - V::Z * 0.73);
+    for i in 0..7 {
+        let a = opening[i];
+        let b = opening[i + 1];
+        let col = STONE.map(|v| v * (0.33 + 0.26 * noise(seed + i as u32)));
+        quad(m, [a, b, inner[i + 1], inner[i]], col);
+        m.tri(
+            inner[i].to_array(),
+            inner[i + 1].to_array(),
+            (q - V::Z * 0.38).to_array(),
+            [0.018, 0.011, 0.027],
+        );
+    }
+    let mut crag = |base: V, r: f32, h: f32, i: u32| {
+        let n = noise(seed + i);
+        let shade = STONE.map(|v| v * (0.55 + n * 0.63));
+        let waist = base + V::new((n - 0.5) * 0.23, h * 0.72, -0.08);
+        let cap = base + V::new((n - 0.5) * 0.27, h, -0.15);
+        let contour = |j: usize| {
+            let t = j as f32 * std::f32::consts::TAU / 7.;
+            let edge = (t.cos() * V::X + t.sin() * V::Z)
+                * r
+                * (0.86 + noise(seed + i * 7 + j as u32) * 0.25);
+            [base + edge, waist + edge * 0.79, cap + edge * 0.51]
+        };
+        for j in 0..7 {
+            let [a, b, c] = contour(j);
+            let [d, e, f] = contour((j + 1) % 7);
+            quad(m, [a, b, e, d], shade);
+            quad(m, [b, c, f, e], shade.map(|v| v * 1.14));
+            m.tri(
+                c.to_array(),
+                (cap + V::Y * 0.08).to_array(),
+                f.to_array(),
+                if n > 0.35 { LICHEN } else { shade },
+            );
+        }
+    };
+    for (i, (x, y, z, r, h)) in [
+        (0., -0.09, -0.96, 0.88, 2.29),
+        (-0.44, 1.29, -0.09, 0.58, 1.29),
+        (0.36, 1.47, -0.11, 0.54, 0.81),
+        (-1.04, -0.08, -0.17, 0.74, 2.04),
+        (1.04, -0.1, -0.2, 0.68, 1.91),
+        (-1., -0.08, 0.45, 0.39, 1.11),
+        (1., -0.07, 0.49, 0.4, 0.88),
+        (1.43, -0.07, 0.32, 0.38, 0.69),
+        (-1.38, -0.06, 0.36, 0.39, 0.53),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        crag(q + V::new(x, y, z), r, h, i as u32);
+    }
+    for j in 0..14 {
+        let side = if j % 2 == 0 { 1. } else { -1. };
+        let p = q + V::new(
+            side * (0.52 + noise(seed + j) * 0.88),
+            -0.04,
+            0.68 + noise(seed + j + 57) * 0.63,
+        );
+        crag(
+            p,
+            0.09 + 0.13 * noise(seed + j + 90),
+            0.09 + 0.18 * noise(seed + j + 170),
+            j + 9,
+        );
+    }
+    for j in 0..6 {
+        let p = q + V::new(
+            (noise(seed + j) - 0.5) * 0.27,
+            0.012 + j as f32 * 0.002,
+            -0.26 + j as f32 * 0.28,
+        );
+        m.ring(p.to_array(), 0.41, 0., 0.02, 7, [0.44, 0.29, 0.16]);
+    }
+    for (i, x) in [-1.25, 1.22].into_iter().enumerate() {
+        canopy::flowers(m, q + V::new(x, 0., 0.87), seed + i as u32);
+        let t = q + V::new(x * 0.56, 0., 0.84);
+        block(m, t, 0.07, 0.67, 0.07, WOOD);
+        m.ring((t + V::Y * 0.57).to_array(), 0.05, 0.13, 0.11, 6, SLATE);
+        m.ring(
+            (t + V::Y * 0.68).to_array(),
+            0.11,
+            0.,
+            0.26,
+            6,
+            if explored { [0.07, 0.93, 0.85] } else { AMBER },
+        );
+    }
+    if explored {
+        institutions::landmarks::flag(m, q + V::new(-0.43, 2.49, -0.21), [0.02, 0.67, 0.56]);
+    }
+}
+#[test]
+fn drake_cave_has_a_recessed_floor_and_survey_marker() {
+    let mut unseen = Mesh::default();
+    let mut explored = Mesh::default();
+    cave(&mut unseen, V::ZERO, 21, false);
+    cave(&mut explored, V::ZERO, 21, true);
+    assert!(explored.0.len() > unseen.0.len());
+    assert!(unseen.0.iter().any(|p| p[2] < 0. && p[3] == 0.018));
+    assert!(explored.0.iter().flatten().all(|x| x.is_finite()));
 }

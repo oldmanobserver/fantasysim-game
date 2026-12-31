@@ -6,7 +6,7 @@ pub(super) fn chart(c: &mut Canvas<Button>, g: &Meadow) {
     let r = &town.world.neighbors.circuit;
     let sea = &town.world.realms;
     frame(c, [233., 67., 655., 510.]);
-    c.text(250., 82., 2, "COPPER ROAD", GOLD);
+    c.button([246., 76., 180., 30.], "Back to towns", RouteDetail, false);
     c.text(515., 84., 1, town.circuit_state(), WHITE);
     c.text(
         250.,
@@ -76,7 +76,7 @@ pub(super) fn chart(c: &mut Canvas<Button>, g: &Meadow) {
         250.,
         327.,
         0,
-        "Pay shop 12 cr    Copperdeep pays 18    One trip each week",
+        "Pay shop 12 crowns    Copperdeep pays 18    One trip each week",
         GOLD,
     );
     c.text(250., 366., 2, "HAVEN    /    River Lark", GOLD);
@@ -133,7 +133,7 @@ pub(super) fn chart(c: &mut Canvas<Button>, g: &Meadow) {
             250. + i as f32 * 153.,
             489.,
             0,
-            &format!("D{day} {}", if shallow { "Low" } else { "" }),
+            &format!("Day {day} {}", if shallow { "Low" } else { "" }),
             WHITE,
         );
         c.text(
@@ -157,7 +157,12 @@ pub(super) fn chart(c: &mut Canvas<Button>, g: &Meadow) {
             );
         }
     } else {
-        c.button([249., 537., 237., 32.], "Reservoir 160 cr", River(0), false);
+        c.button(
+            [249., 537., 237., 32.],
+            "Reservoir 160 crowns",
+            River(0),
+            false,
+        );
         c.text(499., 545., 0, "Store wet season flow for drought", WHITE);
     }
 }

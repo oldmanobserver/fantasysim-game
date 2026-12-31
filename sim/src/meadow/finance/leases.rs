@@ -129,7 +129,7 @@ impl City {
                 "No access"
             };
             lines.push(format!(
-                "{mark} {label}   {access}   {} cr",
+                "{mark} {label}   {access}   {} crowns",
                 f.households[&id].cash
             ));
             if let Some(l) = f.leases.get(&id) {

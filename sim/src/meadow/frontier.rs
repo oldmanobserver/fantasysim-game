@@ -244,7 +244,7 @@ impl City {
             format!("Score {:+}   Above 0 wins", p.score),
             "Below 0 risks a crossing".into(),
             format!("Damage {}   Crews {}", p.damage, flag(p.repairs)),
-            "20 cr per repair day".into(),
+            "20 crowns per repair day".into(),
             if p.blocked() {
                 "Trade blocked by siege or damage"
             } else {
@@ -252,7 +252,7 @@ impl City {
             }
             .into(),
             "Buy at 65 goodwill and open gate".into(),
-            format!("Tolls {:+} cr    Cost {}", p.tolls, p.spent),
+            format!("Tolls {:+} crowns    Cost {}", p.tolls, p.spent),
             "Ceasefire keeps borders".into(),
         ]
     }

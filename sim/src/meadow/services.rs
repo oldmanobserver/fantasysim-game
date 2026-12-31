@@ -2,6 +2,43 @@
 //! castle posts. One district's unused service capacity cannot cross a break.
 use super::*;
 use std::collections::BTreeSet;
+/// Once fitted, a clinic can specialize in additional beds or acute injury care.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Wing {
+    Ward,
+    Trauma,
+}
+impl Wing {
+    pub fn cost(self) -> i64 {
+        match self {
+            Self::Ward => 160,
+            Self::Trauma => 220,
+        }
+    }
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Ward => "Ward",
+            Self::Trauma => "Trauma",
+        }
+    }
+}
+
+/// A preview and a live inspection use the same dimensions, rates, and units.
+pub struct CareReport {
+    pub plan: CivicPlan,
+    pub workers: u32,
+    pub active: bool,
+    pub recovery_design: bool,
+    pub design: u32,
+    pub terrain: u32,
+    pub staff: u32,
+    pub limit: u32,
+    pub rate: u32,
+    pub base_places: u32,
+    pub places: u32,
+    pub speed: u32,
+    pub wing: Option<Wing>,
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Kind {
     TownHall,
@@ -34,6 +71,7 @@ pub enum Kind {
     Archive,
     Druids,
     LifeTree,
+    Arena,
 }
 use Kind::*;
 pub const ALL: [Kind; 15] = [
@@ -79,6 +117,7 @@ impl Kind {
             Forge => "Dwarven forge",
             Grove => "Elven grove",
             Watch => "Watch house",
+            Arena => "Skyball arena",
             Fire => "Fire station",
             Kitchen => "Soup kitchen",
             Shelter => "Night shelter",
@@ -113,6 +152,7 @@ impl Kind {
             Forge => "Dwarf crafts and industry",
             Grove => "Elven healing and culture",
             Watch => "Street safety",
+            Arena => "Hosts Skyball matches",
             Fire => "Stops local lightning fires",
             Kitchen => "Farm meals for hungry homes",
             Shelter => "Beds ease local crowding",
@@ -138,7 +178,7 @@ impl Kind {
             return 3;
         }
         match self {
-            TownHall | Hospital | University | Academy | Forge | Grove => 3,
+            Arena | TownHall | Hospital | University | Academy | Forge | Grove => 3,
             _ => 2,
         }
     }
@@ -166,6 +206,7 @@ impl Kind {
             Forge => 660,
             Grove => 580,
             Watch => 270,
+            Arena => 800,
             Fire => 350,
             Kitchen => 240,
             Shelter => 290,
@@ -193,6 +234,7 @@ impl Kind {
         match self {
             University | Library | Temple | Fire | Watch => 75,
             Hospital | Forge | Grove => 60,
+            Arena => 64,
             Granary => 24,
             Kitchen => 16,
             Shelter => 12,
@@ -486,6 +528,29 @@ impl City {
             }
         }
     }
+    pub fn hospital_places(&self, network: Option<Id>) -> u32 {
+        self.hospital_allocations()
+            .filter(|(_, net, _)| network.is_none_or(|n| *net == n))
+            .map(|(_, _, n)| n)
+            .sum()
+    }
+    pub(super) fn hospital_allocations(&self) -> impl Iterator<Item = (CivicPlan, Id, u32)> + '_ {
+        self.world.services.sites.iter().filter_map(|(&root, s)| {
+            if s.kind != Hospital || s.progress < 6 || s.staff == 0 {
+                return None;
+            }
+            let road = self.service_road(root)?;
+            let net = self.network[road as usize];
+            let plan = self.world.civics.get(root);
+            let funding = self.finance_budget() + 15 * u32::from(self.world.ambitions.medicine());
+            let capacity = s.capacity(plan.style)
+                * u32::from(s.staff)
+                * funding
+                * self.world.budgets.service(s.kind)
+                / (10000 * u32::from(s.kind.required()));
+            (net != SIZE && capacity > 0).then_some((plan, net, capacity))
+        })
+    }
     pub fn service_lines(&self, id: Id) -> Vec<String> {
         let Some(root) = self.service_at(id) else {
             return vec![];
@@ -500,10 +565,16 @@ impl City {
                 s.staff,
                 s.kind.required()
             ),
-            format!("Serve {} of {}   Total {}", s.served, s.demand, s.total),
+            format!("Served {} of {} eligible", s.served, s.demand),
+            format!("Base places   {}", s.kind.capacity()),
             format!("Base upkeep {} crowns/day", s.kind.upkeep()),
         ];
         match s.kind {
+            Hospital => {
+                let capacity = s.capacity(self.world.civics.get(root).style);
+                lines.push(format!("With design   {capacity} places"));
+                lines.push("Staff and funding adjust supply".into());
+            }
             Kitchen => lines.push(format!(
                 "Vale meals sent {}",
                 self.world.services.kitchen_meals
@@ -512,9 +583,9 @@ impl City {
             _ => {}
         }
         lines.push(if let Some(i) = self.service_road(root) {
-            format!("Road {} / {}", i % SIDE, i % PLANE / SIDE)
+            format!("Road {} / {}", i % SIDE + 1, i % PLANE / SIDE + 1)
         } else if let Some(i) = s.road {
-            format!("Restore road {} / {}", i % SIDE, i % PLANE / SIDE)
+            format!("Restore road {} / {}", i % SIDE + 1, i % PLANE / SIDE + 1)
         } else {
             "Add a road beside the site".into()
         });
@@ -743,8 +814,8 @@ impl City {
 fn district_trial() -> Result<serde_json::Value, String> {
     let mut city = City::new(46, [36, 12, 16, 30, 24]);
     let x = tile(42, 24).unwrap();
-    city.edit(x, x + 9 * SIDE, Road);
-    for j in 0..4 {
+    city.edit(x, x + 12 * SIDE, Road);
+    for j in 0..5 {
         let start = x + 3 * j * SIDE;
         city.edit(start + 1, start + 80, Road);
         city.edit(start + SIDE + 1, start + SIDE + 80, Homes);
@@ -769,7 +840,7 @@ fn district_trial() -> Result<serde_json::Value, String> {
             library = site
         }
     }
-    for _ in 0..420 {
+    for _ in 0..620 {
         city.step();
         if city.total.people >= 1000 && city.total.elves >= 60 {
             break;
@@ -949,6 +1020,12 @@ fn neighbourhood_relief() -> Result<(), String> {
     c.edit(road + SIDE, road + SIDE + 22, Homes);
     c.edit(road + 8 - 4 * SIDE, road + 11 - SIDE, Farms);
     for _ in 0..1460 {
+        // Seed an established, crowded community to exercise overflow beds.
+        for (&id, lot) in &c.world.lots {
+            if lot.kind == Homes && lot.progress == 5 && c.world.plots.contains_key(&id) {
+                c.world.society.grown_family(id, 6);
+            }
+        }
         c.step();
     }
     let shelter = &c.world.services.sites[&(r + 3)];

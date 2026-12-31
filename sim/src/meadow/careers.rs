@@ -148,8 +148,8 @@ impl City {
                             "Zone farms for food",
                             "Zone shops for deliveries",
                             "Zone industry for jobs",
-                            "Clinic 300 cr for care",
-                            "School 450 cr for skills",
+                            "Clinic 300 crowns for care",
+                            "School 450 crowns for skills",
                         ][desk]
                     } else if d.pending[desk] > 0 {
                         "Wait for building crews"
@@ -376,7 +376,7 @@ impl City {
         } else {
             lines.push("Select a home or workplace".into());
             lines.push("Staff a school for lessons".into());
-            lines.push("Skilled +1 cr, master +2 cr".into());
+            lines.push("Skilled +1 crown, master +2 crowns".into());
         }
         lines
     }

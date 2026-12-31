@@ -70,7 +70,7 @@ impl Government {
         if self.history.len() == 12 {
             self.history.pop_front();
         }
-        self.history.push_back(format!("D{day}  {detail}"));
+        self.history.push_back(format!("Day {day}  {detail}"));
     }
     fn session(&mut self, c: &mut City, day: u64, world: u64, map: u64) {
         use Mandate::*;
@@ -168,7 +168,7 @@ impl Government {
         let label = if self.mandate == Care { "home" } else { "firm" };
         self.record(
             day,
-            format!("{:?} grant / 6 cr to {label} {id}", self.mandate),
+            format!("{:?} grant / 6 crowns to {label} {id}", self.mandate),
         );
     }
 }

@@ -466,7 +466,7 @@ mod tests {
     #[test]
     fn atomic_pair_and_recovery() -> Result<(), String> {
         let root = std::env::temp_dir().join(format!(
-            "fo-cr-{}-{}",
+            "fo-crowns-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

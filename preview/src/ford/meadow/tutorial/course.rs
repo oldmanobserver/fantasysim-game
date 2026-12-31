@@ -154,6 +154,15 @@ impl Progress {
 }
 #[derive(Default)]
 pub(crate) struct Training {
+    pub(super) opening: bool,
+    pub(super) journey: u8,
+    pub(super) completed: u16,
+    pub(super) resume: u8,
+    pub(super) before: [i64; 4],
+    pub(super) decision: u8,
+    pub(super) practiced: bool,
+    pub(in crate::ford::meadow) can_review: bool,
+    pub(in crate::ford::meadow) view: Option<camera::ViewStep>,
     pub(crate) number: u8,
     pub(crate) previous: Option<Box<Meadow>>,
     pub(super) progress: Progress,
@@ -171,14 +180,44 @@ pub(crate) struct Training {
 }
 impl Meadow {
     pub(super) fn steps(&self) -> &'static [Step] {
-        if self.training.number == 0 {
+        if let Some(s) = self.journey_steps() {
+            s
+        } else if self.settlement() {
+            settlement::OPENING
+        } else if self.training.number == 0 {
             STEPS
         } else {
             COURSE[self.training.number as usize - 1]
         }
     }
     pub(crate) fn lesson_line(&self, i: usize) -> usize {
+        if self.training.journey != 0 {
+            return MAIN_VOICE
+                + settlement::VOICE.len()
+                + journey::LESSONS[..self.training.journey as usize - 1]
+                    .iter()
+                    .map(|s| s.len())
+                    .sum::<usize>()
+                + i;
+        }
+        if let Some(step) = self.view_step() {
+            return MAIN_VOICE + 35 + step as usize;
+        }
         if self.training.number == 0 {
+            if let Some((index, ..)) = self.report_prompt() {
+                if self.settlement() && index == 0 {
+                    return MAIN_VOICE + 31;
+                }
+                return REPORT_START + index;
+            }
+            if self.settlement() {
+                return MAIN_VOICE
+                    + if self.paused && matches!(self.steps()[i].0, Wait) {
+                        30
+                    } else {
+                        i
+                    };
+            }
             // Reuse the chapter's Freehand explanation and the gold-line drag cue.
             if matches!(STEPS[i].0, Choose(RoadShape(2))) {
                 let roads = COURSE[3];
@@ -239,7 +278,7 @@ impl Meadow {
                 ..Default::default()
             };
         }
-        self.start_tutorial();
+        self.start_extended_tour();
         if n <= 5 {
             foundations::prepare(self, n);
         } else if n <= 8 {
@@ -326,7 +365,7 @@ impl Meadow {
     }
     pub(crate) fn exercise_step(&mut self) {
         let i = self.lesson.unwrap();
-        let (task, title, _) = self.steps()[i];
+        let (task, title, _) = self.guided_step(i);
         panel::draw(self);
         match task {
             Choose(_) | Run(_) => {

@@ -6,24 +6,27 @@ pub fn metro(rows: i32) -> Result<City, String> {
     }
     let mut c = City::new(46, [36, 12, 16, 30, 24]);
 
+    // Use deeper plots and longer streets for the full metropolitan
+    // benchmark so that it reaches 10,000 without overfilling the homes.
+    let (stride, block, frontage) = if rows == 19 { (6, 60, 55) } else { (5, 48, 44) };
     for layer in 0..2 {
         let at = |x, z| layer * PLANE + tile(x, z).unwrap();
         if layer == 1 {
-            c.build_layer(at(0, 0), at(95, rows * 5 - 1), Build::Dig)?;
+            c.build_layer(at(0, 0), at(block * 2 - 1, rows * stride - 1), Build::Dig)?;
         }
         for row in 0..rows {
-            let z = 5 * row + 3;
-            for x in [0, 48] {
+            let z = stride * row + 3;
+            for x in [0, block] {
                 for (a, b, y, k) in [
-                    (0, 46, 0, Road),
-                    (0, 43, 1, Homes),
+                    (0, block - 2, 0, Road),
+                    (0, frontage - 1, 1, Homes),
                     (0, 10, -3, Farms),
                     (11, 18, -1, Commerce),
                     (19, 28, -1, Industry),
                     (29, 36, -1, Commerce),
-                    (37, 46, -3, Farms),
+                    (37, block - 2, -3, Farms),
                 ] {
-                    let end = if y < 0 { -1 } else { y };
+                    let end = if k == Homes { stride - 4 } else { y.max(-1) };
                     // This stress town deliberately stacks two matching neighborhoods.
                     // Both deeds must opt in, just as they would in Free Build.
                     let start = at(x + a, z + y);

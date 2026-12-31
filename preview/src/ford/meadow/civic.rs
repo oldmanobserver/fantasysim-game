@@ -2,10 +2,17 @@
 use super::super::ui::{Canvas, GOLD, SOFT};
 use super::*;
 use Button::Civic;
+mod care;
+mod portrait;
+pub(super) use portrait::{miniature, service_card, Portraits};
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Action {
+    Rotate,
+    Zoom,
+    CareDetails,
     Style(u8),
+    Wing(Id, services::Wing),
     Access,
     Site,
     Catalogue(bool),
@@ -17,6 +24,19 @@ impl Meadow {
         self.mark = true;
         self.hud = true;
         match a {
+            Action::Rotate => self.portraits.angle = (self.portraits.angle + 1) % 8,
+            Action::Zoom => self.portraits.zoom = (self.portraits.zoom + 1) % 3,
+            Action::CareDetails => self.portraits.details = !self.portraits.details,
+            Action::Wing(id, wing) => {
+                self.message = match self.city.fit_clinic_wing(id, wing) {
+                    Ok(()) => format!(
+                        "{} wing added. Undo restores the previous clinic.",
+                        wing.label()
+                    ),
+                    Err(err) => err,
+                };
+                self.world = true;
+            }
             Action::Catalogue(signatures) => {
                 if self.signatures != signatures {
                     self.facility = None;
@@ -50,12 +70,36 @@ impl Meadow {
     }
 }
 
-pub(super) fn options(c: &mut Canvas<Button>, g: &Meadow) {
-    let (x, y) = if g.tray == 3 {
-        (15., 357.)
+pub(super) fn catalogue(signatures: bool) -> [services::Kind; 15] {
+    use services::Kind::*;
+    if signatures {
+        services::SIGNATURES
     } else {
-        (916., 282.)
-    };
+        [
+            TownHall, Bank, Granary, Guild, Forge, University, Library, Academy, Temple, Grove,
+            Hospital, Kitchen, Shelter, Watch, Fire,
+        ]
+    }
+}
+
+pub(super) fn hovered(c: &Canvas<Button>, g: &Meadow) -> Option<services::Kind> {
+    let (x, y) = g.cursor;
+    c.buttons.iter().find_map(|([a, b, w, h], action)| {
+        if let Button::Facility(kind) = action {
+            if x >= *a && x < a + w && y >= *b && y < b + h {
+                return Some(*kind);
+            }
+        }
+        None
+    })
+}
+
+pub(super) fn care_site(c: &mut Canvas<Button>, g: &Meadow, id: Id) {
+    care::card(c, g, Some(id));
+}
+pub(super) fn options(c: &mut Canvas<Button>, g: &Meadow) {
+    let (x, y) = (15., 357.);
+    portrait::main_card(c, g);
     let signature = g.facility.and_then(|k| k.signature());
     let style = signature.unwrap_or(g.civic.style);
     ribbon::frame(c, [x, y, 267., 262.]);
@@ -109,7 +153,9 @@ pub(super) fn options(c: &mut Canvas<Button>, g: &Meadow) {
         Civic(Action::Access),
         g.civic.access > 0,
     );
-    let hint = if g.estate.is_some() {
+    let hint = if g.facility == Some(services::Kind::Hospital) {
+        "Care requires road access."
+    } else if g.estate.is_some() {
         "Castles use the surface."
     } else if style == 0 {
         "Auto follows neighbors."
@@ -118,7 +164,7 @@ pub(super) fn options(c: &mut Canvas<Button>, g: &Meadow) {
     };
     c.text(x + 10., y + 208., 0, hint, SOFT);
     let preview = if g.facility.is_none() && g.estate.is_none() && !g.tool.special() {
-        "Select a civic site.".into()
+        "Choose a building.".into()
     } else if style == 0 {
         "Choose a design for details.".into()
     } else {
@@ -194,4 +240,14 @@ fn signature_catalogue_exposes_every_design_and_preserves_access() {
         .buttons
         .iter()
         .any(|(_, b)| *b == Button::Facility(services::Kind::Library)));
+}
+
+#[test]
+fn catalogues_cover_every_service() {
+    for (page, mut expected) in [(false, services::ALL), (true, services::SIGNATURES)] {
+        let mut actual = catalogue(page);
+        actual.sort();
+        expected.sort();
+        assert_eq!(actual, expected);
+    }
 }

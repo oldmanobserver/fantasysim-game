@@ -313,6 +313,13 @@ mod device {
             source(&score::wave(Sound::Town))?,
             source(&score::wave(Sound::Build))?,
             spoken(4)?,
+            spoken(30)?,
+            spoken(31)?,
+            spoken(32)?,
+            spoken(super::super::tutorial::MAIN_VOICE)?,
+            spoken(super::super::tutorial::MAIN_VOICE + 20)?,
+            spoken(super::super::tutorial::MAIN_VOICE + 29)?,
+            spoken(super::super::tutorial::MAIN_VOICE + 31)?,
         ] {
             let player = MediaPlayer::new()?;
             player.SetVolume(0.)?;

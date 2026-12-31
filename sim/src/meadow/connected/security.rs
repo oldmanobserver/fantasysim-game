@@ -285,7 +285,7 @@ impl Security {
         camp.raids = camp.raids.saturating_add(1);
         camp.stolen = camp.stolen.saturating_add(u64::from(loss));
         Some(format!(
-            "{} stole {loss} {} / {} left / claim {} cr",
+            "{} stole {loss} {} / {} left / claim {} crowns",
             camp.faction(),
             l.key.goods(),
             x.qty,

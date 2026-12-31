@@ -34,7 +34,7 @@ impl Issue {
             Self::Bread => "Bread prices",
             Self::Clinic => "Healers on call",
             Self::Guild => "Guild contracts",
-            Self::Academy => "School bursaries",
+            Self::Academy => "School funding request",
             Self::Welcome => "New neighbors",
         }
     }
@@ -248,7 +248,15 @@ impl City {
     }
     pub fn event_prompt(&self) -> Option<String> {
         let (issue, opened) = self.world.ambitions.hearings.pending?;
-        Some(format!("{} / by D{}", issue.title(), opened + WINDOW - 1))
+        Some(format!(
+            "{} / Decide by Day {}",
+            issue.title(),
+            opened + WINDOW - 1
+        ))
+    }
+    pub fn hearing_deadline(&self) -> Option<(&'static str, u64)> {
+        let (issue, opened) = self.world.ambitions.hearings.pending?;
+        Some((issue.title(), opened + WINDOW - 1))
     }
     pub fn event_lines(&self) -> Vec<String> {
         let a = &self.world.ambitions;
@@ -260,12 +268,12 @@ impl City {
             format!("Treasury   {} crowns", f.cash)
         }];
         if let Some((issue, opened)) = h.pending {
-            lines.push(format!("{}   D{}", issue.title(), opened));
+            lines.push(format!("{}   Day {}", issue.title(), opened));
             lines.push(issue.cause().into());
-            lines.push(format!("Council acts on D{}", opened + WINDOW));
+            lines.push(format!("Council acts on Day {}", opened + WINDOW));
             lines.push("10 days of joy and prosperity".into());
             if issue == Issue::Bread {
-                lines.push("A pays 20 to up to 5 poor homes".into());
+                lines.push("A gives up to 5 homes 20 crowns each".into());
             }
             for (key, vote) in [
                 ("A", Vote::First),
@@ -274,7 +282,7 @@ impl City {
             ] {
                 let p = issue.plan(vote);
                 let cost = if f.unlimited { 0 } else { p.fee };
-                lines.push(format!("{key}   {}   {cost} cr", p.name));
+                lines.push(format!("{key}   {}   {cost} crowns", p.name));
                 lines.push(format!("Joy {:+}  Prosperity {:+}", p.joy, p.wealth));
                 if let Some(i) = p.study {
                     lines.push(format!(
@@ -286,24 +294,24 @@ impl City {
             }
         } else if let Some(r) = h.history.back() {
             let p = r.issue.plan(r.vote);
-            lines.push(format!("D{}   {}", r.on, r.issue.title()));
-            lines.push(format!("{}   {} cr", p.name, r.spent));
+            lines.push(format!("Day {}   {}", r.on, r.issue.title()));
+            lines.push(format!("{}   {} crowns", p.name, r.spent));
             if r.issue == Issue::Bread && r.vote == Vote::First {
-                lines.push(format!("Families received {} cr", r.relief));
+                lines.push(format!("Families received {} crowns", r.relief));
             }
             if let Some(i) = p.study {
                 lines.push(format!("{} +{}", FIELDS[i], r.study));
             }
-            lines.push(format!("D{} to D{}", r.on + 1, r.on + TERM));
+            lines.push(format!("Day {} to Day {}", r.on + 1, r.on + TERM));
             lines.push(format!("Joy {:+}  Prosperity {:+}", p.joy, p.wealth));
-            lines.push(format!("Next review from D{}", r.on + INTERVAL));
+            lines.push(format!("Next review from Day {}", r.on + INTERVAL));
         } else {
             lines.push("Settle homes, then wait for".into());
             lines.push("the daily review from day 2.".into());
         }
         lines.push(format!("Manual rulings   {}", h.manual));
         for r in h.history.iter().rev().take(2) {
-            lines.push(format!("D{}   {}", r.on, r.issue.plan(r.vote).name));
+            lines.push(format!("Day {}   {}", r.on, r.issue.plan(r.vote).name));
         }
         lines
     }
@@ -322,6 +330,18 @@ mod tests {
         c.project(1, None);
         assert!(c.event_prompt().unwrap().contains("Healers"));
         c
+    }
+    #[test]
+    fn school_deadline_matches_automatic_delegation() {
+        let mut c = docket();
+        c.world.ambitions.hearings.pending = Some((Issue::Academy, 2));
+        assert_eq!(c.hearing_deadline(), Some(("School funding request", 4)));
+        assert!(c.event_lines().iter().any(|s| s == "Council acts on Day 5"));
+        c.project(2, None);
+        assert!(c.event_prompt().unwrap().contains("Decide by Day 4"));
+        c.project(1, None);
+        assert_eq!(c.hearing_deadline(), None);
+        assert_eq!(c.rulings(), 0);
     }
     #[test]
     fn hearing_spends_once_and_expires() {

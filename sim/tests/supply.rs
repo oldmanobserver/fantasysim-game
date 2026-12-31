@@ -227,12 +227,12 @@ fn indoor_fields_are_exempt_from_weather_bills() -> Result<(), String> {
         let cost = if level == 1 { 0 } else { 3 * farms };
         assert!(c
             .season_lines()
-            .contains(&format!("3 cr per field   {cost} total")));
+            .contains(&format!("3 crowns per field   {cost} total")));
         c.project(271 - c.day(), None);
         for _ in 0..720 {
             c.step();
         }
-        assert!(c.season_lines().contains(&format!("Spent {cost} cr")));
+        assert!(c.season_lines().contains(&format!("Spent {cost} crowns")));
         assert!(c.valid_finance());
     }
     Ok(())

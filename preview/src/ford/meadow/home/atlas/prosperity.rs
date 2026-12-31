@@ -102,7 +102,7 @@ impl Meadow {
                     y,
                     0,
                     &if s.aid {
-                        format!("{:+} cr", s.transfer)
+                        format!("{:+} crowns", s.transfer)
                     } else {
                         "Off".into()
                     },
@@ -115,9 +115,9 @@ impl Meadow {
         let [food, jobs, open, paid] = self.city.prosperity();
         let (_, paused, failed) = self.city.world.enterprises.health();
         c.text(86.,422.,1,&format!("Map {id}   /   Food {food}%    Jobs {jobs}%    Firms open {open}%    Bills paid {paid}%"),GOLD);
-        c.text(86.,465.,0,&format!("Temporary closures {paused}    Bankrupt {failed}    Missed meals {}    Basket {} cr",self.city.world.economy.relief.missed,self.city.world.finance.price),WHITE);
+        c.text(86.,465.,0,&format!("Temporary closures {paused}    Bankrupt {failed}    Missed meals {}    Basket {} crowns",self.city.world.economy.relief.missed,self.city.world.finance.price),WHITE);
         if let Some(s) = cycle {
-            c.text(86.,501.,0,&format!("Harvest {}%    Shop and workshop orders {}%    Lowest daily score {}    Aid received {} cr    Sent {} cr",s.crop(),s.demand(),s.low.map_or("-".to_string(),|v|v.to_string()),s.received,s.sent),WHITE);
+            c.text(86.,501.,0,&format!("Harvest {}%    Shop and workshop orders {}%    Lowest daily score {}    Aid received {} crowns    Sent {} crowns",s.crop(),s.demand(),s.low.map_or("-".to_string(),|v|v.to_string()),s.received,s.sent),WHITE);
             button(
                 c,
                 [352., 96., 244., 39.],
@@ -150,7 +150,7 @@ impl Meadow {
             86.,
             624.,
             0,
-            "Poor is below 8 cr per person. Higher Gini means a wider cash gap.",
+            "Poor is below 8 crowns per person. Higher Gini means a wider cash gap.",
             SOFT,
         );
         button(c, [935., 603., 245., 43.], "World Atlas", Back);

@@ -1,5 +1,48 @@
 # Alder Vale | Free Build
 
+## One pass through First Settlement
+
+Start **New Game > First Settlement** for the revised walkthrough. Follow the gold target. Cyan marks the currently inspected property. Some choices are locked during guided steps. After graduation the same town stays open, paused, with normal controls available.
+
+**Explore your settlement** starts after the clinic. Time runs briefly, then pauses for six required camera exercises. Drag with the right mouse button or press W, A, S or D. Zoom in and out with the wheel or the plus and minus keys. Turn with Q or E or drag sideways with the middle mouse button. Move, rotate and zoom in either direction at any time. Perform the requested movement once to unlock Continue. Moving back keeps your credit. Click Continue or press Enter when ready after each pan, zoom and rotation exercise. Press G or click Reset. Double-click the highlighted cottage or press Enter to focus on it. Choose **Continue to school** to return to the street. Find Camera controls in the F1 Guide during free play.
+
+The 30 settlement steps follow eight chapters in one town. The gold outline shows what to do next. Dimmed controls unlock in free play. Enter takes the suggested button action. Drag the marked plots yourself.
+
+1. **A new beginning** — Choose Dirt, draw a street and reserve cottage plots with Human only.
+2. **Welcome home** — The clock starts after zoning. Inspect a cottage at the first pause. Pick any resident to read their journal.
+3. **Feeding the village** — Open Zone again. The brush resets to everyone for the farm and market.
+4. **Three peoples** — Reserve plots using Elf only and Dwarf only. Wait for both family projects, then press F to descend and R to climb.
+5. **Local care** — Open Civic to return to the street and place a clinic.
+6. **First challenge** — Choose School and pick one of the eight sites opposite the homes and farm.
+7. **Town accounts** — At midnight compare income and bills. Try the optional tax preview and cancel, or press Enter in Treasury to move on. No tax change takes effect.
+8. **You're in charge** — The journey screen shows completed chapters and suggests the next one. Start with jobs, try Opening Night or The People's Voice early, or enter Free play. Press Space to resume the town.
+
+## Your journey
+
+All 16 chapters use the town you began in First Settlement. Select **Chapters** to revisit the list. **Next** names the destination. From free play, use **F1 Guide > Town tutorials**. Use **Menu > Save Game** to keep the town and progress together. Opening lessons resume at a safe checkpoint. Later chapters restart their instructions on the saved map. Existing construction stays in place. Review any new spending, policy changes or advance of time before committing.
+
+- **Settle the valley** — First Settlement, A Place to Work, Room to Grow and A Diverse Community. Add jobs and extend your street. Choose ownership rules for new homes.
+- **Connect the neighborhoods** — Connecting the Town, Caring for Citizens, A Day in Their Lives and Opening Night. Bridge the river with stone, try a freehand or curved branch, compare clinic and school needs, follow a neighbor and build a Skyball arena. Match fast forward runs the entire town, including bills and food use.
+- **Manage growth** — A Hungry Neighborhood, Balancing the Books, The People's Voice and Forming a Council. Protect food deliveries, choose a budget, preview a vote with local savings and assumed trust of 50, then choose a real response. Review eligible advisors and petitions.
+- **Go beyond the valley** — Our Neighbors, Beyond the Frontier, Protecting the Realm and A Lasting Legacy. Track a caravan, negotiate a pact, recover a relic, staff a Keep and choose a pledge.
+
+Use **Show me how** for a target outline in later lessons. **City needs** shows current staffing and demand. Inspect a site during construction when prompted. **Exit** returns you to free play with the town paused. Keep roads connected and allow workers to reach their jobs.
+
+**Tutorial chapters** also offers eleven independent practice scenarios. These use separate towns and checkpoints for experiments. The 16-chapter Journey entry starts a new First Settlement. To continue your existing journey, load its save and use F1.
+
+## Free play
+
+1. **1. **Clinic.** Open Civic > More buildings for 15 Services and 15 Signatures in free play. Choose Clinic directly for a preview. Healing shows daily recovery points per injured household, including the displayed bonus. Inspect the building later and hover over the recovery factors. A staffed clinic can add one permanent wing. A ward adds 50% of base capacity for 160 crowns. A trauma wing adds 20 recovery units a day for 220 crowns. Recovery is measured per injured household per day. A 30% bonus takes the daily rate from 100 to 130. The best eligible recovery bonus on a connected network applies. Care places measure capacity separately. A staffed hospital adds care places on its own road network.
+2. **City decisions.** Treasury distinguishes booked income from current population. In Balancing the Books, preview a tax change and cancel. In free play, browse Housing. Select Living goals, open Sound accounts and pin it to the map. In free play, use Treasury > Services to review a department, or Loans & trade to review a loan or relief. Apply confirms a change. History compares daily income and bills for seven or thirty days. Goals shows automatic achievements alongside the petition ledger. Watch the first midnight review.
+3. **People.** Open Council > Journals. Use Find resident to type part of a name, then open a journal. Family tree links living relatives on record. Return through a relative's journal to explore another generation. Ages are available from arrival. Each workplace sets its hours. Council can shorten the town workday. Groceries travel home. Carriers can also take furnishings from a workshop to a business.
+4. **Homes.** Use Inspect on a zone or a building. Read the rule on the left and check the actual household on the right. Click a name for a journal. Apply parcel changes one property. Group updates adjacent matching plots together. Existing households stay.
+5. **Family projects.** Restricted determines who may settle. Style sets the surface appearance. For a treehouse, paint a clear 2 by 3 block of Elf-only Homes with Auto site beside a road. For a dwarf hall try 2 by 2 Dwarf-only Homes. Larger density choices require 3 by 3 or 4 by 4. Leave room for access, at least 502 crowns and no arrears. Inspect vacant lots for project status. Ordinary cottages can still develop where a family project does not fit.
+6. **Finding places.** With Inspect active, use Places & map to filter addresses or select a marker. Inspect a property, reopen the map and bookmark it for the session. F and R change viewing height. Home returns to ground.
+7. **Neighbors.** Compare diplomatic trust with town goodwill. Visit Haven and return. Open Routes and reservoir for freight and water controls. From City > Exploration, use Frontiers for a surface survey. Keep the route clear and resume so a company can leave. Mine expeditions follow a separate path through Land and stairs.
+8. **After graduation.** Choose Civic > Skyball arena and reserve a three by three site beside a road for 800 crowns. Commerce never creates arenas. Once the arena opens with staff, choose Council > Neighborhood life > Find arena and resume until the scheduled match at 18:00. Inspect the arena during play for visitors and the Kites versus Drakes score. The first cup runs on day one, repeats weekly and finishes at 21:00. Save during a match and load it, then watch spectators head out. Commerce sites can grow into bakeries, pubs, restaurants, inns, taverns, tea houses, breweries, banquet halls and markets. Grocery shopping remains available across these businesses. Social events depend on road access, staffing and household food supplies.
+
+For a disruption test, try a temporary road closure in a separate save. Watch deliveries, access and attendance, then reconnect the road. Record the step, time, selected property and unexpected result. Use the same playtest log for all ten topics.
+
 ## Exploring the new build
 
 Choose **New Game**. First Settlement keeps the original valley. For Free Play, click Terrain to cycle through Alder Vale, High ridges and Low meadows. Each town remembers its contours. The protected river, resources and construction rules remain common to all three. The terrain control changes the shape of the land within the valley.
@@ -356,13 +399,13 @@ Open **F1 > Advisor and history** to browse 26 topics or mute individual subject
 
 ## Streets, neighbors and ruins
 
-In First Settlement, step 41 opens a wide view of the street. Select **Freehand**, then hold the left mouse button at **1**, drag to **2** and release. You can curve the route. Each new dirt tile costs two crowns. Right-drag to pan, use the wheel to zoom or press **G** to find the route again. Select **Snap to grid** to continue or skip this optional road.
+In **Connecting the Town**, bridge the river with stone. Each new stone tile costs five crowns. To practice a branch on the far bank, choose **Freehand** and drag from **1** to **2**, or try **Curved**. Choose **Snap to grid** when ready to continue.
 
-First Settlement ends with road practice, a resident journal, a visit to Haven and a 40-crown survey. The lesson leaves threats off. Keep playing and resume the clock to watch the survey company return.
+In **A Day in Their Lives**, follow a resident. Later, **Our Neighbors** introduces trade and **Beyond the Frontier** sends an expedition to recover a relic.
 
 ### Drawing and following roads
 
-Select **Road** and choose dirt or stone. **Snap to grid** follows the rows. **Straight line** joins two points at any angle. **Freehand** follows the pointer while you hold the left button. The last two options apply on the surface. Select an alignment first to start with dirt.
+Select **Road** and choose dirt or stone. **Snap to grid** follows the rows. **Straight line** joins two points at any angle. **Freehand** smooths small movements as you draw. **Curved** uses the middle sample of your drag to bend one arc between the endpoints. These three alternatives to the grid apply on the surface. Select an alignment first to start with dirt.
 
 The small squares trace the planned travel line. The surrounding tiles reserve the frontage. A blocked tile cancels the whole freehand or straight route. Cross an existing road for a junction. Each changed tile is charged once, including an upgrade. Undo reverses the whole drag. The underlying network, crossing prices and land use remain tile based. N follows the road on horseback.
 
@@ -493,11 +536,21 @@ With threats on, a surviving animal may leave a cleared site. It moves across op
 
 ### An expedition without combat
 
-Choose **City > Defense > Frontiers**. Scout up to twelve sites for 40 crowns each. Keep a way open from the nearest street. Three companies choose their own destinations. A successful return brings six research points. Removing a completed castle can leave a ruin with a twelve-point relic. The history book records the site, discovery and return. Building over a route can interrupt retrieval.
+Choose **City > Exploration > Frontiers**. Scout up to twelve sites for 40 crowns each. Keep a way open from the nearest street. Three companies choose their own destinations. A successful return brings six research points. Removing a completed castle can leave a ruin with a twelve-point relic. The history book records the site, discovery and return. Building over a route can interrupt retrieval.
 
 Threats are optional and affect the whole city. With threats enabled, check pressure, patrols and retreat costs. A staffed keep on the road network can protect an expedition. Turn threats off to continue peacefully.
 
+## City Needs
+
+Open **City** or **Civic > More buildings** to check the same fourteen categories. Hover over a row for the reason behind its status. Use the button at the right to start zoning or select a building. **Home details** shows families waiting and the number of extra beds needed. Newly settled families fit their first homes. A growing household may need more space later.
+
+**Shortage** identifies a gap. **Review** suggests checking conditions, including staffing and road access. **Optional** leaves the decision to you. For example, a town with at least 24 residents and culture below 50 can see a suggestion for a temple. Defence depends on the threat setting, patrols, shelter and active attacks. A keep gives early warning, a refuge adds shelter and a citadel supplies defensive operations.
+
+On the map, **Alerts and Decisions** shows time-sensitive requests, warnings and updates. Review a request, locate the affected home or read a resident's journal when those options appear. The history holds up to 32 entries during the current session. You can respond through the day shown on a council request. The council acts the following day if you leave it unanswered.
+
 ## Civic buildings
+
+Hover over a building to compare its daylight preview. Select it to keep the preview open. Use **Rotate** and **Zoom in** to inspect it. The clinic's healing rate is per injured household per day. Capacity tells you how many people it can serve.
 
 Choose a service in **Civic** and pick Human, Dwarven, Elven or Multicultural architecture. Auto chooses a style at placement using nearby residents. **Serves** defaults to Everyone and can reserve access for one people independently of the design. **Site** switches between the surface, a prepared tunnel and a canopy deck. Castles stay on the surface and use **Crew** to select eligible staff.
 
@@ -626,19 +679,17 @@ During the day, residents without a job can walk along nearby streets to visit n
 
 Homes and shops with space for private landings get stone retaining walls along the water. The walls follow the river bend between docks. Removing the waterfront zoning restores the natural edge where no other site needs the bank. Existing towns pick up the change when loaded.
 
-## First settlement
+## Journey controls and narration
 
-The 55-step lesson uses the same controls as Free Play. Cycle Everyone to Human and reserve the first plots for cottages. Choose Open, then turn off Human for the next block. Dwarves and elves can settle side by side, each on a separate plot. Open the farm to everyone, select only Elf for the market and only Dwarf for the workshop. Choose elven architecture for the clinic across the road. Everyone can use it. Inspect the clinic to see the healing rate and which staff and location bonuses apply.
-
-After the town grows, inspect a human cottage and turn on Community overlay. Look for !H at the cottages, !DE over the neighboring block, !E at the market and !D at the forge. Descend into the furnished hall and rise to the treehouse. Finishing or skipping resets the brush and keeps the rules you painted.
+In **A Diverse Community**, choose who can move into new homes. In **Caring for Citizens**, choose a service and architectural style. Changing a civic building’s appearance leaves the service open to everyone.
 
 The next button or unfinished tiles pulse in gold, even while paused. Press the backtick key to switch between pulsing and steady outlines. F12 turns the bundled English tutorial voice off or on. Turning it back on repeats the current instruction. Esc ends narration when you skip.
 
 F11 cycles through soft, clear and muted audio, including speech. You can also use F1 > Audio after the lesson. The score plays quietly under spoken guidance. The guide uses pre-rendered neural narration and works offline. Listen for birds in the canopy, carts in town and echoing tools in the mine. Switching away silences playback by default. Use Settings on the home screen to save preferences for future sessions.
 
-All controls stay visible. Select the gold-outlined button or press Enter to activate it. For roads, hold the left mouse button at one end and drag to the other. For zones, drag between opposite corners. Release inside the outline to paint the preview. Short drags leave the remaining tiles outlined. You can overlap painted tiles to finish a single gap. Click once on the marked square to place the clinic or inspect a home. Esc skips the lesson and leaves the same town paused. Check Treasury for the cost of growth and Goals for research and living objectives.
+Follow the gold outline to explore each report. Enter advances the main task. For roads, hold the left mouse button at one end and drag to the other. For zones, drag between opposite corners. Release inside the outline to paint the preview. Short drags leave the remaining tiles outlined. You can overlap painted tiles to finish a single gap. Click once on the marked square to place the clinic or inspect a home. Esc skips the lesson and leaves the same town paused. Check Treasury for the cost of growth and Goals for research and living objectives.
 
-After Resume, the clock runs at 12x until the village is ready. Inspect the clinic and a home, then try Lower, Dwarf Hall, Raise, Treehouse and Surface in turn. If switching windows paused the clock early, select Resume. After Keep playing, press Space to continue at normal speed.
+After Resume, the clock runs at 12x until the village is ready. Inspect the clinic and a home, then press F twice to descend, R twice to rise to the treehouse and Home to return. If switching windows paused the clock early, select Resume. After choosing Free play, press Space to continue at normal speed.
 
 The map spans 124 by 124 tiles on each of four levels. Roads bridge the river. Zoning stops at the water and resumes on the opposite bank. Place civic sites fully on dry land. Some homes and shops with clear river frontage gain a pier and a moored boat. These are scenic details. Freight still uses the existing transport simulation.
 

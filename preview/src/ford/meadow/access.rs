@@ -25,6 +25,7 @@ pub(super) enum Action {
     Guide,
     Advice(alerts::Command),
     Lessons,
+    ReviewTown,
     Mono,
     Lens,
     Hide,
@@ -52,6 +53,11 @@ impl Meadow {
         self.stroke = None;
         match a {
             Advice(cmd) => self.advisor_action(cmd),
+            ReviewTown => {
+                self.access.help = false;
+                self.access.focus = None;
+                self.guide_choices();
+            }
             Lessons => {
                 self.access.help = false;
                 self.access.focus = None;
@@ -185,7 +191,7 @@ impl Meadow {
     }
 }
 
-const GUIDE: [(&str, &str); 6] = [
+const GUIDE: [(&str, &str); 8] = [
     (
         "Start a village in the central clearing. Time starts automatically.",
         "Im Zentrum ein Dorf anlegen. Die Zeit startet automatisch.",
@@ -194,17 +200,22 @@ const GUIDE: [(&str, &str); 6] = [
         "Or draw a road with 1 and paint homes beside it with 3.",
         "Oder mit 1 eine Strasse ziehen und mit 3 Wohnraum markieren.",
     ),
+    ("Camera controls", "Kamerasteuerung"),
     (
-        "WASD move, Q/E turn, middle drag orbits. Space pauses.",
-        "WASD bewegen, Q/E drehen, mittlere Maus ziehen. Leertaste Pause.",
+        "Move with W, A, S, D or drag with the right mouse button.",
+        "W, A, S, D oder rechte Maustaste ziehen zum Bewegen.",
     ),
     (
-        "R/F up/down, Home surface, Ctrl+R reset. B treasury.",
-        "R/F hoch/tief, Pos1 Boden, Strg+R Standard. B Finanzen.",
+        "Zoom with the wheel or + and -. Turn with Q, E or middle drag.",
+        "Mausrad oder + und - zoomen. Q, E oder mittlere Taste drehen.",
     ),
     (
-        "Double-click to focus, Esc to leave. F7 hall, F8 treehouse.",
-        "Doppelklick fokussiert, Esc beendet. F7 Halle, F8 Baumhaus.",
+        "G resets the view. Double-click a building to focus.",
+        "G setzt die Ansicht zurueck. Doppelklick zeigt das Haus.",
+    ),
+    (
+        "R raises, F lowers. Home returns to the surface.",
+        "R hoch, F tief. Pos1 zur Oberflaeche.",
     ),
     (
         "Tab or arrows move focus. Enter selects. Esc returns.",
@@ -249,8 +260,8 @@ const TIPS: [(&str, &str); 7] = [
         "Lieferung unterwegs. L > Food zeigt die Mahlzeit.",
     ),
     (
-        "Food arrived. O opens goals. Try a clinic near homes.",
-        "Essen geliefert. O zeigt Ziele. Klinik nahe am Wohnraum.",
+        "Food arrived. Press O to review your goals.",
+        "Essen geliefert. O zeigt Ziele.",
     ),
     (
         "B opens the treasury. Clear late bills before expanding.",
@@ -294,7 +305,13 @@ fn guide(c: &mut Canvas<Button>, g: &Meadow) {
         287.,
         144.,
         2,
-        if m.german {
+        if g.training.can_review {
+            if m.german {
+                "Stadtleitfaden"
+            } else {
+                "Town guide"
+            }
+        } else if m.german {
             "ALDER VALE    /    ERSTE SCHRITTE"
         } else {
             "ALDER VALE    /    FIRST STEPS"
@@ -334,7 +351,7 @@ fn guide(c: &mut Canvas<Button>, g: &Meadow) {
         }
         for (i, (day, line)) in m.bells.log.iter().enumerate() {
             let y = 248. + i as f32 * 40.;
-            c.text(287., y, 1, &format!("D{day}"), GOLD);
+            c.text(287., y, 1, &format!("Day {day}"), GOLD);
             c.text(395., y, 1, line, WHITE);
         }
         c.button(
@@ -366,10 +383,16 @@ fn guide(c: &mut Canvas<Button>, g: &Meadow) {
     for (i, (en, de)) in lines.iter().enumerate() {
         c.text(
             287.,
-            190. + i as f32 * 34.,
+            178. + i as f32 * 25.,
             2,
             if m.german { de } else { en },
-            if i == 5 { SOFT } else { WHITE },
+            if i == 2 {
+                GOLD
+            } else if i == 7 {
+                SOFT
+            } else {
+                WHITE
+            },
         );
     }
     for (i, (en, de, a)) in ACTIONS.iter().enumerate() {
@@ -419,6 +442,18 @@ fn guide(c: &mut Canvas<Button>, g: &Meadow) {
         false,
     );
     // Keep Shift+Tab from the first control a direct route to Close.
+    if g.training.can_review {
+        c.button(
+            [548., 128., 230., 40.],
+            if m.german {
+                "Stadtlektionen"
+            } else {
+                "Town tutorials"
+            },
+            Access(ReviewTown),
+            false,
+        );
+    }
     let last = c.buttons.len() - 1;
     c.buttons.swap(last - 1, last);
 }

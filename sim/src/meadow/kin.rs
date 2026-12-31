@@ -235,6 +235,29 @@ impl City {
                     .is_none_or(|(i, d, n)| known(i) && d <= now && n >= 0)
         })
     }
+    pub(in crate::meadow) fn close_kin(
+        &self,
+        home: Id,
+        id: u64,
+    ) -> (Option<u64>, Option<[u64; 2]>, usize) {
+        let Some(f) = self.world.society.population.families.get(&home) else {
+            return (None, None, 0);
+        };
+        let spouse = f.partner.and_then(|(partner, _)| {
+            if id == f.head {
+                Some(partner)
+            } else if id == partner {
+                Some(f.head)
+            } else {
+                None
+            }
+        });
+        (
+            spouse,
+            f.parents.get(&id).copied(),
+            f.parents.values().filter(|pair| pair.contains(&id)).count(),
+        )
+    }
     pub fn family_lines(&self, selected: Option<Id>) -> Vec<String> {
         let p = &self.world.society.population;
         let mut lines = vec![
@@ -248,15 +271,15 @@ impl City {
             lines.push("Awaiting live midnight".into());
             return lines;
         };
-        lines.push(format!("Home {h}   Head {}", f.head));
+        lines.push(format!("Head   {}", self.resident_name(f.head)));
         lines.push(f.partner.map_or("No current spouse".into(), |(i, d)| {
-            format!("Spouse {i}   Live day {d}")
+            format!("Spouse {}   Day {d}", self.resident_name(i))
         }));
         if let Some((i, d, n)) = f.inheritance {
-            lines.push(format!("Succeeded {i} on live day {d}"));
-            lines.push(format!("Inherited account {n} cr"));
+            lines.push(format!("Succeeded {} on day {d}", self.resident_name(i)));
+            lines.push(format!("Inherited account {n} crowns"));
             if f.inherited_bills > 0 {
-                lines.push(format!("Inherited bills {} cr", f.inherited_bills));
+                lines.push(format!("Inherited bills {} crowns", f.inherited_bills));
             }
         }
         if !f.history.is_empty() {
@@ -273,7 +296,7 @@ impl City {
                     Result90::Pending => "in review",
                 };
                 lines.push(format!(
-                    "G{} {place} {}d {}cr {state}",
+                    "G{} {place} {}d {}crowns {state}",
                     u64::from(r.generation) + 1,
                     r.waiting,
                     r.bills
@@ -299,7 +322,10 @@ impl City {
             lines.push(format!("Old age   {}y   {job}", m.age / YEAR));
         }
         for (id, [a, b]) in f.parents.iter().rev().take(7) {
-            lines.push(format!("Child {id}   Parents {a}, {b}"));
+            lines.push(format!("Child   {}", self.resident_name(*id)));
+            for parent in [a, b] {
+                lines.push(format!("Parent   {}", self.resident_name(*parent)));
+            }
             if let Some(r) = self.world.economy.residents.get(id) {
                 lines.push(format!("Roots   {}", r.heritage()));
             }

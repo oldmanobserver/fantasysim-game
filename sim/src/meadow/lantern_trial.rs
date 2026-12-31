@@ -31,7 +31,10 @@ fn populate(c: &mut City, target: usize) -> Result<(), String> {
     let mut remaining = target
         .checked_sub(c.world.economy.residents.len())
         .ok_or("Target below baseline")?;
-    for z in (1..95).step_by(3).filter(|z| *z < 38 || *z > 60) {
+    for z in (1..i32::from(SIDE) - 1)
+        .step_by(3)
+        .filter(|z| *z < 38 || *z > 60)
+    {
         if remaining == 0 {
             break;
         }
@@ -50,7 +53,8 @@ fn populate(c: &mut City, target: usize) -> Result<(), String> {
                     Homes
                 };
                 if kind == Homes {
-                    let n = c.family(id).0 as usize;
+                    // Both rows are single-tile plots, with room for three.
+                    let n = c.family(id).0.min(3) as usize;
                     if n > remaining {
                         continue;
                     }
@@ -67,7 +71,10 @@ fn populate(c: &mut City, target: usize) -> Result<(), String> {
     c.rebuild();
     c.undo.clear();
     if remaining != 0 || c.world.economy.residents.len() != target {
-        return Err("Population mismatch".into());
+        return Err(format!(
+            "Expected {target} residents, found {} with {remaining} still to place",
+            c.world.economy.residents.len()
+        ));
     }
     Ok(())
 }
@@ -162,6 +169,14 @@ pub fn lantern_check() -> Result<Value, String> {
         json!({"midnight":large_midnight(10000)?,"street":street,"customs":customs,"utilities":utilities,"trials":trials}),
     )
 }
+#[test]
+fn full_load_fits_without_overcrowding() -> Result<(), String> {
+    let mut c = lantern_town()?;
+    populate(&mut c, 10_000)?;
+    assert!(!c.short_on_housing());
+    Ok(())
+}
+
 #[test]
 fn mixed_load_replay() {
     measure(256).unwrap();

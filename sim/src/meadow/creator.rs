@@ -434,10 +434,10 @@ impl City {
             .into(),
         );
         if let Some(day) = c.award {
-            lines.push(format!("Keeper of the Crossing  D{day}"))
+            lines.push(format!("Keeper of the Crossing  Day {day}"))
         } else if let Some(i) = &c.timer {
             lines.push(format!(
-                "{} / {} days   Due D{}",
+                "{} / {} days   Due Day {}",
                 self.day() - i.from,
                 c.duration,
                 i.due
@@ -448,7 +448,7 @@ impl City {
             lines.push("Interruption restarts the count.".into())
         }
         for (d, e) in c.events.iter().rev().take(3) {
-            lines.push(format!("D{d}   {e:?}"))
+            lines.push(format!("Day {d}   {e:?}"))
         }
         lines
     }

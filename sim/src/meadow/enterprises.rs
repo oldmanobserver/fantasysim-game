@@ -732,7 +732,7 @@ impl City {
                         && self.world.society.open(**i)
                 })
                 .count();
-            out.push(format!("{label} {id}   Founded D{}", b.founded));
+            out.push(format!("{label} {id}   Founded Day {}", b.founded));
             if b.training > 0 {
                 out.push(format!("Cross-training {}d left", b.training));
             }
@@ -746,7 +746,7 @@ impl City {
             };
             out.push(format!("{area}  Rivals {rivals}  Wear {}/6", b.wear));
             if let Some(s) = &b.stake {
-                out.push(format!("Home {} / {} cr left", s.home, s.remaining));
+                out.push(format!("Home {} / {} crowns left", s.home, s.remaining));
             }
             if b.cooperative {
                 out.push("Local cooperative".into());
@@ -780,7 +780,7 @@ impl City {
             } else if let Some(since) = b.bankrupt {
                 let n = 7u64.saturating_sub((self.world.ticks + 240) / 720 - since);
                 out.push("Bankrupt / payroll failed".into());
-                out.push("Restart needs 44 cr or city".into());
+                out.push("Restart needs 44 crowns or city".into());
                 out.push("Try Bank credit or exports".into());
                 out.push(format!("Trade review in {n} live days"));
                 if r.hiring && !b.cooperative && b.kind != Farms {
@@ -816,7 +816,7 @@ impl City {
                         if b.kind == Industry && self.world.finance.market.is_some() {
                             "Limited export orders"
                         } else if b.kind == Industry {
-                            "Export premium +3 cr"
+                            "Export premium +3 crowns"
                         } else {
                             "Shorter customer queues"
                         }
@@ -825,7 +825,7 @@ impl City {
                 } else {
                     out.push(format!("Profit run {} / 35 days", b.profitable));
                     let cost = b.fitout(site.district);
-                    out.push(format!("{cost} cr + payroll reserve"));
+                    out.push(format!("{cost} crowns + payroll reserve"));
                 }
             }
         } else {

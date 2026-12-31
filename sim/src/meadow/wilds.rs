@@ -232,6 +232,30 @@ impl City {
             && !self.world.strata.trees.contains(&i)
             && !self.world.strata.protected.contains(&i)
     }
+    pub fn departure_status(&self, r: &Ruin, paused: bool) -> &'static str {
+        let w = &self.world.wilds;
+        if self.world.economy.residents.is_empty() {
+            return "Waiting for residents";
+        }
+        if self.trail(r.at).is_none() {
+            return "Clear a path to a road";
+        }
+        if !w.teams.iter().any(|t| t.route.is_empty()) {
+            return "All companies are away";
+        }
+        if r.contract
+            && !r
+                .clone()
+                .recruit(&w.heroes, self.world.ticks, self.threats_enabled())
+        {
+            return "Waiting for rested recruits";
+        }
+        if paused {
+            "Resume to send explorers"
+        } else {
+            "Ready for the next departure"
+        }
+    }
     pub fn scout_ruin(&mut self) -> Result<usize, String> {
         self.discover(false)
     }

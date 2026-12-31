@@ -32,6 +32,16 @@ struct Memorial {
     ancestry: u8,
     post: Option<Id>,
 }
+// New residents get their deterministic age immediately, before the first live midnight.
+fn arrival_age(id: u64, roots: u8, seed: u64) -> u32 {
+    let life = span(roots);
+    let mix = id.wrapping_mul(7919) ^ seed;
+    if id.is_multiple_of(11) {
+        life.end - 40 - (mix % YEAR as u64) as u32
+    } else {
+        life.grown.max(20 * YEAR) + (mix % (45 * YEAR) as u64) as u32
+    }
+}
 impl Population {
     fn remember(&mut self, id: u64, day: u64, resident: &Resident) {
         let age = self
@@ -54,6 +64,10 @@ impl Population {
 impl Society {
     pub(in crate::meadow) fn has_births(&self) -> bool {
         self.population.births > 0
+    }
+    #[cfg(test)]
+    pub(in crate::meadow) fn grown_family(&mut self, home: Id, size: u32) {
+        self.population.sizes.insert(home, size);
     }
     pub(in crate::meadow) fn base_size(&self, home: Id, original: u32) -> u32 {
         self.population
@@ -103,7 +117,16 @@ impl City {
             .is_some_and(|r| self.can_work(id, r.ancestry))
     }
     pub(in crate::meadow) fn live_age(&self, id: u64) -> Option<u32> {
-        self.world.society.population.ages.get(&id).copied()
+        self.world
+            .society
+            .population
+            .ages
+            .get(&id)
+            .copied()
+            .or_else(|| {
+                let r = self.world.economy.residents.get(&id)?;
+                Some(arrival_age(id, r.ancestry, u64::from(self.world.seed)))
+            })
     }
     pub(in crate::meadow) fn can_work(&self, id: u64, roots: u8) -> bool {
         self.live_age(id).is_none_or(|a| a >= span(roots).grown)
@@ -176,14 +199,12 @@ impl City {
         let w = &mut self.world;
         for (&id, r) in &w.economy.residents {
             let life = span(r.ancestry);
-            let age = w.society.population.ages.entry(id).or_insert_with(|| {
-                let mix = id.wrapping_mul(7919) ^ u64::from(w.seed);
-                if id.is_multiple_of(11) {
-                    life.end - 40 - (mix % YEAR as u64) as u32
-                } else {
-                    life.grown.max(20 * YEAR) + (mix % (45 * YEAR) as u64) as u32
-                }
-            });
+            let age = w
+                .society
+                .population
+                .ages
+                .entry(id)
+                .or_insert_with(|| arrival_age(id, r.ancestry, u64::from(w.seed)));
             *age = age.saturating_add(1);
             changed |= *age == life.grown;
             if w.society.arrivals.get(&r.home) != Some(&id) {
@@ -353,10 +374,15 @@ impl City {
     pub fn population_lines(&self, selected: Option<Id>) -> Vec<String> {
         let p = &self.world.society.population;
         let kids = p.ages.keys().filter(|&&id| !self.working_age(id)).count();
-        let elders = p
-            .ages
+        let elders = self
+            .world
+            .economy
+            .residents
             .iter()
-            .filter(|(id, a)| **a >= span(self.world.economy.residents[id].ancestry).elder)
+            .filter(|(id, r)| {
+                self.live_age(**id)
+                    .is_some_and(|a| a >= span(r.ancestry).elder)
+            })
             .count();
         let mut lines = vec![
             format!("{} residents", self.total.people),
@@ -383,11 +409,12 @@ impl City {
                 .iter()
                 .filter(|(_, r)| r.home == h)
             {
-                let age = p
-                    .ages
-                    .get(&id)
-                    .map_or("Arriving".into(), |a| format!("{} years", a / YEAR));
-                lines.push(format!("#{id}   {age}   {}", resident.heritage()));
+                let age = self.live_age(id).unwrap_or_default() / YEAR;
+                lines.push(format!(
+                    "{}   {age}y   {}",
+                    self.resident_name(id),
+                    resident.heritage()
+                ));
             }
         }
         lines

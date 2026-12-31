@@ -222,7 +222,15 @@ fn midnight_rites_share_a_real_main() -> Result<(), String> {
     replay.restore(&c.encode()?)?;
     for town in [&mut c, &mut replay] {
         town.utility_action(road, UtilityAction::Widen)?;
+        // Connected hospital care can change household moves and the academy roster.
+        // Give replacement scholars seven staffed rites to reach veteran output.
         for _ in 0..8 {
+            day(town);
+        }
+        for _ in 0..7 {
+            if town.world.mana.bonus[1] == 16 {
+                break;
+            }
             day(town);
         }
         assert_eq!(town.world.mana.grid, 8);

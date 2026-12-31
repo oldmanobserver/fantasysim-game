@@ -112,7 +112,7 @@ impl Associations {
     pub fn lines(&self) -> Vec<String> {
         let mut lines = vec![self.award.map_or_else(
             || "No grant this week".into(),
-            |i| format!("12 cr grant / {}", NAMES[i]),
+            |i| format!("12 crowns grant / {}", NAMES[i]),
         )];
         let festivals = [
             "Market fair",
@@ -122,13 +122,16 @@ impl Associations {
         ];
         for (i, g) in self.groups.iter().enumerate() {
             lines.push(format!(
-                "{}   {} homes   {} cr",
+                "{}   {} homes   {} crowns",
                 NAMES[i], g.members, g.fund
             ));
             lines.push(format!("Influence {}   Awards {}", g.influence, g.awards));
-            lines.push(format!("Built {} cr   Festivals {}", g.sponsored, g.feasts));
+            lines.push(format!(
+                "Built {} crowns   Festivals {}",
+                g.sponsored, g.feasts
+            ));
         }
-        lines.push(format!("Hearth relief   {} cr", self.groups[3].relief));
+        lines.push(format!("Hearth relief   {} crowns", self.groups[3].relief));
         if let Some((i, g)) = self
             .groups
             .iter()
@@ -137,15 +140,15 @@ impl Associations {
         {
             lines.push(format!("{}   {} days", festivals[i], g.days_left));
         } else {
-            lines.push("Monthly festival costs 8 cr".into());
+            lines.push("Monthly festival costs 8 crowns".into());
         }
         let established = self.traditions();
         lines.push(format!(
             "Active traditions   {} / 4",
             established.count_ones()
         ));
-        lines.push("Dues   1 cr per working home".into());
-        lines.push("Keep 50 cr after dues".into());
+        lines.push("Dues   1 crown per working home".into());
+        lines.push("Keep 50 crowns after dues".into());
         lines
     }
     pub(super) fn valid(&self, ticks: u64) -> bool {
@@ -335,7 +338,7 @@ impl City {
     }
     pub fn sponsorship(&self, kind: services::Kind) -> Option<String> {
         let (i, n) = self.backer(kind)?;
-        Some(format!("{} pledge {n} cr", NAMES[i]))
+        Some(format!("{} pledge {n} crowns", NAMES[i]))
     }
     pub(super) fn fund_service(&mut self, kind: services::Kind) -> bool {
         let pledge = self.backer(kind);

@@ -1,0 +1,616 @@
+//! Civic life above market stalls. Business identity is attached to the plot,
+//! never to the current worker. All sites retain their grocery counter.
+use super::*;
+
+const TYPES: [&str; 10] = [
+    "Market",
+    "Pub",
+    "Restaurant",
+    "Bakery",
+    "Inn",
+    "Tavern",
+    "Tea house",
+    "Brewery",
+    "Banquet hall",
+    "Market",
+];
+fn style(id: Id) -> usize {
+    // Alternate the mix along even-width frontages too.
+    let x = id % SIDE;
+    let y = id / SIDE;
+    usize::from((x + 9 * y + x / 10 + 7) % 10)
+}
+pub fn kind(id: Id) -> &'static str {
+    TYPES[style(id)]
+}
+fn seats(id: Id) -> u32 {
+    [24, 12, 16, 8, 18, 20, 12, 16, 32, 24][style(id)]
+}
+fn event(id: Id) -> &'static str {
+    match style(id) {
+        1 => "Darts league",
+        2 => "Family supper",
+        3 => "Pastry tasting",
+        4 => "Travelers' stories",
+        5 => "Bard night",
+        6 => "Tea ceremony",
+        7 => "Harvest fair",
+        8 => "Community dance",
+        _ => "Night market",
+    }
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Ledger {
+    visitors: u64,
+    returning: u64,
+    meals: u64,
+    receipts: u64,
+    fixtures: u64,
+    spectators: u64,
+    #[serde(default)]
+    cup_day: u64,
+    #[serde(default)]
+    score: [u8; 2],
+    latest: Option<(u64, Id)>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+enum Goods {
+    Tableware,
+    Lanterns,
+    Benches,
+}
+impl Goods {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Tableware => "tableware",
+            Self::Lanterns => "lanterns",
+            Self::Benches => "benches",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Consignment {
+    maker: Id,
+    customer: Id,
+    item: Goods,
+}
+
+#[derive(Default, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct StreetLife {
+    ledgers: BTreeMap<Id, Ledger>,
+    last_visit: BTreeMap<u64, Id>,
+    parcels: BTreeMap<u64, Consignment>,
+    issued: u64,
+    delivered: u64,
+    returned: u64,
+}
+
+impl StreetLife {
+    // Fifteen possessions per fixture. A crowded court brings a home advantage.
+    pub(super) fn play(
+        &mut self,
+        day: u64,
+        minute: u16,
+        active: &std::collections::BTreeSet<Id>,
+        residents: &BTreeMap<u64, Resident>,
+        city: &City,
+    ) {
+        if !(1080..1260).contains(&minute)
+            || !(minute - 1080).is_multiple_of(12)
+            || !(day - 1).is_multiple_of(7)
+        {
+            return;
+        }
+        let mut stands = BTreeMap::<Id, u32>::new();
+        for r in residents.values().filter(|r| r.leisure) {
+            if let Some(id) = r
+                .target
+                .filter(|&i| city.is_arena(i) && city.door(i) == Some(r.at))
+            {
+                *stands.entry(id).or_default() += 1;
+            }
+        }
+        for &arena in active {
+            let l = self.ledgers.entry(arena).or_default();
+            if l.cup_day != day {
+                l.cup_day = day;
+                l.score = [0, 0];
+            }
+            let seed = (day ^ (u64::from(arena) << 32) ^ (u64::from(minute) << 12))
+                .wrapping_mul(0x9e3779b97f4a7c15);
+            let roll = (seed >> 32) % 100;
+            let bonus = stands.get(&arena).copied().unwrap_or_default().min(12);
+            if roll < 30 + u64::from(bonus) {
+                l.score[0] += 1;
+            } else if roll >= 70 {
+                l.score[1] += 1;
+            }
+        }
+    }
+    pub(super) fn retain(
+        &mut self,
+        arenas: &std::collections::BTreeSet<Id>,
+        sites: &BTreeMap<Id, Use>,
+        people: &BTreeMap<u64, Resident>,
+    ) {
+        self.ledgers
+            .retain(|id, _| arenas.contains(id) || sites.get(id) == Some(&Commerce));
+        self.last_visit.retain(|id, shop| {
+            people.contains_key(id) && (arenas.contains(shop) || sites.get(shop) == Some(&Commerce))
+        });
+        self.parcels.retain(|id, p| {
+            let keep = sites.get(&p.maker) == Some(&Industry)
+                && sites.get(&p.customer) == Some(&Commerce)
+                && people
+                    .get(id)
+                    .is_some_and(|r| r.job == Some(p.maker) && r.target == Some(p.customer));
+            if !keep {
+                self.returned += 1;
+            }
+            keep
+        });
+    }
+    pub(super) fn valid(&self, city: &City) -> bool {
+        let e = &city.world.economy;
+        let commerce = |i: Id| {
+            city.world
+                .lots
+                .get(&i)
+                .is_some_and(|l| l.kind == Commerce && l.built())
+        };
+        self.issued <= u64::MAX / 4
+            && self
+                .delivered
+                .checked_add(self.returned)
+                .and_then(|v| v.checked_add(self.parcels.len() as u64))
+                == Some(self.issued)
+            && self.ledgers.iter().all(|(&id, l)| {
+                (commerce(id) || city.is_arena(id))
+                    && l.visitors < u64::MAX / 4
+                    && l.meals <= e.consumed
+                    && l.returning <= l.visitors
+                    && l.receipts <= l.visitors
+                    && l.spectators <= l.visitors
+                    && l.fixtures <= self.delivered
+                    && l.cup_day <= city.day()
+                    && l.score.iter().all(|&n| n <= 15)
+                    && l.latest.is_none_or(|(d, h)| d <= city.day() && h < SIZE)
+            })
+            && self
+                .last_visit
+                .iter()
+                .all(|(&who, &id)| who <= e.next_id && (commerce(id) || city.is_arena(id)))
+            && self.parcels.iter().all(|(&who, p)| {
+                commerce(p.customer)
+                    && city
+                        .world
+                        .lots
+                        .get(&p.maker)
+                        .is_some_and(|l| l.kind == Industry && l.built())
+                    && e.residents.get(&who).is_some_and(|r| {
+                        r.job == Some(p.maker)
+                            && r.target == Some(p.customer)
+                            && !r.shopping
+                            && !r.leisure
+                            && r.basket == 0
+                    })
+            })
+    }
+    pub(super) fn dining(
+        &mut self,
+        residents: &BTreeMap<u64, Resident>,
+        city: &City,
+        stock: &mut BTreeMap<Id, u32>,
+    ) -> BTreeMap<Id, u32> {
+        let mut diners = BTreeMap::new();
+        for r in residents.values().filter(|r| r.leisure && !r.blocked) {
+            let Some(site) = r.target else { continue };
+            if city.door(site) != Some(r.next)
+                || city.district(site) != city.district(r.home)
+                || !city.world.society.open(site)
+                || !city.world.enterprises.open(site)
+            {
+                continue;
+            }
+            // Protect the grocery counter's last dozen portions.
+            if let Some(n) = stock.get_mut(&site).filter(|n| **n > 12) {
+                *n -= 1;
+                self.ledgers.entry(site).or_default().meals += 1;
+                *diners.entry(r.home).or_default() += 1;
+            }
+        }
+        diners
+    }
+    pub(super) fn visit(&mut self, who: u64, home: Id, site: Id, day: u64, world: &mut World) {
+        let book = self.ledgers.entry(site).or_default();
+        book.visitors += 1;
+        book.returning += u64::from(self.last_visit.insert(who, site) == Some(site));
+        book.spectators +=
+            u64::from(world.services.sites.contains_key(&site) && (day - 1).is_multiple_of(7));
+        if let Some((d, other)) = book.latest {
+            if day == d && other != home {
+                world.society.introduce(home, other, day)
+            }
+        }
+        book.latest = Some((day, home));
+        // Voluntary admission comes from discretionary spending only. New
+        // households and those without a month's reserve enter for free.
+        let f = &mut world.finance;
+        if let (Some(h), Some(v)) = (f.households.get_mut(&home), f.firms.get_mut(&site)) {
+            if h.cash > 30 * f.price.max(h.sales) && v.cash < finance::LIMIT {
+                h.cash -= 1;
+                v.cash += 1;
+                book.receipts += 1;
+            }
+        }
+    }
+    pub(super) fn choose(
+        &self,
+        who: u64,
+        shops: &[Id],
+        booked: &mut BTreeMap<Id, u32>,
+        cup: bool,
+        arenas: &std::collections::BTreeSet<Id>,
+    ) -> Option<Id> {
+        let free = |s: Id| {
+            booked.get(&s).copied().unwrap_or_default()
+                < if arenas.contains(&s) { 64 } else { seats(s) }
+        };
+        let slot = who as usize % shops.len();
+        let route = || shops[slot..].iter().chain(&shops[..slot]).copied().take(24);
+        let fav = self.last_visit.get(&who).copied();
+        let place = if cup && !who.is_multiple_of(3) {
+            route().find(|&s| arenas.contains(&s) && free(s))
+        } else {
+            None
+        }
+        .or_else(|| fav.filter(|s| free(*s) && shops.binary_search(s).is_ok()))
+        .or_else(|| route().find(|&s| free(s)))?;
+        *booked.entry(place).or_default() += 1;
+        Some(place)
+    }
+    pub(super) fn dispatch(&mut self, who: u64, maker: Id, customer: Id) {
+        let item = [Goods::Tableware, Goods::Lanterns, Goods::Benches][self.issued as usize % 3];
+        self.parcels.insert(
+            who,
+            Consignment {
+                maker,
+                customer,
+                item,
+            },
+        );
+        self.issued += 1;
+    }
+    pub(super) fn shipment(&self, who: u64) -> Option<(Id, Id)> {
+        self.parcels.get(&who).map(|p| (p.maker, p.customer))
+    }
+    pub(super) fn finish(&mut self, who: u64, delivered: bool) {
+        if let Some(p) = self.parcels.remove(&who) {
+            if delivered {
+                self.delivered += 1;
+                self.ledgers.entry(p.customer).or_default().fixtures += 1;
+            } else {
+                self.returned += 1;
+            }
+        }
+    }
+}
+
+impl City {
+    pub fn is_arena(&self, id: Id) -> bool {
+        self.world
+            .services
+            .sites
+            .get(&id)
+            .is_some_and(|s| s.kind == services::Kind::Arena && s.progress == 6)
+    }
+    pub fn arena_open(&self, id: Id) -> bool {
+        self.is_arena(id)
+            && self.world.services.sites[&id].staff > 0
+            && self.service_road(id).is_some()
+    }
+    pub fn venue_kind(&self, id: Id) -> &'static str {
+        if self.is_arena(id) {
+            "Skyball arena"
+        } else {
+            kind(id)
+        }
+    }
+    pub fn venue_ids(&self) -> Vec<Id> {
+        self.world
+            .plots
+            .keys()
+            .copied()
+            .filter(|i| {
+                self.world
+                    .lots
+                    .get(i)
+                    .is_some_and(|l| l.kind == Commerce && l.built())
+            })
+            .chain(
+                self.world
+                    .services
+                    .sites
+                    .keys()
+                    .copied()
+                    .filter(|&i| self.is_arena(i)),
+            )
+            .collect()
+    }
+    pub fn next_arena(&self, after: Option<Id>) -> Option<Id> {
+        let mut arenas = self.venue_ids().into_iter().filter(|&i| self.is_arena(i));
+        let first = arenas.next()?;
+        Some(
+            std::iter::once(first)
+                .chain(arenas)
+                .find(|&i| after.is_none_or(|j| j < i))
+                .unwrap_or(first),
+        )
+    }
+    pub fn match_day(&self) -> bool {
+        (self.day() - 1).is_multiple_of(7)
+    }
+    pub fn skyball_status(&self) -> String {
+        if self.next_arena(None).is_none() {
+            return "Build an arena in Civic".into();
+        }
+        if !self
+            .world
+            .services
+            .sites
+            .keys()
+            .any(|&id| self.arena_open(id))
+        {
+            return "Arena needs staff and a road".into();
+        }
+        if self.match_day() && self.minute() < 1260 {
+            if self.minute() < 1080 {
+                "Skyball today at 18:00"
+            } else {
+                "Skyball ends at 21:00"
+            }
+            .into()
+        } else {
+            format!(
+                "Next cup day {} at 18:00",
+                self.day() + 7 - (self.day() - 1) % 7
+            )
+        }
+    }
+    pub fn venue_name(&self, id: Id) -> String {
+        let title = [
+            "Red Fox",
+            "Rose",
+            "Ember",
+            "Owl",
+            "Moon",
+            "Copper Stag",
+            "Laurel",
+            "Star",
+            "Oak",
+            "Griffin",
+            "Wolf",
+            "Swan",
+        ];
+        format!(
+            "{} {}",
+            title[usize::from(id) * 37 / 7 % title.len()],
+            self.venue_kind(id)
+        )
+    }
+    pub fn venue_attendance(&self, id: Id) -> u32 {
+        let Some(place) = self.door(id) else { return 0 };
+        self.world
+            .economy
+            .residents
+            .values()
+            .filter(|r| r.leisure && r.target == Some(id) && r.at == place)
+            .count() as u32
+    }
+    pub fn venue_lines(&self, id: Id) -> Vec<String> {
+        if self.is_arena(id) {
+            let site = &self.world.services.sites[&id];
+            let mut lines = vec![
+                self.venue_name(id),
+                format!("Civic building    {} staff", site.staff),
+                self.skyball_status(),
+                if self.match_day() {
+                    "Cup match 18:00 to 21:00"
+                } else {
+                    "Practice 18:00 to 21:00"
+                }
+                .into(),
+                format!("Guests {} of 64", self.venue_attendance(id)),
+            ];
+            if let Some(b) = self.world.economy.life.ledgers.get(&id) {
+                if b.cup_day > 0 {
+                    lines.push(format!(
+                        "Day {}   Kites {} - {} Drakes",
+                        b.cup_day, b.score[0], b.score[1]
+                    ));
+                }
+                lines.push(format!("Cup visits {}", b.spectators));
+            }
+            return lines;
+        }
+        if !self
+            .world
+            .lots
+            .get(&id)
+            .is_some_and(|l| l.built() && l.kind == Commerce)
+        {
+            return vec![];
+        }
+        let e = &self.world.economy;
+        let blank = Ledger::default();
+        let book = e.life.ledgers.get(&id).unwrap_or(&blank);
+        let staff = e.residents.values().filter(|r| r.job == Some(id)).count();
+        let start = if e.short_shifts { 16 } else { 18 };
+        let status = if self.district(id).is_none() {
+            "Needs a road"
+        } else if staff == 0 {
+            "Needs staff"
+        } else if self.minute() >= 1260 || self.minute() < start * 60 {
+            "Social hours closed"
+        } else {
+            "Welcoming guests"
+        };
+        vec![
+            self.venue_name(id),
+            format!("{status}  /  {staff} staff"),
+            format!("{}  {start}:00-21:00", event(id)),
+            format!("Guests {} of {}", self.venue_attendance(id), seats(id)),
+            format!(
+                "Groceries   {} portions",
+                e.stock.get(&id).copied().unwrap_or_default()
+            ),
+            format!("Visits {}   Repeat {}", book.visitors, book.returning),
+            format!(
+                "Meals served {}   Tips {} crowns",
+                book.meals, book.receipts
+            ),
+            format!("Furnishings delivered {}", book.fixtures),
+            "Groceries sold all day".into(),
+        ]
+    }
+    pub fn carrying_goods(&self, id: u64) -> bool {
+        let e = &self.world.economy;
+        e.life.parcels.contains_key(&id) || e.residents.get(&id).is_some_and(|r| r.basket > 0)
+    }
+    pub fn carrying_line(&self, id: u64) -> Option<String> {
+        let e = &self.world.economy;
+        let r = e.residents.get(&id)?;
+        if r.basket > 0 {
+            Some(format!("Taking {} portions home", r.basket))
+        } else {
+            e.life
+                .parcels
+                .get(&id)
+                .map(|p| format!("{} to {}", p.item.label(), kind(p.customer)))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn village() -> City {
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        for (k, x, z, x2, z2) in [
+            (Road, 32, 46, 65, 46),
+            (Homes, 36, 47, 48, 49),
+            (Farms, 44, 42, 47, 45),
+            (Commerce, 55, 47, 56, 48),
+            (Industry, 60, 47, 61, 48),
+        ] {
+            assert!(c.edit(tile(x, z).unwrap(), tile(x2, z2).unwrap(), k) > 0);
+        }
+        c
+    }
+
+    #[test]
+    fn workshop_shipment_survives_reload_and_cancels_after_road_loss() {
+        let mut c = village();
+        while c.world.ticks < 1750 && c.world.economy.life.parcels.is_empty() {
+            c.step();
+        }
+        let who = *c
+            .world
+            .economy
+            .life
+            .parcels
+            .keys()
+            .next()
+            .expect("worker leaving workshop");
+        assert!(c.carrying_line(who).is_some());
+        let mut cut = village();
+        cut.restore(&c.encode().unwrap()).unwrap();
+        let middle = tile(58, 46).unwrap();
+        cut.edit(middle, middle, Erase);
+        assert_eq!(cut.world.economy.life.returned, 1);
+        assert!(cut.validate_economy());
+        for _ in 0..12 {
+            c.step();
+            cut.step();
+        }
+        assert_eq!(c.world.economy.life.delivered, 1);
+        assert_eq!(cut.world.economy.life.delivered, 0);
+        assert_eq!(cut.world.economy.life.returned, 1);
+    }
+
+    fn evening() -> City {
+        let mut c = village();
+        while c.minute() < 1080 {
+            c.step();
+        }
+        c
+    }
+
+    #[test]
+    fn cup_fills_then_empties_and_save_resumes_a_live_score() {
+        let mut c = village();
+        assert!(c.next_arena(None).is_none());
+        let arena = tile(51, 43).unwrap();
+        c.place_service(arena, services::Kind::Arena).unwrap();
+        assert!(c.next_arena(None).is_none());
+        while c.minute() < 1170 {
+            c.step();
+        }
+        assert!(c.venue_attendance(arena) > 0);
+        let mut loaded = evening();
+        loaded.restore(&c.encode().unwrap()).unwrap();
+        while c.minute() < 1260 {
+            c.step();
+            loaded.step();
+        }
+        assert_eq!(c.world, loaded.world);
+        assert_eq!(c.venue_attendance(arena), 0);
+        let book = &c.world.economy.life.ledgers[&arena];
+        assert!(book.spectators > 0);
+        assert!(book.score.iter().sum::<u8>() > 0);
+        assert!(c.validate_economy());
+        assert!(c.valid_finance());
+        assert!(!c.venue_lines(arena).is_empty());
+    }
+
+    #[test]
+    fn dinner_debits_one_portion_per_guest_and_respects_grocery_reserve() {
+        let mut c = evening();
+        while c.minute() < 1246 {
+            c.step();
+        }
+        assert_eq!(c.next_arena(None), None);
+        let arena = c.venue_ids()[0];
+        let guests = c.venue_attendance(arena);
+        assert!(guests > 0);
+        let mut e = std::mem::take(&mut c.world.economy);
+        e.stock.insert(arena, 13);
+        let served = e.life.dining(&e.residents, &c, &mut e.stock);
+        assert_eq!(served.values().sum::<u32>(), 1);
+        assert_eq!(e.stock[&arena], 12);
+        assert_eq!(e.life.ledgers[&arena].meals, 1);
+    }
+
+    #[test]
+    fn parcel_arrives_once_or_is_recalled_once() {
+        let mut life = StreetLife::default();
+        life.dispatch(2, 10, 19);
+        life.finish(2, true);
+        life.finish(2, true);
+        life.dispatch(2, 10, 19);
+        life.retain(
+            &Default::default(),
+            &[(19, Commerce)].into(),
+            &BTreeMap::new(),
+        );
+        assert_eq!((life.issued, life.delivered, life.returned), (2, 1, 1));
+        assert_eq!(life.ledgers[&19].fixtures, 1);
+    }
+}

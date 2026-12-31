@@ -3,6 +3,8 @@ use super::super::ui::{Canvas, BG, GOLD, PANEL, SOFT, WHITE};
 use super::*;
 use Button::*;
 mod circuit;
+mod desks;
+mod residents;
 pub(super) fn standard(g: &Meadow) -> bool {
     g.studio.page == 0 && g.history.page == 0 && g.breach.tab.is_none() && g.lantern.tab.is_none()
 }
@@ -21,6 +23,36 @@ pub(super) fn frame(c: &mut Canvas<Button>, [x, y, w, h]: [f32; 4]) {
             c.rect([a, b, 2., 2.], GOLD)
         }
     }
+}
+fn grouped(n: i64) -> String {
+    let raw = n.unsigned_abs().to_string();
+    let mut out = if n < 0 {
+        "-".to_string()
+    } else {
+        String::new()
+    };
+    for (i, b) in raw.chars().enumerate() {
+        if i > 0 && (raw.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(b);
+    }
+    out
+}
+fn crown(c: &mut Canvas<Button>, x: f32, y: f32) {
+    c.rect([x + 1., y + 6., 12., 3.], GOLD);
+    for i in 0..3 {
+        let u = x + i as f32 * 5.;
+        c.triangle(
+            [
+                [u, y + if i == 1 { 0. } else { 2. }],
+                [x + 1., y + 6.],
+                [x + 13., y + 6.],
+            ],
+            GOLD,
+        );
+    }
+    c.rect([x + 6., y + 5., 2., 2.], BG);
 }
 fn sample(c: &mut Canvas<Button>, x: f32, y: f32, stone: bool) {
     let (w, h) = (47., 29.);
@@ -90,13 +122,19 @@ pub(super) fn top(c: &mut Canvas<Button>, g: &Meadow) {
         ),
         GOLD,
     );
-    c.text(
-        333.,
+    c.fitted(
+        323.,
         15.,
+        198.,
         0,
         &format!(
-            "{} ppl   {} {}",
+            "{} {}   {} {}",
             d.people,
+            if d.people == 1 {
+                "resident"
+            } else {
+                "residents"
+            },
             d.households,
             if d.households == 1 { "home" } else { "homes" }
         ),
@@ -106,9 +144,21 @@ pub(super) fn top(c: &mut Canvas<Button>, g: &Meadow) {
     let coins = if f.unlimited {
         "Unlimited".to_string()
     } else {
-        format!("{} cr  {:+}", f.cash, f.net)
+        format!("{}  {:+}", grouped(f.cash), f.net)
     };
     c.button([526., 9., 152., 29.], &coins, Tray(6), f.arrears > 0);
+    crown(c, 530., 18.);
+    if g.tray == 0 && !g.guided() && standard(g) {
+        if let Some(i) = g.pinned {
+            let (name, _, state) = g.city.world.objectives.cards()[i].clone();
+            c.button(
+                [445., 57., 390., 31.],
+                &format!("{name}   /   {state}"),
+                Tray(36),
+                false,
+            );
+        }
+    }
     for (i, (text, b)) in [
         (if g.paused { "Resume" } else { "Pause" }, Play),
         (&format!("{}x", g.speed), Speed),
@@ -132,37 +182,11 @@ pub(super) fn top(c: &mut Canvas<Button>, g: &Meadow) {
 }
 pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
     let city = &g.city;
-    if g.tray < 5
-        && g.selected.is_none()
-        && g.follow.is_none()
-        && !g.guided()
-        && !g.advisor_visible()
-    {
-        if let Some(s) = city.event_prompt() {
-            c.button(
-                [
-                    if g.tray == 2 { 304. } else { 278. },
-                    58.,
-                    if g.tray == 2 { 300. } else { 320. },
-                    32.,
-                ],
-                &s,
-                Tray(15),
-                true,
-            );
-        }
-        let missed = city.world.economy.relief.missed;
-        if missed > 0 {
-            c.button(
-                [612., 58., 320., 32.],
-                &format!("{missed} missed meals   /   Food"),
-                Lantern(lantern::Command::Page(lantern::Tab::Food)),
-                true,
-            );
-        }
-        if let Some(s) = city.world.ambitions.prompt() {
-            c.button([945., 58., 320., 32.], &s, GoalsPage(0), false);
-        }
+    alerts::draw(c, g);
+    if matches!(g.tray, 6 | 8 | 9 | 11 | 30 | 36 | 44..=47) {
+        c.panel([10., 58., 1260., 541.], BG);
+        c.buttons.push(([10., 58., 1260., 541.], Ignore));
+        desks::draw(c, g);
     }
     if g.tray == 11 {
         use diplomacy::Action as D;
@@ -352,35 +376,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         );
     }
     if g.tray == 12 {
-        ledger(
-            c,
-            "Resident journal",
-            &city.journal_lines(g.selected, g.resident_index),
-        );
-        let mut commands = vec![
-            ("Next resident", NextResident),
-            (
-                if city.world.economy.short_shifts {
-                    "Set 8 hour shifts"
-                } else {
-                    "Set 6 hour shifts"
-                },
-                Hours,
-            ),
-            ("Council", Tray(9)),
-        ];
-        if let Some(id) = city.journal_id(g.selected, g.resident_index) {
-            let focus = Focus::Person(id);
-            commands.push((
-                if g.follow == Some(focus) {
-                    "Stop following"
-                } else {
-                    "Follow resident"
-                },
-                Follow(focus),
-            ));
-        }
-        actions(c, "Residents", &commands);
+        residents::draw(c, g);
     }
     if g.tray == 28 {
         ledger(c, "Mana economy", &city.mana_lines());
@@ -440,8 +436,8 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             &[
                 ("Frontier", Tray(32)),
                 ("Next partner", Alliance(A::Switch)),
-                ("Ally   90 cr", Alliance(A::Sign)),
-                ("Mediate   45 cr", Alliance(A::Mediate)),
+                ("Ally   90 crowns", Alliance(A::Sign)),
+                ("Mediate   45 crowns", Alliance(A::Mediate)),
                 ("End alliance", Alliance(A::End)),
                 ("Neighbors", Tray(30)),
                 ("Diplomacy", Tray(11)),
@@ -449,7 +445,9 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         );
     }
     if g.tray == 30 {
-        circuit::chart(c, g);
+        if g.route_detail {
+            circuit::chart(c, g);
+        }
         let load = city.world.neighbors.freight;
         let status = if load.moving() {
             format!(
@@ -469,9 +467,11 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         } else {
             "Waiting for weekly orders. Follow either cart to watch.".into()
         };
-        frame(c, [233., 581., 655., 43.]);
-        c.text(248., 595., 0, "North Road", GOLD);
-        c.text(360., 595., 0, &status, WHITE);
+        if !g.route_detail {
+            frame(c, [233., 549., 655., 41.]);
+            c.text(248., 562., 0, "North Road", GOLD);
+            c.text(360., 562., 0, &status, WHITE);
+        }
         ledger(c, "Nearby realms", &city.neighbor_lines());
         actions(
             c,
@@ -565,7 +565,6 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         );
     }
     if g.tray == 36 {
-        ledger(c, "Living goals", &city.objective_lines());
         actions(
             c,
             "Living goals",
@@ -639,13 +638,21 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                 ("Households", Tray(13)),
                 ("Change charter", Council(Charter)),
                 ("Migration", Council(Border)),
-                ("Treaty 10 mandate", Council(Compact)),
+                ("Pact 10 mandate", Council(Compact)),
                 ("Disputes", Council(Tension)),
                 ("Mutual aid", Council(Relief)),
                 ("Training   20", Council(Training)),
                 ("Call election", Council(Vote)),
                 ("Diplomacy", Tray(11)),
                 ("Journals", Tray(12)),
+                (
+                    if city.world.economy.short_shifts {
+                        "Restore workday"
+                    } else {
+                        "Short workday"
+                    },
+                    Hours,
+                ),
             ],
         );
     }
@@ -670,7 +677,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                 let mut rows = g.previous.clone();
                 rows.sort_by_key(|r| std::cmp::Reverse((r.1, r.5, r.4, r.0)));
                 let mut lines = vec![
-                    city.scorecard(),
+                    format!("Day {}   /   City archive", city.day()),
                     "Last 12 records by fame".into(),
                     "No.  Fame  Day  People  Pr  Joy".into(),
                 ];
@@ -699,11 +706,13 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         );
         use legacy::Action as A;
         match g.goals {
-            0 => commands.extend([
-                ("Next request", Goal(Next)),
-                ("Accept", Goal(Accept)),
-                ("Decline", Goal(Decline)),
-            ]),
+            0 if city.world.ambitions.prompt().is_some() => {
+                commands.push(("Next request", Goal(Next)));
+                if city.world.ambitions.awaiting_decision() {
+                    commands.push(("Accept", Goal(Accept)));
+                }
+                commands.push(("Decline", Goal(Decline)));
+            }
             1 => commands.extend([
                 ("Change priority", Goal(Study)),
                 ("Grant 100", Goal(Fund)),
@@ -738,85 +747,37 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                 g.signatures == (i == 1),
             );
         }
-        let kinds = if g.signatures {
-            services::SIGNATURES
-        } else {
-            services::ALL
-        };
+        let kinds = civic::catalogue(g.signatures);
         for (i, k) in kinds.into_iter().enumerate() {
-            let y = if g.signatures {
-                let top = 109. + (i / 5) as f32 * 168.;
-                if i % 5 == 0 {
-                    c.text(27., top, 0, ["Human", "Dwarven", "Elven"][i / 5], GOLD);
-                }
-                top + 21. + (i % 5) as f32 * 29.
-            } else {
-                113. + i as f32 * 33.
-            };
+            let top = 109. + (i / 5) as f32 * 168.;
+            if i % 5 == 0 {
+                let headings = if g.signatures {
+                    ["Human", "Dwarven", "Elven"]
+                } else {
+                    ["City and trade", "Study and culture", "Care and safety"]
+                };
+                c.text(27., top, 0, headings[i / 5], GOLD);
+            }
+            let y = top + 21. + (i % 5) as f32 * 29.;
             let cost = if g.signatures && city.signature_lock(k).is_some() {
                 "Locked".into()
             } else {
                 city.service_price(k).to_string()
             };
-            c.button(
-                [23., y, 251., if g.signatures { 27. } else { 30. }],
-                &format!("{}   {cost}", k.label()),
-                Facility(k),
-                g.facility == Some(k),
-            )
+            let on = g.facility == Some(k);
+            c.button([23., y, 251., 27.], "", Facility(k), on);
+            civic::miniature(c, g, Facility(k), 26., y + 1.);
+            c.text(54., y + 5., 0, k.label(), if on { BG } else { WHITE });
+            let x = 267. - super::super::ui::width(0, &cost);
+            if cost != "Locked" {
+                crown(c, x - 17., y + 8.);
+            }
+            c.text(x, y + 5., 0, &cost, if on { BG } else { GOLD });
         }
-        let s = &city.world.services;
-        if let Some(k) = g.facility {
-            let mut lines = vec![
-                k.benefit().into(),
-                format!(
-                    "{} x {}    {} crowns",
-                    k.size(),
-                    k.size(),
-                    city.service_price(k)
-                ),
-                format!("{} staff    {} upkeep per day", k.required(), k.upkeep()),
-            ];
-            if let Some(note) = city.sponsorship(k) {
-                lines.push(note);
-            }
-            if k.signature().is_some() {
-                lines.push(
-                    city.signature_lock(k)
-                        .unwrap_or_else(|| "Unlocked / Build beside a road.".into()),
-                );
-                lines.push(format!(
-                    "Now   {} pop    {} study",
-                    city.total.people, s.research
-                ));
-                lines.push(format!(
-                    "Culture {}    {} staffed",
-                    s.culture,
-                    city.staffed_count(k)
-                ));
-            } else {
-                lines.push("Build beside a road.".into());
-            }
-            ledger(c, k.label(), &lines);
-            civic::options(c, g);
+        if let Some(k) = civic::hovered(c, g).or(g.facility) {
+            civic::service_card(c, g, k);
         } else {
-            let mut lines = vec![
-                format!("Health {}    Safety {}", s.health, s.safety),
-                format!("Culture {}   Prosperity {}", s.culture, s.prosperity),
-                format!("Research {}", s.research),
-            ];
-            lines.extend(
-                kinds.map(|k| format!("{}    {} staffed", k.label(), city.staffed_count(k))),
-            );
-            ledger(
-                c,
-                if g.signatures {
-                    "Signature buildings"
-                } else {
-                    "Public services"
-                },
-                &lines,
-            )
+            panel::draw_needs(c, g);
         }
     }
     if g.tray == 10 {
@@ -911,45 +872,6 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ],
         );
     }
-    if g.tray == 6 {
-        use finance::Action::*;
-        let f = &city.world.finance;
-        ledger(c, "Royal treasury", &city.finance_lines(g.selected));
-        actions(
-            c,
-            "Budget policy",
-            &[
-                ("Economy", Tray(22)),
-                ("Bank & property", Tray(10)),
-                ("Housing", Tray(41)),
-                ("Leases", Tray(39)),
-                ("Tax  -5%", Money(TaxDown)),
-                ("Tax  +5%", Money(TaxUp)),
-                ("Funding  -25%", Money(FundingDown)),
-                ("Funding  +25%", Money(FundingUp)),
-                ("Borrow 500", Money(Borrow)),
-                ("Issue bonds", Money(Bond)),
-                ("Repay 500", Money(Repay)),
-                ("Relief 250", Money(Relief)),
-                (
-                    if f.exports {
-                        "Stop exports"
-                    } else {
-                        "Sell surplus"
-                    },
-                    Money(Trade),
-                ),
-                (
-                    if f.unlimited {
-                        "Restore budget"
-                    } else {
-                        "Unlimited funds"
-                    },
-                    Money(Unlimited),
-                ),
-            ],
-        );
-    }
     if g.zone_active() {
         zoning::controls(c, g);
     }
@@ -967,7 +889,8 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             choices.extend([
                 ("7  Clinic    300", Tool(Clinic)),
                 ("8  School   450", Tool(School)),
-                ("More services", Tray(7)),
+                ("More buildings", Tray(7)),
+                ("Skyball arena", Facility(services::Kind::Arena)),
             ]);
             if g.layer == 0 {
                 choices.extend([
@@ -976,7 +899,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                     ("K  Citadel  1800", Estate(CastleKind::Citadel)),
                 ])
             }
-            "Civic sites"
+            "Civic buildings"
         }
         4 => {
             let works: &[(&str, Build)] = match g.layer {
@@ -1022,7 +945,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         5 => {
             choices.extend([
                 ("L   Streets & food", Lantern(lantern::Command::Toggle)),
-                ("C   Defense", Breach(breach::Command::Toggle)),
+                ("C   Exploration", Breach(breach::Command::Toggle)),
                 ("H   Generations", History(history::Action::Toggle)),
                 ("J   Creator", Studio(studio::Command::Toggle)),
             ]);
@@ -1031,7 +954,15 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         _ => "",
     };
     if !choices.is_empty() {
-        frame(c, [15., 63., 188., 54. + choices.len() as f32 * 38.]);
+        frame(
+            c,
+            [
+                15.,
+                63.,
+                if g.tray == 3 { 220. } else { 188. },
+                54. + choices.len() as f32 * 38.,
+            ],
+        );
         c.center(109., 76., 2, title, GOLD);
         c.rect([30., 99., 158., 1.], [0.36, 0.21, 0.075]);
         for (i, (s, b)) in choices.into_iter().enumerate() {
@@ -1053,29 +984,73 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                     if on { [0.113, 0.071, 0.03] } else { BG },
                 );
                 sample(c, 27., y + 2.5, b == Tool(Stone));
+                c.rect([80., y + 5., 18., 23.], BG);
+                c.center(89., y + 9., 0, if i == 0 { "1" } else { "2" }, GOLD);
                 c.text(
-                    82.,
+                    101.,
                     y + 9.,
                     0,
-                    if i == 0 {
-                        "1 Dirt    2 cr"
-                    } else {
-                        "2 Stone  5 cr"
-                    },
-                    if on { GOLD } else { WHITE },
+                    if i == 0 { "Dirt" } else { "Stone" },
+                    WHITE,
+                );
+                crown(c, 158., y + 11.);
+                c.text(176., y + 9., 0, if i == 0 { "2" } else { "5" }, GOLD);
+                continue;
+            }
+            if b == Facility(services::Kind::Arena) {
+                c.button(
+                    [24., y, 202., 33.],
+                    "",
+                    b,
+                    g.facility == Some(services::Kind::Arena),
+                );
+                civic::miniature(c, g, b, 28., y + 4.);
+                c.text(55., y + 9., 0, "Skyball arena", WHITE);
+                crown(c, 159., y + 11.);
+                c.text(
+                    176.,
+                    y + 9.,
+                    0,
+                    &city.service_price(services::Kind::Arena).to_string(),
+                    GOLD,
                 );
                 continue;
             }
-            c.button([24., y, 170., 33.], s, b, on);
+            if g.tray == 3 && i != 2 {
+                let (key, name, cost) = [
+                    ("7", "Clinic", "300"),
+                    ("8", "School", "450"),
+                    ("", "", ""),
+                    ("", "", ""),
+                    ("9", "Keep", "900"),
+                    ("0", "Refuge", "1,300"),
+                    ("K", "Citadel", "1,800"),
+                ][i];
+                c.button([24., y, 202., 33.], "", b, on);
+                civic::miniature(c, g, b, 53., y + 4.);
+                c.rect([29., y + 5., 21., 23.], BG);
+                c.center(39., y + 9., 0, key, GOLD);
+                c.text(82., y + 9., 0, name, if on { BG } else { WHITE });
+                c.rect([155., y + 5., 68., 23.], BG);
+                crown(c, 159., y + 11.);
+                c.text(176., y + 9., 0, cost, GOLD);
+                continue;
+            }
+            c.button(
+                [24., y, if g.tray == 3 { 202. } else { 170. }, 33.],
+                s,
+                b,
+                on,
+            );
             if let Tool(t) = b {
                 c.rect([25., y + 3., 4., 27.], view::color(t))
             }
         }
     }
     if g.tray == 1 && g.layer == 0 {
-        frame(c, [15., 204., 188., 170.]);
+        frame(c, [15., 204., 188., 209.]);
         c.center(109., 216., 1, "Alignment", GOLD);
-        for (i, label) in ["Snap to grid", "Straight line", "Freehand"]
+        for (i, label) in ["Snap to grid", "Straight line", "Freehand", "Curved"]
             .into_iter()
             .enumerate()
         {
@@ -1086,6 +1061,11 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                 g.path.mode == i as u8,
             );
         }
+    }
+    if g.tray == 1 && g.path.mode == 3 {
+        c.panel([15., 416., 188., 56.], BG);
+        c.text(24., 423., 0, "Bend as you drag.", GOLD);
+        c.text(24., 446., 0, "Release to build.", WHITE);
     }
     if g.tray == 3 {
         civic::options(c, g);
@@ -1307,14 +1287,14 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             }
             c.button([19., 570., 203., 32.], "Return to Vale", Region(3), false);
         }
-        for (level, name) in [(1, "Dwarf Hall"), (2, "Treehouse")] {
-            if city.organic_focus(level).is_some() {
-                c.button(
-                    [19. + (level - 1) as f32 * 103., 611., 100., 28.],
-                    name,
-                    Visit(level),
-                    false,
-                );
+        if !g.guided() {
+            c.button([19., 611., 184., 28.], "Places & map", Places(0), false);
+        }
+        if g.guided() {
+            for (level, name) in [(1, "Descend to hall"), (2, "Rise to canopy")] {
+                if g.guided_visit(level) && city.organic_focus(level).is_some() {
+                    c.button([19., 611., 203., 28.], name, Visit(level), false);
+                }
             }
         }
     }
@@ -1327,7 +1307,13 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         Elevate(0),
         g.elevation().abs() < 0.05,
     );
-    c.center(172., 681., 0, &format!("{:+.1} m", g.elevation()), GOLD);
+    c.center(
+        172.,
+        681.,
+        0,
+        &format!("{:+.1} metres", g.elevation()),
+        GOLD,
+    );
     let tools = [
         ("Road", Tray(1), 0),
         ("Zone", Tray(2), 1),
@@ -1369,7 +1355,7 @@ fn ledger(c: &mut Canvas<Button>, title: &str, lines: &[String]) {
         if i.is_multiple_of(2) {
             c.rect([915., y - 3., 341., 23.], PANEL)
         }
-        c.text(922., y, 0, line, if i == 0 { GOLD } else { WHITE });
+        c.fitted(922., y, 329., 0, line, if i == 0 { GOLD } else { WHITE });
     }
 }
 fn actions(c: &mut Canvas<Button>, title: &str, list: &[(&str, Button)]) {
@@ -1452,6 +1438,11 @@ impl Meadow {
         };
         for _ in 0..ticks {
             self.city.step();
+        }
+        if name == "vale_guild_preview" {
+            self.tray = 7;
+            self.signatures = false;
+            self.act(Button::Facility(services::Kind::Guild));
         }
         if name == "vale_services" {
             self.tray = 7;
@@ -1896,8 +1887,9 @@ impl Meadow {
             }
             self.selected = self.city.world.finance.households.keys().next().copied();
         }
-        if name == "vale_hearings" {
-            self.tray = 15;
+        if matches!(name, "vale_hearings" | "vale_alerts") {
+            self.tray = if name == "vale_hearings" { 15 } else { 0 };
+            self.selected = None;
             while self.city.day() < 2 {
                 self.city.step();
             }
@@ -2229,7 +2221,7 @@ fn site_controls_preserve_unclaimed_neighbors() {
     assert_eq!(
         g.buttons
             .iter()
-            .filter(|(_, b)| matches!(b, Facility(_)))
+            .filter(|(rect, b)| rect[0] < 640. && matches!(b, Facility(_)))
             .count(),
         services::ALL.len()
     );

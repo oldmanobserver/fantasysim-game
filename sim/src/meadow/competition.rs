@@ -142,17 +142,17 @@ impl City {
         let mut lines = vec![
             format!("Next review   {}", mode(f.fixed)),
             format!(
-                "D{}   {}   {} sellers",
+                "Day {}   {}   {} sellers",
                 f.through,
                 mode(f.last_fixed),
                 sellers.len()
             ),
             format!("Homes buying outside   {imports}"),
             "Cheaper, shorter queues win.".into(),
-            "Fixed rate   2 cr per seller".into(),
-            "Outside rate   4 cr per gap".into(),
+            "Fixed rate   2 crowns per seller".into(),
+            "Outside rate   4 crowns per gap".into(),
             "Need staffed farms and shops.".into(),
-            "Seller    Price  Orders  Local cr".into(),
+            "Seller    Price  Orders  Local crowns".into(),
         ];
         for (&id, a) in sellers.iter().take(4).copied() {
             let sector = if self.world.lots.get(&id).is_some_and(|l| l.kind == Farms) {
@@ -192,7 +192,11 @@ impl City {
                     lines.push("No local offer last review".into());
                 }
                 lines.push(format!("Sales {}   Payroll {}", a.sales, a.wages));
-                lines.push(format!("Costs {}   Net {:+} cr", a.overhead, a.profit()));
+                lines.push(format!(
+                    "Costs {}   Net {:+} crowns",
+                    a.overhead,
+                    a.profit()
+                ));
                 return lines;
             }
         }

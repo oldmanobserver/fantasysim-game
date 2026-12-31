@@ -58,8 +58,19 @@ impl Op {
     }
 }
 impl Meadow {
-    pub(in crate::ford::meadow) fn capture_frontier(&mut self, name: &str) {
+    fn frontier_example(&mut self) {
         self.title_scene();
+        // The first charter needs an established town. Add homes on the
+        // opposite side of the road without relying on crowded cottages.
+        let corner = tile(44, 45).unwrap();
+        self.city.edit(corner - SIDE, corner + 6, Homes);
+        for _ in 0..64 {
+            self.city.step();
+        }
+        assert!(self.city.total.people >= 18);
+    }
+    pub(in crate::ford::meadow) fn capture_frontier(&mut self, name: &str) {
+        self.frontier_example();
         let mut w = Realm::create(123);
         w.add(self.city.clone(), None).unwrap();
         let (mut w, mut c) = w.activate(0).unwrap();
@@ -559,7 +570,10 @@ impl Meadow {
             } else {
                 match w.next_price(&self.city, &l) {
                     Some(price) => {
-                        format!("Every {} days   /   Spot {} cr per unit", l.order[3], price)
+                        format!(
+                            "Every {} days   /   Spot {} crowns per unit",
+                            l.order[3], price
+                        )
                     }
                     None => format!("Every {} days   /   Seller price", l.order[3]),
                 }
@@ -719,7 +733,7 @@ impl Meadow {
             let detail=match m.supply{
                 Supply::Manual=>"Manual follows your orders. Choose Reserves to protect stock or Delegate to arrange one-trip deals.",
                 Supply::Guard=>"Reserve local supplies before export. Review shortages daily.",
-                Supply::Delegate=>"New deals with delegates only. Daily purchase limit 200 cr.",
+                Supply::Delegate=>"New deals with delegates only. Daily purchase limit 200 crowns.",
             };
             c.text(88., 109., 0, detail, WHITE);
             if m.supply != Supply::Manual {
@@ -929,7 +943,7 @@ impl Meadow {
 #[test]
 fn link_switch_export() -> Result<(), String> {
     let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
-    let dir = std::env::temp_dir().join(format!("cr-ui-{}", getrandom::u64().unwrap()));
+    let dir = std::env::temp_dir().join(format!("crowns-ui-{}", getrandom::u64().unwrap()));
     std::fs::create_dir_all(&dir).unwrap();
     g.menu.root = dir.clone();
     g.title_scene();

@@ -67,8 +67,8 @@ impl Meadow {
             return c.mesh;
         }
         if m.page == Lessons {
-            c.rect([150., 33., 980., 654.], GOLD);
-            c.panel([152., 35., 976., 650.], PINE);
+            c.rect([150., 33., 980., 670.], GOLD);
+            c.panel([152., 35., 976., 666.], PINE);
             c.text(181., 58., 3, "Tutorial chapters", WHITE);
             c.text(
                 918.,
@@ -97,12 +97,12 @@ impl Meadow {
                 182.,
                 107.,
                 0,
-                "Start anywhere. Times are estimates. Complete the field task to earn Mastered.",
+                "In chapters 1-11, save or skip and resume later. Finish the field task for Mastered.",
                 SOFT,
             );
             for (i, ((title, detail), p)) in tutorial::TITLES.iter().zip(&m.progress).enumerate() {
                 let n = i as u8 + 1;
-                let y = 132. + i as f32 * 42. + if n >= 9 { 24. } else { 0. };
+                let y = 130. + i as f32 * 41. + if n >= 9 { 24. } else { 0. };
                 if n == 9 {
                     c.text(185., y - 22., 1, "OPTIONAL   /   Advanced practice", GOLD)
                 };
@@ -111,17 +111,17 @@ impl Meadow {
                 c.text(224., y + 2., 1, title, WHITE);
                 c.text(224., y + 22., 0, detail, SOFT);
                 let pace = [
-                    "Easy   3 min",
-                    "Medium   5 min",
-                    "Easy   2 min",
-                    "Hard   4 min",
-                    "Medium   3 min",
-                    "Medium   4 min",
-                    "Medium   4 min",
-                    "Hard   5 min",
-                    "Hard   4 min",
-                    "Medium   3 min",
-                    "Hard   5 min",
+                    "Easy   3 minutes",
+                    "Medium   5 minutes",
+                    "Easy   2 minutes",
+                    "Hard   4 minutes",
+                    "Medium   3 minutes",
+                    "Medium   4 minutes",
+                    "Medium   4 minutes",
+                    "Hard   5 minutes",
+                    "Hard   4 minutes",
+                    "Medium   3 minutes",
+                    "Hard   5 minutes",
                 ];
                 c.text(484., y + 3., 0, pace[i], SOFT);
                 let state = match p.step {
@@ -166,19 +166,34 @@ impl Meadow {
                     add(994., "Skip", Skip(n));
                 }
             }
-            c.text(
-                183.,
-                630.,
-                0,
-                if m.note.is_empty() {
-                    "Save and exit keeps your place. Skip also lets you resume later."
-                } else {
-                    &m.note
-                },
-                SOFT,
-            );
+            c.rect([178., 606., 924., 1.], GOLD);
             c.button(
-                [956., 617., 141., 44.],
+                [182., 614., 277., 39.],
+                "Journey  /  16 chapters",
+                ExtendedTour,
+                f == Some(c.buttons.len()),
+            );
+            c.text(
+                475.,
+                626.,
+                0,
+                "Start First Settlement and grow one town across all chapters.",
+                WHITE,
+            );
+            if m.note.is_empty() {
+                c.text(
+                    183.,
+                    658.,
+                    0,
+                    "In free play, compare factions and votes under Council > Peoples > Politics.",
+                    SOFT,
+                );
+                c.text(183., 678., 0, "Skyball starts at 18:00 on day 1 and weekly. Try Council > Neighborhood life > Find arena.", SOFT);
+            } else {
+                c.text(183., 666., 0, &m.note, GOLD);
+            }
+            c.button(
+                [956., 614., 141., 39.],
                 "Back",
                 Back,
                 f == Some(c.buttons.len()),
@@ -219,7 +234,7 @@ impl Meadow {
                 let mut list = vec![];
                 if m.playing {
                     list.push(("Return to Town", Resume));
-                    if !self.guided() && !self.in_district && self.studio.draft.is_none() {
+                    if self.can_save_town() && !self.in_district && self.studio.draft.is_none() {
                         y -= 25.;
                         list.push(("Save Game", Go(SaveGame)));
                     }
@@ -266,7 +281,7 @@ impl Meadow {
                             305.,
                             247.,
                             0,
-                            "Learn with a narrated, step-by-step guide.",
+                            "Build your first town in eight short stages.",
                             SOFT,
                         );
                         row(
@@ -283,7 +298,7 @@ impl Meadow {
                             305.,
                             496.,
                             0,
-                            "Choose a save slot when you save your town.",
+                            "One connected journey or separate practice towns.",
                             GOLD,
                         );
                     }
@@ -327,7 +342,9 @@ impl Meadow {
                         crest(&mut c, 305., 215.);
                         let message = match a {
                             RealmOp(op) => op.prompt(),
-                            _ if self.realm.is_some() && matches!(a, Quit | Read(_) | Start(_)) => {
+                            _ if self.realm.is_some()
+                                && matches!(a, Quit | Read(_) | Start(_) | ExtendedTour) =>
+                            {
                                 "Save all maps and leave?".into()
                             }
                             Launch(..) => "Replace this checkpoint?".into(),
@@ -373,6 +390,7 @@ impl Meadow {
                             match a {
                                 Quit => "Quit to Desktop",
                                 Launch(..) => "Replay chapter",
+                                ExtendedTour => "Start a new journey",
                                 RealmOp(_) => "Confirm",
                                 Write(_) => "Overwrite",
                                 Read(_) => "Load Game",

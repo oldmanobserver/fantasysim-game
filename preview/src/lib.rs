@@ -1,6 +1,8 @@
 #![forbid(unsafe_code)]
 
 mod actors;
+#[cfg(windows)]
+mod branding;
 mod cottage;
 mod density;
 mod foliage;
@@ -74,16 +76,13 @@ pub fn run(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::Er
     let events = EventLoop::new()?;
     let mut placement = placement::Placement::new(&events, meadow.profile());
     let builder = WindowBuilder::new().with_title(TITLE);
+    // Windows may cache the generic taskbar image as soon as the window
+    // becomes visible. Supply both icon sizes before the first show.
     #[cfg(windows)]
-    let builder = {
-        use winit::platform::windows::{IconExtWindows, WindowBuilderExtWindows};
-        use winit::window::Icon;
-        // Distribution launchers may supply their own executable resources.
-        builder
-            .with_window_icon(Icon::from_resource(101, Some((32, 32).into())).ok())
-            .with_taskbar_icon(Icon::from_resource(101, Some((64, 64).into())).ok())
-    };
+    let builder = branding::configure(builder)?;
     let window = Arc::new(placement.builder(builder).build(&events)?);
+    #[cfg(windows)]
+    window.set_visible(true);
     let surface = instance.create_surface(window.clone())?;
     let mut gpu = pollster::block_on(gpu::Gpu::new(&instance, Some(&surface), terrain))?;
     meadow.hardware(placement.names(), gpu.adapter.get_info());

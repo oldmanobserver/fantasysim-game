@@ -3,7 +3,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
 mod lives;
 mod metro;
+pub mod needs;
 pub mod organic;
+pub mod venues;
 mod wilds;
 pub use wilds::*;
 mod roads;
@@ -214,9 +216,28 @@ impl Landform {
         }
     }
 }
+/// Optional guided-play progress travels atomically with its town and backup.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct JourneyRecord {
+    pub completed: u16,
+    pub resume: u8,
+    pub opening: Option<OpeningRecord>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OpeningRecord {
+    pub step: u8,
+    pub camera_exercise: Option<u8>,
+    pub start_tick: u64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct World {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub journey: Option<JourneyRecord>,
     #[serde(default)]
     pub landform: Landform,
     #[serde(default)]
@@ -296,6 +317,7 @@ impl City {
     pub fn new(seed: u32, capacity: [u32; 5]) -> Self {
         Self {
             world: World {
+                journey: None,
                 civics: Default::default(),
                 heritage: Default::default(),
                 legacy_overlap: Some(Default::default()),
@@ -426,7 +448,14 @@ impl City {
         let mut n = (id as u32 ^ self.world.seed).wrapping_mul(0x9e3779b9);
         n ^= n >> 16;
         (
-            self.world.society.base_size(id, 1 + n % 6) + self.world.society.arrival(id),
+            // Limit only the founding household. A later renovation must not
+            // create residents, and existing families can grow beyond capacity.
+            self.world.society.base_size(
+                id,
+                self.world.plots.get(&id).map_or(1 + n % 6, |plot| {
+                    (1 + n % 6).min(1 + u32::from(plot.depth) + u32::from(plot.width))
+                }),
+            ) + self.world.society.arrival(id),
             self.world
                 .origins
                 .get(&id)
@@ -434,6 +463,9 @@ impl City {
         )
     }
     pub fn door(&self, id: Id) -> Option<Id> {
+        if self.is_arena(id) {
+            return self.service_road(id);
+        }
         let id = self.root(id);
         if let Some(p) = self.world.plots.get(&id) {
             return (self.network[p.front as usize] != SIZE).then_some(p.front);

@@ -101,7 +101,7 @@ impl Realm {
                     } else if let Some((supplier, qty, cost)) = self.source(live, i, g, gap, budget)
                     {
                         budget -= cost;
-                        status = format!("{} +{qty} from Map {supplier} / {cost} cr", g.name());
+                        status = format!("{} +{qty} from Map {supplier} / {cost} crowns", g.name());
                     } else {
                         status.push_str(" / no eligible offer");
                     }
@@ -263,7 +263,7 @@ impl Realm {
                 book.tick,
                 line.key,
                 format!(
-                    "One trip / bid {} ask {} / {qty} units for {cost} cr / premium {} cr",
+                    "One trip / bid {} ask {} / {qty} units for {cost} crowns / premium {} crowns",
                     line.order[1], line.offer[1], x.premium
                 ),
             );

@@ -1019,7 +1019,7 @@ impl Realm {
                         detail.push_str(&format!(" / {}", COMPANIES_ON_ROAD[n as usize]));
                     }
                     if x.premium > 0 {
-                        detail.push_str(&format!(" / premium {} cr", x.premium));
+                        detail.push_str(&format!(" / premium {} crowns", x.premium));
                     } else if x.exposed && b.world.wilds.board.insure {
                         detail.push_str(" / uninsured");
                     }

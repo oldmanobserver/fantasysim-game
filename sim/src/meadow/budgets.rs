@@ -121,6 +121,9 @@ impl City {
         self.service_staff();
         Ok(message)
     }
+    pub fn allocations(&self) -> [u32; 4] {
+        self.world.budgets.shares
+    }
     pub fn budget_lines(&self) -> Vec<String> {
         let b = &self.world.budgets;
         let [roads, care, schools, safety] = b.shares;
@@ -132,8 +135,8 @@ impl City {
             format!("Schools {schools}%   Safety {safety}%"),
             "Cycle 100 / 50 / 150 / 100".into(),
             "Last road settlement".into(),
-            format!("Normal {} cr   Billed {} cr", b.normal, b.spent),
-            format!("Backlog {} cr of work", b.backlog),
+            format!("Normal {} crowns   Billed {} crowns", b.normal, b.spent),
+            format!("Backlog {} crowns of work", b.backlog),
             format!("Farm cart speed {}%", b.cart_rate()),
         ];
         if b.backlog > 0 && rate < 100 {
@@ -154,7 +157,7 @@ impl City {
             "Schools include research".into(),
             "Safety funds watch and fire".into(),
             format!(
-                "{}   Admin {} cr/day",
+                "{}   Admin {} crowns per day",
                 if b.demanding { "Demanding" } else { "Standard" },
                 b.administration(self.world.finance.households.len())
             ),

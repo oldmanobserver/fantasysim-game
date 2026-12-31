@@ -123,6 +123,21 @@ impl Society {
                 .retain(|id, _| matches!(sites.get(id), Some(Industry | Commerce)))
         }
     }
+    // A regular can introduce a guest to their household network. Preserve
+    // the first friendship until it becomes inaccessible.
+    pub(super) fn introduce(&mut self, home: Id, other: Id, day: u64) {
+        if !self.circles.contains_key(&other) {
+            return;
+        }
+        if let Some(circle) = self.circles.get_mut(&home) {
+            if circle.friend.is_none() {
+                circle.friend = Some(other);
+                self.post(day, Event::Friendship, home);
+            } else if circle.friend == Some(other) {
+                circle.confidence = (circle.confidence + 1).min(100);
+            }
+        }
+    }
     fn post(&mut self, d: u64, e: Event, id: Id) {
         if self.news.len() >= 32 {
             self.news.pop_front();
@@ -744,7 +759,11 @@ impl City {
                 },
                 s.trust
             ),
-            format!("Chair {}   Vote D{}", label(s.representative), s.next_vote),
+            format!(
+                "Chair {}   Vote Day {}",
+                label(s.representative),
+                s.next_vote
+            ),
             format!("Haven {}%    Pacts {}", s.affinity, s.pacts),
             format!(
                 "Disputes {}   Arrivals {}",
@@ -799,7 +818,7 @@ impl City {
         if !s.closed.is_empty() {
             lines.push(format!("{} firms closed for low pay", s.closed.len()))
         } else if let Some((id, day)) = s.applicant {
-            lines.push(format!("Applicant D{day}   Host {id}"));
+            lines.push(format!("Applicant Day {day}   Host {id}"));
         } else {
             lines.push(
                 if s.tension && s.affinity < 30 {
@@ -812,7 +831,7 @@ impl City {
         }
         for (d, e, i) in s.news.iter().rev().take(4) {
             lines.push(format!(
-                "D{d}   {e:?}   {}",
+                "Day {d}   {e:?}   {}",
                 if *i == SIZE {
                     "Haven".into()
                 } else {

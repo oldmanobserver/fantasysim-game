@@ -56,9 +56,14 @@ impl City {
         if f.unlimited {
             format!("{} sites / {} days", sites.len(), days)
         } else if f.cash < 4 || f.arrears > 0 {
-            format!("Repairs stalled / {} cr due", days * 4)
+            format!("Repairs stalled / {} crowns due", days * 4)
         } else {
-            format!("{} sites / {} days / {} cr", sites.len(), days, days * 4)
+            format!(
+                "{} sites / {} days / {} crowns",
+                sites.len(),
+                days,
+                days * 4
+            )
         }
     }
     pub(super) fn repair_day(&mut self) {

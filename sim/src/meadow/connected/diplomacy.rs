@@ -148,7 +148,10 @@ impl Realm {
             if g.weeks == 1 {
                 g.record(
                     day,
-                    format!("Proposed {} cr / agreed {cap} cr weekly", g.proposal()),
+                    format!(
+                        "Proposed {} crowns / agreed {cap} crowns weekly",
+                        g.proposal()
+                    ),
                 );
             }
         }
@@ -179,7 +182,7 @@ impl Realm {
                 let id = self.book.members[other].id;
                 self.book.members[n]
                     .government
-                    .record(day, format!("Treaty aid {delta:+} cr / Map {id}"));
+                    .record(day, format!("Treaty aid {delta:+} crowns / Map {id}"));
             }
         }
     }

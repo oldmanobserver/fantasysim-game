@@ -98,7 +98,7 @@ impl City {
             return Err("Reconnect the gate road");
         }
         if w.finance.cash < 12 || w.finance.arrears > 0 {
-            return Err("Need 12 cr and no late bills");
+            return Err("Need 12 crowns and no late bills");
         }
         let foreign = &w.neighbors.states[1];
         if foreign.reserves < 18 {

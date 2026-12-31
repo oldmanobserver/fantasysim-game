@@ -102,7 +102,7 @@ impl Record {
     }
     fn row(self, name: &str, limit: u32) -> String {
         if self.end > 0 {
-            format!("{name}   D{}", self.end)
+            format!("{name}   Day {}", self.end)
         } else if self.start == 0 {
             name.into()
         } else {
@@ -437,19 +437,20 @@ impl City {
                     LORE[i].into(),
                     format!("{} and {}", STUDIES[a], STUDIES[b]),
                     format!("Staff {}", SERVICE[i].label()),
-                    format!("{} site years   Max 3 crews", YEARS[i]),
+                    format!("{} site years   Up to 3 crews", YEARS[i]),
                     format!("{} / {} work days", r.score, 360 * YEARS[i]),
                     if r.end > 0 {
                         format!("Completed day {}", r.end)
                     } else if r.open() {
-                        format!("{:?}  +{work} work / {bill} cr", l.pace[i])
+                        format!("{:?}  +{work} work / {bill} crowns", l.pace[i])
                     } else {
                         "Awaiting commission".into()
                     },
-                    "Regular 10 cr per crew per day".into(),
+                    "Regular 10 crowns per crew per day".into(),
                     "Rush adds 1 shift for 30 more".into(),
-                    "Keeps 1000 cr. Arrears halt work.".into(),
-                    format!("Crew spending   {} cr", l.paid[i]),
+                    "Reserve   1,000 crowns".into(),
+                    "Arrears halt work.".into(),
+                    format!("Crew spending   {} crowns", l.paid[i]),
                     "Every wonder earns 50 fame".into(),
                 ];
                 if r.end > 0 {

@@ -1,7 +1,7 @@
 //! Civic silhouettes use a local courtyard frame. The public entrance faces
 //! the original road, even during a closure.
 #[path = "landmarks.rs"]
-mod landmarks;
+pub(super) mod landmarks;
 #[path = "signatures.rs"]
 mod signatures;
 #[path = "wonders.rs"]
@@ -80,6 +80,7 @@ fn finished(m: &mut Mesh, k: Kind) {
     let p = V::Y * 0.088 - V::Z * 0.24;
     landmarks::crown(m, k, p);
     match k {
+        Arena => super::social::arena(m, V::Y * 0.08, 3., 3.),
         Exchange | Mint | Engineering | Merchants | Cathedral | GreatForge | Runes | Vault
         | Masons | Ancestors | SacredGrove | Moonwell | Archive | Druids | LifeTree => {
             signatures::draw(m, k, p)
@@ -330,6 +331,13 @@ fn project(m: &mut Mesh, k: Kind, progress: u8, staff: u8, wonder: bool) {
         );
     }
 }
+pub(in crate::ford::meadow) fn portrait(m: &mut Mesh, k: Kind, style: u8) {
+    project(m, k, 6, k.required(), false);
+    if k.signature().is_none() {
+        public_sites::tradition(m, style, 0, k.size() as f32, 0);
+    }
+}
+
 pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
     let seats = g.city.wonder_seats();
     for (&id, site) in &g.city.world.services.sites {
@@ -353,7 +361,7 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
             site.staff,
             seats.contains(&Some(id)),
         );
-        if site.progress >= 6 && site.kind.signature().is_none() {
+        if site.progress >= 6 && site.kind != Arena && site.kind.signature().is_none() {
             public_sites::tradition(
                 m,
                 g.city.civic_style(id),

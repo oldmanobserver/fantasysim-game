@@ -5,7 +5,8 @@ const CAP: [u32; 5] = [36, 12, 16, 30, 24];
 fn town(seed: u32, stone: bool) -> Result<City, String> {
     let mut c = City::new(seed, CAP);
     // Independent districts prevent a well-served street hiding a local failure.
-    for row in 0..6 {
+    // Seven districts keep the stress load above 1,100 without overcrowding.
+    for row in 0..7 {
         let z = 9 + row * 13;
         for (x, y, u, v, kind) in [
             (8, z, 71, z, if stone { Stone } else { Road }),

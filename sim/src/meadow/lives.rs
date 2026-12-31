@@ -94,25 +94,24 @@ impl City {
             e.residents.get_mut(&b).unwrap().job = old;
         }
     }
+    pub fn resident_profile(&self, id: u64) -> Option<[String; 3]> {
+        let r = self.world.economy.residents.get(&id)?;
+        let [identity, _, goal, progress] = self.life_lines(id, r);
+        Some([identity, goal, progress])
+    }
     pub(super) fn life_lines(&self, id: u64, r: &Resident) -> [String; 4] {
         let s = span(r.ancestry);
-        let age = self.live_age(id);
-        let stage = match age {
-            None => "New arrival".to_string(),
-            Some(a) => format!(
-                "{}   {} years",
-                if a < s.grown {
-                    "Child"
-                } else if a >= s.elder {
-                    "Elder"
-                } else {
-                    "Adult"
-                },
-                a / YEAR
-            ),
+        let age = self.live_age(id).unwrap_or_default();
+        let stage = if age < s.grown {
+            "Child"
+        } else if age >= s.elder {
+            "Elder"
+        } else {
+            "Adult"
         };
+        let stage = format!("{stage}   Age {}", age / YEAR);
         let (field, why) = self.aspiration(id, r);
-        let action = if age.is_some_and(|a| a < s.grown) {
+        let action = if age < s.grown {
             "Learning before work"
         } else if self.on_duty(id) {
             "On duty before trade"
@@ -124,7 +123,7 @@ impl City {
         {
             "Working chosen trade"
         } else if r.job.is_some() {
-            "Weekly swap if both agree"
+            "Seeking a weekly job swap"
         } else if self.institution_job(id).is_some() {
             "Serving an institution"
         } else {
@@ -133,12 +132,12 @@ impl City {
         [
             format!("{}   {stage}", r.heritage()),
             format!(
-                "Adult {}   Elder {}   Life {}",
+                "Ages   Adult {}  Elder {}  Life {}",
                 s.grown / YEAR,
                 s.elder / YEAR,
                 s.end / YEAR
             ),
-            format!("Goal   {}   ({why})", TRADES[field]),
+            format!("Preferred trade   {} ({why})", TRADES[field]),
             action.into(),
         ]
     }

@@ -44,7 +44,7 @@ impl Market {
     }
     pub fn line(&self, i: usize) -> String {
         format!(
-            "{} {}/{} sold @ {} cr",
+            "{} {}/{} sold @ {} crowns",
             ["Farm", "Shop", "Tools"][i],
             self.sold[i],
             self.supply[i],

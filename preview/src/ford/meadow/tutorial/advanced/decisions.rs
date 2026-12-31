@@ -8,6 +8,20 @@ const MEALS: Button = Legacy(Pledge::Pledge);
 const BOROUGH: Button = Legacy(Pledge::NextGoal);
 
 pub(in crate::ford::meadow::tutorial) fn accept(g: &Meadow, expected: Button, b: Button) -> bool {
+    if matches!(
+        (g.training.journey, expected, b),
+        (4, RoadShape(2), RoadShape(3))
+            | (
+                5,
+                Civic(civic::Action::Style(_)),
+                Civic(civic::Action::Style(_))
+            )
+    ) {
+        return true;
+    }
+    if g.settlement() && matches!(expected, Journal(_)) {
+        return matches!(b, Journal(id) if g.city.world.economy.residents.get(&id).is_some_and(|r|Some(r.home)==g.selected));
+    }
     matches!(
         (g.training.number, g.lesson, expected, b),
         (6, Some(6), Region(5), Region(4))
@@ -101,12 +115,12 @@ pub(in crate::ford::meadow::tutorial) fn context(g: &Meadow, c: &mut Canvas<Butt
     match (g.training.number, i) {
         (6, 6) => {
             ribbon::frame(c, [248., 187., 625., 75.]);
-            c.text(260., 196., 1, "Invest 100 cr once in one town", GOLD);
+            c.text(260., 196., 1, "Invest 100 crowns once in one town", GOLD);
             c.text(
                 260.,
                 230.,
                 0,
-                "Mill +4 cr/week with aid pact. Forge +4 cr/week with gate.",
+                "Mill +4 crowns per week with aid pact. Forge +4 crowns per week with gate.",
                 WHITE,
             );
         }
@@ -121,7 +135,7 @@ pub(in crate::ford::meadow::tutorial) fn context(g: &Meadow, c: &mut Canvas<Butt
                 260.,
                 196.,
                 1,
-                &format!("{name} built    /    100 cr paid"),
+                &format!("{name} built    /    100 crowns paid"),
                 GOLD,
             );
             c.text(
@@ -134,8 +148,8 @@ pub(in crate::ford::meadow::tutorial) fn context(g: &Meadow, c: &mut Canvas<Butt
         }
         (6, 11) => note(
             c,
-            "Copperdeep   /   Sale 18 cr   Cargo 12 cr",
-            "Trip +6 cr. Goodwill +1. At 65 goodwill partners can help poor families.",
+            "Copperdeep   /   Sale 18 crowns   Cargo 12 crowns",
+            "Trip +6 crowns. Goodwill +1. At 65 goodwill partners can help poor families.",
         ),
         (7, 8) => {
             let risk = g.city.world.wilds.ruins[0].pressure;
@@ -151,7 +165,7 @@ pub(in crate::ford::meadow::tutorial) fn context(g: &Meadow, c: &mut Canvas<Butt
                 259.,
                 482.,
                 0,
-                "Risk above strength forces retreat. Recall now saves 4 cr.",
+                "Risk above strength forces retreat. Recall now saves 4 crowns.",
                 WHITE,
             );
             c.button([258., 514., 205., 43.], "Send guards +2", GUARD, false);
@@ -163,13 +177,13 @@ pub(in crate::ford::meadow::tutorial) fn context(g: &Meadow, c: &mut Canvas<Butt
             let r = &w.ruins[0];
             let result = match branch {
                 1 => "Voluntary recall. A guarded retry costs time but no retreat fee.",
-                2 if r.losses > 0 => "Forced retreat cost 4 cr. Guards escort the next search.",
+                2 if r.losses > 0 => "Forced retreat cost 4 crowns. Guards escort the next search.",
                 2 => "Searching without guards. Watch the retreat cost.",
                 _ => "Two guards bolster the guild. Threats remain active.",
             };
             note(
                 c,
-                &format!("Risk {}/8   /   Losses {} cr", r.pressure, r.losses),
+                &format!("Risk {}/8   /   Losses {} crowns", r.pressure, r.losses),
                 result,
             );
         }

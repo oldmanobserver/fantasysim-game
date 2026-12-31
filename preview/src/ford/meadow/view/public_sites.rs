@@ -42,7 +42,14 @@ pub(in crate::ford::meadow) fn arbor(m: &mut Mesh, p: V, h: f32, seed: u32) {
     }
     m.ring((p + V::Y * h).to_array(), 0.16, 0., 0.53, 6, BRASS);
 }
-pub(super) fn local(m: &mut Mesh, p: V, kind: Use, id: Id, extent: (f32, f32), style: u8) {
+pub(in crate::ford::meadow) fn local(
+    m: &mut Mesh,
+    p: V,
+    kind: Use,
+    id: Id,
+    extent: (f32, f32),
+    style: u8,
+) {
     let (w, d) = extent;
     let c = p + V::Z * (1. - d);
     let seed = u32::from(id);

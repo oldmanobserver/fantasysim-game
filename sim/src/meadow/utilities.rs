@@ -547,7 +547,7 @@ impl City {
                 .count();
             lines.push(format!("Lifts armed {ready}/{}", f.descent.requests.len()));
             lines.push(format!(
-                "City landings {}   {} cr paid",
+                "City landings {}   {} crowns paid",
                 u.landings, u.service_paid
             ));
             lines.push(

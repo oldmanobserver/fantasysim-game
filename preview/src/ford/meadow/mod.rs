@@ -1,3 +1,4 @@
+mod alerts;
 mod district;
 mod flight;
 mod heights_view;
@@ -39,16 +40,35 @@ use std::{fs, path::PathBuf};
 use Use::*;
 #[derive(Clone, Copy, PartialEq)]
 enum Button {
+    Alert(alerts::Action),
     Region(u8),
     RoadShape(u8),
     Menu,
     Graduate,
+    CameraNext,
+    CivicAnswer(u8),
+    Journey(u8),
+    NextGuide,
+    FreeGuide,
     Mentor(tutorial::Coach),
     Chapters,
     LeaveLesson,
     Foreign(diplomacy::Action),
+    Locate(Id),
+    BudgetPage(u8),
+    HistoryDays(usize),
+    InspectGoal(usize),
+    PinGoal,
+    ExploreBack,
+    LessonFold,
+    ContinueSchool,
+    Places(usize),
+    PlaceFilter(u8),
+    Bookmark,
     Journal(u64),
     NextResident,
+    Directory(usize),
+    Family(usize),
     Hours,
     Legacy(legacy::Action),
     Bank(banking::Action),
@@ -58,6 +78,11 @@ enum Button {
     Record,
     Facility(services::Kind),
     Money(finance::Action),
+    PreviewBudget(finance::Action),
+    CancelBudget,
+    RouteDetail,
+    VenuePage(usize),
+    GoVenue(Id),
     Lease(i64),
     Residential(bool),
     Develop,
@@ -116,6 +141,7 @@ enum Button {
 }
 type CityScore = (u64, u32, u64, usize, u32, u32);
 pub struct Meadow {
+    alerts: alerts::Board,
     visual_detail: [u8; 12],
     watching: Option<observer_sim::meadow::connected::Key>,
     realm: Option<Box<observer_sim::meadow::connected::Realm>>,
@@ -126,11 +152,27 @@ pub struct Meadow {
     desk: usize,
     nominee: usize,
     tray: u8,
+    budget_page: u8,
+    history_days: usize,
+    goal_index: usize,
+    pinned: Option<usize>,
+    lesson_fold: bool,
+    exploration: u8,
+    place_filter: u8,
+    places_page: usize,
+    marks: Vec<Id>,
+    pending_budget: Option<finance::Action>,
+    route_detail: bool,
+    venue_focus: Option<Id>,
+    venue_page: usize,
     zone: zoning::Menu,
+    portraits: civic::Portraits,
     civic: CivicPlan,
     signatures: bool,
     goals: u8,
     resident_index: usize,
+    search_name: String,
+    directory_page: usize,
     previous: Vec<CityScore>,
     facility: Option<services::Kind>,
     pub camera: Camera,
@@ -208,6 +250,7 @@ impl Meadow {
     }
     fn from_city(city: City) -> Self {
         Self {
+            alerts: Default::default(),
             visual_detail: [2; 12],
             watching: None,
             realm: None,
@@ -221,11 +264,27 @@ impl Meadow {
             desk: 0,
             nominee: 0,
             tray: 1,
+            budget_page: 0,
+            history_days: 30,
+            goal_index: 5,
+            pinned: None,
+            lesson_fold: false,
+            exploration: 0,
+            place_filter: 0,
+            places_page: 0,
+            marks: vec![],
+            pending_budget: None,
+            route_detail: false,
+            venue_focus: None,
+            venue_page: 0,
             zone: Default::default(),
+            portraits: Default::default(),
             civic: Default::default(),
             signatures: false,
             goals: 0,
             resident_index: 0,
+            search_name: String::new(),
+            directory_page: 0,
             previous: Vec::new(),
             facility: None,
             city,
@@ -324,7 +383,32 @@ impl Meadow {
     }
     fn hit(&self) -> Option<Id> {
         let (eye, ray) = self.pointer_ray()?;
-        self.ground_hit(eye, ray)
+        let hit = self.ground_hit(eye, ray);
+        // Empty air is transparent to inspection. Keep layered building tools exact.
+        if self.tool == Inspect
+            && self.tray == 0
+            && self.build.is_none()
+            && self.facility.is_none()
+            && self.estate.is_none()
+            && !self.guided()
+            && self.reading_floor() >= 2
+            && ray.y < -0.001
+            && !hit.is_some_and(|id| {
+                self.city.world.strata.terrain.contains(&id)
+                    || self.city.world.lots.contains_key(&id)
+            })
+        {
+            let ground = self.relief.pick(eye, ray);
+            if let Some(id) = tile(
+                ((ground.x + SIDE as f32) / 2.).floor() as i32,
+                ((ground.z + SIDE as f32) / 2.).floor() as i32,
+            ) {
+                if self.city.world.lots.contains_key(&id) {
+                    return Some(id);
+                }
+            }
+        }
+        hit
     }
     fn pointer_ray(&self) -> Option<(V, V)> {
         let (x, y) = self.cursor;
@@ -374,7 +458,7 @@ impl Meadow {
     }
     // Intersect the visible deck and home volumes independently of ground editing.
     fn landmark(&self) -> Option<Id> {
-        if self.in_district || self.elevation().abs() > 1. || self.guided() {
+        if self.in_district || self.elevation() < -1. || self.guided() {
             return None;
         }
         let (eye, ray) = self.pointer_ray()?;
@@ -685,6 +769,9 @@ impl Meadow {
             self.studio.page = 0;
             self.studio.tool = None;
         }
+        if matches!(b, Button::Tray(_) | Button::Tool(_)) {
+            self.venue_focus = None;
+        }
         if matches!(b, Button::Tray(_)) {
             self.history = Default::default();
             self.studio.page = 0;
@@ -693,7 +780,12 @@ impl Meadow {
             self.follow = None;
         }
         match b {
+            Button::Alert(action) => self.alert_action(action),
             Button::Facility(k) => {
+                if self.tray == 5 {
+                    self.tray = 7;
+                    self.signatures = false;
+                }
                 self.estate = None;
                 self.build = None;
                 self.tool = Inspect;
@@ -730,7 +822,81 @@ impl Meadow {
                     self.message = "Inspect a home to choose an address.".into();
                 }
             }
+            Button::Locate(id) => {
+                self.act(Button::Tool(Inspect));
+                self.tray = 0;
+                self.follow = None;
+                self.selected = Some(id);
+                self.focus_property(id, true);
+                self.message = "Double-click a property to focus. Home returns to ground.".into();
+            }
+            Button::PlaceFilter(n) => {
+                self.place_filter = n;
+                self.places_page = 0;
+            }
+            Button::Places(page) => {
+                self.places_page = page;
+                self.tray = 47;
+            }
+            Button::Bookmark => {
+                if let Some(id) = self.selected {
+                    if self.marks.contains(&id) {
+                        self.marks.retain(|&m| m != id);
+                    } else {
+                        self.marks.push(id);
+                    }
+                }
+            }
+            Button::BudgetPage(n) => {
+                self.budget_page = n;
+                self.pending_budget = None;
+            }
+            Button::HistoryDays(n) => self.history_days = n,
+            Button::InspectGoal(n) => self.goal_index = n,
+            Button::PinGoal => {
+                self.pinned = if self.pinned == Some(self.goal_index) {
+                    None
+                } else {
+                    Some(self.goal_index)
+                }
+            }
+            Button::ContinueSchool => {}
+            Button::LessonFold => self.lesson_fold = !self.lesson_fold,
+            Button::ExploreBack => {}
+            Button::PreviewBudget(a) => {
+                self.pending_budget = Some(a);
+            }
+            Button::CancelBudget => {
+                self.pending_budget = None;
+            }
+            Button::VenuePage(n) => {
+                self.venue_page = n;
+                self.tray = 44;
+            }
+            Button::GoVenue(id) => {
+                self.venue_focus = Some(id);
+                self.selected = Some(id);
+                self.tray = 0;
+                self.flight = Default::default();
+                self.layer = floor(id);
+                self.region = Default::default();
+                self.tool = Inspect;
+                self.follow = None;
+                self.camera.target = point(id)
+                    + if self.city.is_arena(id) {
+                        (V::X + V::Z) * 2.
+                    } else {
+                        V::ZERO
+                    };
+                self.zoom = 20.;
+                self.message = "Neighborhood life   /   Council opens the venue directory".into();
+                self.world = true;
+            }
+            Button::RouteDetail => {
+                self.route_detail = !self.route_detail;
+            }
             Button::Money(a) => {
+                self.pending_budget = None;
                 self.message = self
                     .city
                     .finance_action(a)
@@ -920,6 +1086,14 @@ impl Meadow {
                     self.message = "Resident has left town".into();
                 }
             }
+            Button::Directory(n) | Button::Family(n) => {
+                self.tray = if matches!(b, Button::Family(_)) {
+                    46
+                } else {
+                    45
+                };
+                self.directory_page = n;
+            }
             Button::NextResident => {
                 self.follow = None;
                 self.resident_index = self.resident_index.wrapping_add(1);
@@ -927,6 +1101,9 @@ impl Meadow {
             Button::River(setting) => self.message = self.city.river_gate(setting).into(),
             Button::Circuit => self.message = self.city.circuit_order().into(),
             Button::Tray(i) => {
+                self.budget_page = 0;
+                self.pending_budget = None;
+                self.route_detail = false;
                 if i == 7 {
                     self.signatures = false;
                 }
@@ -1068,7 +1245,15 @@ impl Meadow {
             Button::Save => self.slots(true),
             Button::Load => self.slots(false),
             Button::Chapters => self.open_chapters(),
-            Button::Mentor(_) | Button::Ignore | Button::Graduate | Button::LeaveLesson => {}
+            Button::CameraNext
+            | Button::CivicAnswer(_)
+            | Button::Journey(_)
+            | Button::NextGuide
+            | Button::FreeGuide
+            | Button::Mentor(_)
+            | Button::Ignore
+            | Button::Graduate
+            | Button::LeaveLesson => {}
         }
         self.hover = self.hit();
         self.actors = true;
@@ -1221,6 +1406,10 @@ impl Meadow {
                     self.act(b);
                 }
             } else {
+                if self.view_step().is_some() {
+                    self.cottage_focus(false);
+                    return;
+                }
                 if self.tool == Inspect
                     && self.build.is_none()
                     && self.estate.is_none()
@@ -1327,6 +1516,35 @@ impl Meadow {
                 if event.state.is_pressed() && !event.repeat =>
             {
                 if let PhysicalKey::Code(k) = event.physical_key {
+                    if self.tray == 45
+                        && ribbon::standard(self)
+                        && !self.guided()
+                        && !self.in_district
+                    {
+                        match k {
+                            Escape => {
+                                self.search_name.clear();
+                                self.tray = 12;
+                            }
+                            Backspace => {
+                                self.search_name.pop();
+                            }
+                            _ => {
+                                if let Some(t) = event.text.as_ref() {
+                                    for ch in
+                                        t.chars().filter(|c| c.is_ascii_alphabetic() || *c == ' ')
+                                    {
+                                        if self.search_name.len() < 28 {
+                                            self.search_name.push(ch);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        self.directory_page = 0;
+                        self.hud = true;
+                        return;
+                    }
                     if self.zone_name_key(k, event.text.as_deref()) {
                         return;
                     }
@@ -1379,6 +1597,14 @@ impl Meadow {
                         mapped
                     };
                     if !self.control && !self.in_district && self.fly_key(k, true) {
+                        return;
+                    }
+                    if matches!(k, Equal | NumpadAdd | Minus | NumpadSubtract) && !self.control {
+                        self.zoom_by(if matches!(k, Equal | NumpadAdd) {
+                            1.
+                        } else {
+                            -1.
+                        });
                         return;
                     }
                     let b = match k {
@@ -1484,39 +1710,18 @@ impl Meadow {
                 }
             }
             WindowEvent::CursorMoved { position, .. } => {
-                self.hud |= self.access.large;
+                self.hud |=
+                    self.access.large || self.selected.is_some() || matches!(self.tray, 3 | 7);
+                let previous_button = self.button();
                 let (x, y) = self.cursor;
                 let sc = self.scale();
                 self.cursor = (
                     640. + (position.x as f32 - self.size.0 as f32 / 2.) / sc,
                     360. + (position.y as f32 - self.size.1 as f32 / 2.) / sc,
                 );
+                self.hud |= matches!(self.tray, 3 | 7) && previous_button != self.button();
                 let (dx, dy) = (x - self.cursor.0, y - self.cursor.1);
-                if self.pan {
-                    self.center_tree = false;
-                    let (s, c) = self.camera.yaw.sin_cos();
-                    let z = dy / self.camera.pitch.sin().max(0.26);
-                    let f = self.camera.radius * 0.00114;
-                    self.camera.target.x =
-                        (self.camera.target.x + (dx * c + z * s) * f).clamp(-228., 228.);
-                    self.camera.target.z =
-                        (self.camera.target.z + (-dx * s + z * c) * f).clamp(-158., SIDE as f32);
-                }
-                if self.orbit {
-                    self.camera.yaw += dx * 0.007 * self.sensitivity(false);
-                    self.camera.pitch = (self.camera.pitch - dy * 0.005 * self.sensitivity(false))
-                        .clamp(0.10, 1.52);
-                    // Raise the aim to eye level for shallow street views, while picking
-                    // still traces the actual ray to the fixed road plane.
-                    if !self.in_district {
-                        self.camera.target.y =
-                            0.55 + 0.58 * ((0.31 - self.camera.pitch) / 0.2).clamp(0., 1.);
-                    }
-                }
-                if self.pan || self.orbit {
-                    self.hud |= self.zone.overlay && self.zone_active();
-                    self.actors = true;
-                }
+                self.drag_view(dx, dy);
                 let h = self.hit();
                 if let Some(id) = h {
                     self.road_sample(id);
@@ -1524,7 +1729,7 @@ impl Meadow {
                 if h != self.hover {
                     self.mark = true;
                     self.hover = h;
-                    self.hud |= self.stroke.is_some();
+                    self.hud |= self.stroke.is_some() || matches!(self.tray, 3 | 7);
                 }
             }
             WindowEvent::MouseWheel { delta, .. } => {
@@ -1565,11 +1770,43 @@ impl Meadow {
             _ => {}
         }
     }
-    pub fn live_audio(&mut self, active: bool) {
-        let line = self
-            .lesson
+    fn drag_view(&mut self, dx: f32, dy: f32) {
+        let before = self.camera.target;
+        if self.pan {
+            self.center_tree = false;
+            let (s, c) = self.camera.yaw.sin_cos();
+            let z = dy / self.camera.pitch.sin().max(0.26);
+            let f = self.camera.radius * 0.00114;
+            self.camera.target.x = (self.camera.target.x + (dx * c + z * s) * f).clamp(-228., 228.);
+            self.camera.target.z =
+                (self.camera.target.z + (-dx * s + z * c) * f).clamp(-158., SIDE as f32);
+        }
+        if self.orbit {
+            self.camera.yaw += dx * 0.007 * self.sensitivity(false);
+            self.camera.pitch =
+                (self.camera.pitch - dy * 0.005 * self.sensitivity(false)).clamp(0.10, 1.52);
+            // Raise the aim to eye level for shallow street views, while picking
+            // still traces the actual ray to the fixed road plane.
+            if !self.in_district {
+                self.camera.target.y =
+                    0.55 + 0.58 * ((0.31 - self.camera.pitch) / 0.2).clamp(0., 1.);
+            }
+        }
+        if self.pan || self.orbit {
+            if self.guided() {
+                self.view_moved(before, dx);
+            }
+            self.hud |= self.zone.overlay && self.zone_active();
+            self.actors = true;
+        }
+    }
+    fn narration_line(&self) -> Option<usize> {
+        self.lesson
             .filter(|_| !self.menu_open())
-            .map(|i| self.lesson_line(i));
+            .map(|i| self.lesson_line(i))
+    }
+    pub fn live_audio(&mut self, active: bool) {
+        let line = self.narration_line();
         self.access
             .bells
             .weather(matches!(self.city.weather(), "Heavy rain" | "Storm"));
@@ -1614,7 +1851,12 @@ impl Meadow {
         if moving || (self.camera.radius - self.zoom).abs() > 0.005 {
             self.actors = true;
             let old = self.camera.radius;
-            self.camera.radius += (self.zoom - self.camera.radius) * (1. - (-18. * dt).exp());
+            let rate = if self.settlement() && self.lesson == Some(29) && !self.access.still {
+                1.45
+            } else {
+                18.
+            };
+            self.camera.radius += (self.zoom - self.camera.radius) * (1. - (-rate * dt).exp());
             self.zoom_anchor(old);
             self.hover = self.hit();
             self.mark = true
@@ -1768,6 +2010,7 @@ impl Meadow {
         }
     }
     pub fn capture(&mut self, name: &str) {
+        self.alerts = Default::default();
         self.flight = Default::default();
         self.menu = Default::default();
         self.training = Default::default();
@@ -1900,6 +2143,14 @@ impl Meadow {
         self.signatures = false;
         if let Some(steps) = match name {
             "vale_tutorial" => Some(0),
+            "vale_open_camera" | "vale_open_focus" => Some(25),
+            "vale_open_roster" => Some(8),
+            "vale_open_journal" => Some(9),
+            "vale_open_grove" => Some(16),
+            "vale_open_hall" => Some(21),
+            "vale_open_canopy" => Some(22),
+            "vale_open_school" => Some(26),
+            "vale_open_accounts" => Some(28),
             "vale_homes_bright" | "vale_homes_dim" => Some(4),
             "vale_choose_races" => Some(8),
             "vale_lesson" => Some(9),
@@ -1916,9 +2167,22 @@ impl Meadow {
             "vale_mine_lesson" => Some(33),
             "vale_canopy_lesson" => Some(35),
             "vale_budget" => Some(37),
+            "vale_venues" | "vale_skyball" | "vale_preview_tax" => Some(37),
+            "vale_goals_guide" => Some(39),
+            "vale_towns_guide" => Some(47),
             "vale_road_choice" => Some(40),
             "vale_road_practice" => Some(41),
-            "vale_graduate" => Some(54),
+            "vale_open_vote_test"
+            | "vale_open_crossing"
+            | "vale_open_branch"
+            | "vale_open_health"
+            | "vale_open_arena_place"
+            | "vale_open_arena_done"
+            | "vale_open_next"
+            | "vale_open_revisit"
+            | "vale_open_politics"
+            | "vale_open_skyball"
+            | "vale_graduate" => Some(29),
             "vale_haven" => Some(48),
             "vale_ruins" => Some(53),
             "vale_lives" => Some(44),
@@ -1926,7 +2190,54 @@ impl Meadow {
             _ => None,
         } {
             self.city = City::new_game(self.city.world.seed, self.city.capacity);
-            self.walk_lesson(steps);
+            if name.starts_with("vale_open_") || matches!(name, "vale_tutorial" | "vale_graduate") {
+                if name == "vale_tutorial" {
+                    self.start_tutorial();
+                } else {
+                    self.walk_opening(steps);
+                }
+                match name {
+                    "vale_open_camera" => {
+                        for _ in 0..6 {
+                            self.tick(1.);
+                        }
+                    }
+                    "vale_open_focus" => self.practice_to_focus(),
+                    "vale_graduate" => self.tick(3.),
+                    "vale_open_revisit" => {
+                        self.lesson_action(Button::Graduate);
+                        self.access_action(access::Action::Guide);
+                    }
+                    "vale_open_next" => {
+                        self.lesson_action(Button::NextGuide);
+                        self.walk_visit();
+                    }
+                    "vale_open_vote_test" => {
+                        self.lesson_action(Button::Tray(35));
+                        self.exercise_step();
+                    }
+                    "vale_open_crossing" | "vale_open_branch" | "vale_open_health" => {
+                        self.walk_to_crossing(name);
+                    }
+                    "vale_open_arena_place" => {
+                        self.lesson_action(Button::VenuePage(0));
+                        self.exercise_step();
+                        self.exercise_step();
+                    }
+                    "vale_open_arena_done" => {
+                        self.lesson_action(Button::VenuePage(0));
+                        self.walk_visit();
+                    }
+                    "vale_open_politics" => self.lesson_action(Button::Tray(35)),
+                    "vale_open_skyball" => {
+                        self.lesson_action(Button::VenuePage(0));
+                        self.exercise_step();
+                    }
+                    _ => {}
+                }
+            } else {
+                self.walk_lesson(steps);
+            }
             if matches!(name, "vale_copperroad" | "vale_freehand") {
                 self.lesson_action(Button::LeaveLesson);
                 if name == "vale_copperroad" {
@@ -1951,6 +2262,32 @@ impl Meadow {
                     self.zoom = 36.;
                     self.camera.radius = 36.;
                     self.refresh();
+                }
+                return;
+            }
+            if matches!(name, "vale_venues" | "vale_skyball" | "vale_preview_tax") {
+                self.lesson_action(Button::LeaveLesson);
+                match name {
+                    "vale_venues" => self.act(Button::VenuePage(0)),
+                    "vale_skyball" => {
+                        self.city
+                            .place_service(tile(56, 43).unwrap(), services::Kind::Arena)
+                            .unwrap();
+                        for _ in 0..195 {
+                            self.city.step();
+                        }
+                        if let Some(id) = self.city.next_arena(None) {
+                            self.act(Button::GoVenue(id));
+                            assert!(!self.zone_active() && !self.city.venue_lines(id).is_empty());
+                            self.camera.radius = 11.;
+                            self.zoom = 11.;
+                            self.refresh();
+                        }
+                    }
+                    _ => {
+                        self.tray = 6;
+                        self.act(Button::PreviewBudget(finance::Action::TaxUp));
+                    }
                 }
                 return;
             }

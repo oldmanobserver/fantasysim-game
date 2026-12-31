@@ -29,6 +29,34 @@ pub struct Objectives {
     pub(super) assisted: bool,
 }
 impl Objectives {
+    pub fn progress(&self, i: usize) -> (bool, u8, u8, bool) {
+        (self.unlocked[i], self.streak[i], DAYS[i], self.dates[i] > 0)
+    }
+    pub fn cards(&self) -> [(&'static str, &'static str, String); 6] {
+        let triggers = [
+            "Opens late in the year",
+            "Needs a diverse population",
+            "Opens after an emergency",
+            "High tax or unrest unlocks",
+            "Two towns per neighbor",
+            "Unlock at 5 households",
+        ];
+        std::array::from_fn(|i| {
+            (
+                TITLES[i],
+                TASKS[i],
+                if self.dates[i] > 0 {
+                    format!("Earned on day {}", self.dates[i])
+                } else if i == 5 && self.assisted {
+                    "Ineligible after assistance".into()
+                } else if self.unlocked[i] {
+                    format!("{} of {} days", self.streak[i], DAYS[i])
+                } else {
+                    triggers[i].into()
+                },
+            )
+        })
+    }
     pub fn fame(&self) -> u32 {
         self.dates.iter().filter(|&&d| d > 0).count() as u32 * 10
     }
@@ -113,7 +141,7 @@ impl City {
                 continue;
             }
             if o.dates[i] > 0 {
-                v.push(format!("{name}   Won D{}", o.dates[i]));
+                v.push(format!("{name}   Won Day {}", o.dates[i]));
             } else if i == 5 && o.assisted {
                 v.push("Sound accounts   Ineligible".into());
             } else {
@@ -122,7 +150,11 @@ impl City {
             }
         }
         if v.len() == 2 {
-            v.push("Grow to five households".into());
+            v.push(format!(
+                "Households  {} / 5 to unlock",
+                self.total.households.min(5)
+            ));
+            v.push("Review at next midnight".into());
         }
         v.push("New goals follow city events".into());
         v.push("10 fame each   No end date".into());

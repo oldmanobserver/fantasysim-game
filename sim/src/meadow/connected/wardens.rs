@@ -99,5 +99,5 @@ pub(super) fn arrive(members: &mut [Member], id: u64, to: u64, tick: u64) -> Str
         w.guest = Some(to);
         w.until = tick + DAY;
     }
-    format!("{} reached town {to}, earned 3 cr", m.rider())
+    format!("{} reached town {to}, earned 3 crowns", m.rider())
 }

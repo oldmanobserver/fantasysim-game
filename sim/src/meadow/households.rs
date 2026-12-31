@@ -208,7 +208,7 @@ impl City {
             format!("Mutual aid   {}", yn(s.relief)),
             s.applicant
                 .map_or("No pending application".into(), |(h, d)| {
-                    format!("D{d}   Applying to home {h}")
+                    format!("Day {d}   Applying to home {h}")
                 }),
         ];
         let Some(avg) = self.household_happiness() else {
@@ -233,7 +233,7 @@ impl City {
                 s.needs.values().filter(|n| n.strain > 0).count()
             ),
             "Click a home or see lowest joy".into(),
-            format!("D{}  Home {}   Joy {}%", n.day, id, n.joy),
+            format!("Day {}  Home {}   Joy {}%", n.day, id, n.joy),
             format!("Missed portions   {}", n.missed),
             self.world.finance.households.get(id).map_or_else(
                 || "No account".into(),

@@ -223,28 +223,28 @@ impl City {
                 }
                 .into(),
             );
-            lines.push(format!("Towns {}   Reserve {} cr", s.towns, s.reserves));
+            lines.push(format!("Towns {}   Reserve {} crowns", s.towns, s.reserves));
             lines.push(format!("Goodwill {}%   Gifts {}", s.goodwill, s.gifts));
             lines.push(
                 match s.plan {
-                    Plan::Farm => "Built farm / 18 cr + 2 tools",
-                    Plan::Forge => "Built smithy / 18 cr + 2 tools",
+                    Plan::Farm => "Built farm / 18 crowns + 2 tools",
+                    Plan::Forge => "Built smithy / 18 crowns + 2 tools",
                     Plan::Ration => "Food short / arrivals paused",
                     Plan::Survey => "Awaiting first council",
-                    Plan::Found => "Founded town for 60 cr",
+                    Plan::Found => "Founded town for 60 crowns",
                     Plan::Settle => "Welcomed new settlers",
                     Plan::Save => "Saving for expansion",
                     Plan::Shelter => "Trade cut / guarding stores",
-                    Plan::Relief => "Gave a Vale family 8 cr",
+                    Plan::Relief => "Gave a Vale family 8 crowns",
                 }
                 .into(),
             );
             lines.push(
                 if s.works {
                     if i == 0 {
-                        "Mill +4 cr/wk with aid"
+                        "Mill +4 crowns per week with aid"
                     } else {
-                        "Forge +4 cr/wk with gate"
+                        "Forge +4 crowns per week with gate"
                     }
                 } else if i == 0 {
                     "Aid pact boosts river trade"

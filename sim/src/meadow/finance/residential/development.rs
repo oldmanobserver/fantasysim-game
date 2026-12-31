@@ -208,7 +208,7 @@ impl City {
                 m.rentals.len(),
                 m.resales
             ));
-            rows.push(format!("Local rent {} cr today", m.local_rent));
+            rows.push(format!("Local rent {} crowns today", m.local_rent));
             rows.push(format!("Fixes {}   Rebuilt {}", m.repairs, m.redeveloped));
             if let Some((&id, t)) = selected
                 .filter(|&i| i < SIZE)
@@ -244,13 +244,13 @@ impl City {
                     let unit = m.rentals.get(&id).copied().unwrap_or(id);
                     if unit != id {
                         rows.push(format!(
-                            "Rental {unit}   {} cr / day",
+                            "Rental {unit}   {} crowns per day",
                             m.contracts[&unit].rent
                         ));
                     }
                     let target = &m.contracts[&unit];
                     rows.push(format!(
-                        "Sale {unit}   Net {} cr",
+                        "Sale {unit}   Net {} crowns",
                         target.price * 9 / 10 - target.debt
                     ));
                 } else {

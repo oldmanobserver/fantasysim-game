@@ -627,6 +627,7 @@ mod tests {
         let mut b = a.clone();
         let h = b.world.economy.residents.values().next().unwrap().home;
         b.edit(h, h, Erase);
+        // Displace a second household after the initial relief cycle.
         w.add(a, None)?;
         w.add(b, None)?;
         let k = Key {
@@ -673,6 +674,11 @@ mod tests {
             let days = 360;
             let previous = delivered;
             for tick in 0..days * DAY {
+                if year == 1 && tick == 14 * DAY {
+                    let town = w.towns[2].as_mut().unwrap_or(&mut live);
+                    let home = town.world.economy.residents.values().next().unwrap().home;
+                    town.edit(home, home, Erase);
+                }
                 // First check the fully stocked market. Then simulate spoilage
                 // before a review, recording the loss in the grain ledger.
                 if year == 1 && tick == 1 {

@@ -84,7 +84,7 @@ impl Evidence {
             return lines;
         };
         let label = |id: Option<u64>| id.map(Lineage::label).unwrap_or_else(|| "unknown".into());
-        lines.push(format!("D{start}  Tor ore > brass lamp #1"));
+        lines.push(format!("Day {start}  Tor ore > brass lamp #1"));
         lines.push(format!("Fact   miner {} lit the cut", label(self.miner)));
         lines.push(if self.known(day) {
             format!("Account   {} credited", label(self.miner))
@@ -95,15 +95,15 @@ impl Evidence {
             lines.push("Mine abandoned   owner unknown".into());
         }
         if let Some(d) = self.recovered.filter(|&d| d <= day) {
-            lines.push(format!("D{d}  New Tor recovered lamp"));
+            lines.push(format!("Day {d}  New Tor recovered lamp"));
             lines.push(format!("Testimony   {}", label(self.witness)));
         }
         if let Some(d) = self.displayed.filter(|&d| d <= day) {
-            lines.push(format!("D{d}  Museum holds it in trust"));
+            lines.push(format!("Day {d}  Museum holds it in trust"));
         }
         if let Some(d) = self.festival.filter(|&d| d <= day) {
             lines.push(format!(
-                "Lamp vigil   next D{}",
+                "Lamp vigil   next Day {}",
                 day + (360 - (day - d) % 360) % 360
             ));
         }
@@ -186,6 +186,6 @@ mod tests {
         let now = e.lines(21);
         assert!(now.iter().any(|s| s.contains("owner unknown")));
         assert!(now.iter().any(|s| s.contains("Museum")));
-        assert!(now.iter().any(|s| s.contains("D380")));
+        assert!(now.iter().any(|s| s.contains("Day 380")));
     }
 }

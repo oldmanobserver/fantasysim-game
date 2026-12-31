@@ -23,8 +23,8 @@ pub const STREET_ACTIONS: &[(StreetAction, &str)] = {
         (Remove, "Ordinary road"),
         (Lock, "Lock frontage"),
         (Unlock, "Unlock"),
-        (Widen, "Widen +2 m"),
-        (Narrow, "Narrow -2 m"),
+        (Widen, "Widen +2 metres"),
+        (Narrow, "Narrow -2 metres"),
         (Repair, "Send crew"),
         (Procession, "Founding Day"),
         (Emergency, "Emergency"),
@@ -293,14 +293,14 @@ impl City {
                     }
                     s.extra += 2;
                 }
-                Widen => return Err("Maximum width is 18 m".into()),
+                Widen => return Err("Maximum width is 18 metres".into()),
                 Narrow if s.extra > 0 => {
                     s.extra -= 2;
                     if s.extra == 0 {
                         s.verge = None
                     }
                 }
-                Narrow => return Err("Keep 14 m for lanes, walks and loading".into()),
+                Narrow => return Err("Keep 14 metres for lanes, walks and loading".into()),
                 Remove if st.wagon == Some(id) && st.repair != 0 => {
                     return Err("Repair the flour wagon first".into())
                 }
@@ -381,7 +381,7 @@ impl City {
     pub fn paving_report(&self) -> String {
         let s = &self.world.street;
         if s.paving.is_empty() {
-            return "Pave 3 cr + stone each, 1 spare".into();
+            return "Pave 3 crowns + stone each, 1 spare".into();
         }
         format!(
             "{} left   {} / 12   Spare {}",

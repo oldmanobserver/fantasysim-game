@@ -188,7 +188,7 @@ impl City {
             "Adults teach children at temple".into(),
             "Families keep the lantern rite".into(),
             format!("Annual vigil   {}", if r.enabled { "on" } else { "off" }),
-            "60 cr each   7 days of joy".into(),
+            "60 crowns each   7 days of joy".into(),
             "Hearth +6   Lamp bearers +8".into(),
         ];
         out.push(if !r.enabled {
@@ -196,15 +196,15 @@ impl City {
         } else if attending == 0 {
             "Connect and staff a temple".into()
         } else if self.world.finance.cash < FEE || self.world.finance.arrears > 0 {
-            "Need 60 cr and no arrears".into()
+            "Need 60 crowns and no arrears".into()
         } else {
             format!("Due in {} live days", r.until())
         });
         if r.first > 0 {
             out.extend([
-                format!("First D{}   Last D{}", r.first, r.last),
+                format!("First Day {}   Last Day {}", r.first, r.last),
                 format!("Held {}   Missed {}", r.held, r.absent),
-                format!("Total spent {} cr", r.held * FEE as u64),
+                format!("Total spent {} crowns", r.held * FEE as u64),
                 format!("Last vigil   {} homes", r.last_homes),
                 format!("Lanterns lit   {}", r.last_lanterns),
                 r.lamp.map_or_else(

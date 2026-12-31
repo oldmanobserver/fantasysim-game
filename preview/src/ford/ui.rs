@@ -103,6 +103,17 @@ impl<A> Canvas<A> {
             x += g.advance;
         }
     }
+    pub(super) fn fitted(&mut self, x: f32, y: f32, limit: f32, f: usize, text: &str, c: Color) {
+        let span = width(f, text);
+        let start = self.mesh.len();
+        self.text(x, y, f, text, c);
+        if span > limit {
+            let left = (x.round() - 640.) * self.sx;
+            for vertex in &mut self.mesh[start..] {
+                vertex[0] = left + (vertex[0] - left) * limit / span;
+            }
+        }
+    }
     pub(super) fn center(&mut self, x: f32, y: f32, f: usize, s: &str, c: Color) {
         self.text(x - width(f, s) * 0.5, y, f, s, c)
     }
@@ -119,14 +130,17 @@ impl<A> Canvas<A> {
             [x + 1., y + 1., w - 2., 1.],
             if selected { WHITE } else { [0.12, 0.14, 0.16] },
         );
-        self.center(
-            x + w * 0.5,
+        let font = if h < 31. || width(2, title) > w - 6. {
+            0
+        } else {
+            2
+        };
+        let limit = (w - 6.).max(1.);
+        self.fitted(
+            x + (w - width(font, title).min(limit)) * 0.5,
             y + h * 0.5 - if h < 31. { 8. } else { 10. },
-            if h < 31. || width(2, title) > w - 6. {
-                0
-            } else {
-                2
-            },
+            limit,
+            font,
             title,
             if selected { BG } else { WHITE },
         );
