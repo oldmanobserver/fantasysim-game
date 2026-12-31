@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Mobility 2 | Plan first homes for working children on their local road network
+
+Auto homes reviews local demand weekly after displaced families. Require funding, meals, available work and a compatible lot. The funded and unfunded move test passed with family background preserved.
+
 ## 2026-12-30 | Mobility 1 | Track sustained poverty, family origins and a path back into work
 
 Track seven-day poverty spells and two weeks of secure reserves. Households in a spell receive priority for new vacancies after incumbents. First leases and succession retain the prior household tier and hardship status. Four wealth tests passed.

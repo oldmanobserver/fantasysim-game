@@ -5,9 +5,21 @@ pub(super) const RESERVE: i64 = 50;
 
 impl Frontier {
     pub(super) fn review_housing(&mut self, c: &mut City) {
-        self.housing_note = if !c.world.society.awaiting() {
-            "No households waiting"
-        } else if c.world.lots.iter().any(|(&i, l)| {
+        let displaced = c.world.society.awaiting();
+        let demand = if displaced {
+            None
+        } else {
+            if !c.day().is_multiple_of(7) {
+                return;
+            }
+            let eligible = c.lease_demand();
+            if eligible.is_empty() {
+                self.housing_note = "No ready first leases".into();
+                return;
+            }
+            Some(eligible)
+        };
+        self.housing_note = if c.world.lots.iter().any(|(&i, l)| {
             l.kind == Homes
                 && !l.built()
                 && l.progress > 0
@@ -17,7 +29,7 @@ impl Frontier {
             "Waiting for construction"
         } else if c.world.finance.available() - c.world.finance.arrears < RESERVE + PERMIT {
             "Need 12 crowns plus 50 in reserve"
-        } else if let Some((a, b)) = self.frontage(c, Homes, false) {
+        } else if let Some((a, b)) = self.find_site(c, Homes, false, demand.as_ref()) {
             // Use the normal zoning and construction paths. Don't leave a partial
             // permit or create a player undo point for an autonomous project.
             let mut plan = c.clone();
@@ -29,7 +41,11 @@ impl Frontier {
             {
                 plan.undo.clear();
                 *c = plan;
-                "Home approved / 12 crowns"
+                if displaced {
+                    "Home approved / 12 crowns"
+                } else {
+                    "First lease permit / 12 crowns"
+                }
             } else {
                 "No buildable frontage"
             }
@@ -39,6 +55,15 @@ impl Frontier {
         .into();
     }
     pub(super) fn frontage(&self, c: &City, kind: Use, planned: bool) -> Option<(Id, Id)> {
+        self.find_site(c, kind, planned, None)
+    }
+    fn find_site(
+        &self,
+        c: &City,
+        kind: Use,
+        planned: bool,
+        demand: Option<&BTreeMap<Id, u8>>,
+    ) -> Option<(Id, Id)> {
         let mut best = None;
         for (&front, lot) in &c.world.lots {
             if front >= PLANE || !lot.kind.road() || !c.cart_open(front) {
@@ -50,7 +75,17 @@ impl Frontier {
             if d.people == 0 || (planned && !super::planning::needs(c, d, kind)) {
                 continue;
             }
+            let roots = demand.and_then(|map| map.get(&c.network[front as usize]));
+            if demand.is_some() && roots.is_none() {
+                continue;
+            }
             for a in adjacent(front) {
+                if let Some(mask) = roots {
+                    let rule = c.zone_rule(a);
+                    if rule.mode == 2 && rule.mask & *mask == 0 {
+                        continue;
+                    }
+                }
                 let plot = Plot {
                     front,
                     width: if kind == Farms { 3 } else { 1 },

@@ -262,6 +262,7 @@ fn first_lease_requires_savings_and_moves_existing_resident() -> Result<(), Stri
         let a = f.households.get_mut(&home).unwrap();
         f.outside += a.cash - cash;
         a.cash = cash;
+        assert_eq!(town.lease_demand().is_empty(), cash == 20);
         town.rebuild();
     }
     assert_eq!(poor.independent_homes(), 0);
@@ -270,6 +271,10 @@ fn first_lease_requires_savings_and_moves_existing_resident() -> Result<(), Stri
     assert_eq!(c.world.economy.residents[&child].home, dest);
     assert_eq!(c.world.society.parents_of(dest, child), Some([1, 2]));
     assert_eq!(c.family(home).0, n - 1);
+    assert_eq!(
+        c.world.society.family_background(dest),
+        c.world.wealth.background(home)
+    );
     assert!(c.world.economy.conserved() && c.valid_finance());
     assert!(c.valid_journals());
     assert!(c.valid_society());

@@ -154,6 +154,74 @@ impl City {
         self.world.society.population.housing.founded
     }
 
+    fn lease_candidate(
+        &self,
+        e: &Economy,
+        id: u64,
+        r: &Resident,
+        buyer: Option<u64>,
+        fee: i64,
+    ) -> Option<(u32, i64, [u64; 2])> {
+        let w = &self.world;
+        let p = &w.society.population;
+        let old = r.home;
+        let f = p.families.get(&old)?;
+        let parents = *f.parents.get(&id)?;
+        let n = self.family(old).0;
+        if n < 2
+            || w.society.arrivals.get(&old) == Some(&id)
+            || !f.mobile(id)
+            || !self.can_work(id, r.ancestry)
+            || r.job.is_none()
+            || r.shopping
+            || r.basket > 0
+            || buyer == Some(id)
+            || self.on_duty(id)
+            || w.finance.councils.iter().any(|v| v.governor == Some(id))
+            || e.stock.get(&old).copied().unwrap_or_default() < n
+        {
+            return None;
+        }
+        let cash = w.finance.households.get(&old)?.cash;
+        let share = cash / i64::from(n);
+        if share < fee + 60 || cash - share < 90 {
+            return None;
+        }
+
+        Some((n, share, parents))
+    }
+
+    // A three-square starter home costs 36 crowns to furnish.
+    pub(in crate::meadow) fn lease_demand(&self) -> BTreeMap<Id, u8> {
+        let mut districts = BTreeMap::new();
+        let w = &self.world;
+        if !w.society.has_births()
+            || !w.enterprises.hiring
+            || w.finance.market.is_none()
+            || w.finance.unlimited
+        {
+            return districts;
+        }
+        let mut buyers = BTreeMap::new();
+        for (&id, r) in &w.economy.residents {
+            let buyer = buyers.entry(r.home).or_insert(id);
+            if *buyer != id && (r.shopping || self.on_duty(*buyer)) && !self.on_duty(id) {
+                *buyer = id;
+            }
+        }
+        for (&id, r) in &w.economy.residents {
+            if self
+                .lease_candidate(&w.economy, id, r, buyers.get(&r.home).copied(), 36)
+                .is_some()
+            {
+                if let Some(d) = self.district(r.home) {
+                    *districts.entry(d).or_default() |= r.ancestry;
+                }
+            }
+        }
+        districts
+    }
+
     // A first lease goes to a local adult child before external enrollment.
     // The economy is detached during the resident pass, so use its live roster.
     pub(in crate::meadow) fn first_lease(
@@ -183,30 +251,13 @@ impl City {
             .iter()
             .filter_map(|(&id, r)| {
                 let old = r.home;
-                let f = p.families.get(&old)?;
-                let parents = *f.parents.get(&id)?;
-                let n = self.family(old).0;
-                if n < 2
-                    || w.society.arrivals.get(&old) == Some(&id)
-                    || !f.mobile(id)
-                    || !self.can_work(id, r.ancestry)
-                    || r.job.is_none()
-                    || r.shopping
-                    || r.basket > 0
-                    || buyers.get(&old) == Some(&id)
-                    || self.on_duty(id)
-                    || self.district(old) != Some(district)
-                    || w.finance.councils.iter().any(|v| v.governor == Some(id))
+                if self.district(old) != Some(district)
                     || (rule.mode == 2 && r.ancestry & rule.mask == 0)
-                    || e.stock.get(&old).copied().unwrap_or_default() < n
                 {
                     return None;
                 }
-                let cash = w.finance.households.get(&old)?.cash;
-                let share = cash / i64::from(n);
-                if share < fee + 60 || cash - share < 90 {
-                    return None;
-                }
+                let (n, share, parents) =
+                    self.lease_candidate(e, id, r, buyers.get(&old).copied(), fee)?;
                 Some((id, old, n, share, parents))
             })
             .max_by_key(|&(id, h, n, _, _)| {
