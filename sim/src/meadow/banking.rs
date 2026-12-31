@@ -45,6 +45,20 @@ fn loan_account(f: &mut Finance, id: Id, firm: bool) -> Option<&mut finance::Acc
     }
 }
 impl Banking {
+    pub(super) fn can_borrow(&self, id: Id) -> bool {
+        !self.notes.contains_key(&id) && !self.barred.contains_key(&id) && !self.city_owned(id)
+    }
+    pub(super) fn startup_note(&mut self, id: Id, day: u64) {
+        self.notes.insert(
+            id,
+            Note {
+                public: false,
+                firm: true,
+                due: 112,
+                issued: day,
+            },
+        );
+    }
     pub(super) fn receivership(&self, day: u64) -> bool {
         self.court_until > day
     }

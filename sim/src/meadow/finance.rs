@@ -714,7 +714,10 @@ impl City {
                                     varied.then(|| earners.get(&id).copied().unwrap_or_default()),
                                 )
                             } else {
-                                300 - plots * 4
+                                // The syndicate sends the net proceeds. A leveraged bid
+                                // includes 100 borrowed crowns, never a second cash grant.
+                                w.capital.settle(id, day, &mut w.banking, w.cycles.frozen())
+                                    - plots * 4
                             };
                             f.outside -= retained;
                             retained

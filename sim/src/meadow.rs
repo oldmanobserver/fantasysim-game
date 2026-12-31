@@ -243,6 +243,8 @@ pub struct OpeningRecord {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct World {
+    #[serde(default)]
+    capital: investment::Capital,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub journey: Option<JourneyRecord>,
     #[serde(default)]
@@ -324,6 +326,7 @@ impl City {
     pub fn new(seed: u32, capacity: [u32; 5]) -> Self {
         Self {
             world: World {
+                capital: Default::default(),
                 journey: None,
                 civics: Default::default(),
                 heritage: Default::default(),
@@ -659,6 +662,7 @@ impl City {
                 self.world.lots.remove(&id);
                 self.world.bends.remove(&id);
                 self.world.plots.remove(&id);
+                self.world.capital.projects.remove(&id);
                 self.world.origins.remove(&id);
                 self.world.finance.leases.remove(&id);
                 if let Some(m) = &mut self.world.finance.housing {
@@ -994,6 +998,11 @@ impl City {
                     continue;
                 }
                 let key = front_net;
+                if matches!(l.kind, Farms | Commerce | Industry)
+                    && !self.underwrite(id, l.kind, key, p)
+                {
+                    continue;
+                }
                 if self.extraction(id) {
                     self.districts.get_mut(&key).unwrap().extractors += 1;
                 } else if let Some(i) = l.kind.service() {
@@ -1114,6 +1123,7 @@ impl City {
             || !candidate.valid_wealth()
             || !candidate.valid_justice()
             || !candidate.valid_textiles()
+            || !candidate.valid_capital()
             || !candidate.valid_enterprises()
             || !candidate.valid_budgets()
             || !candidate.valid_cycles()
