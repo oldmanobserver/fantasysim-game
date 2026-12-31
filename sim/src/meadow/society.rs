@@ -497,7 +497,11 @@ impl City {
                 .and_then(|i| w.lineage.people.get(&i))
                 .is_some_and(|p| p.heir.is_some() || p.spouse.is_some());
             // Inherited, maintained estates can sway a close council election.
-            let standing = w.finance.housing.as_ref().map_or(0, |m| m.prestige(id));
+            let standing = w
+                .finance
+                .housing
+                .as_ref()
+                .map_or(0, |m| m.prestige(id) + m.patron_bonus(id));
             let factors = 24
                 + standing
                 + u32::from(net != SIZE) * 18

@@ -36,6 +36,8 @@ pub struct HousingMarket {
     #[serde(default)]
     features: BTreeMap<Id, u8>,
     #[serde(default)]
+    contest: Option<(Id, Id, i64)>,
+    #[serde(default)]
     pub exchanges: u64,
     #[serde(default)]
     projects: BTreeMap<Id, u64>,
@@ -223,6 +225,8 @@ impl City {
             m.wear.iter().all(|(id, n)| {
                 (1..=6).contains(n) && (m.contracts.contains_key(id) || m.turnover.contains_key(id))
             }) && m.valid_rentals()
+                && m.contest
+                    .is_none_or(|(x, y, n)| x < SIZE && y < SIZE && x != y && (1..=60).contains(&n))
                 && m.features
                     .iter()
                     .all(|(i, v)| m.improvements.contains_key(i) && (1..=7).contains(v))
@@ -296,6 +300,7 @@ impl City {
                 self.trade_homes();
                 self.commission_gardens();
                 self.family_acquisition();
+                self.patronage();
             }
         }
         let f = &self.world.finance;
@@ -621,6 +626,33 @@ mod tests {
         assert_eq!(c.world.banking.portfolio(home).next(), Some(firm));
         let rows = c.prominent_families(Some(home));
         assert!(rows.iter().any(|s| s.contains("Selected #")) && rows.len() <= 18);
+        Ok(())
+    }
+    #[test]
+    fn rival_houses() -> Result<(), String> {
+        let mut c = town()?;
+        c.housing_day();
+        let ids: Vec<_> = c.world.finance.households.keys().copied().collect();
+        for &i in &ids[..2] {
+            fund(&mut c, i, 4000);
+        }
+        c.housing_day();
+        for &i in &ids[..2] {
+            c.world
+                .finance
+                .housing
+                .as_mut()
+                .unwrap()
+                .improvements
+                .insert(i, 2);
+        }
+        fund(&mut c, ids[2], 0);
+        c.patronage();
+        let m = c.world.finance.housing.as_ref().unwrap();
+        let (winner, loser, gifts) = m.contest.unwrap();
+        assert_eq!(gifts, 60);
+        assert!(m.patron_bonus(winner) > m.patron_bonus(loser));
+        assert!(c.valid_finance());
         Ok(())
     }
     #[test]

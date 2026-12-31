@@ -49,6 +49,10 @@ impl City {
             ranked.len(),
             m.exchanges
         )];
+        if let Some((a, b, n)) = m.contest {
+            lines.push(format!("Patrons {a} vs {b} · {n} cr donated"));
+            lines.push(format!("Home {a} leads · council confidence +2"));
+        }
         if let Some(home) = focus {
             if let Some((pos, (_, h))) = ranked
                 .iter()
@@ -84,5 +88,63 @@ impl City {
             ));
         }
         lines
+    }
+}
+
+impl HousingMarket {
+    pub(in crate::meadow) fn patron_bonus(&self, id: Id) -> u32 {
+        if self.owns(id) && self.contest.is_some_and(|(i, _, _)| i == id) {
+            2
+        } else {
+            0
+        }
+    }
+}
+impl City {
+    // Rival branches compete to sponsor one struggling household each month.
+    pub(super) fn patronage(&mut self) {
+        let f = &self.world.finance;
+        let market = f.housing.as_ref().unwrap();
+        let mut bids = Vec::new();
+        for (&id, a) in &f.households {
+            if a.cash < 800 || market.grade(id) < 2 || !market.owns(id) || market.wear(id) > 0 {
+                continue;
+            }
+            let Some((founder, _, _, _)) = self.dynasty(id) else {
+                continue;
+            };
+            let Some(net) = self.district(id) else {
+                continue;
+            };
+            let ceiling = (a.cash - 700).min(1500);
+            let gift = (ceiling / 50).min(30);
+            bids.push((gift, market.prestige(id), id, founder, net));
+        }
+        bids.sort_unstable();
+        let mut award = None;
+        for &(gift, _, a, line, net) in bids.iter().rev() {
+            let Some(&(other, _, b, _, _)) = bids.iter().rev().find(|v| v.3 != line && v.4 == net)
+            else {
+                continue;
+            };
+            if let Some((&to, _)) = f
+                .households
+                .iter()
+                .filter(|&(&id, h)| h.cash < 100 && self.district(id) == Some(net))
+                .min_by_key(|&(&id, h)| (h.cash, id))
+            {
+                award = Some((a, gift, b, other, to));
+                break;
+            }
+        }
+        let f = &mut self.world.finance;
+        let m = f.housing.as_mut().unwrap();
+        m.contest = None;
+        if let Some((a, x, b, y, to)) = award {
+            f.households.get_mut(&a).unwrap().cash -= x;
+            f.households.get_mut(&b).unwrap().cash -= y;
+            f.households.get_mut(&to).unwrap().cash += x + y;
+            m.contest = Some((a, b, x + y));
+        }
     }
 }
