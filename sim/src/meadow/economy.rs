@@ -369,12 +369,12 @@ impl City {
             .sites
             .keys()
             .copied()
-            .filter(|&id| self.is_arena(id))
+            .filter(|&id| self.sport_at(id).is_some())
             .collect::<std::collections::BTreeSet<_>>();
         let arenas = built_arenas
             .iter()
             .copied()
-            .filter(|&id| self.arena_open(id))
+            .filter(|&id| self.sport_open(id))
             .collect::<std::collections::BTreeSet<_>>();
         if !advance {
             // Only edits remove sites. New lots and demographic changes are handled
@@ -824,7 +824,7 @@ impl City {
         // visit before the evening market opens, then head back for supper.
         let evening = if e.short_shifts { 960 } else { 1080 };
         let mut destinations = std::borrow::Cow::Borrowed(&markets);
-        for &id in &arenas {
+        for &id in arenas.iter().filter(|&&i| self.is_arena(i)) {
             if let Some(net) = network_for(self, id) {
                 let list = destinations.to_mut().entry(net).or_default();
                 list.push(id);
@@ -1277,7 +1277,7 @@ impl City {
                 || (r.leisure && (r.shopping || r.target.is_none() || r.target == Some(r.home)))
                 || r.basket > 12
                 || r.target.is_some_and(|t| {
-                    !(self.world.plots.contains_key(&t) || r.leisure && self.is_arena(t))
+                    !(self.world.plots.contains_key(&t) || r.leisure && self.sport_at(t).is_some())
                 })
             {
                 return false;

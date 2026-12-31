@@ -1,6 +1,7 @@
 //! Civic life above market stalls. Business identity is attached to the plot,
 //! never to the current worker. All sites retain their grocery counter.
 use super::*;
+use sports::{competition::Contest, Sport};
 
 const TYPES: [&str; 10] = [
     "Market",
@@ -53,6 +54,10 @@ struct Ledger {
     cup_day: u64,
     #[serde(default)]
     score: [u8; 2],
+    #[serde(default)]
+    contest: Contest,
+    #[serde(default)]
+    round: u16,
     latest: Option<(u64, Id)>,
 }
 
@@ -101,29 +106,48 @@ impl StreetLife {
         residents: &BTreeMap<u64, Resident>,
         city: &City,
     ) {
-        if sports::Sport::Skyball.round(day, minute).is_none() {
+        if active.is_empty() || !Sport::ALL.iter().any(|s| s.round(day, minute).is_some()) {
             return;
         }
         let mut stands = BTreeMap::<Id, u32>::new();
         for r in residents.values().filter(|r| r.leisure) {
             if let Some(id) = r
                 .target
-                .filter(|&i| city.is_arena(i) && city.door(i) == Some(r.at))
+                .filter(|&i| active.contains(&i) && city.door(i) == Some(r.at))
             {
                 *stands.entry(id).or_default() += 1;
             }
         }
         for &arena in active {
+            let Some(sport) = city.sport_at(arena) else {
+                continue;
+            };
+            let Some(round) = sport.round(day, minute) else {
+                continue;
+            };
             let l = self.ledgers.entry(arena).or_default();
             if l.cup_day != day {
                 l.cup_day = day;
                 l.score = [0, 0];
+                l.round = 0;
+                l.contest = Contest::default();
+                l.contest.prepare(city.weather(), [0; 4]);
+                if sport == Sport::Skyball {
+                    l.contest = Contest::default();
+                }
             }
+            // Never award a result for missed rounds after closure.
+            if round != l.round + 1 {
+                continue;
+            }
+            l.round = round;
             let seed = (day ^ (u64::from(arena) << 32) ^ (u64::from(minute) << 12))
                 .wrapping_mul(0x9e3779b97f4a7c15);
             let roll = (seed >> 32) % 100;
             let bonus = stands.get(&arena).copied().unwrap_or_default().min(12);
-            if roll < 30 + u64::from(bonus) {
+            if sport != Sport::Skyball {
+                l.contest.advance(sport, round, seed, bonus);
+            } else if roll < 30 + u64::from(bonus) {
                 l.score[0] += 1;
             } else if roll >= 70 {
                 l.score[1] += 1;
@@ -168,7 +192,7 @@ impl StreetLife {
                 .and_then(|v| v.checked_add(self.parcels.len() as u64))
                 == Some(self.issued)
             && self.ledgers.iter().all(|(&id, l)| {
-                (commerce(id) || city.is_arena(id))
+                (commerce(id) || city.sport_at(id).is_some())
                     && l.visitors < u64::MAX / 4
                     && l.meals <= e.consumed
                     && l.returning <= l.visitors
@@ -176,13 +200,17 @@ impl StreetLife {
                     && l.spectators <= l.visitors
                     && l.fixtures <= self.delivered
                     && l.cup_day <= city.day()
+                    && l.round <= 15
+                    && city.sport_at(id).map_or_else(
+                        || l.contest == Contest::default() && l.round == 0,
+                        |sport| l.contest.valid(sport),
+                    )
                     && l.score.iter().all(|&n| n <= 15)
                     && l.latest.is_none_or(|(d, h)| d <= city.day() && h < SIZE)
             })
-            && self
-                .last_visit
-                .iter()
-                .all(|(&who, &id)| who <= e.next_id && (commerce(id) || city.is_arena(id)))
+            && self.last_visit.iter().all(|(&who, &id)| {
+                who <= e.next_id && (commerce(id) || city.sport_at(id).is_some())
+            })
             && self.parcels.iter().all(|(&who, p)| {
                 commerce(p.customer)
                     && city
@@ -434,10 +462,22 @@ impl City {
             ];
             if let Some(b) = self.world.economy.life.ledgers.get(&id) {
                 if b.cup_day > 0 {
-                    lines.push(format!(
-                        "Day {}   Kites {} - {} Drakes",
-                        b.cup_day, b.score[0], b.score[1]
-                    ));
+                    let state = if b.round == 15 {
+                        "Final"
+                    } else if b.cup_day == self.day()
+                        && sport.live(self.day(), self.minute())
+                        && self.sport_open(id)
+                    {
+                        "Live"
+                    } else {
+                        "Interrupted"
+                    };
+                    lines.push(format!("Day {}   {state}", b.cup_day));
+                    if sport == Sport::Skyball {
+                        lines.push(format!("Kites {} - {} Drakes", b.score[0], b.score[1]));
+                    } else {
+                        lines.extend(b.contest.lines(sport));
+                    }
                 }
                 lines.push(format!("Cup visits {}", b.spectators));
             }

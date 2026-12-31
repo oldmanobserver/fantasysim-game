@@ -1,5 +1,6 @@
 //! Weekly local fixtures. All times are local minutes since midnight.
 use super::*;
+pub mod competition;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Sport {
