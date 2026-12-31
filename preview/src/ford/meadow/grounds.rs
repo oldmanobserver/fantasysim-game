@@ -595,10 +595,60 @@ pub(super) fn draw(
         }
         if state.grade > 0 {
             courtyard(m, p, w, d, id, state.grade);
+            let silk = [[0.61, 0.09, 0.15], [0.12, 0.28, 0.55], [0.11, 0.38, 0.24]]
+                [(hash(id.into()) % 3) as usize];
+            if state.features & 1 != 0 {
+                let staff = p + V::new(w - 0.24, 0., 0.54);
+                block(m, staff, 0.04, 1.75, 0.04, WOOD);
+                block(m, staff + V::new(-0.22, 1.13, 0.), 0.42, 0.56, 0.03, silk);
+                block(
+                    m,
+                    staff + V::new(-0.22, 1.28, 0.02),
+                    0.11,
+                    0.24,
+                    0.02,
+                    [0.97, 0.74, 0.22],
+                );
+            }
+            if w >= 3. && d >= 3. {
+                let at = p + V::new(w - 1., 0., -2.65);
+                if state.features & 2 != 0 {
+                    m.ring(at.to_array(), 0.7, 0.68, 0.12, 20, ROCK);
+                    m.ring(
+                        (at + V::Y * 0.12).to_array(),
+                        0.58,
+                        0.59,
+                        0.03,
+                        20,
+                        [0.11, 0.45, 0.52],
+                    );
+                }
+                if state.features & 4 != 0 {
+                    let arbour = at - V::X * (2. * w - 2.);
+                    for s in [-1., 1.] {
+                        for t in [-1., 1.] {
+                            block(
+                                m,
+                                arbour + V::new(s * 0.39, 0., t * 0.39),
+                                0.085,
+                                1.02,
+                                0.085,
+                                WOOD,
+                            );
+                        }
+                    }
+                    roof(m, arbour + V::Y * 1.02, 1.22, 1.22, 0.61, silk);
+                }
+            }
             if state.grade >= 3 && w >= 2. {
                 for side in [-1., 1.] {
                     let wing = q + V::new(side * 1.27, 0., -0.18);
-                    let h = 1.2 + 0.19 * f32::from(state.grade - 3);
+                    let h =
+                        1.2 + if hash(id.into()) % 2 == 1 && side > 0. {
+                            0.61
+                        } else {
+                            0.
+                        } + 0.19 * f32::from(state.grade - 3);
                     block(
                         m,
                         wing,

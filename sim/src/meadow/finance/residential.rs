@@ -33,6 +33,8 @@ pub struct HousingMarket {
     #[serde(default)]
     deeds: BTreeMap<Id, estate::Deed>,
     #[serde(default)]
+    features: BTreeMap<Id, u8>,
+    #[serde(default)]
     pub exchanges: u64,
     #[serde(default)]
     projects: BTreeMap<Id, u64>,
@@ -220,6 +222,9 @@ impl City {
             m.wear.iter().all(|(id, n)| {
                 (1..=6).contains(n) && (m.contracts.contains_key(id) || m.turnover.contains_key(id))
             }) && m.valid_rentals()
+                && m.features
+                    .iter()
+                    .all(|(i, v)| m.improvements.contains_key(i) && (1..=7).contains(v))
                 && m.lodgings.iter().all(|&id| m.grade(id) >= 4 && !m.owns(id))
                 && m.building_log.iter().all(|(id, log)| {
                     m.improvements.contains_key(id)
@@ -288,6 +293,7 @@ impl City {
             if self.day().is_multiple_of(30) {
                 self.share_estate();
                 self.trade_homes();
+                self.commission_gardens();
             }
         }
         let f = &self.world.finance;

@@ -732,6 +732,7 @@ fn flowers(m: &mut Mesh, q: V, out: V, along: V, key: u32) {
 pub(super) struct Facade {
     craft: u8,
     pub grade: u8,
+    pub features: u8,
     pub culture: u8,
     pub wear: u8,
     pub vacancy: Option<bool>,
@@ -745,6 +746,7 @@ impl Facade {
             .as_ref()
             .map_or_else(Self::default, |m| Self {
                 grade: m.grade(id),
+                features: m.features(id),
                 culture: if city.elves(id) {
                     2
                 } else {
@@ -1329,6 +1331,7 @@ mod tests {
                 Facade {
                     craft: 0,
                     culture: 0,
+                    features: 0,
                     grade,
                     wear,
                     vacancy,
@@ -1351,6 +1354,7 @@ mod tests {
                 false,
                 Facade {
                     grade: 7,
+                    features: 7,
                     culture,
                     ..Default::default()
                 },

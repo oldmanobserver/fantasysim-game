@@ -385,6 +385,14 @@ impl City {
         let mut lines = vec![];
         if let Some(id) = target {
             lines.push(format!("Home {id} · {}", m.residence(id)));
+            let extras = ["Banner", "Pond", "Arbour"]
+                .iter()
+                .enumerate()
+                .filter_map(|(bit, name)| (m.features(id) & (1 << bit) != 0).then_some(*name))
+                .collect::<Vec<_>>();
+            if !extras.is_empty() {
+                lines.push(extras.join(" · "));
+            }
             lines.push(format!(
                 "Value {} · Cash {}",
                 self.estate_badge(id, 1),
@@ -418,5 +426,42 @@ impl City {
             lines.push(format!("Day {day} · {id} · {}", NAMES[g as usize]));
         }
         lines
+    }
+}
+
+impl HousingMarket {
+    pub fn features(&self, id: Id) -> u8 {
+        self.features.get(&id).copied().unwrap_or_default()
+    }
+}
+impl City {
+    pub(super) fn commission_gardens(&mut self) {
+        let month = self.day() / 30;
+        let w = &mut self.world;
+        let f = &mut w.finance;
+        let m = f.housing.as_mut().unwrap();
+        for (&i, &g) in &m.improvements {
+            if g < 2
+                || m.wear(i) > 0
+                || m.projects.contains_key(&i)
+                || !m.contracts.get(&i).is_some_and(|t| t.owned && t.debt == 0)
+            {
+                continue;
+            }
+            let p = w.plots[&i];
+            let feature = (month + u64::from(i)) % 3;
+            if feature != 0 && (p.width < 3 || p.depth < 3) {
+                continue;
+            }
+            let cost = [45, 110, 175][feature as usize];
+            let Some(a) = f.households.get_mut(&i) else {
+                continue;
+            };
+            if m.features(i) & (1 << feature) == 0 && a.cash >= cost + 700 {
+                a.cash -= cost;
+                f.outside += cost;
+                *m.features.entry(i).or_default() |= 1 << feature;
+            }
+        }
     }
 }
