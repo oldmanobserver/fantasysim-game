@@ -115,7 +115,11 @@ impl City {
                     {
                         *score -= 4;
                     }
-                    if self.vulnerable_home(id) {
+                    if self.world.enterprises.hiring
+                        && f.market.is_some()
+                        && !f.unlimited
+                        && self.vulnerable_home(id)
+                    {
                         *score -= 4;
                     }
                     homes.push((key, id, n, crowded));

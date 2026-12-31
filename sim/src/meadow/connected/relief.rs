@@ -66,6 +66,7 @@ impl Frontier {
     ) -> Option<(Id, Id)> {
         let pressure = if planned
             && kind != Homes
+            && !c.world.finance.unlimited
             && c.world.enterprises.hiring
             && c.world.finance.market.is_some()
         {

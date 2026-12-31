@@ -272,7 +272,10 @@ impl City {
         {
             lines.push(format!("Emergency bills {} cr", a.emergency_due));
         }
-        if self.world.enterprises.hiring && self.world.finance.market.is_some() {
+        if self.world.enterprises.hiring
+            && self.world.finance.market.is_some()
+            && !self.world.finance.unlimited
+        {
             if let Some((low, all)) = self
                 .district(*id)
                 .and_then(|net| self.district_pressure().get(&net).copied())

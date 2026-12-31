@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## 2026-12-30 | Opportunity 5 | Keep district penalties within normal hiring markets
+
+The full suite caught an unintended drop in property ratings with markets off. Gated block scoring, employer siting and the Wealth indicator consistently. The unchanged property upgrade test now passes. Both ongoing trials already use normal hiring markets.
+
 ## 2026-12-30 | Opportunity 4 | Track disaster costs and household risk in civilization reports
 
 The annual dashboard and CSVs separate business expenses, immediate family losses, public dispatch fees, resolved floods, outstanding bills, vulnerability and mean town inequality. Checked the previous log and exercised all 47 metrics on the first three years.
