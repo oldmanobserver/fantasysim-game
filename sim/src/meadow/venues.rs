@@ -101,10 +101,7 @@ impl StreetLife {
         residents: &BTreeMap<u64, Resident>,
         city: &City,
     ) {
-        if !(1080..1260).contains(&minute)
-            || !(minute - 1080).is_multiple_of(12)
-            || !(day - 1).is_multiple_of(7)
-        {
+        if sports::Sport::Skyball.round(day, minute).is_none() {
             return;
         }
         let mut stands = BTreeMap::<Id, u32>::new();
@@ -354,7 +351,7 @@ impl City {
         )
     }
     pub fn match_day(&self) -> bool {
-        (self.day() - 1).is_multiple_of(7)
+        sports::Sport::Skyball.next_day(self.day(), 0) == self.day()
     }
     pub fn skyball_status(&self) -> String {
         if self.next_arena(None).is_none() {
