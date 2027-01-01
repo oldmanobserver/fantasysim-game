@@ -561,6 +561,27 @@ impl City {
     /// undo cannot reset the household to the adults-only founding roster.
     pub fn living_street(capacity: [u32; 5]) -> Result<Self, String> {
         let mut town = layered_town(46, capacity)?;
+        let at = |x, z| tile(x, z).unwrap();
+        town.edit_zone(
+            at(53, 49),
+            at(56, 51),
+            Homes,
+            ZoneRule {
+                density: 3,
+                vertical: 2,
+                habitat: 1,
+                ..Default::default()
+            },
+        );
+        town.edit_zone(
+            at(49, 47),
+            at(49, 47),
+            Commerce,
+            ZoneRule {
+                vertical: 2,
+                ..Default::default()
+            },
+        );
         let mut homes = std::collections::BTreeSet::new();
         let mut pupils = 0;
         for (&id, r) in &town.world.economy.residents {
@@ -591,6 +612,20 @@ fn living_street_has_a_school_and_families() -> Result<(), String> {
         .keys()
         .filter(|&&i| town.activity(i) == "Studying")
         .count();
+    for (&site, p) in town.world.plots.iter().filter(|(i, _)| floor(**i) == 0) {
+        println!(
+            "{site} {} {}x{} built={}",
+            town.site_label(site),
+            p.width,
+            p.depth,
+            town.world.lots[&site].built()
+        );
+    }
+    assert!(town.world.plots.iter().any(|(&id, p)| floor(id) == 0
+        && town.world.lots[&id].kind == Homes
+        && p.width >= 2
+        && p.depth >= 2
+        && town.world.lots[&id].built()));
     assert!(kids > 0);
     let mut layers = [0; 4];
     for r in town.world.economy.residents.values() {
