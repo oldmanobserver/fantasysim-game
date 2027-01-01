@@ -766,7 +766,7 @@ impl City {
             }
         }
         if advance && self.world.ticks.is_multiple_of(24) {
-            self.materials(&active);
+            self.materials(&active, &e);
             for &id in &active {
                 if crop == 0 || sites[&id] != Industry || self.extraction(id) {
                     continue;

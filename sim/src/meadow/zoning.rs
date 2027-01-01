@@ -570,15 +570,61 @@ impl City {
             Commerce => "Trade goods",
             _ => return String::new(),
         };
+        if l.kind == Industry {
+            let e = &self.world.economy;
+            let status = if !(420..if e.short_shifts { 780 } else { 900 }).contains(&self.minute())
+            {
+                "Off shift"
+            } else if self.present_crew(e).contains(&id) {
+                "At work"
+            } else if e
+                .residents
+                .values()
+                .any(|r| r.job == Some(id) && r.target == Some(id) && r.blocked)
+            {
+                "Blocked"
+            } else {
+                "Awaiting crew"
+            };
+            return format!("{good} {qty}/96   {status}");
+        }
         format!("{good}  {qty}/96")
     }
-    pub(super) fn materials(&mut self, active: &std::collections::BTreeSet<Id>) {
+    fn present_crew(&self, e: &economy::Economy) -> std::collections::BTreeSet<Id> {
+        let minute = self.minute();
+        let end = if e.short_shifts { 780 } else { 900 };
+        if !(420..end).contains(&minute) {
+            return Default::default();
+        }
+        e.residents
+            .values()
+            .filter_map(|r| {
+                let job = r.job?;
+                (r.target == Some(job)
+                    && !r.blocked
+                    && !r.shopping
+                    && !r.leisure
+                    && r.at == r.next
+                    && self.world.lots.get(&job)?.kind == Industry
+                    && self.door(job) == Some(r.at))
+                .then_some(job)
+            })
+            .collect()
+    }
+    pub(super) fn materials(
+        &mut self,
+        active: &std::collections::BTreeSet<Id>,
+        e: &economy::Economy,
+    ) {
         if self.world.zoning.imports.is_empty()
             && self.world.zoning.stock.is_empty()
             && !active.iter().any(|&i| self.extraction(i))
         {
             return;
         }
+        // Existing dock orders and finished stock can move outside a shift.
+        // Extracting and transforming material requires an actual arrival.
+        let present = self.present_crew(e);
         let mut sources = BTreeMap::<(Id, usize), Vec<Id>>::new();
         let mut makers = BTreeMap::<Id, Vec<Id>>::new();
         let mut shops = Vec::new();
@@ -631,6 +677,9 @@ impl City {
         let (mut blocked, mut requesting) = (0usize, 0usize);
         for (net, ids) in makers {
             for i in ids {
+                if !present.contains(&i) {
+                    continue;
+                }
                 let craft = self.craft(i);
                 let z = &mut self.world.zoning;
                 if z.stock.get(&i).copied().unwrap_or_default() >= 96 {
@@ -661,7 +710,11 @@ impl City {
                 c.blocked_shift();
             }
         }
-        for i in sources.into_values().flatten() {
+        for i in sources
+            .into_values()
+            .flatten()
+            .filter(|i| present.contains(i))
+        {
             let n = self.world.zoning.stock.entry(i).or_default();
             if *n < 96
                 && self
@@ -822,4 +875,33 @@ fn adjacent_zones_edit_once_and_keep_facade_independent() {
     assert_eq!(c.zone_rule(a + 4), ZoneRule::default());
     assert!(c.undo(false));
     assert_eq!(c.zone_rule(a + SIDE + 1), ZoneRule::default());
+}
+
+#[test]
+fn a_delayed_crew_leaves_material_for_the_next_shift() {
+    let mut city = trial::neighborhood(46, [36, 12, 16, 30, 24]);
+    for _ in 0..80 {
+        city.step();
+    }
+    let mut staff = city.world.economy.clone();
+    let (&id, r) = staff
+        .residents
+        .iter()
+        .find(|(_, r)| r.job.is_some_and(|j| city.world.lots[&j].kind == Industry))
+        .unwrap();
+    let site = r.job.unwrap();
+    let door = city.door(site).unwrap();
+    staff.residents.retain(|&who, _| who == id);
+    let worker = staff.residents.get_mut(&id).unwrap();
+    worker.target = Some(site);
+    worker.shopping = false;
+    worker.leisure = false;
+    worker.at = door;
+    worker.next = door;
+    worker.blocked = true;
+    assert!(!city.present_crew(&staff).contains(&site));
+    staff.residents.get_mut(&id).unwrap().blocked = false;
+    assert!(city.present_crew(&staff).contains(&site));
+    city.world.ticks = 390;
+    assert!(city.present_crew(&staff).is_empty());
 }
