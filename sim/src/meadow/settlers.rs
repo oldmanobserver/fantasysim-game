@@ -2,6 +2,8 @@
 use super::{lives, City, Id, PLANE};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+mod night;
+pub use night::Duty;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Scenario {
@@ -61,6 +63,7 @@ impl Scenario {
                 s.wagons = 1;
                 s.horses = 2;
                 s.fodder = 28;
+                s.livestock = 4;
                 s.timber = 12;
             }
             Self::Merchants => {
@@ -91,6 +94,7 @@ pub struct Stores {
     pub tools: u32,
     pub tents: u32,
     pub horses: u32,
+    pub livestock: u32,
     pub wagons: u32,
     pub fodder: u32,
     pub cloth: u32,
@@ -117,7 +121,7 @@ impl Stores {
     pub fn capacity(self, adults: usize) -> u64 {
         22 * adults as u64 + 500 * u64::from(self.wagons.min(self.horses))
     }
-    fn values(&mut self) -> [&mut u32; 11] {
+    fn values(&mut self) -> [&mut u32; 12] {
         [
             &mut self.food,
             &mut self.water,
@@ -126,6 +130,7 @@ impl Stores {
             &mut self.tools,
             &mut self.tents,
             &mut self.horses,
+            &mut self.livestock,
             &mut self.wagons,
             &mut self.fodder,
             &mut self.cloth,
@@ -160,6 +165,7 @@ pub struct Settler {
     pub age_days: u32,
     pub skill: Skill,
     pub clothing: bool,
+    pub duty: Duty,
 }
 impl Settler {
     pub fn adult(&self) -> bool {
@@ -178,6 +184,11 @@ pub struct Camp {
     pub cargo: Stores,
     pub hours: u32,
     pub pitched: u32,
+    pub cooked: u32,
+    pub hungry: u32,
+    pub dry: u32,
+    pub tethered: bool,
+    pub cared: bool,
 }
 impl Camp {
     fn party(
@@ -203,6 +214,11 @@ impl Camp {
             stores: Stores::default(),
             hours: 0,
             pitched: 0,
+            cooked: 0,
+            hungry: 0,
+            dry: 0,
+            tethered: false,
+            cared: false,
         })
     }
     pub fn new(
@@ -245,6 +261,7 @@ impl Camp {
                         ancestry,
                         age_days,
                         skill,
+                        duty: Duty::Rest,
                         clothing: scenario != Scenario::Refugees || i != 0,
                     },
                 )
@@ -295,12 +312,7 @@ impl Camp {
         self.pitched += 1;
         true
     }
-    pub fn advance_hour(&mut self, _city: &City) {
-        self.hours += 1;
-        if !self.unload() {
-            self.pitch();
-        }
-    }
+
     pub fn summary(&self) -> String {
         format!(
             "{} / {} people / {} kg packed / {} meals",

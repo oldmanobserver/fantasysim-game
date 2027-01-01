@@ -1,0 +1,121 @@
+use super::*;
+use crate::meadow::survey::scout;
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Duty {
+    #[default]
+    Rest,
+    Sleep,
+    Watch,
+    Unload,
+    Pitch,
+    Water,
+    Fuel,
+    Cook,
+    Tend,
+    Care,
+}
+impl Camp {
+    fn work(&mut self, city: &City, day: u32) -> Duty {
+        if self.unload() {
+            return Duty::Unload;
+        }
+        if self.pitch() {
+            return Duty::Pitch;
+        }
+        let humans = self.people.len() as u32;
+        let water = self.water_need();
+        let survey = scout(city, self.site, self.site, day);
+        if self.stores.water < water * 2 && survey.is_some_and(|v| v.water > 0) {
+            self.stores.water += 10;
+            return Duty::Water;
+        }
+        if self.stores.fuel < 4 && survey.is_some_and(|v| v.timber > 0 || v.forage > 0) {
+            self.stores.fuel += 2;
+            return Duty::Fuel;
+        }
+        if self.cooked < humans && self.stores.food > 0 && self.stores.fuel > 0 {
+            self.stores.fuel -= 1;
+            let portions = self.stores.food.min(humans - self.cooked);
+            self.stores.food -= portions;
+            self.cooked += portions;
+            return Duty::Cook;
+        }
+        if !self.tethered && self.stores.horses > 0 {
+            self.tethered = true;
+            return Duty::Tend;
+        }
+        if !self.cared && self.people.values().any(|p| !p.adult()) {
+            self.cared = true;
+            return Duty::Care;
+        }
+        Duty::Rest
+    }
+    pub fn exposed(&self) -> u32 {
+        (self.people.len() as u32).saturating_sub(self.pitched * 3)
+    }
+    fn water_need(&self) -> u32 {
+        self.people.len() as u32 * 2 + self.stores.horses * 20
+    }
+    fn dawn(&mut self) {
+        let water = self.water_need();
+        self.dry = water.saturating_sub(self.stores.water);
+        self.stores.water = self.stores.water.saturating_sub(water);
+        self.hungry = (self.people.len() as u32).saturating_sub(self.cooked);
+        self.cooked = 0;
+        self.stores.fodder = self.stores.fodder.saturating_sub(self.stores.horses);
+        self.cared = false;
+        self.tethered = false;
+        for p in self.people.values_mut() {
+            p.age_days += 1;
+        }
+    }
+    pub fn advance_hour(&mut self, city: &City) {
+        let hour = (self.hours + 8) % 24;
+        let day = 1 + self.hours / 24;
+        let adults: Vec<_> = self
+            .people
+            .iter()
+            .filter_map(|(&id, p)| p.adult().then_some(id))
+            .collect();
+        let night = !(6..21).contains(&hour);
+        for p in self.people.values_mut() {
+            p.duty = if night { Duty::Sleep } else { Duty::Rest };
+        }
+        if night {
+            if !adults.is_empty() {
+                let watch = adults[(self.hours / 3) as usize % adults.len()];
+                self.people.get_mut(&watch).unwrap().duty = Duty::Watch;
+            }
+        } else {
+            for id in adults {
+                let duty = self.work(city, day);
+                self.people.get_mut(&id).unwrap().duty = duty;
+            }
+        }
+        self.hours += 1;
+        if hour == 5 {
+            self.dawn();
+        }
+    }
+}
+#[test]
+fn first_night() {
+    let (city, mut c) = tests::camp(Scenario::Wilderness);
+    for _ in 0..22 {
+        c.advance_hour(&city);
+    }
+    assert_eq!(
+        c.people.values().filter(|p| p.duty == Duty::Watch).count(),
+        1
+    );
+    assert_eq!(
+        c.people.values().filter(|p| p.duty == Duty::Sleep).count(),
+        5
+    );
+    assert_eq!((c.exposed(), c.hungry, c.dry, c.stores.food), (0, 0, 0, 24));
+    let (city, mut refugees) = tests::camp(Scenario::Refugees);
+    for _ in 0..22 {
+        refugees.advance_hour(&city);
+    }
+    assert_eq!(refugees.exposed(), 3);
+}
