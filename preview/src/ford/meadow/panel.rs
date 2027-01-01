@@ -1134,9 +1134,9 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                                         "Soil {}   Water {}   Flood {}",
                                         s.soil, s.water, s.flood
                                     ),
-                                    format!(
-                                        "Wood {}   Food {}   Fish {}",
-                                        s.timber, s.forage, s.fish
+                                    camp.and_then(|c|c.harvest_estimate(city,id)).map_or_else(
+                                        || format!("Wood {}   Food {}   Fish {}",s.timber,s.forage,s.fish),
+                                        |[food,fish,game,wood]|format!("Can gather / Wood {wood} Food {food} Fish {fish} Game {game}")
                                     ),
                                     format!(
                                         "Game {}   Clay {}   Stone {}",

@@ -20,6 +20,35 @@ pub struct Field {
     pub harvested: u32,
 }
 impl Camp {
+    // Quantities in the same units and order as gathering, after local depletion.
+    fn yields_at(&self, site: Id, s: &crate::meadow::survey::Survey) -> [u32; 4] {
+        let wood = if self.stores.tools == 0 {
+            s.timber / 25
+        } else {
+            s.timber / 5
+        };
+        let used = self.field.taken.get(&site).copied().unwrap_or_default();
+        let caps = [s.forage / 3, s.fish / 3, s.game / 4, wood];
+        std::array::from_fn(|k| u32::from(caps[k]).saturating_sub(used[k]))
+    }
+    pub fn harvest_estimate(&self, city: &City, site: Id) -> Option<[u32; 4]> {
+        if !self.knows_land(site) || river_tile(site) || city.world.lots.contains_key(&site) {
+            return None;
+        }
+        self.return_minutes(city, site)?;
+        let survey = scout(city, self.site, site, self.calendar_day())?;
+        if survey.slope > 55 || survey.minutes > 25 {
+            return None;
+        }
+        let mut yields = self.yields_at(site, &survey);
+        if !self.field.gear {
+            yields[1] = 0;
+        }
+        if self.stores.tools == 0 {
+            yields[2] = 0;
+        }
+        Some(yields)
+    }
     pub fn knows_land(&self, site: Id) -> bool {
         self.site == site || self.field.surveyed.contains(&site)
     }
@@ -129,23 +158,17 @@ impl Camp {
             }
             // Windfall on the forest floor is accessible without an axe.
             // Standing timber must wait for a cutting tool.
-            let wood_supply = if self.stores.tools == 0 {
-                s.timber / 25
-            } else {
-                s.timber / 5
-            };
-            let cap = [s.forage / 3, s.fish / 3, s.game / 4, wood_supply];
-            let used = self.field.taken.get(&site).copied().unwrap_or_default();
+            let cap = self.yields_at(site, &s);
             let preference = worker.tradition.food_order();
             let kind = if wood {
                 3
             } else {
                 let Some(k)=preference.into_iter().find(|&k|match k{
                     1=>self.field.gear,2=>self.stores.tools>0,_=>true,
-                }&&u32::from(cap[k])>used[k]) else{continue};
+                }&&cap[k]>0) else{continue};
                 k
             };
-            let remaining = u32::from(cap[kind]).saturating_sub(used[kind]);
+            let remaining = cap[kind];
             if remaining == 0 {
                 continue;
             }
@@ -243,6 +266,17 @@ impl Camp {
             }
         }
     }
+}
+#[test]
+fn harvest_estimate_respects_gear_knowledge_and_depletion() {
+    let (city, mut c) = tests::camp(Scenario::Wilderness);
+    c.stores.tools = 0;
+    let site = c.site;
+    let available = c.harvest_estimate(&city, site).unwrap();
+    assert_eq!(&available[1..3], &[0, 0]);
+    assert!(c.harvest_estimate(&city, site + 1).is_none());
+    c.field.taken.insert(site, available);
+    assert_eq!(c.harvest_estimate(&city, site), Some([0; 4]));
 }
 #[test]
 fn scouting_uses_a_worker_and_an_accessible_route() {
