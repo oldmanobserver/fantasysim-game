@@ -187,7 +187,7 @@ impl City {
         for &i in s.epochs.keys().filter(|&&i| s.root(i) == root) {
             let c = self.regional_city(i)?;
             result.0 += 1;
-            result.1 += u64::from(c.total.people);
+            result.1 += c.settlement_population();
             result.2 = result.2.saturating_add(c.world.finance.cash);
         }
         Some(result)

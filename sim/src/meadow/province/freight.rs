@@ -4,6 +4,8 @@ use super::*;
 use coaches::{Node, Rig};
 pub const LOAD: u32 = 8;
 mod coaches;
+mod colonies;
+pub(super) use colonies::Column;
 mod horses;
 mod market;
 mod passengers;
@@ -186,6 +188,7 @@ impl City {
         Ok(w)
     }
     pub(in crate::meadow) fn unload_wagons(&mut self) {
+        self.land_colonies();
         self.review_region();
         self.advance_fleet();
         if self.region_independent() && matches!(self.region_tick() % 720, 0 | 240) {

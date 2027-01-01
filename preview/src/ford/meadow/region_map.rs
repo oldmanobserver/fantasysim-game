@@ -9,6 +9,7 @@ pub(super) enum Op {
     Enter,
     Send,
     Extend,
+    Sponsor,
     SellHorse,
     Rename,
 }
@@ -22,6 +23,14 @@ impl Meadow {
             self.menu.town_name_draft = None;
         }
         match op {
+            Op::Sponsor => {
+                if let Some(k) = self.regional_selection {
+                    self.message = match self.city.sponsor_colony(k) {
+                        Ok(()) => "Expedition sent. Close the region and resume time.".into(),
+                        Err(e) => e,
+                    };
+                }
+            }
             Op::SellHorse => {
                 if let Some(k) = self.regional_selection {
                     self.message = match self.city.sell_horse(k) {
@@ -349,7 +358,8 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
             1,
             &format!(
                 "{} residents   /   {} homes",
-                t.total.people, t.total.households
+                t.settlement_population(),
+                t.total.households
             ),
             WHITE,
         );
@@ -367,6 +377,25 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
             &city.regional_stores(k).unwrap_or_default(),
             SOFT,
         );
+    } else if let Some(left) = city.founding_arrival(k) {
+        c.text(l + 10., 345., 1, "Expedition on the trail", GOLD);
+        c.text(
+            l + 10.,
+            383.,
+            0,
+            &format!("{left} min left. Close the map to advance."),
+            WHITE,
+        );
+    } else if city.region_independent() && city.world.camp.is_some() {
+        match city.sponsor_preview(k) {
+            Ok(line) => c.button(
+                [l + 10., 343., 495., 48.],
+                &line,
+                Button::RegionMap(Op::Sponsor),
+                false,
+            ),
+            Err(e) => c.text(l + 10., 351., 0, &e, SOFT),
+        }
     } else {
         c.text(l + 10., 345., 1, "Unsettled land", WHITE);
         c.text(
@@ -401,6 +430,7 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
             } else {
                 c.text(l + 173., 422., 0, &line, GOLD);
             }
+        } else if city.founding_arrival(k).is_some() {
         } else if city.can_extend(k) {
             c.button(
                 [l + 10., 409., 495., 41.],
@@ -442,14 +472,20 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
     }
     c.button(
         [l + 10., 463., 495., 49.],
-        if k == city.district_number() {
+        if city.founding_arrival(k).is_some() {
+            "Close map"
+        } else if k == city.district_number() {
             "Return to town"
         } else if other.is_some() {
             "Enter district"
         } else {
             "Found settlement"
         },
-        Button::RegionMap(Op::Enter),
+        Button::RegionMap(if city.founding_arrival(k).is_some() {
+            Op::Close
+        } else {
+            Op::Enter
+        }),
         true,
     );
     c.button(

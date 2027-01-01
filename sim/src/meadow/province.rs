@@ -73,6 +73,8 @@ struct State {
     #[serde(default)]
     traffic: freight::Traffic,
     #[serde(default)]
+    columns: BTreeMap<u16, freight::Column>,
+    #[serde(default)]
     wards: BTreeMap<u16, u16>,
     #[serde(default)]
     names: BTreeMap<u16, String>,
@@ -106,6 +108,7 @@ impl City {
                 epochs: BTreeMap::from([(active, 0)]),
                 wagons: Vec::new(),
                 traffic: Default::default(),
+                columns: Default::default(),
                 wards: BTreeMap::new(),
                 names: BTreeMap::new(),
                 chronicle: Default::default(),
@@ -137,12 +140,18 @@ impl City {
         }
     }
     pub fn region_totals(&self) -> (usize, u64) {
-        let mut totals = (1, u64::from(self.total.people));
+        let mut totals = (1, self.settlement_population());
         if let Some(p) = &self.province {
             for c in p.others.values() {
                 totals.0 += 1;
-                totals.1 += u64::from(c.total.people);
+                totals.1 += c.settlement_population();
             }
+            totals.1 += p
+                .state
+                .columns
+                .values()
+                .map(freight::Column::headcount)
+                .sum::<u64>();
         }
         totals
     }
@@ -153,6 +162,9 @@ impl City {
         }
         if site == self.district_number() {
             return Ok(());
+        }
+        if self.founding_arrival(site).is_some() {
+            return Err("An expedition is on its way".into());
         }
         let terrain = self.survey(site).unwrap().terrain;
         let now = self.region_tick();
@@ -244,6 +256,9 @@ impl City {
             state: atlas,
             others: districts,
         }));
+        if !next.columns_valid() {
+            return Err("Invalid founding party".into());
+        }
         if !next.crew_matches() {
             return Err("Regional vehicle manifest does not match residents".into());
         }
