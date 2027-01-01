@@ -82,9 +82,44 @@ impl Meadow {
             (Clinic, 40, 4, 40, 4),
             (School, 43, 4, 43, 4),
         ] {
+            if n == 7 && kind == Commerce {
+                continue;
+            }
             c.edit(at(x, z), at(x2, z2), kind);
         }
-        for _ in 0..(if n == 7 { 1 } else { 4 }) * 720 {
+        if n == 7 {
+            c.edit(at(16, 3), at(29, 4), Commerce);
+            c.edit(at(7, 1), at(14, 4), Farms);
+            for _ in 0..1100 {
+                c.step();
+                if let Some(hall) = c.venue_ids().into_iter().find(|&i| {
+                    c.founders_day()
+                        && c.taproom(i).is_some()
+                        && c.venue_attendance(i) > 0
+                        && c.world.economy.residents.keys().any(|&id| {
+                            c.resident_history(id)
+                                .iter()
+                                .any(|s| s.contains("Founders' Day"))
+                        })
+                }) {
+                    return Ok((
+                        c,
+                        hall,
+                        "Founders' Day / Inspect the pub, then read a guest's journal.",
+                    ));
+                }
+            }
+            return Err(format!(
+                "No feast / {:?} / {:?} / {:?}",
+                c.venue_ids()
+                    .iter()
+                    .map(|&i| (i % SIDE, i / SIDE, c.venue_kind(i), c.staffed(i)))
+                    .collect::<Vec<_>>(),
+                c.world.economy.stock,
+                c.world.camp.as_ref().map(|c| c.home.memories.len())
+            ));
+        }
+        for _ in 0..4 * 720 {
             c.step();
         }
         let (kind, tip) = match n {
@@ -121,6 +156,13 @@ fn visits_round_trip() -> Result<(), String> {
     for (n, name) in NAMES.iter().enumerate() {
         let (mut c, at, _) = g.field_trip(n).map_err(|e| format!("{name} {e}"))?;
         assert!(at < PLANE);
+        if n == 7 {
+            assert!(c.founders_day());
+            assert!(c.world.economy.residents.keys().any(|&id| c
+                .resident_history(id)
+                .iter()
+                .any(|s| s.contains("Founders' Day"))));
+        }
         c.restore(&c.encode()?).map_err(|e| format!("{name} {e}"))?;
         c.step();
     }

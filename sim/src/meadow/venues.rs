@@ -3,6 +3,7 @@
 use super::*;
 use sports::{competition::Contest, Sport};
 
+mod founders;
 pub(in crate::meadow) mod inventory;
 pub mod places;
 
@@ -1007,7 +1008,11 @@ impl City {
         let blank = Ledger::default();
         let book = e.life.ledgers.get(&id).unwrap_or(&blank);
         let staff = e.residents.values().filter(|r| r.job == Some(id)).count();
-        let start = if e.short_shifts { 16 } else { 18 };
+        let start = if e.short_shifts || self.feast_host(e, id) {
+            16
+        } else {
+            18
+        };
         let status = if self.district(id).is_none() {
             "Needs a road"
         } else if staff == 0 {
@@ -1022,7 +1027,9 @@ impl City {
             format!("{status}  /  {staff} staff"),
             format!(
                 "{}  {start}:00-21:00",
-                if self.day() % 7 == 4 && self.visitor_event() == Some((id, "Festival")) {
+                if self.feast_host(e, id) {
+                    "Founders' Day"
+                } else if self.day() % 7 == 4 && self.visitor_event() == Some((id, "Festival")) {
                     "Harvest festival"
                 } else {
                     event(id)

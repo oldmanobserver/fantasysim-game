@@ -13,6 +13,7 @@ enum Event {
     Friend(u64),
     Farewell(u64),
     Gathering(services::Kind),
+    Feast(Id),
     Hungry,
     Fed,
     Gave(u64),
@@ -70,6 +71,11 @@ pub struct Journals {
 }
 
 impl Journals {
+    pub(super) fn feast(&mut self, who: u64, site: Id, day: u64) {
+        if let Some(p) = self.pages.get_mut(&who) {
+            p.note(day, Event::Feast(site));
+        }
+    }
     pub(super) fn gathered(&mut self, id: u64, kind: services::Kind, day: u64) {
         if let Some(page) = self.pages.get_mut(&id) {
             if !page.events.contains(&(day, Event::Gathering(kind))) {
@@ -432,6 +438,7 @@ impl City {
             }
             Gathering(services::Kind::TownHall) => "Visited the petition hall".into(),
             Gathering(kind) => format!("Attended a gathering at the {}", kind.label()),
+            Feast(site) => format!("Founders' Day meal at {}", self.street_address(site)),
             Hungry => "Short of food".into(),
             Fed => "Pantry refilled".into(),
             Gave(f) => format!("Fed {}", self.resident_name(f)),
@@ -602,9 +609,10 @@ impl City {
                             && day <= self.day()
                             && match event {
                                 Event::Home(site) => site == p.home,
-                                Event::FormerHome(site) | Event::Job(site) | Event::Left(site) => {
-                                    site < SIZE
-                                }
+                                Event::Feast(site)
+                                | Event::FormerHome(site)
+                                | Event::Job(site)
+                                | Event::Left(site) => site < SIZE,
                                 Event::Friend(f)
                                 | Event::Farewell(f)
                                 | Event::Gave(f)

@@ -1061,6 +1061,9 @@ impl City {
         e.life.call_teams(self, &e, &arenas, &mut public_shifts);
         let estate_staff = self.estate_workers();
         self.plan_sessions(&mut e, advance, &heads, &estate_staff);
+        if advance {
+            self.invite_founders(&mut e);
+        }
         for (&id, r) in &mut e.residents {
             if self.riding(id) {
                 continue;
@@ -1487,6 +1490,7 @@ impl City {
             self.world.journals.gathered(id, kind, self.day());
         }
         for (who, home, site) in arrivals {
+            self.feast_arrival(&mut e, who, site);
             if !arenas.contains(&site) {
                 e.habits.entry(who).or_default().visit(site);
             }
