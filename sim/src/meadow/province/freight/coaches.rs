@@ -283,6 +283,22 @@ impl City {
         {
             return false;
         }
+        let mut teams = std::collections::BTreeSet::new();
+        for site in self.province.as_ref().unwrap().state.epochs.keys() {
+            let town = self.regional_city(*site).unwrap();
+            for v in &town.world.creator.depot {
+                if !v.sound() || v.team.serial == 0 || !teams.insert((*site, v.team.serial)) {
+                    return false;
+                }
+            }
+        }
+        for r in self.rigs() {
+            if let Some(v) = &r.vehicle {
+                if v.team.serial == 0 || !teams.insert((r.road[0].0, v.team.serial)) {
+                    return false;
+                }
+            }
+        }
         let mut aboard = BTreeMap::<u16, std::collections::BTreeSet<u64>>::new();
         for r in self.rigs() {
             aboard

@@ -28,6 +28,10 @@ impl Conveyance {
 impl City {
     // Only the scenario editor and existing league towns include a starting depot.
     pub(in crate::meadow) fn author_depot(&mut self, at: Id) {
+        if self.world.creator.depot_authored {
+            return;
+        }
+        self.world.creator.depot_authored = true;
         for (body, barge) in [
             (Good::Coach, false),
             (Good::Coach, false),
@@ -153,5 +157,46 @@ fn rest_and_fodder_gate_a_second_departure() -> Result<(), String> {
     v.fodder = 0;
     city.world.creator.depot.push(v);
     assert!(city.checkout(from, false, false).is_none());
+    Ok(())
+}
+
+impl City {
+    pub fn fleet_summary(&self, site: u16) -> Option<String> {
+        let c = self.regional_city(site)?;
+        let stock = &c.world.creator.depot;
+        let resting = stock
+            .iter()
+            .filter(|v| v.rest_until > self.region_tick())
+            .count();
+        let traveling = self.rigs().iter().filter(|r| r.road[0].0 == site).count();
+        let horses = c
+            .world
+            .economy
+            .production
+            .farms
+            .keys()
+            .map(|&farm| c.world.economy.production.spare_horses(farm))
+            .sum::<usize>();
+        Some(format!(
+            "Yard {} / resting {resting} / away {traveling} / farm teams {horses}",
+            stock.len()
+        ))
+    }
+}
+#[test]
+fn team_custody_survives_switch_and_rejects_duplicate() -> Result<(), String> {
+    let (mut c, from, _) = market::pair()?;
+    c.clear_markets();
+    let line = c.fleet_summary(from).unwrap();
+    assert!(line.contains("away 1"));
+    c.enter_district(from)?;
+    c.restore(&c.encode()?)?;
+    assert_eq!(line, c.fleet_summary(from).unwrap());
+    c.world
+        .creator
+        .depot
+        .push(c.rigs()[0].vehicle.clone().unwrap());
+    let bytes = c.encode()?;
+    assert!(c.restore(&bytes).is_err());
     Ok(())
 }

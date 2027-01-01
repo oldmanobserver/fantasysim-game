@@ -43,6 +43,7 @@ struct Interval {
 #[serde(deny_unknown_fields)]
 pub struct Creator {
     #[serde(default)]
+    pub(super) depot_authored: bool,
     pub(super) depot: Vec<province::Conveyance>,
     roads: Vec<(Id, Id, Use)>,
     banks: Option<[Id; 2]>,
@@ -63,6 +64,7 @@ pub struct Creator {
 impl Default for Creator {
     fn default() -> Self {
         Self {
+            depot_authored: false,
             depot: Vec::new(),
             roads: vec![],
             banks: None,

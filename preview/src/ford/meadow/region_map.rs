@@ -355,6 +355,13 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
     if let Some(t) = other {
         c.text(
             l + 10.,
+            327.,
+            0,
+            &city.fleet_summary(k).unwrap_or_default(),
+            SOFT,
+        );
+        c.text(
+            l + 10.,
             345.,
             1,
             &format!(
