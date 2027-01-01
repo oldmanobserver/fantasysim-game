@@ -111,6 +111,9 @@ fn seasonal_retry_keeps_two_year_spacing() {
 }
 
 impl City {
+    pub fn birth_count(&self) -> u64 {
+        self.world.society.population.births
+    }
     pub fn working_age(&self, id: u64) -> bool {
         self.world
             .economy
@@ -489,6 +492,14 @@ fn recruitment_reserves_a_single_opening_after_food_and_room_checks() {
     assert!(!c.recruit_slot(home, 1, &mut jobs));
 }
 
+#[test]
+fn discovery_distinguishes_births_from_arrivals() {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    c.world.society.population.recruits = 7;
+    assert_eq!(c.birth_count(), 0);
+    c.world.society.population.births = 2;
+    assert_eq!(c.birth_count(), 2);
+}
 #[test]
 fn live_cohorts() {
     let mut c = City::new(46, [36, 12, 16, 30, 24]);

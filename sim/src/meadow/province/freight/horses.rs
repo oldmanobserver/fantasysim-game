@@ -68,6 +68,15 @@ impl City {
             price,
         })
     }
+    /// Only paid sales in a handler's custody for this district.
+    pub fn horse_sale_in_progress(&self) -> bool {
+        let here = self.district_number();
+        self.rigs().iter().any(|r| {
+            r.sale.is_some()
+                && (r.road.first().is_some_and(|s| s.0 == here)
+                    || r.road.last().is_some_and(|s| s.0 == here))
+        })
+    }
     pub fn horse_quote(&self, to: u16) -> Result<i64, &'static str> {
         self.horse_offer(to).map(|a| a.price)
     }
@@ -153,7 +162,7 @@ fn no_horse_trading_without_breeders() -> Result<(), String> {
     Ok(())
 }
 #[test]
-fn full_barn_holds_horse_until_a_space_opens() -> Result<(), String> {
+fn discovery_full_barn_holds_horse_until_a_space_opens() -> Result<(), String> {
     use economy::production::{Holding, Species};
     let (mut c, from, to) = market::pair()?;
     let target = *c
@@ -174,7 +183,7 @@ fn full_barn_holds_horse_until_a_space_opens() -> Result<(), String> {
         training: 62,
         nursing: 0,
     };
-    let mut r = Rig {
+    let r = Rig {
         vehicle: None,
         road: vec![(from, SIDE - 1), (to, 0)],
         index: 1,
@@ -191,6 +200,18 @@ fn full_barn_holds_horse_until_a_space_opens() -> Result<(), String> {
         returning: false,
         wait: 0,
     };
+    assert!(!c.horse_sale_in_progress());
+    c.province.as_mut().unwrap().state.traffic.fleet.push(r);
+    assert!(c.horse_sale_in_progress());
+    let mut r = c
+        .province
+        .as_mut()
+        .unwrap()
+        .state
+        .traffic
+        .fleet
+        .pop()
+        .unwrap();
     c.world.economy.production.farms.remove(&target);
     c.accept_horse(&mut r);
     assert!(r.sale.is_some() && !r.returning);
