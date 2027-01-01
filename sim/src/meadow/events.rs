@@ -138,7 +138,45 @@ impl Hearings {
                 .is_none_or(|(_, opened)| opened >= next && opened <= day && day < opened + WINDOW)
     }
 }
+pub struct HearingOption {
+    pub name: &'static str,
+    pub cost: i64,
+    pub joy: i32,
+    pub wealth: i32,
+    pub extra: Option<String>,
+}
 impl City {
+    pub fn hearing_options(&self) -> Option<(&'static str, [HearingOption; 3])> {
+        let a = &self.world.ambitions;
+        let (issue, _) = a.hearings.pending?;
+        let options = [Vote::First, Vote::Second, Vote::Delegated].map(|vote| {
+            let p = issue.plan(vote);
+            let extra = if issue == Issue::Bread && vote == Vote::First {
+                Some("20 crowns each for up to 5 homes".into())
+            } else {
+                p.study.map(|i| {
+                    format!(
+                        "{} research +{}",
+                        FIELDS[i],
+                        (STUDY - a.discoveries[i]).min(15)
+                    )
+                })
+            };
+            HearingOption {
+                name: p.name,
+                cost: if self.world.finance.unlimited {
+                    0
+                } else {
+                    p.fee
+                },
+                joy: p.joy,
+                wealth: p.wealth,
+                extra,
+            }
+        });
+        Some((issue.cause(), options))
+    }
+
     pub fn rulings(&self) -> u32 {
         self.world.ambitions.hearings.manual
     }

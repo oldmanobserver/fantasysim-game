@@ -24,7 +24,8 @@ pub(super) fn draw(c: &mut Board, g: &Meadow) {
     match g.tray {
         47 => places(c, g),
         6 => treasury(c, g),
-        8 | 36 => goals(c, g),
+        8 if g.goals != 0 => goals(c, g),
+        36 => goals(c, g),
         9 => {
             header(
                 c,
@@ -1016,7 +1017,7 @@ fn goals(c: &mut Board, g: &Meadow) {
             c,
             260.,
             376.,
-            "Review the request before accepting. Maintain its condition for 3 days.",
+            "Choose Petitions to see requests, progress and rewards.",
             SOFT,
         );
         card(

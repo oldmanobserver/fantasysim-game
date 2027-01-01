@@ -3,6 +3,7 @@ use super::super::ui::{Canvas, BG, GOLD, PANEL, SOFT, WHITE};
 use super::*;
 use Button::*;
 mod circuit;
+mod decisions;
 mod desks;
 mod residents;
 pub(super) fn standard(g: &Meadow) -> bool {
@@ -255,7 +256,7 @@ fn civic_menu(c: &mut Canvas<Button>, g: &Meadow) {
 pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
     let city = &g.city;
     alerts::draw(c, g);
-    if matches!(g.tray, 6 | 8 | 9 | 11 | 30 | 36 | 44..=47) {
+    if matches!(g.tray, 6 | 8 | 9 | 11 | 15 | 30 | 36 | 44..=47) {
         c.panel([10., 58., 1260., 541.], BG);
         c.buttons.push(([10., 58., 1260., 541.], Ignore));
         desks::draw(c, g);
@@ -443,18 +444,8 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         );
     }
     if g.tray == 15 {
-        ledger(c, "Council hearings", &city.event_lines());
-        actions(
-            c,
-            g,
-            "Decisions",
-            &[
-                ("Choose A", Goal(ambitions::Action::EventA)),
-                ("Choose B", Goal(ambitions::Action::EventB)),
-                ("Let council decide", Goal(ambitions::Action::EventWait)),
-                ("Council", Tray(9)),
-            ],
-        );
+        actions(c, g, "Hearings", &[("Council", Tray(9))]);
+        decisions::draw(c, g);
     }
     if g.tray == 12 {
         residents::draw(c, g);
@@ -763,52 +754,49 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ("Civilization", GoalsPage(8)),
             ("Living goals", Tray(36)),
         ];
-        let lines = match g.goals {
-            8 => city.age_lines(),
-            4..=6 => city.legacy_lines(g.goals - 4),
-            7 => {
-                let mut rows = g.previous.clone();
-                rows.sort_by_key(|r| std::cmp::Reverse((r.1, r.5, r.4, r.0)));
-                let mut lines = vec![
-                    format!("Day {}   /   City archive", city.day()),
-                    "Last 12 records by fame".into(),
-                    "No.  Fame  Day  People  Pr  Joy".into(),
-                ];
-                for (n, f, d, p, wealth, h) in rows {
-                    lines.push(format!("{n:>3} {f:>4} {d:>6} {p:>5} {wealth:>3} {h:>3}"))
+        if g.goals == 0 {
+            decisions::draw(c, g);
+        } else {
+            let lines = match g.goals {
+                8 => city.age_lines(),
+                4..=6 => city.legacy_lines(g.goals - 4),
+                7 => {
+                    let mut rows = g.previous.clone();
+                    rows.sort_by_key(|r| std::cmp::Reverse((r.1, r.5, r.4, r.0)));
+                    let mut lines = vec![
+                        format!("Day {}   /   City archive", city.day()),
+                        "Last 12 records by fame".into(),
+                        "No.  Fame  Day  People  Pr  Joy".into(),
+                    ];
+                    for (n, f, d, p, wealth, h) in rows {
+                        lines.push(format!("{n:>3} {f:>4} {d:>6} {p:>5} {wealth:>3} {h:>3}"))
+                    }
+                    lines.push("Pr = prosperity, Joy = happiness".into());
+                    lines
                 }
-                lines.push("Pr = prosperity, Joy = happiness".into());
-                lines
-            }
-            _ => city.ambition_lines(g.goals),
-        };
-        ledger(
-            c,
-            [
-                "Petitions",
-                "Research and wonders",
-                "Honors and trends",
-                "District rankings",
-                "Advanced studies",
-                "Wonders",
-                "Pledges",
-                "City records",
-                "Civilization",
-            ][g.goals as usize],
-            &lines,
-        );
+                _ => city.ambition_lines(g.goals),
+            };
+            ledger(
+                c,
+                [
+                    "Petitions",
+                    "Research and wonders",
+                    "Honors and trends",
+                    "District rankings",
+                    "Advanced studies",
+                    "Wonders",
+                    "Pledges",
+                    "City records",
+                    "Civilization",
+                ][g.goals as usize],
+                &lines,
+            );
+        }
         use legacy::Action as A;
         match g.goals {
-            0 if city.world.ambitions.prompt().is_some() => {
-                commands.push(("Next request", Goal(Next)));
-                if city.world.ambitions.awaiting_decision() {
-                    commands.push(("Accept", Goal(Accept)));
-                }
-                commands.push(("Decline", Goal(Decline)));
-            }
             1 => commands.extend([
                 ("Change priority", Goal(Study)),
-                ("Grant 100", Goal(Fund)),
+                ("Grant 100 crowns", Goal(Fund)),
                 ("Great Forge 600", Goal(Wonder)),
             ]),
             4 => commands.extend([

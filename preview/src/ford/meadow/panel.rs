@@ -1200,7 +1200,11 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     } else if ribbon::standard(g) && g.tray == 9 {
         "Select a home. Weekly decisions affect jobs, neighbors and migration."
     } else if ribbon::standard(g) && g.tray == 8 {
-        "Optional goals update at midnight. Earn titles while the city continues growing."
+        if g.goals == 0 {
+            "Petitions are optional. Progress updates at midnight."
+        } else {
+            "Optional goals update at midnight. Earn titles while the city continues growing."
+        }
     } else if ribbon::standard(g) && g.tray == 7 {
         "Choose one site. Local staff run it automatically once the access road is open."
     } else if ribbon::standard(g) && g.tray == 6 {
@@ -1407,7 +1411,7 @@ fn council_and_treasury_share_selection_and_allow_policy_changes() {
         assert_eq!(
             g.buttons
                 .iter()
-                .filter(|(_, b)| matches!(b, GoalsPage(_)))
+                .filter(|(bounds, b)| bounds[0] < 225. && matches!(b, GoalsPage(_)))
                 .count(),
             9
         );

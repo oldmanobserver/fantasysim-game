@@ -3,6 +3,7 @@
 use super::*;
 #[path = "events.rs"]
 mod events;
+pub use events::HearingOption;
 
 const FIELDS: [&str; 3] = ["Agriculture", "Metallurgy", "Medicine"];
 const STUDY: u32 = 90;
@@ -158,7 +159,17 @@ impl Ambitions {
             .filter(|&i| self.petitions[i].opened != 0)
             .collect()
     }
-    fn selected(&self) -> Option<usize> {
+    pub fn completed_petitions(&self) -> impl Iterator<Item = (usize, u64)> + '_ {
+        self.petitions
+            .iter()
+            .enumerate()
+            .filter_map(|(i, p)| (p.done != 0).then_some((i, p.done)))
+    }
+    pub fn completed_petition_names(&self) -> impl Iterator<Item = (&'static str, u64)> + '_ {
+        self.completed_petitions()
+            .map(|(i, day)| (CHARTERS[i].0, day))
+    }
+    pub fn selected(&self) -> Option<usize> {
         let options = self.visible();
         options
             .iter()

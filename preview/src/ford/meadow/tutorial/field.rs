@@ -206,12 +206,12 @@ pub(super) const ELEVEN: &[(Task, &str, &str)] = &[
     (
         Choose(Tray(8)),
         "Review petitions",
-        "Goals lists requests and deadlines. Read the first request.",
+        "Open Goals and read the first optional request.",
     ),
     (
         Choose(Goal(ambitions::Action::Accept)),
         "Accept a petition",
-        "Promising help starts a deadline. Check the required outcome.",
+        "Meet the condition at three consecutive midnight reviews.",
     ),
     (
         Choose(GoalsPage(1)),
