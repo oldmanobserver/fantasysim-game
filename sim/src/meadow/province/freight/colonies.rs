@@ -564,3 +564,178 @@ fn recall_keeps_time_population_and_unconsumed_stock() -> Result<(), String> {
     assert_eq!(party.cargo.food + party.stores.food + 6, food);
     c.restore(&c.encode()?)
 }
+
+#[test]
+fn base_game_review() -> Result<(), String> {
+    // Exercise normal placement and clock paths, with one explicitly authored asset set.
+    // The Village template supplies two coaches, a freight wagon, a river wagon and their
+    // teams. Neither market gets a stock injection. The colony receives no template.
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.found_region(Extent::Village);
+    let at = |x, z| tile(x, z).unwrap();
+    let home = c.district_number();
+    let to = home + 1;
+    c.world.camp = Some(Camp::new(Scenario::Wilderness, &mut c, at(38, 48), 1)?);
+    let founders = c.world.camp.as_ref().unwrap().people.clone();
+    for _ in 0..120 {
+        c.step();
+    }
+    assert_eq!(c.settlement_population(), founders.len() as u64);
+    c.restore(&c.encode()?)?;
+    let a = at(94, 46);
+    c.author(creator::Action::Village, a, a)?;
+    c.edit(at(109, 46), at(123, 46), Road);
+    let serial = c
+        .world
+        .creator
+        .depot
+        .iter()
+        .find(|v| v.body == economy::production::Good::Wagon && !v.barge)
+        .ok_or("Template lacks a freight wagon")?
+        .team
+        .serial;
+    let mut outgoing = None;
+    for i in 0..720 * 10 {
+        c.step();
+        if i % 30 != 0 || !c.town_sponsor() {
+            continue;
+        }
+        let Some(market) = terminal(&c, true) else {
+            continue;
+        };
+        let meals = c.world.economy.stock[&market];
+        let count = c.region_totals().1;
+        if c.sponsor_colony(to).is_ok() {
+            assert_eq!(c.region_totals().1, count);
+            assert_eq!(c.world.economy.stock[&market] + 6, meals);
+            let column = &c.province.as_ref().unwrap().state.columns[&to];
+            assert_eq!(column.vehicle.as_ref().unwrap().team.serial, serial);
+            let (&who, person) = column.party.people.first_key_value().unwrap();
+            assert_eq!(person.ancestry, founders[&who].ancestry);
+            assert!(founders[&who].adult());
+            assert!(!c.world.economy.residents.contains_key(&who));
+            assert!(!c
+                .world
+                .creator
+                .depot
+                .iter()
+                .any(|v| v.team.serial == serial));
+            outgoing = Some((who, person.name.clone()));
+            break;
+        }
+    }
+    let (migrant, name) = outgoing.ok_or("No founding volunteer")?;
+    assert!(c.enter_district(to).is_err());
+    c.restore(&c.encode()?)?;
+    for _ in 0..8 {
+        c.step();
+    }
+    c.enter_district(to)?;
+    let party = c.world.camp.as_ref().unwrap();
+    assert_eq!(party.people[&migrant].name, name);
+    assert_eq!(party.cargo.food, 5);
+    assert_eq!(c.world.creator.depot.len(), 1);
+    assert_eq!(c.world.creator.depot[0].team.serial, serial);
+    let passport = c.world.society.passport(999, 999, migrant);
+    assert_eq!(
+        (passport.map, passport.person),
+        (u64::from(home) + 1, migrant)
+    );
+    for (kind, x, z, end_x, end_z) in [
+        (Road, 0, 46, 20, 46),
+        (Homes, 6, 47, 12, 48),
+        (Farms, 13, 47, 16, 50),
+        (Commerce, 17, 47, 18, 48),
+        (Industry, 19, 47, 20, 48),
+    ] {
+        assert!(c.edit(at(x, z), at(end_x, end_z), kind) > 0);
+    }
+    for i in 0..720 * 10 {
+        c.step();
+        if i % 30 == 0 && c.quote_grain(home).is_ok() {
+            break;
+        }
+    }
+    assert!(c.world.economy.residents.contains_key(&migrant));
+    assert!(c.world.economy.produced > 0);
+    // Use the game history projection to reach winter, then resume live street ticks.
+    for map in [home, to] {
+        c.enter_district(map)?;
+        c.project(270, None);
+        assert!(matches!(c.weather(), "Hard frost" | "Snow"));
+    }
+    c.restore(&c.encode()?)?;
+    let source = terminal(&c, true).ok_or("No source market")?;
+    let meals = c.world.economy.stock[&source];
+    let received = c.regional_city(home).unwrap().world.economy.realm_in;
+    let funds = c.world.finance.cash;
+    let buyer = c.regional_city(home).unwrap().world.finance.cash;
+    let w = c.send_grain(home)?;
+    assert_eq!(c.world.economy.stock[&source] + w.units, meals);
+    assert_eq!(c.world.finance.cash, funds + i64::from(w.price));
+    assert_eq!(
+        c.regional_city(home).unwrap().world.finance.cash,
+        buyer - i64::from(w.price)
+    );
+    let rig = c.rigs().iter().find(|r| r.carrying(w)).unwrap();
+    let driver = rig.driver.unwrap();
+    assert!(c.world.economy.residents.contains_key(&driver));
+    assert_eq!(rig.vehicle.as_ref().unwrap().team.serial, serial);
+    let cut = at(0, 46);
+    assert!(rig.road.contains(&(to, cut)));
+    assert_eq!(c.edit(cut, cut, Erase), 1);
+    assert!(c.journey_path(to, home).is_none());
+    let mut other = c.clone();
+    other.enter_district(home)?;
+    while c.region_tick() < w.due + 30 {
+        c.step();
+        other.step();
+    }
+    let rig = c.rigs().iter().find(|r| r.carrying(w)).unwrap();
+    assert_eq!(rig.road[rig.index + 1], (to, cut));
+    assert_eq!(
+        c.regional_city(home).unwrap().world.economy.realm_in,
+        received
+    );
+    c.restore(&c.encode()?)?;
+    other.enter_district(to)?;
+    assert!(
+        c.encode()? == other.encode()?,
+        "Observer changed the stranded convoy"
+    );
+    for t in [&mut c, &mut other] {
+        assert_eq!(t.edit(cut, cut, Road), 1);
+    }
+    other.enter_district(home)?;
+    for _ in 0..180 {
+        c.step();
+        other.step();
+    }
+    other.enter_district(to)?;
+    let receipt = c.last_delivery(home).ok_or("No restored delivery")?;
+    assert!(receipt.contains(&format!(
+        "{} grain from #{} / {} crowns",
+        w.units,
+        to + 1,
+        w.price
+    )));
+    assert_eq!(
+        c.regional_city(home).unwrap().world.economy.realm_in,
+        received + u64::from(w.units)
+    );
+    assert!(!c.world.passengers.contains(&driver));
+    assert!(c
+        .world
+        .creator
+        .depot
+        .iter()
+        .any(|v| v.team.serial == serial));
+    for map in [home, to] {
+        let town = c.regional_city(map).unwrap();
+        assert!(town.world.economy.conserved() && town.valid_finance());
+    }
+    assert!(c.encode()? == other.encode()?, "Observer changed recovery");
+    c.restore(&c.encode()?)?;
+    assert_eq!(c.last_delivery(home), Some(receipt));
+    Ok(())
+}
