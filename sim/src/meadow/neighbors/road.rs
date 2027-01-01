@@ -53,6 +53,9 @@ impl City {
             || w.alliances.excluded(1)
     }
     pub(in crate::meadow) fn freight_step(&mut self) {
+        if self.world.independent {
+            return;
+        }
         if self.world.neighbors.freight.moving() && !self.freight_closed() {
             self.world.neighbors.advance_freight();
         }

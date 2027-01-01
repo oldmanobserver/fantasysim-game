@@ -274,6 +274,8 @@ pub struct World {
     pub seasons: seasons::Seasons,
     pub frontier: frontier::Frontier,
     pub alliances: alliances::Alliances,
+    #[serde(default)]
+    pub independent: bool,
     pub neighbors: neighbors::Neighbors,
     pub rites: rites::Rites,
     pub mana: mana::Mana,
@@ -349,6 +351,7 @@ impl City {
                 seasons: Default::default(),
                 frontier: Default::default(),
                 alliances: Default::default(),
+                independent: false,
                 neighbors: Default::default(),
                 rites: Default::default(),
                 mana: Default::default(),

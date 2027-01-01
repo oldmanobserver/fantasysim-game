@@ -528,7 +528,7 @@ impl Meadow {
                         town.welcome_all_peoples();
                     }
                     town.start_residential_growth();
-                    town.open_province(self.menu.extent);
+                    town.found_region(self.menu.extent);
                 }
                 self.install(town, guided);
             }

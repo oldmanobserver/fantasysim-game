@@ -278,6 +278,9 @@ impl City {
             && self.crowding(home).0 == 0
     }
     fn applications(&mut self, day: u64) {
+        if self.world.independent {
+            return;
+        }
         let w = &self.world;
         let s = &w.society;
         if !s.open_border || s.embargo() || w.realms.haven_population <= 25 || s.applicant.is_some()

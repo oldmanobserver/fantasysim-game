@@ -201,6 +201,9 @@ impl City {
             && !self.extraction(id)
     }
     pub fn trade_action(&mut self, id: Id, a: TradeAction) -> Result<(), String> {
+        if self.world.independent {
+            return Err("Use the regional map to connect towns".into());
+        }
         use TradeAction::*;
         if id >= SIZE {
             return Err("Pick a tile first".into());
@@ -299,6 +302,9 @@ impl City {
     }
 
     pub fn trade_step(&mut self) {
+        if self.world.independent {
+            return;
+        }
         let mut t = std::mem::take(&mut self.world.trade);
         let cash = if t.current().is_some_and(|e| e.phase == Assessed) {
             20 + t.accounts().merchant

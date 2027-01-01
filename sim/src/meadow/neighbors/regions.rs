@@ -62,10 +62,19 @@ impl City {
             };
             // Existing wards can predate council recognition and taxation.
             reach.towns = reach.towns.max(reach.population.div_ceil(50) as u32);
+            if w.independent {
+                reach.population = 0;
+                reach.towns = 0;
+                reach.works = false;
+                reach.isolated = true;
+            }
             reach
         })
     }
     pub fn partner_works(&mut self, index: usize) -> &'static str {
+        if self.world.independent {
+            return "Found a town on the region map";
+        }
         let Some(partner) = self.world.neighbors.states.get(index) else {
             return "Unknown neighbor";
         };

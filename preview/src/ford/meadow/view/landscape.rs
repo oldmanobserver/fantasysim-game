@@ -235,7 +235,9 @@ pub fn land(g: &Meadow) -> Mesh {
     river(&mut m);
     g.relief.hills(&mut m);
     bridge(&mut m);
-    highway(g, &mut m);
+    if !g.city.region_independent() {
+        highway(g, &mut m);
+    }
     m
 }
 // Two offset rings give each boulder and branch a rounded shoulder.

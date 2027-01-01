@@ -4,6 +4,9 @@ use super::*;
 use crate::ford::meadow::regions::caravan_pose;
 
 pub(super) fn towns(g: &Meadow, m: &mut Mesh) {
+    if g.city.region_independent() {
+        return;
+    }
     let seed = g.city.world.seed;
     for state in g.city.reaches() {
         let [x, z] = state.capital();
@@ -159,6 +162,9 @@ fn driver(m: &mut Mesh, pos: V, dir: V, phase: f32, tools: bool, range: f32, mov
     }
 }
 pub(super) fn traffic(g: &Meadow, m: &mut Mesh) {
+    if g.city.region_independent() {
+        return;
+    }
     if let Some(w) = &g.realm {
         let id = w.book.members[w.book.active].id;
         for s in &w.book.members[w.book.active].frontier.sites {

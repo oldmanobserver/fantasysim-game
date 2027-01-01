@@ -81,6 +81,9 @@ fn builder(tick: u64, i: usize) -> bool {
 }
 impl City {
     pub(super) fn neighbors_day(&mut self) {
+        if self.world.independent {
+            return;
+        }
         let tick = self.world.ticks;
         if tick % 720 != 480
             || !(tick / 720 + 1).is_multiple_of(7)

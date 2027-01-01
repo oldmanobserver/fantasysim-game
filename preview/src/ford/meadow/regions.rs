@@ -251,6 +251,10 @@ pub(super) fn caravan_pose(g: &Meadow) -> Option<(V, V)> {
 }
 impl Meadow {
     pub(super) fn region_action(&mut self, i: u8) {
+        if self.city.region_independent() {
+            self.region_map_action(region_map::Op::Open);
+            return;
+        }
         if i == 7 {
             if let Some((side, k)) = self.region.household {
                 if let Some(f) = self.city.settlement(side == 1).families.get(k as usize) {
@@ -428,6 +432,9 @@ impl Meadow {
         }
     }
     pub(super) fn region_refresh(&mut self) {
+        if self.city.region_independent() {
+            return;
+        }
         let states = self.city.reaches();
         let x = self.camera.target.x;
         let detail = if x.abs() > 174. {

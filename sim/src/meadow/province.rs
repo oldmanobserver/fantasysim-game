@@ -3,6 +3,7 @@
 use super::*;
 mod festival;
 mod freight;
+mod frontier;
 mod schedule;
 pub use freight::{Wagon, LOAD};
 
@@ -69,6 +70,10 @@ struct State {
     epochs: BTreeMap<u16, u64>,
     #[serde(default)]
     wagons: Vec<Wagon>,
+    #[serde(default)]
+    traffic: freight::Traffic,
+    #[serde(default)]
+    chronicle: festival::Chronicle,
 }
 #[derive(Clone)]
 pub struct Province {
@@ -96,6 +101,8 @@ impl City {
                 capital: active,
                 epochs: BTreeMap::from([(active, 0)]),
                 wagons: Vec::new(),
+                traffic: Default::default(),
+                chronicle: Default::default(),
             },
             others: BTreeMap::new(),
         }));
@@ -148,6 +155,7 @@ impl City {
             let mut c = City::new_game(self.world.seed, self.capacity);
             c.civic = self.civic;
             c.world.landform = terrain;
+            c.world.independent = self.world.independent;
             c.world.family_plots = self.world.family_plots;
             c.world.economy.all_peoples = self.world.economy.all_peoples;
             c.start_residential_growth();
