@@ -985,6 +985,29 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                                 format!("River  /  {distance} tiles {side}")
                             };
                             c.text(x, y + 137., 0, &note, SOFT);
+                            if let Some(s) =
+                                observer_sim::meadow::survey::scout(city, id, id, city.day() as u32)
+                            {
+                                for (i, line) in [
+                                    format!(
+                                        "Soil {}   Water {}   Flood {}",
+                                        s.soil, s.water, s.flood
+                                    ),
+                                    format!(
+                                        "Wood {}   Food {}   Fish {}",
+                                        s.timber, s.forage, s.fish
+                                    ),
+                                    format!(
+                                        "Game {}   Clay {}   Stone {}",
+                                        s.game, s.clay, s.stone
+                                    ),
+                                ]
+                                .iter()
+                                .enumerate()
+                                {
+                                    c.text(x, y + 158. + i as f32 * 20., 0, line, WHITE);
+                                }
+                            }
                         }
                         if g.lesson.is_none() {
                             c.button([x, y + 226., 295., 36.], label, action, false);

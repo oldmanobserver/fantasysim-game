@@ -11,6 +11,7 @@ pub mod organic;
 mod prosperity;
 pub mod province;
 pub mod sports;
+pub mod survey;
 pub mod venues;
 mod visitors;
 mod wilds;
