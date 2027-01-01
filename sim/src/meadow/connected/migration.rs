@@ -635,3 +635,52 @@ mod tests {
         Ok(())
     }
 }
+#[cfg(test)]
+mod linked_transport {
+    use super::*;
+    #[test]
+    fn trade_and_resettlement_share_the_border() -> Result<(), String> {
+        let mut w = Realm::create(91);
+        let mut c = super::tests::town();
+        c.world.economy.spares = 100;
+        let home = c.world.economy.residents.values().next().unwrap().home;
+        let n = c.family(home).0;
+        c.edit(home, home, Erase);
+        w.add(c, None)?;
+        w.add(super::tests::town(), None)?;
+        let key = Key {
+            from: 1,
+            to: 2,
+            cargo: Cargo::Tools,
+        };
+        for i in 0..2 {
+            w.book.members[i].frontier.migration = true;
+            w.book.active = i;
+            w.book.adjust(key, 0, 10)?;
+        }
+        let (mut w, mut a) = w.activate(0)?;
+        w.step(&mut a);
+        assert_eq!(w.book.journeys.len(), 1);
+        assert!(w.book.line(key).load.is_some());
+        let (mut w, mut b) = w.stage(&a)?.activate(1)?;
+        let gate = b.world.trade.gate.unwrap();
+        b.trade_action(gate, TradeAction::Border)?;
+        for _ in 0..8 {
+            w.step(&mut b);
+        }
+        assert!(w.book.journeys[0].held);
+        assert_eq!(w.book.journeys[0].elapsed, 0);
+        assert_eq!(w.book.line(key).load.unwrap().elapsed, 0);
+        let (mut w, mut b) = w.stage(&b)?.activate(1)?;
+        b.trade_action(gate, TradeAction::Border)?;
+        for _ in 0..DAY {
+            w.step(&mut b);
+        }
+        assert_eq!(w.book.members[1].frontier.arrived, u64::from(n));
+        assert!(w.book.journeys.is_empty());
+        assert!(w.book.line(key).load.is_none());
+        assert_eq!(w.book.members[0].away.outgoing, 10);
+        w.stage(&b)?;
+        Ok(())
+    }
+}
