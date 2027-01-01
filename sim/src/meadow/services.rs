@@ -770,6 +770,49 @@ impl City {
         s.capacity(self.world.civics.get(root).style) * staffed
             / u32::from(s.kind.required().max(1))
     }
+    pub fn service_blocker(&self, root: Id) -> Option<&'static str> {
+        let s = self.world.services.sites.get(&root)?;
+        if self.open_places(root) > 0 {
+            return None;
+        }
+        Some(if s.progress != 6 {
+            "Under construction"
+        } else if self.service_road(root).is_none() {
+            "No road access"
+        } else if s.staffing == 2 {
+            "Staffing suspended"
+        } else if self.world.budgets.service(s.kind) == 0 {
+            "Funding suspended"
+        } else if s.staff == 0 {
+            "No local crew"
+        } else if s.kind.is_sport() && !self.fixture_live(root) {
+            "No live fixture"
+        } else if !s.kind.is_sport()
+            && !s
+                .crew()
+                .iter()
+                .enumerate()
+                .any(|(slot, _)| s.kind.shift(slot, self.minute()))
+        {
+            "Outside shift"
+        } else if s.crew().iter().any(|id| {
+            self.world
+                .economy
+                .residents
+                .get(id)
+                .is_some_and(|r| r.target == Some(root) && r.blocked)
+        }) {
+            "Crew route blocked"
+        } else if s
+            .crew()
+            .iter()
+            .all(|&id| self.riding(id) || self.on_duty(id))
+        {
+            "Crew unavailable"
+        } else {
+            "Awaiting crew"
+        })
+    }
     pub fn service_lines(&self, id: Id) -> Vec<String> {
         let Some(root) = self.service_at(id) else {
             return vec![];
@@ -785,10 +828,15 @@ impl City {
                 s.kind.required()
             ),
             format!("Served {} of {} eligible", s.served, s.demand),
-            format!(
-                "Open now {} / Base {}",
-                self.open_places(root),
-                s.base_places()
+            self.service_blocker(root).map_or_else(
+                || {
+                    format!(
+                        "Open now {} / Base {}",
+                        self.open_places(root),
+                        s.base_places()
+                    )
+                },
+                |why| format!("Closed / {why}"),
             ),
             format!("Base upkeep {} crowns/day", s.daily_upkeep()),
         ];
@@ -1311,6 +1359,7 @@ fn civic_workers_travel_to_the_actual_gate_and_return() -> Result<(), String> {
     assert_eq!((r.at, r.next, r.target), (gate, gate, Some(library)));
     assert!(city.world.services.sites[&library].crew().contains(&id));
     assert!(city.open_places(library) > 0);
+    assert_eq!(city.service_blocker(library), None);
     assert_eq!(r.job, None);
     let snapshot = city.encode()?;
     let mut loaded = City::new(46, city.capacity);
@@ -1329,6 +1378,10 @@ fn civic_workers_travel_to_the_actual_gate_and_return() -> Result<(), String> {
     loaded.restore(&snapshot)?;
     loaded.edit(gate, gate, Erase);
     assert_eq!(loaded.open_places(library), 0);
+    assert_eq!(loaded.service_blocker(library), Some("No road access"));
+    let mut recovered = loaded.clone();
+    recovered.restore(&snapshot)?;
+    assert_eq!(recovered.service_blocker(library), None);
     assert!(!loaded
         .world
         .economy
