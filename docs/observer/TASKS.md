@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## Continuity • V–AE • 1 January 2027
+
+[Review of phases 175–204](ContinuityReview.md) lists all 30 tested commits and outstanding requirements. [Acceptance matrix](Continuity.md) keeps every phase open. Formatting and strict Clippy passed. Workspace tests passed 1,028 with 46 ignored. The Windows release at 14:22:51 passed all sixteen visit reload probes, local response and metro replay. Continue with named regional rosters, lifetime ownership transfers, passenger river transport and the integrated family journey.
+
 ## Continuity · V · local response and actor audit | 1 January 2027
 
 [Open review and proposed phases 175–204](Continuity.md). Four independent review columns cover phases 26–204. Local defense uses resident models and selection. Regional columns and expeditions have status flags pending real rosters. Keep routes now survive all 48 drill reloads. See phase 175 for remaining player checks and phase 176 for the outstanding audit. Game changes only in fantasysim-game. Sibling fantasysim-items unchanged.
