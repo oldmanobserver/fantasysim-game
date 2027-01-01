@@ -60,7 +60,7 @@ fn ring(total: usize, n: usize) -> Result<(Realm, City), String> {
     let base = city(total / n)?;
     for i in 0..n {
         realm.add(
-            if i == 0 && total % n != 0 {
+            if i == 0 && !total.is_multiple_of(n) {
                 city(total / n + total % n)?
             } else {
                 base.clone()
