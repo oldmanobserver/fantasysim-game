@@ -1,5 +1,24 @@
 # Alder Vale | Free Build
 
+## Follow a household on Living Street
+
+Choose **New Game → Visit the neighborhood**. A separate four-level town opens paused on a family home. Resume and keep the house in view until supper at about 18:24, or follow a resident to work and back. A toddler naps after lunch. Older children can go to school if a classroom is staffed, reachable, open to them and has a place available.
+
+Double-click a resident or choose one in **People**. Use **F4** to cycle through close follow, first person and overhead. In close follow or first person, **L** toggles the eight most recent activity changes observed during this follow session. **V** hides or restores the interface. **Esc** leaves follow. Changing the camera does not make time pass or award food, wages or work.
+
+### Build a neighborhood
+
+New Free Play games prefer two tiles of frontage and three of depth for automatic surface housing. Paint a continuous residential block along a connected road. Leave at least two tiles of depth for a separate sleeping area. Narrow strips still support compact homes. A new single-tile home has two ordinary places. Larger family plans can seat six. Existing towns retain their original placement and occupancy policy. New furniture and actions apply when inspecting those homes too.
+
+On **New Game**, change **Free Play arrivals** to **All eight peoples** before starting Free Play to add Gnomes, Halflings, Draconians, Orcs and Goblins to the original Humans, Dwarves and Elves. The visit already includes all eight. Use the housing brush to prefer or restrict applicants. A family can inherit more than one ancestry. Its building can keep the local architecture when the family changes. A district preference does not block ordinary public travel.
+
+### What to look for
+
+- Watch an adult cook, help a young child, shop for supplies and return. Household food is accounted for by the existing economy. The dishes on a table are decorative.
+- Look through the bakery during its shift. Follow a teacher or a pupil to the school. Inspect an industrial site while the crew is still travelling.
+- Compare a single-tile cottage, a family home, lodging and an improved estate. Look for different bedding, privacy screens, storage and household textiles.
+- Try a save in a spare slot. The current town, households and arrival policy persist. Observation history and directory filters stay with the current session.
+
 ## Reading the Treasury
 
 Daily Income shows what the city earned at the last settlement. Daily Expenses include government payroll. Citywide wages include private employment too. Construction is paid separately.

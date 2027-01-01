@@ -1,5 +1,13 @@
 # Fantasy Observer | Session tracker
 
+## Living Street | Phases 1–10 review build
+
+[Playtest, scope, balance and verification](LivingStreet.md) · [Player guide](../../Alder-Vale.md) · [Original plan](Buildings.md)
+
+The larger home, four levels, eight peoples, daily follow log, civic travel, crew-dependent work and household routines are ready to review. See the phase table for remaining work. The 360-day comparison found 114 residents versus 202 on the same 150 housing tiles. Investigate treasury differences before retuning the game. Preserve legacy placement in established towns. Review under crowded conditions and keep long-lived indoor queues, multistorey routes and exceptional sites open.
+
+The locked workspace run passed 750 tests. The supplementary 42-test run included GPU checks. Monthly saves passed across three live years. Build the separate review executable with the command in the review guide.
+
 ## Living Street | Phases 1–4
 
 Choose New Game > Visit the neighborhood. The four-layer town starts paused. Inspect a family and follow a child at the canopy school. School assignments require a district route, access and a staffed place. Primary shoppers remain available. The scene uses the layered town, not a replica of the owner's save. The ordinary start remains empty.
