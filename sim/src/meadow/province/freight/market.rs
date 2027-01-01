@@ -144,7 +144,9 @@ impl City {
                 .map(|w| u64::from(w.units))
                 .sum::<u64>();
             let target = u64::from(buyer.total.people) * 2;
-            if u64::from(buyer.world.economy.stock[&shop]) + incoming >= target {
+            let mut need =
+                target.saturating_sub(u64::from(buyer.world.economy.stock[&shop]) + incoming);
+            if need == 0 {
                 continue;
             }
             let mut seen = BTreeSet::from([to]);
@@ -164,8 +166,13 @@ impl City {
             }
             bids.sort_unstable();
             for (_, _, seller) in bids {
-                if self.dispatch(seller, to).is_ok() {
-                    break;
+                // Each successful bid consumes real stock, available credit and a team.
+                // A partial shipment leaves the unmet balance open to other towns.
+                if let Ok(order) = self.fill_order(seller, to, need.min(u64::from(LOAD)) as u32) {
+                    need -= u64::from(order.units);
+                    if need == 0 {
+                        break;
+                    }
                 }
             }
         }
@@ -371,5 +378,45 @@ fn small_surplus_preserves_local_reserve_and_sets_partial_price() -> Result<(), 
         c.step();
     }
     assert_eq!(c.regional_city(to).unwrap().world.economy.realm_in, 3);
+    Ok(())
+}
+
+#[test]
+fn two_sellers_share_one_shortage_without_overbooking() -> Result<(), String> {
+    let (mut c, west, buyer) = pair()?;
+    let north = buyer - 5;
+    c.edit(tile(0, 0).unwrap(), tile(0, 46).unwrap(), Road);
+    c.enter_district(north)?;
+    let a = tile(6, 46).unwrap();
+    c.author(creator::Action::Village, a, a)?;
+    c.edit(tile(0, 46).unwrap(), tile(5, 46).unwrap(), Road);
+    c.edit(
+        tile(0, 46).unwrap(),
+        tile(0, i32::from(SIDE) - 1).unwrap(),
+        Road,
+    );
+    for _ in 0..80 {
+        c.step();
+    }
+    for site in [west, north, buyer] {
+        c.enter_district(site)?;
+        let shop = terminal(&c, site != buyer).ok_or("missing market")?;
+        let units = if site == buyer {
+            2 * c.total.people - 10
+        } else {
+            2 * c.total.people + 100
+        };
+        let e = &mut c.world.economy;
+        let old = e.stock.insert(shop, units).unwrap();
+        e.produced += u64::from(units.saturating_sub(old));
+        e.lost += u64::from(old.saturating_sub(units));
+    }
+    c.clear_markets();
+    c.clear_markets();
+    let orders: Vec<_> = c.wagons().iter().filter(|w| w.to == buyer).collect();
+    assert_eq!(orders.len(), 2);
+    assert_eq!(orders.iter().map(|w| w.units).sum::<u32>(), 10);
+    assert_ne!(orders[0].from, orders[1].from);
+    c.restore(&c.encode()?)?;
     Ok(())
 }

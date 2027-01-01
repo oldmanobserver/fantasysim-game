@@ -185,7 +185,17 @@ impl City {
         self.dispatch(self.district_number(), dest)
     }
     fn dispatch(&mut self, from: u16, dest: u16) -> Result<Wagon, &'static str> {
-        let (w, road) = self.quote_from(from, dest, self.region_size().ok_or("No region")?)?;
+        self.fill_order(from, dest, LOAD)
+    }
+    fn fill_order(&mut self, from: u16, dest: u16, demand: u32) -> Result<Wagon, &'static str> {
+        if demand == 0 {
+            return Err("Order already filled");
+        }
+        let (mut w, road) = self.quote_from(from, dest, self.region_size().ok_or("No region")?)?;
+        if w.units > demand {
+            w.price -= 2 * (w.units - demand);
+            w.units = demand;
+        }
         let source =
             terminal(self.regional_city(from).unwrap(), true).ok_or("Market unavailable")?;
         let driver = if let Some(&(_, depot)) = road.first() {
