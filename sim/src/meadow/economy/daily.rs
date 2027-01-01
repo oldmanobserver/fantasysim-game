@@ -86,6 +86,47 @@ impl City {
         action
     }
 
+    // Pair dependent children with available adults in resident order. A
+    // caregiver who is away or on duty cannot appear at the table by proxy.
+    fn care_task(&self, id: u64, r: &Resident, minute: u16, food: bool) -> Option<&'static str> {
+        let (helper, child) = match minute {
+            390..=401 => ("Helping a child wash", "Washing with help"),
+            426..=451 | 732..=755 | 1092..=1117 if food => ("Feeding a child", "Eating with help"),
+            588..=623 | 924..=959 => ("Playing with a child", "Playing together"),
+            766..=779 | 1120..=1139 => ("Settling a child", "Getting ready for bed"),
+            _ => return None,
+        };
+        if self.door(r.home) != Some(r.at) {
+            return None;
+        }
+        let mut adult = None;
+        let mut infant = None;
+        for (&key, other) in &self.world.economy.residents {
+            if other.home != r.home
+                || other.target.is_some()
+                || other.blocked
+                || other.at != r.at
+                || other.next != r.at
+                || self.on_duty(key)
+            {
+                continue;
+            }
+            if self.live_age(key).is_some_and(|age| age < 4 * lives::YEAR) {
+                infant.get_or_insert(key);
+            } else if self.can_work(key, other.ancestry) {
+                adult.get_or_insert(key);
+            }
+            if infant.is_some() && adult.is_some() {
+                break;
+            }
+        }
+        match (adult, infant) {
+            (Some(a), Some(_)) if a == id => Some(helper),
+            (Some(_), Some(i)) if i == id => Some(child),
+            _ => None,
+        }
+    }
+
     /// Sample the home timetable for transitions without moving the town clock.
     pub fn daily_action_at(&self, id: u64, minute: u16) -> &'static str {
         let e = &self.world.economy;
@@ -115,10 +156,14 @@ impl City {
         if minute < wake || minute >= bedtime || young && (780..870).contains(&minute) {
             return "Sleeping";
         }
+        let food = e.stock.get(&r.home).copied().unwrap_or_default() > 0;
+        if let Some(task) = self.care_task(id, r, minute, food) {
+            return task;
+        }
         if minute < wake + 12 {
             return "Washing";
         }
-        let food = e.stock.get(&r.home).copied().unwrap_or_default() > 0;
+
         let meal = match minute {
             312..=359 if early => Some((312, "Eating breakfast")),
             402..=477 => Some((402, "Eating breakfast")),
@@ -246,5 +291,70 @@ fn a_day_on_living_street_is_observation_independent() -> Result<(), String> {
     assert!(seen.contains("Studying") && seen.contains("Sleeping"));
     assert!(seen.contains("Teaching") && seen.contains("Washing"));
     assert_eq!(town.encode()?, control.encode()?);
+    Ok(())
+}
+
+#[test]
+fn supervised_toddler_stays_home_and_gets_a_real_helper() -> Result<(), String> {
+    let mut c = trial::neighborhood(46, [36, 12, 16, 30, 24]);
+    for _ in 0..75 {
+        c.step();
+    }
+    let (&adult, r) = c
+        .world
+        .economy
+        .residents
+        .iter()
+        .find(|(&id, r)| {
+            c.can_work(id, r.ancestry)
+                && c.world
+                    .economy
+                    .residents
+                    .iter()
+                    .any(|(&other, r2)| other > id && r2.home == r.home)
+        })
+        .unwrap();
+    let home = r.home;
+    let door = c.door(home).unwrap();
+    let child = *c
+        .world
+        .economy
+        .residents
+        .iter()
+        .find(|(&id, r)| id > adult && r.home == home)
+        .unwrap()
+        .0;
+    let mut state = serde_json::to_value(&c.world.society).unwrap();
+    state["population"]["ages"][child.to_string()] = serde_json::json!(lives::YEAR);
+    c.world.society = serde_json::from_value(state).unwrap();
+    for (&id, r) in &mut c.world.economy.residents {
+        if r.home != home {
+            continue;
+        }
+        r.target = None;
+        r.leisure = false;
+        r.shopping = false;
+        r.basket = 0;
+        r.blocked = false;
+        r.at = door;
+        r.next = door;
+        if id == child {
+            r.job = None
+        }
+    }
+    c.world.economy.stock.insert(home, 4);
+    assert_eq!(c.daily_action_at(adult, 744), "Feeding a child");
+    assert_eq!(c.daily_action_at(child, 744), "Eating with help");
+    assert_eq!(c.daily_action_at(child, 790), "Sleeping");
+    assert_eq!(c.daily_action_at(adult, 930), "Playing with a child");
+    c.world.economy.stock.insert(home, 0);
+    assert_ne!(c.daily_action_at(adult, 744), "Feeding a child");
+    c.world.economy.stock.insert(home, 4);
+    for _ in 0..380 {
+        c.step();
+        let child = &c.world.economy.residents[&child];
+        assert_eq!((child.at, child.next, child.target), (door, door, None));
+        assert!(!child.shopping && !child.leisure);
+    }
     Ok(())
 }

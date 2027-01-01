@@ -448,7 +448,15 @@ impl City {
             // Keep an active trip, but let another resident shop while
             // the usual buyer is wounded or serving on duty.
             let head = heads.entry(r.home).or_insert(id);
-            if *head != id && (r.shopping || self.on_duty(*head)) && !self.on_duty(id) {
+            if *head != id
+                && (r.shopping
+                    || self.on_duty(*head)
+                    || self
+                        .live_age(*head)
+                        .is_some_and(|age| age < 4 * lives::YEAR))
+                && !self.on_duty(id)
+                && self.can_work(id, r.ancestry)
+            {
                 *head = id;
             }
         }
@@ -973,6 +981,18 @@ impl City {
                 r.shopping = true;
                 r.leisure = false;
             }
+            // Toddlers cannot set out on solo social visits or buy their
+            // household's groceries. Finish any already-carried food first.
+            if !r.shopping && self.live_age(id).is_some_and(|days| days < 4 * lives::YEAR) {
+                let gate = entrance(self, home);
+                r.leisure = false;
+                r.target = (gate != Some(r.at)).then_some(home);
+                let next = gate.and_then(|to| self.route_step(r.at, to, false));
+                r.blocked = r.target.is_some() && next.is_none();
+                r.next = next.unwrap_or(r.at);
+                continue;
+            }
+
             // Leave the usual shopper available when the household is low.
             // Invalid or ended shifts fall through to the ordinary return trip.
             if r.job.is_none()

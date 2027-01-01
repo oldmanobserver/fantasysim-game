@@ -34,6 +34,67 @@ struct Occupant {
     previous: &'static str,
 }
 
+// Reserve a pair together before allocating general household activity.
+// Keep the adult beside the dependent, including near the child's own bed.
+fn reserve_care(
+    plan: &home::Plan,
+    floor: &Floor,
+    people: &[Occupant],
+    previous: bool,
+    taken: &mut BTreeMap<u64, Place>,
+) {
+    let task = |p: &Occupant| if previous { p.previous } else { p.action };
+    let Some(adult) = people.iter().find(|p| {
+        matches!(
+            task(p),
+            "Feeding a child"
+                | "Helping a child wash"
+                | "Playing with a child"
+                | "Settling a child"
+        )
+    }) else {
+        return;
+    };
+    let Some(child) = people.iter().find(|p| {
+        matches!(
+            task(p),
+            "Eating with help" | "Washing with help" | "Playing together" | "Getting ready for bed"
+        )
+    }) else {
+        return;
+    };
+    let first = match task(child) {
+        "Washing with help" => plan.wash,
+        "Eating with help" => plan.table,
+        "Getting ready for bed" => child
+            .bed
+            .and_then(|b| plan.bed_approach.get(b))
+            .copied()
+            .unwrap_or(plan.idle),
+        _ => plan.companion,
+    };
+    let free =
+        |pos: V| floor.free(pos) && taken.values().all(|other| other.at.distance(pos) >= 0.225);
+    for at in [first, plan.idle, plan.table] {
+        if !free(at) {
+            continue;
+        }
+        let nearby = if at == plan.table {
+            plan.table2
+        } else {
+            at + V::X * 0.27
+        };
+        for helper in [nearby, at - V::X * 0.27, at + V::Z * 0.27, at - V::Z * 0.27] {
+            if free(helper) && floor.free(at.lerp(helper, 0.5)) {
+                let face = (helper - at).normalize();
+                taken.insert(child.id, Place::standing(at, face, task(child)));
+                taken.insert(adult.id, Place::standing(helper, -face, task(adult)));
+                return;
+            }
+        }
+    }
+}
+
 fn assign(
     plan: &home::Plan,
     floor: &Floor,
@@ -65,6 +126,7 @@ fn assign(
             );
         }
     }
+    reserve_care(plan, floor, people, previous, &mut taken);
     for person in people {
         if taken.contains_key(&person.id) {
             continue;
@@ -283,6 +345,50 @@ impl Household {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_real_pair_uses_adjacent_places() {
+        for w in 1..=3 {
+            for d in 1..=3 {
+                let plan = home::Plan::new(home::footprint(w as f32, d as f32).half, 6);
+                let floor = Floor::new(plan.half, &plan.obstacles);
+                for (adult, child) in [
+                    ("Feeding a child", "Eating with help"),
+                    ("Settling a child", "Getting ready for bed"),
+                    ("Helping a child wash", "Washing with help"),
+                    ("Playing with a child", "Playing together"),
+                ] {
+                    let people = [
+                        Occupant {
+                            id: 1,
+                            bed: Some(0),
+                            action: "Reading",
+                            previous: "Talking",
+                        },
+                        Occupant {
+                            id: 2,
+                            bed: Some(1),
+                            action: adult,
+                            previous: "Reading",
+                        },
+                        Occupant {
+                            id: 3,
+                            bed: Some(2),
+                            action: child,
+                            previous: "Playing",
+                        },
+                    ];
+                    let places = assign(&plan, &floor, &people, false);
+                    let a = places[&2];
+                    let b = places[&3];
+                    assert_eq!((a.activity, b.activity), (adult, child));
+                    assert!((0.22..0.32).contains(&a.at.distance(b.at)));
+                    assert!(a.facing.dot(b.facing) < -0.99);
+                    assert!(floor.walk(a.at, b.at, 0.5).is_some());
+                }
+            }
+        }
+    }
 
     #[test]
     fn every_bed_and_station_reachable_for_all_home_sizes() {

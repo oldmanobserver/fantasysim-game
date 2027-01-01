@@ -200,14 +200,22 @@ fn gesture(kind: Use, task: &'static str, time: f32, moving: bool, sleep: f32) -
             true,
         ),
         "Teaching" | "Preparing lessons" => (V::new(0.5, 1.28 + 0.13 * cycle, 0.22), false),
-        "Washing" => (
+        "Feeding a child"
+        | "Helping a child wash"
+        | "Playing with a child"
+        | "Settling a child" => (
+            V::new(0.49 + 0.06 * cycle, 0.77 + 0.07 * cycle, 0.091),
+            false,
+        ),
+        "Getting ready for bed" => (V::new(0.32, 1.05, 0.11), false),
+        "Washing" | "Washing with help" => (
             V::new(0.32 - 0.14 * cycle, 1.23 + 0.27 * cycle, 0.09),
             false,
         ),
         "Talking" | "Visiting neighbors" | "Socializing" => {
             (V::new(0.37, 1.18 + 0.16 * cycle, 0.26), false)
         }
-        "Playing" => (V::new(0.34, 1.07 + 0.26 * cycle, 0.16), true),
+        "Playing" | "Playing together" => (V::new(0.34, 1.07 + 0.26 * cycle, 0.16), true),
         "Tidying up" => (V::new(0.5, 0.93, 0.14 + 0.11 * cycle), false),
         _ => (V::new(0.49, 0.98 + 0.13 * cycle, 0.16), true),
     };
@@ -256,7 +264,7 @@ impl Pose {
             return;
         };
         let grip = V::new(hand.x, hand.y, 0.);
-        if self.task == "Playing" {
+        if matches!(self.task, "Playing" | "Playing together") {
             m.ring(
                 (grip - V::Y * 0.074).to_array(),
                 0.06,
