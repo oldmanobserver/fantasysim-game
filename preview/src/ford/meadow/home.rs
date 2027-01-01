@@ -39,6 +39,11 @@ enum Action {
     LivingStreet,
     Festival,
     HouseWalk,
+    ExpeditionSetup,
+    Origin,
+    Tradition,
+    Campsite,
+    Depart,
     Architecture,
     Neighbours,
     ExtendedTour,
@@ -90,6 +95,10 @@ pub(super) struct Menu {
     binding: Option<usize>,
     pub(super) root: PathBuf,
     progress: [tutorial::Progress; 11],
+    expedition_setup: bool,
+    origin: usize,
+    tradition: usize,
+    campsite: usize,
     landscape: Landform,
     all_peoples: bool,
     extent: province::Extent,
@@ -132,6 +141,19 @@ impl Meadow {
     #[cfg(test)]
     pub fn fullscreen(&self) -> bool {
         self.menu.prefs.full
+    }
+    fn prepare_party(&self) -> Result<(City, observer_sim::meadow::settlers::Camp), String> {
+        use observer_sim::meadow::settlers::{Camp, Scenario};
+        let mut town = self.blank();
+        town.world.landform = self.menu.landscape;
+        let site = [tile(41, 48), tile(62, 62), tile(88, 36)][self.menu.campsite].unwrap();
+        let mask = if self.menu.tradition == 8 {
+            255
+        } else {
+            1 << self.menu.tradition
+        };
+        let party = Camp::new(Scenario::ALL[self.menu.origin], &mut town, site, mask)?;
+        Ok((town, party))
     }
     fn blank(&self) -> City {
         let mut city = City::new_game(self.menu.seed, self.city.capacity);
@@ -423,7 +445,7 @@ impl Meadow {
                 | observer_sim::meadow::connected::Policy::Release,
             )) => true,
             RealmOp(atlas::Op::Visit(_)) => self.menu.playing && self.realm.is_none(),
-            Start(_) | LivingStreet | Festival | Neighbours | Architecture | HouseWalk
+            Depart | Start(_) | LivingStreet | Festival | Neighbours | Architecture | HouseWalk
             | ExtendedTour | Read(_) => self.menu.playing,
             Write(i) => self.menu.slots[i].occupied,
             Quit => true,
@@ -442,7 +464,8 @@ impl Meadow {
         if self.realm.is_some()
             && matches!(
                 action,
-                Start(_)
+                Depart
+                    | Start(_)
                     | LivingStreet
                     | Festival
                     | Neighbours
@@ -471,7 +494,38 @@ impl Meadow {
                     self.menu.note = "Could not save chapter status.".into();
                 }
             }
-            Go(NewGame) => self.enter(New),
+            ExpeditionSetup => self.menu.expedition_setup = !self.menu.expedition_setup,
+            Origin => {
+                self.menu.origin =
+                    (self.menu.origin + 1) % observer_sim::meadow::settlers::Scenario::ALL.len()
+            }
+            Tradition => self.menu.tradition = (self.menu.tradition + 1) % 9,
+            Campsite => self.menu.campsite = (self.menu.campsite + 1) % 3,
+            Depart => match self.prepare_party() {
+                Ok((mut town, camp)) => {
+                    let at = camp.site;
+                    let manifest = camp.summary();
+                    town.world.camp = Some(camp);
+                    town.world.family_plots = true;
+                    town.welcome_all_peoples();
+                    town.start_residential_growth();
+                    town.found_region(self.menu.extent);
+                    self.install(town, false);
+                    self.paused = true;
+                    self.tool = Inspect;
+                    self.selected = Some(at);
+                    self.camera.target = point(at);
+                    self.camera.radius = 18.;
+                    self.zoom = 18.;
+                    self.message = manifest;
+                    self.refresh();
+                }
+                Err(e) => self.menu.note = e,
+            },
+            Go(NewGame) => {
+                self.menu.expedition_setup = false;
+                self.enter(New)
+            }
             Go(SaveGame) => self.slots(true),
             Go(LoadGame) => self.slots(false),
             Go(Tab(i)) => self.enter(Settings(i)),

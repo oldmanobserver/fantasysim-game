@@ -275,15 +275,88 @@ impl Meadow {
                 c.center(305., 65., 3, title, WHITE);
                 c.rect([110., 116., 390., 1.], GOLD);
                 match m.page {
+                    New if m.expedition_setup => {
+                        use observer_sim::meadow::{settlers::Scenario, survey, PEOPLES};
+                        row(&mut c, 135., Scenario::ALL[m.origin].label(), Origin, f);
+                        row(
+                            &mut c,
+                            195.,
+                            &format!(
+                                "Founders   /   {}   >",
+                                PEOPLES.get(m.tradition).unwrap_or(&"Mixed")
+                            ),
+                            Tradition,
+                            f,
+                        );
+                        row(
+                            &mut c,
+                            255.,
+                            &format!("Terrain   /   {}   >", m.landscape.label()),
+                            Landscape,
+                            f,
+                        );
+                        row(
+                            &mut c,
+                            315.,
+                            ["River meadow   >", "Central plain   >", "Eastern trail   >"]
+                                [m.campsite],
+                            Campsite,
+                            f,
+                        );
+                        match self.prepare_party() {
+                            Ok((town, party)) => {
+                                if let Some(s) = survey::scout(&town, party.site, party.site, 1) {
+                                    c.center(
+                                        305.,
+                                        376.,
+                                        0,
+                                        &format!(
+                                            "Water {}   Soil {}   Game {}   Wood {}",
+                                            s.water, s.soil, s.game, s.timber
+                                        ),
+                                        GOLD,
+                                    );
+                                }
+                                let a = party.cargo;
+                                c.center(
+                                    305.,
+                                    400.,
+                                    0,
+                                    &format!(
+                                        "{} people   {} kg   {} meals   {} tools",
+                                        party.people.len(),
+                                        a.kg(),
+                                        a.food,
+                                        a.tools
+                                    ),
+                                    WHITE,
+                                );
+                                c.center(
+                                    305.,
+                                    424.,
+                                    0,
+                                    &format!(
+                                        "{} tents   {} horses   {} wagons   {} seed",
+                                        a.tents, a.horses, a.wagons, a.seed
+                                    ),
+                                    WHITE,
+                                );
+                            }
+                            Err(e) => c.center(305., 400., 0, &e, GOLD),
+                        }
+                        row(&mut c, 453., "Set out", Depart, f);
+                        row(&mut c, 515., "Other starts", ExpeditionSetup, f);
+                    }
                     New => {
-                        row(&mut c, 184., "First Settlement", Start(true), f);
+                        row(&mut c, 136., "First Settlement", Start(true), f);
                         c.center(
                             305.,
-                            247.,
+                            193.,
                             0,
                             "Build your first town in eight short stages.",
                             SOFT,
                         );
+                        row(&mut c, 219., "Founding expedition", ExpeditionSetup, f);
                         row(
                             &mut c,
                             281.,
@@ -350,6 +423,7 @@ impl Meadow {
                                         | Start(_)
                                         | LivingStreet
                                         | Festival
+                                        | Depart
                                         | HouseWalk
                                         | Architecture
                                         | Neighbours

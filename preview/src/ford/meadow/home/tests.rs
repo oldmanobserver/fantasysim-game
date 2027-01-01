@@ -579,3 +579,25 @@ fn visits_offer_active_atlas_controls() {
         assert!(g.buttons.iter().any(|(_, b)| *b == Button::Atlas(label)));
     }
 }
+#[test]
+fn founding_expeditions_launch() {
+    for start in 0..5 {
+        let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+        g.size = (1280, 720);
+        g.enter(New);
+        g.choose_home(ExpeditionSetup);
+        g.menu.origin = start;
+        g.menu.tradition = start + 3;
+        g.home_draw();
+        assert!(g.menu.buttons.iter().any(|(_, a)| *a == Depart));
+        g.choose_home(Depart);
+        if g.menu.page == Confirm(Depart) {
+            g.choose_home(Accept);
+        }
+        assert!(g.paused && g.city.world.camp.is_some(), "{}", g.menu.note);
+        for _ in 0..30 {
+            g.city.step();
+        }
+        assert_eq!(g.city.world.camp.as_ref().unwrap().hours, 1);
+    }
+}
