@@ -113,7 +113,7 @@ struct Ledger {
     round: u16,
     #[serde(default)]
     roster: [u64; 4],
-    // Alternating Kites and Drakes. Zero denotes a club stand-in.
+    // Alternating sides. An empty away slot belongs to the visiting roster.
     #[serde(default)]
     wings: Vec<u64>,
     #[serde(default)]
@@ -236,17 +236,22 @@ impl StreetLife {
                 l.contest = Contest::default();
                 {
                     let mut entrants = [0; 4];
-                    let mut eligible = residents
+                    let mut pool: Vec<_> = residents
                         .iter()
                         .filter(|(who, r)| {
-                            Sport::favorite(**who) == sport
+                            (Sport::favorite(**who) == sport || sport == Sport::Skyball)
+                                && !city.riding(**who)
+                                && !r.blocked
                                 && city.can_work(**who, r.ancestry)
                                 && !city.on_duty(**who)
                                 && !selected.contains(*who)
                                 && self.careers.get(*who).is_none_or(|c| c[0] < 32)
                                 && city.district(r.home) == city.district(arena)
                         })
-                        .map(|(&who, _)| who);
+                        .map(|(&who, _)| who)
+                        .collect();
+                    pool.sort_by_key(|&id| Sport::favorite(id) != sport);
+                    let mut eligible = pool.into_iter();
                     let lanes = if matches!(sport, Sport::Skyball | Sport::Rune) {
                         2
                     } else {
@@ -274,6 +279,17 @@ impl StreetLife {
                                 *wing = eligible.next().unwrap_or_default();
                             }
                         }
+                    }
+                    if sport == Sport::Skyball
+                        && (entrants[..local].contains(&0)
+                            || l.wings
+                                .iter()
+                                .enumerate()
+                                .any(|(i, &who)| i % 2 < local && who == 0))
+                    {
+                        l.wings.clear();
+                        l.roster = [0; 4];
+                        continue;
                     }
                     selected.extend(l.wings.iter().copied());
                     selected.extend(entrants);
@@ -496,6 +512,13 @@ impl StreetLife {
                     || !sport.live(city.day(), city.minute())
                     || r.at != r.next
                 {
+                    continue;
+                }
+                if !city.world.services.sites[&site].crew().iter().any(|who| {
+                    residents
+                        .get(who)
+                        .is_some_and(|r| !r.blocked && !city.riding(*who) && !city.on_duty(*who))
+                }) {
                     continue;
                 }
                 let Some(shop) = *stands.entry(site).or_insert_with(|| {
@@ -811,7 +834,9 @@ impl City {
             ];
             if let Some(b) = self.world.economy.life.ledgers.get(&id) {
                 if b.cup_day > 0 {
-                    let state = if b.round == 15 {
+                    let state = if b.round == 0 && self.sport_at(id) == Some(Sport::Skyball) {
+                        "Short of players"
+                    } else if b.round == 15 {
                         "Final"
                     } else if self.fixture_live(id) {
                         "Live"
@@ -1164,6 +1189,24 @@ mod tests {
         assert!(c.validate_economy());
         assert!(c.valid_finance());
         assert!(!c.venue_lines(arena).is_empty());
+    }
+
+    #[test]
+    fn empty_rosters_cannot_score() {
+        let mut c = village();
+        let id = tile(51, 43).unwrap();
+        c.place_service(id, services::Kind::Arena).unwrap();
+        for _ in 0..40 {
+            c.step();
+        }
+        assert!(c.is_arena(id));
+        let mut life = c.world.economy.life.clone();
+        let venues = [id].into_iter().collect();
+        for minute in (1080..1260).step_by(12) {
+            life.play(1, minute, &venues, &BTreeMap::new(), &c);
+        }
+        let book = &life.ledgers[&id];
+        assert_eq!((book.round, book.completed), (0, 0));
     }
 
     #[test]
