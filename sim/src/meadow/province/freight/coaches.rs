@@ -411,6 +411,21 @@ impl Rig {
     }
 }
 #[test]
+fn driver_pay_comes_from_actual_departure_town() -> Result<(), String> {
+    let (mut c, from, _) = market::pair()?;
+    c.clear_markets();
+    let id = c.regional_drivers()[0].1;
+    c.enter_district(from)?;
+    let home = c.world.economy.residents[&id].home;
+    let before = c.world.finance.households.get(&home).map_or(0, |a| a.cash);
+    let balance = c.world.finance.cash;
+    c.settle_driver(id, 61);
+    assert_eq!(before + 3, c.world.finance.households[&home].cash);
+    assert_eq!(balance - 3, c.world.finance.cash);
+    c.restore(&c.encode()?)?;
+    Ok(())
+}
+#[test]
 fn loaded_teams_on_one_lane_stagger_departure() -> Result<(), String> {
     let (mut c, _, _) = market::pair()?;
     c.clear_markets();
@@ -443,6 +458,20 @@ fn two_wagons_cannot_unload_at_one_bay_together() -> Result<(), String> {
     Ok(())
 }
 impl City {
+    fn settle_driver(&mut self, id: u64, nodes: usize) {
+        let Some(row) = self.world.economy.residents.get(&id) else {
+            return;
+        };
+        let payroll = 1 + (nodes.saturating_sub(1) / 30) as i64;
+        let f = &mut self.world.finance;
+        let wage = payroll.min(f.available()).min(f.cash).max(0);
+        if wage > 0 {
+            let a = f.households.entry(row.home).or_default();
+            a.cash += wage;
+            a.wages += wage;
+            f.cash -= wage;
+        }
+    }
     pub(super) fn advance_fleet(&mut self) {
         if self.rigs().is_empty() {
             return;
@@ -497,6 +526,9 @@ impl City {
                                 .get_mut(&site)
                                 .unwrap()
                         };
+                        if r.driver == Some(id) {
+                            c.settle_driver(id, r.road.len());
+                        }
                         c.world.passengers.remove(&id);
                         c.undo.clear();
                         c.redo.clear();
