@@ -346,13 +346,16 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
         );
         c.text(
             l + 10.,
-            383.,
+            370.,
             0,
-            &format!(
-                "Treasury {}     Local day {}",
-                t.world.finance.cash,
-                t.day()
-            ),
+            &format!("Treasury {}   Local day {}", t.world.finance.cash, t.day()),
+            SOFT,
+        );
+        c.text(
+            l + 10.,
+            389.,
+            0,
+            &city.regional_stores(k).unwrap_or_default(),
             SOFT,
         );
     } else {

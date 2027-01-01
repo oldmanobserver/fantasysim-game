@@ -38,6 +38,25 @@ impl City {
             }
         }
     }
+    /// Read the same ledgers in active and off-screen settlements.
+    pub fn regional_stores(&self, site: u16) -> Option<String> {
+        let c = self.regional_city(site)?;
+        let e = &c.world.economy;
+        let stock: u64 = e.stock.values().map(|&n| u64::from(n)).sum::<u64>()
+            + c.world
+                .camp
+                .as_ref()
+                .map_or(0, |x| u64::from(x.stores.food));
+        let parts = e.spares;
+        let farms = e.production.farms.len();
+        let pending = self.wagons().iter().filter(|w| w.to == site).count() * LOAD as usize;
+        let camp = c.world.camp.as_ref().map_or(0, |x| x.people.len());
+        Some(if camp > 0 {
+            format!("Camp {camp}   Food {stock} +{pending} inbound   Tools {parts}")
+        } else {
+            format!("Farms {farms}   Food {stock} +{pending} inbound   Tools {parts}")
+        })
+    }
     fn surplus(&self, site: u16) -> u32 {
         let c = self.regional_city(site).unwrap();
         let Some(shop) = terminal(c, true) else {
@@ -76,6 +95,19 @@ pub(super) fn pair() -> Result<(City, u16, u16), String> {
     let e = &mut city.world.economy;
     e.lost += u64::from(e.stock.insert(shop, 0).unwrap());
     Ok((city, from, to))
+}
+#[test]
+fn regional_stores_live_across_district_switches() -> Result<(), String> {
+    let (mut c, from, to) = pair()?;
+    let before = c.regional_stores(from).unwrap();
+    c.clear_markets();
+    let after = c.regional_stores(from).unwrap();
+    assert_ne!(before, after);
+    assert!(c.regional_stores(to).unwrap().contains("+8 inbound"));
+    c.enter_district(from)?;
+    c.restore(&c.encode()?)?;
+    assert_eq!(c.regional_stores(from).unwrap(), after);
+    Ok(())
 }
 #[test]
 fn automatic_order_from_inactive_town() -> Result<(), String> {
