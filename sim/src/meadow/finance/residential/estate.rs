@@ -96,6 +96,17 @@ impl City {
             return;
         }
         if let Some(p) = plot {
+            // A wider frontage can replace a tall, narrow townhouse with
+            // fewer sleeping floors before the project is handed over.
+            let floors = if p.width == 2 {
+                u32::from(g.clamp(2, 4) - 1)
+            } else {
+                u32::from(g.saturating_sub(3).clamp(1, 3))
+            };
+            let (beds, reserve) = self.planned_sleeping(p, g, floors);
+            if self.family(id).0 > beds + reserve {
+                return;
+            }
             let land = p
                 .cells(id)
                 .iter()

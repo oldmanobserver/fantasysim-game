@@ -29,6 +29,14 @@ impl Needs {
     }
 }
 impl Society {
+    // Frames stay with a property. The effects of lost sleep follow the people.
+    pub(in crate::meadow) fn move_sleep_history(&mut self, a: Id, b: Id) {
+        let mut old = self.needs.remove(&a).unwrap_or_default();
+        let mut next = self.needs.remove(&b).unwrap_or_default();
+        std::mem::swap(&mut old.furnished, &mut next.furnished);
+        self.needs.insert(a, next);
+        self.needs.insert(b, old);
+    }
     #[cfg(test)]
     pub(in crate::meadow) fn missed_at_home(&self, home: Id) -> bool {
         self.needs.get(&home).is_some_and(|n| n.missed > 0)
@@ -287,7 +295,7 @@ impl City {
                 } else {
                     "Hosting a guest"
                 }
-            } else if n.willing() && self.family(*id).0 < self.room(*id) {
+            } else if n.willing() && self.can_welcome_guest(*id) {
                 "Willing to host"
             } else {
                 "Unable to host"
@@ -311,6 +319,17 @@ mod tests {
             c.step();
         }
         c
+    }
+    #[test]
+    fn moving_families_take_their_morale_and_leave_bed_frames() {
+        let mut c = City::house_walk([36, 12, 16, 30, 24]).unwrap();
+        let a = tile(61, 47).unwrap();
+        let b = tile(63, 47).unwrap();
+        let before = [c.crowding(a), c.crowding(b)];
+        assert_ne!(before[0], before[1]);
+        c.world.society.move_sleep_history(a, b);
+        assert_eq!([c.crowding(b), c.crowding(a)], before);
+        assert_eq!([c.extra_beds(a), c.extra_beds(b)], [0, 1]);
     }
     #[test]
     fn missed_portions_change_willingness_and_survive_replay() {

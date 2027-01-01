@@ -214,13 +214,21 @@ impl City {
             return (0, 0);
         };
         let floors = self.home_storeys(h).saturating_sub(1).max(1) as u32;
-        let mut bays = plot.sleeping_bays(self.world.family_plots);
         let grade = self
             .world
             .finance
             .housing
             .as_ref()
             .map_or(0, |m| m.grade(h));
+        self.planned_sleeping(*plot, grade, floors)
+    }
+    pub(in crate::meadow) fn planned_sleeping(
+        &self,
+        plot: Plot,
+        grade: u8,
+        floors: u32,
+    ) -> (u32, u32) {
+        let mut bays = plot.sleeping_bays(self.world.family_plots);
         // Renovations fit bunks in compact rooms and reclaim the alcove
         // left by the kitchen when the bedrooms move upstairs.
         if plot.width == 1 {
@@ -1357,6 +1365,7 @@ impl City {
             }
         }
         let s = &mut w.society;
+        s.move_sleep_history(a, b);
         switch(&mut s.arrivals, a, b);
         let p = &mut s.population;
         switch(&mut p.families, a, b);
@@ -1393,6 +1402,12 @@ impl City {
             return false;
         }
         let main = Plot { width: 4, ..plot };
+        // One adult takes the new lease. Everyone else needs a real bed
+        // in the narrower main house, including any current guest.
+        let (beds, spare) = self.planned_sleeping(main, 7, 3);
+        if self.family(home).0.saturating_sub(1) > beds + self.extra_beds(home).min(spare) {
+            return false;
+        }
         let inside = main.cells(home);
         let strip: Vec<_> = plot
             .cells(home)

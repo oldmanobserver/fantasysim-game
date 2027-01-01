@@ -1,5 +1,13 @@
 # Fantasy Observer | Session tracker
 
+## Capacity and overcrowding | 1 January
+
+Open New Game → House Walk. Click left from the overview to reach stops 15, 14 and 13. The [tour notes](../../Alder-Vale.md#watch-families-make-room) explain how to compare temporary bedding, a weekly purchase and recovery. All three homes use ordinary live reviews over seven opening days. The arrival schedule and opening cash are curated. The simulation shares sleeping places and occupant priority with rendering and the roster. Housing projects, estate subdivisions and moves check available space. Sleep history follows the household while installed frames stay with the building.
+
+Inspect occupied homes to page through every resident. Public and private workplaces report the inventory for their type. Treatment rounds and work shifts are distinct from simultaneous capacity. Recheck hospital access in large cities, with 116 daily treatments at base service instead of 1,000. Regional guests occupy booked inn places. Independent overnight guest routines, separate apartment leases in one building, and moving horse or coach traffic remain outside this build. Estate branches can still take an eligible separate lodge. The floor plan supplies berth counts and furniture, with no free-form furniture editor.
+
+Work in fantasysim-game only. Read the sibling fantasysim-items design materials without modifying them. Keep manual play review open. Final workspace validation passed 810 tests with 40 ignored. The focused seven-test preview run included offscreen captures. Formatting and strict workspace Clippy passed. The optimized fantasy-observer binary was rebuilt and checked for the new labels.
+
 ## Full floors and the expanded House Walk
 
 Use New Game → House Walk. Tour eight households and four workplaces using the arrows, then inspect the estate cellar, isolate a bedroom level or spread the Goblin townhouse. See the [player guide](../../Alder-Vale.md#follow-a-household-on-living-street). The floor controls are local to the focused building. Overhead follow tracks the resident on the stairs. First person keeps the surrounding building intact.

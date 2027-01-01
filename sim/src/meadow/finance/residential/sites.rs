@@ -91,6 +91,13 @@ impl City {
         let Some((id, plot)) = self.estate_site(home, g) else {
             return;
         };
+        if self.family(home).0
+            > self
+                .planned_sleeping(plot, g.saturating_add(1), u32::from(g - 2))
+                .0
+        {
+            return;
+        }
         let end = self.day() + 3 + u64::from(g) * 5;
         self.world
             .finance
@@ -114,13 +121,19 @@ impl City {
             .map(|(&i, &v)| (i, v))
             .collect();
         for (home, (_, id, p, g, price)) in orders {
+            // An arrival during construction can change the minimum size.
+            let fits = self.family(home).0
+                <= self
+                    .planned_sleeping(p, g.saturating_add(1), u32::from(g.saturating_sub(2)))
+                    .0;
             let f = &mut self.world.finance;
             let m = f.housing.as_mut().unwrap();
             m.orders.remove(&home);
-            if !m
-                .contracts
-                .get(&home)
-                .is_some_and(|t| t.owned && t.debt == 0)
+            if !fits
+                || !m
+                    .contracts
+                    .get(&home)
+                    .is_some_and(|t| t.owned && t.debt == 0)
                 || m.grade(home) != g
                 || m.wear(home) != 0
                 || !f
