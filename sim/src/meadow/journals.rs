@@ -774,6 +774,9 @@ impl City {
         if let Some(a) = self.world.finance.households.get(&r.home) {
             lines.push(format!("Household wages {} / cash {}", a.wages, a.cash));
         }
+        if let Some(slip) = self.wage_receipt(id) {
+            lines.push(slip);
+        }
         if self.night_watch(id) {
             lines.push("Keep watch   20:00 - 06:00".into());
         }

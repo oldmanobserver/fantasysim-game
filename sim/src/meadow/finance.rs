@@ -17,6 +17,7 @@ pub(super) struct Projection {
     budget: Option<i64>,
     upkeep: i64,
     jobs: Vec<(Id, Id, i64)>,
+    workers: Vec<u64>,
     village_posts: std::collections::BTreeSet<usize>,
     shops: Vec<Id>,
     districts: Vec<Id>,
@@ -194,6 +195,9 @@ pub struct Finance {
     pub customs: i64,
     pub(super) outside: i64,
     through: u64,
+    // Last closed payroll only. Record actual transfers, including zero pay.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    payslips: BTreeMap<u64, (Id, Id, i64)>,
     bank: bool,
 }
 impl Default for Finance {
@@ -231,6 +235,7 @@ impl Default for Finance {
             customs: 0,
             outside: 0,
             through: 0,
+            payslips: BTreeMap::new(),
             bank: false,
         }
     }
@@ -854,9 +859,11 @@ impl City {
                     if w.enterprises.hiring && w.lots[&j].kind == Commerce {
                         *plan.auction.staff.entry(j).or_default() += 1;
                     }
+                    plan.workers.push(rid);
                     plan.jobs
                         .push((j, r.home, w.careers.premium(rid, w.lots[&j].kind)))
                 } else if guards.contains(&rid) {
+                    plan.workers.push(rid);
                     plan.jobs.push((SIZE, r.home, 0))
                 }
             }
@@ -926,6 +933,7 @@ impl City {
                 }
             }
         }
+        f.payslips.clear();
         for (index, &(j, h, skill)) in plan.jobs.iter().enumerate() {
             let Some(home) = f.households.get_mut(&h) else {
                 continue;
@@ -984,6 +992,10 @@ impl City {
             home.cash += paid;
             home.wages += paid;
             wages += paid;
+            f.payslips.insert(
+                plan.workers[index],
+                (if f.firms.contains_key(&j) { j } else { SIZE }, h, paid),
+            );
         }
         let mut taxes = 0;
         for v in &mut f.councils {
@@ -1283,6 +1295,19 @@ impl City {
         lines.push("Above 15% slows cottage trade.".into());
         lines
     }
+    pub fn wage_receipt(&self, id: u64) -> Option<String> {
+        let f = &self.world.finance;
+        let &(site, _, paid) = f.payslips.get(&id)?;
+        let payer = if site == SIZE {
+            "City".to_string()
+        } else {
+            format!("Firm #{site}")
+        };
+        Some(format!(
+            "Day {} / {payer} paid {paid} to household",
+            f.through
+        ))
+    }
     pub fn valid_finance(&self) -> bool {
         let f = &self.world.finance;
         (0..=LIMIT).contains(&f.pending_gate)
@@ -1291,6 +1316,9 @@ impl City {
             && f.councils.iter().all(|v| v.valid())
             && self.valid_leases()
             && self.valid_residential()
+            && f.payslips.iter().all(|(&id, &(site, home, paid))| {
+                id > 0 && site <= SIZE && home < SIZE && (0..=LIMIT).contains(&paid)
+            })
             && f.through <= self.day()
             && f.through == self.world.archive.through
             && f.recent.len() == f.through.saturating_sub(1).min(29) as usize
@@ -1385,6 +1413,22 @@ pub fn finance_check() -> Result<serde_json::Value, String> {
     Ok(
         serde_json::json!({"balanced":true,"tax":f.tax,"debt":f.debt,"households":f.households.len(),"firms":f.firms.len(),"rate":f.interest,"wages":f.wages}),
     )
+}
+#[test]
+fn wage_receipts_balance_once_after_restore() -> Result<(), String> {
+    let mut c = layered_town(46, [36, 12, 16, 30, 24])?;
+    c.project(2, None);
+    let f = &c.world.finance;
+    assert!(!f.payslips.is_empty());
+    assert_eq!(f.payslips.values().map(|x| x.2).sum::<i64>(), f.wages);
+    let id = *f.payslips.keys().next().unwrap();
+    let slip = c.wage_receipt(id).unwrap();
+    let bytes = c.encode()?;
+    c.restore(&bytes)?;
+    c.finance_day();
+    assert_eq!(c.wage_receipt(id), Some(slip));
+    assert_eq!(bytes, c.encode()?);
+    Ok(())
 }
 #[test]
 fn reconciliation_and_replay() {
