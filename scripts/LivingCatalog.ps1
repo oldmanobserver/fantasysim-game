@@ -17,4 +17,3 @@ Test-LivingCatalog services 'impl Kind {' 'pub fn benefit' 35
 Test-LivingCatalog venues 'const TYPES' 'fn style' 9
 Test-LivingCatalog finance/residential/estate 'const NAMES' 'impl HousingMarket' 8
 Test-LivingCatalog enterprises/development/report 'Commerce => [' 'names[usize' 21
-
