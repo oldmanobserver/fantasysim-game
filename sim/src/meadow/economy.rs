@@ -10,6 +10,8 @@ use std::collections::BTreeSet;
 #[derive(Default, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Economy {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub all_peoples: bool,
     #[serde(default)]
     pub(super) life: venues::StreetLife,
     pub relief: Relief,
@@ -40,7 +42,7 @@ pub struct Economy {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Resident {
-    /// Biological roots (human, dwarf, elf). Address and culture can change independently.
+    /// Ancestry mask in PEOPLES order. Address and culture can change independently.
     pub ancestry: u8,
     pub home: Id,
     pub job: Option<Id>,
@@ -77,16 +79,7 @@ impl Resident {
         }
     }
     pub fn heritage(&self) -> &'static str {
-        match self.ancestry {
-            1 => "Human",
-            2 => "Dwarf",
-            3 => "Human/Dwarf",
-            4 => "Elf",
-            5 => "Human/Elf",
-            6 => "Dwarf/Elf",
-            7 => "Human/Dwarf/Elf",
-            _ => "Unknown",
-        }
+        heritage_label(self.ancestry)
     }
 }
 
@@ -506,7 +499,7 @@ impl City {
                 continue;
             }
             if let Some(&root) = roots.get(&first) {
-                self.world.origins.insert(h, root.trailing_zeros() as u8);
+                self.world.origins.insert(h, peoples::local_style(root));
             }
             slots.insert(h, first);
             first += u64::from(self.family(h).0);
@@ -545,9 +538,9 @@ impl City {
                             rid,
                             Resident {
                                 home: id,
-                                ancestry: roots.remove(&rid).unwrap_or_else(|| {
-                                    Resident::founder(self.world.origins.get(&id), rid)
-                                }),
+                                ancestry: roots
+                                    .remove(&rid)
+                                    .unwrap_or_else(|| self.arriving_roots(id, rid, e.all_peoples)),
                                 at,
                                 next: at,
                                 job: None,

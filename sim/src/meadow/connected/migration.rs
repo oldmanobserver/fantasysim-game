@@ -535,10 +535,28 @@ mod tests {
     }
     #[test]
     fn disaster_family_crossing() -> Result<(), String> {
+        disaster_crossing(None)
+    }
+    #[test]
+    fn extended_family_crosses_and_reloads() -> Result<(), String> {
+        disaster_crossing(Some(0b1111_1000))
+    }
+    fn disaster_crossing(ancestry: Option<u8>) -> Result<(), String> {
         let mut a = town();
         let home = *a.world.finance.households.keys().next().unwrap();
         let n = a.family(home).0;
         let saved = a.world.finance.households[&home].cash;
+        if let Some(roots) = ancestry {
+            for resident in a
+                .world
+                .economy
+                .residents
+                .values_mut()
+                .filter(|r| r.home == home)
+            {
+                resident.ancestry = roots;
+            }
+        }
         a.quake(home, false, false);
         assert!(a.world.society.awaiting());
         let mut w = Realm::create(71);
@@ -552,6 +570,12 @@ mod tests {
         assert_eq!(w.book.journeys.len(), 1);
         assert_eq!(w.book.journeys[0].party.savings(), Some(saved));
         let (mut w, mut b) = w.stage(&a)?.activate(1)?;
+        if let Some(roots) = ancestry {
+            assert_eq!(
+                w.book.journeys[0].roots(),
+                vec![roots; n as usize].as_slice()
+            );
+        }
         for _ in 0..720 {
             w.step(&mut b);
         }

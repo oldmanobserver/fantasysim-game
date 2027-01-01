@@ -378,13 +378,18 @@ impl City {
             })
             .max_by_key(|i| (i % SIDE).abs_diff(front % SIDE) + (i / SIDE).abs_diff(front / SIDE))
             .unwrap_or(front);
+        let ancestry = self.arriving_roots(
+            home,
+            self.world.economy.next_id + 1,
+            self.world.economy.all_peoples,
+        );
         let w = &mut self.world;
         w.economy.next_id += 1;
         let rid = w.economy.next_id;
         w.economy.residents.insert(
             rid,
             Resident {
-                ancestry: Resident::founder(w.origins.get(&home), rid),
+                ancestry,
                 home,
                 job: None,
                 at,

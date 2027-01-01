@@ -231,19 +231,23 @@ impl City {
     pub fn civic_design(&self, id: Id, mut p: CivicPlan) -> CivicPlan {
         if p.style == 0 {
             let mut votes = [0u32; 3];
+            // Other traditions share the multicultural design. Count each
+            // inherited ancestry once, just as for the founding three.
+            let mut other = 0;
             for resident in self.world.economy.residents.values() {
                 let a = id % PLANE;
                 let b = resident.home % PLANE;
                 if (a % SIDE).abs_diff(b % SIDE) + (a / SIDE).abs_diff(b / SIDE) > 12 {
                     continue;
                 }
+                other += (resident.ancestry & !7).count_ones();
                 for (index, total) in votes.iter_mut().enumerate() {
                     if resident.ancestry & (1 << index) != 0 {
                         *total += 1
                     }
                 }
             }
-            let total = votes.iter().sum::<u32>();
+            let total = votes.iter().sum::<u32>() + other;
             p.style = if total == 0 {
                 match floor(id) {
                     1 => 2,
@@ -384,5 +388,20 @@ mod tests {
         assert!(c.civic_plan(clinic).is_none() && c.valid_civics());
         c.restore(&c.encode()?)?;
         Ok(())
+    }
+    #[test]
+    fn extended_public_queues_preserve_community_reservations() {
+        for roots in 1..=u8::MAX {
+            for access in 0..=3 {
+                let plan = CivicPlan { style: 4, access };
+                let allowed = access == 0 || (roots & (1 << (access - 1))) != 0;
+                assert_eq!(plan.permits(roots), allowed);
+                let mut queue = Allocation::default();
+                queue.add(plan, 1);
+                assert_eq!(queue.accepts(roots), allowed);
+                assert_eq!(queue.take(roots, 1), u32::from(allowed));
+                assert_eq!(queue.count(), u32::from(!allowed));
+            }
+        }
     }
 }

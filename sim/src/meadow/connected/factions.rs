@@ -17,7 +17,6 @@ impl Survey {
     pub(super) fn valid(&self) -> bool {
         let total = self.support.iter().map(|&n| u64::from(n)).sum::<u64>();
         total <= u64::from(SIZE)
-            && self.roots <= 7
             && self.traditions <= 15
             && [
                 self.guild,
@@ -88,6 +87,13 @@ impl Survey {
                 labels.push(label)
             }
         }
+        // A survey aggregates entire households. Empty means no census and
+        // every bit of a nonempty mask is a resident ancestry.
+        for bit in [8, 16, 32, 64, 128] {
+            if self.roots & bit != 0 {
+                labels.push(heritage_label(bit));
+            }
+        }
         if labels.is_empty() {
             "No census".into()
         } else {
@@ -128,4 +134,21 @@ fn local_institutions_compete() {
     assert_eq!(s.affinity(&other), 1);
     s.exchange = 0;
     assert_eq!(s.affinity(&other), 0);
+}
+
+#[test]
+fn extended_census_keeps_every_ancestry_and_the_separate_customs_mask() {
+    let mut survey = Survey::default();
+    assert_eq!(survey.identity(), "No census");
+    for roots in 1..=u8::MAX {
+        survey.roots = roots;
+        assert!(survey.valid());
+        assert_eq!(
+            survey.identity().split(" / ").count(),
+            roots.count_ones() as usize
+        );
+        assert_eq!(survey.affinity(&survey), 1);
+    }
+    survey.traditions = 16;
+    assert!(!survey.valid());
 }

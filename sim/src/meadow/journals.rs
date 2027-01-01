@@ -398,9 +398,8 @@ impl City {
                 let peer = |n| n > 0 && n <= next && n != id;
                 id > 0
                     && id <= next
-                    && p.family.is_none_or(|(key, roots)| {
-                        key > 0 && key <= next && (1..=7).contains(&roots)
-                    })
+                    && p.family
+                        .is_none_or(|(key, roots)| key > 0 && key <= next && roots != 0)
                     && p.home < SIZE
                     && p.job.is_none_or(|s| s < SIZE)
                     && self

@@ -59,8 +59,20 @@ impl City {
     pub(super) fn cultures_day(&mut self) {
         let mut review = Cultures::default();
         let mut storytellers = std::collections::BTreeSet::new();
+        let mut districts = BTreeMap::<Id, u8>::new();
         for (&id, r) in &self.world.economy.residents {
-            let i = if self.elves(r.home) {
+            if let Some(district) = self.district(r.home) {
+                *districts.entry(district).or_default() |= r.ancestry;
+            }
+            // The three patronages track customs, not the census. A
+            // newcomer without forge or grove eligibility can attend fairs.
+            let i = if r.ancestry & !7 != 0 {
+                if r.ancestry & 4 != 0 {
+                    2
+                } else {
+                    usize::from(r.ancestry & 2 != 0)
+                }
+            } else if self.elves(r.home) {
                 2
             } else {
                 usize::from(self.family(r.home).1 || self.mixed(r.home) && id.is_multiple_of(2))
@@ -100,11 +112,15 @@ impl City {
                 review.served[i] += take;
                 *local += take;
             }
-            if storytellers.contains(&home)
-                || self.districts.get(&net).is_some_and(|d| {
+            let represented = districts.get(&net).copied().unwrap_or_default();
+            let mixed = if represented & !7 != 0 {
+                represented.count_ones() > 1
+            } else {
+                self.districts.get(&net).is_some_and(|d| {
                     d.dwarves.max(d.elves) > 0 && d.dwarves.max(d.elves) < d.people
                 })
-            {
+            };
+            if storytellers.contains(&home) || mixed {
                 *shared = left[3].min(people.iter().sum());
                 left[3] -= *shared;
                 review.exchange += *shared;
@@ -159,13 +175,9 @@ impl City {
     pub fn culture_lines(&self, selected: Option<Id>) -> Vec<String> {
         let c = &self.world.cultures;
         let mut v = vec!["Last midnight   Seats / people".into()];
-        for (i, name) in [
-            "Humans   Guild fairs",
-            "Dwarves   Forge craft",
-            "Elves   Grove tending",
-        ]
-        .iter()
-        .enumerate()
+        for (i, name) in ["Guild fairs", "Forge craft", "Grove tending"]
+            .iter()
+            .enumerate()
         {
             v.push((*name).into());
             v.push(format!(
@@ -187,7 +199,7 @@ impl City {
             .and_then(|h| c.homes.get_key_value(&h))
         {
             v.push(format!("Home {id}   Joy +{}", c.joy(*id)));
-            v.push(format!("Human {}  Dwarf {}  Elf {}", p[0], p[1], p[2]));
+            v.push(format!("Guild {}  Forge {}  Grove {}", p[0], p[1], p[2]));
             v.push(format!("Local {l}   Shared {s}"));
         } else {
             v.push("Select a home for attendance".into());
@@ -292,5 +304,41 @@ fn seasonal_customs_require_actual_participation() -> Result<(), String> {
     );
     c.endow(1)?;
     assert!(!c.world.cultures.benefit(0));
+    Ok(())
+}
+
+#[test]
+fn extended_district_shares_stories_and_counts_every_public_place() -> Result<(), String> {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let a = tile(12, 44).unwrap();
+    c.edit(a, a + 40, Road);
+    c.edit(a + SIDE, a + SIDE + 25, Homes);
+    let library = a - Library.size() * SIDE;
+    c.place_service(library, Library)?;
+    for _ in 0..900 {
+        c.step();
+    }
+    let total = c.world.economy.residents.len() as u32;
+    assert!(total > 1);
+    for r in c.world.economy.residents.values_mut() {
+        r.ancestry = 128;
+    }
+    let h = c.world.economy.residents.values().next().unwrap().home;
+    assert_eq!(c.civic_design(h, CivicPlan::default()).style, 4);
+    c.service_staff();
+    c.cultures_day();
+    assert_eq!(c.world.services.sites[&library].demand, total);
+    assert_eq!(c.world.cultures.exchange, 0);
+    c.world
+        .economy
+        .residents
+        .values_mut()
+        .next()
+        .unwrap()
+        .ancestry = 8;
+    c.cultures_day();
+    assert!(c.world.cultures.exchange > 0);
+    assert_eq!(c.world.cultures.population.iter().sum::<u32>(), total);
+    assert!(c.valid_cultures());
     Ok(())
 }

@@ -12,9 +12,18 @@ pub(super) struct Span {
 pub(super) fn span(roots: u8) -> Span {
     // Mixed families inherit the mean of the represented lineages.
     let mut years = [0; 3];
-    for (i, values) in [[18, 65, 80], [20, 100, 128], [24, 180, 240]]
-        .into_iter()
-        .enumerate()
+    for (i, values) in [
+        [18, 65, 80],
+        [20, 100, 128],
+        [24, 180, 240],
+        [20, 90, 115],
+        [18, 74, 96],
+        [22, 110, 145],
+        [18, 65, 82],
+        [16, 58, 76],
+    ]
+    .into_iter()
+    .enumerate()
     {
         if roots & (1 << i) != 0 {
             for (n, v) in years.iter_mut().zip(values) {
@@ -22,7 +31,7 @@ pub(super) fn span(roots: u8) -> Span {
             }
         }
     }
-    let [grown, elder, end] = years.map(|n| n * YEAR / (roots & 7).count_ones().max(1));
+    let [grown, elder, end] = years.map(|n| n * YEAR / roots.count_ones().max(1));
     Span { grown, elder, end }
 }
 

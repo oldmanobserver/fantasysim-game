@@ -575,6 +575,9 @@ impl City {
         }
         let mut pool = BTreeMap::<Id, Vec<u64>>::new();
         let guards = self.estate_workers();
+        // Count permission combinations, not ancestry IDs. There are
+        // three optional restrictions. Bucket zero is a real population
+        // eligible for every unrestricted service, not an empty sentinel.
         let mut counts = BTreeMap::<Id, [u32; 8]>::new();
         for (&id, p) in &self.world.economy.residents {
             if let Some(net) = self.district(p.home) {

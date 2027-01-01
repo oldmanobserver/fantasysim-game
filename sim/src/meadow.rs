@@ -86,6 +86,8 @@ pub mod cycles;
 pub mod diplomacy;
 mod disasters;
 pub mod economy;
+mod peoples;
+pub use peoples::{heritage_label, PEOPLES};
 pub mod enterprises;
 pub mod evidence;
 pub mod exchange;

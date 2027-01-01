@@ -373,7 +373,7 @@ impl City {
         r.blocked = false;
         *e.stock.get_mut(&old).unwrap() -= 1;
         e.stock.insert(dest, 1);
-        w.origins.insert(dest, r.ancestry.trailing_zeros() as u8);
+        w.origins.insert(dest, peoples::local_style(r.ancestry));
         let p = &mut w.society.population;
         p.sizes.insert(
             old,
@@ -449,7 +449,7 @@ impl City {
                         .iter()
                         .flatten()
                         .all(|r| self.world.careers.valid_study(r))
-                    && g.roots.iter().all(|r| (1..=7).contains(r))
+                    && g.roots.iter().all(|r| *r != 0)
                     && g.members.iter().all(|&(id, a)| {
                         id > 0
                             && id <= e.next_id
@@ -675,7 +675,7 @@ impl Party {
             && (0..=60).contains(&g.bills)
             && g.cash
                 .is_none_or(|c| (0..=1_000_000_000_000_000).contains(&c))
-            && g.roots.iter().all(|r| (1..=7).contains(r))
+            && g.roots.iter().all(|r| *r != 0)
             && g.members.iter().all(|&(i, a)| i > 0 && a < 10000 * YEAR)
             && g.family
                 .as_ref()

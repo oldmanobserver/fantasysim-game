@@ -210,7 +210,8 @@ impl City {
         for worker in workers {
             if let Some(r) = self.world.economy.residents.get(worker) {
                 roots |= r.ancestry;
-                matching += usize::from(r.ancestry & (1 << (style - 1)) != 0)
+                // Style four means a mixed crew, not ancestry bit three.
+                matching += usize::from(style < 4 && r.ancestry & (1 << (style - 1)) != 0)
             }
         }
         let majority = if style == 4 {

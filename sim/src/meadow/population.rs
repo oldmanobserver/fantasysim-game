@@ -131,6 +131,11 @@ impl City {
         self.live_age(id).is_none_or(|a| a >= span(roots).grown)
     }
     fn settle(&mut self, home: Id, age: u32) -> u64 {
+        let ancestry = self.arriving_roots(
+            home,
+            self.world.economy.next_id + 1,
+            self.world.economy.all_peoples,
+        );
         let w = &mut self.world;
         let at = w.plots[&home].front;
         w.economy.next_id += 1;
@@ -138,7 +143,7 @@ impl City {
         w.economy.residents.insert(
             id,
             Resident {
-                ancestry: Resident::founder(w.origins.get(&home), id),
+                ancestry,
                 home,
                 at,
                 next: at,
@@ -340,7 +345,7 @@ impl City {
             .economy
             .residents
             .values()
-            .all(|r| (1..=7).contains(&r.ancestry))
+            .all(|r| r.ancestry != 0)
             && self.valid_housing()
             && self.valid_families()
             && p.sizes.iter().all(|(&h, &n)| {
@@ -360,7 +365,7 @@ impl City {
                 id > 0
                     && id <= self.world.economy.next_id
                     && !self.world.economy.residents.contains_key(&id)
-                    && (1..=7).contains(&m.ancestry)
+                    && m.ancestry != 0
                     && m.age >= span(m.ancestry).end
                     && m.home < SIZE
                     && m.post.is_none_or(|p| p < SIZE)
@@ -561,6 +566,10 @@ impl City {
     /// undo cannot reset the household to the adults-only founding roster.
     pub fn living_street(capacity: [u32; 5]) -> Result<Self, String> {
         let mut town = layered_town(46, capacity)?;
+        town.welcome_all_peoples();
+        for (index, r) in town.world.economy.residents.values_mut().enumerate() {
+            r.ancestry = 1 << (index % 8);
+        }
         let at = |x, z| tile(x, z).unwrap();
         town.edit_zone(
             at(53, 49),
