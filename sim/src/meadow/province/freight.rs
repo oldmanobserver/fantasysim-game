@@ -125,7 +125,14 @@ impl City {
             .map(|(_, n)| u64::from(*n))
             .sum();
         if self.region_independent() {
-            w.units = LOAD.min(stock[&source].saturating_sub(2 * seller.total.people));
+            let toll = i64::from(w.price - 2 * LOAD);
+            let budget = buyer.world.finance.cash.max(0) + self.trade_limit(origin, dest);
+            if budget < toll + 2 {
+                return Err("Destination treasury needs funds");
+            }
+            w.units = LOAD
+                .min(stock[&source].saturating_sub(2 * seller.total.people))
+                .min(((budget - toll) / 2).min(i64::from(LOAD)) as u32);
             w.price -= 2 * (LOAD - w.units);
         }
         if w.units == 0
@@ -139,6 +146,8 @@ impl City {
             .finance
             .cash
             .min(buyer.world.finance.available())
+            .max(0)
+            + self.trade_limit(origin, dest)
             < i64::from(w.price)
         {
             return Err("Destination treasury needs funds");
@@ -190,8 +199,15 @@ impl City {
                 .ok_or("Need a wagon, tack, a trained horse and boat for river routes")?,
             )
         };
+        let payment =
+            i64::from(w.price).min(self.regional_city(dest).unwrap().world.finance.cash.max(0));
         let mut p = self.province.take().unwrap();
-        let payment = i64::from(w.price);
+        if payment < i64::from(w.price) {
+            p.state.traffic.notes.insert(
+                dest,
+                (from, i64::from(w.price) - payment, w.start + 7 * 720),
+            );
+        }
         for site in [from, dest] {
             let c = if p.state.active == site {
                 &mut *self

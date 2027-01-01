@@ -9,6 +9,8 @@ pub type Vehicle = (Id, Id, f32, &'static str, Option<u64>, u16);
 pub(in crate::meadow::province) struct Traffic {
     pub(super) fleet: Vec<Rig>,
     #[serde(default)]
+    pub(super) notes: BTreeMap<u16, (u16, i64, u64)>,
+    #[serde(default)]
     pub(super) receipts: BTreeMap<u16, (Wagon, u64, Id)>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -138,6 +140,14 @@ fn freight_body_retains_capacity_on_return() -> Result<(), String> {
 }
 impl Traffic {
     pub(super) fn valid(&self, s: &State) -> bool {
+        if !self.notes.iter().all(|(&buyer, &(seller, amount, _))| {
+            buyer != seller
+                && s.epochs.contains_key(&buyer)
+                && s.epochs.contains_key(&seller)
+                && (1..=i64::from(LOAD)).contains(&amount)
+        }) {
+            return false;
+        }
         let mut tickets = std::collections::BTreeSet::new();
         self.fleet.iter().all(|r| {
             !r.road.is_empty()

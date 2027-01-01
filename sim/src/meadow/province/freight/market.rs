@@ -3,7 +3,56 @@
 use super::*;
 use std::collections::{BTreeSet, VecDeque};
 impl City {
+    pub(super) fn trade_limit(&self, seller: u16, buyer: u16) -> i64 {
+        let Some(p) = &self.province else {
+            return 0;
+        };
+        if p.state.traffic.notes.contains_key(&buyer) {
+            return 0;
+        }
+        p.state
+            .traffic
+            .receipts
+            .get(&buyer)
+            .filter(|(w, _, _)| w.from == seller)
+            .map_or(0, |(w, _, _)| i64::from(w.units))
+    }
+    fn settle_notes(&mut self) {
+        let now = self.region_tick();
+        let mut p = self.province.take().unwrap();
+        p.state.traffic.notes.retain(|&buyer, (seller, debt, due)| {
+            if now < *due {
+                return true;
+            }
+            let c = if p.state.active == buyer {
+                &mut *self
+            } else {
+                p.others.get_mut(&buyer).unwrap()
+            };
+            let payment = c.world.finance.cash.max(0).min(*debt);
+            if payment == 0 {
+                return true;
+            }
+            c.world.finance.cash -= payment;
+            c.world.finance.outside += payment;
+            c.undo.clear();
+            c.redo.clear();
+            let c = if p.state.active == *seller {
+                &mut *self
+            } else {
+                p.others.get_mut(seller).unwrap()
+            };
+            c.world.finance.cash += payment;
+            c.world.finance.outside -= payment;
+            c.undo.clear();
+            c.redo.clear();
+            *debt -= payment;
+            *debt > 0
+        });
+        self.province = Some(p);
+    }
     pub(super) fn clear_markets(&mut self) {
+        self.settle_notes();
         let mut graph = BTreeMap::<u16, BTreeSet<u16>>::new();
         for (a, _, b, _) in self.regional_links() {
             graph.entry(a).or_default().insert(b);
@@ -30,14 +79,23 @@ impl City {
             }
             let mut seen = BTreeSet::from([to]);
             let mut queue = VecDeque::from([to]);
+            let mut bids = Vec::new();
             while let Some(from) = queue.pop_front() {
-                if from != to && self.surplus(from) > 0 && self.dispatch(from, to).is_ok() {
-                    break;
+                if from != to && self.surplus(from) > 0 {
+                    if let Ok((w, _)) = self.quote_from(from, to, self.region_size().unwrap()) {
+                        bids.push((w.price * 1000 / w.units, w.due, from));
+                    }
                 }
                 for &site in &graph[&from] {
                     if seen.insert(site) {
                         queue.push_back(site);
                     }
+                }
+            }
+            bids.sort_unstable();
+            for (_, _, seller) in bids {
+                if self.dispatch(seller, to).is_ok() {
+                    break;
                 }
             }
         }
@@ -59,6 +117,21 @@ impl City {
             .filter(|w| w.to == site)
             .map(|w| w.units as usize)
             .sum::<usize>();
+        if let Some(&(lender, amount, due)) = self
+            .province
+            .as_ref()
+            .and_then(|p| p.state.traffic.notes.get(&site))
+        {
+            let status = if self.region_tick() >= due {
+                "Overdue"
+            } else {
+                "Credit"
+            };
+            return Some(format!(
+                "Food {stock} +{pending} / {status} {amount} to #{}",
+                lender + 1
+            ));
+        }
         let camp = c.world.camp.as_ref().map_or(0, |x| x.people.len());
         Some(if camp > 0 {
             format!("Camp {camp}   Food {stock} +{pending} inbound   Tools {parts}")
@@ -151,6 +224,38 @@ fn automatic_order_from_inactive_town() -> Result<(), String> {
     Ok(())
 }
 
+#[test]
+fn broker_protects_cash_and_collects_repeat_credit() -> Result<(), String> {
+    let (mut c, from, to) = pair()?;
+    c.world.finance.cash = 7;
+    let (partial, _) = c.quote_from(from, to, c.region_size().unwrap())?;
+    assert_eq!(partial.units, 3);
+    let now = c.region_tick();
+    c.province
+        .as_mut()
+        .unwrap()
+        .state
+        .traffic
+        .receipts
+        .insert(to, (partial, now, 0));
+    let dispatch = c.dispatch(from, to)?;
+    assert_eq!(dispatch.units, 4);
+    assert_eq!(c.world.finance.cash, 0);
+    let notes = &mut c.province.as_mut().unwrap().state.traffic.notes;
+    let due = notes.get_mut(&to).unwrap();
+    due.2 = now;
+    let balance = due.1;
+    c.world.finance.cash = balance;
+    let before = c.regional_city(from).unwrap().world.finance.cash;
+    c.settle_notes();
+    c.settle_notes();
+    assert_eq!(
+        c.regional_city(from).unwrap().world.finance.cash,
+        before + balance
+    );
+    assert_eq!(c.world.finance.cash, 0);
+    Ok(())
+}
 #[test]
 fn small_surplus_preserves_local_reserve_and_sets_partial_price() -> Result<(), String> {
     let (mut c, from, to) = pair()?;
