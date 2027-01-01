@@ -112,8 +112,62 @@ fn named_address(id: Id, gate: Id) -> String {
     format!("{level}{number} {stem}{tail} {suffix}")
 }
 
-fn personal_name(id: u64, roots: u8, family: (u64, u8)) -> String {
-    let given = match roots {
+// Preserve every legacy combination. In newly mixed lines a given name
+// may come from either parent. An inherited surname always uses the
+// original family key, so a new sibling cannot change the family name.
+fn name_tradition(id: u64, roots: u8) -> u8 {
+    if roots <= 7 || roots.is_power_of_two() {
+        return roots;
+    }
+    let ticket = id.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 32;
+    let mut index = ticket % u64::from(roots.count_ones());
+    for bit in 0..u8::BITS {
+        if roots & (1 << bit) != 0 {
+            if index == 0 {
+                return 1 << bit;
+            }
+            index -= 1;
+        }
+    }
+    roots
+}
+
+pub(super) fn given_name(id: u64, roots: u8) -> &'static str {
+    let given = match name_tradition(id, roots) {
+        8 => [
+            "Tavi", "Merren", "Pella", "Orbin", "Nib", "Elka", "Tibben", "Wenna", "Perrit", "Ista",
+            "Ollo", "Kipra", "Venn", "Bindi", "Dabren", "Tessa",
+        ],
+        16 => [
+            "Merrybell",
+            "Robin",
+            "Dilly",
+            "Jory",
+            "Tansy",
+            "Milo",
+            "Poppy",
+            "Perry",
+            "Della",
+            "Wren",
+            "Hal",
+            "Minta",
+            "Clover",
+            "Ned",
+            "Fennel",
+            "Elsie",
+        ],
+        32 => [
+            "Azara", "Varesh", "Iskar", "Nyra", "Tazir", "Soreth", "Kessa", "Dravin", "Azhir",
+            "Vaska", "Sariel", "Ivara", "Rhaz", "Tirra", "Zarek", "Oriss",
+        ],
+        64 => [
+            "Goran", "Rokka", "Uren", "Dara", "Korga", "Marek", "Yorra", "Gral", "Rovan", "Usha",
+            "Thora", "Varo", "Norga", "Aruk", "Sava", "Torren",
+        ],
+        128 => [
+            "Zib", "Ketti", "Brik", "Yana", "Rigga", "Nix", "Mib", "Kiva", "Zel", "Gitta", "Tekk",
+            "Riz", "Viki", "Zuna", "Bex", "Drix",
+        ],
         2 => [
             "Dagna", "Borin", "Orik", "Astrid", "Tova", "Gimliar", "Vera", "Garr", "Bera", "Kora",
             "Ulf", "Gerta", "Tarn", "Runa", "Dori", "Falk",
@@ -127,7 +181,51 @@ fn personal_name(id: u64, roots: u8, family: (u64, u8)) -> String {
             "Rue", "Lark", "Nell", "Kit", "Sorrel",
         ],
     };
-    let (prefix, suffix) = match family.1 {
+    given[id as usize % 16]
+}
+
+fn personal_name(id: u64, roots: u8, family: (u64, u8)) -> String {
+    let (prefix, suffix) = match name_tradition(family.0, family.1) {
+        8 => (
+            [
+                "Copper", "Brass", "Amber", "Glass", "Spark", "Quill", "Clock", "Bell",
+            ],
+            [
+                "wick", "spring", "wheel", "gear", "pin", "lock", "chime", "whistle",
+            ],
+        ),
+        16 => (
+            [
+                "Apple", "Barley", "Honey", "Cider", "Bramble", "Hazel", "Pear", "Berry",
+            ],
+            [
+                "bank", "hollow", "dale", "gate", "mead", "croft", "row", "hedge",
+            ],
+        ),
+        32 => (
+            [
+                "Ember", "Dawn", "Cloud", "Cinder", "Bronze", "Opal", "Flame", "Sky",
+            ],
+            [
+                "crest", "spire", "scale", "wing", "fall", "watch", "flare", "reach",
+            ],
+        ),
+        64 => (
+            [
+                "Storm", "High", "Wolf", "Rain", "Swift", "North", "Wild", "River",
+            ],
+            [
+                "ridge", "step", "peak", "song", "field", "path", "mere", "heart",
+            ],
+        ),
+        128 => (
+            [
+                "Penny", "Twine", "Patch", "Reed", "Tin", "Moss", "Slate", "Lantern",
+            ],
+            [
+                "bridge", "knot", "wick", "stitch", "run", "stone", "mill", "key",
+            ],
+        ),
         2 => (
             [
                 "Iron", "Deep", "Bram", "Rune", "Stone", "Flint", "Fire", "Grey",
@@ -158,7 +256,7 @@ fn personal_name(id: u64, roots: u8, family: (u64, u8)) -> String {
     let n = (key % 16 * 17 + key / 16) % 64;
     format!(
         "{} {}{}",
-        given[id as usize % 16],
+        given_name(id, roots),
         prefix[n % 8],
         suffix[n / 8]
     )
@@ -470,7 +568,7 @@ impl City {
         let span = lives::span(r.ancestry);
         if age < span.grown {
             "Child"
-        } else if age < span.elder {
+        } else if age >= span.elder {
             "Elder"
         } else {
             "Adult"
@@ -679,4 +777,38 @@ fn resident_arrival_uses_the_live_clock_and_street_frontage() {
         c.step();
     }
     assert_eq!(c.live_age(person), Some(age + 1));
+}
+
+#[test]
+fn extended_name_pools_cover_inheritance_and_preserve_legacy_names() {
+    for roots in [1, 3, 5, 6, 7] {
+        assert_eq!(personal_name(1, roots, (1, roots)), "Rowan Ashford");
+    }
+    assert_eq!(personal_name(1, 2, (1, 2)), "Borin Ironhall");
+    assert_eq!(personal_name(1, 4, (1, 4)), "Aelira Moonleaf");
+    let mut given = std::collections::BTreeSet::new();
+    let mut surnames = std::collections::BTreeSet::new();
+    for roots in [8, 16, 32, 64, 128] {
+        for id in 1..=16 {
+            assert!(given.insert(given_name(id, roots)));
+        }
+        for id in 1..=1024 {
+            let name = personal_name(id, roots, (id, roots));
+            assert!(name.is_ascii() && name.len() <= 24);
+            surnames.insert(name.split_once(' ').unwrap().1.to_owned());
+        }
+    }
+    assert_eq!(surnames.len(), 5 * 64);
+    for roots in 8..=u8::MAX {
+        let family = (123, roots);
+        let surname = personal_name(123, roots, family);
+        for id in [11, 12, 13, u64::MAX] {
+            assert_ne!(name_tradition(id, roots) & roots, 0);
+            let child = personal_name(id, roots | 1, family);
+            assert_eq!(
+                child.split_once(' ').unwrap().1,
+                surname.split_once(' ').unwrap().1
+            );
+        }
+    }
 }

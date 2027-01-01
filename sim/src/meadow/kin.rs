@@ -380,9 +380,17 @@ impl City {
                 1 => "Bell vigil",
                 2 => "Rune stone",
                 4 => "Memory tree",
+                8 => "Chime vigil",
+                16 => "Orchard wreath",
+                32 => "Ember lantern",
+                64 => "Stone circle",
+                128 => "Memory ribbon",
                 _ => "Shared vigil",
             };
-            lines.push(format!("{rite}   #{}   Day {}", id, m.day));
+            // Memorials retain ancestry and ID but not the journal's
+            // inherited family key. Recover the given name only.
+            let name = crate::meadow::journals::given_name(id, m.ancestry);
+            lines.push(format!("{rite}   {name} #{id}   Day {}", m.day));
             let job = m
                 .post
                 .map_or_else(|| "No post".into(), |j| format!("Post {j}"));
@@ -791,4 +799,55 @@ fn sibling_buyout_and_distant_claims() {
     assert_eq!(w.banking.portfolio(3).next(), Some(9));
     w.finance.households.get_mut(&1).unwrap().cash = 301;
     assert_eq!(divide(w, 1, 80, &heirs).unwrap().dispute_until, 440);
+}
+
+#[test]
+fn extended_stages_agree_with_life_profiles_and_memorials() {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let a = tile(44, 46).unwrap();
+    c.edit(a, a + 8, Road);
+    c.edit(a + SIDE, a + SIDE + 1, Homes);
+    for _ in 0..490 {
+        c.step();
+    }
+    let id = c.journal_id(None, 0).unwrap();
+    let home = c.world.economy.residents[&id].home;
+    for roots in 1..=u8::MAX {
+        c.world.economy.residents.get_mut(&id).unwrap().ancestry = roots;
+        let span = span(roots);
+        for (age, stage) in [
+            (span.grown - 1, "Child"),
+            (span.grown, "Adult"),
+            (span.elder - 1, "Adult"),
+            (span.elder, "Elder"),
+        ] {
+            c.world.society.population.ages.insert(id, age);
+            assert_eq!(c.resident_stage(id), stage);
+            assert!(c.resident_profile(id).unwrap()[0].contains(stage));
+        }
+    }
+    for (ancestry, rite) in [
+        (8, "Chime vigil"),
+        (16, "Orchard wreath"),
+        (32, "Ember lantern"),
+        (64, "Stone circle"),
+        (128, "Memory ribbon"),
+        (136, "Shared vigil"),
+    ] {
+        c.world.society.population.memorials.insert(
+            99,
+            Memorial {
+                day: 1,
+                home,
+                age: span(ancestry).end,
+                ancestry,
+                post: None,
+            },
+        );
+        let name = crate::meadow::journals::given_name(99, ancestry);
+        assert!(c
+            .family_lines(Some(home))
+            .iter()
+            .any(|line| line.contains(rite) && line.contains(name)));
+    }
 }
