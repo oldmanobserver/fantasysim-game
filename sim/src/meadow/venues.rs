@@ -414,6 +414,7 @@ impl StreetLife {
         stock: &mut BTreeMap<Id, u32>,
     ) -> BTreeMap<Id, u32> {
         let mut diners = BTreeMap::new();
+        let mut stands = BTreeMap::new();
         for r in residents.values().filter(|r| r.leisure && !r.blocked) {
             let Some(site) = r.target else { continue };
             if city.door(site) != Some(r.next)
@@ -423,8 +424,43 @@ impl StreetLife {
             {
                 continue;
             }
+            // Contract one nearby market per ground and meal. The usual
+            // household settlement counts this meal in place of eating at home.
+            let supplier = if let Some(sport) = city.sport_at(site) {
+                if !city.sport_open(site)
+                    || !sport.live(city.day(), city.minute())
+                    || r.at != r.next
+                {
+                    continue;
+                }
+                let Some(shop) = *stands.entry(site).or_insert_with(|| {
+                    let net = city.district(site)?;
+                    stock
+                        .iter()
+                        .filter_map(|(&id, &n)| {
+                            (n > 12
+                                && city
+                                    .world
+                                    .lots
+                                    .get(&id)
+                                    .is_some_and(|l| l.kind == Commerce && l.built())
+                                && city.world.society.open(id)
+                                && city.world.enterprises.open(id)
+                                && city.district(id) == Some(net))
+                            .then_some(id)
+                        })
+                        .min_by_key(|id| {
+                            (site % SIDE).abs_diff(id % SIDE) + (site / SIDE).abs_diff(id / SIDE)
+                        })
+                }) else {
+                    continue;
+                };
+                shop
+            } else {
+                site
+            };
             // Protect the grocery counter's last dozen portions.
-            if let Some(n) = stock.get_mut(&site).filter(|n| **n > 12) {
+            if let Some(n) = stock.get_mut(&supplier).filter(|n| **n > 12) {
                 *n -= 1;
                 self.ledgers.entry(site).or_default().meals += 1;
                 *diners.entry(r.home).or_default() += 1;
@@ -731,8 +767,8 @@ impl City {
                     }
                 }
                 lines.push(format!(
-                    "{} events   {} visits   {} shop cr",
-                    b.completed, b.spectators, b.receipts
+                    "{} events   {} visits   {} meals   {} shop cr",
+                    b.completed, b.spectators, b.meals, b.receipts
                 ));
                 if b.cup_day > 0 {
                     let gate = if b.gate_day == b.cup_day { b.gate } else { 0 };
@@ -1032,6 +1068,26 @@ mod tests {
         assert!(c.validate_economy());
         assert!(c.valid_finance());
         assert!(!c.venue_lines(arena).is_empty());
+    }
+
+    #[test]
+    fn spectators_eat_from_the_connected_stall() -> Result<(), String> {
+        let mut c = City::festival([36, 12, 16, 30, 24])?;
+        let arena = c.next_arena(None).unwrap();
+        let shop = tile(50, 47).unwrap();
+        let mut e = std::mem::take(&mut c.world.economy);
+        let mut guests = e.residents.clone();
+        guests.retain(|_, r| r.target == Some(arena));
+        assert!(guests.len() > 1);
+        e.stock.insert(shop, 13);
+        let diners = e.life.dining(&guests, &c, &mut e.stock);
+        assert_eq!(diners.values().sum::<u32>(), 1);
+        assert_eq!(e.stock[&shop], 12);
+        assert_eq!(e.life.ledgers[&arena].meals, 1);
+        e.stock.insert(shop, 24);
+        c.world.services.sites.get_mut(&arena).unwrap().staff = 0;
+        assert!(e.life.dining(&guests, &c, &mut e.stock).is_empty());
+        Ok(())
     }
 
     #[test]
