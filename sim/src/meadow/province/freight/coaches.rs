@@ -59,6 +59,14 @@ impl Rig {
             }
         } else if self.sale.is_some() {
             "Horse sale"
+        } else if self.vehicle.as_ref().is_some_and(|v| v.private) {
+            "Private carriage"
+        } else if self.vehicle.as_ref().is_some_and(|v| v.covered) {
+            if self.returning {
+                "Empty covered wagon"
+            } else {
+                "Covered wagon"
+            }
         } else if self.passenger.is_some() {
             "Coach"
         } else if self.returning {
@@ -84,6 +92,9 @@ impl Rig {
             u64::from(LOAD)
         };
         if self.passenger.is_some() {
+            if self.vehicle.as_ref().is_some_and(|v| v.private) {
+                return format!("Private {}", self.outing.label());
+            }
             let seats = if self.teammates.is_empty() { 2 } else { 7 };
             format!(
                 "{} {}/{}",
@@ -92,7 +103,19 @@ impl Rig {
                 seats
             )
         } else if self.tools {
-            format!("Tool van {load}/{}", specialty::CRATE)
+            format!(
+                "{} {load}/{}",
+                if self
+                    .vehicle
+                    .as_ref()
+                    .is_some_and(|v| v.body == economy::production::Good::Cart)
+                {
+                    "Tool cart"
+                } else {
+                    "Tool van"
+                },
+                specialty::CRATE
+            )
         } else if matches!(self.outing, passengers::Outing::Barge) {
             format!("River grain {load}/{LOAD}")
         } else if matches!(self.outing, passengers::Outing::Aid) {
@@ -672,7 +695,10 @@ impl City {
             } else {
                 let next = if returning { pos - 1 } else { pos + 1 };
                 let (site, cell) = path[next];
-                if self.regional_city(site).is_some_and(|c| open(c, cell)) {
+                if self
+                    .regional_city(site)
+                    .is_some_and(|c| open(c, cell) || aid::trail(c, cell))
+                {
                     vehicle.rescue = Some((id, next, returning));
                 }
             }

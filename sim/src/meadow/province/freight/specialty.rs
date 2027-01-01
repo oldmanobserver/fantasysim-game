@@ -80,7 +80,12 @@ impl City {
         let Some(driver) = seller.coachman(road[0].1, &[]) else {
             return false;
         };
-        let Some(vehicle) = self.checkout(from, false, false) else {
+        let cart = if road.len() <= 64 {
+            self.draw_vehicle(from, economy::production::Good::Cart, false, None)
+        } else {
+            None
+        };
+        let Some(vehicle) = cart.or_else(|| self.checkout(from, false, false)) else {
             return false;
         };
         let mut p = self.province.take().unwrap();

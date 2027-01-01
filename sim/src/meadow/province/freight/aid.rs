@@ -49,9 +49,10 @@ impl City {
             return Err("Insufficient relief budget".into());
         }
         let driver = self.coachman(gate, &[]).ok_or("No driver available")?;
-        let v = self
+        let mut v = self
             .checkout(from, false, false)
             .ok_or("Need a fed wagon team")?;
+        self.fit_canopy(&mut v);
         let w = &mut self.world;
         w.passengers.insert(driver);
         *w.economy.stock.get_mut(&shop).unwrap() -= LOAD;

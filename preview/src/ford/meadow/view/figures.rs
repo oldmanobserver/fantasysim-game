@@ -1135,6 +1135,24 @@ pub(super) fn coaches(g: &Meadow, m: &mut Mesh) {
             driver_model(m, id, race, false);
             orient_cart(m, first, p - dir * 0.3, dir);
         }
+        if label == "Private carriage" {
+            let first = m.0.len();
+            block(m, V::Y * 0.52, 0.49, 0.045, 0.37, BRASS);
+            block(m, V::Y * 0.57, 0.38, 0.055, 0.29, [0.34, 0.06, 0.11]);
+            orient_cart(m, first, p - dir * 0.3, dir);
+        }
+        if matches!(label, "Covered wagon" | "Empty covered wagon") {
+            let first = m.0.len();
+            for i in 0..7 {
+                let z = (i as f32 - 3.) * 0.058;
+                let top = 0.34 + (0.034 - z * z).sqrt();
+                block(m, V::new(0., top, z), 0.46, 0.055, 0.064, PLASTER);
+                if i == 0 || i == 6 {
+                    block(m, V::new(0., 0.315, z), 0.46, 0.2, 0.023, PLASTER);
+                }
+            }
+            orient_cart(m, first, p - dir * 0.3, dir);
+        }
         if label == "Horse sale" {
             let first = m.0.len();
             draft_horse(m, t + 0.25, a != b, false);
@@ -1145,7 +1163,7 @@ pub(super) fn coaches(g: &Meadow, m: &mut Mesh) {
             p,
             dir,
             t,
-            matches!(label, "Wagon" | "Tools"),
+            matches!(label, "Wagon" | "Tools" | "Covered wagon"),
             passenger.is_some(),
             a != b,
         );

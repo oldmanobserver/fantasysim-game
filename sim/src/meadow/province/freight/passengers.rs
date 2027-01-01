@@ -102,7 +102,7 @@ impl City {
         let Some(driver) = home.coachman(r.at, &[id]) else {
             return false;
         };
-        let Some(vehicle) = self.checkout(from, true, false) else {
+        let Some(vehicle) = self.passenger_carriage(from, r.home, road.len() - 1) else {
             return false;
         };
         let mut p = self.province.take().unwrap();

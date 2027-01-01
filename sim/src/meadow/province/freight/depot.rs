@@ -5,6 +5,8 @@ use economy::production::{Animal, Good, Species};
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(in crate::meadow) struct Conveyance {
+    pub(super) private: bool,
+    pub(super) covered: bool,
     pub(super) rescue: Option<(u64, usize, bool)>,
     pub(super) body: Good,
     pub(super) builder: Id,
@@ -21,7 +23,9 @@ impl Conveyance {
             && self.team.origin < SIZE
             && self.owner < SIZE
             && self.builder < SIZE
-            && matches!(self.body, Good::Coach | Good::Wagon)
+            && matches!(self.body, Good::Coach | Good::Wagon | Good::Cart)
+            && (!self.private || self.body == Good::Coach)
+            && (!self.covered || self.body == Good::Wagon)
             && (!self.barge || self.body == Good::Wagon)
             && self.remaining <= 4096
     }
@@ -40,6 +44,8 @@ impl City {
             (Good::Wagon, true),
         ] {
             self.world.creator.depot.push(Conveyance {
+                private: false,
+                covered: false,
                 rescue: None,
                 body,
                 builder: at,
@@ -64,13 +70,27 @@ impl City {
         }
     }
     pub(super) fn checkout(&mut self, from: u16, coach: bool, barge: bool) -> Option<Conveyance> {
+        self.draw_vehicle(
+            from,
+            if coach { Good::Coach } else { Good::Wagon },
+            barge,
+            None,
+        )
+    }
+    pub(super) fn draw_vehicle(
+        &mut self,
+        from: u16,
+        body: Good,
+        barge: bool,
+        private: Option<Id>,
+    ) -> Option<Conveyance> {
         let now = self.region_tick();
         let c = if self.district_number() == from {
             self
         } else {
             self.province.as_mut()?.others.get_mut(&from)?
         };
-        let body = if coach { Good::Coach } else { Good::Wagon };
+
         let yard = &mut c.world.creator.depot;
         let p = &mut c.world.economy.production;
         let hay = p
@@ -80,6 +100,7 @@ impl City {
             .map(|l| l.place);
         if let Some(i) = yard.iter().position(|v| {
             v.body == body
+                && (if v.private { Some(v.owner) } else { None }) == private
                 && v.barge == barge
                 && v.sound()
                 && now >= v.rest_until
@@ -91,6 +112,9 @@ impl City {
                 return None;
             }
             return Some(yard.remove(i));
+        }
+        if private.is_some() {
+            return None;
         }
         let hay = hay?;
         let site = |g| {
@@ -118,6 +142,8 @@ impl City {
         }
         *p = trial;
         Some(Conveyance {
+            private: false,
+            covered: false,
             rescue: None,
             body,
             owner: place,
@@ -201,5 +227,97 @@ fn team_custody_survives_switch_and_rejects_duplicate() -> Result<(), String> {
         .push(c.rigs()[0].vehicle.clone().unwrap());
     let bytes = c.encode()?;
     assert!(c.restore(&bytes).is_err());
+    Ok(())
+}
+
+impl City {
+    pub(super) fn passenger_carriage(
+        &mut self,
+        from: u16,
+        house: Id,
+        legs: usize,
+    ) -> Option<Conveyance> {
+        let town = self.regional_city(from)?;
+        let fare = 1 + legs as i64 / 30;
+        let buyer = town
+            .world
+            .finance
+            .households
+            .get(&house)
+            .map_or(0, |a| (a.cash - a.emergency_due).max(0));
+        let owns = town
+            .world
+            .creator
+            .depot
+            .iter()
+            .any(|v| v.private && v.owner == house);
+        let listed = town
+            .world
+            .creator
+            .depot
+            .iter()
+            .filter(|v| v.body == Good::Coach && !v.private)
+            .count()
+            > 1;
+        let buy = !owns && listed && buyer >= fare + 600;
+        let mut v = if owns && buyer >= fare {
+            self.draw_vehicle(from, Good::Coach, false, Some(house))
+                .or_else(|| self.checkout(from, true, false))?
+        } else {
+            self.checkout(from, true, false)?
+        };
+        if buy || v.private {
+            let c = if self.district_number() == from {
+                self
+            } else {
+                self.province.as_mut()?.others.get_mut(&from)?
+            };
+            let f = &mut c.world.finance;
+            let charge = if buy { 200 + fare } else { fare };
+            f.households.get_mut(&house)?.cash -= charge;
+            f.cash += fare;
+            if buy {
+                if let Some(workshop) = f.firms.get_mut(&v.owner) {
+                    workshop.cash += 200;
+                    workshop.sales += 200;
+                } else {
+                    f.cash += 200;
+                }
+                v.private = true;
+                v.owner = house;
+            }
+        }
+        Some(v)
+    }
+    pub(super) fn fit_canopy(&mut self, team: &mut Conveyance) {
+        if team.covered {
+            return;
+        }
+        let p = &mut self.world.economy.production;
+        let cloth = p
+            .lots
+            .values()
+            .find(|l| l.good == Good::Cloth && p.available(l.place, Good::Cloth) >= 2)
+            .map(|l| l.place);
+        if let Some(site) = cloth {
+            team.covered = p.take_goods(site, Good::Cloth, 2);
+        }
+    }
+}
+#[test]
+fn private_owner_pays_and_public_cannot_rebook_the_carriage() -> Result<(), String> {
+    let (mut c, from, _) = market::pair()?;
+    c.enter_district(from)?;
+    let house = c.world.economy.residents.values().next().unwrap().home;
+    let a = c.world.finance.households.entry(house).or_default();
+    a.cash = 900;
+    let v = c.passenger_carriage(from, house, 30).unwrap();
+    assert!(v.private && v.owner == house);
+    assert_eq!(c.world.finance.households[&house].cash, 698);
+    c.world.creator.depot.push(v);
+    assert!(!c.checkout(from, true, false).unwrap().private);
+    assert!(c.checkout(from, true, false).is_none());
+    assert!(c.passenger_carriage(from, house, 30).unwrap().private);
+    assert_eq!(c.world.finance.households[&house].cash, 696);
     Ok(())
 }
