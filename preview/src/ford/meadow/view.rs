@@ -1519,7 +1519,8 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
     let mut groups = std::collections::BTreeMap::new();
     let mut seats = std::collections::BTreeMap::new();
     let household = interior::visit::Household::new(g, layer);
-    let indoors = if poses.is_none() && household.is_none() {
+    let stations = interior::visit::Stations::new(g, layer);
+    let indoors = if poses.is_none() && household.is_none() && stations.is_none() {
         interior::resident(g, &mut m, layer)
     } else {
         None
@@ -1553,7 +1554,10 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         let range = eye.distance(pos + V::Y * height(layer));
         let followed = g.follow == Some(Focus::Person(id));
         // A cutaway uses the same crowd rig and selection pass for every occupant.
-        if !followed && household.as_ref().is_some_and(|h| h.contains(id)) {
+        if !followed
+            && (household.as_ref().is_some_and(|h| h.contains(id))
+                || stations.as_ref().is_some_and(|s| s.contains(id)))
+        {
             crowd.push((id, r, pos, V::ZERO, range, None));
             continue;
         }
@@ -1718,7 +1722,7 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         let indoor = household
             .as_ref()
             .and_then(|h| h.pose(g, id, &mut pos, &mut facing))
-            .or_else(|| interior::visit::pose(g, id, &mut pos, &mut facing));
+            .or_else(|| stations.as_ref()?.pose(g, id, &mut pos, &mut facing));
         let walking = indoor.map_or_else(
             || {
                 r.at != r.next
@@ -1769,7 +1773,8 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
                 layer,
                 eyes: scale
                     * if dwarf { 1.361 } else { 1.665 }
-                    * (1. - indoor.map_or(0., |pose| pose.sleep) * 0.8),
+                    * (1. - indoor.map_or(0., |pose| pose.sleep) * 0.8)
+                    - indoor.map_or(0., |pose| pose.seated_drop(dwarf, scale)),
                 facing: V::new(c, 0., s),
             });
         if followed && g.first_person() {
@@ -1804,17 +1809,12 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         }
         for v in &mut m.0[start..] {
             smooth::turn(v, s, c, 1., scale / width);
-            if let Some(pose) = indoor.filter(|p| p.sleep > 0.) {
-                let (sin, cos) = (pose.sleep * std::f32::consts::FRAC_PI_2).sin_cos();
-                let (x, y) = (v[0], v[1]);
-                v[0] = x * cos - y * sin;
-                v[1] = x * sin + y * cos + sin * 0.16;
-            }
-            let x = v[0] * width * (1. - 0.18 * indoor.map_or(0., |p| p.sleep));
+            let (x, y) = (v[0] * width, v[1] * scale);
+            let (x, y) = indoor.map_or((x, y), |p| p.position(x, y, scale, dwarf));
             let z = v[2] * width;
             v[0] = pos.x + c * x - s * z;
             v[2] = pos.z + s * x + c * z;
-            v[1] = pos.y + v[1] * scale;
+            v[1] = pos.y + y;
         }
         if layer == 0 && floor(r.next) == 1 {
             world::underground(&mut m.0[first..]);

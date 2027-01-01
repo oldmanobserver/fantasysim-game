@@ -303,7 +303,7 @@ mod tests {
                         plan.companion,
                     ]) {
                         assert!(
-                            floor.walk(entry, target, 0.5).is_some(),
+                            can_walk(plan.half, &plan.obstacles, entry, target),
                             "blocked {w}×{d}, {n}, {target:?}"
                         );
                     }

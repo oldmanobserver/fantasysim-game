@@ -2,6 +2,14 @@
 use super::*;
 mod household;
 mod route;
+mod stations;
+pub(in crate::ford::meadow::view) use stations::Stations;
+#[cfg(test)]
+pub(super) fn can_walk(half: V, obstacles: &[[f32; 4]], from: V, to: V) -> bool {
+    route::Floor::new(half, obstacles)
+        .walk(from, to, 0.5)
+        .is_some()
+}
 pub(in crate::ford::meadow::view) use household::Household;
 #[derive(Clone, Copy)]
 pub(in crate::ford::meadow) struct Visit {
@@ -130,6 +138,8 @@ pub(super) fn layout(g: &Meadow, site: Id) -> Option<(Room, V, V, V)> {
 #[derive(Clone, Copy, Default)]
 pub(in crate::ford::meadow::view) struct Pose {
     pub sleep: f32,
+    sit: f32,
+    seat_top: f32,
     pub reach: Option<V>,
     pub moving: bool,
     prop: Option<Use>,
@@ -171,10 +181,16 @@ fn gesture(kind: Use, task: &'static str, time: f32, moving: bool, sleep: f32) -
             V::new(0.28 + 0.21 * cycle, 1.24 - 0.27 * cycle, 0.135),
             true,
         ),
-        "Cooking" | "Baking bread" => (
+        "Cooking" | "Baking bread" | "Preparing meals" | "Kneading dough" | "Preparing trays"
+        | "Cooling loaves" => (
             V::new(0.43 + 0.08 * cycle, 0.94, 0.12 + 0.055 * cycle),
             true,
         ),
+        "Working the forge" | "Cutting stone" | "Mining ore" => (
+            V::new(0.41 - 0.13 * cycle, 1.16 + 0.38 * cycle, 0.095),
+            true,
+        ),
+        "Teaching" | "Preparing lessons" => (V::new(0.5, 1.28 + 0.13 * cycle, 0.22), false),
         "Washing" => (
             V::new(0.32 - 0.14 * cycle, 1.23 + 0.27 * cycle, 0.09),
             false,
@@ -195,50 +211,37 @@ fn gesture(kind: Use, task: &'static str, time: f32, moving: bool, sleep: f32) -
     }
 }
 
-// Workplace aisles run from the threshold to the back row of stations.
-// Stop at the serving side for a customer, and turn toward the bench for work.
-pub(in crate::ford::meadow::view) fn pose(
-    g: &Meadow,
-    id: u64,
-    feet: &mut V,
-    dir: &mut V,
-) -> Option<Pose> {
-    let v = g.visit.filter(|v| v.person == id)?;
-    let (room, center, front, side) = layout(g, v.site)?;
-    let local = |x: f32, z: f32| center + room.scale.x * x * side + room.scale.z * z * front;
-    let customer =
-        v.checkout || v.action == "Shopping" || g.city.world.economy.residents[&id].leisure;
-    let (x, z, look) = match room.kind {
-        Homes => return None,
-        Commerce | Farms | Industry if customer => (0.12, 0.232, side),
-        Commerce | Farms | Industry => (-0.12, -0.235, -side),
-        School => (0., -0.15, -front),
-        Clinic => (0., 0.12, -side),
-        _ => (0., 0.08, side),
-    };
-    let u = v.progress;
-    let toward = if v.leaving { front } else { -front };
-    let door = local(0., 0.61);
-    let t = ((u - 0.62) / 0.38).clamp(0., 1.);
-    if u < 0.62 {
-        approach_step(feet, door, front, u / 0.62);
-    } else {
-        let station = local(x, z);
-        let aisle = local(0., z);
-        let along = door.distance(aisle);
-        let distance = (along + aisle.distance(station)) * smooth(t);
-        *feet = if distance <= along {
-            door - front * distance
-        } else {
-            aisle + side * x.signum() * (distance - along)
-        };
-    }
-    let angle = look.z.atan2(look.x) - toward.z.atan2(toward.x);
-    let (s, c) = (toward.z.atan2(toward.x) + angle.sin().atan2(angle.cos()) * smooth(t)).sin_cos();
-    *dir = V::new(c, 0., s);
-    Some(gesture(room.kind, v.action, g.time(), u < 1., 0.))
-}
 impl Pose {
+    // Hip and knee pivots correspond to the standing rig in figures::boot.
+    pub(in crate::ford::meadow::view) fn seated_drop(self, dwarf: bool, height: f32) -> f32 {
+        let hip = if dwarf { 0.61 } else { 0.914 };
+        self.sit * ((hip - 0.09) * height - self.seat_top)
+    }
+    pub(in crate::ford::meadow::view) fn position(
+        self,
+        x: f32,
+        y: f32,
+        height: f32,
+        dwarf: bool,
+    ) -> (f32, f32) {
+        if self.sleep > 0. {
+            // Rotate after applying the actual body proportions. A sleeping
+            // adult has the same stature as when standing beside the bed.
+            let (sin, cos) = (self.sleep * std::f32::consts::FRAC_PI_2).sin_cos();
+            return (x * cos - y * sin, x * sin + y * cos + sin * height * 0.16);
+        }
+        if self.sit > 0. {
+            let hip = if dwarf { 0.61 } else { 0.914 };
+            let leg = if dwarf { 0.308 } else { 0.442 };
+            let along = ((hip - y / height) / leg).clamp(0., 1.);
+            let floor_adjust = (self.seat_top - leg * height).max(0.);
+            let y = y - self.seated_drop(dwarf, height) * (1. - along)
+                + along * self.sit * floor_adjust;
+            return (x + along * leg * height * self.sit, y);
+        }
+        (x, y)
+    }
+
     pub(in crate::ford::meadow::view) fn prop(self, m: &mut Mesh) {
         let (Some(kind), Some(hand)) = (self.prop, self.reach) else {
             return;
@@ -261,7 +264,15 @@ impl Pose {
                 12,
                 BRASS,
             );
-        } else if matches!(self.task, "Cooking" | "Baking bread") {
+        } else if matches!(
+            self.task,
+            "Cooking"
+                | "Baking bread"
+                | "Preparing meals"
+                | "Kneading dough"
+                | "Preparing trays"
+                | "Cooling loaves"
+        ) {
             m.ring((grip - V::Y * 0.064).to_array(), 0.09, 0.18, 0.096, 12, OAK);
             m.ring(
                 (grip + V::Y * 0.031).to_array(),
@@ -318,4 +329,3 @@ impl Pose {
         }
     }
 }
-
