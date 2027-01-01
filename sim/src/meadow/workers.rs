@@ -60,6 +60,23 @@ fn plans_preserve_decision_order() {
     }
 }
 
+pub(super) fn independent<T: Send>(items: Vec<T>, grain: usize, work: impl Fn(T) + Send + Sync) {
+    use rayon::prelude::*;
+    if items.len() >= grain * 2 {
+        if let Some(pool) = POOL.as_ref() {
+            return pool.install(|| items.into_par_iter().with_min_len(grain).for_each(work));
+        }
+    }
+    items.into_iter().for_each(work);
+}
+
+#[test]
+fn independent_jobs_visit_each_slot_once() {
+    let mut values = vec![1; 3000];
+    independent(values.iter_mut().collect(), 256, |x| *x += 1);
+    assert!(values.iter().all(|&n| n == 2));
+}
+
 pub(super) fn join<A: Send, B: Send>(
     left: impl FnOnce() -> A + Send,
     right: impl FnOnce() -> B + Send,

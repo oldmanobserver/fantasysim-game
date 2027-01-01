@@ -1128,6 +1128,9 @@ impl City {
         if advance {
             self.invite_founders(&mut e);
         }
+        // Reserve scarce stock and seats in resident order. Only disjoint
+        // next-edge calculations are safe to defer until decisions finish.
+        let mut journeys = Vec::new();
         debug_assert_eq!(e.residents.len(), eligibility.len());
         for ((&id, r), (adult, toddler, duty, _)) in e.residents.iter_mut().zip(eligibility) {
             if self.riding(id) {
@@ -1552,12 +1555,19 @@ impl City {
                     }
                 }
             }
-            let next = r
-                .target
-                .and_then(|t| self.route_step(r.at, entrance(self, t)?, false));
-            r.blocked = r.target.is_some() && next.is_none();
-            r.next = next.unwrap_or(r.at);
+            let destination = r.target.and_then(|t| entrance(self, t));
+            if let Some(to) = destination.filter(|&to| to != r.at) {
+                journeys.push((r, to));
+            } else {
+                r.blocked = r.target.is_some() && destination.is_none();
+                r.next = r.at;
+            }
         }
+        workers::independent(journeys, 384, |(r, to)| {
+            let step = self.route_step(r.at, to, false);
+            r.blocked = step.is_none();
+            r.next = step.unwrap_or(r.at);
+        });
         if advance {
             e.life
                 .play(self.day(), self.minute(), &arenas, &e.residents, self);
