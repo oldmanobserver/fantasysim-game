@@ -60,6 +60,31 @@ fn plans_preserve_decision_order() {
     }
 }
 
+/// Spread the expensive wards first. Group sizing affects timing only,
+/// since no two towns can touch the same records during the local tick.
+pub(super) fn balance<T>(
+    mut items: Vec<T>,
+    threads: usize,
+    cost: impl Fn(&T) -> usize,
+) -> Vec<Vec<T>> {
+    let count = threads.max(1).min(items.len());
+    let mut loads = vec![0; count];
+    let mut groups: Vec<Vec<T>> = (0..count).map(|_| Vec::new()).collect();
+    items.sort_by_key(|t| std::cmp::Reverse(cost(t)));
+    for item in items {
+        let at = (0..count).min_by_key(|&i| loads[i]).unwrap();
+        loads[at] += cost(&item);
+        groups[at].push(item);
+    }
+    groups
+}
+#[test]
+fn balance_splits_neighbouring_large_towns() {
+    let batches = balance(vec![900, 900, 2, 2, 1, 1], 2, |&n| n);
+    assert_eq!(batches, vec![vec![900, 2, 1], vec![900, 2, 1]]);
+    assert!(balance(Vec::<usize>::new(), 2, |&n| n).is_empty());
+}
+
 pub(super) fn independent<T: Send>(items: Vec<T>, grain: usize, work: impl Fn(T) + Send + Sync) {
     use rayon::prelude::*;
     if items.len() >= grain * 2 {

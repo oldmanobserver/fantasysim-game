@@ -23,7 +23,7 @@ impl Province {
         self.advance_groups(threads);
     }
     fn advance_groups(&mut self, threads: usize) {
-        let mut towns: Vec<_> = self
+        let towns: Vec<_> = self
             .others
             .iter_mut()
             .map(|(&site, c)| {
@@ -31,9 +31,11 @@ impl Province {
                 c
             })
             .collect();
-        let batch = towns.len().div_ceil(threads).max(1);
+        let batches = workers::balance(towns, threads, |c| {
+            c.world.economy.residents.len() + c.world.plots.len() + 1
+        });
         workers::scope(threads > 1, |scope| {
-            let mut groups = towns.chunks_mut(batch);
+            let mut groups = batches.into_iter();
             let local = groups.next();
             for group in groups {
                 let run = move || {
