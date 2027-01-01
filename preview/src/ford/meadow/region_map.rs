@@ -82,6 +82,20 @@ impl Meadow {
                 self.paused = true;
                 self.tool = Inspect;
                 self.message = format!("District {}  /  Click the map button to return", k + 1);
+                if self.city.region_independent() {
+                    if let Some((other, i, _)) = self
+                        .city
+                        .border_roads(k)
+                        .into_iter()
+                        .find(|(_, _, built)| !*built)
+                    {
+                        self.camera.target = point(i);
+                        self.message = format!(
+                            "Build a road by the amber post to meet district {}",
+                            other + 1
+                        );
+                    }
+                }
                 self.refresh();
             }
         }
@@ -202,7 +216,18 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
             }
         }
     }
-    for w in city.wagons() {
+    if city.region_independent() {
+        let h = cell * 0.5;
+        for (from, _, to, _) in city.regional_links() {
+            let (x, z) = pos(from);
+            let (u, v) = pos(to);
+            c.rect([x + h - 1., z + h - 1., u - x + 2., v - z + 2.], GOLD);
+        }
+        for (x, z) in city.regional_markers() {
+            c.rect([55. + 580. * x, 77. + 580. * z, 6., 6.], [1., 0.48, 0.18]);
+        }
+    }
+    for w in city.wagons().iter().filter(|_| !city.region_independent()) {
         let (a, b) = pos(w.from);
         let (d, e) = pos(w.to);
         let h = cell / 2.;
@@ -227,32 +252,48 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
     let km = size.metres() as f32 / 1000.;
     c.text(
         l,
-        90.,
+        18.,
         2,
         &format!("{km:.1} km across   /   {:.2} sq km", km * km),
         WHITE,
     );
     c.text(
         l,
-        133.,
+        58.,
         1,
         &format!("Districts opened  {count}    /    Residents  {population}"),
         GOLD,
     );
-    c.text(
-        l,
-        169.,
-        0,
-        "Each square spans 640 m. Select a square to inspect.",
-        SOFT,
-    );
-    c.text(
-        l,
-        200.,
-        0,
-        "Gold is your location. White marks other settlements.",
-        SOFT,
-    );
+    let journeys = city.traffic_lines();
+    if city.region_independent() && !journeys.is_empty() {
+        for (j, line) in journeys.iter().take(5).enumerate() {
+            c.text(l, 89. + j as f32 * 23., 0, line, WHITE);
+        }
+    } else {
+        c.text(
+            l,
+            111.,
+            0,
+            "Each square spans 640 m. Select a square to inspect.",
+            SOFT,
+        );
+        c.text(
+            l,
+            144.,
+            0,
+            "Gold is your location. White marks other settlements.",
+            SOFT,
+        );
+        if city.region_independent() {
+            c.text(
+                l,
+                177.,
+                0,
+                "Meet a road at the same tile on both sides.",
+                GOLD,
+            );
+        }
+    }
     for (j, (label, tint)) in [
         ("Vale", [0.29, 0.46, 0.28]),
         ("Ridges", [0.46, 0.47, 0.43]),
@@ -394,9 +435,24 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
         Button::RegionMap(Op::Close),
         false,
     );
+    if city.region_independent() {
+        let roads = city.border_roads(k);
+        let count = roads.iter().filter(|r| r.2).count();
+        c.text(
+            l,
+            626.,
+            0,
+            &format!(
+                "District {}   /   {count} linked   /   {} to meet",
+                k + 1,
+                roads.len() - count
+            ),
+            GOLD,
+        );
+    }
     c.text(
         l,
-        641.,
+        654.,
         0,
         "Time pauses while the regional map is open.",
         SOFT,

@@ -299,3 +299,76 @@ fn ward_names_follow_their_town_and_clock() -> Result<(), String> {
     assert_eq!(c.town_name(0).as_deref(), Some("North Mill"));
     Ok(())
 }
+
+impl City {
+    /// Incoming border roads and whether this side already meets them.
+    /// Derived from saved lots so demolition and undo cannot leave stale links.
+    pub fn border_roads(&self, site: u16) -> Vec<(u16, Id, bool)> {
+        let Some(size) = self.region_size() else {
+            return vec![];
+        };
+        let n = size.side();
+        if site >= n * n {
+            return vec![];
+        }
+        let mut roads = Vec::new();
+        let built = |c: &City, i: Id| {
+            c.world
+                .lots
+                .get(&i)
+                .is_some_and(|l| l.kind.road() && l.built())
+        };
+        for (other, local, far, stride) in [
+            (site.wrapping_sub(n), 0, PLANE - SIDE, 1),
+            (site + n, PLANE - SIDE, 0, 1),
+            (site.wrapping_sub(1), 0, SIDE - 1, SIDE),
+            (site + 1, SIDE - 1, 0, SIDE),
+        ] {
+            if stride == SIDE && site / n != other / n {
+                continue;
+            }
+            let Some(town) = self.regional_city(other) else {
+                continue;
+            };
+            for offset in 0..SIDE {
+                if built(town, far + offset * stride) {
+                    let i = local + offset * stride;
+                    roads.push((
+                        other,
+                        i,
+                        self.regional_city(site).is_some_and(|c| built(c, i)),
+                    ));
+                }
+            }
+        }
+        roads
+    }
+}
+#[test]
+fn paired_roads_persist_disconnect_and_reconnect() -> Result<(), String> {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.found_region(Extent::Village);
+    let edge = SIDE * 41 - 1;
+    let paired = SIDE * 40;
+    assert_eq!(c.edit(edge, edge, Road), 1);
+    assert_eq!(c.border_roads(13), vec![(12, paired, false)]);
+    c.enter_district(13)?;
+    c.edit(paired + SIDE, paired + SIDE, Road);
+    assert!(c.regional_links().is_empty());
+    c.edit(paired, paired, Road);
+    let links = vec![(12, edge, 13, paired)];
+    assert_eq!(c.regional_links(), links);
+    c.restore(&c.encode()?)?;
+    assert_eq!(c.regional_links(), links);
+    c.edit(paired, paired, Erase);
+    assert!(c.regional_links().is_empty());
+    c.edit(paired, paired, Road);
+    assert_eq!(c.regional_links(), links);
+    c.enter_district(14)?;
+    c.edit(edge, edge, Road);
+    c.enter_district(15)?;
+    c.edit(paired, paired, Road);
+    assert!(c.border_roads(15).is_empty());
+    assert_eq!(c.regional_links(), links);
+    Ok(())
+}

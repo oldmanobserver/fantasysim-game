@@ -5,6 +5,25 @@ use crate::ford::meadow::regions::caravan_pose;
 
 pub(super) fn towns(g: &Meadow, m: &mut Mesh) {
     if g.city.region_independent() {
+        let site = g.city.district_number();
+        let n = g.city.region_size().unwrap().side();
+        for (other, i, linked) in g.city.border_roads(site) {
+            let delta = i32::from(other) - i32::from(site);
+            let outward = if delta.abs() == i32::from(n) {
+                V::Z
+            } else {
+                V::X
+            } * delta.signum() as f32;
+            let p = point(i);
+            let foot = p + V::Y * g.relief.rise(p) + outward * 1.22;
+            let color = if linked {
+                [0.16, 0.86, 0.52]
+            } else {
+                [1., 0.59, 0.11]
+            };
+            block(m, foot, 0.21, 1.72, 0.21, WOOD);
+            block(m, foot + V::Y * 1.50, 0.45, 0.41, 0.45, color);
+        }
         return;
     }
     let seed = g.city.world.seed;
