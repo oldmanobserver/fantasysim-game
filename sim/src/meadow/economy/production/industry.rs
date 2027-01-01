@@ -125,7 +125,15 @@ const RECIPES: &[Recipe] = &[
     (Iron, &[(Ore, 1), (Charcoal, 1)]),
     (Charcoal, &[(Timber, 1)]),
     (Leather, &[(Hide, 1)]),
+    (Paper, &[(Rags, 2)]),
     (Paper, &[(Flax, 1)]),
+    (Charcoal, &[(Offcut, 3)]),
+    (Armour, &[(Iron, 3), (Leather, 1)]),
+    (Nail, &[(Iron, 1)]),
+    (Axle, &[(Boards, 2), (Iron, 1)]),
+    (RoofTile, &[(Clay, 1), (Charcoal, 1)]),
+    (Table, &[(Boards, 2), (Nail, 1)]),
+    (Dye, &[(Fruit, 2)]),
     (Cloth, &[(Thread, 2)]),
     (Thread, &[(Wool, 1)]),
     (Thread, &[(Flax, 1)]),
@@ -138,10 +146,30 @@ impl Production {
         {
             return false;
         }
+        let mut quality = 100;
         for &(g, n) in inputs {
+            let mut need = n;
+            for l in self.lots.values().filter(|l| {
+                l.good == g && l.place == site && l.carrier.is_none() && l.reserved.is_none()
+            }) {
+                quality = quality.min(l.quality);
+                need = need.saturating_sub(l.units);
+                if need == 0 {
+                    break;
+                }
+            }
             self.use_units(site, g, n);
         }
-        self.deposit(site, good, 1, day);
+        let key = self.deposit(site, good, 1, day);
+        self.lots.get_mut(&key).unwrap().quality = quality;
+        let scrap = match good {
+            Coat | Tent | Shoes => Some(Rags),
+            Bed | Chair | Wheel | Table | Axle => Some(Offcut),
+            _ => None,
+        };
+        if let Some(scrap) = scrap {
+            self.deposit(site, scrap, 1, day);
+        }
         self.finished.insert(site, good);
         true
     }
@@ -208,7 +236,7 @@ impl Production {
     pub(super) fn qualified(rank: u8, g: Good) -> bool {
         match g {
             Coach => rank >= 2,
-            Wagon | Blade | Shield | Book | Tack => rank >= 1,
+            Wagon | Blade | Shield | Book | Tack | Armour => rank >= 1,
             _ => true,
         }
     }
@@ -345,4 +373,23 @@ fn retail_neither_mints_cash_nor_duplicates_clothing() {
     assert!(!p.settle_sale(f, 3, 2, Coat, 4));
     assert_eq!(f.households[&2].cash, 6);
     assert_eq!(f.firms[&3].cash, 4);
+}
+
+#[test]
+fn wheel_quality_follows_iron_and_offcuts_can_replace_timber() {
+    let mut p = Production::default();
+    let iron = p.deposit(1, Iron, 3, 1);
+    p.lots.get_mut(&iron).unwrap().quality = 74;
+    p.deposit(1, Boards, 3, 1);
+    for day in 1..=3 {
+        assert!(p.make(1, day, (Wheel, &[(Iron, 1), (Boards, 1)])));
+    }
+    assert!(p
+        .lots
+        .values()
+        .filter(|l| l.good == Wheel)
+        .all(|l| l.quality == 74));
+    assert_eq!(p.available(1, Offcut), 3);
+    assert!(p.make(1, 4, (Charcoal, &[(Offcut, 3)])));
+    assert!(p.balanced());
 }

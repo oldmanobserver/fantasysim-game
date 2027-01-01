@@ -56,6 +56,14 @@ pub enum Good {
     Flax,
     Tent,
     Kit,
+    Rags,
+    Offcut,
+    Table,
+    RoofTile,
+    Armour,
+    Nail,
+    Axle,
+    Dye,
 }
 use Good::*;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -462,6 +470,7 @@ impl Production {
                         Hide,
                         Tallow,
                         Grain,
+                        Fruit,
                         Timber,
                     ],
                 );
