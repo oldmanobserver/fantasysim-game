@@ -108,6 +108,9 @@ struct Ledger {
     round: u16,
     #[serde(default)]
     roster: [u64; 4],
+    // Alternating Kites and Drakes. Zero denotes a club stand-in.
+    #[serde(default)]
+    wings: [u64; 4],
     #[serde(default)]
     completed: u64,
     #[serde(default)]
@@ -228,7 +231,7 @@ impl StreetLife {
                 l.contest = Contest::default();
                 {
                     let mut entrants = [0; 4];
-                    let eligible = residents
+                    let mut eligible = residents
                         .iter()
                         .filter(|(who, r)| {
                             Sport::favorite(**who) == sport
@@ -246,9 +249,18 @@ impl StreetLife {
                     };
                     // Visiting clubs occupy the second half of the start list.
                     let local = if l.guest.is_some() { lanes / 2 } else { lanes };
-                    for (slot, who) in entrants[..local].iter_mut().zip(eligible) {
+                    for (slot, who) in entrants[..local].iter_mut().zip(eligible.by_ref()) {
                         *slot = who;
                     }
+                    l.wings = [0; 4];
+                    if sport == Sport::Skyball {
+                        for (i, wing) in l.wings.iter_mut().enumerate() {
+                            if i % 2 < local {
+                                *wing = eligible.next().unwrap_or_default();
+                            }
+                        }
+                    }
+                    selected.extend(l.wings);
                     selected.extend(entrants);
                     l.roster = entrants;
                     if sport != Sport::Skyball {
@@ -311,7 +323,8 @@ impl StreetLife {
                         alliances::NAMES[guest],
                     );
                 }
-                for (i, who) in l.roster.into_iter().enumerate() {
+                for (i, who) in l.roster.into_iter().chain(l.wings).enumerate() {
+                    let i = if sport == Sport::Skyball { i % 2 } else { i };
                     if who != 0 && residents.contains_key(&who) {
                         let stats = self.careers.entry(who).or_default();
                         stats[0] += 1;
@@ -380,6 +393,14 @@ impl StreetLife {
                     && l.league.valid()
                     && l.roster.iter().enumerate().all(|(i, &who)| {
                         who == 0 || (who <= e.next_id && !l.roster[..i].contains(&who))
+                    })
+                    && l.wings.iter().enumerate().all(|(i, &who)| {
+                        who == 0
+                            || (city.sport_at(id) == Some(Sport::Skyball)
+                                && who <= e.next_id
+                                && (i % 2 == 0 || l.guest.is_none())
+                                && !l.roster.contains(&who)
+                                && !l.wings[..i].contains(&who))
                     })
                     && city.sport_at(id).map_or_else(
                         || l.contest == Contest::default() && l.round == 0,
@@ -754,7 +775,10 @@ impl City {
                     let region = b.guest.map_or("Local", |i| alliances::NAMES[i]);
                     lines.push(format!("Day {}   {state}   {region}", b.cup_day));
                     if sport == Sport::Skyball {
-                        lines.push(format!("Kites {} - {} Drakes", b.score[0], b.score[1]));
+                        lines.push(format!(
+                            "Kites {} - {} Drakes   3v3",
+                            b.score[0], b.score[1]
+                        ));
                     } else {
                         lines.extend(b.contest.lines(sport));
                         if let Some(who) = b
@@ -1068,6 +1092,35 @@ mod tests {
         assert!(c.validate_economy());
         assert!(c.valid_finance());
         assert!(!c.venue_lines(arena).is_empty());
+    }
+
+    #[test]
+    fn skyball_sides_share_the_result() -> Result<(), String> {
+        let mut c = City::festival([36, 12, 16, 30, 24])?;
+        let id = c.next_arena(None).unwrap();
+        let b = &c.world.economy.life.ledgers[&id];
+        let lineup = [
+            b.roster[0],
+            b.roster[1],
+            b.wings[0],
+            b.wings[1],
+            b.wings[2],
+            b.wings[3],
+        ];
+        assert!(lineup.iter().all(|&who| who != 0), "{lineup:?}");
+        c.restore(&c.encode()?)?;
+        while c.minute() < 1260 {
+            c.step();
+        }
+        let life = &c.world.economy.life;
+        let score = life.ledgers[&id].score;
+        for (i, who) in lineup.into_iter().enumerate() {
+            assert_eq!(
+                life.careers[&who],
+                [1, u32::from(score[i % 2] > score[1 - i % 2])]
+            );
+        }
+        Ok(())
     }
 
     #[test]

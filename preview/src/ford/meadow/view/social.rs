@@ -357,39 +357,13 @@ pub(super) fn spectator(g: &Meadow, id: Id, seat: u32, m: Option<&mut Mesh>) -> 
         }
         return Some((center + delta + V::Y * local.y, -delta));
     }
-    let along = V::Z;
-    let side = V::X;
-    let (w, d) = (3., 3.);
     if let Some(mesh) = live_mesh {
-        let t = g.time() * 2.;
-        let a = center + side * (w * 0.61 * t.sin()) + V::Y * (1.695 + 0.48 * t.cos().powi(2));
-        // Two club pennants follow the ball in opposing arcs.
-        for (sign, color) in [(-1., BERRY), (1., EMERALD)] {
-            let player = center
-                + side * (sign * w * 0.32 * t.cos())
-                + along * (sign * d * 0.26)
-                + V::Y * (1.18 + 0.15 * (t * 2. + sign).sin());
-            mesh.ring(player.to_array(), 0.119, 0.06, 0.23, 6, color);
-            mesh.ring(
-                (player + V::Y * 0.23).to_array(),
-                0.08,
-                0.046,
-                0.115,
-                6,
-                COPPER,
-            );
-            for wing in [-1., 1.] {
-                let tip = player + along * wing * 0.19 + V::Y * (0.18 + 0.065 * (t * 5.).sin());
-                mesh.tri(
-                    (player + V::Y * 0.145).to_array(),
-                    tip.to_array(),
-                    (player + side * sign * 0.23 + V::Y * 0.12).to_array(),
-                    CREAM,
-                );
-            }
+        let first = mesh.0.len();
+        athletes::skyball(mesh, g.time());
+        for v in &mut mesh.0[first..] {
+            let pos = center + V::new(v[0], v[1], v[2]);
+            v[..3].copy_from_slice(&pos.to_array());
         }
-        mesh.ring(a.to_array(), 0.114, 0., 0.116, 7, CREAM);
-        mesh.ring((a - V::Y * 0.115).to_array(), 0., 0.114, 0.115, 7, COPPER);
     }
     Some((center + delta + V::Y * local.y, -delta))
 }

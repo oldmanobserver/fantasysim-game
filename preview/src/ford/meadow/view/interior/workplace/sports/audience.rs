@@ -5,7 +5,9 @@ use super::*;
 use std::collections::BTreeMap;
 
 pub(in crate::ford::meadow::view) fn court(k: Kind, p: V) -> V {
-    if k == Archery {
+    if k == Arena {
+        V::new(p.x * 0.945, p.y, p.z * 0.8 - 0.54)
+    } else if k == Archery {
         V::new(p.x * 0.9, p.y, p.z * 0.75 - 0.45)
     } else {
         V::new(p.x * 0.89, p.y, p.z * 0.78 - 0.54)

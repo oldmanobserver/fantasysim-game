@@ -42,6 +42,86 @@ fn athlete(m: &mut Mesh, p: V, c: Color, face: V, stride: f32, hands: [V; 2]) {
     }
 }
 
+// Two keepers and four wings. Travel along staggered lanes so a
+// change of possession can never place opponents in the same spot.
+fn formation(t: f32) -> [V; 6] {
+    std::array::from_fn(|i| {
+        let s = if i % 2 == 0 { -1. } else { 1. };
+        let wave = (t * 0.78).sin();
+        let (x, z) = match i / 2 {
+            0 => (
+                s * (1.29 + 0.08 * (t * 1.3).sin()),
+                0.245 * (t * 1.1 + s).sin(),
+            ),
+            1 => (s * 0.45 + 0.52 * wave, -0.89 + 0.14 * (t + s).cos()),
+            _ => (s * 0.44 + 0.58 * wave, 0.89 + 0.14 * (t * 1.4 + s).sin()),
+        };
+        V::new(x, 0.936 + 0.08 * (t * 3. + i as f32).sin().abs(), z)
+    })
+}
+pub(super) fn skyball(m: &mut Mesh, t: f32) {
+    let players = formation(t);
+    let path = [0, 2, 4, 6, 1, 5, 3, 7];
+    let beat = t * 0.72;
+    let at = |k: usize| match path[k % 8] {
+        6 => V::new(1.77, 1.72, 0.),
+        7 => V::new(-1.77, 1.72, 0.),
+        i => players[i] + V::Y * 0.58 + V::X * if i % 2 == 0 { 0.22 } else { -0.22 },
+    };
+    let u = beat.fract();
+    let ball = at(beat as usize).lerp(at(beat as usize + 1), u) + V::Y * (1.72 * u * (1. - u));
+    for (i, p) in players.into_iter().enumerate() {
+        let color = if i % 2 == 0 {
+            [0.91, 0.035, 0.11]
+        } else {
+            [0.025, 0.28, 0.84]
+        };
+        let aim = ball - p;
+        let face = V::new(aim.x, 0., aim.z).normalize_or_zero();
+        let lateral = face.cross(V::Y);
+        let hands = [-1., 1.].map(|s| {
+            p + V::Y * 0.39
+                + face * 0.19
+                + lateral * s * 0.107
+                + V::Y * if aim.length() < 0.86 { 0.15 } else { 0. }
+        });
+        athlete(m, p, color, face, (t * 4. + i as f32).sin(), hands);
+        for s in [-1., 1.] {
+            let root = p + V::Y * 0.4 - face * 0.075;
+            let tip = root + lateral * s * 0.245 - face * 0.157
+                + V::Y * (0.042 * (t * 6. + i as f32).sin());
+            m.tri(
+                root.to_array(),
+                tip.to_array(),
+                (root - V::Y * 0.135 - face * 0.072).to_array(),
+                if i < 2 { COPPER } else { CREAM },
+            );
+        }
+    }
+    m.ring(ball.to_array(), 0.087, 0., 0.091, 8, CREAM);
+    m.ring(
+        (ball - V::Y * 0.091).to_array(),
+        0.,
+        0.087,
+        0.091,
+        8,
+        COPPER,
+    );
+}
+
+#[test]
+fn skyball_teams_keep_separation() {
+    for tick in 0..2400 {
+        let p = formation(tick as f32 / 10.);
+        for (i, a) in p.iter().enumerate() {
+            assert!(a.x.hypot(a.z) < 1.68);
+            for b in &p[..i] {
+                assert!((a.x - b.x).hypot(a.z - b.z) > 0.48);
+            }
+        }
+    }
+}
+
 fn drake(m: &mut Mesh, angle: f32, t: f32, lane: usize) {
     let (x, z) = angle.sin_cos();
     let orbit = 0.675 + lane as f32 * 0.08;
