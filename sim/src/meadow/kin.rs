@@ -13,6 +13,8 @@ pub(super) struct Family {
     settlement: Option<Settlement>,
     generation: u32,
     history: VecDeque<Recovery>,
+    #[serde(default, skip_serializing_if = "VecDeque::is_empty")]
+    successions: VecDeque<Succession>,
     head: u64,
     pub(super) last_birth: Option<u64>,
     since: u64,
@@ -45,9 +47,27 @@ impl Society {
         self.population.families.get(&h)?.background
     }
 }
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Succession {
+    district: u16,
+    day: u64,
+    former: u64,
+    successor: u64,
+    firms: u32,
+    obligations: i64,
+}
 impl Family {
     fn valid_history(&self) -> bool {
-        self.history.len() <= 4
+        self.successions.len() <= 32
+            && self.successions.iter().all(|s| {
+                s.former != 0
+                    && s.successor != 0
+                    && s.former != s.successor
+                    && s.obligations >= 0
+                    && s.firms <= u32::from(SIZE)
+            })
+            && self.history.len() <= 4
             && self.history.iter().enumerate().all(|(i, e)| {
                 e.generation <= self.generation
                     && (0..=60).contains(&e.bills)
@@ -88,6 +108,7 @@ impl Family {
             parent.head
         };
         self.generation = parent.generation.saturating_add(1);
+        self.successions.clone_from(&parent.successions);
         self.history.clone_from(&parent.history);
         // The parent retains the live observation when a child takes a new lease.
         self.history.retain(|e| e.result != Result90::Pending);
@@ -165,6 +186,7 @@ impl City {
         members: &[u64],
         day: u64,
     ) -> Option<[u64; 2]> {
+        let district = self.district_number();
         let w = &mut self.world;
         let p = &mut w.society.population;
         let settlement = if p
@@ -221,6 +243,19 @@ impl City {
                 if let Some(m) = &mut w.finance.housing {
                     m.pass_deed(home, w.archive.through, old, f.head);
                 }
+                // Historical IDs are always paired with the original town.
+                // Keep distant branches from resolving them as local residents.
+                if f.successions.len() >= 32 {
+                    f.successions.pop_front();
+                }
+                f.successions.push_back(Succession {
+                    district,
+                    day,
+                    former: old,
+                    successor: f.head,
+                    firms: f.inherited_firms,
+                    obligations: f.inherited_loan + f.inherited_bills,
+                });
                 p.successions += 1;
                 w.lineage.succeed(w.archive.through, home, old, f.head);
             }
@@ -388,6 +423,16 @@ impl City {
             if f.inherited_bills > 0 {
                 lines.push(format!("Inherited bills {} crowns", f.inherited_bills));
             }
+        }
+        for event in f.successions.iter().rev() {
+            lines.push(format!(
+                "Map {} day {} / #{} to #{}",
+                event.district, event.day, event.former, event.successor
+            ));
+            lines.push(format!(
+                "{} firms / {} crowns owed",
+                event.firms, event.obligations
+            ));
         }
         if !f.history.is_empty() {
             lines.push(format!(
@@ -646,6 +691,15 @@ fn child_inherits_shared_savings() {
     }
     let f = &c.world.society.population.families[&home];
     assert_eq!(f.head, child);
+    let last = f.successions.back().unwrap();
+    assert_eq!(
+        (last.former, last.successor, last.obligations),
+        (1, child, f.inherited_bills + f.inherited_loan)
+    );
+    let mut branch = Family::default();
+    branch.inherit_record(f);
+    branch.cross(1, &BTreeMap::new());
+    assert_eq!(branch.successions, f.successions);
     assert_eq!(f.generation, 1);
     assert_eq!(f.history[0].result, Result90::Struggling);
     assert!((18..=20).contains(&f.inherited_bills));
