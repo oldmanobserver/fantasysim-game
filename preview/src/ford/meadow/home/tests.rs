@@ -803,11 +803,23 @@ fn capture_first_settlement() -> Result<(), Box<dyn std::error::Error>> {
     let out = std::env::temp_dir().join("vale-guide-frames");
     fs::create_dir_all(&out)?;
     println!("{}", out.display());
-    for name in ["new", "party", "camp", "index"] {
+    for name in ["new", "party", "camp", "selected", "story", "index"] {
         match name {
             "new" => g.enter(New),
             "party" => g.choose_home(GuideStart),
             "camp" => g.choose_home(Depart),
+            "selected" => g.act(Button::Follow(Focus::Person(
+                *g.city
+                    .world
+                    .camp
+                    .as_ref()
+                    .unwrap()
+                    .people
+                    .keys()
+                    .next()
+                    .unwrap(),
+            ))),
+            "story" => g.act(Button::Pioneer(pioneers::Action::Find)),
             _ => g.act(Button::Pioneer(pioneers::Action::Index(0))),
         }
         g.render(&mut gpu, 1280, 720);

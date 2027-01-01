@@ -97,7 +97,7 @@ impl Meadow {
     }
 }
 fn index(c: &mut Canvas<Button>, p: PioneerRecord, i: u8) {
-    let area = [366., 62., 548., 388.];
+    let area = [366., 62., 548., 480.];
     c.buttons.push((area, Button::Ignore));
     c.panel(area, BG);
     c.fitted(
@@ -137,7 +137,66 @@ fn index(c: &mut Canvas<Button>, p: PioneerRecord, i: u8) {
             i == j as u8,
         );
     }
-    c.button([642., 401., 256., 35.], "Hide guide", Pioneer(Hide), false);
+    c.button([741., 484., 157., 35.], "Hide guide", Pioneer(Hide), false);
+    let (tools, problem, response, target) = [
+        (
+            "Inspect the camp / Space pauses time",
+            "No food showing in camp?",
+            "Check packed meals. Give the adults time to unload.",
+            2,
+        ),
+        (
+            "Inspect stores / Watch the first dawn",
+            "Harvest failed?",
+            "Keep seed for planting. Check wild food and stored portions.",
+            7,
+        ),
+        (
+            "Road and Zone / Connect a home to a shop",
+            "Missing supplier?",
+            "Trace the delivery back to its farm and check road access.",
+            15,
+        ),
+        (
+            "People / Open a resident's journal",
+            "No wages coming in?",
+            "Find a funded job before counting on a family's next payday.",
+            18,
+        ),
+        (
+            "Inspect / Compare floors and household size",
+            "Too crowded to wait for an expansion?",
+            "Check available beds and zone a larger plot nearby.",
+            19,
+        ),
+        (
+            "Treasury / Compare income with ongoing costs",
+            "No horse for a journey?",
+            "Check fodder, available animals and the coach yard.",
+            28,
+        ),
+        (
+            "Map / Inspect both ends of a trade route",
+            "Imports stopped?",
+            "Check the border roads and the other town's surplus.",
+            32,
+        ),
+        (
+            "Council and History / Read the household records",
+            "Recovery stalled?",
+            "Trace blocked food deliveries and check the next meal.",
+            30,
+        ),
+    ][i as usize];
+    c.fitted(382., 401., 512., 0, tools, GOLD);
+    c.fitted(382., 425., 512., 0, problem, WHITE);
+    c.fitted(382., 447., 512., 0, response, SOFT);
+    c.button(
+        [382., 484., 170., 35.],
+        &format!("Review {target}"),
+        Pioneer(Jump(target)),
+        false,
+    );
     for j in 0..5 {
         let n = i * 5 + j + 1;
         let bit = 1u64 << (n - 1);
@@ -172,7 +231,7 @@ fn index(c: &mut Canvas<Button>, p: PioneerRecord, i: u8) {
         );
     }
     c.button(
-        [382., 401., 252., 35.],
+        [558., 484., 177., 35.],
         "Return to town",
         Pioneer(Jump(p.chapter)),
         false,
