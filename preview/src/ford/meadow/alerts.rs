@@ -63,6 +63,20 @@ impl Card {
             home: None,
         }
     }
+    // Priority controls ordering. The heading tells the player whether a
+    // choice is involved, even when a deadline makes it urgent.
+    fn heading(&self) -> (&'static str, [f32; 3]) {
+        match (self.key, self.priority) {
+            (Key::Hearing(_), Urgent) => ("Decision due today", RED),
+            (Key::Hearing(_), _) => ("Council decision", GOLD),
+            (Key::Petition(_, _, false), _) => ("Optional decision", GOLD),
+            (Key::Petition(_, _, true), _) => ("In progress / tracked daily", SOFT),
+            (Key::Attack, Decision) => ("Action available", GOLD),
+            (_, Urgent) => ("Urgent problem", RED),
+            (_, Warning) => ("Problem to check", RED),
+            _ => ("For information", SOFT),
+        }
+    }
     fn at(mut self, id: Option<Id>) -> Self {
         self.home = id;
         self
@@ -90,10 +104,12 @@ fn notices(city: &City) -> Vec<Card> {
     if w.defense.active {
         out.push(Card::new(
             Key::Attack,
-            if w.defense.engaged() && w.defense.threats {
+            if !w.defense.engaged() {
+                Decision
+            } else if w.defense.threats {
                 Urgent
             } else {
-                Decision
+                Information
             },
             if !w.defense.engaged() {
                 "Response finished"
@@ -102,8 +118,10 @@ fn notices(city: &City) -> Vec<Card> {
             } else {
                 "Defense drill"
             },
-            if w.defense.engaged() {
-                "Review your defensive response."
+            if w.defense.engaged() && !w.defense.threats {
+                "Practice only. No attack."
+            } else if w.defense.engaged() {
+                "Check the city defense response."
             } else {
                 "Stand down to release residents."
             },
@@ -115,7 +133,7 @@ fn notices(city: &City) -> Vec<Card> {
             Key::Hearing(day),
             if city.day() == day { Urgent } else { Decision },
             title,
-            format!("Decision needed by Day {day}"),
+            format!("Decide by Day {day} or defer to council"),
             Tray(15),
         ));
     }
@@ -178,13 +196,14 @@ fn notices(city: &City) -> Vec<Card> {
         out.push(
             Card::new(
                 Key::Crowding,
-                Warning,
+                if city.crowding(id).3 >= city.family(id).0.saturating_sub(city.household_room(id))
+                {
+                    Information
+                } else {
+                    Warning
+                },
                 title,
-                format!(
-                    "{} residents in a home for {}",
-                    city.family(id).0,
-                    city.household_room(id)
-                ),
+                city.sleeping_plan(id),
                 Button::Locate(id),
             )
             .at(Some(id)),
@@ -461,12 +480,7 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
         let Some(card) = b.visible().nth(index) else {
             continue;
         };
-        let (label, color) = match card.priority {
-            Urgent => ("Urgent", RED),
-            Decision => ("Decision", GOLD),
-            Warning => ("Warning", RED),
-            Information => ("Information", SOFT),
-        };
+        let (label, color) = card.heading();
         c.rect([949., y, 2., 95.], color);
         line(c, y + 2., label, color);
         line(c, y + 20., &card.title, WHITE);
@@ -678,6 +692,21 @@ mod tests {
             .contains_key(&g.selected.unwrap()));
     }
 
+    #[test]
+    fn purpose_survives_urgency_and_acceptance() {
+        let heading = |key, p| Card::new(key, p, "", "", Button::Ignore).heading().0;
+        assert_eq!(heading(Key::Hearing(7), Urgent), "Decision due today");
+        assert_eq!(
+            heading(Key::Petition(2, 3, false), Decision),
+            "Optional decision"
+        );
+        assert_eq!(
+            heading(Key::Petition(2, 3, true), Information),
+            "In progress / tracked daily"
+        );
+        assert_eq!(heading(Key::Attack, Information), "For information");
+        assert_eq!(heading(Key::Food, Urgent), "Urgent problem");
+    }
     #[test]
     fn every_visible_alert_is_clickable_across_pages() {
         let mut g = town();
