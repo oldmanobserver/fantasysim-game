@@ -2326,8 +2326,8 @@ impl Meadow {
             self.world = false;
             self.mark = true;
         }
-        self.hud |=
-            self.zone.overlay && (self.mark || self.pan || self.orbit) && self.zone_active();
+        self.hud |= (self.zone.overlay && self.zone_active() || self.inspector.labels)
+            && (self.mark || self.pan || self.orbit || self.actors);
         if self.actors {
             g.layer(3, &view::world_people(self));
             self.actors = false

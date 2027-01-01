@@ -406,3 +406,85 @@ fn shop_bond_offsets_arrears_once_then_receivers_settle() -> Result<(), String> 
     assert_eq!(f.firms[&id].cash, 3);
     Ok(())
 }
+
+impl City {
+    /// The selected unit's ledger only. A vacant unit must never inherit a
+    /// neighbouring account or fall back to the first business in town.
+    pub fn unit_statement(&self, id: Id) -> Vec<String> {
+        let f = &self.world.finance;
+        let b = &self.world.banking;
+        let (a, debt, detail) = if let Some(a) = f.firms.get(&id) {
+            (
+                a,
+                b.firm_debt(id),
+                vec![
+                    format!("Sales {}   Payroll {}", a.sales, a.wages),
+                    format!("Costs {}   Levy {}", a.overhead, a.levy),
+                    format!("Net profit {:+}", a.profit()),
+                ],
+            )
+        } else if let Some(a) = f.households.get(&id) {
+            (
+                a,
+                b.household_debt(id),
+                vec![
+                    format!("Wages {}   Spent {}", a.wages, a.sales),
+                    format!("Levy {}", a.levy),
+                ],
+            )
+        } else {
+            return vec![];
+        };
+        let mut lines = vec![
+            format!("Cash {}   Property value {}", a.cash, a.value),
+            format!("Latest settlement   Day {}   Crowns", f.through),
+        ];
+        lines.extend(detail);
+        if debt > 0 {
+            lines.push(format!("Loan balance {debt} crowns"));
+        }
+        if let Some(l) = f.leases.get(&id) {
+            lines.push(format!("Rent {}/day   Last paid {}", l.rate, l.paid));
+            if l.deposit > 0 {
+                lines.push(format!("Lease deposit {} crowns", l.deposit));
+            }
+            if l.arrears > 0 {
+                let state = if l.defaulted { "Default" } else { "Late" };
+                lines.push(format!("{state}   {} crowns in arrears", l.arrears));
+            }
+        }
+        lines
+    }
+}
+
+#[test]
+fn inspector_statement_isolates_lease_and_net_of_one_unit() -> Result<(), String> {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let at = tile(44, 46).unwrap();
+    c.author(creator::Action::Village, at, at)?;
+    while c.day() < 3 {
+        c.step();
+    }
+    let id = *c
+        .world
+        .finance
+        .firms
+        .iter()
+        .find(|(_, a)| a.cash > 3)
+        .unwrap()
+        .0;
+    c.lease_rate(Some(id), 2);
+    let before = c.encode()?;
+    let lines = c.unit_statement(id);
+    let firm = &c.world.finance.firms[&id];
+    assert!(lines.contains(&format!("Net profit {:+}", firm.profit())));
+    assert!(lines.contains(&"Lease deposit 2 crowns".to_string()));
+    let home = *c.world.finance.households.keys().next().unwrap();
+    assert!(!c
+        .unit_statement(home)
+        .iter()
+        .any(|s| s.contains("profit") || s.contains("deposit")));
+    assert!(c.unit_statement(SIZE).is_empty());
+    assert_eq!(before, c.encode()?);
+    Ok(())
+}

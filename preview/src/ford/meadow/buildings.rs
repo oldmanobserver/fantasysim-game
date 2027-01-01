@@ -752,5 +752,16 @@ fn capture_buildings() -> Result<(), Box<dyn std::error::Error>> {
     assert!(g.flight.destination.is_none());
     g.camera.radius = g.zoom;
     capture(&mut g, "inspect");
+    for (tab, name) in [
+        (inspector::Tab::People, "people"),
+        (inspector::Tab::Visitors, "visitors"),
+        (inspector::Tab::Business, "operations"),
+    ] {
+        g.act(Button::InspectSite(inspector::Action::Tab(tab)));
+        capture(&mut g, name);
+    }
+    g.act(Button::InspectSite(inspector::Action::Watch));
+    g.act(Button::InspectSite(inspector::Action::Labels));
+    capture(&mut g, "watch");
     Ok(())
 }

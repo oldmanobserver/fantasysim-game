@@ -73,6 +73,18 @@ impl Meadow {
                 )
             })
     }
+    pub(super) fn tour_place(&mut self, mut pool: Vec<u64>) {
+        pool.retain(|&id| available(self, id));
+        let Some(first) = self.subject(&pool) else {
+            self.message = "No available walkers at this property".into();
+            return;
+        };
+        self.start_observing(first);
+        self.switch_view();
+        self.tour.pool = pool;
+        self.tour.seen.insert(first);
+        self.direct_tour(0.);
+    }
     pub(super) fn tour_action(&mut self, action: Action) {
         self.hud = true;
         match action {

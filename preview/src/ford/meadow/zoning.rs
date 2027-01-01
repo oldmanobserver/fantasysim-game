@@ -862,7 +862,7 @@ pub(super) fn overlay(c: &mut Canvas<Button>, g: &Meadow) {
     let right = V::new(r, 0., -s);
     let up = right.cross(view);
     let pixels = g.size.1 as f32 / (2. * g.scale() * 0.39_f32.tan());
-    selection(c, g, |p| {
+    let project = |p: V| {
         let delta = p - eye;
         let depth = delta.dot(view);
         (depth > 0.08).then(|| {
@@ -871,7 +871,9 @@ pub(super) fn overlay(c: &mut Canvas<Button>, g: &Meadow) {
                 360. - delta.dot(up) * pixels / depth,
             )
         })
-    });
+    };
+    selection(c, g, project);
+    inspector::overlay(c, g, project);
     if !estates && (!g.zone.overlay || !g.zone_active()) {
         return;
     }

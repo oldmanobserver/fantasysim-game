@@ -2,7 +2,10 @@
 use super::super::ui::{Canvas, GOLD, SOFT, WHITE};
 use super::*;
 use Button::InspectSite as I;
+mod business;
 mod people;
+mod watch;
+pub(super) use watch::overlay;
 
 #[derive(Clone, Copy, PartialEq, Default)]
 pub(super) enum Tab {
@@ -10,6 +13,7 @@ pub(super) enum Tab {
     Overview,
     People,
     Visitors,
+    Business,
     Property,
 }
 #[derive(Clone, Copy, PartialEq)]
@@ -19,6 +23,10 @@ pub(super) enum Action {
     Site(Id),
     Person(u64),
     Track(u64),
+    Labels,
+    Watch,
+    Tour,
+    Inside,
     Journal(u64),
     Return,
     Manage,
@@ -29,6 +37,8 @@ pub(super) enum Action {
 #[derive(Default)]
 pub(super) struct State {
     manage: Option<Id>,
+    watch: bool,
+    pub(super) labels: bool,
     person: Option<u64>,
     return_to: Option<Id>,
     tab: Tab,
@@ -84,7 +94,25 @@ pub(super) fn act(g: &mut Meadow, a: Action) {
             s.page = 0;
         }
         Action::Page(n) => s.page = n,
-        Action::Person(who) => s.person = Some(who),
+        Action::Person(who) => {
+            s.person = Some(who);
+            s.watch = false;
+        }
+        Action::Labels => s.labels = !s.labels,
+        Action::Watch => {
+            s.watch = !s.watch;
+            if s.watch {
+                g.focus_property(id, true);
+            }
+        }
+        Action::Inside => {
+            g.focus_property(id, false);
+            g.set_floor(floors::Mode::Auto);
+        }
+        Action::Tour => {
+            let pool = people::related(g, id).into_iter().map(|p| p.0).collect();
+            g.tour_place(pool);
+        }
         Action::Track(who) => g.start_observing(who),
         Action::Journal(who) => {
             s.return_to = Some(id);
@@ -320,12 +348,17 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) -> bool {
         return false;
     }
     let city = &g.city;
+    if s.watch {
+        watch::compact(c, g, id);
+        return true;
+    }
     let home = city
         .world
         .lots
         .get(&id)
         .is_some_and(|l| l.built() && l.kind == Homes)
-        && s.tab == Tab::Overview;
+        && s.tab == Tab::Overview
+        && s.person.is_none();
     if home {
         panel::roster(c, g, id);
     }
@@ -365,6 +398,7 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) -> bool {
         (Tab::Overview, "Overview"),
         (Tab::People, "People"),
         (Tab::Visitors, "Visitors"),
+        (Tab::Business, "Operations"),
         (Tab::Property, "Property"),
     ];
     let w = 368. / tabs.len() as f32;
@@ -380,6 +414,8 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) -> bool {
         details(city, id, who)
     } else if matches!(s.tab, Tab::People | Tab::Visitors) {
         people::rows(g, id, s.tab == Tab::Visitors)
+    } else if s.tab == Tab::Business {
+        business::rows(g, id)
     } else {
         overview(g, id)
     };
@@ -416,14 +452,17 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) -> bool {
             false,
         );
     }
+    c.button([x, 564., 68., 31.], "Inside", I(Action::Inside), false);
+    c.button([x + 71., 564., 63., 31.], "Watch", I(Action::Watch), false);
     c.button(
-        [x, 564., 177., 31.],
-        "View inside",
-        Button::Buildings(buildings::Action::Visit(id)),
-        false,
+        [x + 137., 564., 62., 31.],
+        "Labels",
+        I(Action::Labels),
+        s.labels,
     );
+    c.button([x + 202., 564., 51., 31.], "Tour", I(Action::Tour), false);
     c.button(
-        [x + 182., 564., 183., 31.],
+        [x + 256., 564., 109., 31.],
         "Manage property",
         I(Action::Manage),
         false,
