@@ -314,10 +314,48 @@ impl Production {
     }
 }
 impl City {
+    /// Same transfer on both sides of a sale. Payment dates can differ
+    /// from delivery and from later instalments on supplier credit.
+    pub fn supplier_history(&self, id: Id) -> Vec<String> {
+        self.world
+            .economy
+            .production
+            .supplier_events
+            .iter()
+            .filter_map(|event| {
+                let (verb, other) = if id == event.buyer {
+                    ("paid", event.seller)
+                } else if id == event.seller {
+                    ("from", event.buyer)
+                } else {
+                    return None;
+                };
+                let item = event
+                    .purchase
+                    .map_or_else(|| "Debt".to_string(), |(good, n)| format!("{n} {good:?}"));
+                let balance = if event.remaining == 0 {
+                    String::new()
+                } else {
+                    format!(" / {} due", event.remaining)
+                };
+                Some(format!(
+                    "D{} {item} / {} {verb} #{other}{balance}",
+                    event.day, event.paid
+                ))
+            })
+            .take(8)
+            .collect()
+    }
     pub fn production_summary(&self, id: Id) -> String {
         let p = &self.world.economy.production;
         if p.waiting.contains(&id) {
             return "Builder needs boards, clay or stone".into();
+        }
+        if (self.world.ticks / 12) % 3 == 1 {
+            let history = self.supplier_history(id);
+            if !history.is_empty() {
+                return history[(self.world.ticks / 36) as usize % history.len()].clone();
+            }
         }
         if let Some(&(seller, due, date)) = p.credit.get(&id) {
             return format!("Owes {} to lot {} · due D{}", due, seller, date);

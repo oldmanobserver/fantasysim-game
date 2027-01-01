@@ -504,6 +504,11 @@ fn supplier_credit_requires_history_and_real_cash() {
     assert!(p.credit.is_empty());
     assert_eq!(f.firms[&1].cash, 4);
     assert_eq!(f.firms[&2].cash, 0);
+    c.world.economy.production = p;
+    assert_eq!(c.supplier_history(1)[0], "D8 Debt / 1 from #2");
+    assert_eq!(c.supplier_history(2)[1], "D8 Debt / 1 paid #1 / 1 due");
+    assert!(c.supplier_history(2)[2].contains("2 Boards"));
+    assert!(c.supplier_history(3).is_empty());
 }
 
 #[test]
