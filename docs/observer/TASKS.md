@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## Buildings and daily life | Phase 0
+
+[Plan and acceptance checks](Buildings.md). Run scripts/LivingCatalog.ps1 from the root. Checked 35 institutions, 9 trading identities, 8 housing grades and 21 business stages. Baseline locked workspace passed 690 tests with 37 ignored. Existing 3,400-person stress figures are historical. Fresh hardware baselines, the original riverside save and full placement survey remain open. Working in the game only.
+
 ## Prosperity & Trade | Stages A and B
 
 PT 1–10 cover Treasury wording, overview, Development, Income opportunities, Expenses, construction cards, advice, History, F1 lessons and F9 diagnostics. See [Reading the Treasury](../../Alder-Vale.md#reading-the-treasury). The preview collects session-only history in preview/src/ford/meadow/trends.rs and presents it through ribbon/desks.rs and ribbon/clarity.rs. sim/src/meadow/finance.rs exposes read-only observations. No changes to settlement formulas, save fields, or sibling fantasysim-items content.
