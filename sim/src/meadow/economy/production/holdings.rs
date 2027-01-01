@@ -284,6 +284,14 @@ impl Production {
         Ok(())
     }
     pub fn butcher(&mut self, farm: Id, index: usize, day: u64) -> bool {
+        if self
+            .herds
+            .get(&farm)
+            .and_then(|v| v.get(index))
+            .is_some_and(|a| self.hired(a.serial))
+        {
+            return false;
+        }
         let Some(a) = self.herds.get_mut(&farm).filter(|v| v.len() > index) else {
             return false;
         };
@@ -306,15 +314,28 @@ impl Production {
         };
         let mut handlers = workers;
         let mut births = vec![];
+        // Both parents must actually receive today's care. Count available
+        // rations before walking the herd so ordering cannot invent a fed sire.
+        let care = if water {
+            (usize::from(workers) * 8).min(self.available(site, Hay) as usize)
+        } else {
+            0
+        };
         let sires: Vec<_> = herd
             .iter()
+            .take(care)
+            .filter(|a| !self.hired(a.serial))
             .filter(|a| !a.female && a.age >= a.species.maturity_days() && a.health > 80)
             .map(|a| a.species)
             .collect();
         let count = herd.len();
         for (i, a) in herd.iter_mut().enumerate() {
             a.age = a.age.saturating_add(1);
-            if i >= usize::from(workers) * 8 || !water || !self.use_units(site, Hay, 1) {
+            if i >= care || !self.use_units(site, Hay, 1) {
+                // A missed care day costs a conditioning session before resale.
+                if a.species == Species::Horse {
+                    a.training = a.training.saturating_sub(1);
+                }
                 a.health = a.health.saturating_sub(4);
                 continue;
             }
@@ -327,6 +348,7 @@ impl Production {
                 && a.age >= 660
                 && a.health >= 85
                 && a.nursing == 0
+                && !self.hired(a.serial)
                 && a.training < 60
             {
                 handlers -= 1;
@@ -345,6 +367,7 @@ impl Production {
             a.nursing = a.nursing.saturating_sub(1);
             if day % 360 == 40
                 && a.female
+                && !self.hired(a.serial)
                 && sires.contains(&a.species)
                 && count + births.len() < capacity
             {
@@ -757,4 +780,33 @@ fn wet_preservation_needs_fuel_and_carries_condition() {
     }
     assert_eq!(p.exposure_losses, 1);
     assert_eq!(p.storage_losses, 0);
+}
+
+#[test]
+fn mixed_ranch_needs_two_fed_parents_and_conditioning_before_sale() {
+    let mut p = Production::default();
+    p.farms.insert(2, Holding::new(16, 4));
+    for female in [true, false] {
+        p.receive_animal(2, Animal::new(Species::Horse, 2, 720, female))
+            .unwrap();
+    }
+    p.deposit(2, Hay, 1, 40);
+    p.husbandry(2, 40, true, 1);
+    assert_eq!(p.herds[&2].len(), 2);
+    p.deposit(2, Hay, 2, 400);
+    p.husbandry(2, 400, true, 1);
+    assert_eq!(p.herds[&2].len(), 3);
+    let tag = p.herds[&2][2].serial;
+    for day in 401..=1120 {
+        p.deposit(2, Hay, 4, day);
+        p.husbandry(2, day, true, 4);
+    }
+    assert!(p.herds[&2][2].ready());
+    p.husbandry(2, 1121, true, 0);
+    assert!(p.take_horse(2).is_none());
+    for day in 1122..=1124 {
+        p.husbandry(2, day, true, 4);
+    }
+    assert!(p.herds[&2].iter().any(|a| a.serial == tag && a.ready()));
+    assert!(p.balanced());
 }
