@@ -755,3 +755,25 @@ fn manual_orbit_lasts_one_shot_and_f4_takes_over() {
     g.finish_observing(true);
     assert!(!g.close_view());
 }
+#[test]
+fn three_views_share_one_clock_and_resident() {
+    let mut g = street();
+    let id = g.pick_walker().unwrap();
+    g.select_walker(id);
+    g.start_observing(id);
+    g.paused = false;
+    let mut reference = g.city.clone();
+    for (close, first) in [(true, false), (true, true), (false, false)] {
+        g.switch_view();
+        assert_eq!((g.close_view(), g.first_person()), (close, first));
+        for _ in 0..4 {
+            g.tick(0.25);
+            view::world_people(&mut g);
+            g.position_chase();
+            assert_eq!(g.observation.selected, Some(id));
+            assert!(g.frame_state().0.target.is_finite());
+        }
+        reference.step();
+        assert_eq!(g.city.encode().unwrap(), reference.encode().unwrap());
+    }
+}
