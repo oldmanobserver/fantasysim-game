@@ -205,6 +205,12 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
         "school",
         "day_log",
         "profiles",
+        "house_walk",
+        "cottage_walk",
+        "family_walk",
+        "manor_walk",
+        "mansion_walk",
+        "estate_floor",
         "gallery_floor",
         "arena_floor",
         "tavern_floor",
@@ -306,6 +312,30 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
                 assert!((3..=8).contains(&g.observation.events.len()));
                 g.refresh();
             }
+            "house_walk" | "cottage_walk" | "family_walk" | "manor_walk" | "mansion_walk"
+            | "estate_floor" => {
+                g = Meadow::from_city(City::house_walk([36, 12, 16, 30, 24])?);
+                g.size = (1280, 720);
+                g.paused = true;
+                g.tool = Inspect;
+                g.frame_house_walk();
+                if name != "house_walk" {
+                    let x = match name {
+                        "cottage_walk" => 33,
+                        "family_walk" => 34,
+                        "manor_walk" => 36,
+                        "mansion_walk" => 39,
+                        _ => 43,
+                    };
+                    let site = tile(x, 45).unwrap();
+                    g.focus_property(site, false);
+                    g.camera.target = g.flight.destination.take().unwrap();
+                    g.camera.pitch = 1.;
+                    g.camera.radius = g.zoom;
+                    assert_eq!(view::interior::interior_key(&g).map(|k| k.0), Some(site));
+                }
+                g.refresh();
+            }
             "gallery_floor" => {
                 g = Meadow::from_city(City::living_street([36, 12, 16, 30, 24])?);
                 g.paused = true;
@@ -397,6 +427,12 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
             name,
             "family_floor"
                 | "family_supper"
+                | "house_walk"
+                | "cottage_walk"
+                | "family_walk"
+                | "manor_walk"
+                | "mansion_walk"
+                | "estate_floor"
                 | "gallery_floor"
                 | "arena_floor"
                 | "tavern_floor"

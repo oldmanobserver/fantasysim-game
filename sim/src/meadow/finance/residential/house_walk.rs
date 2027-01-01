@@ -9,8 +9,8 @@ impl City {
         let at = |x, z| tile(x, z).unwrap();
         for (kind, x, z, u, v) in [
             (Road, 32, 46, 65, 46),
-            (Homes, 36, 45, 36, 45),
-            (Homes, 36, 47, 51, 49),
+            (Homes, 33, 45, 33, 45),
+            (Homes, 33, 47, 51, 49),
             (Commerce, 52, 47, 55, 48),
             (Farms, 52, 42, 55, 45),
             (Industry, 56, 47, 57, 48),
@@ -19,10 +19,10 @@ impl City {
                 return Err(format!("House Walk site unavailable at {x},{z}"));
             }
         }
-        let family = at(37, 45);
+        let family = at(34, 45);
         c.edit_zone(
-            at(37, 43),
-            at(38, 45),
+            at(34, 43),
+            at(35, 45),
             Homes,
             ZoneRule {
                 density: 3,
@@ -35,7 +35,7 @@ impl City {
         c.start_residential_growth();
         // Opening capital comes from outside the town and is balanced in
         // the same ledger as an ordinary home purchase.
-        let donors = [(39, 3, 650), (42, 4, 1450), (46, 5, 2850)];
+        let donors = [(36, 3, 650), (39, 4, 1450), (43, 5, 2850)];
         for home in donors
             .map(|(x, _, _)| at(x, 47))
             .into_iter()
@@ -94,11 +94,11 @@ impl City {
 fn house_walk_families_occupy_five_connected_sizes_and_resume() -> Result<(), String> {
     let mut c = City::house_walk([36, 12, 16, 30, 24])?;
     let row = [
-        (36, 1, 1, 0),
-        (37, 2, 3, 2),
-        (39, 3, 3, 4),
-        (42, 4, 4, 5),
-        (46, 5, 5, 6),
+        (33, 1, 1, 0),
+        (34, 2, 3, 2),
+        (36, 3, 3, 4),
+        (39, 4, 4, 5),
+        (43, 5, 5, 6),
     ];
     for (x, w, d, g) in row {
         let id = tile(x, 45).unwrap();
@@ -115,6 +115,10 @@ fn house_walk_families_occupy_five_connected_sizes_and_resume() -> Result<(), St
             .filter(|r| r.home == id)
             .count();
         assert!(count > 0 && count as u32 == c.family(id).0);
+    }
+    assert!(c.family(tile(33, 45).unwrap()).0 <= 2);
+    for x in [34, 36, 39, 43] {
+        assert!(c.family(tile(x, 45).unwrap()).0 >= 3);
     }
     assert!(!c.undo(false));
     let save = c.encode()?;

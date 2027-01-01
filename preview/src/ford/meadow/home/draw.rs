@@ -350,6 +350,7 @@ impl Meadow {
                                         | Start(_)
                                         | LivingStreet
                                         | Festival
+                                        | HouseWalk
                                         | ExtendedTour
                                 ) =>
                             {
@@ -486,11 +487,16 @@ impl Meadow {
                 f == Some(c.buttons.len()),
             );
             c.panel([632., 431., 470., 153.], PINE);
-            c.text(656., 452., 1, "Living Street", GOLD);
-            c.text(656., 485., 0, "Eight peoples across four levels.", WHITE);
+            c.text(656., 446., 1, "Visit a neighborhood", GOLD);
             c.button(
-                [656., 521., 418., 43.],
-                "Visit the neighborhood",
+                [656., 479., 418., 40.],
+                "House Walk   /   Five home sizes",
+                HouseWalk,
+                f == Some(c.buttons.len()),
+            );
+            c.button(
+                [656., 529., 418., 40.],
+                "Living Street   /   Eight peoples",
                 LivingStreet,
                 f == Some(c.buttons.len()),
             );

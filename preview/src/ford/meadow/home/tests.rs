@@ -513,6 +513,27 @@ fn match_day_region_returns_to_the_same_live_fixture() -> Result<(), String> {
 }
 
 #[test]
+fn house_walk_is_a_playable_menu_start() {
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    g.size = (1280, 720);
+    g.menu.playing = true;
+    g.enter(New);
+    g.home_draw();
+    assert!(g.menu.buttons.iter().any(|(_, a)| *a == HouseWalk));
+    g.choose_home(HouseWalk);
+    assert!(g.menu.page == Confirm(HouseWalk));
+    g.choose_home(Accept);
+    assert!(g.paused && g.menu.page == Closed, "{}", g.menu.note);
+    assert_eq!(g.city.region_size(), Some(province::Extent::Kingdom));
+    assert!(g
+        .city
+        .world
+        .plots
+        .values()
+        .any(|p| p.width == 5 && p.depth == 5));
+}
+
+#[test]
 fn living_street_requires_confirmation_and_opens_paused() {
     let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
     g.menu.playing = true;

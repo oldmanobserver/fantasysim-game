@@ -38,6 +38,7 @@ enum Action {
     Start(bool),
     LivingStreet,
     Festival,
+    HouseWalk,
     ExtendedTour,
     Read(usize),
     Write(usize),
@@ -283,6 +284,15 @@ impl Meadow {
         }
         self.zoom = self.camera.radius;
     }
+    pub(super) fn frame_house_walk(&mut self) {
+        self.camera = Camera {
+            target: point(tile(40, 44).unwrap()) + V::Y * 0.72,
+            yaw: 0.,
+            pitch: 0.86,
+            radius: 26.,
+        };
+        self.zoom = self.camera.radius;
+    }
     pub(super) fn frame_match(&mut self) {
         if let Some(id) = self.city.next_arena(None) {
             let r = self.city.world.services.sites[&id].kind.size() as f32;
@@ -410,7 +420,9 @@ impl Meadow {
                 | observer_sim::meadow::connected::Policy::Release,
             )) => true,
             RealmOp(atlas::Op::Visit(_)) => self.menu.playing && self.realm.is_none(),
-            Start(_) | LivingStreet | Festival | ExtendedTour | Read(_) => self.menu.playing,
+            Start(_) | LivingStreet | Festival | HouseWalk | ExtendedTour | Read(_) => {
+                self.menu.playing
+            }
             Write(i) => self.menu.slots[i].occupied,
             Quit => true,
             _ => false,
@@ -428,7 +440,7 @@ impl Meadow {
         if self.realm.is_some()
             && matches!(
                 action,
-                Start(_) | LivingStreet | Festival | ExtendedTour | Read(_) | Quit
+                Start(_) | LivingStreet | Festival | HouseWalk | ExtendedTour | Read(_) | Quit
             )
         {
             if let Err(e) = self.save_realm() {
@@ -463,6 +475,18 @@ impl Meadow {
                     Landform::Lowlands => Landform::Vale,
                 }
             }
+            HouseWalk => match City::house_walk(self.city.capacity) {
+                Ok(mut city) => {
+                    city.open_province(self.menu.extent);
+                    self.install(city, false);
+                    self.paused = true;
+                    self.tool = Inspect;
+                    self.frame_house_walk();
+                    self.message="House Walk   /   Small to large along the far side   /   Double-click a home".into();
+                    self.refresh();
+                }
+                Err(error) => self.menu.note = error,
+            },
             Festival => match City::festival(self.city.capacity) {
                 Ok(mut city) => {
                     city.open_province(self.menu.extent);
