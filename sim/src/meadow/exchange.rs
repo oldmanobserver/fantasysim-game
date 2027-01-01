@@ -1,6 +1,8 @@
 //! The only package payload is a bounded meadow snapshot. Dependencies are
 //! local identifiers, never paths or commands. CRCs detect accidental damage.
 use super::*;
+mod obsolete;
+pub use obsolete::OldSlot;
 use std::{
     fs::{self, File},
     io::{self, Read, Write},
