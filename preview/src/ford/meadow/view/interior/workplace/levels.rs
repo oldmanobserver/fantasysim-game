@@ -26,6 +26,10 @@ pub(in crate::ford::meadow::view::interior) struct Flight {
 }
 
 impl Flight {
+    // Two handrails still leave room for an adult Orc to pass.
+    const WIDTH: f32 = 0.38;
+    const INSET: f32 = 0.005;
+    const RAIL: f32 = 0.014;
     pub(in crate::ford::meadow::view::interior) fn new(scale: V, tap: bool) -> Self {
         if tap {
             // Leave the entertainer and the pub's throwing line in place.
@@ -35,7 +39,7 @@ impl Flight {
                 end: V::new(x, 0., -0.953),
                 cross: V::new(0., 0., 0.025),
                 landing: V::new(0., 0., -1.084),
-                width: 0.285,
+                width: Self::WIDTH,
             };
         }
         let x = (0.345 * scale.x).min(0.75);
@@ -49,7 +53,7 @@ impl Flight {
             end: V::new(x, 0., z),
             cross: V::new(0., 0., aisle),
             landing: V::new(0., 0., aisle),
-            width: (0.29 * scale.z).min(0.38),
+            width: Self::WIDTH,
         }
     }
 
@@ -88,14 +92,21 @@ impl Flight {
                 if i % 2 == 0 { OAK } else { BRASS },
             );
         }
-        let edge = across * (self.width * 0.5 - 0.011);
+        let edge = across * (self.width * 0.5 - Self::INSET);
         for side in [-1., 1.] {
             let a = self.start + edge * side;
             let b = self.end + edge * side + V::Y * RISE;
             for j in 0..=4 {
                 block(m, a.lerp(b, j as f32 / 4.), 0.024, 0.241, 0.024, OAK);
             }
-            crate::actors::rod(m, a + V::Y * 0.238, b + V::Y * 0.238, 0.014, 0.014, BRASS);
+            crate::actors::rod(
+                m,
+                a + V::Y * 0.238,
+                b + V::Y * 0.238,
+                Self::RAIL,
+                Self::RAIL,
+                BRASS,
+            );
         }
     }
 
@@ -396,6 +407,72 @@ impl Deck {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn proportions_for_every_people() {
+        let mut bed_mesh = Mesh::default();
+        bed(&mut bed_mesh, V::ZERO, WOOD);
+        let mattress = bed_mesh
+            .0
+            .iter()
+            .filter(|p| p[3..] == LINEN)
+            .fold(V::ZERO, |size, p| {
+                size.max(V::new(p[0].abs(), 0., p[2].abs()) * 2.)
+            });
+        let mut front = Mesh::default();
+        wall(&mut front, V::Z, V::ZERO, PLASTER);
+        let jamb = front
+            .0
+            .iter()
+            .filter(|p| p[1] == 0.)
+            .map(|p| p[0].abs())
+            .fold(f32::INFINITY, f32::min)
+            * 2.;
+        let lintel = front
+            .0
+            .iter()
+            .filter(|p| p[1] > 0.)
+            .map(|p| p[1])
+            .fold(f32::INFINITY, f32::min);
+        let mut stool = Mesh::default();
+        table(&mut stool, V::ZERO, 0.155, 0.15, 0.16);
+        let seat = stool.0.iter().map(|v| v[1]).fold(0., f32::max);
+        let metres =
+            province::DISTRICT_METRES as f32 / f32::from(SIDE) / point(1).distance(point(0));
+        for (i, name) in figures::CALIBRATION_NAMES.iter().enumerate() {
+            let mut mesh = Mesh::default();
+            for frame in 0..12 {
+                figures::guest(&mut mesh, V::ZERO, V::Z, i, frame as f32 / 3.);
+            }
+            let height = mesh.0.iter().map(|p| p[1]).fold(0., f32::max);
+            let breadth = mesh.0.iter().map(|p| p[0].abs() * 2.).fold(0., f32::max);
+            eprintln!("{name} breadth {:.2} m, height {:.2} m, seat {:.2} m, rise to dining surface {:.2} m",breadth*metres,height*metres,seat*metres,(0.247-seat)*metres);
+            assert!(
+                height < mattress.z && breadth < mattress.x,
+                "{name} mattress {mattress:?}"
+            );
+            assert!(
+                height < gallery::Stairs::RISE - 0.101 && height < RISE - 0.094,
+                "{name} ceiling"
+            );
+            assert!(
+                breadth < jamb && height < lintel,
+                "{name} door {jamb} {lintel}"
+            );
+            assert!(seat < height * 0.5);
+            for (scale, tap) in [
+                (V::ONE, false),
+                (V::new(1.722, 1.28, 2.922), false),
+                (V::new(2.01, 1., 2.015), true),
+            ] {
+                let flight = Flight::new(scale, tap);
+                let clear = flight.width - 2. * (Flight::RAIL + Flight::INSET);
+                assert!(clear >= breadth, "{name} between handrails {clear}");
+                let (lo, hi) = flight.aperture();
+                assert!(lo.z >= -0.627 * scale.z && hi.z <= 0.627 * scale.z);
+                assert!(lo.x >= -0.737 * scale.x && hi.x <= 0.737 * scale.x);
+            }
+        }
+    }
     #[test]
     fn cross_aisle_passes_behind_ward_beds() {
         for r in [2., 3.] {
