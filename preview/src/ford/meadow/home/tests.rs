@@ -705,6 +705,19 @@ fn visit_columns_reach_all_destinations() {
         g.size = size;
         g.enter(Visits);
         g.home_draw();
+        assert!(g.menu.buttons[16].1 == Back);
+        for column in [0, 8] {
+            g.menu.focus = Some(column);
+            for row in 0..8 {
+                assert_eq!(g.menu.focus, Some(column + row));
+                g.visit_row(true);
+            }
+            assert_eq!(g.menu.focus, Some(16));
+            g.visit_row(true);
+            assert_eq!(g.menu.focus, Some(0));
+            g.visit_row(false);
+            assert_eq!(g.menu.focus, Some(16));
+        }
         for i in 0..8 {
             g.menu.focus = Some(i);
             for right in [true, false] {

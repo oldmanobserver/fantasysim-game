@@ -923,6 +923,9 @@ impl Meadow {
                                 }
                             }
                         }
+                        ArrowUp | ArrowDown if self.menu.page == Visits => {
+                            self.visit_row(k == ArrowDown)
+                        }
                         ArrowUp | ArrowDown | Tab if n > 0 => {
                             self.menu.focus = Some(if k == ArrowUp {
                                 (self.menu.focus.unwrap_or(0) + n - 1) % n
@@ -946,9 +949,30 @@ impl Meadow {
         }
         true
     }
+    fn visit_row(&mut self, down: bool) {
+        let rows = visits::NAMES.len();
+        let index = self.menu.focus.unwrap_or(0);
+        let end = rows * 2;
+        // Back remains reachable from either list, and Tab visits both.
+        self.menu.focus = Some(if index >= end {
+            if down {
+                0
+            } else {
+                end - 1
+            }
+        } else if down && index % rows == rows - 1 || !down && index.is_multiple_of(rows) {
+            end
+        } else if down {
+            index + 1
+        } else {
+            index - 1
+        });
+        self.hud = true;
+    }
     fn visit_column(&mut self, right: bool) {
-        let row = self.menu.focus.unwrap_or(0) % 8;
-        self.menu.focus = Some(row + if right { 8 } else { 0 });
+        let rows = visits::NAMES.len();
+        let row = self.menu.focus.unwrap_or(0) % rows;
+        self.menu.focus = Some(row + if right { rows } else { 0 });
         self.hud = true;
     }
     fn slide(&mut self, i: usize, x: f32) {
