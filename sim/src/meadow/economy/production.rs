@@ -68,6 +68,7 @@ pub struct LotStock {
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Production {
+    pub farms: BTreeMap<Id, Holding>,
     pub sales: u64,
     sheds: BTreeSet<Id>,
     patches: BTreeMap<Id, BTreeMap<Good, Patch>>,
@@ -138,6 +139,7 @@ impl Production {
             })
     }
     pub(super) fn retain(&mut self, sites: &BTreeMap<Id, Use>) {
+        self.farms.retain(|id, _| sites.get(id) == Some(&Farms));
         self.sheds.retain(|id| sites.contains_key(id));
         self.lots.retain(|_, l| {
             if sites.contains_key(&l.place) {
@@ -296,6 +298,24 @@ impl Production {
             }
             if kind == Industry && !c.extraction(site) {
                 self.order(c, site, people[0], &[Ore, Clay, Good::Stone]);
+            }
+            if kind == Farms {
+                let plot = c.world.plots[&site];
+                let area = u16::from(plot.width) * u16::from(plot.depth);
+                let grazing = if c
+                    .world
+                    .camp
+                    .as_ref()
+                    .is_some_and(|camp| camp.stores.horses + camp.stores.livestock > 0)
+                    && s.pasture > 0
+                {
+                    area / 2
+                } else {
+                    0
+                };
+                self.farms
+                    .entry(site)
+                    .or_insert_with(|| Holding::new(area, grazing));
             }
             // next shift
         }
@@ -509,4 +529,59 @@ fn paid_lot_waits_in_custody() {
     assert!(!p.sell(f, key, 2, 1, 1));
     assert_eq!(f.firms[&1].cash + f.firms[&2].cash, 10);
     assert_eq!(p.available(1, Boards) + p.available(2, Boards), 0);
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Holding {
+    pub fields: u16,
+    pub garden: u16,
+    pub barn: u16,
+    pub pasture: u16,
+    pub orchard: u16,
+    pub paths: u16,
+}
+impl Holding {
+    fn new(area: u16, pasture: u16) -> Self {
+        let paths = u16::from(area >= 4);
+        let barn = u16::from(area >= 6);
+        let garden = u16::from(area >= 8);
+        let orchard = u16::from(area >= 12);
+        let grow = area - (paths + barn + garden + orchard);
+        let pasture = pasture.min(grow);
+        Self {
+            fields: grow - pasture,
+            garden,
+            barn,
+            pasture,
+            orchard,
+            paths,
+        }
+    }
+    pub fn graze(&mut self, tiles: u16) -> bool {
+        let usable = self.pasture + self.fields;
+        if tiles > usable {
+            return false;
+        }
+        self.fields = usable - tiles;
+        self.pasture = tiles;
+        true
+    }
+}
+impl Production {
+    pub(super) fn crop_share(&self, site: Id, rate: u64) -> u64 {
+        let Some(f) = self.farms.get(&site) else {
+            return rate;
+        };
+        let food = u64::from(f.fields + f.garden + f.orchard);
+        rate * food / (food + u64::from(f.pasture)).max(1)
+    }
+}
+#[test]
+fn pasture_competes_with_fields() {
+    let mut p = Production::default();
+    p.farms.insert(2, Holding::new(16, 0));
+    assert_eq!(p.crop_share(2, 140), 140);
+    assert!(p.farms.get_mut(&2).unwrap().graze(7));
+    assert_eq!(p.crop_share(2, 140), 70);
+    assert!(!p.farms.get_mut(&2).unwrap().graze(20));
 }

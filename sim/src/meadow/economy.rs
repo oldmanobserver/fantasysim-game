@@ -790,6 +790,7 @@ impl City {
                         let rate =
                             (rate + rate * (extra + fields).min(10) / 10) * u64::from(crop) / 100;
                         let phase = (self.world.ticks % 100 * 37 + u64::from(id) * 13) % 100;
+                        let rate = e.production.crop_share(id, rate);
                         let yield_units = rate / 100 + u64::from(phase < rate % 100);
                         let harvest = (yield_units as u32
                             * (1 + u32::from(self.world.ambitions.agriculture())))
