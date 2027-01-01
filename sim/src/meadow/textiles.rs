@@ -16,6 +16,10 @@ pub struct Textiles {
     realm_in: u64,
     made: [u64; 3],
     pub(super) worn: BTreeMap<Id, u64>,
+    #[serde(default)]
+    coats: BTreeMap<u64, Coat>,
+    #[serde(default)]
+    issued: BTreeMap<Id, u64>,
     served: u64,
     lost: u64,
     last: [Option<(Id, Id)>; 3],
@@ -140,12 +144,24 @@ impl City {
             t.last[2] = Some((id, h));
         }
         self.sell_coats(&mut t);
+        self.fit_coats(&mut t);
         self.world.textiles = t;
     }
     pub(super) fn valid_textiles(&self) -> bool {
         let t = &self.world.textiles;
         let stock: u128 = t.stock.values().map(|n| u128::from(*n)).sum();
-        t.exchange.valid(self.world.ticks)
+        t.coats.iter().all(|(&who, c)| {
+            who > 0
+                && c.first > 0
+                && c.issued <= c.through
+                && c.through <= self.world.ticks
+                && c.home < SIZE
+                && c.roots != 0
+        }) && t
+            .issued
+            .iter()
+            .all(|(&h, &tick)| h < SIZE && tick <= self.world.ticks)
+            && t.exchange.valid(self.world.ticks)
             && u128::from(t.realm_in) + u128::from(t.made[0]) + u128::from(t.exchange.bought)
                 == stock
                     + u128::from(t.realm_out)
@@ -203,7 +219,7 @@ impl City {
             }
         }
         lines.push(format!("Family orders filled   {}", t.served));
-        lines.push("Coats add 5 joy for 14 days".into());
+        lines.push("Fitted coats last 14 days".into());
         if let Some(id) = selected
             .filter(|&id| id < SIZE)
             .map(|id| self.root(id))
@@ -217,6 +233,20 @@ impl City {
                 _ => None,
             };
             let state = if k == Homes {
+                let coats: Vec<_> = self
+                    .world
+                    .economy
+                    .residents
+                    .iter()
+                    .filter_map(|(&who, r)| {
+                        (r.home == id && self.coat_days(who) > 0).then_some(who)
+                    })
+                    .collect();
+                let passed = coats
+                    .iter()
+                    .filter(|&&who| t.coats[&who].first != who)
+                    .count();
+                lines.push(format!("{} wearing / {} handed on", coats.len(), passed));
                 if t.clothed(id, self.world.ticks) {
                     "Clothed"
                 } else {
@@ -288,4 +318,113 @@ fn fabric_survives_a_freight_cut() {
         );
     }
     assert!(c.world == other.world);
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Coat {
+    home: Id,
+    issued: u64,
+    through: u64,
+    child: bool,
+    roots: u8,
+    first: u64,
+}
+impl City {
+    // The textile ledger counts one batch per household order. Record its
+    // original recipients once, so newborns cannot create additional coats.
+    fn fit_coats(&self, t: &mut Textiles) {
+        let now = self.world.ticks;
+        let residents = &self.world.economy.residents;
+        let mut loose = BTreeMap::<(Id, bool, u8), Vec<Coat>>::new();
+        let mut fitted = BTreeMap::new();
+        for (who, mut coat) in std::mem::take(&mut t.coats) {
+            if let Some(&since) = t.worn.get(&coat.home) {
+                // Tailor repairs advance the effective purchase date by three days.
+                if since == coat.through + 3 * 720 && now - coat.through < 14 * 720 {
+                    coat.through = since;
+                }
+            }
+            if now.saturating_sub(coat.through) >= 14 * 720 {
+                continue;
+            }
+            if let Some(r) = residents.get(&who) {
+                coat.home = r.home;
+                if coat.child != self.working_age(who) && coat.roots == r.ancestry {
+                    fitted.insert(who, coat);
+                    continue;
+                }
+            }
+            loose
+                .entry((coat.home, coat.child, coat.roots))
+                .or_default()
+                .push(coat);
+        }
+        for (&who, r) in residents {
+            let child = !self.working_age(who);
+            if t.worn.get(&r.home).is_some_and(|&since| {
+                t.issued.get(&r.home) != Some(&since)
+                    && t.issued
+                        .get(&r.home)
+                        .is_none_or(|old| since.saturating_sub(*old) >= 14 * 720)
+            }) {
+                let since = t.worn[&r.home];
+                fitted.insert(
+                    who,
+                    Coat {
+                        home: r.home,
+                        issued: since,
+                        through: since,
+                        child,
+                        roots: r.ancestry,
+                        first: who,
+                    },
+                );
+            } else if let std::collections::btree_map::Entry::Vacant(slot) = fitted.entry(who) {
+                if let Some(coat) = loose
+                    .get_mut(&(r.home, child, r.ancestry))
+                    .and_then(Vec::pop)
+                {
+                    slot.insert(coat);
+                }
+            }
+        }
+        t.issued.clone_from(&t.worn);
+        t.coats = fitted;
+    }
+    pub fn coat_days(&self, id: u64) -> u64 {
+        self.world.textiles.coats.get(&id).map_or(0, |c| {
+            (14 * 720u64)
+                .saturating_sub(self.world.ticks.saturating_sub(c.through))
+                .div_ceil(720)
+        })
+    }
+}
+#[test]
+fn family_order_survives_repair_and_passes_to_one_heir() {
+    let mut c = trial::neighborhood(46, [36, 12, 16, 30, 24]);
+    for _ in 0..75 {
+        c.step();
+    }
+    let (&who, person) = c.world.economy.residents.first_key_value().unwrap();
+    let home = person.home;
+    let ancestry = person.ancestry;
+    let mut t = Textiles::default();
+    t.worn.insert(home, c.world.ticks);
+    c.fit_coats(&mut t);
+    let initial = t.coats.len();
+    assert!(initial > 0);
+    c.world.ticks += 12 * 720;
+    *t.worn.get_mut(&home).unwrap() += 3 * 720;
+    c.fit_coats(&mut t);
+    assert_eq!(t.coats[&who].through, t.coats[&who].issued + 3 * 720);
+    let heir = c.settle(home, 35 * 360);
+    c.world.economy.residents.get_mut(&heir).unwrap().ancestry = ancestry;
+    c.fit_coats(&mut t);
+    assert!(!t.coats.contains_key(&heir));
+    c.world.economy.residents.remove(&who);
+    c.fit_coats(&mut t);
+    assert_eq!(t.coats.len(), initial);
+    assert_eq!(t.coats[&heir].first, who);
+    c.world.textiles = t;
+    assert_eq!(c.coat_days(heir), 5);
 }

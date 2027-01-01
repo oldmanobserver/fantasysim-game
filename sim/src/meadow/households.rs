@@ -90,7 +90,12 @@ impl City {
     }
     pub(super) fn review_needs(&mut self, day: u64) {
         let mut visits = BTreeMap::<Id, u64>::new();
-        for r in self.world.economy.residents.values() {
+        let mut coats = BTreeMap::<Id, u32>::new();
+        let winter = matches!(self.weather(), "Snow" | "Hard frost");
+        for (&who, r) in &self.world.economy.residents {
+            if self.coat_days(who) > 0 {
+                *coats.entry(r.home).or_default() += 1;
+            }
             *visits.entry(r.home).or_default() += u64::from(r.leisure_visits);
         }
         let mut beds = BTreeMap::<Id, civic::Allocation>::new();
@@ -138,6 +143,8 @@ impl City {
                 .get(&home)
                 .is_some_and(|a| a.cash >= 30);
             let permanent = self.room(home);
+            let people = self.family(home).0.max(1);
+            let dressed = coats.get(&home).copied().unwrap_or(0).min(people);
             let missing = self.family(home).0.saturating_sub(permanent);
             let mut crowded = missing;
             if crowded > 0 {
@@ -213,10 +220,15 @@ impl City {
                     home,
                 )
                 + self.world.rites.joy(home)
-                + 5 * u32::from(self.world.textiles.clothed(home, self.world.ticks)))
-            .min(100)
-            .saturating_sub(n.crowding.penalty())
-            .saturating_sub(u32::from(n.yesterday_gaps).min(4) * 2);
+                + 5 * dressed / people)
+                .saturating_sub(if winter {
+                    4 * (people - dressed) / people
+                } else {
+                    0
+                })
+                .min(100)
+                .saturating_sub(n.crowding.penalty())
+                .saturating_sub(u32::from(n.yesterday_gaps).min(4) * 2);
             n.strain = if n.joy < 45 {
                 n.strain.saturating_add(1)
             } else {
