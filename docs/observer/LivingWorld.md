@@ -1,7 +1,7 @@
 # Fantasy Observer | A living world
 ## Base game roadmap • Milestones L–U • Phases 95–174
 
-**Planning only.** Baseline 5af0359. This is a proposed sequence of 80 independently reviewable phases. The [previous roadmap](Settlers.md) and [build review](SettlersReview.md) record the earlier work. Keep working systems and close their gaps with evidence. No phase below is signed off by this document.
+**Implementation pass recorded.** Baseline 5af0359. See the [build review](LivingWorldReview.md) for the 80 scoped phase commits, measurements and outstanding acceptance work. The [previous roadmap](Settlers.md) and [build review](SettlersReview.md) record the earlier work. Keep working systems and close their gaps with evidence. No phase below is signed off by this document.
 
 **The end-to-end test** follows a family from a wilderness camp to a working town. A descendant takes a family wagon to found a second town. Cut the road during winter, watch each economy respond, restore contact and trace a shipment home. Years later, identify who inherited the wagon, who learned the trade and who is owed money. Repeat with the player watching a different town.
 

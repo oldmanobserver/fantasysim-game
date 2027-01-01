@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## Living world · phases 95–174 | 1 January 2027
+
+[Review, release probes and remaining acceptance work](LivingWorldReview.md). All 80 phase commits passed focused tests in sequence. Use the main menu’s Visit the World for all sixteen visits. Workspace verification passed 1,008 tests with 46 ignored. Strict Clippy and formatting passed. The 13:23:47 Windows release is 70,471,168 bytes, SHA-256 `64451CF3C088ABD1F70555CD62AF07D61F51DC17BDF453C5C1CC2434DDEB563D`. Keep the outstanding cases in the review open, particularly end-to-end inheritance and manufacture, independent tenants, water crews and the remaining actor audit.
+
 ## First settlers and E–K follow-up | 1 January 2027
 
 [Build review](SettlersReview.md) tracks tested changes across all 42 phases, open acceptance work and the ten visit captures. Workspace tests passed 951 with 41 ignored. The final market and lighting changes passed the preview library again. Formatting and strict Clippy passed. The Windows release at 11:59:40 local time is 69,947,904 bytes, SHA-256 `5F8BED1F63390EAE2AA44B27014586204A4A3028E9573ADCA6717FDA0B3C7991`. Both --visit-check and --metro-check passed. The metro scenario matched with 12,197 residents.
