@@ -163,7 +163,14 @@ def verify_archives(folder, out):
     try:
         os.environ['OBSERVER_REFERENCE_DIR'] = str(folder.resolve())
         if not folder.exists():
-            stress('observer-sim', ['capture_reference_archives'], out/'capture.log')
+            import tempfile
+            folder.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=folder.parent) as tmp:
+                pending = Path(tmp)/'cities'
+                os.environ['OBSERVER_REFERENCE_DIR'] = str(pending.resolve())
+                stress('observer-sim', ['capture_reference_archives'], out/'capture.log')
+                pending.rename(folder)
+            os.environ['OBSERVER_REFERENCE_DIR'] = str(folder.resolve())
         log = stress('observer-sim', ['match_reference_archives'], out/'replay.log')
         if log.count('Exact match rows=') != 4:
             raise ValueError("Expected four deterministic city checkpoints")
@@ -247,6 +254,16 @@ class Checks(unittest.TestCase):
     def test_visits(self):
         with self.assertRaises(ValueError):
             visits("VISIT coach people=13 p95_us=2300")
+
+    def test_incomplete_capture(self):
+        from unittest.mock import patch
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)/'new'/'cities'
+            with patch(__name__+'.stress', side_effect=ValueError('stopped')):
+                with self.assertRaises(ValueError):
+                    verify_archives(folder, Path(tmp))
+            self.assertFalse(folder.exists())
 
     def test_gate(self):
         import tempfile
