@@ -240,11 +240,17 @@ fn visibility_offscreen() -> Result<(), Box<dyn std::error::Error>> {
         let camera = vale.surface_camera();
         gpu.draw(&color, &depth, &camera, 12., 1.);
         let actual = gpu.save_frame(&color, &out, name)?;
+        gpu.plain_blocks = true;
+        gpu.buildings = Default::default();
+        vale.refresh();
+        vale.render(&mut gpu, w, h);
         let bounds = std::mem::take(&mut gpu.bounds);
         gpu.bounds = std::array::from_fn(|i| bounds[i].iter().map(|_| None).collect());
         gpu.draw(&color, &depth, &camera, 12., 1.);
         let expected = gpu.save_frame(&color, &out, &format!("{name}_all"))?;
         gpu.bounds = bounds;
+        gpu.plain_blocks = false;
+        gpu.buildings = Default::default();
         let changed = actual.iter().zip(&expected).filter(|(a, b)| a != b).count();
         assert_eq!(changed, 0, "{name} at {w}x{h}");
     }

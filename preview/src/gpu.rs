@@ -2,6 +2,7 @@ use crate::scene::{self, Camera, Cell};
 use glam::{Mat4, Vec3};
 use observer_content::Terrain;
 use std::collections::BTreeMap;
+mod instances;
 mod quality;
 mod visibility;
 type Batch = (Buffer, u32);
@@ -154,7 +155,9 @@ pub struct Gpu {
     native_scene: bool,
     lamplight: Texture,
     pub grayscale: bool,
-    layers: [Vec<Batch>; 5],
+    layers: [Vec<instances::Layer>; 5],
+    #[cfg(test)]
+    plain_blocks: bool,
     bounds: [Vec<Option<visibility::Bounds>>; 5],
     buildings: visibility::Buildings,
     pub plants: crate::foliage::Foliage,
@@ -423,6 +426,8 @@ impl Gpu {
             native_scene: std::env::var_os("OBSERVER_NATIVE").is_some(),
             grayscale: false,
             layers: Default::default(),
+            #[cfg(test)]
+            plain_blocks: false,
             bounds: Default::default(),
             buildings: Default::default(),
             hud: None,
@@ -517,9 +522,16 @@ impl Gpu {
             } else {
                 None
             });
-            let mut slot = old.next();
-            stream_vertices(&self.device, &self.queue, &mut slot, vertices);
-            layer.push(slot.expect("nonempty triangle batch"));
+            let instance = self.vale && index == 0;
+            #[cfg(test)]
+            let instance = instance && !self.plain_blocks;
+            layer.push(instances::stream(
+                &self.device,
+                &self.queue,
+                old.next(),
+                vertices,
+                instance,
+            ));
         }
     }
     pub fn overlay(&mut self, vertices: &[[f32; 6]]) {
@@ -683,7 +695,13 @@ impl Gpu {
             self.vale && self.altitude.is_some(),
         );
         if let Some((_, count)) = &self.studio {
-            self.count = *count + self.layers.iter().flatten().map(|(_, n)| n).sum::<u32>();
+            self.count = *count
+                + self
+                    .layers
+                    .iter()
+                    .flatten()
+                    .map(|((_, n), _)| n)
+                    .sum::<u32>();
         } else {
             self.stream(scene::cell(eye));
         }
@@ -800,20 +818,21 @@ impl Gpu {
             pass.set_pipeline(&self.caster);
             pass.set_bind_group(0, &self.caster_group, &[]);
             pass.set_vertex_buffer(1, self.plants.identity.slice(..));
-            for (buf, n) in self
+            for (batch, plan) in self
                 .tiles
                 .values()
                 .filter(|_| !studio)
                 .chain(self.studio.iter())
+                .map(|b| (b, None))
                 .chain(
                     self.layers[..if self.vale { 2 } else { 4 }]
                         .iter()
-                        .flatten(),
+                        .flatten()
+                        .map(|(b, p)| (b, p.as_ref())),
                 )
-                .chain(moving.iter())
+                .chain(moving.iter().map(|b| (b, None)))
             {
-                pass.set_vertex_buffer(0, buf.slice(..));
-                pass.draw(0..*n, 0..1);
+                instances::draw(&mut pass, &self.plants.identity, batch, plan);
             }
             if self.gallery == 0 && self.density == 0 {
                 self.plants.draw(&mut pass);
@@ -857,11 +876,12 @@ impl Gpu {
             pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &self.group, &[]);
             pass.set_vertex_buffer(1, self.plants.identity.slice(..));
-            for (buf, n) in self
+            for (batch, plan) in self
                 .tiles
                 .values()
                 .filter(|_| !studio)
                 .chain(self.studio.iter())
+                .map(|b| (b, None))
                 .chain(
                     self.layers
                         .iter()
@@ -871,16 +891,20 @@ impl Gpu {
                             bounds
                                 .as_ref()
                                 .is_none_or(|b| b.exposed(data[67]) && b.visible(vp))
-                                .then_some(batch)
+                                .then_some((&batch.0, batch.1.as_ref()))
                         }),
                 )
-                .chain(moving.iter())
+                .chain(moving.iter().map(|b| (b, None)))
                 .filter(|_| self.gallery == 0)
-                .chain(std::iter::once(&self.sky))
-                .chain(self.hud.iter().filter(|_| self.scaled.is_none()))
+                .chain(std::iter::once((&self.sky, None)))
+                .chain(
+                    self.hud
+                        .iter()
+                        .filter(|_| self.scaled.is_none())
+                        .map(|b| (b, None)),
+                )
             {
-                pass.set_vertex_buffer(0, buf.slice(..));
-                pass.draw(0..*n, 0..1);
+                instances::draw(&mut pass, &self.plants.identity, batch, plan);
             }
             if self.gallery == 0 && self.density == 0 {
                 self.plants.draw(&mut pass);

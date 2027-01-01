@@ -19,6 +19,10 @@ struct Plant {
 // Root-relative bend shared by the sun pass and the camera pass.
 fn position(local:vec3f,plant:Plant)->vec3f{
  if plant.root.w==0. {return local;}
+ if plant.root.w<0. {
+    let corner=select(local,local.zyx,plant.pigment.w>0.);
+    return select(plant.root.xyz,plant.pigment.xyz,corner>vec3f(0.));
+ }
  let s=plant.rotation.x;
  let c=plant.rotation.y;
  var v=vec3f(local.x*c-local.z*s,local.y,local.z*c+local.x*s);
@@ -34,14 +38,15 @@ fn position(local:vec3f,plant:Plant)->vec3f{
 }
 @vertex fn vs(@location(0) local:vec3f,@location(1) packed:vec3f,plant:Plant)->Vertex{
  var v:Vertex;
- v.below=select(0u,1u,packed.x>8000. && f.stream.w< -1.5);
- let tint=packed-vec3f(f32(v.below)*8192.,0.,0.);
+ let material=select(packed,plant.rotation.xyz,plant.root.w<0.);
+ v.below=select(0u,1u,material.x>8000. && f.stream.w< -1.5);
+ let tint=material-vec3f(f32(v.below)*8192.,0.,0.);
  let p=position(local,plant);
  v.pos=f.vp*vec4f(p,1.);
  v.tint=select(tint,tint*plant.pigment.xyz,plant.root.w>0.);
  v.smooth_normal=vec3f(0.);
  // Packed by meadow/view/smooth.rs. Decode before interpolation.
- if f.stream.w< -1.5 && tint.x>=64. && plant.root.w==0.{
+ if f.stream.w< -1.5 && tint.x>=64. && plant.root.w<=0.{
     let code=floor(tint/32.);
     v.tint=tint-code*32.;
     v.smooth_normal=(code-64.)/62.;
