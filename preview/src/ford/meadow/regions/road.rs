@@ -25,7 +25,19 @@ pub(super) fn road_pose(g: &Meadow, tools: bool, fraction: f32) -> (V, V) {
             let offset = 0.39 * remaining.min(len - remaining).clamp(0., 1.);
             pos += V::new(-dir.z, 0., dir.x) * offset;
             pos.y = if i == 2 { deck(pos.x) } else { 0.57 };
-            return (pos, dir);
+            // Ease the facing over the last and first metre. The axle
+            // remains on the exact route, including opposing traffic.
+            let mut heading = dir;
+            let along = remaining.min(len);
+            let edge = |i: usize| (point(route[i + 1]) - point(route[i])).normalize_or(dir);
+            if i > 0 && along < 1. {
+                heading = dir.lerp(edge(i - 1), 0.5 * (1. - along)).normalize_or(dir);
+            } else if i + 2 < route.len() && len - along < 1. {
+                heading = dir
+                    .lerp(edge(i + 1), 0.5 * (1. - len + along))
+                    .normalize_or(dir);
+            }
+            return (pos, heading);
         }
         remaining -= len;
     }
@@ -60,4 +72,16 @@ fn continuous_routes_meet_on_separate_lanes() {
     }
     assert!(peak > 2.3);
     assert_eq!(last, road_pose(&g, true, 0.).0);
+}
+#[test]
+fn continuous_routes_have_continuous_heading() {
+    let g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    for tools in [false, true] {
+        let mut prev = road_pose(&g, tools, 0.).1;
+        for step in 1..=8192 {
+            let d = road_pose(&g, tools, step as f32 / 8192.).1;
+            assert!(prev.dot(d) > 0.99);
+            prev = d;
+        }
+    }
 }
