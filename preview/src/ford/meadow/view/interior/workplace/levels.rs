@@ -451,7 +451,7 @@ mod tests {
                 "{name} mattress {mattress:?}"
             );
             assert!(
-                height < gallery::Stairs::RISE - 0.101 && height < RISE - 0.094,
+                height < (gallery::Stairs::RISE - 0.101).min(RISE - 0.094),
                 "{name} ceiling"
             );
             assert!(
