@@ -382,6 +382,25 @@ impl City {
     }
     pub fn production_summary(&self, id: Id) -> String {
         let p = &self.world.economy.production;
+        if (self.world.ticks / 12).is_multiple_of(3) {
+            match self.world.lots.get(&id).map(|l| l.kind) {
+                Some(School) => {
+                    return format!(
+                        "Classroom / {} books / {} paper",
+                        p.available(id, Book),
+                        p.available(id, Paper)
+                    )
+                }
+                Some(Clinic) => {
+                    return format!(
+                        "Clinic / {} candles / {} pots",
+                        p.available(id, Candle),
+                        p.available(id, Pot)
+                    )
+                }
+                _ => {}
+            }
+        }
         if p.waiting.contains(&id) {
             return "Builder needs boards, clay or stone".into();
         }
@@ -629,6 +648,27 @@ impl Production {
                 continue;
             };
             let kind = lot.kind;
+            if matches!(kind, School | Clinic) {
+                let supplies = if kind == School {
+                    [Book, Paper]
+                } else {
+                    [Candle, Pot]
+                };
+                // Only a staffed site uses delivered stock, never goods still in transit.
+                if day.is_multiple_of(7) {
+                    self.use_units(site, supplies[1], 1);
+                }
+                if day.is_multiple_of(90) {
+                    self.use_units(site, supplies[0], 1);
+                }
+                self.order(
+                    c,
+                    site,
+                    people[0],
+                    &supplies,
+                    capacity[&site].saturating_sub(self.occupied(site)),
+                );
+            }
             if kind == Commerce {
                 self.retail(c, site, people[0], capacity[&site]);
             }

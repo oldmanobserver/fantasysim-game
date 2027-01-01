@@ -195,6 +195,17 @@ impl Production {
         driver: u64,
         haul: i64,
     ) -> bool {
+        self.sell_to(f, key, buyer, driver, haul, false)
+    }
+    fn sell_to(
+        &mut self,
+        f: &mut finance::Finance,
+        key: u64,
+        buyer: Id,
+        driver: u64,
+        haul: i64,
+        public: bool,
+    ) -> bool {
         let Some(lot) = self.lots.get(&key) else {
             return false;
         };
@@ -215,26 +226,35 @@ impl Production {
         if seller.cash > finance::LIMIT - price {
             return false;
         }
-        let Some(b) = f.firms.get_mut(&buyer) else {
-            return false;
-        };
-        let cash = price.min(b.cash.max(0));
-        if cash < price {
-            if cash < price - cash
-                || self.credit.contains_key(&buyer)
-                || !self
-                    .receipts
-                    .get(&buyer)
-                    .is_some_and(|v| v.iter().any(|r| r.from == from))
-            {
+        let cash = if public {
+            if f.cash < price {
                 return false;
             }
-            self.credit.insert(
-                buyer,
-                (from, price - cash, self.trading_day.saturating_add(7)),
-            );
-        }
-        b.cash -= cash;
+            f.cash -= price;
+            price
+        } else {
+            let Some(b) = f.firms.get_mut(&buyer) else {
+                return false;
+            };
+            let cash = price.min(b.cash.max(0));
+            if cash < price {
+                if cash < price - cash
+                    || self.credit.contains_key(&buyer)
+                    || !self
+                        .receipts
+                        .get(&buyer)
+                        .is_some_and(|v| v.iter().any(|r| r.from == from))
+                {
+                    return false;
+                }
+                self.credit.insert(
+                    buyer,
+                    (from, price - cash, self.trading_day.saturating_add(7)),
+                );
+            }
+            b.cash -= cash;
+            cash
+        };
         f.firms.get_mut(&from).unwrap().cash += cash;
         let l = self.lots.get_mut(&key).unwrap();
         l.carrier = Some(driver);
@@ -396,7 +416,12 @@ impl Production {
                 })
                 .min();
             if let Some((_, _, haul, key)) = offer {
-                if self.sell(&mut c.world.finance, key, site, driver, haul) {
+                let public = c
+                    .world
+                    .lots
+                    .get(&site)
+                    .is_some_and(|l| matches!(l.kind, School | Clinic));
+                if self.sell_to(&mut c.world.finance, key, site, driver, haul, public) {
                     return;
                 }
             }
@@ -560,4 +585,24 @@ fn awaiting_collection_still_occupies_the_sellers_barn() {
     assert_eq!(p.lots[&surplus].quality, 90);
     assert_eq!(p.lost, 2);
     assert!(p.hauls.is_empty() && p.picked.is_empty() && p.balanced());
+}
+
+#[test]
+fn school_order_uses_public_cash_and_waits_for_courier() {
+    let mut c = City::new(1, [1; 5]);
+    let f = &mut c.world.finance;
+    f.firms.insert(2, Default::default());
+    let mut p = Production::default();
+    let k = p.deposit(2, Book, 1, 1);
+    f.cash = 0;
+    assert!(!p.sell_to(f, k, 3, 8, 1, true));
+    f.cash = 8;
+    assert!(p.sell_to(f, k, 3, 8, 1, true));
+    assert_eq!(f.cash, 5);
+    assert_eq!(f.firms[&2].cash, 3);
+    assert_eq!(p.available(3, Book), 0);
+    assert!(!p.use_units(3, Book, 1));
+    assert_eq!(p.lots[&k].carrier, Some(8));
+    assert!(!p.sell_to(f, k, 3, 9, 1, true));
+    assert_eq!(f.cash, 5);
 }
