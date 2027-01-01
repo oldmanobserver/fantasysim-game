@@ -284,7 +284,8 @@ fn waiting_place(plan: &home::Plan, floor: &Floor, taken: &BTreeMap<u64, Place>)
         .find(|&p| p.y > 0. && free(p))
 }
 
-fn sitting_order(occupants: &mut [Occupant], minute: u16, previous: bool, seats: usize) {
+fn sitting_order(occupants: &mut [Occupant], minute: u16, previous: bool, plan: &home::Plan) {
+    let seats = plan.seats().count();
     // Rotate a whole sitting at a time so large households can all eat.
     let label = |p: &Occupant| if previous { p.previous } else { p.action };
     occupants.sort_by_key(|p| match label(p) {
@@ -305,14 +306,16 @@ fn sitting_order(occupants: &mut [Occupant], minute: u16, previous: bool, seats:
     // Equipment turns use the town clock. Reloading a game or leaving a
     // room never resets the order, and absent workers release their slot.
     for queue in occupants[diners..].chunk_by_mut(|a, b| label(a) == label(b)) {
-        if queue.len() > 1
-            && matches!(
-                label(&queue[0]),
-                "Washing" | "Cooking" | "Fetching supplies" | "Reading"
-            )
-        {
+        // Each storey provides its own wash station and study desk.
+        // Preserve stable places unless somebody actually needs a turn.
+        let stations = match label(&queue[0]) {
+            "Washing" | "Reading" => plan.storeys.max(1),
+            "Cooking" | "Fetching supplies" => 1,
+            _ => continue,
+        };
+        if queue.len() > stations {
             queue.sort_unstable_by_key(|p| p.id);
-            let next = usize::from(minute / 6) % queue.len();
+            let next = usize::from(minute / 6) * stations % queue.len();
             queue.rotate_left(next);
         }
     }
@@ -508,10 +511,10 @@ impl Household {
         let current = g.city.minute();
         let mut preceding = residents.clone();
         let (first, last) = (current, minute);
-        sitting_order(&mut residents, first, false, plan.seats().count());
+        sitting_order(&mut residents, first, false, &plan);
         let now = assign(&plan, &floor, &residents, false);
         let before = if residents.iter().any(|x| x.action != x.previous) || first / 6 != last / 6 {
-            sitting_order(&mut preceding, last, true, plan.seats().count());
+            sitting_order(&mut preceding, last, true, &plan);
             assign(&plan, &floor, &preceding, true)
         } else {
             BTreeMap::new()
@@ -691,7 +694,7 @@ mod tests {
             previous: "Washing",
         });
         for turn in 0..3 {
-            sitting_order(&mut people, turn * 6, false, 6);
+            sitting_order(&mut people, turn * 6, false, &plan);
             let slots = assign(&plan, &floor, &people, false);
             assert_eq!(slots[&(u64::from(turn) + 1)].at, plan.wash);
             assert_eq!(
@@ -700,7 +703,7 @@ mod tests {
             );
         }
         let mut present = [people[1], people[2]];
-        sitting_order(&mut present, 12, false, 6);
+        sitting_order(&mut present, 12, false, &plan);
         let slots = assign(&plan, &floor, &present, false);
         assert_eq!(slots[&1].at, plan.wash);
         assert!(!slots.contains_key(&3));
@@ -824,7 +827,7 @@ mod tests {
             }
             for round in 0..n.div_ceil(seats) {
                 people.sort_by_key(|p| p.id);
-                sitting_order(&mut people, round as u16 * 12, false, seats);
+                sitting_order(&mut people, round as u16 * 12, false, &plan);
                 let meal = assign(&plan, &floor, &people, false);
                 assert_eq!(meal.len(), n, "{side}x{side}");
                 assert_eq!(meal.values().filter(|p| p.seated).count(), seats);
@@ -859,7 +862,7 @@ mod tests {
                     previous: "Reading",
                 })
                 .collect();
-            sitting_order(&mut people, minute, false, plan.seats().count());
+            sitting_order(&mut people, minute, false, &plan);
             let places = assign(&plan, &floor, &people, false);
             let at_table = places.iter().filter(|(_, p)| p.seated).collect::<Vec<_>>();
             assert_eq!(at_table.len(), 2);
