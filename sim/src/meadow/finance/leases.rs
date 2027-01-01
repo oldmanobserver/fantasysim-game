@@ -22,12 +22,16 @@ impl Finance {
     ) -> i64 {
         let mut collected = 0;
         for (&id, contract) in &mut self.leases {
-            let Some(home) = self.households.get_mut(&id) else {
+            let Some(home) = self
+                .households
+                .get_mut(&id)
+                .or_else(|| self.firms.get_mut(&id))
+            else {
                 continue;
             };
             let due = contract.rate * days;
             let paid = if accessible(&plots[&id], network) {
-                due.min(home.cash)
+                due.min(home.cash.max(0))
             } else {
                 0
             };
@@ -42,12 +46,11 @@ impl Finance {
 }
 impl City {
     fn lease_home(&self, id: Id) -> bool {
-        self.world.finance.households.contains_key(&id)
-            && self
-                .world
-                .lots
-                .get(&id)
-                .is_some_and(|lot| lot.kind == Homes && lot.built())
+        (self.world.finance.households.contains_key(&id)
+            || self.world.finance.firms.contains_key(&id))
+            && self.world.lots.get(&id).is_some_and(|lot| {
+                matches!(lot.kind, Homes | Farms | Industry | Commerce) && lot.built()
+            })
             && self.world.plots.contains_key(&id)
     }
     pub(super) fn valid_leases(&self) -> bool {
@@ -67,7 +70,7 @@ impl City {
             .map(|i| self.root(i))
             .filter(|&id| self.lease_home(id))
         else {
-            return "Inspect a finished home after its first settlement.";
+            return "Inspect a finished home or business with accounts.";
         };
         if rate > 0
             && self
@@ -101,7 +104,7 @@ impl City {
         let f = &self.world.finance;
         let Some(site) = selected.filter(|&i| i < SIZE) else {
             return vec![
-                "Inspect a home on the map.".into(),
+                "Inspect a home or business.".into(),
                 "Choose its daily rent here.".into(),
                 "Each floor has its own lease.".into(),
                 "Allow a day for new accounts.".into(),
@@ -120,7 +123,7 @@ impl City {
             let id = self.root(site % PLANE + i as Id * PLANE);
             let mark = if i == floor(site) as usize { ">" } else { " " };
             if !self.lease_home(id) {
-                lines.push(format!("{mark} {label}    No household account"));
+                lines.push(format!("{mark} {label}    No active account"));
                 continue;
             }
             let access = if accessible(&self.world.plots[&id], &self.network) {
@@ -130,7 +133,11 @@ impl City {
             };
             lines.push(format!(
                 "{mark} {label}   {access}   {} crowns",
-                f.households[&id].cash
+                f.households
+                    .get(&id)
+                    .or_else(|| f.firms.get(&id))
+                    .unwrap()
+                    .cash
             ));
             if let Some(l) = f.leases.get(&id) {
                 lines.push(format!("    Rent {} / day    Last paid {}", l.rate, l.paid));
@@ -234,5 +241,34 @@ fn paid_leases_isolate_cut_canopy() -> Result<(), String> {
     assert_eq!(c.world.finance.leases.len(), 2);
     assert!(c.undo(false));
     assert_eq!(c.world.finance.leases.len(), 3);
+    Ok(())
+}
+
+#[test]
+fn workshop_pays_its_own_municipal_lease() -> Result<(), String> {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let a = tile(44, 46).unwrap();
+    c.author(creator::Action::Village, a, a)?;
+    while c.day() < 3 {
+        c.step();
+    }
+    let shop = *c
+        .world
+        .finance
+        .firms
+        .keys()
+        .find(|&&id| c.world.lots[&id].kind == Commerce && c.world.finance.firms[&id].cash > 3)
+        .unwrap();
+    c.lease_rate(Some(shop), 2);
+    while c.day() < 4 {
+        c.step();
+    }
+    assert_eq!(c.world.finance.leases[&shop].paid, 2);
+    c.restore(&c.encode()?)?;
+    assert!(c.valid_finance());
+    assert!(c
+        .lease_lines(Some(shop))
+        .iter()
+        .any(|s| s.contains("Rent 2")));
     Ok(())
 }

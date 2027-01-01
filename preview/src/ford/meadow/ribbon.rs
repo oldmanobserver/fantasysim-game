@@ -966,7 +966,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         );
     }
     if g.tray == 39 {
-        ledger(c, "Household leases", &city.lease_lines(g.selected));
+        ledger(c, "Municipal leases", &city.lease_lines(g.selected));
         actions(
             c,
             "Ground rent",
