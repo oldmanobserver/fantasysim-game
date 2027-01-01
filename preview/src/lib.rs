@@ -92,7 +92,7 @@ fn run_game(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::E
     let mut meadow = ford::meadow::Meadow::new(&terrain);
     meadow.start_home();
     let mut legacy = false;
-    const TITLE: &str = "Fantasy Observer   |   Alder Vale RC3   |   R/F Elevation   |   Home Surface   |   F3 East Ford   |   F2 Preview";
+    const TITLE: &str = "Fantasy Observer   |   Alder Vale";
     let mut studio = cottage::Studio::new(observer_content::cottage::Row::new(
         &terrain.cottage,
         &terrain.materials,
