@@ -273,7 +273,7 @@ impl Production {
             "Restaurant" | "Banquet hall" | "Tea house" => &[Cheese, Bread, Eggs, Pot],
             _ => &[Coat, Shoes, Book, Tack, Cart, Wagon, Coach, Blade, Shield],
         };
-        self.order(c, site, driver, needs);
+        self.order(c, site, driver, needs, capacity - usage);
     }
 }
 #[test]

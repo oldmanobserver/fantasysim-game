@@ -217,12 +217,24 @@ impl Production {
             }
         }
     }
-    pub(super) fn order(&mut self, c: &mut City, site: Id, driver: u64, wants: &[Good]) {
+    pub(super) fn occupied(&self, site: Id) -> u32 {
+        self.lots
+            .values()
+            .filter(|l| l.owner == site)
+            .map(|l| u32::from(l.units))
+            .sum()
+    }
+    pub(super) fn order(&mut self, c: &mut City, site: Id, driver: u64, wants: &[Good], room: u32) {
         let Some(net) = c.freight_district(site) else {
             return;
         };
         for &good in wants {
-            if self.available(site, good) >= 2 {
+            if self.available(site, good) >= 2
+                || self
+                    .lots
+                    .values()
+                    .any(|l| l.owner == site && l.good == good && l.carrier.is_some())
+            {
                 continue;
             }
             let offer = self
@@ -230,6 +242,7 @@ impl Production {
                 .iter()
                 .filter(|(_, l)| {
                     l.good == good
+                        && u32::from(l.units) <= room
                         && l.place != site
                         && l.carrier.is_none()
                         && l.reserved.is_none()
@@ -296,4 +309,17 @@ fn sawmill_leaves_spare_tool_and_loses_unrepaired_shed() {
     p.sawmill(2, 180);
     assert!(!p.sheds.contains(&2));
     assert!(p.balanced());
+}
+
+#[test]
+fn inbound_cargo_counts_toward_tenant_capacity() {
+    let mut p = Production::default();
+    let id = p.deposit(1, Cloth, 3, 1);
+    let upper = 2 + 3 * PLANE;
+    let l = p.lots.get_mut(&id).unwrap();
+    l.owner = upper;
+    l.carrier = Some(8);
+    assert_eq!(p.occupied(2), 0);
+    assert_eq!(p.occupied(upper), 3);
+    assert_eq!(p.available(upper, Cloth), 0);
 }

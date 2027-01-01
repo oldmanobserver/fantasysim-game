@@ -483,6 +483,7 @@ impl Production {
                         Fruit,
                         Timber,
                     ],
+                    capacity[&site].saturating_sub(self.occupied(site)),
                 );
             }
             if kind == Farms {
