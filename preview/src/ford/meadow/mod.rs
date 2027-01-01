@@ -172,6 +172,7 @@ pub struct Meadow {
     realm: Option<Box<observer_sim::meadow::connected::Realm>>,
     guide_index: Option<u8>,
     guide_hint: bool,
+    guide_read: Option<u8>,
     menu: home::Menu,
     regional_selection: Option<u16>,
     charter: observer_sim::meadow::province::Charter,
@@ -300,6 +301,7 @@ impl Meadow {
             realm: None,
             guide_index: None,
             guide_hint: false,
+            guide_read: None,
             menu: Default::default(),
             regional_selection: None,
             charter: Default::default(),
@@ -2078,6 +2080,16 @@ impl Meadow {
         }
     }
     fn narration_line(&self) -> Option<usize> {
+        if self.guide_read.is_some()
+            && !self.menu_open()
+            && self
+                .city
+                .world
+                .pioneers
+                .is_some_and(|p| Some(p.chapter) == self.guide_read && !p.hidden && !p.folded)
+        {
+            return Some(bells::READ);
+        }
         self.lesson
             .filter(|_| !self.menu_open())
             .map(|i| self.lesson_line(i))

@@ -5,6 +5,7 @@ use super::score::Sound;
 use super::City;
 use std::sync::mpsc::Sender;
 type Line = Option<usize>;
+pub(super) const READ: usize = usize::MAX;
 #[cfg(any(windows, test))]
 mod foley;
 mod mixer;
@@ -135,6 +136,19 @@ mod device {
         stream.Seek(0)?;
         MediaSource::CreateFromStream(&stream, &mime.into())
     }
+    fn synthesize(words: &str) -> Result<MediaSource> {
+        use windows::Media::SpeechSynthesis::SpeechSynthesizer;
+        let voice = SpeechSynthesizer::new()?;
+        let stream = voice.SynthesizeTextToStreamAsync(&words.into())?.get()?;
+        MediaSource::CreateFromStream(&stream, &stream.ContentType()?)
+    }
+    #[test]
+    fn settler_voice_creates_a_media_source() {
+        std::thread::spawn(|| synthesize("Follow the settlers.").is_ok())
+            .join()
+            .map(|ok| assert!(ok))
+            .unwrap();
+    }
     fn spoken(i: usize) -> Result<MediaSource> {
         media(super::super::tutorial::clip(i), "audio/mpeg")
     }
@@ -165,7 +179,19 @@ mod device {
             if changed {
                 let take = command.take;
                 let notify = ended.clone();
-                player.SetSource(&spoken(i)?)?;
+                if i == super::READ {
+                    let Some(source) = command
+                        .words
+                        .as_deref()
+                        .and_then(|text| synthesize(text).ok())
+                    else {
+                        ended.fetch_max(take, Ordering::Release);
+                        continue;
+                    };
+                    player.SetSource(&source)?;
+                } else {
+                    player.SetSource(&spoken(i)?)?;
+                }
                 token = Some(player.MediaEnded(&TypedEventHandler::new(move |_, _| {
                     notify.fetch_max(take, Ordering::Release);
                     Ok(())

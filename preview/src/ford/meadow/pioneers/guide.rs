@@ -2,6 +2,7 @@ use super::*;
 #[derive(Clone, Copy, PartialEq)]
 pub(in crate::ford::meadow) enum Action {
     Fold,
+    Read,
     Hide,
     Hint,
     Jump(u8),
@@ -24,7 +25,18 @@ impl Meadow {
         let n = p.chapter.clamp(1, 40);
         self.hud = true;
         self.guide_index = None;
+        self.guide_read = None;
         match a {
+            Read => {
+                let l = lesson(self, p);
+                self.access.bells.read_lesson(format!(
+                    "{}. {}. {}",
+                    l.title,
+                    if self.guide_hint { l.hint } else { l.text },
+                    l.evidence
+                ));
+                self.guide_read = Some(n);
+            }
             Fold => p.folded = !p.folded,
             Hide => {
                 p.hidden = true;
@@ -206,7 +218,10 @@ pub(in crate::ford::meadow) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
     let area = [360., 53., 560., y - 10.];
     c.buttons.push((area, Button::Ignore));
     c.panel(area, BG);
-    c.fitted(375., 65., 336., 1, &format!("{n}/40   {}", l.title), GOLD);
+    if cfg!(windows) {
+        c.button([643., 59., 71., 29.], "Read", Pioneer(Read), false);
+    }
+    c.fitted(375., 65., 263., 1, &format!("{n}/40   {}", l.title), GOLD);
     c.button([830., 59., 77., 29.], "Fold", Pioneer(Fold), false);
     for (i, line) in lines.iter().enumerate() {
         c.fitted(375., 94. + 19. * i as f32, 526., 0, line, WHITE)

@@ -7,9 +7,10 @@ use std::sync::{
     Arc,
 };
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub(super) struct Speech {
     pub(super) line: Line,
+    pub(super) words: Option<Arc<str>>,
     pub(super) take: u64,
     pub(super) volume: u8,
     pub(super) slow: bool,
@@ -21,6 +22,7 @@ impl Default for Speech {
     fn default() -> Self {
         Self {
             line: None,
+            words: None,
             take: 0,
             volume: 80,
             slow: false,
@@ -31,7 +33,7 @@ impl Default for Speech {
     }
 }
 impl Speech {
-    pub(super) fn rate(self) -> f64 {
+    pub(super) fn rate(&self) -> f64 {
         if self.slow {
             0.8
         } else if self.fast {
@@ -56,7 +58,12 @@ impl Voice {
     pub(super) fn finished(&self) -> bool {
         // Allow a little decoding headroom if a device never reports MediaEnded.
         self.command.line.is_none_or(|i| {
-            self.elapsed >= duration(i) + 0.6
+            self.elapsed
+                >= if i == super::READ {
+                    90.
+                } else {
+                    duration(i) + 0.6
+                }
                 || self.ended.load(Ordering::Acquire) == self.command.take
         })
     }
@@ -83,11 +90,15 @@ impl Voice {
         if self.command == self.sent {
             return None;
         }
-        self.sent = self.command;
-        Some(self.sent)
+        self.sent = self.command.clone();
+        Some(self.sent.clone())
     }
 }
 impl Bells {
+    pub(in crate::ford::meadow) fn read_lesson(&mut self, text: String) {
+        self.voice.command.words = Some(text.into());
+        self.replay();
+    }
     pub(in crate::ford::meadow) fn replay(&mut self) {
         self.voice.replay = true;
     }
@@ -107,7 +118,7 @@ impl Bells {
         self.voice.command.fast = false;
     }
     pub(crate) fn voice_settings(&self) -> (u8, u8) {
-        let cmd = self.voice.command;
+        let cmd = &self.voice.command;
         (cmd.volume, if cmd.fast { 2 } else { u8::from(cmd.slow) })
     }
     pub(super) fn set_voice_settings(&mut self, volume: u8, pace: u8, output: usize) {
@@ -129,7 +140,7 @@ impl Bells {
             && self.voice.command.gain > 0
     }
     pub(in crate::ford::meadow) fn voice_label(&self) -> String {
-        let settings = self.voice.command;
+        let settings = &self.voice.command;
         format!("{}% {}x", settings.volume, settings.rate())
     }
     pub(in crate::ford::meadow) fn voice_fraction(&self) -> f32 {
@@ -139,6 +150,8 @@ impl Bells {
         self.voice.command.line.map_or(0., |i| {
             if self.voice.finished() {
                 1.
+            } else if i == super::READ {
+                0.
             } else {
                 (self.voice.elapsed / duration(i).max(0.01)).clamp(0., 1.)
             }
