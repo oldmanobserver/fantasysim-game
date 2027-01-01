@@ -806,7 +806,7 @@ impl City {
             let Some(job) = r.job else {
                 continue;
             };
-            if matches!(sites[&job], Farms | Industry)
+            if matches!(sites[&job], Farms | Industry | Commerce)
                 && r.target == Some(job)
                 && !r.blocked
                 && !r.shopping
@@ -976,6 +976,12 @@ impl City {
         }
         // Keep household shoppers available. Other unassigned residents can
         // visit before the evening market opens, then head back for supper.
+        // Grocery orders can be collected outside social hours. Opening the
+        // bar and patio, however, requires an actual serving crew at work.
+        let mut social_markets = markets.clone();
+        for shops in social_markets.values_mut() {
+            shops.retain(|id| self.taproom(*id).is_none() || attending.contains(id));
+        }
         let evening = if e.short_shifts { 960 } else { 1080 };
         let mut later = BTreeMap::new();
         let mut events = BTreeMap::<Id, Vec<Id>>::new();
@@ -1477,7 +1483,10 @@ impl City {
                                 if let Some(i) = ticket {
                                     *booked.entry(i).or_default() += 1;
                                     r.target = Some(i);
-                                } else if let Some(shops) = markets.get(&net).filter(|_| outings) {
+                                } else if let Some(shops) = social_markets
+                                    .get(&net)
+                                    .filter(|shops| outings && !shops.is_empty())
+                                {
                                     let preference =
                                         self.outing_preference(id, r, &e.habits, shops, &plans);
                                     r.target =

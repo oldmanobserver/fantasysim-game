@@ -1024,12 +1024,26 @@ impl City {
         } else {
             18
         };
+        let serving = e.residents.iter().any(|(&who, r)| {
+            r.job == Some(id)
+                && r.target == Some(id)
+                && r.at == r.next
+                && !r.blocked
+                && !r.shopping
+                && !r.leisure
+                && self.door(id) == Some(r.at)
+                && self
+                    .working_hours(who)
+                    .is_some_and(|hours| hours.contains(&self.minute()))
+        });
         let status = if self.district(id).is_none() {
             "Needs a road"
         } else if staff == 0 {
             "Needs staff"
         } else if self.minute() >= 1260 || self.minute() < start * 60 {
             "Social hours closed"
+        } else if self.taproom(id).is_some() && !serving {
+            "Bar and patio waiting for staff"
         } else {
             "Welcoming guests"
         };
