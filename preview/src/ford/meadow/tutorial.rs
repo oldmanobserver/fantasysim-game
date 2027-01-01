@@ -35,7 +35,12 @@ const REPORT_AUDIO: &[&[u8]] = &[
     include_bytes!("voice/505.mp3"),
 ];
 
+pub(super) const ARRIVAL_VOICE: usize =
+    MAIN_VOICE + settlement::VOICE.len() + journey_voice::AUDIO.len();
 pub(super) fn clip(i: usize) -> &'static [u8] {
+    if i == ARRIVAL_VOICE {
+        return include_bytes!("voice/699.mp3");
+    }
     if i >= MAIN_VOICE + settlement::VOICE.len() {
         journey_voice::AUDIO[i - MAIN_VOICE - settlement::VOICE.len()]
     } else if i >= MAIN_VOICE {
@@ -410,7 +415,6 @@ impl Meadow {
         self.camera.radius = 6.;
         self.camera.pitch = 0.70;
         self.zoom = 6.;
-        self.access.bells.read_lesson(ARRIVAL.into());
         self.refresh();
     }
     pub fn start_tutorial(&mut self) {

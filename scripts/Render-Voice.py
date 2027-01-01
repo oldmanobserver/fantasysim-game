@@ -75,6 +75,7 @@ lines = [
 root = Path("preview/src/ford/meadow/tutorial")
 tracks = []
 clips = dict(enumerate(lines))
+clips[699] = "Two families have arrived in Alder Vale. Help them build a street for their first homes."
 # Optional interactions within First Settlement. Keep chapter IDs stable.
 clips.update({
     500: "Try raising the base tax by five percent. This is just a preview. Your town won't spend a crown.",

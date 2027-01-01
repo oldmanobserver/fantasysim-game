@@ -159,7 +159,7 @@ At startup the game checks the six local slots and the autosave, including backu
 
 ## Building your first town
 
-Choose **New Game → Tutorial Map**. The camera opens on two families at their wagon. Click **Build the first road** or press Enter. The Roads panel opens with **Dirt** outlined in gold. The first family moves into the cottage. The other family can move when you zone another eligible home. Select it and drag along the marked tiles to lay your street. Dimmed tools unlock as you progress. The short arrival uses Windows speech. F12 toggles narration and F6 replays a line. Use Esc to leave guidance.
+Choose **New Game → Tutorial Map**. The camera opens on two families at their wagon. Click **Build the first road** or press Enter. The Roads panel opens with **Dirt** outlined in gold. The first family moves into the cottage. The other family can move when you zone another eligible home. Select it and drag along the marked tiles to lay your street. Dimmed tools unlock as you progress. The arrival uses the same offline narrator as the road lesson. F12 toggles narration and F6 replays a line. Use Esc to leave guidance.
 
 ## Optional settler camp guide
 

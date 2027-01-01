@@ -784,7 +784,8 @@ fn guided_road_launch_from_new_game() {
     g.choose_home(start);
     assert!(g.paused && g.guided() && g.settlement() && !g.menu_open());
     assert!(g.city.world.pioneers.is_none());
-    assert_eq!(g.narration_line(), Some(bells::READ));
+    assert_eq!(g.narration_line(), Some(tutorial::ARRIVAL_VOICE));
+    assert!(tutorial::duration(tutorial::ARRIVAL_VOICE) > 4.);
     let founders: Vec<_> = g
         .city
         .world
@@ -802,6 +803,7 @@ fn guided_road_launch_from_new_game() {
     assert_eq!(g.tray, 1);
     let first = g.narration_line().unwrap();
     assert_ne!(first, bells::READ);
+    assert_ne!(first, tutorial::ARRIVAL_VOICE);
     g.lesson_action(Button::Tray(2));
     assert_eq!(g.tray, 1);
     assert_eq!(g.lesson, Some(0));
