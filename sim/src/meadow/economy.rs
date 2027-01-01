@@ -1,6 +1,7 @@
 //! One member per household shops, carrying purchases home. Reservations stay
 //! in farm stock until pickup. Demolition writes off stock explicitly.
 use super::*;
+mod counter;
 mod daily;
 mod gatherings;
 mod habits;
@@ -20,6 +21,8 @@ pub struct Economy {
     pub(super) habits: BTreeMap<u64, habits::Habit>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) guests: BTreeMap<u64, gatherings::Guest>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) tickets: BTreeMap<u64, counter::Ticket>,
     pub relief: Relief,
     pub short_shifts: bool,
     pub shift_harvest: u64,
@@ -1376,9 +1379,15 @@ impl City {
             } else {
                 site
             };
+            let cash = self.world.finance.firms.get(&vendor).map(|v| v.cash);
             e.life
                 .visit(who, home, site, self.day(), vendor, &mut self.world);
+            if !arenas.contains(&site) {
+                let paid = cash.is_some_and(|old| self.world.finance.firms[&vendor].cash > old);
+                e.open_ticket(who, site, self.world.ticks, paid);
+            }
         }
+        e.clear_tickets(self.world.ticks);
         e.guests.retain(|id, g| {
             e.residents
                 .get(id)
@@ -1585,6 +1594,7 @@ impl City {
             .iter()
             .all(|(&id, h)| e.residents.contains_key(&id) && h.valid())
             || !self.valid_guests()
+            || !e.valid_tickets(self.world.ticks)
             || !e.life.valid(self)
             || e.tool_use.iter().any(|&n| n > 4)
             || e.spares > 1000

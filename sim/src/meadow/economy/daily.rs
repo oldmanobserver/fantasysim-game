@@ -50,6 +50,11 @@ impl City {
             return "Away";
         };
         let action = self.activity(id);
+        if r.leisure && !r.blocked && r.at == r.next {
+            if let Some(task) = self.counter_guest(id) {
+                return task;
+            }
+        }
         if matches!(action, "At home" | "Sleeping") {
             if self.door(r.home) != Some(r.at) || r.next != r.at {
                 return "Returning home";
@@ -191,6 +196,9 @@ impl City {
     fn venue_task(&self, site: Id, elapsed: u16) -> &'static str {
         let e = &self.world.economy;
         let stocked = e.stock.get(&site).is_some_and(|&n| n > 0);
+        if let Some(task) = self.counter_worker(site) {
+            return task;
+        }
         match self.venue_kind(site) {
             "Bakery" => match elapsed % 144 {
                 0..=39 => "Kneading dough",
