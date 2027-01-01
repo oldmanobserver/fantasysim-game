@@ -996,6 +996,12 @@ impl Meadow {
                         return;
                     }
                 };
+                // The families camped overnight before the first building lesson.
+                // Simulate a full day so they unload and the camp clock matches 08:00.
+                let mut party = party;
+                for _ in 0..24 {
+                    party.advance_hour(&town);
+                }
                 town.world.camp = Some(party);
                 self.install(town, true);
                 self.begin_arrival(at);

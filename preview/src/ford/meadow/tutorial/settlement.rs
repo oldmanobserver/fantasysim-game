@@ -30,12 +30,12 @@ pub(super) const OPENING: &[(Task, &str, &str)] = &[
     (
         Paint(43, 47, 44, 49),
         "Make room for the first families",
-        "Drag between the gold corners. Time will start automatically.",
+        "Drag between the gold corners for two cottages. Time starts automatically.",
     ),
     (
         Wait,
         "Welcome to Alder Vale",
-        "Watch the cottages go up. Time pauses when a family moves in.",
+        "Watch the cottages go up. Time pauses when both families move in.",
     ),
     (
         Paint(44, 47, 44, 47),
@@ -270,13 +270,20 @@ impl Meadow {
     }
     pub(super) fn opening_tick(&mut self) {
         let ready = match self.lesson {
-            Some(6) => self
-                .city
-                .world
-                .economy
-                .residents
-                .values()
-                .any(|r| r.home == self.city.root(tile(44, 47).unwrap())),
+            Some(6) => {
+                self.city
+                    .world
+                    .camp
+                    .as_ref()
+                    .is_none_or(|c| c.people.is_empty())
+                    && self
+                        .city
+                        .world
+                        .economy
+                        .residents
+                        .values()
+                        .any(|r| r.home == self.city.root(tile(44, 47).unwrap()))
+            }
             Some(19) => [1, 2]
                 .iter()
                 .all(|&layer| self.opening_neighbor(layer).is_some()),

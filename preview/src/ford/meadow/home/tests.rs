@@ -797,6 +797,7 @@ fn guided_road_launch_from_new_game() {
         .copied()
         .collect();
     assert_eq!(founders.len(), 6);
+    assert_eq!(g.city.world.camp.as_ref().unwrap().cargo.kg(), 0);
     g.lesson_action(Button::Tool(Road));
     assert!(g.arriving());
     click_arrival(&mut g);
@@ -821,9 +822,22 @@ fn guided_road_launch_from_new_game() {
     }
     assert_eq!(g.lesson, Some(7));
     let camp = g.city.world.camp.as_ref().unwrap();
-    assert!(camp.home.moved.len() >= 3);
-    for id in founders {
-        assert!(camp.people.contains_key(&id) ^ g.city.world.economy.residents.contains_key(&id));
+    assert_eq!(camp.home.moved.len(), 6);
+    assert!(camp.people.is_empty());
+    let homes: std::collections::BTreeSet<_> = founders
+        .iter()
+        .map(|id| g.city.world.economy.residents[id].home)
+        .collect();
+    assert_eq!(homes.len(), 2);
+    assert_eq!(g.city.world.economy.residents.len(), 6);
+    for home in homes {
+        assert_eq!(
+            founders
+                .iter()
+                .filter(|id| g.city.world.economy.residents[id].home == home)
+                .count(),
+            3
+        );
     }
     let data = g.city.encode().unwrap();
     g.city.restore(&data).unwrap();
@@ -835,21 +849,12 @@ fn guided_road_with_founders_through_graduation() {
     click_arrival(&mut g);
     g.walk_opening(30);
     assert!(!g.guided());
-    // The second family needs another eligible plot. The grove and hall
-    // are reserved for other communities.
     let camp = g.city.world.camp.as_ref().unwrap();
-    assert_eq!((camp.home.moved.len(), camp.people.len()), (3, 3));
-    let remaining: Vec<_> = camp.people.keys().copied().collect();
-    g.city
-        .edit(tile(53, 45).unwrap(), tile(58, 43).unwrap(), Homes);
-    for _ in 0..600 {
-        g.city.step();
-        if g.city.world.camp.as_ref().unwrap().people.is_empty() {
-            break;
-        }
-    }
-    assert!(remaining
-        .iter()
+    assert_eq!((camp.home.moved.len(), camp.people.len()), (6, 0));
+    assert!(camp
+        .home
+        .moved
+        .keys()
         .all(|id| g.city.world.economy.residents.contains_key(id)));
     let save = g.city.encode().unwrap();
     g.city.restore(&save).unwrap();
@@ -944,7 +949,7 @@ fn capture_first_settlement() -> Result<(), Box<dyn std::error::Error>> {
     println!("{}", out.display());
     for name in [
         "landing", "old", "new", "party", "camp", "selected", "story", "index", "field",
-        "examples", "arrival", "dirt", "drag",
+        "examples", "arrival", "dirt", "drag", "cottages", "clinic",
     ] {
         match name {
             "landing" => g.title_scene(),
@@ -976,6 +981,18 @@ fn capture_first_settlement() -> Result<(), Box<dyn std::error::Error>> {
             }
             "dirt" => g.lesson_action(Button::NextGuide),
             "drag" => g.lesson_action(Button::Tool(Road)),
+            "cottages" => {
+                for _ in 1..5 {
+                    g.exercise_step();
+                }
+            }
+            "clinic" => {
+                g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+                g.size = (1280, 720);
+                g.choose_home(ExtendedTour);
+                click_arrival(&mut g);
+                g.walk_opening(23);
+            }
             "party" => g.choose_home(Pick),
             "camp" => g.choose_home(GuideStart),
             "selected" => g.act(Button::Follow(Focus::Person(
