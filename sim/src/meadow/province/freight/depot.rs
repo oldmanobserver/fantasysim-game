@@ -68,6 +68,19 @@ impl Conveyance {
         };
         (kg / mass).min(l / volume)
     }
+    fn hold(&self, now: u64, hay: bool) -> Option<String> {
+        if !self.team.ready() {
+            Some("Horse needs care or training".into())
+        } else if !self.sound() {
+            Some("Check vehicle and title".into())
+        } else if self.rest_until > now {
+            Some(format!("Rest / {} ticks", self.rest_until - now))
+        } else if self.fodder == 0 && !hay {
+            Some("No hay in yard or on board".into())
+        } else {
+            None
+        }
+    }
     pub(super) fn sound(&self) -> bool {
         self.team.ready()
             && self.team.origin < SIZE
@@ -125,6 +138,37 @@ impl City {
             });
         }
     }
+    pub fn yard_report(&self, site: u16) -> Vec<String> {
+        let Some(c) = self.regional_city(site) else {
+            return vec![];
+        };
+        let p = &c.world.economy.production;
+        let hay = p
+            .lots
+            .values()
+            .any(|l| l.good == Good::Hay && p.available(l.place, Good::Hay) > 0);
+        let now = self.region_tick();
+        c.world
+            .creator
+            .depot
+            .iter()
+            .flat_map(|v| {
+                [
+                    format!(
+                        "{} / horse #{} / {}",
+                        v.class(),
+                        v.team.serial,
+                        v.hold(now, hay).unwrap_or_else(|| "Rig ready".into())
+                    ),
+                    format!(
+                        "Horse from {} / built at {}",
+                        c.street_address(v.team.origin),
+                        c.street_address(v.builder)
+                    ),
+                ]
+            })
+            .collect()
+    }
     pub(super) fn checkout(&mut self, from: u16, coach: bool, barge: bool) -> Option<Conveyance> {
         self.draw_vehicle(
             from,
@@ -158,9 +202,7 @@ impl City {
             v.body == body
                 && (if v.private { Some(v.owner) } else { None }) == private
                 && v.barge == barge
-                && v.sound()
-                && now >= v.rest_until
-                && (v.fodder > 0 || hay.is_some())
+                && v.hold(now, hay.is_some()).is_none()
         }) {
             if yard[i].fodder > 0 {
                 yard[i].fodder -= 1;
@@ -256,6 +298,10 @@ fn rest_and_fodder_gate_a_second_departure() -> Result<(), String> {
     team.rest_until = city.region_tick() + 5;
     city.enter_district(from)?;
     city.world.creator.depot.push(team);
+    assert!(city
+        .yard_report(from)
+        .iter()
+        .any(|s| s.contains("Rest / 5")));
     assert!(city.checkout(from, false, false).is_none());
     for _ in 0..5 {
         city.step();
@@ -263,6 +309,7 @@ fn rest_and_fodder_gate_a_second_departure() -> Result<(), String> {
     let mut v = city.checkout(from, false, false).unwrap();
     v.fodder = 0;
     city.world.creator.depot.push(v);
+    assert!(city.yard_report(from).iter().any(|s| s.contains("No hay")));
     assert!(city.checkout(from, false, false).is_none());
     Ok(())
 }

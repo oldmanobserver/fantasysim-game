@@ -192,6 +192,7 @@ impl Meadow {
             rows.extend(crew);
         }
         rows.extend(city.traffic_lines());
+        rows.extend(city.yard_report(site));
         rows.extend(city.service_book(site));
         rows.extend(city.freight_journal(site));
         for (home, id, at, cell) in city.regional_drivers() {
@@ -206,6 +207,8 @@ impl Meadow {
                     city.regional_city(at)
                         .map_or_else(|| journals::address(cell), |town| town.street_address(cell))
                 ));
+                rows.extend(city.location_record(home, id));
+                rows.extend(source.wage_receipt(id));
                 rows.extend(source.resident_history(id).into_iter().take(2));
             }
         }
@@ -691,6 +694,7 @@ fn inspect_fleet_without_travel() -> Result<(), String> {
     g.atlas_action(Op::Freight);
     let rows = g.atlas_rows();
     assert!(rows.iter().any(|s| s.contains("Yard")));
+    assert!(rows.iter().any(|s| s.contains(" / horse #")));
     assert!(rows.iter().any(|s| s.contains("horse from")));
     g.atlas_action(Op::Freight);
     assert_eq!(history, g.atlas_rows());
