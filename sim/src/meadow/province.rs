@@ -1,6 +1,8 @@
 //! Sparse regions. Local tile addresses stay short and globally unique when
 //! paired with a district. Only founded districts allocate a street simulation.
 use super::*;
+mod freight;
+pub use freight::{Wagon, LOAD};
 
 pub const DISTRICT_METRES: u32 = 640;
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -63,6 +65,8 @@ struct State {
     active: u16,
     capital: u16,
     epochs: BTreeMap<u16, u64>,
+    #[serde(default)]
+    wagons: Vec<Wagon>,
 }
 #[derive(Clone)]
 pub struct Province {
@@ -89,6 +93,7 @@ impl City {
                 active,
                 capital: active,
                 epochs: BTreeMap::from([(active, 0)]),
+                wagons: Vec::new(),
             },
             others: BTreeMap::new(),
         }));
@@ -188,6 +193,7 @@ impl City {
             .and_then(|e| e.checked_add(town.ticks))
             .ok_or("Missing district epoch")?;
         if now > u64::MAX / 2
+            || !atlas.valid_loads(now)
             || atlas.epochs.len() != others.len() + 1
             || atlas.epochs.values().any(|n| n % 720 != 0)
             || atlas.active >= count

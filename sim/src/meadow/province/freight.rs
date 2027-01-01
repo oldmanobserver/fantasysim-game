@@ -1,0 +1,174 @@
+//! A load exists once from departure to unloading. Coordinates are district
+//! centres. The condition of the two market roads controls access to the route.
+use super::*;
+pub const LOAD: u32 = 8;
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Wagon {
+    pub from: u16,
+    pub to: u16,
+    pub start: u64,
+    pub due: u64,
+    pub price: u32,
+}
+impl Wagon {
+    pub fn progress(self, now: u64) -> f32 {
+        (now.saturating_sub(self.start) as f64 / (self.due - self.start) as f64).min(1.) as f32
+    }
+}
+fn terminal(c: &City) -> Option<Id> {
+    c.world.lots.iter().find_map(|(&i, l)| {
+        (l.kind == Commerce
+            && l.built()
+            && c.root(i) == i
+            && floor(i) == 0
+            && c.world.economy.stock.contains_key(&i)
+            && c.door(i)
+                .is_some_and(|d| c.freight_net[d as usize] != SIZE && c.cart_open(d)))
+        .then_some(i)
+    })
+}
+fn quote(size: Extent, a: u16, b: u16, now: u64) -> Wagon {
+    let side = size.side();
+    let edges = (a % side).abs_diff(b % side) + (a / side).abs_diff(b / side);
+    // At 4.8 km/h, each 640 m leg takes eight minutes. Allow 12 minutes at the depot.
+    Wagon {
+        from: a,
+        to: b,
+        start: now,
+        due: now + 6 + 4 * u64::from(edges),
+        price: LOAD * 2 + u32::from(edges),
+    }
+}
+impl City {
+    pub fn wagons(&self) -> &[Wagon] {
+        self.province.as_ref().map_or(&[], |p| &p.state.wagons)
+    }
+    pub fn quote_grain(&self, dest: u16) -> Result<Wagon, &'static str> {
+        let size = self.region_size().ok_or("No regional map")?;
+        let origin = self.district_number();
+        if dest == origin {
+            return Err("Choose another settlement");
+        }
+        let buyer = self.regional_city(dest).ok_or("Found a settlement first")?;
+        let w = quote(size, origin, dest, self.region_tick());
+        if self
+            .wagons()
+            .iter()
+            .any(|v| v.from == origin && v.to == dest)
+        {
+            return Err("A wagon is already on this route");
+        }
+        let source = terminal(self).ok_or("Local market needs a freight road")?;
+        terminal(buyer).ok_or("Destination needs a connected market")?;
+        if self.world.economy.stock[&source] < LOAD + self.total.people {
+            return Err("Hold grain for local households");
+        }
+        if buyer
+            .world
+            .finance
+            .cash
+            .min(buyer.world.finance.available())
+            < i64::from(w.price)
+        {
+            return Err("Destination treasury needs funds");
+        }
+        Ok(w)
+    }
+    pub fn send_grain(&mut self, dest: u16) -> Result<Wagon, &'static str> {
+        let w = self.quote_grain(dest)?;
+        let source = terminal(self).ok_or("Market unavailable")?;
+        let p = self.province.as_mut().ok_or("No region")?;
+        let buyer = p.others.get_mut(&dest).ok_or("Destination unavailable")?;
+        let e = &mut self.world.economy;
+        *e.stock.get_mut(&source).unwrap() -= LOAD;
+        e.realm_out += u64::from(LOAD);
+        let payment = i64::from(w.price);
+        buyer.world.finance.cash -= payment;
+        buyer.world.finance.outside += payment;
+        self.world.finance.cash += payment;
+        self.world.finance.outside -= payment;
+        self.undo.clear();
+        self.redo.clear();
+        buyer.undo.clear();
+        buyer.redo.clear();
+        p.state.wagons.push(w);
+        Ok(w)
+    }
+    pub(in crate::meadow) fn unload_wagons(&mut self) {
+        let now = self.region_tick();
+        if !self.wagons().iter().any(|w| w.due <= now) {
+            return;
+        }
+        let mut registry = self.province.take().unwrap();
+        let active = registry.state.active;
+        for w in std::mem::take(&mut registry.state.wagons) {
+            if w.due <= now {
+                let buyer = if w.to == active {
+                    &mut *self
+                } else {
+                    registry.others.get_mut(&w.to).unwrap()
+                };
+                if let Some(shop) = terminal(buyer) {
+                    let e = &mut buyer.world.economy;
+                    if let Some(next) = e.stock[&shop].checked_add(LOAD) {
+                        e.stock.insert(shop, next);
+                        e.realm_in += u64::from(LOAD);
+                        buyer.undo.clear();
+                        buyer.redo.clear();
+                        continue;
+                    }
+                }
+            }
+            registry.state.wagons.push(w);
+        }
+        self.province = Some(registry);
+    }
+}
+impl State {
+    pub(super) fn valid_loads(&self, now: u64) -> bool {
+        let mut seen = std::collections::BTreeSet::new();
+        self.wagons.iter().all(|w| {
+            w.start <= now
+                && w.from != w.to
+                && self.epochs.contains_key(&w.from)
+                && self.epochs.contains_key(&w.to)
+                && seen.insert((w.from, w.to))
+                && quote(self.size, w.from, w.to, w.start) == *w
+        })
+    }
+}
+#[test]
+fn grain_moves_once_across_a_save() -> Result<(), String> {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.open_province(Extent::Empire);
+    let a = tile(44, 46).unwrap();
+    let capital = c.district_number();
+    for s in [capital, 0] {
+        c.enter_district(s)?;
+        c.author(creator::Action::Village, a, a)?;
+        for _ in 0..150 {
+            c.step();
+        }
+    }
+    let shop = terminal(&c).ok_or("no market")?;
+    let e = &mut c.world.economy;
+    *e.stock.get_mut(&shop).unwrap() += 500;
+    e.produced += 500;
+    let w = c.send_grain(capital)?;
+    assert!(c.send_grain(capital).is_err());
+    let data = c.encode()?;
+    c.restore(&data)?;
+    c.enter_district(capital)?;
+    while c.region_tick() < w.due - 1 {
+        c.step();
+    }
+    assert_eq!(c.world.economy.realm_in, 0);
+    for _ in 0..12 {
+        c.step();
+    }
+    assert_eq!(c.world.economy.realm_in, u64::from(LOAD));
+    assert!(c.wagons().is_empty());
+    c.restore(&c.encode()?)?;
+    Ok(())
+}

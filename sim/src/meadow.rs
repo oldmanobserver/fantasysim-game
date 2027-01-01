@@ -1104,7 +1104,12 @@ impl City {
         if self.world.ticks % 720 == 480 && self.world.enterprises.hiring {
             self.sync_economy();
         }
-        self.organic_step(plans) || relic_changed || changing || developed || castle_changed
+        let result =
+            self.organic_step(plans) || relic_changed || changing || developed || castle_changed;
+        if self.province.is_some() {
+            self.unload_wagons();
+        }
+        result
     }
     pub fn encode(&self) -> Result<Vec<u8>, String> {
         let bytes = self.province_bytes().map_err(|e| e.to_string())?;
