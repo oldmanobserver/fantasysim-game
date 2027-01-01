@@ -5,6 +5,7 @@ mod buildings;
 mod district;
 mod flight;
 mod heights_view;
+mod inspector;
 use flight::height;
 mod review;
 #[derive(Clone, Copy, PartialEq)]
@@ -83,6 +84,7 @@ enum Button {
     LessonFold,
     ContinueSchool,
     Buildings(buildings::Action),
+    InspectSite(inspector::Action),
     Journal(u64),
     SleepPage(Id, usize),
     NextResident,
@@ -182,6 +184,7 @@ pub struct Meadow {
     lesson_fold: bool,
     exploration: u8,
     buildings: buildings::Directory,
+    inspector: inspector::State,
     pending_budget: Option<finance::Action>,
     route_detail: bool,
     venue_focus: Option<Id>,
@@ -309,6 +312,7 @@ impl Meadow {
             lesson_fold: false,
             exploration: 0,
             buildings: Default::default(),
+            inspector: Default::default(),
             pending_budget: None,
             route_detail: false,
             venue_focus: None,
@@ -662,6 +666,19 @@ impl Meadow {
     fn act(&mut self, b: Button) {
         if matches!(
             b,
+            Button::Load
+                | Button::Tool(_)
+                | Button::GoVenue(_)
+                | Button::Undo
+                | Button::Redo
+                | Button::Tray(_)
+                | Button::BuildTool(_)
+        ) {
+            self.inspector = Default::default();
+        }
+
+        if matches!(
+            b,
             Button::Tool(_) | Button::Reset | Button::Load | Button::Locate(_)
         ) {
             self.atlas.rider = None;
@@ -958,6 +975,7 @@ impl Meadow {
                 self.message = "Double-click a property to focus. Home returns to ground.".into();
             }
             Button::Buildings(a) => self.building_action(a),
+            Button::InspectSite(a) => inspector::act(self, a),
             Button::BudgetPage(n) => {
                 self.budget_page = n;
                 self.pending_budget = None;
@@ -1473,6 +1491,8 @@ impl Meadow {
             }
         } else if self.tool == Inspect {
             log_event(format_args!("inspect tile={b}"));
+            self.inspector = Default::default();
+            self.venue_focus = None;
             self.resident_index = 0;
             self.selected = Some(self.city.root(b))
         } else {

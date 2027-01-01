@@ -255,7 +255,7 @@ fn district_summary_matches_individual_checks() -> Result<(), String> {
     }
     Ok(())
 }
-fn roster(c: &mut Canvas<Button>, g: &Meadow, id: Id) {
+pub(super) fn roster(c: &mut Canvas<Button>, g: &Meadow, id: Id) {
     let city = &g.city;
     let people = &city.world.economy.residents;
     let residents = city.sleeping_order(id);
@@ -478,6 +478,8 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     layer_controls(&mut c, g);
     if observation::card(&mut c, g) {
         // The resident card replaces the property inspector.
+    } else if inspector::draw(&mut c, g) {
+        // Read-only selection owns this panel.
     } else if ribbon::standard(g) && g.tray == 5 && g.selected.is_none() {
         draw_needs(&mut c, g);
     } else if ribbon::standard(g) && g.tray < 6 && (g.selected.is_some() || g.follow.is_some()) {
@@ -1389,6 +1391,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
             if g.tool == Erase { RED } else { SOFT },
         );
     }
+    inspector::return_button(&mut c, g);
     people::notice(&mut c, g);
     floors::draw(&mut c, g);
     observation::tooltip(&mut c, g);

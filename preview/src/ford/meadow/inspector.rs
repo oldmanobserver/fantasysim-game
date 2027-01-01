@@ -1,0 +1,374 @@
+//! One read-only entry point for map clicks, linked premises and directory visits.
+use super::super::ui::{Canvas, GOLD, SOFT, WHITE};
+use super::*;
+use Button::InspectSite as I;
+
+#[derive(Clone, Copy, PartialEq, Default)]
+pub(super) enum Tab {
+    #[default]
+    Overview,
+    Property,
+}
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Action {
+    Tab(Tab),
+    Page(usize),
+    Site(Id),
+    Manage,
+    Done,
+    Close,
+    Back,
+}
+#[derive(Default)]
+pub(super) struct State {
+    manage: Option<Id>,
+    tab: Tab,
+    page: usize,
+    trail: Vec<(Id, Tab, usize)>,
+}
+impl State {
+    pub(super) fn managing(&self, id: Id) -> bool {
+        self.manage == Some(id)
+    }
+}
+fn root(c: &City, id: Id) -> Option<Id> {
+    if id >= SIZE {
+        return None;
+    }
+    c.service_at(id).or_else(|| c.estate_at(id)).or_else(|| {
+        let site = c.root(id);
+        c.world.plots.contains_key(&site).then_some(site)
+    })
+}
+pub(super) fn available(g: &Meadow, id: Id) -> bool {
+    g.tool == Inspect
+        && g.tray == 0
+        && g.build.is_none()
+        && g.estate.is_none()
+        && !g.guided()
+        && !g.in_district
+        && g.region.return_to.is_none()
+        && g.follow.is_none()
+        && ribbon::standard(g)
+        && root(&g.city, id).is_some()
+}
+fn selected(g: &Meadow) -> Option<Id> {
+    let id = g.selected?;
+    available(g, id).then(|| root(&g.city, id)).flatten()
+}
+pub(super) fn act(g: &mut Meadow, a: Action) {
+    let Some(id) = selected(g) else { return };
+    let s = &mut g.inspector;
+    match a {
+        Action::Tab(tab) => {
+            s.tab = tab;
+            s.page = 0;
+        }
+        Action::Page(n) => s.page = n,
+        Action::Manage => {
+            s.manage = Some(id);
+            g.venue_focus = None;
+            g.zone.pending = None;
+        }
+        Action::Done => {
+            s.manage = None;
+            g.zone.pending = None;
+            g.zone.naming = None;
+        }
+        Action::Close => {
+            g.selected = None;
+            g.venue_focus = None;
+            g.inspector = State::default();
+            g.release_focus();
+            g.mark = true;
+        }
+        Action::Site(_) | Action::Back => {
+            let destination = if let Action::Site(to) = a {
+                if to == id || root(&g.city, to).is_none() {
+                    return;
+                }
+                if s.trail.len() >= 24 {
+                    s.trail.remove(0);
+                }
+                s.trail.push((id, s.tab, s.page));
+                (to, Tab::Overview, 0)
+            } else {
+                let Some(prev) = s.trail.pop() else { return };
+                prev
+            };
+            let trail = std::mem::take(&mut s.trail);
+            g.act(Button::Locate(destination.0));
+            g.inspector.trail = trail;
+            g.inspector.tab = destination.1;
+            g.inspector.page = destination.2;
+        }
+    }
+    g.hud = true;
+}
+fn title(c: &City, id: Id) -> String {
+    buildings::business(c, id).unwrap_or_else(|| {
+        if let Some(s) = c.world.services.sites.get(&id) {
+            s.kind.label().to_string()
+        } else if let Some(s) = c.world.castle.estates.get(&id) {
+            format!("{:?}", s.kind)
+        } else {
+            c.site_label(id).to_string()
+        }
+    })
+}
+struct Row {
+    label: String,
+    action: Option<Button>,
+    heading: bool,
+}
+impl Row {
+    fn text(s: impl Into<String>) -> Self {
+        Self {
+            label: s.into(),
+            action: None,
+            heading: false,
+        }
+    }
+    fn heading(s: impl Into<String>) -> Self {
+        Self {
+            heading: true,
+            ..Self::text(s)
+        }
+    }
+    fn link(s: impl Into<String>, b: Button) -> Self {
+        Self {
+            action: Some(b),
+            ..Self::text(s)
+        }
+    }
+    fn site(s: impl Into<String>, id: Id) -> Self {
+        Self::link(s, I(Action::Site(id)))
+    }
+}
+fn premises(city: &City, id: Id) -> Vec<(Id, &'static str)> {
+    ["Surface", "Mine", "Canopy", "Loft"]
+        .into_iter()
+        .enumerate()
+        .filter_map(|(i, label)| root(city, id % PLANE + i as Id * PLANE).map(|site| (site, label)))
+        .collect()
+}
+fn overview(g: &Meadow, id: Id) -> Vec<Row> {
+    let c = &g.city;
+    let mut rows = vec![];
+    if g.inspector.tab == Tab::Property {
+        rows.push(Row::heading("Premises at this address"));
+        for (site, name) in premises(c, id) {
+            let label = format!("{name}   /   {}", title(c, site));
+            rows.push(if site == id {
+                Row::text(format!("{label}   (here)"))
+            } else {
+                Row::site(label, site)
+            });
+        }
+        rows.push(Row::heading("Property and rent"));
+        rows.extend(c.lease_lines(Some(id)).into_iter().skip(1).map(Row::text));
+        return rows;
+    }
+    let e = &c.world.economy;
+    if let Some(l) = c.world.lots.get(&id) {
+        if !l.built() {
+            rows.push(Row::heading(format!("Construction    {} / 6", l.progress)));
+        } else if l.kind == Homes {
+            rows.push(Row::text(format!(
+                "Household food    {} portions",
+                e.stock.get(&id).copied().unwrap_or_default()
+            )));
+        } else {
+            let assigned = e.residents.values().filter(|r| r.job == Some(id)).count();
+            if matches!(l.kind, Commerce | Industry | Farms) {
+                let owner = match c.world.banking.firm_equity(id) {
+                    Some(Some(h)) => {
+                        Row::site(format!("Owner    Household at {}", c.street_address(h)), h)
+                    }
+                    Some(None) => Row::text("Owner    Treasury"),
+                    None if c.world.finance.firms.contains_key(&id) => {
+                        Row::text("Owner    Private syndicate")
+                    }
+                    None => Row::text("Awaiting business account"),
+                };
+                rows.push(owner);
+                rows.push(Row::text(format!(
+                    "Employees    {assigned} assigned / {} funded",
+                    c.job_limit(id)
+                )));
+            }
+            if l.kind == Commerce {
+                let lines = c.venue_lines(id);
+                rows.extend(lines.into_iter().skip(1).take(4).map(Row::text));
+            }
+            let stock = c.output_line(id);
+            if !stock.is_empty() {
+                rows.push(Row::text(stock));
+            }
+        }
+    } else {
+        if c.estate_at(id).is_some() {
+            if c.watch_worker(id).is_some() {
+                rows.push(Row::link("Follow guard", Button::Follow(Focus::Patrol(id))));
+            }
+            rows.extend(c.estate_info(id).iter().cloned().map(Row::text));
+        } else if c.sport_at(id).is_some() {
+            rows.extend(c.venue_lines(id).into_iter().skip(1).map(Row::text));
+        } else {
+            rows.extend(c.service_lines(id).into_iter().map(Row::text));
+        }
+    }
+    let places = c.building_places(id);
+    if !places.is_empty() {
+        rows.push(Row::heading("Building capacity"));
+        rows.extend(
+            places
+                .into_iter()
+                .map(|(name, n)| Row::text(format!("{name}    {n}"))),
+        );
+    }
+    rows.push(Row::text(g.building_register(id)));
+    rows.extend(c.bonus_lines(id).into_iter().map(Row::text));
+    rows
+}
+pub(super) fn return_button(c: &mut Canvas<Button>, g: &Meadow) {
+    if selected(g).is_some_and(|id| g.inspector.managing(id)) {
+        c.button(
+            [944., 54., 310., 28.],
+            "Return to inspection",
+            I(Action::Done),
+            false,
+        );
+    }
+}
+pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) -> bool {
+    let Some(id) = selected(g) else { return false };
+    let s = &g.inspector;
+    if s.managing(id) {
+        return false;
+    }
+    let city = &g.city;
+    let home = city
+        .world
+        .lots
+        .get(&id)
+        .is_some_and(|l| l.built() && l.kind == Homes)
+        && s.tab == Tab::Overview;
+    if home {
+        panel::roster(c, g, id);
+    }
+    let top = if home { 324. } else { 85. };
+    let x = 886.;
+    let rect = [x - 12., top, 390., 605. - top];
+    ribbon::frame(c, rect);
+    c.buttons.push((rect, Button::Ignore));
+    c.fitted(x, top + 11., 282., 1, &title(city, id), GOLD);
+    if !s.trail.is_empty() {
+        c.button(
+            [x + 285., top + 7., 44., 26.],
+            "Back",
+            I(Action::Back),
+            false,
+        );
+    }
+    c.button([x + 334., top + 7., 31., 26.], "X", I(Action::Close), false);
+    let kind = if city.world.lots.get(&id).is_some_and(|l| l.kind == Commerce) {
+        city.venue_kind(id)
+    } else if let Some(s) = city.world.services.sites.get(&id) {
+        s.kind.label()
+    } else if city.estate_at(id).is_some() {
+        "Castle"
+    } else {
+        city.site_label(id)
+    };
+    c.fitted(
+        x,
+        top + 40.,
+        365.,
+        0,
+        &format!("{}   /   {}", kind, city.street_address(id)),
+        SOFT,
+    );
+    let tabs = [(Tab::Overview, "Overview"), (Tab::Property, "Property")];
+    let w = 368. / tabs.len() as f32;
+    for (i, (tab, name)) in tabs.into_iter().enumerate() {
+        c.button(
+            [x + i as f32 * w, top + 66., w - 3., 29.],
+            name,
+            I(Action::Tab(tab)),
+            tab == s.tab,
+        );
+    }
+    let rows = overview(g, id);
+    let n = if home { 3 } else { 9 };
+    let pages = rows.len().div_ceil(n).max(1);
+    let page = s.page.min(pages - 1);
+    for (i, row) in rows.iter().skip(page * n).take(n).enumerate() {
+        let y = top + 105. + i as f32 * if home { 31. } else { 37. };
+        if let Some(b) = row.action {
+            c.button([x, y, 365., 28.], &row.label, b, false);
+        } else {
+            c.fitted(
+                x + 3.,
+                y + 6.,
+                359.,
+                0,
+                &row.label,
+                if row.heading { GOLD } else { WHITE },
+            );
+        }
+    }
+    if pages > 1 {
+        c.button(
+            [x, 528., 86., 28.],
+            "< Prev",
+            I(Action::Page((page + pages - 1) % pages)),
+            false,
+        );
+        c.center(x + 182., 534., 0, &format!("{} / {pages}", page + 1), GOLD);
+        c.button(
+            [x + 279., 528., 86., 28.],
+            "Next >",
+            I(Action::Page((page + 1) % pages)),
+            false,
+        );
+    }
+    c.button(
+        [x, 564., 177., 31.],
+        "View inside",
+        Button::Buildings(buildings::Action::Visit(id)),
+        false,
+    );
+    c.button(
+        [x + 182., 564., 183., 31.],
+        "Manage property",
+        I(Action::Manage),
+        false,
+    );
+    true
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn inspect_first_and_manage_explicitly() -> Result<(), String> {
+        let mut g = Meadow::from_city(City::house_walk([36, 12, 16, 30, 24])?);
+        let id = g.city.venue_ids()[0];
+        let before = g.city.encode()?;
+        for action in [Button::Locate(id), Button::GoVenue(id)] {
+            g.act(action);
+            panel::draw(&mut g);
+            assert_eq!(title(&g.city, id), g.city.venue_name(id));
+            assert!(!g.zone_active());
+            assert!(g.buttons.iter().any(|(_, b)| *b == I(Action::Manage)));
+            g.act(I(Action::Manage));
+            assert!(g.zone_active());
+            g.act(I(Action::Done));
+            assert!(!g.zone_active());
+            g.act(I(Action::Tab(Tab::Property)));
+            assert!(premises(&g.city, id).iter().any(|(site, _)| *site == id));
+        }
+        assert!(before == g.city.encode()?);
+        Ok(())
+    }
+}

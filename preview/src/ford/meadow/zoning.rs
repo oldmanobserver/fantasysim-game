@@ -78,8 +78,7 @@ impl Meadow {
             return None;
         }
         let id = self.city.root(self.selected?);
-        // Directory visits use this space for guests and scores. Inspect restores zoning.
-        if self.venue_focus == Some(id) {
+        if inspector::available(self, id) && !self.inspector.managing(id) {
             return None;
         }
         self.city
@@ -1022,6 +1021,8 @@ fn urban_flat_click() {
     let mut g = Meadow::from_city(city);
     g.act(Tool(Inspect));
     g.commit(300 + SIDE, 300 + SIDE);
+    assert!(!g.zone_active());
+    click(&mut g, Button::InspectSite(inspector::Action::Manage));
     click(&mut g, Zone(Suite(Homes)));
     assert_eq!(g.layer, 3);
     assert_eq!(g.selected, Some(300 + SIDE + 3 * PLANE));
