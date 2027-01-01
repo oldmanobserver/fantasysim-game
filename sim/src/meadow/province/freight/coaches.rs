@@ -361,9 +361,7 @@ impl City {
                     "Parked"
                 } else if r.at_bay() {
                     "Bay"
-                } else if !(self.regional_city(s).is_some_and(|c| r.accessible(c, i))
-                    || matches!(r.outing, passengers::Outing::Barge) && river_tile(i))
-                {
+                } else if !self.regional_city(s).is_some_and(|c| r.can_enter(c, i)) {
                     "Blocked"
                 } else if r.wait > 0 {
                     "Rest"
@@ -555,8 +553,7 @@ impl City {
                     && r.vehicle.as_ref().is_none_or(|v| v.remaining > 0)
                     && site == town
                     && !queued
-                    && (r.accessible(self, j)
-                        || matches!(r.outing, passengers::Outing::Barge) && river_tile(j))
+                    && r.can_enter(self, j)
                 {
                     j
                 } else {
@@ -956,9 +953,7 @@ impl City {
                 return true;
             }
             let (site, i) = r.next();
-            if !(self.regional_city(site).is_some_and(|c| r.accessible(c, i))
-                || matches!(r.outing, passengers::Outing::Barge) && river_tile(i))
-            {
+            if !self.regional_city(site).is_some_and(|c| r.can_enter(c, i)) {
                 return true;
             }
             if r.next() != r.current() && !matches!(r.outing, passengers::Outing::Barge) {

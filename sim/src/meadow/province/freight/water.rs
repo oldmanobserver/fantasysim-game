@@ -1,6 +1,40 @@
 //! A riverbank road touching the protected channel doubles as a landing.
 //! At the district seam the river bends back to the next reach's head.
 use super::*;
+impl Rig {
+    pub(super) fn can_enter(&self, c: &City, i: Id) -> bool {
+        if !matches!(self.outing, passengers::Outing::Barge) {
+            return self.accessible(c, i);
+        }
+        // Transfer needs an open landing connected to an actual market and a local hand.
+        let afloat = river_tile(self.current().1);
+        let wet = river_tile(i);
+        if wet != afloat {
+            let bank = if wet { self.current().1 } else { i };
+            if !coaches::open(c, bank)
+                || c.coachman(bank, &[]).is_none()
+                || !c.world.economy.stock.keys().any(|&lot| {
+                    c.world
+                        .lots
+                        .get(&lot)
+                        .is_some_and(|l| l.kind == Commerce && l.built())
+                        && c.door(lot).is_some_and(|d| {
+                            c.freight_net[d as usize] == c.freight_net[bank as usize]
+                        })
+                })
+            {
+                return false;
+            }
+        }
+        if wet {
+            // Full barges cannot clear low water or a closed bridge span.
+            (self.returning || c.weather() != "Drought")
+                && (!c.world.lots.contains_key(&i) || coaches::open(c, i))
+        } else {
+            coaches::open(c, i)
+        }
+    }
+}
 fn center(row: Id) -> Id {
     let (x, _) = river_reach(f32::from(row) * 2. + 1. - f32::from(SIDE));
     row * SIDE + ((x + f32::from(SIDE) - 1.) * 0.5).round() as Id
@@ -101,6 +135,18 @@ fn water_freight_has_road_approaches_and_crosses_the_river_seam() -> Result<(), 
     c.world.economy.produced += 500;
     let due = c.send_grain(a)?.due;
     c.restore(&c.encode()?)?;
+    let mut approaching = c.rigs()[0].clone();
+    approaching.wait = 0;
+    approaching.index = approaching
+        .road
+        .windows(2)
+        .position(|n| river_tile(n[0].1) && !river_tile(n[1].1))
+        .unwrap();
+    let (site, bank) = approaching.next();
+    let mut dest = c.regional_city(site).unwrap().clone();
+    assert!(approaching.can_enter(&dest, bank));
+    dest.world.lots.remove(&bank);
+    assert!(!approaching.can_enter(&dest, bank));
     let mut sailing = false;
     while c.region_tick() <= due {
         c.step();
