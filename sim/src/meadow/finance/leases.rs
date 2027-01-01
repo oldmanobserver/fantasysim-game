@@ -4,6 +4,8 @@ use super::*;
 #[serde(deny_unknown_fields)]
 pub(in crate::meadow) struct Lease {
     rate: i64,
+    #[serde(default)]
+    deposit: i64,
     paid: i64,
     total: i64,
     waived: i64,
@@ -58,6 +60,7 @@ impl City {
         f.leases.iter().all(|(&id, l)| {
             self.lease_home(id)
                 && (1..=3).contains(&l.rate)
+                && l.deposit == if f.firms.contains_key(&id) { l.rate } else { 0 }
                 && (0..=LIMIT).contains(&l.total)
                 && (0..=LIMIT).contains(&l.waived)
                 && (0..=l.total).contains(&l.paid)
@@ -85,7 +88,26 @@ impl City {
         if !(0..=3).contains(&rate) {
             return "Choose a daily rate of 0 to 3 crowns.";
         }
+        // Shops post a refundable one-day bond with the municipality. Repricing
+        // moves only the difference. A failed refund leaves the lease intact.
+        let f = &self.world.finance;
+        let posted = f.leases.get(&id).map_or(0, |l| l.deposit);
+        let deposit = if f.firms.contains_key(&id) { rate } else { 0 };
+        let change = deposit - posted;
+        if let Some(a) = f.firms.get(&id) {
+            if a.cash < change || f.cash + change > LIMIT {
+                return "Business cannot post the rent deposit.";
+            }
+            if f.cash < -change || a.cash - change > LIMIT {
+                return "Deposit refund pending municipal funds.";
+            }
+        }
         self.checkpoint();
+        let f = &mut self.world.finance;
+        if let Some(a) = f.firms.get_mut(&id) {
+            a.cash -= change;
+            f.cash += change;
+        }
         if rate > 0 {
             if let Some(m) = &mut self.world.finance.housing {
                 m.remove(id);
@@ -96,7 +118,9 @@ impl City {
             contracts.remove(&id);
             "Lease ended for this unit."
         } else {
-            contracts.entry(id).or_default().rate = rate;
+            let lease = contracts.entry(id).or_default();
+            lease.rate = rate;
+            lease.deposit = deposit;
             "Rent starts at the next settlement. Lost access waives rent."
         }
     }
@@ -142,6 +166,28 @@ impl City {
             if let Some(l) = f.leases.get(&id) {
                 lines.push(format!("    Rent {} / day    Last paid {}", l.rate, l.paid));
                 lines.push(format!("    Paid {}    Waived {}", l.total, l.waived));
+                if l.deposit > 0 {
+                    let crew = self
+                        .world
+                        .economy
+                        .residents
+                        .values()
+                        .filter(|r| r.job == Some(id))
+                        .count();
+                    let stock = self
+                        .world
+                        .economy
+                        .production
+                        .lots
+                        .values()
+                        .filter(|l| l.owner == id)
+                        .map(|l| u64::from(l.units))
+                        .sum::<u64>();
+                    lines.push(format!(
+                        "    Deposit {} / Crew {crew} / Stock {stock}",
+                        l.deposit
+                    ));
+                }
             } else {
                 lines.push("    No lease".into());
             }
@@ -259,7 +305,17 @@ fn workshop_pays_its_own_municipal_lease() -> Result<(), String> {
         .keys()
         .find(|&&id| c.world.lots[&id].kind == Commerce && c.world.finance.firms[&id].cash > 3)
         .unwrap();
-    c.lease_rate(Some(shop), 2);
+    let balances = |c: &City| (c.world.finance.cash, c.world.finance.firms[&shop].cash);
+    let (treasury, firm) = balances(&c);
+    for rate in [2, 2, 3, 1, 0, 2] {
+        c.lease_rate(Some(shop), rate);
+        assert_eq!(balances(&c), (treasury + rate, firm - rate));
+        c.restore(&c.encode()?)?;
+    }
+    assert!(c
+        .lease_lines(Some(shop))
+        .iter()
+        .any(|s| s.contains("Deposit 2")));
     while c.day() < 4 {
         c.step();
     }
