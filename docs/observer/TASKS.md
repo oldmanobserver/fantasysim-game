@@ -1,5 +1,11 @@
 # Fantasy Observer | Session tracker
 
+## Kingdom | Phases 11–25 playtest
+
+[Regional playtest, limits and repeatable checks](Kingdom.md) · [Living Street](LivingStreet.md)
+
+Open New Game → Visit Match Day for live sports and tavern guests. Free Play uses district-based maps, with Kingdom as the default. The locked workspace run passed 772 tests with 40 ignored. The seven-day regional benchmark finished at 20,480 residents in 320 replicated towns. See the playtest notes for camera boundaries, vehicle and supply limitations, economic work and remaining buildings. The game changes are local commits. The items repository has no changes from this pass.
+
 ## Living Street | Phases 1–10 review build
 
 [Playtest, scope, balance and verification](LivingStreet.md) · [Player guide](../../Alder-Vale.md) · [Original plan](Buildings.md)
