@@ -90,6 +90,7 @@ impl City {
             party,
             passport: Some(migrant.identities[0]),
             savings,
+            returning: false,
         })
     }
 }

@@ -10,6 +10,7 @@ pub(super) enum Op {
     Send,
     Extend,
     Sponsor(bool),
+    Recall,
     SellHorse,
     Rename,
 }
@@ -23,6 +24,14 @@ impl Meadow {
             self.menu.town_name_draft = None;
         }
         match op {
+            Op::Recall => {
+                if let Some(k) = self.regional_selection {
+                    self.message = match self.city.recall_expedition(k) {
+                        Ok(()) => "Expedition returning with remaining stores".into(),
+                        Err(e) => e,
+                    };
+                }
+            }
             Op::Sponsor(light) => {
                 if let Some(k) = self.regional_selection {
                     self.regional_selection = None;
@@ -386,7 +395,13 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
             SOFT,
         );
     } else if let Some(left) = city.founding_arrival(k) {
-        c.text(l + 10., 345., 1, "Expedition on the trail", GOLD);
+        c.text(
+            l + 10.,
+            345.,
+            0,
+            &city.expedition_report(k).unwrap_or_default(),
+            GOLD,
+        );
         c.text(
             l + 10.,
             383.,
@@ -442,6 +457,14 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
                 c.text(l + 173., 422., 0, &line, GOLD);
             }
         } else if city.founding_arrival(k).is_some() {
+            if city.expedition_outbound(k) {
+                c.button(
+                    [l + 10., 409., 495., 41.],
+                    "Recall expedition",
+                    Button::RegionMap(Op::Recall),
+                    false,
+                );
+            }
         } else if city.can_extend(k) {
             c.button(
                 [l + 10., 409., 495., 41.],

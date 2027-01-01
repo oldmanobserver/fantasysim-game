@@ -12,6 +12,7 @@ pub(in crate::meadow::province) struct Column {
     party: Camp,
     passport: Option<society::Passport>,
     savings: i64,
+    returning: bool,
 }
 impl Column {
     pub(in crate::meadow::province) fn headcount(&self) -> u64 {
@@ -146,6 +147,7 @@ impl City {
                 grant: grant(self, light),
                 passport: None,
                 savings: 0,
+                returning: false,
                 party,
             },
         ))
@@ -202,6 +204,85 @@ impl City {
         self.redo.clear();
         Ok(())
     }
+    pub fn expedition_report(&self, to: u16) -> Option<String> {
+        let x = self.province.as_ref()?.state.columns.get(&to)?;
+        let status = if x.returning { "Returning" } else { "Outbound" };
+        let cargo = x.party.cargo;
+        Some(format!(
+            "{status} #{} / {} people / {} food / {} kg",
+            x.from + 1,
+            x.headcount(),
+            cargo.food,
+            cargo.kg()
+        ))
+    }
+    pub fn expedition_outbound(&self, to: u16) -> bool {
+        self.province
+            .as_ref()
+            .and_then(|p| p.state.columns.get(&to))
+            .is_some_and(|x| !x.returning && x.from == self.district_number())
+    }
+    pub fn recall_expedition(&mut self, to: u16) -> Result<(), String> {
+        if !self.expedition_outbound(to) {
+            return Err("Recall at the departure town before arrival".into());
+        }
+        let now = self.region_tick();
+        let column = self
+            .province
+            .as_mut()
+            .unwrap()
+            .state
+            .columns
+            .get_mut(&to)
+            .unwrap();
+        let ticks = now.saturating_sub(column.start).max(1);
+        let rations = column.headcount() as u32 * ticks.div_ceil(720) as u32;
+        column.party.cargo.food = column
+            .party
+            .cargo
+            .food
+            .checked_sub(rations)
+            .ok_or("Too little food for a safe return")?;
+        column.returning = true;
+        column.start = now;
+        column.due = now + ticks;
+        self.undo.clear();
+        self.redo.clear();
+        Ok(())
+    }
+    fn repatriate(&mut self, x: Column) {
+        let f = &mut self.world.finance;
+        f.cash += x.grant + x.savings;
+        f.outside -= x.grant + x.savings;
+        let mut party = x.party;
+        if let Some(identity) = x.passport {
+            let id = *party.people.keys().next().unwrap();
+            self.world.society.register_founder(id, identity);
+        }
+        if let Some(camp) = &mut self.world.camp {
+            camp.people.append(&mut party.people);
+            camp.village.grain.append(&mut party.village.grain);
+            let cargo = party.cargo;
+            let home = &mut camp.cargo;
+            home.food += cargo.food;
+            home.water += cargo.water;
+            home.tools += cargo.tools;
+            home.seed += cargo.seed;
+            home.fuel += cargo.fuel;
+            home.horses += cargo.horses;
+            home.wagons += cargo.wagons;
+            home.livestock += cargo.livestock;
+            home.fodder += cargo.fodder;
+            home.tents += cargo.tents;
+            home.cloth += cargo.cloth;
+            home.timber += cargo.timber;
+        } else {
+            party.winter.late_days = ((self.region_tick() / 720) % 360) as u32;
+            self.world.camp = Some(party);
+        }
+        self.undo.clear();
+        self.redo.clear();
+    }
     pub(super) fn land_colonies(&mut self) {
         let active = self.district_number();
         let now = self.region_tick();
@@ -223,7 +304,33 @@ impl City {
                 .columns
                 .remove(&to)
                 .unwrap();
+            if column.returning {
+                self.enter_district(column.from)
+                    .expect("registered sponsor");
+                self.repatriate(column);
+                self.enter_district(active).expect("observed district");
+                continue;
+            }
+            let origin = self.regional_city(column.from).unwrap();
+            let identities: Vec<_> = column
+                .party
+                .people
+                .keys()
+                .map(|&id| {
+                    (
+                        id,
+                        origin.world.society.passport(
+                            1 + u64::from(origin.world.seed),
+                            1 + u64::from(column.from),
+                            id,
+                        ),
+                    )
+                })
+                .collect();
             self.enter_district(to).expect("reserved district");
+            for (id, identity) in identities {
+                self.world.society.register_founder(id, identity);
+            }
             let f = &mut self.world.finance;
             let capital = column.grant + column.savings;
             f.outside += f.cash - capital;
@@ -311,4 +418,39 @@ fn choose_a_smaller_grant_and_different_family() -> Result<(), String> {
         light.party.cargo
     );
     Ok(())
+}
+
+#[test]
+fn recall_keeps_time_population_and_unconsumed_stock() -> Result<(), String> {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.found_region(Extent::Village);
+    c.world.camp = Some(Camp::new(
+        Scenario::Wilderness,
+        &mut c,
+        tile(38, 48).unwrap(),
+        1,
+    )?);
+    for _ in 0..120 {
+        c.step();
+    }
+    let cash = c.world.finance.cash;
+    let food = c.world.camp.as_ref().unwrap().stores.food;
+    let to = c.district_number() + 1;
+    c.sponsor_colony(to)?;
+    for _ in 0..3 {
+        c.step();
+    }
+    c.recall_expedition(to)?;
+    assert_eq!(c.founding_arrival(to), Some(6));
+    assert!(c.recall_expedition(to).is_err());
+    c.restore(&c.encode()?)?;
+    for _ in 0..3 {
+        c.step();
+    }
+    assert_eq!(c.region_totals(), (1, 6));
+    assert!(c.regional_city(to).is_none());
+    assert_eq!(c.world.finance.cash, cash);
+    let party = c.world.camp.as_ref().unwrap();
+    assert_eq!(party.cargo.food + party.stores.food + 6, food);
+    c.restore(&c.encode()?)
 }
