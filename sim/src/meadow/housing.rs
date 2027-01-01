@@ -650,6 +650,9 @@ impl Society {
     pub(in crate::meadow) fn take_purse(&mut self, home: Id) -> Option<(i64, i64)> {
         self.population.housing.purses.remove(&home)
     }
+    pub(in crate::meadow) fn register_founder(&mut self, id: u64, origin: Passport) {
+        self.population.housing.identities.insert(id, origin);
+    }
     pub fn passport(&self, world: u64, map: u64, id: u64) -> Passport {
         let mut p = self
             .population
@@ -686,6 +689,10 @@ pub(in crate::meadow) struct Party {
     pub kin: Vec<(Passport, [Passport; 2])>,
 }
 impl Party {
+    pub(in crate::meadow) fn frontier_member(&self) -> (u64, u32, i64) {
+        let (id, age) = self.group.members[0];
+        (id, age, self.group.cash.unwrap_or_default())
+    }
     #[cfg(test)]
     pub fn savings(&self) -> Option<i64> {
         self.group.cash

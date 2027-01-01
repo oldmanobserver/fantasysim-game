@@ -23,7 +23,7 @@ impl Tradition {
             Self::Wetland => "Wetland gathering",
         }
     }
-    pub(super) fn inherited(roots: u8, member: usize) -> Self {
+    pub(in crate::meadow) fn inherited(roots: u8, member: usize) -> Self {
         let index = (0..8)
             .filter(|bit| roots & (1 << bit) != 0)
             .nth(member % roots.count_ones() as usize)

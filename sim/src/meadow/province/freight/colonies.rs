@@ -1,5 +1,6 @@
 //! A second founding travels with the original family and its finite cargo.
 use super::*;
+mod volunteer;
 use settlers::{Camp, Scenario, Stores};
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -9,6 +10,8 @@ pub(in crate::meadow::province) struct Column {
     due: u64,
     grant: i64,
     party: Camp,
+    passport: Option<society::Passport>,
+    savings: i64,
 }
 impl Column {
     pub(in crate::meadow::province) fn headcount(&self) -> u64 {
@@ -51,7 +54,12 @@ impl City {
                 && !p.state.epochs.contains_key(&to)
                 && x.start <= self.region_tick()
                 && x.due > self.region_tick()
+                && x.due.saturating_sub(x.start) <= u64::from(p.state.size.side()) * 16
                 && (0..finance::LIMIT).contains(&x.grant)
+                && (0..finance::LIMIT).contains(&x.savings)
+                && x.passport
+                    .is_none_or(|p| p.world > 0 && p.map > 0 && p.person > 0 && x.headcount() == 1)
+                && family.valid()
                 && family.site < PLANE
                 && family.scenario == Scenario::Sponsored
                 && family.people.values().any(|s| s.adult())
@@ -131,11 +139,20 @@ impl City {
                 start: now,
                 due: now + duration,
                 grant: grant(self),
+                passport: None,
+                savings: 0,
                 party,
             },
         ))
     }
     pub fn sponsor_preview(&self, to: u16) -> Result<String, String> {
+        if self.town_sponsor() {
+            self.reserve_food()?;
+            return Ok(format!(
+                "Invite volunteer / 6 meals / {} crowns",
+                grant(self)
+            ));
+        }
         let (_, x) = self.pack(to)?;
         let name = &x.party.people.values().next().unwrap().name;
         Ok(format!(
@@ -146,8 +163,20 @@ impl City {
         ))
     }
     pub fn sponsor_colony(&mut self, to: u16) -> Result<(), String> {
-        let (home, column) = self.pack(to)?;
-        self.world.camp = Some(home);
+        if !self.region_independent()
+            || self.survey(to).is_none()
+            || self.regional_city(to).is_some()
+            || self.founding_arrival(to).is_some()
+        {
+            return Err("Select unsettled land".into());
+        }
+        let column = if self.town_sponsor() {
+            self.mature_party(to)?
+        } else {
+            let (home, column) = self.pack(to)?;
+            self.world.camp = Some(home);
+            column
+        };
         self.world.finance.cash -= column.grant;
         self.world.finance.outside += column.grant;
         self.province
@@ -183,10 +212,18 @@ impl City {
                 .unwrap();
             self.enter_district(to).expect("reserved district");
             let f = &mut self.world.finance;
-            f.outside += f.cash - column.grant;
-            f.cash = column.grant;
+            let capital = column.grant + column.savings;
+            f.outside += f.cash - capital;
+            f.cash = capital;
             self.world.economy.next_id = *column.party.people.last_key_value().unwrap().0;
-            self.world.camp = Some(column.party);
+            if let Some(passport) = column.passport {
+                self.world
+                    .society
+                    .register_founder(self.world.economy.next_id, passport);
+            }
+            let mut party = column.party;
+            party.winter.late_days = ((now / 720) % 360) as u32;
+            self.world.camp = Some(party);
             self.enter_district(active)
                 .expect("return to watching district");
         }

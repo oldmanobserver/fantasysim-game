@@ -25,6 +25,7 @@ impl Meadow {
         match op {
             Op::Sponsor => {
                 if let Some(k) = self.regional_selection {
+                    self.regional_selection = None;
                     self.message = match self.city.sponsor_colony(k) {
                         Ok(()) => "Expedition sent. Close the region and resume time.".into(),
                         Err(e) => e,
@@ -386,7 +387,7 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
             &format!("{left} min left. Close the map to advance."),
             WHITE,
         );
-    } else if city.region_independent() && city.world.camp.is_some() {
+    } else if city.region_independent() && (city.world.camp.is_some() || city.town_sponsor()) {
         match city.sponsor_preview(k) {
             Ok(line) => c.button(
                 [l + 10., 343., 495., 48.],
