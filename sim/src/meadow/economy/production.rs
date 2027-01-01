@@ -68,6 +68,7 @@ pub struct LotStock {
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Production {
+    pub finished: BTreeMap<Id, Good>,
     orders: BTreeMap<Id, u32>,
     mended: BTreeMap<Id, u64>,
     pub herds: BTreeMap<Id, Vec<Animal>>,
@@ -154,6 +155,7 @@ impl Production {
         });
         self.orders.retain(|id, _| sites.get(id) == Some(&Homes));
         self.mended.retain(|id, _| sites.get(id) == Some(&Homes));
+        self.finished.retain(|id, _| sites.contains_key(id));
         self.soil.retain(|id, _| sites.get(id) == Some(&Farms));
         self.farms.retain(|id, _| sites.get(id) == Some(&Farms));
         self.sheds.retain(|id| sites.contains_key(id));
@@ -170,6 +172,9 @@ impl Production {
 impl City {
     pub fn production_summary(&self, id: Id) -> String {
         let p = &self.world.economy.production;
+        if let Some(g) = p.finished.get(&id) {
+            return format!("Last made {:?} · {} free", g, p.available(id, *g));
+        }
         if let Some(n) = p.orders.get(&id) {
             return format!("Home tailor · {} orders", n);
         }
@@ -334,7 +339,12 @@ impl Production {
                 self.sawmill(site, day);
             }
             if kind == Industry && !c.extraction(site) {
-                self.order(c, site, people[0], &[Ore, Clay, Good::Stone]);
+                self.order(
+                    c,
+                    site,
+                    people[0],
+                    &[Ore, Clay, Wool, Flax, Hide, Tallow, Grain, Good::Stone],
+                );
             }
             if kind == Farms {
                 let plot = c.world.plots[&site];
@@ -413,6 +423,17 @@ impl Production {
                 }
             }
 
+            if kind == Industry && !c.extraction(site) {
+                self.commission(site, day);
+            }
+            if kind == Farms
+                && s.soil > 20
+                && day % 360 < 270
+                && day.is_multiple_of(7)
+                && self.available(site, Flax) < 12
+            {
+                self.deposit(site, Flax, 1, day);
+            }
             // next shift
         }
     }
@@ -1095,4 +1116,73 @@ fn alterations_need_a_paying_customer() {
     }
     assert_eq!(p.orders[&3], 4);
     assert_eq!(f.households[&3].cash, 4);
+}
+
+type Recipe = (Good, &'static [(Good, u16)]);
+const RECIPES: &[Recipe] = &[
+    (Coach, &[(Wagon, 1), (Cloth, 2), (Chair, 1)]),
+    (Wagon, &[(Wheel, 4), (Iron, 2), (Boards, 4)]),
+    (Cart, &[(Wheel, 2), (Boards, 2)]),
+    (Wheel, &[(Boards, 1), (Iron, 1)]),
+    (Blade, &[(Iron, 2), (Timber, 1)]),
+    (Shield, &[(Iron, 1), (Boards, 1)]),
+    (Tack, &[(Leather, 1), (Iron, 1)]),
+    (Shoes, &[(Leather, 1), (Thread, 1)]),
+    (Coat, &[(Cloth, 2), (Thread, 1)]),
+    (Bed, &[(Boards, 2), (Cloth, 1)]),
+    (Chair, &[(Boards, 1)]),
+    (Barrel, &[(Iron, 1), (Boards, 2)]),
+    (Book, &[(Paper, 2), (Leather, 1)]),
+    (Candle, &[(Tallow, 1)]),
+    (Pot, &[(Clay, 1)]),
+    (Bread, &[(Flour, 1)]),
+    (Ale, &[(Grain, 1), (Barrel, 1)]),
+    (Flour, &[(Grain, 1)]),
+    (Iron, &[(Ore, 1), (Charcoal, 1)]),
+    (Charcoal, &[(Timber, 1)]),
+    (Leather, &[(Hide, 1)]),
+    (Paper, &[(Flax, 1)]),
+    (Cloth, &[(Thread, 2)]),
+    (Thread, &[(Wool, 1)]),
+    (Thread, &[(Flax, 1)]),
+];
+impl Production {
+    fn make(&mut self, site: Id, day: u64, (good, inputs): Recipe) -> bool {
+        if !inputs
+            .iter()
+            .all(|&(g, n)| self.available(site, g) >= u32::from(n))
+        {
+            return false;
+        }
+        for &(g, n) in inputs {
+            self.use_units(site, g, n);
+        }
+        self.deposit(site, good, 1, day);
+        self.finished.insert(site, good);
+        true
+    }
+    fn commission(&mut self, site: Id, day: u64) {
+        for &recipe in RECIPES {
+            let cap = match recipe.0 {
+                Iron | Wheel | Thread | Charcoal => 6,
+                _ => 2,
+            };
+            if self.available(site, recipe.0) < cap && self.make(site, day, recipe) {
+                break;
+            }
+        }
+    }
+}
+#[test]
+fn wagon_requires_all_parts() {
+    let mut p = Production::default();
+    p.deposit(1, Boards, 4, 1);
+    p.deposit(1, Wheel, 4, 1);
+    let recipe = RECIPES[1];
+    assert!(!p.make(1, 1, recipe));
+    assert_eq!(p.available(1, Boards), 4);
+    p.deposit(1, Iron, 2, 1);
+    assert!(p.make(1, 2, recipe));
+    assert_eq!(p.available(1, Wagon), 1);
+    assert_eq!(p.consumed, 10);
 }
