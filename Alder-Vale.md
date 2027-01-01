@@ -947,13 +947,13 @@ Open **P > Households** and click a home. Switch among Population, Families, Hou
 
 ## Feed the neighborhood
 
-Open **L > Food** or click the missed meals alert. **Homes short now** counts homes that lack enough food for their next meal. **Last meal** counts individual portions that went unserved. Choose **Next home needing food** to visit each affected property. A full basket on the road can still reach an empty pantry in time.
+See [Lantern Street controls](Lantern-Street.md) for keyboard navigation and map inspection. Open **L > Food** or click the missed meals alert. **Homes short now** counts homes that lack enough food for their next meal. **Missed last meal** counts individual portions that went unserved. Choose **Next home needing food** to visit each affected property. A full basket on the road can still reach an empty pantry in time.
 
 **Between levels**  A lift carries carts. Stairs let people walk to a market on another level. Connect both landings to roads. To supply a mine or canopy without stairs, provide a staffed market on that level and a freight route to a working farm.
 
 **During a closure**  A cart that has crossed the break can finish its trip. A loaded cart cut off ahead tries another reachable market with room and waits if none is available. Uncollected stock stays at the farm. If the Food panel says **Check freight lifts or roads**, reconnect the route, give shoppers stairs to a supplied market, or fund temporary imports at a staffed market.
 
-Try a road with homes and commerce, leaving farms until later. Resume and watch the first supply run. **Local food only** leaves provisioning to the town. Choose **Import up to 24 portions** or **Import up to 96 portions** to let the city buy the shortfall after every meal, every 3 hours and 12 minutes of street time. Each imported portion costs two crowns. The limit applies across all districts together. Full orders affordable divides the current treasury by the maximum charge. This estimate excludes future income and other bills. Switch back to Local only after supply recovers. Unlimited funds waive the charge.
+Try a road with homes and commerce, leaving farms until later. Resume and watch the first supply run. **Local only** leaves provisioning to the town. Choose **Limited imports** (up to 24 portions) or **Emergency imports** (up to 96 portions) and select **Apply** to let the city buy the shortfall after every meal, every 3 hours and 12 minutes of street time. Each imported portion costs two crowns. The limit applies across all districts together. Full orders affordable divides the current treasury by the maximum charge. This estimate excludes future income and other bills. Switch back to Local only after supply recovers. Unlimited funds waive the charge.
 
 The order covers the next meal. It cannot undo a missed one. Only staffed markets can receive imports. Residents collect their share and carry it home. Restore broken routes, add local farms and switch back to local supply when the town can feed itself. Compare the next missed meal count and treasury balance.
 
@@ -1345,7 +1345,7 @@ Extract the complete Alder-Vale-0.2.0-rc.1.zip and launch Play.cmd. This candida
 
 ## R14 Street works and forge access
 
-L > Street > Phase paving upgrades a straight dirt road every 12 ticks. Reserve one mined stone per tile plus a spare. Crew fees of three crowns per tile are final. Sell the spare once or recover it on completion. Cancellation returns unused stone and preserves finished tiles. Inspect a short-staffed forge for cut stair access.
+L > Street > Plan paving shows the cost before you choose Apply. The crew upgrades a straight dirt road every 12 ticks. Reserve one mined stone per tile plus a spare. Crew fees of three crowns per tile are final. Sell the spare once or recover it on completion. Cancellation returns unused stone and preserves finished tiles. Inspect a short-staffed forge for cut stair access.
 
 ## R15 Regional merchant circuit and river voyages
 

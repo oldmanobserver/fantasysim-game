@@ -1,5 +1,11 @@
 # Fantasy Observer | Session tracker
 
+## Lantern Street management | 1 January 2027
+
+Game base 828d1ee. Six local phases. 9e49ff7 prevents unintended edits and redirects independent trade. 1eb1b05 adds shared navigation and a map view. 10fc819 previews food policy. 379cc2c reviews road services. 9d6b8cf integrates street works, customs and regional freight. Phase 6 adds keyboard focus, guided confirmation, player documentation and GPU checks. The narrated lessons combine Apply and exit to preserve voice timing. See Lantern-Street.md, Alder-Vale.md, preview/src/ford/meadow/lantern.rs and its modules, panel, ribbon, tutorials and sim/src/meadow street, customs and utilities. No authored content or schema changes in fantasysim-items.
+
+Focused tests passed at each phase. The first integrated run caught two narration count mismatches. After correction the locked workspace passed 1,057 tests with 49 ignored. Formatting and strict workspace Clippy passed. Run cargo test --locked -p observer-preview --lib lantern -- --include-ignored for 12 focused checks including 21 GPU captures in target/lantern-review at 1280, 1920 and 3840 widths. The Windows release passed --visit-check (16 visits, catalogue and local response) and --metro-check. Independent player acceptance remains open. Compare inspection and map editing, new regional trade against Copperdeep customs, and food review in a busy settlement.
+
 ## Buildings directory | 1 January 2027
 
 Owner requested all three discovery phases with local tests and a commit after each. Game base 48b57d4. Items d88343b unchanged. Phase 1 (8603353) added the property catalog, filtered map and Atlas integration. Preview library passed 384 tests with 10 ignored and strict preview Clippy passed. Phase 2 (f7dc176) added saved favorites, relocation and observation controls. Simulation library passed 643 tests with 34 ignored and four directory tests passed. Favorites use an optional per-town journal field. Filters last for the session.

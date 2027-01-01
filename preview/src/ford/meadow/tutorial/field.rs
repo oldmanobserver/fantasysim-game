@@ -26,12 +26,7 @@ pub(super) const NINE: &[(Task, &str, &str)] = &[
     ),
     (
         Choose(Lantern(L::Apply)),
-        "Apply the standing order",
-        "Review the recurring cost, then confirm up to 24 portions.",
-    ),
-    (
-        Choose(Lantern(L::Toggle)),
-        "Leave the food desk",
+        "Apply and leave Food",
         "Relief buys time. We still need local jobs and food.",
     ),
     (

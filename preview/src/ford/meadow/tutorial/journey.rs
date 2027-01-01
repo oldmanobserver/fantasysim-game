@@ -351,12 +351,7 @@ pub(super) const LESSONS: &[&[Step]] = &[
         ),
         (
             Choose(Lantern(lantern::Command::Apply)),
-            "Apply the standing order",
-            "Review the recurring cost, then confirm up to 24 portions.",
-        ),
-        (
-            Choose(Lantern(lantern::Command::Toggle)),
-            "Grow the local supply",
+            "Apply and leave Food",
             "Imports buy time. Another farm can supply both markets.",
         ),
         (

@@ -1233,7 +1233,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     {
         "Castle staff and services run automatically. X removes the whole site."
     } else if g.lantern.tab.is_some() {
-        "Choose a page on the left. Inspect map to examine a site. L exits."
+        "Tab to browse   Enter to choose   Esc to cancel   L to exit"
     } else if let Some(build) = g.build {
         match build {
             Build::Dig => "Drag from stairs to dig for stone. Add roads and zone the tunnel.",
@@ -1284,7 +1284,11 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
             Inspect => "Double-click a person to follow or a property to focus    Esc to leave",
         }
     };
-    let strip = if ribbon::standard(g) { 615. } else { 653. };
+    let strip = if ribbon::standard(g) || g.lantern.tab.is_some() {
+        615.
+    } else {
+        653.
+    };
     let plan;
     let hint = if let Some((a, b)) = g.stroke.zip(g.hover).filter(|_| {
         g.layer == 0

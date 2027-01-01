@@ -4,6 +4,8 @@ use super::super::{
 };
 use super::*;
 use Button::Lantern;
+#[cfg(test)]
+mod checks;
 mod food;
 mod street;
 mod trade;
@@ -46,6 +48,7 @@ pub(super) struct Menu {
     pub look: bool,
     pub editing: bool,
     pending: Option<Command>,
+    focus: Option<Command>,
     query: Option<String>,
     offset: usize,
 }
@@ -60,6 +63,7 @@ impl Default for Menu {
             look: false,
             editing: false,
             pending: None,
+            focus: None,
             query: None,
             offset: 0,
         }
@@ -71,7 +75,52 @@ fn clock(m: u16) -> String {
 impl Meadow {
     pub(super) fn ledger_key(&mut self, key: KeyCode, text: Option<&str>) -> bool {
         let Some(query) = self.lantern.query.as_mut() else {
-            return false;
+            let Some(page) = self.lantern.tab else {
+                return false;
+            };
+            if self.guided()
+                || self.access.help
+                || self.atlas.open
+                || self.regional_selection.is_some()
+            {
+                return false;
+            }
+            let choices: Vec<_> = self
+                .buttons
+                .iter()
+                .filter_map(|(_, b)| {
+                    if let Lantern(cmd) = b {
+                        Some(*cmd)
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+            let focused = choices
+                .iter()
+                .position(|cmd| Some(*cmd) == self.lantern.focus);
+            match key {
+                KeyCode::Tab if !choices.is_empty() => {
+                    let n = choices.len();
+                    let i = if self.shift {
+                        (focused.unwrap_or(0) + n - 1) % n
+                    } else {
+                        focused.map_or(0, |i| (i + 1) % n)
+                    };
+                    self.lantern.focus = Some(choices[i]);
+                    self.hud = true;
+                }
+                KeyCode::Enter => {
+                    let Some(i) = focused else { return false };
+                    self.act(Lantern(choices[i]));
+                }
+                KeyCode::Escape if self.lantern.pending.is_some() => self.act(Lantern(Cancel)),
+                KeyCode::Escape if self.lantern.look || self.lantern.editing => {
+                    self.act(Lantern(Page(page)))
+                }
+                _ => return false,
+            }
+            return true;
         };
         self.hud = true;
         use KeyCode::*;
@@ -127,6 +176,7 @@ impl Meadow {
         self.build = None;
         self.follow = None;
         let menu = &mut self.lantern;
+        menu.focus = None;
         let pending = menu.pending.take();
         menu.editing = matches!(cmd, Street(_) | Trade(_));
         menu.look = matches!(cmd, Look | Locate | FindHome | FindMiss);
@@ -224,6 +274,10 @@ impl Meadow {
                 }
                 Some(ReliefOrder(policy)) => {
                     self.city.world.economy.relief.policy = policy;
+                    // The narrated lesson uses its exit cue to confirm and return to building.
+                    if self.lesson.is_some() {
+                        *menu = Menu::default();
+                    }
                     self.message = "Food policy updated for the next meal.".into();
                 }
                 _ => {}
@@ -387,7 +441,6 @@ impl Meadow {
         self.zoom = self.camera.radius;
         self.selected = Some(id);
         self.act(Lantern(Page(tab)));
-        self.act(Lantern(Look));
     }
 }
 fn import_warning(city: &City) -> String {
@@ -484,11 +537,40 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
         },
         WHITE,
     );
+    if menu.look && tab == Tab::Food {
+        c.button(
+            [488., 77., 183., 38.],
+            "Next short home",
+            Lantern(FindHome),
+            false,
+        );
+        c.button(
+            [678., 77., 199., 38.],
+            "Past missed meal",
+            Lantern(FindMiss),
+            false,
+        );
+    }
     match tab {
         Tab::Food => food::draw(c, g),
         Tab::Street => street::draw(c, g),
         Tab::Trade => trade::draw(c, g),
         Tab::Utilities => utilities::draw(c, g),
+    }
+    if let Some([x, y, w, h]) = menu.focus.and_then(|cmd| {
+        c.buttons
+            .iter()
+            .find(|(_, b)| *b == Lantern(cmd))
+            .map(|v| v.0)
+    }) {
+        for r in [
+            [x, y, w, 3.],
+            [x, y + h - 3., w, 3.],
+            [x, y, 3., h],
+            [x + w - 3., y, 3., h],
+        ] {
+            c.rect(r, WHITE);
+        }
     }
 }
 pub(super) fn actors(g: &Meadow, m: &mut Mesh) {

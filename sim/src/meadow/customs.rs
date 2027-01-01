@@ -554,13 +554,8 @@ impl City {
                 ),
             });
             lines.push(format!(
-                "12x25 / 5% {} - {} {} / net {}",
+                "Duty {}   Rebate {}   Due {}",
                 e.gross(),
-                if e.rebate == Some(true) {
-                    "Oak"
-                } else {
-                    "Base"
-                },
                 e.credit(),
                 e.due()
             ));
@@ -571,7 +566,7 @@ impl City {
                 e.guild() + e.treasury()
             ));
             lines.push(format!(
-                "Owner Mira {} / shops {}   Cloth {}",
+                "Tools   Mira {}   Shops {}   Cloth {}",
                 12 - sold,
                 sold,
                 e.cloth()
@@ -613,7 +608,7 @@ impl City {
             ));
             lines.push(format!("Smith > City 600 at tick {}", f.bought));
             lines.push(f.sold.map_or_else(
-                || "Sell 600 / daily supply covenant".into(),
+                || "Sell for 600 with daily supply duty".into(),
                 |s| format!("Apprentice 600 t{s} / +{}", f.supplied * 25),
             ));
         } else {
