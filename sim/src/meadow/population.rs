@@ -564,6 +564,20 @@ fn pupils_walk_to_a_staffed_school_and_return() {
 impl City {
     /// Separate, opt-in observation scene. Retire the construction history so
     /// undo cannot reset the household to the adults-only founding roster.
+    pub fn showcase_home(&self) -> Option<Id> {
+        self.world
+            .plots
+            .iter()
+            .filter(|(id, p)| {
+                floor(**id) == 0
+                    && self.world.lots[id].kind == Homes
+                    && self.world.lots[id].built()
+                    && p.width >= 2
+                    && p.depth >= 2
+            })
+            .max_by_key(|(id, _)| self.family(**id).0)
+            .map(|(&id, _)| id)
+    }
     pub fn living_street(capacity: [u32; 5]) -> Result<Self, String> {
         let mut town = layered_town(46, capacity)?;
         town.welcome_all_peoples();
@@ -603,7 +617,34 @@ impl City {
                 pupils += 1;
             }
         }
-        for _ in 0..55 {
+        for _ in 0..50 {
+            town.step();
+        }
+        // Seed the opening household only in this demonstration. Keep its
+        // first two earners and preserve current errands and duty posts.
+        if let Some(home) = town.showcase_home() {
+            let family: Vec<_> = town
+                .world
+                .economy
+                .residents
+                .iter()
+                .filter_map(|(&id, r)| (r.home == home).then_some(id))
+                .collect();
+            let ages = [2, 9, 13];
+            for (&id, years) in family
+                .iter()
+                .skip(2)
+                .filter(|&&id| {
+                    let r = &town.world.economy.residents[&id];
+                    !r.shopping && !r.leisure && !town.on_duty(id)
+                })
+                .zip(ages)
+                .collect::<Vec<_>>()
+            {
+                town.world.society.population.ages.insert(id, years * YEAR);
+            }
+        }
+        for _ in 0..5 {
             town.step();
         }
         let mut scene = Self::new(46, capacity);
@@ -621,15 +662,15 @@ fn living_street_has_a_school_and_families() -> Result<(), String> {
         .keys()
         .filter(|&&i| town.activity(i) == "Studying")
         .count();
-    for (&site, p) in town.world.plots.iter().filter(|(i, _)| floor(**i) == 0) {
-        println!(
-            "{site} {} {}x{} built={}",
-            town.site_label(site),
-            p.width,
-            p.depth,
-            town.world.lots[&site].built()
-        );
-    }
+    let home = town.showcase_home().unwrap();
+    assert!(town
+        .world
+        .economy
+        .residents
+        .iter()
+        .any(|(&id, r)| r.home == home
+            && town.live_age(id).unwrap() < 4 * YEAR
+            && r.job.is_none()));
     assert!(town.world.plots.iter().any(|(&id, p)| floor(id) == 0
         && town.world.lots[&id].kind == Homes
         && p.width >= 2
