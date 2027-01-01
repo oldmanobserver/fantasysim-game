@@ -550,6 +550,13 @@ pub(super) fn institution(g: &Meadow, m: &mut Mesh, start: usize, id: Id, front:
 // Match the street rig even in a very small room. Body proportions depend on
 // ancestry, individual stature and growth, never on the destination.
 pub(super) fn body_scale(ancestry: u8, seed: u32, growth: f32) -> (f32, f32) {
+    if let Some(profile) = figures::visitors::profile(ancestry) {
+        let (width, height) = figures::visitors::dimensions(profile);
+        return (
+            width * growth,
+            height * growth * (0.97 + 0.06 * noise(seed.rotate_left(3))),
+        );
+    }
     let dwarf = ancestry & 2 != 0;
     let height = if dwarf && ancestry != 2 {
         (height_scale(true) + height_scale(false)) * 0.5
@@ -637,17 +644,17 @@ pub(super) fn resident(g: &Meadow, m: &mut Mesh, layer: Id) -> Option<u64> {
     let dir = look.x * side * sign + look.z * front;
     let start = m.0.len();
     let seed = person as u32;
-    let dwarf = r.ancestry & 2 != 0;
+
     let (width, scale) = body_scale(r.ancestry, seed, g.city.life_scale(person));
     let phase = g.time() * 0.21 + noise(seed);
-    figures::walker(
+    figures::visitors::resident(
         m,
         phase,
-        dwarf,
-        r.ancestry & 4 != 0,
+        r.ancestry,
         g.city.world.seed.wrapping_add(seed),
         2.,
         false,
+        None,
     );
     for v in &mut m.0[start..] {
         smooth::turn(v, dir.z, dir.x, 1., scale / width);

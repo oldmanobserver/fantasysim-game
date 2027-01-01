@@ -1670,7 +1670,7 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
     for (id, r, mut pos, mut facing, range, index) in crowd {
         let seed = id as u32;
         let followed = g.follow == Some(Focus::Person(id));
-        let dwarf = r.ancestry & 2 != 0;
+        let compact = figures::visitors::short(r.ancestry);
         if let Some(i) = index {
             pos = walkers[i].position;
             if walkers[i].velocity != V::ZERO {
@@ -1702,6 +1702,16 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
             .and_then(|h| h.pose(g, id, &mut pos, &mut facing))
             .or_else(|| stations.as_ref()?.pose(g, id, &mut pos, &mut facing))
             .or_else(|| civic.as_ref()?.pose(g, id, &mut pos, &mut facing));
+        let indoor = indoor.map(|mut pose| {
+            if let (Some(profile), Some(ref mut target)) =
+                (figures::visitors::profile(r.ancestry), &mut pose.reach)
+            {
+                if matches!(profile, 3 | 4 | 7) {
+                    target.y = (target.y * 0.783).max(0.73);
+                }
+            }
+            pose
+        });
         let walking = indoor.map_or_else(
             || {
                 r.at != r.next
@@ -1739,7 +1749,7 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
                 color(Inspect),
             );
         }
-        let elf = r.ancestry & 4 != 0;
+
         let start = m.0.len();
         let growth = g.city.life_scale(id);
         let (width, scale) = interior::body_scale(r.ancestry, seed, growth);
@@ -1751,9 +1761,9 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
                 feet: pos + V::Y * height(layer),
                 layer,
                 eyes: scale
-                    * if dwarf { 1.361 } else { 1.665 }
+                    * figures::visitors::eyes(r.ancestry)
                     * (1. - indoor.map_or(0., |pose| pose.sleep) * 0.8)
-                    - indoor.map_or(0., |pose| pose.seated_drop(dwarf, scale)),
+                    - indoor.map_or(0., |pose| pose.seated_drop(compact, scale)),
                 facing: V::new(c, 0., s),
             });
         if followed && g.first_person() {
@@ -1764,10 +1774,10 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         } else {
             g.time() * 1.24 + noise(seed)
         };
-        figures::draw_walker(
+        figures::visitors::resident(
             &mut m,
             phase,
-            (dwarf, elf),
+            r.ancestry,
             g.city.world.seed.wrapping_add(seed),
             if large && !followed && range > 14. {
                 27.
@@ -1775,21 +1785,21 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
                 range * [1.8, 1.35, 1., 0.75][detail]
             },
             walking,
-            indoor.and_then(|pose| pose.reach),
+            indoor,
         );
         if let Some(pose) = indoor {
             pose.prop(&mut m);
         }
         if range < 17. && indoor.is_none() {
             if r.basket == 0 && g.city.carrying_goods(id) {
-                social::package(&mut m, dwarf);
+                social::package(&mut m, compact);
             }
-            figures::carry(&mut m, phase, dwarf, r.basket, minute, seed, walking);
+            figures::carry(&mut m, phase, compact, r.basket, minute, seed, walking);
         }
         for v in &mut m.0[start..] {
             smooth::turn(v, s, c, 1., scale / width);
             let (x, y) = (v[0] * width, v[1] * scale);
-            let (x, y) = indoor.map_or((x, y), |p| p.position(x, y, scale, dwarf));
+            let (x, y) = indoor.map_or((x, y), |p| p.position(x, y, scale, compact));
             let z = v[2] * width;
             v[0] = pos.x + c * x - s * z;
             v[2] = pos.z + s * x + c * z;

@@ -1,7 +1,7 @@
 //! Dress the walking rig in local coordinates. Keep far crowds inexpensive.
 use super::*;
 use crate::actors::rod;
-mod visitors;
+pub(super) mod visitors;
 use std::f32::consts::TAU;
 #[cfg(test)]
 pub(in crate::ford::meadow) use visitors::calibration;

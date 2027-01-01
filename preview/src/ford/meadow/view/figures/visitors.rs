@@ -228,17 +228,109 @@ fn headwear(m: &mut Mesh, c: &Costume, h: V, profile: usize, phase: f32) {
     }
 }
 
-fn regional(m: &mut Mesh, profile: usize, phase: f32) {
-    let (c, h, w) = attire(profile);
+/// Use the same adult mesh, animation and eye reference for a day visitor
+/// and a permanent resident. Existing human/elf/dwarf blends stay unchanged.
+pub(in crate::ford::meadow::view) fn profile(ancestry: u8) -> Option<usize> {
+    if ancestry < 8 {
+        None
+    } else {
+        Some(ancestry.ilog2() as usize)
+    }
+}
+
+pub(in crate::ford::meadow::view) fn dimensions(profile: usize) -> (f32, f32) {
+    [
+        (0.225, 0.202),
+        (0.249, 0.226),
+        (0.313, 0.313),
+        (0.331, 0.313),
+        (0.232, 0.214),
+    ][profile - 3]
+}
+
+pub(in crate::ford::meadow::view) fn short(ancestry: u8) -> bool {
+    profile(ancestry).map_or(ancestry & 2 != 0, |i| matches!(i, 3 | 4 | 7))
+}
+pub(in crate::ford::meadow::view) fn eyes(ancestry: u8) -> f32 {
+    profile(ancestry).map_or_else(
+        || if short(ancestry) { 1.361 } else { 1.665 },
+        |i| attire(i).1 + 0.231,
+    )
+}
+
+#[derive(Default)]
+struct Motion {
+    moving: bool,
+    reach: Option<V>,
+    seed: u32,
+    range: f32,
+    tucked: bool,
+}
+
+pub(in crate::ford::meadow::view) fn resident(
+    m: &mut Mesh,
+    phase: f32,
+    ancestry: u8,
+    seed: u32,
+    range: f32,
+    moving: bool,
+    pose: Option<interior::visit::Pose>,
+) {
+    let reach = pose.and_then(|p| p.reach);
+    if let Some(i) = profile(ancestry) {
+        regional(
+            m,
+            i,
+            phase,
+            Motion {
+                moving,
+                reach,
+                seed,
+                range,
+                tucked: pose.is_some(),
+            },
+        );
+    } else {
+        draw_walker(
+            m,
+            phase,
+            (ancestry & 2 != 0, ancestry & 4 != 0),
+            seed,
+            range,
+            moving,
+            reach,
+        );
+    }
+}
+
+fn regional(m: &mut Mesh, profile: usize, phase: f32, motion: Motion) {
+    let (mut c, h, w) = attire(profile);
     let shoulder = h + 0.013 * (phase * TAU).cos();
+    if motion.seed != 0 {
+        c.cloth = match hash(motion.seed) % 4 {
+            0 => c.cloth,
+            i => DYES[(i as usize + profile) % DYES.len()],
+        };
+        c.dye |= hash(motion.seed) & 0xfff00000;
+    }
+    if motion.range > 26. {
+        m.ring([0., 0., 0.], w * 1.31, w, shoulder, 5, c.cloth);
+        band(m, V::Y * shoulder, 0.126, 0.165, 0.33, 5, c.skin);
+        m.ring([0., shoulder + 0.29, 0.], 0.204, 0., 0.184, 5, c.hair);
+        return;
+    }
+    c.close = motion.range < 9.;
     c.dress(m, shoulder, w, phase);
     let head = V::Y * (shoulder + 0.217);
     c.face(m, head, phase);
-    headwear(m, &c, head, profile, phase);
+    if c.close {
+        headwear(m, &c, head, profile, phase);
+    }
     let short = h < 1.2;
-    for s in [-1., 1.] {
-        let foot = step_ankle(phase, s, s * w * 0.55, false, short, false);
-        boot(m, foot, shoulder, false, short, true);
+    for s in [-1.0_f32, 1.] {
+        let cycle = (phase + s.max(0.) * 0.5).rem_euclid(1.);
+        let foot = step_ankle(cycle, s, s * w * 0.55, motion.moving, short, false);
+        boot(m, foot, shoulder, false, short, c.close);
         if profile == 4 {
             lobe(
                 m,
@@ -248,13 +340,33 @@ fn regional(m: &mut Mesh, profile: usize, phase: f32) {
             );
         }
         let arm = V::new(0., shoulder - 0.069, s * w * 1.13);
-        let elbow = arm + V::new(-0.028, if short { -0.211 } else { -0.266 }, s * 0.067);
-        let hand = elbow
-            + V::new(
-                0.14 + 0.023 * (phase * TAU + s).sin(),
-                if short { -0.132 } else { -0.195 },
-                -s * 0.022,
-            );
+        let (elbow, hand) = if let Some(grip) = motion.reach {
+            let point = V::new(grip.x, grip.y, grip.z * s);
+            (
+                arm.lerp(point, 0.5) + V::new(-0.064, -0.041, s * 0.037),
+                point,
+            )
+        } else {
+            let swing = if motion.moving {
+                -(TAU * cycle).cos() * 0.377
+            } else {
+                0.
+            };
+            let elbow = arm
+                + V::new(
+                    -0.028 + 0.254 * swing.sin(),
+                    -(if short { 0.211 } else { 0.266 }) * swing.cos(),
+                    s * 0.067,
+                );
+            let hand = elbow
+                + V::new(
+                    0.14 + 0.023 * (phase * TAU + s).sin() + 0.188 * swing.sin(),
+                    -(if short { 0.132 } else { 0.195 }) * swing.cos(),
+                    -s * 0.022,
+                );
+            (elbow, hand)
+        };
+
         rod(m, arm, elbow, 0.118, 0.095, c.cloth);
         lobe(m, arm, V::new(0.124, 0.119, 0.111), c.cloth);
         rod(m, elbow, hand, 0.085, 0.055, c.skin);
@@ -278,8 +390,16 @@ fn regional(m: &mut Mesh, profile: usize, phase: f32) {
     }
     if profile == 5 {
         let base = V::new(-0.196, shoulder - 0.49, 0.);
-        let mid = V::new(-0.479, 0.353, 0.);
-        let tip = V::new(-0.815, 0.156, 0.114 * (phase * TAU).sin());
+        let mid = if motion.tucked {
+            V::new(-0.233, 0.549, 0.141)
+        } else {
+            V::new(-0.479, 0.353, 0.)
+        };
+        let tip = if motion.tucked {
+            V::new(0.076, 0.303, 0.294)
+        } else {
+            V::new(-0.815, 0.156, 0.114 * (phase * TAU).sin())
+        };
         rod(m, base, mid, 0.147, 0.088, c.skin);
         rod(m, mid, tip, 0.088, 0.009, c.skin);
         for i in 1..5 {
@@ -312,14 +432,8 @@ pub(in crate::ford::meadow) fn guest(
             (0.308, height_scale(profile == 1))
         }
         3..=7 => {
-            regional(m, profile, phase);
-            [
-                (0.225, 0.202),
-                (0.249, 0.226),
-                (0.313, 0.313),
-                (0.331, 0.313),
-                (0.232, 0.214),
-            ][profile - 3]
+            regional(m, profile, phase, Motion::default());
+            dimensions(profile)
         }
         _ => return,
     };
@@ -429,6 +543,35 @@ mod tests {
             guest(&mut m, V::ZERO, V::X, i, 0.);
             for color in [c.skin, c.cloth, LEATHER, BRASS] {
                 assert!(m.0.iter().any(|v| v[3..6] == color), "{i} {color:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn regional_residents_walk_and_scale_at_every_detail() {
+    for profile_id in 3..8 {
+        let ancestry = 1u8 << profile_id;
+        assert_eq!(profile(ancestry), Some(profile_id));
+        let (w, h) = interior::body_scale(ancestry, 56, 1.);
+        let (base_w, base_h) = dimensions(profile_id);
+        assert_eq!(w, base_w);
+        assert!((h - base_h).abs() < 0.02);
+        assert_eq!(interior::body_scale(ancestry, 56, 0.5), (w * 0.5, h * 0.5));
+        for range in [1., 14., 28.] {
+            let mut before = Mesh::default();
+            resident(&mut before, 0., ancestry, 56, range, true, None);
+            let mut after = Mesh::default();
+            resident(&mut after, 0.25, ancestry, 56, range, true, None);
+            assert!(!before.0.is_empty() && before.0 != after.0);
+            let head = after.0.iter().map(|v| v[1] * h).fold(0., f32::max);
+            assert!(eyes(ancestry) * h < head && head < 0.745);
+            assert!(after
+                .0
+                .iter()
+                .all(|v| v.iter().all(|n| n.is_finite()) && v[1] > -0.02));
+            if range > 26. {
+                assert!(after.0.len() < 200);
             }
         }
     }
