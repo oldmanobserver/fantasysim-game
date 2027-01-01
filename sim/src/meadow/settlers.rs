@@ -3,8 +3,12 @@ use super::{lives, City, Id, PLANE};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 mod field;
+mod home;
+mod tradition;
+pub use tradition::Tradition;
 mod night;
 pub use field::Field;
+pub use home::Homestead;
 pub use night::Duty;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -166,6 +170,7 @@ pub struct Settler {
     pub ancestry: u8,
     pub age_days: u32,
     pub skill: Skill,
+    pub tradition: Tradition,
     pub clothing: bool,
     pub duty: Duty,
     pub fatigue: u8,
@@ -194,6 +199,7 @@ pub struct Camp {
     pub tethered: bool,
     pub cared: bool,
     pub field: Field,
+    pub home: Homestead,
 }
 impl Camp {
     fn party(
@@ -225,6 +231,7 @@ impl Camp {
             tethered: false,
             cared: false,
             field: Field::default(),
+            home: Homestead::default(),
         })
     }
     pub fn new(
@@ -268,6 +275,7 @@ impl Camp {
                         age_days,
                         skill,
                         duty: Duty::Rest,
+                        tradition: Tradition::inherited(ancestry, i),
                         fatigue: 0,
                         injured_until: 0,
                         clothing: scenario != Scenario::Refugees || i != 0,

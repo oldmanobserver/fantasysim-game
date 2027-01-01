@@ -44,11 +44,7 @@ impl Camp {
             }
             let cap = [s.forage / 3, s.fish / 3, s.game / 4, s.timber / 5];
             let used = self.field.taken.get(&site).copied().unwrap_or_default();
-            let preference = match worker.ancestry.trailing_zeros() {
-                0 | 2 | 3 => [1, 0, 2],
-                6 | 5 => [2, 0, 1],
-                _ => [0, 1, 2],
-            };
+            let preference = worker.tradition.food_order();
             let kind = if wood {
                 3
             } else {

@@ -1,0 +1,149 @@
+use super::*;
+use crate::meadow::{seasons::climate, survey::scout};
+
+#[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Homestead {
+    pub beams: u32,
+    pub offcuts: u32,
+    pub labour_hours: u32,
+    pub fenced: bool,
+    pub planted: u32,
+    pub harvest_day: u32,
+    pub dried: u32,
+    pub wear: u32,
+    pub harvest: u32,
+    pub moved: BTreeMap<u64, String>,
+}
+impl Camp {
+    pub fn cabins(&self) -> u32 {
+        self.home.beams / 12
+    }
+    pub(super) fn build(&mut self, city: &City, day: u32, id: u64) -> Option<Duty> {
+        if self.stores.food < 9 {
+            return None;
+        }
+        let land = scout(city, self.site, self.site, day)?;
+        if land.flood > 35 || land.slope > 50 {
+            return None;
+        }
+        let h = &mut self.home;
+        if h.wear >= 12 && self.stores.timber > 0 {
+            self.stores.timber -= 1;
+            h.wear = 0;
+            return Some(Duty::Repair);
+        }
+        if self.stores.timber > 0 && h.beams < self.people.len().div_ceil(3) as u32 * 12 {
+            h.labour_hours += 1;
+            let rate = if self.people[&id].skill == Skill::Carpentry && self.stores.tools > 0 {
+                1
+            } else {
+                2
+            };
+            if h.labour_hours.is_multiple_of(rate) {
+                self.stores.timber -= 1;
+                h.wear += 1;
+                if h.wear == 6 {
+                    h.offcuts += 1;
+                    self.stores.fuel += 1;
+                } else {
+                    h.beams += 1;
+                }
+            }
+            return Some(Duty::Build);
+        }
+        if !h.fenced && self.stores.timber >= 4 {
+            self.stores.timber -= 4;
+            h.fenced = true;
+            return Some(Duty::Fence);
+        }
+        if h.fenced && h.planted == 0 && self.stores.seed > 0 && day % 360 < 210 && land.soil > 0 {
+            h.planted = self.stores.seed.saturating_sub(1).clamp(1, 6);
+            h.harvest_day = day + self.people[&id].tradition.garden(&land);
+            self.stores.seed -= h.planted;
+            return Some(Duty::Sow);
+        }
+        if h.planted > 0 && h.harvest_day <= day {
+            let factor = climate(day.into(), city.world.seed).2 as u32;
+            let crop = h.planted * u32::from(land.soil) * factor / 500;
+            let seed = crop.min(h.planted);
+            self.stores.seed += seed;
+            self.stores.food += crop - seed;
+            h.harvest += crop;
+            h.planted = 0;
+            return Some(Duty::Reap);
+        }
+        if self.stores.food > 30 && self.stores.fuel > 1 {
+            self.stores.food -= 5;
+            self.stores.fuel -= 1;
+            h.dried += 5;
+            return Some(Duty::Dry);
+        }
+        None
+    }
+    pub fn move_in(
+        &mut self,
+        capacity: u32,
+        rule: crate::meadow::ZoneRule,
+    ) -> Option<(Vec<(u64, Settler)>, u32)> {
+        let family = self.people.values().next()?.family;
+        let ids: Vec<_> = self
+            .people
+            .iter()
+            .filter_map(|(&id, p)| (p.family == family).then_some(id))
+            .collect();
+        if ids.len() > capacity as usize
+            || ids
+                .iter()
+                .any(|id| !rule.eligible(self.people[id].ancestry))
+        {
+            return None;
+        }
+        let provisions = self.stores.food.min(ids.len() as u32);
+        self.stores.food -= provisions;
+        let moved = ids
+            .into_iter()
+            .map(|id| {
+                let p = self.people.remove(&id).unwrap();
+                self.home.moved.insert(id, p.name.clone());
+                (id, p)
+            })
+            .collect();
+        Some((moved, provisions))
+    }
+}
+#[test]
+fn shelter_and_migration() {
+    let (city, mut c) = tests::camp(Scenario::Wilderness);
+    for _ in 0..(55 * 24) {
+        c.advance_hour(&city);
+    }
+    assert_eq!(c.cabins(), 2);
+    assert!(c.home.labour_hours >= 24 && c.home.harvest > 0 && c.stores.seed > 0);
+    let eligible = city.zone_rule(4500);
+    let (family, meals) = c.move_in(4, eligible).unwrap();
+    assert_eq!(family.len(), 3);
+    assert_eq!(meals, 3);
+    assert_eq!(c.people.len(), 3);
+    assert_eq!(c.home.moved.len(), 3);
+}
+#[test]
+fn migration_keeps_identity() {
+    use crate::meadow::{tile, Use};
+    let (mut city, c) = tests::camp(Scenario::Wilderness);
+    let name = c.people[&1].name.clone();
+    city.world.camp = Some(c);
+    city.edit(tile(8, 48).unwrap(), tile(87, 48).unwrap(), Use::Road);
+    city.edit(tile(25, 49).unwrap(), tile(39, 51).unwrap(), Use::Homes);
+    for _ in 0..600 {
+        city.step();
+        if city.world.economy.residents.contains_key(&1) {
+            break;
+        }
+    }
+    assert_eq!(city.resident_name(1), name);
+    assert!(!city.world.camp.as_ref().unwrap().people.contains_key(&1));
+    assert!(!city.working_age(3));
+    let data = city.encode().unwrap();
+    city.restore(&data).unwrap();
+    assert_eq!(city.resident_name(1), name);
+}

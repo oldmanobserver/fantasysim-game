@@ -20,6 +20,12 @@ pub enum Duty {
     Trap,
     Timber,
     Search,
+    Build,
+    Repair,
+    Fence,
+    Sow,
+    Reap,
+    Dry,
 }
 impl Camp {
     fn work(&mut self, city: &City, day: u32, id: u64) -> Duty {
@@ -58,10 +64,13 @@ impl Camp {
         if self.hours < 22 {
             return Duty::Rest;
         }
+        if let Some(task) = self.build(city, day, id) {
+            return task;
+        }
         self.gather(city, id, day)
     }
     pub fn exposed(&self) -> u32 {
-        (self.people.len() as u32).saturating_sub(self.pitched * 3)
+        (self.people.len() as u32).saturating_sub((self.pitched + self.cabins()) * 3)
     }
     fn water_need(&self) -> u32 {
         self.people.len() as u32 * 2 + self.stores.horses * 20
