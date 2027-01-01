@@ -1730,18 +1730,13 @@ impl City {
             else {
                 continue;
             };
-            let Some(stall) = stalls::choose(list, self.world.plots[&farm].front, &gaps) else {
+            let cargo = e.stock[&farm].min(36);
+            let Some(market) =
+                stalls::reserve(list, self.world.plots[&farm].front, &mut gaps, cargo)
+            else {
                 continue;
             };
-            let market = stall.id;
             let at = self.door(farm).unwrap();
-            let cargo = e.stock[&farm].min(36);
-            stall.level += cargo;
-            if let Some(row) = gaps.get_mut(&stall.district) {
-                for n in row {
-                    *n = n.saturating_sub(cargo);
-                }
-            }
             e.deliveries.insert(
                 farm,
                 Delivery {
