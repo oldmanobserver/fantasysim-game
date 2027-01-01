@@ -9,10 +9,24 @@ struct Station {
     x: f32,
     z: f32,
     face: V,
+    seat: bool,
 }
 impl Station {
     fn new(x: f32, z: f32, face: V) -> Self {
-        Self { x, z, face }
+        Self {
+            x,
+            z,
+            face,
+            seat: false,
+        }
+    }
+    fn chair(x: f32, z: f32) -> Self {
+        Self {
+            x,
+            z,
+            face: -V::Z,
+            seat: true,
+        }
     }
 }
 
@@ -22,9 +36,24 @@ fn pupil(slot: usize, extended: bool) -> Option<Station> {
     } else {
         &[-0.445, 0.445]
     };
-    let z = *[-0.136, 0.408].get(slot / cols.len())?;
-    Some(Station::new(cols[slot % cols.len()], z, -V::Z))
+    let row = *[-0.272, 0.272].get(slot / cols.len())?;
+    Some(Station::chair(
+        cols[slot % cols.len()],
+        row + if extended { 0.136 } else { 0.134 },
+    ))
 }
+// Mirrors the dining tables in workplace/trade.rs. The inn and pub
+// have no dining chair on this floor. Never sit at their chest or target.
+fn dining(venue: &str, slot: usize) -> Option<Station> {
+    match (venue, slot) {
+        ("Restaurant" | "Tea house" | "Tavern" | "Banquet hall", 0) => {
+            Some(Station::chair(-0.445, 0.408))
+        }
+        ("Tea house" | "Banquet hall", 1) => Some(Station::chair(0.445, -0.136)),
+        _ => None,
+    }
+}
+
 fn worker(kind: Use, slot: usize) -> Option<Station> {
     match kind {
         School => [
@@ -82,6 +111,8 @@ impl Stations {
         let mut pupils = 0;
         let mut staff = 0;
         let mut counter = false;
+        let mut diners = 0;
+        let venue = g.city.venue_kind(site);
         let extended = room.kind == School && g.city.classrooms(site);
         for (&id, r) in &g.city.world.economy.residents {
             let watched = g.visit.filter(|v| v.person == id && v.site == site);
@@ -100,13 +131,35 @@ impl Stations {
                 let desk = pupil(pupils, extended);
                 pupils += 1;
                 desk
-            } else if !arriving {
-                continue;
-            } else if r.leisure || action == "Shopping" || watched.is_some_and(|v| v.checkout) {
-                let available = !counter;
-                counter = true;
-                available.then_some(Station::new(0.12, 0.232, V::X))
+            } else if (watched.is_none() && r.leisure)
+                || matches!(
+                    action,
+                    "Shopping" | "Dining out" | "Sharing tea" | "Socializing" | "Dancing"
+                )
+                || watched.is_some_and(|v| v.checkout)
+            {
+                if !arriving {
+                    continue;
+                }
+                let chair = (room.kind == Commerce
+                    && matches!(action, "Dining out" | "Sharing tea" | "Socializing"))
+                .then(|| dining(venue, diners))
+                .flatten();
+                if chair.is_some() {
+                    diners += 1;
+                    chair
+                } else if !counter {
+                    counter = true;
+                    Some(Station::new(0.12, 0.232, V::X))
+                } else {
+                    None
+                }
             } else {
+                // Reserve staff stations while the rest of the shift is on
+                // its way so an earlier ID arriving late cannot move a baker.
+                if !arriving && r.job != Some(site) {
+                    continue;
+                }
                 let place = worker(room.kind, staff);
                 staff += 1;
                 place
@@ -141,36 +194,28 @@ impl Stations {
             self.center + self.room.scale.x * x * side + self.room.scale.z * z * front
         };
         let visit = g.visit.filter(|v| v.person == id);
-        let u = visit.map_or(1., |v| v.progress);
-        let toward = if visit.is_some_and(|v| v.leaving) {
-            front
+        let u = route::progress(
+            g,
+            id,
+            feet,
+            self.places.range(..id).map(|(&other, _)| other),
+        );
+        let target = local(station.x, station.z);
+        let access = if station.seat {
+            // Approach the aisle edge of the chair before turning to face
+            // the desk. Stop short of the tabletop and its front legs.
+            local(station.x - station.x.signum() * 0.105, station.z - 0.053)
         } else {
-            -front
+            target
         };
-        let door = local(0., 0.61);
-        let t = ((u - 0.62) / 0.38).clamp(0., 1.);
-        let seated = action == "Studying";
-        let sit = if seated { smooth((t - 0.8) / 0.2) } else { 0. };
-        let look = station.face.x * side + station.face.z * front;
-        if u < 0.62 {
-            approach_step(feet, door, front, u / 0.62);
-        } else {
-            let z = station.z - if seated { 0.065 * (1. - sit) } else { 0. };
-            let stop = local(station.x, z);
-            let aisle = local(0., z);
-            let along = door.distance(aisle);
-            let distance =
-                (along + aisle.distance(stop)) * smooth(if seated { t / 0.8 } else { t });
-            *feet = if distance <= along {
-                door - front * distance
-            } else {
-                aisle + side * station.x.signum() * (distance - along)
-            };
+        let sit = route::Aisle {
+            door: local(0., 0.61),
+            front,
+            access,
+            target,
+            face: station.face.x * side + station.face.z * front,
         }
-        let angle = look.z.atan2(look.x) - toward.z.atan2(toward.x);
-        let (s, c) =
-            (toward.z.atan2(toward.x) + angle.sin().atan2(angle.cos()) * smooth(t)).sin_cos();
-        *dir = V::new(c, 0., s);
+        .walk(feet, dir, u, 0.54, visit.is_some_and(|v| v.leaving));
         let mut p = gesture(
             self.room.kind,
             action,
@@ -187,6 +232,114 @@ impl Stations {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn meal_places_match_the_actual_dining_chairs() {
+        for (venue, count) in [
+            ("Tea house", 2),
+            ("Restaurant", 1),
+            ("Tavern", 1),
+            ("Inn", 0),
+            ("Pub", 0),
+        ] {
+            let mut seats = Vec::new();
+            for slot in 0..count {
+                let station = dining(venue, slot).unwrap();
+                assert!(station.seat && station.face == -V::Z);
+                assert!(station.x.abs() > 0.3 && station.z.abs() < 0.5);
+                assert!(!seats.contains(&(station.x, station.z)));
+                seats.push((station.x, station.z));
+            }
+            assert!(dining(venue, count).is_none());
+        }
+    }
+
+    #[test]
+    fn pupils_walk_from_the_street_then_sit_and_retrace_the_aisle() -> Result<(), String> {
+        let mut g = Meadow::from_city(City::living_street([36, 12, 16, 30, 24])?);
+        let (&id, r) = g
+            .city
+            .world
+            .economy
+            .residents
+            .iter()
+            .find(|(&id, _)| g.city.activity(id) == "Studying")
+            .unwrap();
+        let site = r.target.unwrap();
+        let before = g.city.encode()?;
+        g.paused = true;
+        g.start_observing(id);
+        g.update_visit(id, 0.);
+        let room = Stations::new(&g, floor(site)).unwrap();
+        let origin = room.center + room.front * 2. + room.side * 0.7;
+        let mut previous = origin;
+        for i in 0..=160 {
+            let mut sample = |leaving| {
+                let v = g.visit.as_mut().unwrap();
+                v.progress = i as f32 / 160.;
+                v.leaving = leaving;
+                let (mut feet, mut facing) = (origin, V::ZERO);
+                let pose = room.pose(&g, id, &mut feet, &mut facing).unwrap();
+                assert!((facing.length() - 1.).abs() < 0.001);
+                if pose.sit > 0. {
+                    assert!(facing.dot(-room.front) > 0.999);
+                    assert!(!pose.moving);
+                }
+                (feet, pose.sit)
+            };
+            let (at, sit) = sample(false);
+            assert_eq!(sample(true), (at, sit));
+            assert!(at.distance(previous) < 0.065, "{i}: {at:?} {previous:?}");
+            let depth = (at - room.center).dot(room.front) / room.room.scale.z;
+            if (depth - 0.61).abs() < 0.02 {
+                assert!((at - room.center).dot(room.side).abs() < 0.001);
+            }
+            if i == 160 {
+                assert_eq!(sit, 1.);
+            }
+            previous = at;
+        }
+        assert_eq!(before, g.city.encode()?);
+        Ok(())
+    }
+
+    #[test]
+    fn incoming_colleagues_use_their_last_road_edge_without_moving_settled_people(
+    ) -> Result<(), String> {
+        let mut g = Meadow::from_city(City::living_street([36, 12, 16, 30, 24])?);
+        let before = g.city.encode()?;
+        let mut arrivals = Vec::new();
+        for (&id, r) in &g.city.world.economy.residents {
+            if r.at == r.next
+                && r.at + 1 < PLANE
+                && g.city
+                    .world
+                    .lots
+                    .get(&(r.at + 1))
+                    .is_some_and(|l| l.kind.road())
+            {
+                arrivals.push(id);
+                g.approach.insert(id, (r.at + 1, r.at));
+                if arrivals.len() == 2 {
+                    break;
+                }
+            }
+        }
+        assert_eq!(arrivals.len(), 2);
+        let mut feet = V::ZERO;
+        g.clock = 0.4;
+        let first = route::progress(&g, arrivals[0], &mut feet, std::iter::empty());
+        let second = route::progress(&g, arrivals[1], &mut feet, std::iter::once(arrivals[0]));
+        assert!(0. < second && second < first && first < 1.);
+        assert!(feet.is_finite() && feet != V::ZERO);
+        g.approach.clear();
+        assert_eq!(
+            route::progress(&g, arrivals[1], &mut feet, std::iter::empty()),
+            1.
+        );
+        assert_eq!(before, g.city.encode()?);
+        Ok(())
+    }
     #[test]
     fn school_and_workstation_limits_keep_separate_places() {
         for (extended, count) in [(false, 4), (true, 8)] {

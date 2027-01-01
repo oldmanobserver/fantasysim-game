@@ -1,7 +1,111 @@
 //! Walking paths for an occupied cutaway. Obstacles are local x/z rectangles.
 //! Inflate each by a pedestrian radius, then connect visible corners. We only
 //! solve paths while a resident is changing stations, never across the city.
-use super::V;
+use super::{approach_step, smooth, walking, Meadow, PLANE, V};
+
+// A cutaway can show people besides the selected resident. Reuse the incoming
+// street edge already recorded for them. Do not invent an arrival if the
+// camera just found a settled group. Queue simultaneous entries by roster.
+pub(super) fn progress(
+    g: &Meadow,
+    id: u64,
+    feet: &mut V,
+    earlier: impl Iterator<Item = u64>,
+) -> f32 {
+    if let Some(v) = g.visit.filter(|v| v.person == id) {
+        return v.progress;
+    }
+    let incoming = |id: u64| {
+        g.approach.get(&id).copied().filter(|&(a, b)| {
+            a != b
+                && g.city
+                    .world
+                    .economy
+                    .residents
+                    .get(&id)
+                    .is_some_and(|r| r.at == b && r.next == b)
+        })
+    };
+    let Some((from, at)) = incoming(id) else {
+        return 1.;
+    };
+    if at < PLANE {
+        let (start, _) = walking::sample(&g.city, id as u32, Some(from), at, at, 0.);
+        feet.x = start.x;
+        feet.z = start.z;
+    }
+    let rank = earlier.filter(|&other| incoming(other).is_some()).count();
+    let delay = (rank as f32 * 0.064).min(0.42);
+    ((g.clock - delay) / (1. - delay)).clamp(0., 1.)
+}
+
+// World-space waypoints in order: outside step, centre aisle, turn at
+// the workstation and settle into the final pose. Reverse the same track
+// on departure. A seated actor turns before lowering onto the seat.
+pub(super) struct Aisle {
+    pub door: V,
+    pub front: V,
+    pub access: V,
+    pub target: V,
+    pub face: V,
+}
+
+impl Aisle {
+    pub fn walk(&self, feet: &mut V, dir: &mut V, u: f32, threshold: f32, leaving: bool) -> f32 {
+        let sign = if leaving { -1. } else { 1. };
+        let entry = -self.front * sign;
+        if u < threshold {
+            let t = u / threshold;
+            let delta = self.door + self.front * 0.29 - *feet;
+            let approach = V::new(delta.x, 0., delta.z).normalize_or_zero() * sign;
+            *dir = if approach == V::ZERO {
+                entry
+            } else {
+                turn(approach, entry, smooth((t - 0.55) / 0.25))
+            };
+            approach_step(feet, self.door, self.front, t);
+            return 0.;
+        }
+        let t = ((u - threshold) / (1. - threshold)).clamp(0., 1.);
+        let along = (self.door - self.access).dot(self.front);
+        let corner = self.door - self.front * along;
+        let across = self.access - corner;
+        let lateral = across.length();
+        let seated = self.access != self.target;
+        let travel = if seated { 0.78 } else { 1. };
+        let d = (along + lateral) * smooth(t / travel);
+        let sit = if seated {
+            smooth((t - travel) / (1. - travel))
+        } else {
+            0.
+        };
+        *feet = if t >= travel {
+            self.access.lerp(self.target, sit)
+        } else if d <= along {
+            self.door - self.front * d
+        } else {
+            corner + across.normalize_or_zero() * (d - along)
+        };
+        let path = if lateral > 0.001 {
+            turn(
+                entry,
+                across.normalize() * sign,
+                smooth((d - along + 0.055) / 0.11),
+            )
+        } else {
+            entry
+        };
+        *dir = turn(path, self.face, smooth((t - travel + 0.14) / 0.14));
+        sit
+    }
+}
+
+fn turn(a: V, b: V, t: f32) -> V {
+    let start = a.z.atan2(a.x);
+    let angle = b.z.atan2(b.x) - start;
+    let (s, c) = (start + angle.sin().atan2(angle.cos()) * t).sin_cos();
+    V::new(c, 0., s)
+}
 
 const RADIUS: f32 = 0.092;
 type Rect = [f32; 4];

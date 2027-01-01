@@ -69,7 +69,15 @@ impl Civic {
     ) -> Option<Pose> {
         let &(_, slot) = self.roster.iter().find(|&&(key, _)| key == id)?;
         let visit = g.visit.filter(|v| v.person == id);
-        let u = visit.map_or(1., |v| v.progress);
+        let u = route::progress(
+            g,
+            id,
+            feet,
+            self.roster
+                .iter()
+                .filter(|&&(_, i)| i < slot && i % 2 == slot % 2)
+                .map(|&(other, _)| other),
+        );
         let sign = if slot % 2 == 0 { -1. } else { 1. };
         let row = if slot < 2 { -1. } else { 1. };
         let axis = self.right * sign;
@@ -81,22 +89,15 @@ impl Civic {
         let door = room + self.front * (0.61 * depth);
         let aisle =
             room + self.front * (row * (0.272 * depth - if depth > 2.5 { 0.383 } else { 0. }));
-        let toward = if visit.is_some_and(|v| v.leaving) {
-            self.front
-        } else {
-            -self.front
-        };
-        let t = ((u - 0.51) / 0.49).clamp(0., 1.);
-        if u < 0.51 {
-            approach_step(feet, door, self.front, u / 0.51);
-        } else {
-            let length = door.distance(aisle);
-            let d = (length + reach) * smooth(t);
-            *feet = door - self.front * d.min(length) + axis * (d - length).max(0.);
+        let target = aisle + axis * reach;
+        route::Aisle {
+            door,
+            front: self.front,
+            access: target,
+            target,
+            face: axis,
         }
-        *dir = toward
-            .lerp(axis, smooth((t - 0.6) / 0.4))
-            .normalize_or_zero();
+        .walk(feet, dir, u, 0.51, visit.is_some_and(|v| v.leaving));
         let action = visit.map_or_else(|| g.city.activity(id), |v| v.action);
         use Kind::*;
         let prop = match self.kind {
