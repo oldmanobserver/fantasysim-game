@@ -1,5 +1,11 @@
 # Fantasy Observer | Session tracker
 
+## Founders before the first street | 1 January 2027
+
+Game 52901fa through dfbc4f1 plus docs. Sibling content 5caf9e4 unchanged. New Game → Tutorial Map opens with six live homesteaders, Windows speech and one highlighted action leading to the recorded road instructions. See preview/src/ford/meadow/{home,mod.rs,tutorial,view.rs} and Alder-Vale.md. The first household moves into the tutorial cottage. The other waits for eligible housing. Tests covered the click, identities, graduation, additional zoning and save restoration.
+
+Strict workspace lint and formatting passed. 471 preview tests passed, 17 ignored. Separately ran capture_first_settlement and reviewed the arrival and road placement at 1280×720. Verify audible speech and 4K framing in live play. Release --visit-check produced 18 images and exited zero. See target/{fullArrival.log,lintArrival.log,buildArrival.log,visitsArrival,guidegpu.log}. Launch target/release/fantasy-observer.exe SHA-256 62EA851183D6DCF32B3A07C7BB6D8075E27937E5E7B4EF2D09AD086AA3F23F10. Previous running executable retained as fantasy-observer-before-arrival.exe.
+
 ## Guided road opening | 1 January 2027
 
 Game 627de29 through e5c9afb plus capture harness and docs. Sibling content 5caf9e4 unchanged. New Game → Tutorial Map now opens the recorded, constrained road walkthrough. The camp guide is optional under F1 → Practice list and uses Windows speech. Updated preview/src/ford/meadow/{home,mod.rs,pioneers/guide.rs,view.rs} and Alder-Vale.md. Camp detail stays consistent through street zoom. Distant figures still simplify.
