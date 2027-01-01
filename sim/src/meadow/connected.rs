@@ -645,6 +645,45 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn live_checkpoint_continues_trade() -> Result<(), String> {
+        let dir = std::env::temp_dir().join(format!(
+            "trade-checkpoint-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let mut w = Realm::create(31);
+        let mut producer = trade::tests::village();
+        producer.world.economy.spares = 40;
+        w.add(producer, None)?;
+        w.add(trade::tests::village(), None)?;
+        let key = Key {
+            from: 1,
+            to: 2,
+            cargo: Cargo::Tools,
+        };
+        for i in 0..2 {
+            w.book.active = i;
+            w.book.adjust(key, 0, 30)?;
+        }
+        let (mut w, mut live) = w.activate(0)?;
+        w.step(&mut live);
+        assert!(w.book.line(key).load.is_some());
+        w.book = w.checkpoint(&live, None)?.write(&dir)?;
+        let (mut replay, mut other) = Realm::load(&dir, &live, false)?.unwrap().activate(0)?;
+        assert_eq!(w.bytes(&live)?, replay.bytes(&other)?);
+        for _ in 0..DAY {
+            w.step(&mut live);
+            replay.step(&mut other);
+        }
+        assert!(w.town(&live, 1).world.economy.spares >= 30);
+        assert_eq!(w.bytes(&live)?, replay.bytes(&other)?);
+        fs::remove_dir_all(dir).map_err(io)?;
+        Ok(())
+    }
+    #[test]
     fn atomic_pair_and_recovery() -> Result<(), String> {
         let root = std::env::temp_dir().join(format!(
             "fo-crowns-{}-{}",
