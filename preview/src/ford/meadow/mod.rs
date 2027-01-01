@@ -220,6 +220,8 @@ pub struct Meadow {
     walking_memory: std::cell::RefCell<view::walking::Memory>,
     approach: std::collections::HashMap<u64, (Id, Id)>,
     people: people::State,
+    visit: Option<view::Visit>,
+    checkout: Option<(Id, u64)>,
     observation: observation::State,
     follow: Option<Focus>,
     ride: Option<riding::Ride>,
@@ -334,6 +336,8 @@ impl Meadow {
             walking_memory: Default::default(),
             approach: Default::default(),
             people: Default::default(),
+            visit: None,
+            checkout: None,
             observation: Default::default(),
             follow: None,
             ride: None,
@@ -2030,6 +2034,19 @@ impl Meadow {
                         self.approach.insert(w.id, (r.at, r.next));
                     }
                 }
+                self.checkout = self
+                    .observation
+                    .selected
+                    .filter(|_| self.observing())
+                    .and_then(|id| {
+                        let r = self.city.world.economy.residents.get(&id)?;
+                        let t = r.target?;
+                        (r.shopping
+                            && r.basket == 0
+                            && t != r.home
+                            && self.city.door(t) == Some(r.next))
+                        .then_some((t, id))
+                    });
                 let before = self.city.world.legacy.wonder_count();
                 let day = self.city.day();
                 let sound_before = bells::State::from(&self.city);
@@ -2121,7 +2138,11 @@ impl Meadow {
             self.hud = true
         }
         g.vale = true;
-        g.weather(self.city.weather());
+        g.weather(if self.visit.is_some_and(|v| v.progress > 0.60) {
+            "Clear"
+        } else {
+            self.city.weather()
+        });
         g.vale_level = 0;
         g.altitude = (!self.in_district).then_some(self.elevation());
         g.grayscale = self.access.gray;

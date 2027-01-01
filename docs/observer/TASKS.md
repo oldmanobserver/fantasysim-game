@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## Follow a resident indoors
+
+Phase 5 adds observation-only room visits, including tree and underground homes. Checked the preview suite, strict Clippy and offscreen home, work, shopping and sleeping scenes. Indoor gestures are illustrative. No new indoor pathfinding or economic state.
+
 ## Favorite residents
 
 Phase 6 extends preview/src/ford/meadow and sim/src/meadow/journals.rs. A defaulted set of stable resident IDs persists with each town. No companion changes. Strict Clippy and 256 preview tests passed, including a save/restore, directory, family and alert check. Manual review of long-running family changes remains open.

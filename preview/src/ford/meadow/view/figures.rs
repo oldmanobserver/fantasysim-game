@@ -631,7 +631,7 @@ pub(super) fn walker(
     draw_walker(m, phase, (dwarf, elf), seed, distance, walking, None);
 }
 
-fn draw_walker(
+pub(super) fn draw_walker(
     m: &mut Mesh,
     phase: f32,
     (dwarf, elf): (bool, bool),

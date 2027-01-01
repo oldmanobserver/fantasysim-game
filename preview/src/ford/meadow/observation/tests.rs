@@ -177,9 +177,48 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
     g.select_walker(id);
     g.cursor = (300., 550.);
     g.paused = true;
-    for name in ["card", "overhead", "third", "first"] {
+    for name in [
+        "card",
+        "overhead",
+        "third",
+        "first",
+        "home_third",
+        "home_eyes",
+        "work_third",
+        "work_eyes",
+        "shopping",
+        "sleep",
+    ] {
         match name {
             "card" => {}
+            "shopping" | "sleep" => {
+                g.finish_observing(true);
+                let pid = indoor_subject(&g, true);
+                if name == "sleep" {
+                    g.city.world.ticks = 450;
+                } else {
+                    let (&shop, plot) = g
+                        .city
+                        .world
+                        .plots
+                        .iter()
+                        .find(|(id, _)| g.city.world.lots[id].kind == Commerce)
+                        .unwrap();
+                    let r = g.city.world.economy.residents.get_mut(&pid).unwrap();
+                    r.at = plot.front;
+                    r.next = plot.front;
+                    r.shopping = true;
+                    r.target = Some(shop);
+                }
+                g.select_walker(pid);
+                g.switch_view();
+            }
+            "home_third" | "work_third" => {
+                g.finish_observing(true);
+                let pid = indoor_subject(&g, name == "home_third");
+                g.select_walker(pid);
+                g.switch_view();
+            }
             "overhead" => g.start_observing(id),
             _ => g.switch_view(),
         }
@@ -225,4 +264,86 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     Ok(())
+}
+
+fn indoor_subject(g: &Meadow, home: bool) -> u64 {
+    g.city
+        .world
+        .economy
+        .residents
+        .iter()
+        .find_map(|(&id, r)| {
+            let site = if home { r.home } else { r.job? };
+            (r.at == r.next
+                && !r.blocked
+                && g.city.door(site) == Some(r.at)
+                && if home {
+                    g.city.activity(id) == "At home"
+                } else {
+                    r.target == Some(site) && g.city.activity(id) == "Working"
+                })
+            .then_some(id)
+        })
+        .expect("resident in furnished room")
+}
+#[test]
+fn a_single_pose_enters_and_leaves_a_real_room() {
+    let mut g = street();
+    g.relief = view::Relief::bake(&g);
+    for home in [false, true] {
+        g.paused = true;
+        let pid = indoor_subject(&g, home);
+        g.select_walker(pid);
+        g.act(Button::Eyes);
+        let saved = g.city.encode().unwrap();
+        g.tick(0.05);
+        let site = g.visit.unwrap().site;
+        assert_eq!(view::interior_key(&g), Some((site, 8)));
+        view::world_buildings(&mut g);
+        view::world_people(&mut g);
+        g.position_chase();
+        assert!(g.camera.target.is_finite());
+        assert_eq!(
+            g.observation
+                .walkers
+                .borrow()
+                .iter()
+                .filter(|w| w.id == pid)
+                .count(),
+            1
+        );
+        assert_eq!(g.city.encode().unwrap(), saved);
+        g.paused = false;
+        g.visit.as_mut().unwrap().progress = 0.;
+        let mut last = None;
+        for _ in 0..32 {
+            g.update_visit(pid, 0.04);
+            view::world_people(&mut g);
+            let p = g
+                .observation
+                .walkers
+                .borrow()
+                .iter()
+                .find(|w| w.id == pid)
+                .unwrap()
+                .feet;
+            if let Some(q) = last {
+                assert!(p.distance(q) < 0.55);
+            }
+            last = Some(p);
+        }
+        g.city
+            .world
+            .economy
+            .residents
+            .get_mut(&pid)
+            .unwrap()
+            .blocked = true;
+        g.update_visit(pid, 0.2);
+        assert!(g.visit.unwrap().leaving);
+        g.update_visit(pid, 1.);
+        assert!(g.visit.is_none());
+        g.finish_observing(true);
+        g.city.restore(&saved).unwrap();
+    }
 }

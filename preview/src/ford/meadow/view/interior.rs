@@ -2,6 +2,7 @@
 //! thresholds and raised foundations, including the canopy bridges below the floor.
 use super::*;
 use services::Kind;
+pub(super) mod visit;
 use std::f32::consts::FRAC_PI_4;
 
 const OAK: Color = [0.48, 0.226, 0.085];
@@ -12,6 +13,16 @@ const JADE: Color = [0.025, 0.328, 0.234];
 const GLOW: Color = [19., 1., 0.];
 
 pub(in crate::ford::meadow) fn interior_key(g: &Meadow) -> Option<(Id, i32)> {
+    if let Some(root) = visit::room_for(g) {
+        return Some((
+            root,
+            if g.first_person() {
+                8
+            } else {
+                ((g.camera.yaw / FRAC_PI_4).round() as i32).rem_euclid(8)
+            },
+        ));
+    }
     if g.camera.radius > 8. || g.in_district {
         return None;
     }
@@ -111,6 +122,9 @@ fn rooms(g: &Meadow, p: V, id: Id) -> Vec<Room> {
     };
     let q = p + V::Z * z;
     let simple = |base: V, f: f32| Room::new(base + V::Y * 0.15, V::new(f, 1., f), kind, style);
+    if visit::room_for(g) == Some(id) && kind == Homes && matches!(layer, 1 | 3) {
+        return vec![Room::new(p + V::Y * 0.09, V::ONE, kind, layer as u8)];
+    }
     if kind == Homes && matches!(layer, 1 | 3) {
         return vec![];
     } // Carved galleries already have open interiors.
@@ -178,6 +192,9 @@ fn rooms(g: &Meadow, p: V, id: Id) -> Vec<Room> {
 }
 
 fn eye(octant: i32, front: V, sign: f32) -> V {
+    if octant == 8 {
+        return V::ZERO;
+    }
     let (x, z) = (octant as f32 * FRAC_PI_4).sin_cos();
     V::new(
         (x * front.z - z * front.x) * sign,
@@ -353,6 +370,12 @@ fn wall(m: &mut Mesh, axis: V, view: V, dye: Color) {
         )
     };
     if axis.dot(view) > 0.1 {
+        if axis == V::Z {
+            for side in [-1., 1.] {
+                beam(m, 0.455 * side, 0., 0.53, 0.08, 0.061, WOOD);
+            }
+            return;
+        }
         beam(m, 0., 0., len, 0.069, 0.061, WOOD);
         beam(m, 0., 0.069, len, 0.012, 0.065, OAK);
         return;
@@ -532,6 +555,9 @@ fn furnish(m: &mut Mesh, room: Room, view: V, seed: u32) {
             block(m, V::new(-0.414, 0.133, 0.481), 0.061, 0.063, 0.013, BRASS);
         }
     }
+    if view == V::ZERO {
+        block(m, V::Y * 0.80, 1.47, 0.04, 1.25, WOOD);
+    }
     room.finish(m, start);
 }
 
@@ -624,6 +650,9 @@ pub(super) fn institution(g: &Meadow, m: &mut Mesh, start: usize, id: Id, front:
 
 // Only draw someone actually present; the caller skips their outdoor pose.
 pub(super) fn resident(g: &Meadow, m: &mut Mesh, layer: Id) -> Option<u64> {
+    if g.visit.is_some() {
+        return visit::companion(g, m, layer);
+    }
     let (id, _) = interior_key(g)?;
     if floor(id) != layer {
         return None;

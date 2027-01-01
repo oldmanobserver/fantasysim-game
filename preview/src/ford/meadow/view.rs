@@ -29,6 +29,7 @@ fn noise(i: u32) -> f32 {
 }
 mod interior;
 pub(super) use interior::interior_key;
+pub(super) use interior::visit::Visit;
 mod regions;
 mod social;
 pub(super) mod walking;
@@ -562,7 +563,7 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
             terrain_follow(g, &mut m.0[start..]);
             continue;
         }
-        if layer == 3 && l.built() && l.kind == Homes {
+        if layer == 3 && l.built() && l.kind == Homes && interior::visit::room_for(g) != Some(id) {
             for i in g.city.property(id) {
                 heights_view::loft(&mut m, point(i));
             }
@@ -761,7 +762,11 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
             }
             architecture::pennant(&mut m, p, w, g.city.zone_rule(id));
         }
-        if layer == g.layer && l.built() && !l.kind.road() && !squares.contains(&id) {
+        if layer == g.layer
+            && l.built()
+            && !l.kind.road()
+            && (!squares.contains(&id) || interior::visit::room_for(g) == Some(id))
+        {
             interior::reveal(g, &mut m, start, p, id, front);
         }
         if let Some(front) = front.filter(|_| !l.kind.road()) {
@@ -1704,11 +1709,17 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
             }
         }
         // Finish the approach to a door before switching to the idle pose.
-        let walking = r.at != r.next
-            || index.is_some()
-                && g.approach
-                    .get(&id)
-                    .is_some_and(|&(a, b)| a != b && b == r.at && a < PLANE);
+        let indoor = interior::visit::pose(g, id, &mut pos, &mut facing);
+        let walking = indoor.map_or_else(
+            || {
+                r.at != r.next
+                    || index.is_some()
+                        && g.approach
+                            .get(&id)
+                            .is_some_and(|&(a, b)| a != b && b == r.at && a < PLANE)
+            },
+            |pose| pose.moving,
+        );
         let sway = if !walking {
             0.16 * (g.time() * 1.6 + seed as f32).sin()
         } else {
@@ -1739,6 +1750,7 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         let elf = r.ancestry & 4 != 0;
         let start = m.0.len();
         let growth = g.city.life_scale(id);
+        let growth = growth * indoor.map_or(1., |pose| pose.scale);
         let width = 0.308 * growth;
         let scale = (if dwarf && r.ancestry != 2 {
             (height_scale(true) + height_scale(false)) * 0.5
@@ -1753,7 +1765,9 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
                 id,
                 feet: pos + V::Y * height(layer),
                 layer,
-                eyes: scale * if dwarf { 1.361 } else { 1.665 },
+                eyes: scale
+                    * if dwarf { 1.361 } else { 1.665 }
+                    * (1. - indoor.map_or(0., |pose| pose.sleep) * 0.8),
                 facing: V::new(c, 0., s),
             });
         if followed && g.first_person() {
@@ -1764,11 +1778,10 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         } else {
             g.time() * 1.24 + noise(seed)
         };
-        figures::walker(
+        figures::draw_walker(
             &mut m,
             phase,
-            dwarf,
-            elf,
+            (dwarf, elf),
             g.city.world.seed.wrapping_add(seed),
             if large && !followed && range > 14. {
                 27.
@@ -1776,8 +1789,12 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
                 range * [1.8, 1.35, 1., 0.75][detail]
             },
             walking,
+            indoor.and_then(|pose| pose.reach),
         );
-        if range < 17. {
+        if let Some(pose) = indoor {
+            pose.prop(&mut m);
+        }
+        if range < 17. && indoor.is_none() {
             if r.basket == 0 && g.city.carrying_goods(id) {
                 social::package(&mut m, dwarf);
             }
@@ -1785,7 +1802,13 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         }
         for v in &mut m.0[start..] {
             smooth::turn(v, s, c, 1., scale / width);
-            let x = v[0] * width;
+            if let Some(pose) = indoor.filter(|p| p.sleep > 0.) {
+                let (sin, cos) = (pose.sleep * std::f32::consts::FRAC_PI_2).sin_cos();
+                let (x, y) = (v[0], v[1]);
+                v[0] = x * cos - y * sin;
+                v[1] = x * sin + y * cos + sin * 0.16;
+            }
+            let x = v[0] * width * (1. - 0.18 * indoor.map_or(0., |p| p.sleep));
             let z = v[2] * width;
             v[0] = pos.x + c * x - s * z;
             v[2] = pos.z + s * x + c * z;

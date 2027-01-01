@@ -127,7 +127,8 @@ impl Meadow {
         let delta = desired - chase.heading;
         chase.heading += delta.sin().atan2(delta.cos()) * chase.blend;
         let yaw = chase.heading + chase.offset;
-        let pitch = chase.pitch;
+        let inside = self.visit.map_or(0., |v| v.progress);
+        let pitch = chase.pitch + inside * if chase.first { 0.12 } else { 0.26 };
         let (s, c) = yaw.sin_cos();
         let (h, v) = pitch.sin_cos();
         let back = V::new(s * v, h, c * v);
@@ -147,7 +148,10 @@ impl Meadow {
             } else {
                 0.
             };
-            let eye = w.feet + V::Y * (w.eyes + lift);
+            let mut eye = w.feet + V::Y * (w.eyes + lift);
+            if self.visit.is_some_and(|v| v.action == "Sleeping") {
+                eye -= w.facing * 0.31 * inside;
+            }
             self.camera = Camera {
                 target: eye - back,
                 yaw,
@@ -159,10 +163,10 @@ impl Meadow {
         }
         let target = w.feet + V::Y * w.eyes * 0.85;
         let blend = chase.blend;
-        let mut radius = chase.distance;
+        let mut radius = chase.distance.min(2.15 - inside * 0.92);
         for i in 1..=(radius * 20.).ceil() as usize {
             let t = i as f32 * 0.05;
-            if self.obstructed(target + back * t, w.layer) {
+            if inside == 0. && self.obstructed(target + back * t, w.layer) {
                 radius = (t - 0.16).max(0.24);
                 break;
             }
@@ -206,6 +210,8 @@ impl Meadow {
                 self.orbit = false;
                 self.pan = false;
             }
+            self.visit = None;
+            self.checkout = None;
             self.observation.chase = None;
             if restore {
                 self.camera = camera;
@@ -229,6 +235,7 @@ impl Meadow {
             self.finish_observing(false);
             return;
         }
+        self.update_visit(id, dt);
         let Some(r) = self
             .city
             .world
@@ -518,7 +525,14 @@ pub(super) fn compact(c: &mut Canvas<Button>, g: &Meadow) {
     let m = g.city.minute();
     ribbon::frame(c, [178., 624., 924., 74.]);
     c.fitted(194., 635., 290., 0, &g.city.resident_name(id), GOLD);
-    c.fitted(194., 661., 290., 0, g.city.activity(id), WHITE);
+    c.fitted(
+        194.,
+        661.,
+        290.,
+        0,
+        g.visit.map_or_else(|| g.city.activity(id), |v| v.action),
+        WHITE,
+    );
     c.text(
         501.,
         635.,

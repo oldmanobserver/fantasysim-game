@@ -858,11 +858,15 @@ In free build, press **I** and point at someone walking along a street. Click to
 
 **F4** cycles through third person, first person and overhead while a resident is selected. In either close view, hold the right mouse button and drag to look around. Middle-click to face forward again. Use the wheel to adjust third-person distance. **V** hides or restores the compact controls. In first person, **B** toggles gentle walking motion unless reduced motion is enabled. **Space** pauses and resumes. **Esc** stops observation and restores the previous camera.
 
-The resident keeps their own schedule. The camera tracks outdoor movement and may wait at the entrance during an indoor activity. Some people in the scenery, such as cart haulers, are part of a larger model and have no individual resident card.
+The resident keeps their own schedule. The camera follows arrivals into furnished rooms where available. Some people in the scenery, such as cart haulers, are part of a larger model and have no individual resident card.
 
 ## Favorite residents
 
 Open **People** beside Places & map. Type a name or click the filters to cycle through jobs, ancestry, age groups and household cash in crowns. **Random match** follows someone in the current results. Select a name for the journal or **Family** to browse living relatives. Choose **Observe** to follow someone directly. Use **Favorite** in the list or resident card, then save your town. Click **Everyone** to see favorites. **Favorite alerts** toggles session notices about moves, work, family changes and departures.
+
+## Follow a resident indoors
+
+Stay in follow mode through the doorway. Third person opens a cutaway and first person keeps the walls around you. Look for shopping, work, rest and time with a household member. Open-air workplaces stay outside. Indoor poses illustrate the resident's schedule and do not affect purchases or needs.
 
 ## Visit your town
 
