@@ -87,7 +87,7 @@ impl Camp {
         (self.people.len() as u32).saturating_sub((self.pitched + self.cabins()) * 3)
     }
     fn water_need(&self) -> u32 {
-        self.people.len() as u32 * 2 + self.stores.horses * 20
+        self.people.len() as u32 * 2 + self.stores.horses * 20 + self.stores.livestock * 5
     }
     fn dawn(&mut self, city: &City, day: u32) {
         let water = self.water_need();
@@ -125,9 +125,17 @@ impl Camp {
             p.duty = if night { Duty::Sleep } else { Duty::Rest };
         }
         if night {
-            if !adults.is_empty() {
-                let watch = adults[(self.hours / 3) as usize % adults.len()];
-                self.people.get_mut(&watch).unwrap().duty = Duty::Watch;
+            if let Some(watch) = adults
+                .iter()
+                .cycle()
+                .skip((self.hours / 3) as usize % adults.len().max(1))
+                .take(adults.len())
+                .find(|id| {
+                    let worker = &self.people[id];
+                    worker.injured_until <= self.hours && worker.fatigue < 10
+                })
+            {
+                self.people.get_mut(watch).unwrap().duty = Duty::Watch;
             }
         } else {
             for id in adults {
@@ -152,6 +160,28 @@ impl Camp {
             self.dawn(city, day);
         }
     }
+}
+#[test]
+fn unloading_and_watch_recovery() {
+    let (city, mut c) = tests::camp(Scenario::Homesteaders);
+    let total = c.cargo;
+    while c.cargo != Stores::default() {
+        let before = c.cargo.kg();
+        assert!(c.unload());
+        assert!(before - c.cargo.kg() <= 22);
+        assert_eq!(c.cargo.kg() + c.stores.kg(), total.kg());
+    }
+    assert_eq!(c.water_need(), 72);
+    c.hours = 13;
+    for p in c.people.values_mut() {
+        p.injured_until = 20;
+    }
+    c.advance_hour(&city);
+    assert!(c.people.values().all(|p| p.duty == Duty::Sleep));
+    let mut restored: Camp = serde_json::from_slice(&serde_json::to_vec(&c).unwrap()).unwrap();
+    restored.people.get_mut(&1).unwrap().injured_until = 14;
+    restored.advance_hour(&city);
+    assert_eq!(restored.people[&1].duty, Duty::Watch);
 }
 #[test]
 fn first_night() {

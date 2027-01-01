@@ -364,11 +364,19 @@ impl Camp {
             return false;
         }
         let mut effort = 22;
-        for (stored, packed) in self.stores.values().into_iter().zip(self.cargo.values()) {
-            let amount = (*packed).min(effort);
+        // A person can unload 22 kg per hour. Animals and wagons are led,
+        // not lifted, and cost one unit of handling time each.
+        for ((stored, packed), effort_per_item) in self
+            .stores
+            .values()
+            .into_iter()
+            .zip(self.cargo.values())
+            .zip([1, 1, 1, 1, 3, 10, 1, 1, 1, 8, 1, 5])
+        {
+            let amount = (*packed).min(effort / effort_per_item);
             *packed -= amount;
             *stored += amount;
-            effort -= amount;
+            effort -= amount * effort_per_item;
         }
         true
     }
