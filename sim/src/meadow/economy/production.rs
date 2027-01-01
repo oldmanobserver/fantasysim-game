@@ -468,6 +468,7 @@ impl Production {
                 };
                 self.farms
                     .entry(site)
+                    .and_modify(|f| f.expand(area))
                     .or_insert_with(|| Holding::new(area, grazing));
             }
             if kind == Farms {

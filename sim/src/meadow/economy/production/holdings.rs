@@ -26,6 +26,12 @@ impl Holding {
             paths,
         }
     }
+    pub(super) fn expand(&mut self, area: u16) {
+        let used = self.fields + self.garden + self.barn + self.orchard + self.paths + self.pasture;
+        if area > used {
+            *self = Self::new(area, self.pasture);
+        }
+    }
     pub fn graze(&mut self, tiles: u16) -> bool {
         let usable = self.pasture + self.fields;
         if tiles > usable {
@@ -170,7 +176,10 @@ impl Production {
         self.farms.get(&site).map_or(0, |f| {
             usize::from(
                 f.pasture
-                    .saturating_add(f.fields.saturating_sub(1))
+                    .saturating_add(
+                        f.fields
+                            .saturating_sub(self.soil.get(&site).map_or(1, |s| s.planted.max(1))),
+                    )
                     .min(8u16.saturating_mul(f.barn)),
             )
         })
@@ -445,4 +454,22 @@ fn settlers_keep_horse_custody_on_arrival() {
     assert_eq!(p.deaths, 0);
     assert!(c.validate_economy());
     assert!(p.balanced());
+}
+
+#[test]
+fn farm_growth_protects_sown_ground() {
+    let mut p = Production::default();
+    p.farms.insert(2, Holding::new(12, 1));
+    p.soil.insert(
+        2,
+        Soil {
+            planted: 7,
+            ..Default::default()
+        },
+    );
+    assert_eq!(p.space(2), 1);
+    p.farms.get_mut(&2).unwrap().expand(16);
+    assert_eq!(p.space(2), 5);
+    assert_eq!(p.farms[&2].pasture, 1);
+    assert_eq!(p.soil[&2].planted, 7);
 }
