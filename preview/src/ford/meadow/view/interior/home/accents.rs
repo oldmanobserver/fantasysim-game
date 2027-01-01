@@ -79,7 +79,7 @@ fn sill(m: &mut Mesh, p: V, axis: V, flower: Color) {
     }
 }
 
-pub(super) fn accents(m: &mut Mesh, s: &Plan, view: V, dye: Color) {
+pub(super) fn accents(m: &mut Mesh, s: &Plan, view: V) {
     let (w, d) = (s.half.x, s.half.z);
     if d <= 1. {
         return;
@@ -130,24 +130,6 @@ pub(super) fn accents(m: &mut Mesh, s: &Plan, view: V, dye: Color) {
             );
         }
     }
-    // A short geometric border and repeated lozenges woven into the runner.
-    let n = if d > 1.4 { 5 } else { 4 };
-    for i in 0..n {
-        let p = V::new(0., 0.008, d - 0.243 - i as f32 * 0.264);
-        for (offset, c) in [(0.096, BRASS), (0.073, dye), (0.036, LINEN)] {
-            quad(
-                m,
-                [
-                    p - V::X * offset,
-                    p + V::Z * offset,
-                    p + V::X * offset,
-                    p - V::Z * offset,
-                ]
-                .map(|v| v - V::Y * (offset * 0.021)),
-                c,
-            );
-        }
-    }
     if w < 1. {
         // An open book left on the storage chest.
         let p = V::new(w - 0.267, 0.218, -d + 1.388);
@@ -192,6 +174,17 @@ pub(super) fn double_bed(m: &mut Mesh, s: &Plan, cloth: Color) {
             0.052,
             0.137,
             [1., 0.912, 0.783],
+        );
+        // Two family threads share the quilt, but each pillow keeps its trim.
+        let slot = if sign > 0. { 1 } else { 3 };
+        let trim = s.textile.dye(Some(slot), cloth);
+        block(
+            m,
+            p + V::new(x + 0.102 * sign, 0.247, -0.236),
+            0.024,
+            0.002,
+            0.136,
+            trim,
         );
         let base = p + V::new(x, 0.012, 0.181);
         block(m, base, 0.279, 0.079, 0.331, WOOD);

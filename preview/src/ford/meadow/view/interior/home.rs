@@ -2,8 +2,10 @@
 //! furniture never inherits the shell's stretch or the camera's zoom.
 mod accents;
 mod detail;
+mod weave;
 use super::*;
 use detail::Residence;
+pub(super) use weave::furnished_plan;
 
 #[derive(Clone, Copy)]
 pub(in crate::ford::meadow) struct Footprint {
@@ -34,6 +36,7 @@ pub(in crate::ford::meadow) fn footprint(w: f32, d: f32) -> Footprint {
 
 pub(super) struct Plan {
     address: Residence,
+    textile: weave::Weave,
     pub door: V,
     pub half: V,
     pub obstacles: Vec<[f32; 4]>,
@@ -78,6 +81,13 @@ pub(super) fn plan(g: &Meadow, id: Id) -> Plan {
 }
 
 impl Plan {
+    pub(super) fn seats(&self) -> impl Iterator<Item = V> {
+        let long = self.half.x > 1. && self.half.z > 1.;
+        let start = self.table;
+        let step = self.table2 - start;
+        (0..if long { 6 } else { 2 })
+            .map(move |i| start + step * (i % 3) as f32 + V::Z * (i / 3) as f32 * 0.64)
+    }
     fn fixture(&mut self, kind: Fixture, x: f32, z: f32, w: f32, d: f32) {
         self.fixtures.push((kind, V::new(x, 0., z), w, d));
         self.obstacles
@@ -95,6 +105,7 @@ impl Plan {
         let lane = d - 0.53;
         let meal = if wide { w - 0.64 } else { 0.328 };
         let mut s = Self {
+            textile: weave::Weave::default(),
             address: Residence {
                 occupants: count,
                 ..Residence::default()
@@ -148,13 +159,20 @@ impl Plan {
                 opening(-w + 0.055, w - 0.055);
             }
         }
-        s.fixture(
-            Fixture::Board,
-            if wide { w - 0.48 } else { 0.464 },
-            d - 0.196,
-            if wide { 0.735 } else { 0.46 },
-            0.247,
-        );
+        if deep && wide {
+            s.table = spot(w - 0.93, d - 0.85);
+            s.table2 = s.table + V::X * 0.28;
+            s.chair = s.table;
+            s.fixture(Fixture::Board, w - 0.65, d - 0.53, 0.79, 0.32);
+        } else {
+            s.fixture(
+                Fixture::Board,
+                if wide { w - 0.48 } else { 0.464 },
+                d - 0.196,
+                if wide { 0.735 } else { 0.46 },
+                0.247,
+            );
+        }
         s.fixture(
             Fixture::Fire,
             s.hearth.x,
@@ -255,7 +273,7 @@ fn walls(m: &mut Mesh, plan: &Plan, view: V, plaster: Color) {
 }
 
 fn furniture(m: &mut Mesh, s: &Plan, seed: u32, cloth: Color) {
-    for at in [s.table, s.table2] {
+    for at in s.seats() {
         table(m, at, 0.155, 0.15, 0.16);
     }
     let paired = s.half.x > 1.
@@ -277,7 +295,7 @@ fn furniture(m: &mut Mesh, s: &Plan, seed: u32, cloth: Color) {
             continue;
         }
         let dye = [cloth, JADE, SLATE, BRICK, JADE, cloth][index];
-        detail::berth(m, s.address, p, index, dye);
+        detail::berth(m, s.address, p, index, s.textile.dye(Some(index), dye));
         if p.y > 0.2 {
             for a in [-1., 1.] {
                 for b in [-1., 1.] {
@@ -343,8 +361,8 @@ fn furniture(m: &mut Mesh, s: &Plan, seed: u32, cloth: Color) {
             }
             Fixture::Board => {
                 table(m, p, w, d, 0.247);
-                for x in [-0.117, 0.117] {
-                    let plate = p + V::new(x, 0.247, -0.038);
+                for seat in s.seats() {
+                    let plate = p + V::new(seat.x - p.x, 0.247, (seat.z - p.z).signum() * d * 0.25);
                     m.ring(plate.to_array(), 0.053, 0.073, 0.025, 12, LINEN);
                     m.ring(
                         (plate + V::Y * 0.025).to_array(),
@@ -356,7 +374,7 @@ fn furniture(m: &mut Mesh, s: &Plan, seed: u32, cloth: Color) {
                     );
                 }
                 bottle(m, p + V::new(0., 0.248, 0.051), JADE);
-                if w > 0.65 {
+                if w > 0.65 && d < 0.3 {
                     book(m, p + V::new(0.255, 0.247, 0.016));
                 }
             }
@@ -387,7 +405,7 @@ pub(super) fn furnish(m: &mut Mesh, room: Room, view: V, seed: u32, s: &Plan) {
         2 => (OAK, [0.757, 0.711, 0.404], JADE),
         _ => (OAK, PLASTER, [BRICK, SLATE, JADE][seed as usize % 3]),
     };
-    let cloth = s.address.cloth(cloth);
+    let cloth = s.textile.dye(None, s.address.cloth(cloth));
     block(m, -V::Y * 0.141, 2. * w, 0.136, 2. * d, ROCK);
     let boards = (d * 17.).ceil() as u32;
     let step = 2. * d / boards as f32;
@@ -424,7 +442,8 @@ pub(super) fn furnish(m: &mut Mesh, room: Room, view: V, seed: u32, s: &Plan) {
     walls(m, s, view, plaster);
     furniture(m, s, seed, cloth);
     detail::finish(m, s, cloth);
-    accents::accents(m, s, view, cloth);
+    weave::runner(m, s, cloth);
+    accents::accents(m, s, view);
     accents::kitchen(m, s, view);
     room.finish(m, start);
 }

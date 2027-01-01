@@ -292,7 +292,7 @@ pub(super) fn reveal(g: &Meadow, m: &mut Mesh, start: usize, p: V, id: Id, front
             focus,
             eye(octant, front, sign),
             id.into(),
-            &home::plan(g, id),
+            &home::furnished_plan(g, id),
         );
         return;
     }

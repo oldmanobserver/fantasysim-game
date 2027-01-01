@@ -158,21 +158,24 @@ fn assign(
         } else {
             plan.idle
         };
-        if let Some(at) = [
-            wanted,
-            alternate,
-            plan.companion,
-            plan.idle,
-            plan.chair,
-            plan.table2,
-            plan.table,
-            plan.hearth,
-            plan.wash,
-            plan.door - V::Z * 0.15,
-        ]
-        .into_iter()
-        .chain(plan.bed_approach.iter().copied())
-        .find(available)
+        let dining = action.starts_with("Eating");
+        if let Some(at) = plan
+            .seats()
+            .filter(|_| dining)
+            .chain([
+                wanted,
+                alternate,
+                plan.companion,
+                plan.idle,
+                plan.chair,
+                plan.table2,
+                plan.table,
+                plan.hearth,
+                plan.wash,
+                plan.door - V::Z * 0.15,
+            ])
+            .chain(plan.bed_approach.iter().copied())
+            .find(available)
         {
             let face = if at == wanted {
                 look
@@ -193,10 +196,14 @@ fn assign(
         }
     }
     for place in taken.values_mut() {
-        if [plan.table, plan.table2].contains(&place.at) {
+        if plan.seats().any(|seat| seat == place.at) {
             place.seated = true;
             if !matches!(place.activity, "Eating with help" | "Feeding a child") {
-                place.facing = V::Z;
+                place.facing = if place.at.z > plan.table.z + 0.3 {
+                    -V::Z
+                } else {
+                    V::Z
+                };
             }
         }
     }
@@ -277,15 +284,23 @@ impl Household {
         }
         let current = g.city.minute();
         let mut preceding = residents.clone();
-        sitting_order(&mut residents, current, false);
-        let now = assign(&plan, &floor, &residents, false);
-        let before =
-            if residents.iter().any(|x| x.action != x.previous) || current / 12 != minute / 12 {
-                sitting_order(&mut preceding, minute, true);
-                assign(&plan, &floor, &preceding, true)
+        let sitting = |clock| {
+            if plan.seats().count() >= residents.len() {
+                0
             } else {
-                BTreeMap::new()
-            };
+                clock
+            }
+        };
+        let (first, last) = (sitting(current), sitting(minute));
+        sitting_order(&mut residents, first, false);
+        let now = assign(&plan, &floor, &residents, false);
+        let before = if residents.iter().any(|x| x.action != x.previous) || first / 12 != last / 12
+        {
+            sitting_order(&mut preceding, last, true);
+            assign(&plan, &floor, &preceding, true)
+        } else {
+            BTreeMap::new()
+        };
         Some(Self {
             center,
             front,
@@ -407,7 +422,7 @@ mod tests {
     #[test]
     fn family_diners_rotate_through_both_stools() {
         let mut seated = std::collections::BTreeSet::new();
-        let plan = home::Plan::new(home::footprint(2., 2.).half, 6);
+        let plan = home::Plan::new(home::footprint(1., 2.).half, 6);
         let floor = Floor::new(plan.half, &plan.obstacles);
         for minute in [732, 744, 756] {
             let mut people: Vec<_> = (0..6)
@@ -512,6 +527,9 @@ mod tests {
                     let dinner = assign(&plan, &floor, &people, true);
                     assert_eq!(dinner.len(), n, "{w}×{d}, {n}");
                     for (&id, p) in &dinner {
+                        if w >= 2 && d >= 2 {
+                            assert!(p.seated, "{w}x{d}, {n}");
+                        }
                         assert!(dinner
                             .iter()
                             .all(|(&other, q)| id == other || p.at.distance(q.at) >= 0.225));

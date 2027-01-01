@@ -261,20 +261,8 @@ impl Meadow {
         self.enter(if save { Save } else { Load });
     }
     pub(in crate::ford::meadow) fn frame_family_house(&mut self) {
-        let family = self
-            .city
-            .world
-            .plots
-            .iter()
-            .filter(|(id, p)| {
-                floor(**id) == 0
-                    && self.city.world.lots[id].kind == Homes
-                    && self.city.world.lots[id].built()
-                    && p.width >= 2
-                    && p.depth >= 2
-            })
-            .max_by_key(|(id, _)| self.city.family(**id).0);
-        if let Some((&site, plot)) = family {
+        if let Some(site) = self.city.showcase_home() {
+            let plot = &self.city.world.plots[&site];
             let front = (point(plot.front) - point(site)) * 0.5;
             let cells = plot.cells(site);
             self.camera = Camera {

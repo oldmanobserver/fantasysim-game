@@ -47,8 +47,8 @@ impl Residence {
             return s;
         }
         if self.lodging {
-            s.fixture(Fixture::Keys, w - 0.177, 0.47, 0.2, 0.263);
-            s.chair = V::new(w - 0.482, 0., 0.47);
+            s.fixture(Fixture::Keys, w - 0.177, d - 0.53, 0.2, 0.263);
+            s.chair = s.table2 + V::X * 0.28;
             return s;
         }
         // A recessed food cupboard for a renovated cottage. A family house
@@ -62,11 +62,11 @@ impl Residence {
             s.partition([-0.287, d - 0.361, -0.25, d - 0.063]);
         }
         if g >= 3 {
-            s.fixture(Fixture::Desk, w - 0.178, 0.47, 0.20, 0.273);
-            s.chair = V::new(w - 0.481, 0., 0.47);
+            s.fixture(Fixture::Desk, w - 0.178, d - 0.53, 0.20, 0.273);
+            s.chair = s.table2 + V::X * 0.28;
         }
         if g >= 4 {
-            s.partition([0.25, d - 0.445, 0.281, d - 0.064]);
+            s.partition([0.25, d - 0.102, 0.42, d - 0.064]);
         }
         if g >= 5 {
             // The mansion's visitor screen leaves the front aisle open.
@@ -301,7 +301,7 @@ mod tests {
                 };
                 for count in 1..=6 {
                     let s = a.apply(Plan::new(fp.half, count));
-                    for target in s.bed_approach.iter().copied().chain([
+                    for target in s.bed_approach.iter().copied().chain(s.seats()).chain([
                         s.table,
                         s.table2,
                         s.wash,
