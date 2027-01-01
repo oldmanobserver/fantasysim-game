@@ -276,6 +276,8 @@ fn next_share(n: u32) -> u32 {
         _ => 100,
     }
 }
+#[path = "clarity.rs"]
+mod clarity;
 fn treasury(c: &mut Board, g: &Meadow) {
     use budgets::Action as D;
     use finance::Action::*;
@@ -355,23 +357,17 @@ fn treasury(c: &mut Board, g: &Meadow) {
             222.,
             1,
             &grouped(value),
-            if value < 0 { CORAL } else { WHITE },
+            if value < 0 {
+                CORAL
+            } else if i == 1 && value > 0 {
+                JADE
+            } else {
+                WHITE
+            },
         );
     }
     card(c, 245., 270., 624., 72., "Daily Financial Summary");
-    line(
-        c,
-        259.,
-        307.,
-        &format!(
-            "Income {}    Expenses {}    Unpaid expenses {}    Debt interest {}",
-            grouped(f.revenue),
-            grouped(f.spending),
-            grouped(f.arrears),
-            grouped(f.interest)
-        ),
-        WHITE,
-    );
+    clarity::summary(c, city);
     let sectors = f.sector_rates.unwrap_or([f.tax; 2]);
     let mut row = |n: usize, label: &str, rate: u32, down, up, step: u32| {
         let y = 357. + 44. * n as f32;
@@ -572,17 +568,38 @@ fn treasury(c: &mut Board, g: &Meadow) {
                 let x = 245. + 315. * column as f32;
                 card(c, x, 350., 308., 244., title);
                 for (index, (label, n)) in rows.into_iter().enumerate() {
-                    let y = 384. + 20. * index as f32;
+                    let y = 381. + 18. * index as f32;
                     c.fitted(x + 12., y, 177., 0, label, SOFT);
                     c.fitted(
-                        x + 192.,
+                        x + 296. - super::super::super::ui::width(0, &grouped(n)).min(104.),
                         y,
                         104.,
                         0,
                         &grouped(n),
-                        if n < 0 { GOLD } else { WHITE },
+                        if n < 0 {
+                            CORAL
+                        } else if column == 0 && n > 0 {
+                            JADE
+                        } else {
+                            WHITE
+                        },
                     );
                 }
+                let (caption, total, ink) = if column == 0 {
+                    ("Total income", f.revenue, JADE)
+                } else {
+                    ("Total expenses", f.spending, GOLD)
+                };
+                line(c, x + 12., 566., caption, ink);
+                let amount = grouped(total);
+                c.fitted(
+                    x + 296. - super::super::super::ui::width(0, &amount).min(104.),
+                    566.,
+                    104.,
+                    0,
+                    &amount,
+                    ink,
+                );
             }
         }
         4 => history(c, g),

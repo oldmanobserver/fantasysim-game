@@ -4,6 +4,10 @@
 
 Daily Income shows what the city earned at the last settlement. Daily Expenses include government payroll. Citywide wages include private employment too. Construction is paid separately.
 
+### Financial health
+
+The summary compares recent operating results with reserves and overdue expenses. Margin divides daily profit by income. A single losing day can occur during healthy growth.
+
 ## Paying for a village
 
 Open **Treasury > Overview > Daily breakdown**. Public wages are the city's share of payroll. All wages includes private jobs too. The new breakdown starts at the next settlement for older accounts. Seven and thirty day estimates use the available recent history. A single match day can look much better than the rest of the week. Compare average income with recurring costs before expanding.
