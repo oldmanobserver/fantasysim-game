@@ -299,7 +299,11 @@ impl Production {
         } else {
             ("Collecting", l.place)
         };
-        Some(format!("{} {} {:?} · lot {}", action, l.units, l.good, to))
+        let mode = self.transport.get(&id).map_or("Foot", |b| b.label());
+        Some(format!(
+            "{mode} / {action} {} {:?} · lot {to}",
+            l.units, l.good
+        ))
     }
     pub(in crate::meadow::economy) fn delivery_step(
         &mut self,
@@ -339,10 +343,12 @@ impl Production {
             receipts.truncate(8);
             l.place = l.owner;
             l.carrier = None;
+            self.release_booking(id);
             return false;
         }
         let to = if loaded { l.owner } else { l.place };
-        let next = c.door(to).and_then(|gate| c.route_step(r.at, gate, false));
+        let wheels = self.transport.get(&id).is_some_and(|b| b.wheels());
+        let next = c.door(to).and_then(|gate| c.route_step(r.at, gate, wheels));
         r.target = Some(to);
         r.leisure = false;
         r.blocked = next.is_none();
@@ -383,6 +389,7 @@ impl Production {
     pub(super) fn clean_hauls(&mut self) {
         self.hauls
             .retain(|&id, k| self.lots.get(k).is_some_and(|l| l.carrier == Some(id)));
+        self.clean_bookings();
         self.picked
             .retain(|k| self.lots.get(k).is_some_and(|l| l.carrier.is_some()));
     }
@@ -394,7 +401,7 @@ impl Production {
             .sum()
     }
     pub(super) fn order(&mut self, c: &mut City, site: Id, driver: u64, wants: &[Good], room: u32) {
-        let Some(net) = c.freight_district(site) else {
+        let Some(net) = c.district(site) else {
             return;
         };
         for &good in wants {
@@ -417,24 +424,35 @@ impl Production {
                         && c.world.society.open(l.place)
                         && l.carrier.is_none()
                         && l.reserved.is_none()
-                        && c.freight_district(l.place) == Some(net)
+                        && c.district(l.place) == Some(net)
                 })
-                .map(|(&key, l)| {
+                .filter_map(|(&key, l)| {
                     let dist = (l.place % SIDE).abs_diff(site % SIDE)
                         + (l.place / SIDE).abs_diff(site / SIDE);
-                    let haul = i64::from(dist / 12);
+                    let wide = c
+                        .freight_district(site)
+                        .is_some_and(|n| c.freight_district(l.place) == Some(n));
+                    let trained = self
+                        .receipts
+                        .get(&site)
+                        .is_some_and(|rs| rs.iter().any(|r| r.courier == driver));
+                    let (haul, booking) =
+                        self.choose_mode(site, l.good, l.units, dist, wide, trained)?;
                     let units = i64::from(l.units);
                     let landed = self.landed_price(l, haul);
-                    (landed * 100 / units, landed, haul, key)
+                    Some((landed * 100 / units, landed, haul, key, booking))
                 })
                 .min();
-            if let Some((_, _, haul, key)) = offer {
+            if let Some((_, _, haul, key, booking)) = offer {
                 let public = c
                     .world
                     .lots
                     .get(&site)
                     .is_some_and(|l| matches!(l.kind, School | Clinic));
                 if self.sell_to(&mut c.world.finance, key, site, driver, haul, public) {
+                    if let Some(b) = booking {
+                        self.book(driver, b);
+                    }
                     return;
                 }
             }

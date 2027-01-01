@@ -87,6 +87,12 @@ impl City {
                     .working_hours(id)
                     .is_some_and(|h| h.end > home.minute())
                 && r.leisure_day != home.day()
+                && home
+                    .world
+                    .finance
+                    .households
+                    .get(&r.home)
+                    .is_some_and(|a| a.cash > a.emergency_due)
         });
         let Some((&id, r)) = rider else { return false };
         let Some(road) = self.route((from, r.at), (to, door)) else {
@@ -217,6 +223,17 @@ impl City {
 #[test]
 fn coach_returns_its_named_passenger() -> Result<(), String> {
     let (mut c, from, to) = market::pair()?;
+    // A household must be able to pay its own fare.
+    let home = c.province.as_mut().unwrap().others.get_mut(&from).unwrap();
+    for person in home.world.economy.residents.values() {
+        home.world
+            .finance
+            .households
+            .entry(person.home)
+            .or_default()
+            .cash += 10;
+        home.world.finance.cash -= 10;
+    }
     let mut boarded = false;
     for _ in 0..220 {
         c.step();

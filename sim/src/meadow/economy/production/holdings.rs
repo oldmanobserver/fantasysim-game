@@ -426,12 +426,16 @@ impl Production {
             .get(&farm)
             .into_iter()
             .flatten()
-            .filter(|a| a.ready())
+            .filter(|a| a.ready() && !self.hired(a.serial))
             .count()
     }
     pub fn take_horse(&mut self, farm: Id) -> Option<Animal> {
+        let i = self
+            .herds
+            .get(&farm)?
+            .iter()
+            .position(|a| a.ready() && !self.hired(a.serial))?;
         let herd = self.herds.get_mut(&farm)?;
-        let i = herd.iter().position(Animal::ready)?;
         Some(herd.remove(i))
     }
 }

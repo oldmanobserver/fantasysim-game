@@ -2,6 +2,7 @@
 use super::*;
 mod holdings;
 mod industry;
+mod porter;
 mod stock;
 pub use holdings::{Animal, Holding, Soil, Species};
 #[derive(PartialOrd, Ord, Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -91,6 +92,7 @@ pub struct Production {
     batches: BTreeMap<Id, Batch>,
     pub written_off: u64,
     trading_day: u64,
+    transport: BTreeMap<u64, porter::Booking>,
     hauls: BTreeMap<u64, u64>,
     receipts: BTreeMap<Id, VecDeque<Receipt>>,
     picked: BTreeSet<u64>,
@@ -220,6 +222,7 @@ impl Production {
     pub(super) fn valid(&self, c: &City) -> bool {
         let mut tags = BTreeSet::new();
         self.balanced()
+            && self.valid_bookings()
             && self
                 .embedded
                 .iter()

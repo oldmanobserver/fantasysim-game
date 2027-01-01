@@ -245,6 +245,9 @@ impl City {
             .households
             .get(&house)
             .map_or(0, |a| (a.cash - a.emergency_due).max(0));
+        if buyer < fare {
+            return None;
+        }
         let owns = town
             .world
             .creator
