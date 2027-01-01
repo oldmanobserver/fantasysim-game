@@ -8,6 +8,7 @@ pub mod needs;
 pub mod organic;
 #[cfg(test)]
 mod prosperity;
+pub mod province;
 pub mod sports;
 pub mod venues;
 mod visitors;
@@ -328,6 +329,7 @@ pub struct City {
     pub capacity: [u32; 5],
     undo: VecDeque<World>,
     redo: Vec<World>,
+    province: Option<Box<province::Province>>,
 }
 impl City {
     pub fn new(seed: u32, capacity: [u32; 5]) -> Self {
@@ -399,6 +401,7 @@ impl City {
             capacity,
             undo: VecDeque::new(),
             redo: vec![],
+            province: None,
         }
     }
     pub fn new_game(seed: u32, capacity: [u32; 5]) -> Self {
@@ -706,6 +709,16 @@ impl City {
         self.redo.clear();
     }
     pub fn undo(&mut self, redo: bool) -> bool {
+        if self.province.as_ref().is_some_and(|p| !p.others.is_empty())
+            && (if redo {
+                self.redo.last()
+            } else {
+                self.undo.back()
+            })
+            .is_some_and(|w| w.ticks != self.world.ticks)
+        {
+            return false;
+        }
         if redo {
             let Some(s) = self.redo.pop() else {
                 return false;
@@ -956,6 +969,11 @@ impl City {
         (480 + (self.world.ticks % 720) as u16 * 2) % 1440
     }
     pub fn step(&mut self) -> bool {
+        if let Some(p) = self.province.as_mut() {
+            for city in p.others.values_mut() {
+                city.step();
+            }
+        }
         self.world.ticks += 1;
         let wounds = &mut self.world.wilds.militia.wounded;
         if !wounds.is_empty() {
@@ -1089,7 +1107,7 @@ impl City {
         self.organic_step(plans) || relic_changed || changing || developed || castle_changed
     }
     pub fn encode(&self) -> Result<Vec<u8>, String> {
-        let bytes = serde_json::to_vec(&self.world).map_err(|e| e.to_string())?;
+        let bytes = self.province_bytes().map_err(|e| e.to_string())?;
         if bytes.len() > 63_999_988 {
             return Err("Archive exceeds the 64 MB world limit".into());
         }
@@ -1106,7 +1124,9 @@ impl City {
         {
             return Err("Invalid meadow save".into());
         }
-        let w: World = serde_json::from_slice(&data[12..]).map_err(|_| "Unreadable map")?;
+        self.restore_province(&data[12..])
+    }
+    fn restore_world(&mut self, w: World) -> Result<(), String> {
         if !w.valid_plots(&self.civic)
             || w.seed != self.world.seed
             || w.ticks > u64::MAX / 2
