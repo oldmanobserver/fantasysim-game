@@ -25,6 +25,8 @@ pub struct Economy {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) guests: BTreeMap<u64, gatherings::Guest>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) learned_crafts: BTreeMap<u64, u8>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) tickets: BTreeMap<u64, counter::Ticket>,
     pub relief: Relief,
     pub short_shifts: bool,
@@ -457,6 +459,8 @@ impl City {
             self.world.enterprises.retain_sites(&sites);
             self.world.society.retain_sites(&sites);
             e.production.retain(&sites);
+            e.learned_crafts
+                .retain(|who, _| e.residents.contains_key(who));
             e.stock.retain(|id, n| {
                 if sites.contains_key(id) {
                     true
@@ -1522,6 +1526,7 @@ impl City {
                 .play(self.day(), self.minute(), &arenas, &e.residents, self);
         }
         for (id, kind) in gathered {
+            e.exchange_skills(id, kind);
             self.world.journals.gathered(id, kind, self.day());
         }
         for (who, home, site) in arrivals {

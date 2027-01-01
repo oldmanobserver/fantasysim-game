@@ -104,6 +104,19 @@ impl City {
         {
             return "Sharing a festival meal";
         }
+        let learned = self
+            .world
+            .economy
+            .learned_crafts
+            .get(&id)
+            .copied()
+            .unwrap_or_default();
+        if kind == Forge && learned & 2 != 0 {
+            return "Practicing a neighbour's smithing technique";
+        }
+        if kind == Grove && learned & 4 != 0 {
+            return "Tending a neighbour's seedlings";
+        }
         let later = self.minute() % 240 >= 135;
         if matches!(kind, Library | Guild) {
             let person = &self.world.economy.residents[&id];
@@ -193,7 +206,7 @@ impl City {
                 && free(id, r)
                 && self.host(g.site, e).is_some_and(|(gate, kind)| {
                     self.district(r.home) == Some(self.network[gate as usize])
-                        && eligible(kind, r.ancestry)
+                        && eligible(kind, e.practices(id, r.ancestry))
                         && self.world.civics.get(g.site).permits(r.ancestry)
                 })
         });
@@ -253,7 +266,7 @@ impl City {
                         .iter()
                         .enumerate()
                         .filter(|(_, &(site, kind, _))| {
-                            eligible(kind, r.ancestry)
+                            eligible(kind, e.practices(id, r.ancestry))
                                 && self.world.civics.get(site).permits(r.ancestry)
                         })
                         .min_by_key(|(_, &(site, kind, _))| {
@@ -313,7 +326,7 @@ impl City {
                         && !r.shopping
                         && self.world.services.sites.get(&g.site).is_some_and(|s| {
                             (s.kind.required()..stations(s.kind)).contains(&g.slot)
-                                && eligible(s.kind, r.ancestry)
+                                && eligible(s.kind, e.practices(id, r.ancestry))
                                 && self.world.civics.get(g.site).permits(r.ancestry)
                         })
                 })
@@ -451,4 +464,88 @@ fn festival_meals_travel_with_guests_and_protect_household_reserves() {
     assert!(!e.conserved());
     e.consumed += 1;
     assert!(e.conserved());
+}
+
+impl Economy {
+    fn practices(&self, id: u64, roots: u8) -> u8 {
+        roots | self.learned_crafts.get(&id).copied().unwrap_or_default()
+    }
+    // A shared lesson changes interests but never lineage or civic access rules.
+    pub(super) fn exchange_skills(&mut self, id: u64, kind: Kind) {
+        if !matches!(kind, Library | Guild) {
+            return;
+        }
+        let Some(g) = self.guests.get(&id).filter(|g| g.arrived) else {
+            return;
+        };
+        let Some(visitor) = self.residents.get(&id) else {
+            return;
+        };
+        for (&other, a) in &self.guests {
+            if !a.arrived || a.site != g.site || id == other {
+                continue;
+            }
+            let Some(peer) = self.residents.get(&other) else {
+                continue;
+            };
+            for (student, new) in [
+                (id, peer.ancestry & !visitor.ancestry),
+                (other, visitor.ancestry & !peer.ancestry),
+            ] {
+                if new != 0 {
+                    *self.learned_crafts.entry(student).or_default() |= new;
+                }
+            }
+        }
+    }
+}
+#[test]
+fn mixed_workshops_respect_all_zone_masks_and_pairs() {
+    let mut c = trial::neighborhood(46, [36, 12, 16, 30, 24]);
+    for _ in 0..75 {
+        c.step();
+    }
+    let e = &mut c.world.economy;
+    let ids = e.residents.keys().copied().take(2).collect::<Vec<_>>();
+    let (a, b) = (ids[0], ids[1]);
+    e.guests.clear();
+    for (who, slot) in [(a, 1), (b, 2)] {
+        e.guests.insert(
+            who,
+            Guest {
+                site: 2,
+                slot,
+                meal: false,
+                arrived: true,
+            },
+        );
+    }
+    let mut pairs = 0;
+    for i in 0..8 {
+        for j in i + 1..8 {
+            pairs += 1;
+            let left = 1u8 << i;
+            let right = 1u8 << j;
+            e.learned_crafts.clear();
+            e.residents.get_mut(&a).unwrap().ancestry = left;
+            e.residents.get_mut(&b).unwrap().ancestry = right;
+            e.guests.get_mut(&b).unwrap().arrived = false;
+            e.exchange_skills(a, Library);
+            assert!(e.learned_crafts.is_empty());
+            e.guests.get_mut(&b).unwrap().arrived = true;
+            e.exchange_skills(b, Library);
+            assert_eq!(e.practices(a, left), left | right);
+            assert_eq!(e.practices(b, right), left | right);
+            for mask in 1..=255 {
+                let rule = ZoneRule {
+                    mode: 2,
+                    mask,
+                    ..Default::default()
+                };
+                assert_eq!(rule.eligible(e.residents[&a].ancestry), mask & left != 0);
+                assert_eq!(rule.eligible(left | right), mask & (left | right) != 0);
+            }
+        }
+    }
+    assert_eq!(pairs, 28);
 }
