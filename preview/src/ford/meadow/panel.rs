@@ -403,7 +403,9 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     zoning::overlay(&mut c, g);
     ribbon::top(&mut c, g);
     layer_controls(&mut c, g);
-    if ribbon::standard(g) && g.tray == 5 && g.selected.is_none() {
+    if observation::card(&mut c, g) {
+        // The resident card replaces the property inspector.
+    } else if ribbon::standard(g) && g.tray == 5 && g.selected.is_none() {
         draw_needs(&mut c, g);
     } else if ribbon::standard(g) && g.tray < 6 && (g.selected.is_some() || g.follow.is_some()) {
         let x = 936.;
@@ -1103,6 +1105,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
         &label,
         if g.tool == Erase { RED } else { SOFT },
     );
+    observation::tooltip(&mut c, g);
     access::controls(&mut c, g);
     g.buttons = c.buttons;
     c.mesh

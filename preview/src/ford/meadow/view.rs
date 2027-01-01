@@ -814,6 +814,26 @@ pub fn buildings(g: &Meadow) -> Mesh {
     m
 }
 pub fn brush(g: &Meadow) -> Mesh {
+    if let Some(id) = g.observation.hover.or(g.observation.selected) {
+        if let Some(w) = g
+            .observation
+            .walkers
+            .borrow()
+            .iter()
+            .find(|w| w.id == id && w.layer == g.layer)
+        {
+            let mut m = Mesh::default();
+            m.ring(
+                (w.feet + V::Y * (0.015 - height(g.layer))).to_array(),
+                0.009,
+                0.15,
+                0.18,
+                20,
+                [1., 0.66, 0.08],
+            );
+            return m;
+        }
+    }
     let mut mesh = flat_brush(g);
     if g.layer == 0 {
         for v in &mut mesh.0 {
@@ -1657,6 +1677,15 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
             height_scale(dwarf)
         }) * growth
             * (0.94 + 0.12 * noise(seed.rotate_left(3)));
+        g.observation
+            .walkers
+            .borrow_mut()
+            .push(observation::Walker {
+                id,
+                feet: pos + V::Y * height(layer),
+                layer,
+                eyes: scale * if dwarf { 1.02 } else { 1.36 },
+            });
         let phase = if r.at == r.next {
             g.time() * 0.21 + noise(seed)
         } else {

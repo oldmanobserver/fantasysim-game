@@ -21,6 +21,7 @@ mod home;
 mod keep_view;
 mod lantern;
 mod medallions;
+mod observation;
 mod panel;
 mod regions;
 mod ribbon;
@@ -211,6 +212,7 @@ pub struct Meadow {
     base: bool,
     vegetation: bool,
     relief: view::Relief,
+    observation: observation::State,
     follow: Option<Focus>,
     ride: Option<riding::Ride>,
     detail_center: Option<V>,
@@ -320,6 +322,7 @@ impl Meadow {
             base: true,
             vegetation: true,
             relief: Default::default(),
+            observation: Default::default(),
             follow: None,
             ride: None,
             detail_center: None,
@@ -602,6 +605,19 @@ impl Meadow {
         Ok(())
     }
     fn act(&mut self, b: Button) {
+        if matches!(
+            b,
+            Button::Tool(_)
+                | Button::Tray(_)
+                | Button::Locate(_)
+                | Button::Journal(_)
+                | Button::Reset
+                | Button::Load
+                | Button::Undo
+                | Button::Redo
+        ) {
+            self.observation.selected = None;
+        }
         if self.realm.is_some()
             && matches!(
                 b,
@@ -1454,6 +1470,11 @@ impl Meadow {
                     && !self.in_district
                     && ribbon::standard(self)
                 {
+                    if let Some(person) = self.pick_walker() {
+                        self.select_walker(person);
+                        return;
+                    }
+                    self.observation.selected = None;
                     if let Some(id) = self
                         .landmark()
                         .or_else(|| self.facade())
@@ -1747,6 +1768,7 @@ impl Meadow {
             WindowEvent::CursorMoved { position, .. } => {
                 self.hud |=
                     self.access.large || self.selected.is_some() || matches!(self.tray, 3 | 7);
+                self.hud |= self.observation.hover.is_some();
                 let previous_button = self.button();
                 let (x, y) = self.cursor;
                 let sc = self.scale();
@@ -2042,13 +2064,14 @@ impl Meadow {
         }
         self.hud |=
             self.zone.overlay && (self.mark || self.pan || self.orbit) && self.zone_active();
-        if self.mark {
-            g.layer(2, &view::world_brush(self));
-            self.mark = false
-        }
         if self.actors {
             g.layer(3, &view::world_people(self));
             self.actors = false
+        }
+        self.update_walker_hover();
+        if self.mark || self.observation.hover.is_some() || self.observation.selected.is_some() {
+            g.layer(2, &view::world_brush(self));
+            self.mark = false
         }
         if self.hud {
             if self.menu_open() {

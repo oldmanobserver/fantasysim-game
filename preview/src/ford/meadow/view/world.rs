@@ -83,6 +83,7 @@ pub(in crate::ford::meadow) fn world_buildings(g: &mut Meadow) -> Mesh {
     m
 }
 pub(in crate::ford::meadow) fn world_people(g: &mut Meadow) -> Mesh {
+    g.observation.walkers.get_mut().clear();
     let mut m = assemble(g, people);
     regions::traffic(g, &mut m);
     m
