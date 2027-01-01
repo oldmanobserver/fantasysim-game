@@ -310,6 +310,9 @@ impl Production {
                 continue;
             };
             let kind = lot.kind;
+            if kind == Commerce {
+                self.retail(c, site, people[0], capacity[&site]);
+            }
             if !matches!(kind, Farms | Industry) {
                 continue;
             }
@@ -1243,4 +1246,48 @@ fn workshop_requires_present_mentor() {
     p.training.insert(3, 8);
     assert_eq!(p.artisan_grade(&[3], &careers::Careers::default(), 2, 1), 1);
     assert_eq!(p.artisan_grade(&[], &careers::Careers::default(), 2, 1), 0);
+}
+
+impl Production {
+    fn retail(&mut self, c: &mut City, site: Id, driver: u64, capacity: u32) {
+        let usage: u32 = self
+            .lots
+            .values()
+            .filter(|l| l.owner == site)
+            .map(|l| u32::from(l.units))
+            .sum();
+        if usage >= capacity || c.premises(site).closed {
+            return;
+        }
+        let needs: &[Good] = match venues::kind(site) {
+            "Bakery" => &[Flour, Bread],
+            "Brewery" => &[Barrel, Grain],
+            "Tavern" | "Pub" => &[Ale, Cheese, Chair],
+            "Inn" => &[Bed, Candle, Bread],
+            "Restaurant" | "Banquet hall" | "Tea house" => &[Cheese, Bread, Eggs, Pot],
+            _ => &[Coat, Shoes, Book, Tack, Cart, Wagon, Coach, Blade, Shield],
+        };
+        self.order(c, site, driver, needs);
+    }
+}
+#[test]
+fn loft_stock_is_separate() {
+    let mut p = Production::default();
+    let upper = 2 + 3 * PLANE;
+    p.deposit(2, Bread, 3, 1);
+    p.deposit(upper, Coat, 1, 1);
+    p.retain(&BTreeMap::from([(upper, Commerce)]));
+    assert_eq!(p.lost, 3);
+    assert_eq!(p.available(upper, Coat), 1);
+}
+#[test]
+fn staffed_town_produces_and_reloads() {
+    let mut c = super::tests::town();
+    for _ in 0..850 {
+        c.step();
+    }
+    assert!(!c.world.economy.production.farms.is_empty());
+    let save = serde_json::to_string(&c.world.economy).unwrap();
+    assert_eq!(c.world.economy, serde_json::from_str(&save).unwrap());
+    assert!(c.validate_economy());
 }
