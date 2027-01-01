@@ -21,13 +21,14 @@ impl City {
             .keys()
             .map(|&i| (i, self.specialty(i)))
             .collect();
+        // Each destination is visited once. New dispatches in the second
+        // pass only affect that destination after its decision.
+        let mut inbound = BTreeMap::<u16, u64>::new();
+        for rig in self.rigs().iter().filter(|r| r.tools && !r.returning) {
+            *inbound.entry(rig.road.last().unwrap().0).or_default() += CRATE;
+        }
         for &(site, focus) in &plans {
-            let reserved = self
-                .rigs()
-                .iter()
-                .filter(|r| r.tools && !r.returning && r.road.last().unwrap().0 == site)
-                .count() as u64
-                * CRATE;
+            let reserved = inbound.get(&site).copied().unwrap_or_default();
             let c = if site == self.district_number() {
                 &mut *self
             } else {
@@ -43,10 +44,7 @@ impl City {
         for &(to, role) in &plans {
             if role != Specialty::Grain
                 || self.regional_city(to).unwrap().world.economy.spares >= CRATE
-                || self
-                    .rigs()
-                    .iter()
-                    .any(|r| r.tools && !r.returning && r.road.last().unwrap().0 == to)
+                || inbound.contains_key(&to)
             {
                 continue;
             }
