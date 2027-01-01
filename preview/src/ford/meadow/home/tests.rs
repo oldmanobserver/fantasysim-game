@@ -580,6 +580,22 @@ fn visits_offer_active_atlas_controls() {
     }
 }
 #[test]
+fn choose_households_and_supplies() {
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    g.size = (1280, 720);
+    g.enter(New);
+    g.choose_home(ExpeditionSetup);
+    g.choose_home(Roster);
+    g.choose_home(Families);
+    g.choose_home(Packing);
+    g.home_draw();
+    assert!(g.menu.buttons.iter().any(|(_, a)| *a == Families));
+    let (_, camp) = g.prepare_party().unwrap();
+    assert_eq!(camp.people.len(), 9);
+    assert_eq!(camp.food_days(), 4);
+    assert_eq!(camp.cargo.seed, 15);
+}
+#[test]
 fn founding_expeditions_launch() {
     for start in 0..5 {
         let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));

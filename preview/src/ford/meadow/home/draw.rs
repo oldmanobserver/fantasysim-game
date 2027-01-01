@@ -525,21 +525,134 @@ impl Meadow {
         }
         if m.page == New && m.expedition_setup {
             c.panel([632., 91., 470., 545.], PINE);
-            c.text(656., 112., 1, "Visit a working settlement", GOLD);
-            for (i, name) in visits::NAMES.iter().enumerate() {
+            if m.roster {
+                c.text(656., 112., 1, "Departure manifest", GOLD);
                 c.button(
-                    [656., 151. + i as f32 * 57., 418., 44.],
-                    name,
-                    FieldTrip(i),
+                    [656., 150., 174., 40.],
+                    &format!(
+                        "{} {} >",
+                        [2, 3, 1][m.group],
+                        if m.group == 2 { "family" } else { "families" }
+                    ),
+                    Families,
                     f == Some(c.buttons.len()),
                 );
+                c.button(
+                    [840., 150., 234., 40.],
+                    if m.extra_seed {
+                        "Extra seed >"
+                    } else {
+                        "Full rations >"
+                    },
+                    Packing,
+                    f == Some(c.buttons.len()),
+                );
+                if let Ok((_, party)) = self.prepare_party() {
+                    let cargo = party.cargo;
+                    let adults = party.people.values().filter(|p| p.adult()).count();
+                    for (i, p) in party.people.values().enumerate() {
+                        c.fitted(
+                            656.,
+                            202. + i as f32 * 23.,
+                            418.,
+                            0,
+                            &format!(
+                                "{}   /   {}   /   {:?}{}",
+                                p.name,
+                                p.age_days / 360,
+                                p.skill,
+                                if p.clothing { "" } else { "  /  Needs coat" }
+                            ),
+                            if p.adult() { WHITE } else { SOFT },
+                        );
+                    }
+                    let feed = cargo.horses + cargo.livestock.div_ceil(4);
+                    let feed_text = if feed == 0 {
+                        "No livestock".into()
+                    } else {
+                        format!("{} days fodder", cargo.fodder / feed)
+                    };
+                    c.fitted(
+                        656.,
+                        420.,
+                        418.,
+                        0,
+                        &format!(
+                            "Shared load   {} / {} kg   /   {} L water",
+                            cargo.kg(),
+                            cargo.capacity(adults),
+                            cargo.water
+                        ),
+                        GOLD,
+                    );
+                    c.fitted(
+                        656.,
+                        445.,
+                        418.,
+                        0,
+                        &format!(
+                            "{} days food   /   {}   /   {} fuel",
+                            party.food_days(),
+                            feed_text,
+                            cargo.fuel
+                        ),
+                        WHITE,
+                    );
+                    c.fitted(
+                        656.,
+                        470.,
+                        418.,
+                        0,
+                        if cargo.wagons > 0 {
+                            "Wagons and teams held in common"
+                        } else {
+                            "On foot   /   adults carry supplies"
+                        },
+                        WHITE,
+                    );
+                    c.fitted(
+                        656.,
+                        495.,
+                        418.,
+                        0,
+                        "Extra seed costs one day of food.",
+                        SOFT,
+                    );
+                    c.fitted(
+                        656.,
+                        520.,
+                        418.,
+                        0,
+                        if party.food_days() <= 2 {
+                            "Low reserves   /   Gather immediately"
+                        } else if cargo.tents * 3 < party.people.len() as u32 {
+                            "Some family members lack shelter"
+                        } else {
+                            "Spring   /   270 days to frost"
+                        },
+                        GOLD,
+                    );
+                }
+            } else {
+                c.text(656., 112., 1, "Visit a working settlement", GOLD);
+                for (i, name) in visits::NAMES.iter().enumerate() {
+                    c.button(
+                        [656., 151. + i as f32 * 51., 418., 42.],
+                        name,
+                        FieldTrip(i),
+                        f == Some(c.buttons.len()),
+                    );
+                }
             }
-            c.text(
-                656.,
-                608.,
-                0,
-                "Visits open paused. Resume to follow.",
-                WHITE,
+            c.button(
+                [656., 565., 418., 46.],
+                if m.roster {
+                    "Visit a working settlement"
+                } else {
+                    "Edit party and supplies"
+                },
+                Roster,
+                f == Some(c.buttons.len()),
             );
         } else if m.page == New {
             c.panel([632., 91., 470., 153.], PINE);

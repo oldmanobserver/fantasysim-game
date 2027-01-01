@@ -44,6 +44,9 @@ enum Action {
     Origin,
     Tradition,
     Campsite,
+    Roster,
+    Families,
+    Packing,
     Depart,
     FieldTrip(usize),
     Architecture,
@@ -101,6 +104,9 @@ pub(super) struct Menu {
     origin: usize,
     tradition: usize,
     campsite: usize,
+    roster: bool,
+    group: usize,
+    extra_seed: bool,
     landscape: Landform,
     all_peoples: bool,
     extent: province::Extent,
@@ -154,7 +160,14 @@ impl Meadow {
         } else {
             1 << self.menu.tradition
         };
-        let party = Camp::new(Scenario::ALL[self.menu.origin], &mut town, site, mask)?;
+        let party = Camp::assemble(
+            Scenario::ALL[self.menu.origin],
+            &mut town,
+            site,
+            mask,
+            [2, 3, 1][self.menu.group],
+            self.menu.extra_seed,
+        )?;
         Ok((town, party))
     }
     fn blank(&self) -> City {
@@ -503,6 +516,9 @@ impl Meadow {
                     (self.menu.origin + 1) % observer_sim::meadow::settlers::Scenario::ALL.len()
             }
             Tradition => self.menu.tradition = (self.menu.tradition + 1) % 9,
+            Roster => self.menu.roster = !self.menu.roster,
+            Families => self.menu.group = (self.menu.group + 1) % 3,
+            Packing => self.menu.extra_seed = !self.menu.extra_seed,
             Campsite => self.menu.campsite = (self.menu.campsite + 1) % 3,
             FieldTrip(n) => match self.field_trip(n) {
                 Ok((city, at, tip)) => {

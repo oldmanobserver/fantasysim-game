@@ -249,6 +249,19 @@ impl Camp {
         site: Id,
         ancestry: u8,
     ) -> Result<Self, String> {
+        Self::assemble(scenario, city, site, ancestry, 2, false)
+    }
+    pub fn assemble(
+        scenario: Scenario,
+        city: &mut City,
+        site: Id,
+        ancestry: u8,
+        families: u8,
+        pack_seed: bool,
+    ) -> Result<Self, String> {
+        if !(1..=3).contains(&families) {
+            return Err("Choose one of the three family groups".into());
+        }
         if ancestry == 0
             || !city.world.economy.residents.is_empty()
             || city.world.economy.next_id != 0
@@ -256,43 +269,66 @@ impl Camp {
             return Err("Choose a founding heritage and unoccupied map".into());
         }
         let grown = lives::span(ancestry).grown;
-        let people = ["Mira", "Ren", "Pip", "Rowan", "Tess", "Vale"]
-            .into_iter()
-            .enumerate()
-            .map(|(i, first)| {
-                let family = if i < 3 { 1 } else { 4 };
-                let skill = [
-                    Skill::Foraging,
-                    Skill::Carpentry,
-                    Skill::Learning,
-                    Skill::Gardening,
-                    Skill::AnimalCare,
-                    Skill::Learning,
-                ][i];
-                let age_days = if skill == Skill::Learning {
-                    grown / 3
-                } else {
-                    grown + (5 + i as u32) * lives::YEAR
-                };
-                let name = format!("{} {}", first, if family == 1 { "Reed" } else { "Birch" });
-                (
-                    i as u64 + 1,
-                    Settler {
-                        family,
-                        name,
-                        ancestry,
-                        age_days,
-                        skill,
-                        duty: Duty::Rest,
-                        tradition: Tradition::inherited(ancestry, i),
-                        fatigue: 0,
-                        injured_until: 0,
-                        clothing: scenario != Scenario::Refugees || i != 0,
-                    },
-                )
-            })
-            .collect();
-        let mut party = Self::party(scenario, site, people, scenario.cargo()?)?;
+        let people = [
+            "Mira", "Ren", "Pip", "Rowan", "Tess", "Vale", "Kit", "Nell", "Aspen",
+        ]
+        .into_iter()
+        .take(usize::from(families) * 3)
+        .enumerate()
+        .map(|(i, first)| {
+            let family = 1 + 3 * (i / 3) as u64;
+            let skill = [
+                Skill::Foraging,
+                Skill::Carpentry,
+                Skill::Learning,
+                Skill::Gardening,
+                Skill::AnimalCare,
+                Skill::Learning,
+                Skill::Gardening,
+                Skill::Foraging,
+                Skill::Learning,
+            ][i];
+            let age_days = if skill == Skill::Learning {
+                grown / 3
+            } else {
+                grown + (5 + i as u32) * lives::YEAR
+            };
+            let name = format!("{} {}", first, ["Reed", "Birch", "Ash"][i / 3]);
+            (
+                i as u64 + 1,
+                Settler {
+                    family,
+                    name,
+                    ancestry,
+                    age_days,
+                    skill,
+                    duty: Duty::Rest,
+                    tradition: Tradition::inherited(ancestry, i),
+                    fatigue: 0,
+                    injured_until: 0,
+                    clothing: scenario != Scenario::Refugees || i != 0,
+                },
+            )
+        })
+        .collect();
+        let mut cargo = scenario.cargo()?;
+        // A wagon train carries the same shared stock regardless of passengers.
+        // Pack walkers carry each family's own share, rounded up by item.
+        if cargo.wagons == 0 {
+            for quantity in cargo.values() {
+                *quantity = (*quantity * u32::from(families)).div_ceil(2);
+            }
+        }
+        if pack_seed {
+            // Exchange one day's rations for seed by weight before departure.
+            let trade = 3 * u32::from(families);
+            cargo.food = cargo
+                .food
+                .checked_sub(trade)
+                .ok_or("Too little food to exchange")?;
+            cargo.seed += trade;
+        }
+        let mut party = Self::party(scenario, site, people, cargo)?;
         party.winter.late_days = (city.day().saturating_sub(1) % 360) as u32;
         city.world.economy.next_id = *party.people.last_key_value().unwrap().0;
         Ok(party)
@@ -363,6 +399,23 @@ mod tests {
         let mut city = City::new_game(13, [1; 5]);
         let camp = Camp::new(s, &mut city, 4500, 1).unwrap();
         (city, camp)
+    }
+    #[test]
+    fn party_sizes_and_seed_exchange_respect_baggage() {
+        for start in Scenario::ALL {
+            for n in 1..=3 {
+                let mut city = City::new_game(46, [1; 5]);
+                let standard =
+                    Camp::assemble(start, &mut city.clone(), 4500, 255, n, false).unwrap();
+                let packed = Camp::assemble(start, &mut city, 4500, 255, n, true).unwrap();
+                assert_eq!(packed.cargo.kg(), standard.cargo.kg());
+                assert_eq!(packed.food_days() + 1, standard.food_days());
+                assert_eq!(packed.people.len(), n as usize * 3);
+                assert!(packed.valid_in(&city.world));
+                city.world.camp = Some(packed);
+                city.restore(&city.encode().unwrap()).unwrap();
+            }
+        }
     }
     #[test]
     fn founders() {

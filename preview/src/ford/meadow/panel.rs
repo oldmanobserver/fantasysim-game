@@ -710,11 +710,23 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                     ),
                     WHITE,
                 );
-                for (i, (&who, p)) in camp.people.iter().take(6).enumerate() {
+                let columns = camp.people.len().div_ceil(6).max(1);
+                let width = 300. / columns as f32;
+                for (i, (&who, p)) in camp.people.iter().enumerate() {
                     let f = Focus::Person(who);
+                    let name = if columns > 1 {
+                        p.name.split_whitespace().next().unwrap_or(&p.name)
+                    } else {
+                        &p.name
+                    };
                     c.button(
-                        [x, y + 97. + i as f32 * 26., 298., 25.],
-                        &format!("{} / {:?}", p.name, p.duty),
+                        [
+                            x + (i / 6) as f32 * width,
+                            y + 97. + (i % 6) as f32 * 26.,
+                            width - 2.,
+                            25.,
+                        ],
+                        &format!("{} / {:?}", name, p.duty),
                         Follow(f),
                         g.follow == Some(f),
                     );
