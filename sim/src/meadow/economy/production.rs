@@ -82,6 +82,8 @@ pub struct LotStock {
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Production {
+    hauls: BTreeMap<u64, u64>,
+    picked: BTreeSet<u64>,
     pub(super) tended: BTreeMap<Id, u16>,
     pub auctions: u64,
     pub output: u64,
@@ -242,6 +244,7 @@ impl Production {
                 false
             }
         });
+        self.clean_hauls();
     }
 }
 impl City {
@@ -393,7 +396,7 @@ impl Production {
                 crews.entry(job).or_default().push(id);
             }
         }
-        self.arrivals(c, &crews);
+        self.clean_hauls();
         self.shop_day(c, &crews, e, &capacity);
         let untended: Vec<_> = self
             .herds

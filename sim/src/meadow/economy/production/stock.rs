@@ -186,36 +186,69 @@ impl Production {
         f.firms.get_mut(&from).unwrap().cash += price;
         let l = self.lots.get_mut(&key).unwrap();
         l.carrier = Some(driver);
+        self.hauls.insert(driver, key);
         l.owner = buyer;
         self.sales += price as u64;
         true
     }
-    pub(super) fn arrivals(&mut self, c: &City, crews: &BTreeMap<Id, Vec<u64>>) {
-        let mut handled = BTreeSet::new();
-        for l in self.lots.values_mut().filter(|l| l.carrier.is_some()) {
-            if !c.world.plots.contains_key(&l.owner) {
-                l.owner = l.place;
-                l.carrier = None;
-                continue;
-            }
-            let Some(crew) = crews.get(&l.owner) else {
-                continue;
-            };
-            let Some(&hauler) = crew
-                .iter()
-                .find(|who| Some(**who) == l.carrier && !handled.contains(*who))
-                .or_else(|| crew.iter().find(|who| !handled.contains(*who)))
-            else {
-                continue;
-            };
-            if c.freight_district(l.place)
-                .is_some_and(|n| Some(n) == c.freight_district(l.owner))
-            {
-                handled.insert(hauler);
-                l.place = l.owner;
-                l.carrier = None;
-            }
+    pub(in crate::meadow) fn carrying(&self, id: u64) -> bool {
+        self.hauls
+            .get(&id)
+            .is_some_and(|key| self.picked.contains(key))
+    }
+    pub(in crate::meadow) fn order_line(&self, id: u64) -> Option<String> {
+        let key = self.hauls.get(&id)?;
+        let l = self.lots.get(key)?;
+        let (action, to) = if self.picked.contains(key) {
+            ("Delivering", l.owner)
+        } else {
+            ("Collecting", l.place)
+        };
+        Some(format!("{} {} {:?} · lot {}", action, l.units, l.good, to))
+    }
+    pub(in crate::meadow::economy) fn delivery_step(
+        &mut self,
+        c: &City,
+        id: u64,
+        r: &mut Resident,
+        advance: bool,
+    ) -> bool {
+        let Some(&key) = self.hauls.get(&id) else {
+            return false;
+        };
+        if r.shopping || r.basket > 0 {
+            return false;
         }
+        let Some(l) = self.lots.get_mut(&key) else {
+            return false;
+        };
+        if !advance && !self.picked.contains(&key) && r.target != Some(l.place) {
+            return false;
+        }
+        if advance && c.door(l.place) == Some(r.at) {
+            self.picked.insert(key);
+        }
+        let loaded = self.picked.contains(&key);
+        if loaded && advance && c.door(l.owner) == Some(r.at) {
+            self.hauls.remove(&id);
+            self.picked.remove(&key);
+            l.place = l.owner;
+            l.carrier = None;
+            return false;
+        }
+        let to = if loaded { l.owner } else { l.place };
+        let next = c.door(to).and_then(|gate| c.route_step(r.at, gate, false));
+        r.target = Some(to);
+        r.leisure = false;
+        r.blocked = next.is_none();
+        r.next = next.unwrap_or(r.at);
+        true
+    }
+    pub(super) fn clean_hauls(&mut self) {
+        self.hauls
+            .retain(|&id, k| self.lots.get(k).is_some_and(|l| l.carrier == Some(id)));
+        self.picked
+            .retain(|k| self.lots.get(k).is_some_and(|l| l.carrier.is_some()));
     }
     pub(super) fn occupied(&self, site: Id) -> u32 {
         self.lots
@@ -278,6 +311,8 @@ fn paid_lot_waits_in_custody() {
     assert!(!p.sell(f, key, 2, 1, 1));
     f.firms.get_mut(&2).unwrap().cash = 10;
     assert!(p.sell(f, key, 2, 1, 1));
+    assert!(!p.carrying(1));
+    assert!(p.order_line(1).unwrap().contains("Collecting"));
     assert!(!p.sell(f, key, 2, 1, 1));
     let second = p.deposit(1, Boards, 1, 1);
     assert!(!p.sell(f, second, 2, 1, 0));
