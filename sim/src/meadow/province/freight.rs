@@ -2,6 +2,9 @@
 //! centres. The condition of the two market roads controls access to the route.
 use super::*;
 pub const LOAD: u32 = 8;
+mod coaches;
+pub(super) use coaches::Traffic;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Wagon {
@@ -118,6 +121,7 @@ impl City {
         Ok(w)
     }
     pub(in crate::meadow) fn unload_wagons(&mut self) {
+        self.review_region();
         let now = self.region_tick();
         if !self.wagons().iter().any(|w| w.due <= now) {
             return;
@@ -150,14 +154,15 @@ impl City {
 impl State {
     pub(super) fn valid_loads(&self, now: u64) -> bool {
         let mut seen = std::collections::BTreeSet::new();
-        self.wagons.iter().all(|w| {
-            w.start <= now
-                && w.from != w.to
-                && self.epochs.contains_key(&w.from)
-                && self.epochs.contains_key(&w.to)
-                && seen.insert((w.from, w.to))
-                && quote(self.size, w.from, w.to, w.start) == *w
-        })
+        self.traffic.valid(self)
+            && self.wagons.iter().all(|w| {
+                w.start <= now
+                    && w.from != w.to
+                    && self.epochs.contains_key(&w.from)
+                    && self.epochs.contains_key(&w.to)
+                    && seen.insert((w.from, w.to))
+                    && quote(self.size, w.from, w.to, w.start) == *w
+            })
     }
 }
 #[test]

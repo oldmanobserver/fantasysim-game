@@ -1,0 +1,232 @@
+//! A coach belongs to a town. Roads and border crossings share the same
+//! address space, so changing the active district never restarts a trip.
+use super::*;
+use std::collections::VecDeque;
+pub(super) type Node = (u16, Id);
+pub type Vehicle = (Id, Id, f32, &'static str, Option<u64>, u16);
+#[derive(Default, Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(in crate::meadow::province) struct Traffic {
+    pub(super) fleet: Vec<Rig>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Rig {
+    pub(super) road: Vec<Node>,
+    pub(super) index: usize,
+    pub(super) passenger: Option<u64>,
+    pub(super) returning: bool,
+    pub(super) wait: u16,
+}
+impl Rig {
+    pub(super) fn current(&self) -> Node {
+        self.road[self.index]
+    }
+    pub(super) fn next(&self) -> Node {
+        if self.wait > 0 {
+            return self.current();
+        }
+        let i = if self.returning {
+            self.index.saturating_sub(1)
+        } else {
+            self.index + 1
+        };
+        self.road.get(i).copied().unwrap_or_else(|| self.current())
+    }
+    pub(super) fn label(&self) -> &'static str {
+        if self.passenger.is_some() {
+            "Coach"
+        } else if self.returning {
+            "Empty cart"
+        } else {
+            "Wagon"
+        }
+    }
+}
+impl Traffic {
+    pub(super) fn valid(&self, s: &State) -> bool {
+        self.fleet.iter().all(|r| {
+            r.index < r.road.len()
+                && r.road.len() >= 2
+                && r.road
+                    .iter()
+                    .all(|&(a, b)| s.epochs.contains_key(&a) && b < PLANE)
+                && r.road.windows(2).all(|w| {
+                    let position = |(a, b)| s.size.global(a, b).unwrap();
+                    let (x, y, _) = position(w[0]);
+                    let (u, v, _) = position(w[1]);
+                    x.abs_diff(u) + y.abs_diff(v) == 1
+                })
+        })
+    }
+}
+pub(super) fn open(c: &City, i: Id) -> bool {
+    c.world
+        .lots
+        .get(&i)
+        .is_some_and(|l| l.kind.road() && l.built())
+        && c.cart_open(i)
+}
+impl City {
+    pub(super) fn route(&self, start: Node, end: Node) -> Option<Vec<Node>> {
+        let size = self.region_size()?;
+        if !open(self.regional_city(start.0)?, start.1) {
+            return None;
+        }
+        let mut pred = BTreeMap::from([(start, start)]);
+        let mut q = VecDeque::from([start]);
+        while let Some(n) = q.pop_front() {
+            if n == end {
+                let mut path = vec![end];
+                let mut at = end;
+                while at != start {
+                    at = pred[&at];
+                    path.push(at);
+                }
+                path.reverse();
+                return Some(path);
+            }
+            let (x, z, _) = size.global(n.0, n.1)?;
+            for (a, b) in [
+                (x + 1, z),
+                (x.wrapping_sub(1), z),
+                (x, z + 1),
+                (x, z.wrapping_sub(1)),
+            ] {
+                let Some(next) = size.address(a, b, 0) else {
+                    continue;
+                };
+                if !pred.contains_key(&next)
+                    && self.regional_city(next.0).is_some_and(|c| open(c, next.1))
+                {
+                    pred.insert(next, n);
+                    q.push_back(next);
+                }
+            }
+        }
+        None
+    }
+    pub fn journey_path(&self, from: u16, to: u16) -> Option<Vec<Node>> {
+        let gateway = |site, export| {
+            let c = self.regional_city(site)?;
+            let id = terminal(c, export)
+                .and_then(|shop| c.door(shop))
+                .or_else(|| {
+                    c.world
+                        .lots
+                        .range(..PLANE)
+                        .find_map(|(&i, _)| open(c, i).then_some(i))
+                })?;
+            Some((site, id))
+        };
+        self.route(gateway(from, true)?, gateway(to, false)?)
+    }
+    pub(super) fn rigs(&self) -> &[Rig] {
+        self.province
+            .as_ref()
+            .map_or(&[], |p| &p.state.traffic.fleet)
+    }
+    pub fn regional_markers(&self) -> Vec<(f32, f32)> {
+        let Some(size) = self.region_size() else {
+            return vec![];
+        };
+        let width = f32::from(SIDE) * f32::from(size.side());
+        self.rigs()
+            .iter()
+            .filter_map(|r| {
+                let (site, i) = r.current();
+                let (x, z, _) = size.global(site, i)?;
+                Some(((x as f32 + 0.5) / width, (z as f32 + 0.5) / width))
+            })
+            .collect()
+    }
+    pub fn traffic_lines(&self) -> Vec<String> {
+        self.rigs()
+            .iter()
+            .take(5)
+            .map(|r| {
+                format!(
+                    "{} {} > {}  {}/{}",
+                    r.label(),
+                    r.road[0].0,
+                    r.road.last().unwrap().0,
+                    r.index + 1,
+                    r.road.len()
+                )
+            })
+            .collect()
+    }
+    pub fn regional_riders(&self) -> Vec<(u16, u64, u16, Id)> {
+        self.rigs()
+            .iter()
+            .filter_map(|r| {
+                let (site, cell) = r.current();
+                Some((r.road[0].0, r.passenger?, site, cell))
+            })
+            .collect()
+    }
+    pub fn local_vehicles(&self) -> Vec<Vehicle> {
+        self.local_vehicles_at(0.)
+    }
+    pub fn local_vehicles_at(&self, blend: f32) -> Vec<Vehicle> {
+        self.rigs()
+            .iter()
+            .filter_map(|r| {
+                let (site, i) = r.current();
+                if site != self.district_number() {
+                    return None;
+                }
+                let (town, j) = r.next();
+                let to = if site == town && open(self, j) { j } else { i };
+                Some((
+                    i,
+                    to,
+                    blend.clamp(0., 1.),
+                    r.label(),
+                    r.passenger,
+                    r.road[0].0,
+                ))
+            })
+            .collect()
+    }
+}
+#[test]
+fn border_routes_require_unbroken_roads() -> Result<(), String> {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.found_region(Extent::Village);
+    let a = c.district_number();
+    let b = a + 1;
+    for i in [SIDE - 2, SIDE - 1] {
+        c.world.lots.insert(
+            i,
+            Lot {
+                kind: Road,
+                progress: 6,
+            },
+        );
+    }
+    c.enter_district(b)?;
+    for i in [0, 1] {
+        c.world.lots.insert(
+            i,
+            Lot {
+                kind: Road,
+                progress: 6,
+            },
+        );
+    }
+    let path = c.journey_path(a, b).unwrap();
+    assert_eq!(path, vec![(a, SIDE - 2), (a, SIDE - 1), (b, 0)]);
+    c.province.as_mut().unwrap().state.traffic.fleet.push(Rig {
+        road: path,
+        index: 2,
+        passenger: Some(1),
+        returning: true,
+        wait: 5,
+    });
+    assert_eq!(c.local_vehicles()[0], (0, 0, 0., "Coach", Some(1), a));
+    assert_eq!(c.regional_markers().len(), 1);
+    c.world.lots.remove(&0);
+    assert!(c.journey_path(a, b).is_none());
+    Ok(())
+}

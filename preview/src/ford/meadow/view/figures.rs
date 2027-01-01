@@ -1044,6 +1044,61 @@ fn cart_body(m: &mut Mesh, travel: f32, full: bool, near: bool) {
     }
 }
 
+pub(super) fn coaches(g: &Meadow, m: &mut Mesh) {
+    for (a, b, t, label, passenger, _) in g.city.local_vehicles_at(g.clock) {
+        let p = world::travel(g, a, b, t, true) + V::Y * 0.02;
+        let dir = (roads::center(&g.city, b) - roads::center(&g.city, a))
+            .try_normalize()
+            .unwrap_or(V::X);
+        let first = m.0.len();
+        cart_body(m, t * 2., label == "Wagon", true);
+        let hide = [0.43, 0.154, 0.055];
+        let mane = [0.078, 0.037, 0.019];
+        if passenger.is_some() {
+            block(m, V::Y * 0.27, 0.42, 0.29, 0.31, [0.04, 0.25, 0.24]);
+            block(m, V::Y * 0.47, 0.51, 0.06, 0.39, WOOD);
+            for side in [-1., 1.] {
+                block(
+                    m,
+                    V::new(0., 0.345, side * 0.157),
+                    0.26,
+                    0.126,
+                    0.016,
+                    BRASS,
+                );
+            }
+        }
+        let stride = if a == b { 0. } else { (t * TAU * 2.).sin() };
+        let rump = V::new(0.48, 0.345, 0.);
+        let chest = V::new(0.81, 0.356, 0.);
+        let head = V::new(0.90, 0.565 + stride * 0.015, 0.);
+        rod(m, rump, chest, 0.112, 0.116, hide);
+        rod(m, chest, head, 0.104, 0.058, hide);
+        rod(m, head, head + V::new(0.14, -0.08, 0.), 0.07, 0.041, hide);
+        rod(m, rump, rump - V::new(0.116, 0.218, 0.), 0.035, 0.041, mane);
+        for side in [-1., 1.] {
+            rod(
+                m,
+                V::new(0.15, 0.14, side * 0.135),
+                chest + V::Z * (side * 0.112),
+                0.013,
+                0.011,
+                WOOD,
+            );
+            let ear = head + V::Z * (side * 0.037);
+            rod(m, ear, ear + V::Y * 0.111, 0.026, 0.003, hide);
+            for (hip, sign) in [(rump, -1.), (chest, 1.)] {
+                let knee = hip + V::new(sign * 0.025, -0.17, side * 0.062);
+                let foot = V::new(hip.x + stride * sign * side * 0.081, 0.025, knee.z);
+                rod(m, hip + V::Z * (side * 0.058), knee, 0.047, 0.022, hide);
+                rod(m, knee, foot, 0.022, 0.016, mane);
+                block(m, foot, 0.051, 0.043, 0.041, mane);
+            }
+        }
+        orient_cart(m, first, p - dir * 0.3, dir);
+    }
+}
+
 fn orient_cart(m: &mut Mesh, first: usize, p: V, dir: V) {
     let (s, c) = dir.z.atan2(dir.x).sin_cos();
     for v in &mut m.0[first..] {

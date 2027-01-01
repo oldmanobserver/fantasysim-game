@@ -1310,6 +1310,9 @@ impl Meadow {
 pub fn people(g: &Meadow) -> Mesh {
     let mut mesh = crowd(g, None, g.layer);
     if g.layer == 0 {
+        figures::coaches(g, &mut mesh);
+    }
+    if g.layer == 0 {
         let (camp, cabins) = g.city.refuge_beds();
         if camp + cabins > 0 {
             refuge_view(g, &mut mesh, camp, cabins);
