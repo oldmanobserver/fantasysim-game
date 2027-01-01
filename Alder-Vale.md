@@ -8,6 +8,10 @@ Daily Income shows what the city earned at the last settlement. Daily Expenses i
 
 The summary compares recent operating results with reserves and overdue expenses. Margin divides daily profit by income. A single losing day can occur during healthy growth.
 
+### Development
+
+Open Treasury > Development to compare the last midnight settlement with current homes and built businesses. Each shop or workshop needs seven days with both wages and sales. Readiness describes the next assessment if conditions hold. Daily Income shows actual fees collected.
+
 ## Paying for a village
 
 Open **Treasury > Overview > Daily breakdown**. Public wages are the city's share of payroll. All wages includes private jobs too. The new breakdown starts at the next settlement for older accounts. Seven and thirty day estimates use the available recent history. A single match day can look much better than the rest of the week. Compare average income with recurring costs before expanding.

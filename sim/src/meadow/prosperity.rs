@@ -86,6 +86,10 @@ fn prosperity_village_coverage() {
     assert!(c.valid_finance());
     assert!(f.monthly_net() > 0 && f.arrears == 0 && f.hardship == 0);
     assert!(c.total.people >= 70 && c.total.people <= 110);
+    let snapshot = c.world.clone();
+    let counts = c.license_readiness();
+    assert!(counts.iter().sum::<usize>() > 0 && counts.iter().sum::<usize>() <= f.firms.len());
+    assert!(snapshot == c.world);
     let mut twin = c.clone();
     twin.restore(&c.encode().unwrap()).unwrap();
     for _ in 0..720 {

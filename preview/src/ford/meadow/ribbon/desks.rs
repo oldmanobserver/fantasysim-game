@@ -317,6 +317,7 @@ fn treasury(c: &mut Board, g: &Meadow) {
             ("Loans & trade", BudgetPage(3)),
             ("History", BudgetPage(4)),
             ("Game rules", BudgetPage(5)),
+            ("Development", BudgetPage(7)),
             ("Economy", Tray(22)),
             ("Bank & property", Tray(10)),
             ("Housing", Tray(41)),
@@ -325,16 +326,8 @@ fn treasury(c: &mut Board, g: &Meadow) {
         .into_iter()
         .enumerate()
         {
-            if i == 6 {
-                line(c, 28., 348., "Related reports", GOLD);
-            }
             c.button(
-                [
-                    24.,
-                    107. + 39. * i as f32 + if i >= 6 { 32. } else { 0. },
-                    180.,
-                    34.,
-                ],
+                [24., 104. + 35. * i as f32, 180., 34.],
                 name,
                 b,
                 b == BudgetPage(page),
@@ -602,6 +595,7 @@ fn treasury(c: &mut Board, g: &Meadow) {
                 );
             }
         }
+        7 => clarity::development(c, city),
         4 => history(c, g),
         _ => {
             row(0, "Base tax", f.tax, TaxDown, TaxUp, 5);
@@ -650,9 +644,13 @@ fn treasury(c: &mut Board, g: &Meadow) {
         "Above 15%, cottage income falls.".into(),
         "At 25%, new firms grow slower.".into(),
         format!("Selected {}%   /   Active {rate}%", f.funding),
-        format!("Current households     {}", city.total.households),
         format!(
-            "Day {}   Homes {}   Businesses {}",
+            "Homes now {}   Change {:+}",
+            city.total.households,
+            city.total.households as i64 - f.households.len() as i64
+        ),
+        format!(
+            "Settled D{}   Homes {}   Businesses {}",
             f.booked_day(),
             f.households.len(),
             f.firms.len()
@@ -666,10 +664,11 @@ fn treasury(c: &mut Board, g: &Meadow) {
     .iter()
     .enumerate()
     {
-        line(
-            c,
+        c.fitted(
             922.,
             119. + i as f32 * 25.,
+            328.,
+            0,
             row,
             if i == 0 { GOLD } else { WHITE },
         );

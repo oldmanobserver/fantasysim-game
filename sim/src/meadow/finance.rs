@@ -233,6 +233,12 @@ impl Default for Finance {
     }
 }
 impl Account {
+    pub fn qualifying_days(&self) -> u8 {
+        self.trading_days
+    }
+    pub fn trading_margin(&self) -> i64 {
+        self.profit()
+    }
     fn license(&self, days: i64) -> i64 {
         if self.trading_days < 7 {
             return 0;
@@ -402,6 +408,41 @@ impl Finance {
     }
 }
 impl City {
+    /// Last settled shops and workshops grouped by current license readiness.
+    /// Never infer an individual payment from the combined levy.
+    pub fn license_readiness(&self) -> [usize; 5] {
+        let w = &self.world;
+        let f = &w.finance;
+        let enabled = !f.unlimited
+            && (f.housing.as_ref().is_some_and(|m| m.active)
+                || (f.market.is_some() && w.enterprises.hiring));
+        let mut counts = [0; 5];
+        for (&id, a) in &f.firms {
+            let sector = match w.lots.get(&id).map(|l| l.kind) {
+                Some(Commerce) => 0,
+                Some(Industry) => 1,
+                _ => continue,
+            };
+            let rate = f
+                .councils
+                .iter()
+                .find(|v| v.contains(id))
+                .map_or(f.sector_rates.unwrap_or([f.tax; 2])[sector], |v| v.tax);
+            let group = if !enabled || rate == 0 || !w.enterprises.open(id) {
+                4
+            } else if a.trading_days < 7 {
+                0
+            } else if a.wages == 0 || a.profit() < 5 {
+                1
+            } else if a.cash <= 2 * a.wages + 60 {
+                2
+            } else {
+                3
+            };
+            counts[group] += 1;
+        }
+        counts
+    }
     pub fn finance_action(&mut self, action: Action) -> Result<&'static str, String> {
         use Action::*;
         let f = &self.world.finance;
