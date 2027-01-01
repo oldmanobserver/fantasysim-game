@@ -287,6 +287,16 @@ fn loft_stock_is_separate() {
     assert_eq!(p.available(upper, Coat), 1);
 }
 impl Production {
+    fn fits(&self, site: Id, key: u64, capacity: &BTreeMap<Id, u32>) -> bool {
+        self.lots.get(&key).is_some_and(|l| {
+            u32::from(l.units)
+                <= capacity
+                    .get(&site)
+                    .copied()
+                    .unwrap_or(0)
+                    .saturating_sub(self.occupied(site))
+        })
+    }
     pub(super) fn settle_sale(
         &mut self,
         f: &mut finance::Finance,
@@ -310,7 +320,13 @@ impl Production {
         self.sales += price as u64;
         true
     }
-    pub(super) fn shop_day(&mut self, c: &mut City, crews: &BTreeMap<Id, Vec<u64>>, e: &Economy) {
+    pub(super) fn shop_day(
+        &mut self,
+        c: &mut City,
+        crews: &BTreeMap<Id, Vec<u64>>,
+        e: &Economy,
+        capacity: &BTreeMap<Id, u32>,
+    ) {
         let mut shops = BTreeMap::<Id, Id>::new();
         for &site in crews.keys() {
             if c.world.lots.get(&site).is_some_and(|l| l.kind == Commerce)
@@ -343,7 +359,7 @@ impl Production {
             .filter_map(|(&key, l)| {
                 if l.carrier.is_some()
                     || l.reserved.is_some()
-                    || c.world.enterprises.open(l.place)
+                    || !c.world.enterprises.for_sale(l.place, c.world.ticks)
                     || !listed.insert(l.place)
                 {
                     return None;
@@ -353,7 +369,9 @@ impl Production {
             })
             .collect();
         for (key, buyer, who) in auctions {
-            if self.sell(&mut c.world.finance, key, buyer, who, 0) {
+            if self.fits(buyer, key, capacity)
+                && self.sell(&mut c.world.finance, key, buyer, who, 0)
+            {
                 self.auctions += 1;
             }
         }
@@ -412,4 +430,16 @@ fn new_master_teaches_instead_of_filling_order() {
         0
     );
     assert_eq!(p.training[&3], 1);
+}
+
+#[test]
+fn estate_auction_must_fit_before_payment() {
+    let mut p = Production::default();
+    let key = p.deposit(1, Boards, 4, 1);
+    p.deposit(3, Iron, 2, 1);
+    let capacity = BTreeMap::from([(3, 5)]);
+    assert!(!p.fits(3, key, &capacity));
+    assert!(p.take_goods(3, Iron, 1));
+    assert!(p.fits(3, key, &capacity));
+    assert!(p.balanced());
 }

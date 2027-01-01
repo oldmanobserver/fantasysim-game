@@ -244,6 +244,8 @@ impl Production {
                     l.good == good
                         && u32::from(l.units) <= room
                         && l.place != site
+                        && c.world.enterprises.open(l.place)
+                        && c.world.society.open(l.place)
                         && l.carrier.is_none()
                         && l.reserved.is_none()
                         && c.freight_district(l.place) == Some(net)

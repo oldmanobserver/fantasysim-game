@@ -394,7 +394,7 @@ impl Production {
             }
         }
         self.arrivals(c, &crews);
-        self.shop_day(c, &crews, e);
+        self.shop_day(c, &crews, e, &capacity);
         let untended: Vec<_> = self
             .herds
             .keys()
