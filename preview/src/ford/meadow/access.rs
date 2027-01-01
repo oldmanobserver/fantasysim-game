@@ -14,6 +14,7 @@ pub(super) struct Menu {
     pub(super) help: bool,
     topic: usize,
     controls: bool,
+    examples: bool,
     pub(super) gray: bool,
     pub(super) large: bool,
     pub(super) immersive: bool,
@@ -66,6 +67,7 @@ impl Meadow {
         }
         self.access.topic = n.min(13);
         self.access.controls = false;
+        self.access.examples = false;
         self.access.focus = None;
         self.hud = true;
     }
@@ -123,6 +125,7 @@ impl Meadow {
             }
             Guide => {
                 self.access.controls = false;
+                self.access.examples = false;
                 self.access.money = None;
                 self.access.sports_open = false;
                 self.access.log_open = false;
@@ -203,6 +206,7 @@ impl Meadow {
             Escape if self.access.help && self.access.money.is_some() => MoneyGuide(12),
             Escape if self.access.help && self.access.sports_open => Sports,
             Escape if self.access.help && self.access.log_open => Captions,
+            Escape if self.access.help && self.access.examples => Field(field::Op::Examples),
             Escape if self.access.help && self.access.controls => Field(field::Op::Controls),
             Escape if self.access.help => Guide,
             Escape if self.access.immersive => Hide,

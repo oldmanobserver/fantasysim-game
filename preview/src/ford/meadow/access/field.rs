@@ -4,6 +4,7 @@ use super::*;
 pub(in crate::ford::meadow) enum Op {
     Select(usize),
     Controls,
+    Examples,
     Show,
     Practice,
     Visit(usize),
@@ -82,6 +83,7 @@ impl Meadow {
                 self.access.controls = false;
             }
             Controls => self.access.controls = !self.access.controls,
+            Examples => self.access.examples = !self.access.examples,
             Show => {
                 let ch = match self.access.topic {
                     0 if self.city.world.camp.is_none() => 11,
@@ -138,6 +140,36 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
     );
     c.button([977., 61., 118., 38.], "Close   F1", Access(Guide), false);
     c.rect([188., 114., 906., 1.], GOLD);
+    if g.access.examples {
+        c.text(188., 144., 2, "Working examples", GOLD);
+        c.text(
+            188.,
+            183.,
+            0,
+            "Visit a running town. Esc brings you back to this page with your settlement paused.",
+            SOFT,
+        );
+        for (j, name) in NAMES.iter().enumerate() {
+            c.button(
+                [
+                    188. + 460. * (j / 8) as f32,
+                    228. + (j % 8) as f32 * 45.,
+                    446.,
+                    40.,
+                ],
+                name,
+                btn(Visit(j)),
+                false,
+            );
+        }
+        c.button(
+            [188., 608., 260., 41.],
+            "Back to topics",
+            btn(Examples),
+            true,
+        );
+        return;
+    }
     for (j, page) in BOOK.iter().enumerate() {
         c.button(
             [188., 133. + j as f32 * 37., 321., 34.],
@@ -178,14 +210,22 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
     } else {
         c.text(558., 469., 0, "Press Esc to return to your own town.", SOFT);
     }
-    c.button([529., 605., 162., 42.], "Controls", btn(Controls), false);
-    c.button([699., 605., 168., 42.], "Sports", Access(Sports), false);
-    c.button(
-        [875., 605., 219., 42.],
-        "Practice library",
-        Access(Lessons),
-        false,
-    );
+    c.button([529., 605., 132., 42.], "Controls", btn(Controls), false);
+    c.button([667., 605., 113., 42.], "Sports", Access(Sports), false);
+    if g.menu.example_return.is_none() {
+        c.button(
+            [786., 605., 145., 42.],
+            "Practice list",
+            Access(Lessons),
+            false,
+        );
+        c.button(
+            [937., 605., 157., 42.],
+            "All examples",
+            btn(Examples),
+            false,
+        );
+    }
     c.buttons[1..].rotate_left(2);
 }
 
@@ -210,4 +250,38 @@ fn field_pages_are_reachable_and_read_only() {
         }
     }
     assert_eq!(before, g.city.encode().unwrap());
+}
+#[test]
+fn field_visits_and_practice_return_to_the_same_page() {
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    g.size = (1280, 720);
+    let dir = std::env::temp_dir().join(format!(
+        "vale-field-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir(&dir).unwrap();
+    g.menu.root = dir.clone();
+    let initial = g.city.encode().unwrap();
+    g.open_field_topic(3);
+    g.act(btn(Examples));
+    panel::draw(&mut g);
+    for i in 0..16 {
+        assert!(g.buttons.iter().any(|b| b.1 == btn(Visit(i))))
+    }
+    g.act(btn(Visit(9)));
+    assert!(g.menu.example_return.is_some());
+    g.return_from_example();
+    assert!(g.access.examples && g.access.help);
+    g.access_key(KeyCode::Escape);
+    assert!(!g.access.examples && g.access.help);
+    g.act(btn(Practice));
+    assert!(g.guided());
+    g.lesson_action(Button::LeaveLesson);
+    assert!(g.access.help && !g.menu_open() && g.access.topic == 3);
+    assert_eq!(initial, g.city.encode().unwrap());
+    std::fs::remove_dir_all(dir).unwrap();
 }
