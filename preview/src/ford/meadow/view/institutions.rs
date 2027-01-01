@@ -367,6 +367,9 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
             site.staff,
             seats.contains(&Some(id)),
         );
+        if site.progress >= 6 && site.kind.is_sport() {
+            super::interior::workplace::sports::equipment(m, site.kind, site.grandstand);
+        }
         if site.progress >= 6 && !site.kind.is_sport() && site.kind.signature().is_none() {
             public_sites::tradition(
                 m,

@@ -280,17 +280,19 @@ pub(super) fn spectator(g: &Meadow, id: Id, seat: u32, m: Option<&mut Mesh>) -> 
         }
     }
     let sport = g.city.sport_at(id)?;
+    let local = super::interior::workplace::sports::ticket(site.kind, seat, site.grandstand)?;
+    let front = site.road.map_or(V::Z, |road| {
+        let delta = point(road) - center;
+        if delta.x.abs() > delta.z.abs() {
+            V::X * delta.x.signum()
+        } else {
+            V::Z * delta.z.signum()
+        }
+    });
+    let right = V::new(front.z, 0., -front.x);
+    let delta = right * local.x + front * local.z;
     let live_mesh = m.filter(|_| seat == 0 && g.city.fixture_live(id));
     if site.kind != services::Kind::Arena {
-        let front = site.road.map_or(V::Z, |road| {
-            let delta = point(road) - center;
-            if delta.x.abs() > delta.z.abs() {
-                V::X * delta.x.signum()
-            } else {
-                V::Z * delta.z.signum()
-            }
-        });
-        let right = V::new(front.z, 0., -front.x);
         if let Some(mesh) = live_mesh {
             if let Some(marks) = g.city.sport_marks(id) {
                 let (_, start, end) = sport.schedule();
@@ -304,15 +306,11 @@ pub(super) fn spectator(g: &Meadow, id: Id, seat: u32, m: Option<&mut Mesh>) -> 
                 }
             }
         }
-        let local = institutions::sports_grounds::seat(site.kind, seat);
-        let delta = right * local.x + front * local.z;
         return Some((center + delta + V::Y * local.y, -delta));
     }
     let along = V::Z;
     let side = V::X;
     let (w, d) = (3., 3.);
-    let (x, z) = (seat as f32 * 2.39996).sin_cos();
-    let delta = (side * w * x + along * d * z) * 0.8;
     if let Some(mesh) = live_mesh {
         let t = g.time() * 2.;
         let a = center + side * (w * 0.61 * t.sin()) + V::Y * (1.695 + 0.48 * t.cos().powi(2));
@@ -344,7 +342,7 @@ pub(super) fn spectator(g: &Meadow, id: Id, seat: u32, m: Option<&mut Mesh>) -> 
         mesh.ring(a.to_array(), 0.114, 0., 0.116, 7, CREAM);
         mesh.ring((a - V::Y * 0.115).to_array(), 0., 0.114, 0.115, 7, COPPER);
     }
-    Some((center + delta + V::Y * 1.075, -delta))
+    Some((center + delta + V::Y * local.y, -delta))
 }
 #[test]
 fn venue_roofs_and_market_stands_fit_the_footprint() {

@@ -3,6 +3,7 @@
 use super::*;
 mod civic;
 mod fittings;
+pub(in crate::ford::meadow::view) mod sports;
 mod trade;
 use fittings::*;
 
@@ -55,7 +56,7 @@ fn check_aisle(m: &Mesh) {
         );
     }
     // Reject a counter across the doorway even if neither end falls inside.
-    for t in m.0.chunks_exact(3) {
+    for t in m.0.as_chunks::<3>().0 {
         assert!(
             t.iter().all(|v| v[0] <= -0.23)
                 || t.iter().all(|v| v[0] >= 0.23)
