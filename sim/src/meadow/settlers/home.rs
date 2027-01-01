@@ -99,6 +99,11 @@ impl Camp {
             .iter()
             .filter_map(|(&id, p)| (p.family == family).then_some(id))
             .collect();
+        if self.village.loan.is_some()
+            || (ids.len() == self.people.len() && self.cargo != Stores::default())
+        {
+            return None;
+        }
         if ids.len() > capacity as usize
             || ids
                 .iter()
@@ -177,4 +182,14 @@ fn migration_keeps_identity() {
     let mut other = City::new(city.world.seed, city.capacity);
     other.restore(&city.encode().unwrap()).unwrap();
     assert_eq!(other.founding_story(1), Some(before));
+}
+#[test]
+fn last_family_unloads_first() {
+    let (city, mut c) = tests::camp(Scenario::Homesteaders);
+    let rule = city.zone_rule(c.site);
+    assert!(c.move_in(4, rule).is_some());
+    assert!(c.move_in(4, rule).is_none());
+    while c.unload() {}
+    assert!(c.move_in(4, rule).is_some());
+    assert_eq!(c.stores.horses, 2);
 }
