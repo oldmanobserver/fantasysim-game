@@ -61,9 +61,47 @@ impl Residence {
         if g >= 2 {
             s.partition([-0.287, d - 0.361, -0.25, d - 0.063]);
         }
-        if g >= 3 {
+        if g >= 3 && (w < 2. || d < 2.) {
             s.fixture(Fixture::Desk, w - 0.178, d - 0.53, 0.20, 0.273);
             s.chair = s.table2 + V::X * 0.28;
+        }
+        if w >= 2. && d >= 2. {
+            // The quiet study and receiving room open onto the central runner.
+            // Preserve the seats at the dining table for meals.
+            let split = d - 1.19;
+            for sign in [-1., 1.] {
+                let (a, b) = if sign < 0. {
+                    (-w + 0.065, -0.66)
+                } else {
+                    (0.66, w - 0.065)
+                };
+                s.partition([a, split - 0.023, b, split + 0.023]);
+            }
+            let desk_z = split - 0.48;
+            // An upholstered settee faces a low tea table. The gap on the
+            // wall side is the standing position for a host or visitor.
+            let tea_z = split - 0.545;
+            s.fixture(Fixture::Settee, -0.94, tea_z, 0.245, 0.647);
+            s.fixture(Fixture::Tea, -1.412, tea_z, 0.315, 0.424);
+            s.fixture(Fixture::Desk, w - 0.224, desk_z, 0.294, 0.427);
+            s.chair = V::new(w - 0.57, 0., desk_z);
+            s.fixture(Fixture::Bookcase, w - 0.157, desk_z - 0.471, 0.157, 0.336);
+            s.fixture(Fixture::Chest, -w + 0.398, split - 0.186, 0.47, 0.189);
+            s.companion = V::new(-1.773, 0., tea_z);
+            s.fixture(Fixture::Library, 1.004, split - 0.157, 0.485, 0.173);
+            if w > 2.65 && d > 2.5 {
+                // A screened washroom with its own linen storage.
+                s.fixture(Fixture::Desk, 1.595, -0.514, 0.62, 0.416);
+                s.fixture(Fixture::Chest, 2.347, -0.441, 0.49, 0.276);
+                s.fixture(Fixture::Bookcase, -w + 0.158, 0.96, 0.164, 0.361);
+                s.fixture(Fixture::Library, -1.36, d - 0.168, 0.48, 0.175);
+
+                s.partition([-w + 0.06, 0.107, -1.325, 0.153]);
+                s.partition([-1.37, -0.88, -1.325, -0.51]);
+                s.fixture(Fixture::Cupboard, -w + 0.175, -0.515, 0.19, 0.33);
+                s.fixture(Fixture::Bookcase, w - 0.157, desk_z - 0.935, 0.157, 0.336);
+                s.partition([1.26, -0.246, w - 0.065, -0.20]);
+            }
         }
         if g >= 4 {
             s.partition([0.25, d - 0.102, 0.42, d - 0.064]);
@@ -74,7 +112,9 @@ impl Residence {
         }
         if g >= 6 {
             s.partition([-0.298, -d + 1.263, -0.261, -d + 1.593]);
-            s.companion = V::new(-0.548, 0., 0.537);
+            if w < 2. || d < 2. {
+                s.companion = V::new(-0.548, 0., 0.537);
+            }
         }
         if g == 7 {
             // Two independent bedroom entries with a shared family table.
@@ -104,6 +144,58 @@ impl Residence {
 
 pub(super) fn fixture(m: &mut Mesh, kind: &Fixture, p: V, w: f32, d: f32, cloth: Color) {
     match kind {
+        Fixture::Settee => {
+            table(m, p, w, d, 0.125);
+            block(m, p + V::new(0.094, 0.121, 0.), 0.056, 0.206, d, WOOD);
+            block(
+                m,
+                p + V::new(0.064, 0.166, 0.),
+                0.039,
+                0.145,
+                d - 0.019,
+                cloth,
+            );
+            for side in [-1., 1.] {
+                block(
+                    m,
+                    p + V::new(-0.035, 0.123, side * 0.145),
+                    0.183,
+                    0.051,
+                    0.278,
+                    cloth,
+                );
+                block(m, p + V::new(0., 0.122, side * 0.302), w, 0.104, 0.037, OAK);
+                block(
+                    m,
+                    p + V::new(0.038, 0.174, side * 0.207),
+                    0.063,
+                    0.081,
+                    0.116,
+                    LINEN,
+                );
+            }
+        }
+        Fixture::Tea => {
+            table(m, p, w, d, 0.187);
+            let q = p + V::Y * 0.187;
+            rect(m, q + V::Y * 0.001, w - 0.045, d - 0.059, LINEN);
+            m.ring((q + V::Y * 0.003).to_array(), 0.061, 0.05, 0.075, 12, JADE);
+            m.ring((q + V::Y * 0.078).to_array(), 0.05, 0.018, 0.017, 12, BRASS);
+            for side in [-1., 1.] {
+                let cup = q + V::new(0.064 * side, 0.003, 0.122 * side);
+                m.ring(cup.to_array(), 0.033, 0.037, 0.041, 9, BRICK);
+                m.ring((cup + V::Y * 0.041).to_array(), 0.03, 0.03, 0.002, 9, WOOD);
+            }
+        }
+        Fixture::Library => {
+            // Shelves mounted against the forward partition open into the study.
+            let start = m.0.len();
+            shelf(m, p + V::Z * 0.025, 29, true);
+            for v in &mut m.0[start..] {
+                v[0] = 2. * p.x - v[0];
+                v[2] = 2. * p.z - v[2] + 0.05;
+            }
+        }
         Fixture::Desk => {
             table(m, p, w, d, 0.257);
             book(m, p + V::Y * 0.258);
@@ -215,6 +307,58 @@ pub(super) fn finish(m: &mut Mesh, s: &Plan, dye: Color) {
     if a.grade < 3 || w < 1. || d < 1. {
         return;
     }
+    // The gallery has room between the bedroom divider and the inner
+    // berth for matching bedside cabinets. Keep the foot aisle clear.
+    if let Some(stairs) = s.stairs {
+        if w >= 2. {
+            for sign in [-1., 1.] {
+                let p = V::new(sign * (w - 1.685), stairs.top().y, -d + 0.319);
+                table(m, p, 0.32, 0.281, 0.202);
+                let q = p + V::Y * 0.202;
+                book(m, q + V::Z * 0.061);
+                let light = q + V::new(0.07 * sign, 0., -0.066);
+                m.ring(light.to_array(), 0.061, 0.024, 0.084, 10, BRASS);
+                m.ring(
+                    (light + V::Y * 0.084).to_array(),
+                    0.083,
+                    0.048,
+                    0.102,
+                    10,
+                    LINEN,
+                );
+            }
+        }
+    }
+    // Framed wool rugs mark the study and reception alcove.
+    if w >= 2. && d >= 2. {
+        for side in [-1., 1.] {
+            let at = V::new(side * (w + 0.51) * 0.5, 0.004, d - 1.821);
+            let width = w - 0.704;
+            let color = if side > 0. { JADE } else { dye };
+            rect(m, at, width, 1.011, color);
+            rect(m, at + V::Y * 0.001, width - 0.076, 0.933, BRASS);
+            rect(
+                m,
+                at + V::Y * 0.002,
+                width - 0.101,
+                0.906,
+                color.map(|v| v * 0.77),
+            );
+            for x in [-1., 1.] {
+                for z in [-1., 1.] {
+                    let corner = at + V::new(x * (width * 0.5 - 0.126), 0.003, z * 0.377);
+                    rect(m, corner, 0.076, 0.076, BRASS);
+                    rect(m, corner + V::Y * 0.001, 0.043, 0.043, LINEN);
+                }
+            }
+            if w > 2.65 && d > 2.5 {
+                let q = V::new(side * 1.47, 0.004, -0.7);
+                rect(m, q, 1.49, 0.672, dye);
+                rect(m, q + V::Y * 0.001, 1.407, 0.591, LINEN);
+                rect(m, q + V::Y * 0.002, 1.364, 0.548, dye);
+            }
+        }
+    }
     // Paired woven rugs mark the places where the family gathers.
     for side in [-1., 1.] {
         let center = V::new(side * (w * 0.5), 0.004, d - 0.569);
@@ -291,6 +435,8 @@ mod tests {
             (2., 1.),
             (2., 2.),
             (3., 3.),
+            (4., 4.),
+            (5., 5.),
             (3., 2.),
             (2., 3.),
         ] {
@@ -320,6 +466,45 @@ mod tests {
                         );
                     }
                 }
+            }
+        }
+    }
+    #[test]
+    fn mansion_rooms_remain_reachable_with_stairs() {
+        for (side, grade) in [(3., 4), (4., 5), (5., 6), (5., 7)] {
+            let mut s = Residence {
+                grade,
+                occupants: 6,
+                ..Residence::default()
+            }
+            .apply(Plan::new(footprint(side, side).half, 6));
+            s.add_gallery();
+            let stair = s.stairs.unwrap().bottom();
+            if side >= 4. {
+                for (i, &[x, z, r, b]) in s.obstacles.iter().enumerate() {
+                    for &[l, t, a, y] in &s.obstacles[..i] {
+                        assert!(
+                            x >= a || r <= l || z >= y || b <= t,
+                            "overlap tier {grade} {x} {z} {r} {b} vs {l} {t} {a} {y}"
+                        );
+                    }
+                }
+            }
+            for target in s
+                .seats()
+                .chain([s.companion, s.chair, s.hearth, s.wash, s.idle, stair])
+            {
+                assert!(
+                    visit::can_walk(s.half, &s.obstacles, s.door - V::Z * 0.15, target),
+                    "tier {grade} unreachable {target:?}"
+                );
+            }
+            if side >= 4. {
+                assert!(s.chair.z < s.half.z - 1.19 && s.companion.z < s.half.z - 1.19);
+                assert!(s.partitions.iter().any(|r| r[2] - r[0] > 1.));
+            }
+            if side >= 5. {
+                assert!(s.wash.z < 0.);
             }
         }
     }

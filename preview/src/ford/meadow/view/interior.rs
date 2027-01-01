@@ -26,11 +26,11 @@ pub(in crate::ford::meadow) fn interior_key(g: &Meadow) -> Option<(Id, i32)> {
             },
         ));
     }
-    if g.camera.radius > 8. || g.in_district {
+    if g.camera.radius > 11.3 || g.in_district {
         return None;
     }
     let cam = g.surface_camera();
-    if cam.radius > 8. {
+    if cam.radius > 11.3 {
         return None;
     }
     let target = cam.target;
@@ -79,6 +79,9 @@ pub(in crate::ford::meadow) fn interior_key(g: &Meadow) -> Option<(Id, i32)> {
             }
             r
         };
+        if cam.radius.max(g.camera.radius) > 8. + g.home_zoom_extra(root) {
+            continue;
+        }
         // The arena already has an open roof and its own spectator placements.
         if g.city.sport_at(root).is_some() {
             continue;

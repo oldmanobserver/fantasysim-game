@@ -85,6 +85,22 @@ impl Meadow {
         let space = view::interior::home::footprint(plot.width as f32, plot.depth as f32);
         lot_center + front * (plot.depth as f32 - 1. + space.center)
     }
+    pub(super) fn home_zoom_extra(&self, root: Id) -> f32 {
+        self.city
+            .world
+            .plots
+            .get(&root)
+            .filter(|_| {
+                self.city
+                    .world
+                    .lots
+                    .get(&root)
+                    .is_some_and(|l| l.kind == Homes)
+            })
+            .map_or(0., |p| {
+                f32::from(p.width.min(p.depth).saturating_sub(3).min(2)) * 1.65
+            })
+    }
     pub(super) fn focus_property(&mut self, id: Id, visit: bool) {
         self.release_focus();
         let layer = floor(id);
@@ -110,12 +126,10 @@ impl Meadow {
         self.flight.goal = height(layer);
         self.zoom = if visit {
             10. + cells.len().min(10) as f32 * 0.65
+        } else if cells.len() <= 4 {
+            5.2
         } else {
-            if cells.len() <= 4 {
-                5.2
-            } else {
-                6.8
-            }
+            6.8 + self.home_zoom_extra(root)
         };
 
         self.actors = true;

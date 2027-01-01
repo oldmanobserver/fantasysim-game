@@ -19,14 +19,14 @@ pub(in crate::ford::meadow) fn footprint(w: f32, d: f32) -> Footprint {
     } else if w < 3. {
         1.38
     } else {
-        1.64
+        1.64 + (w - 3.) * 0.64
     };
     let z = if d < 2. {
         0.76
     } else if d < 3. {
         1.27
     } else {
-        1.49
+        1.49 + (d - 3.) * 0.62
     };
     Footprint {
         half: V::new(x, 0., z),
@@ -66,6 +66,9 @@ enum Fixture {
     Desk,
     Cupboard,
     Keys,
+    Settee,
+    Tea,
+    Library,
 }
 
 pub(super) fn plan(g: &Meadow, id: Id) -> Plan {
@@ -110,7 +113,9 @@ impl Plan {
         for p in self.beds.iter_mut().chain(&mut self.bed_approach) {
             p.y += gallery::Stairs::RISE;
         }
-        self.partitions.retain(|r| r[1] > d - 0.422);
+        // Remove only the former bedroom and screens below the landing.
+        self.partitions
+            .retain(|r| r[1] > d - 0.422 || r[1] > 1.65 - d);
         self.fixtures
             .retain(|(kind, ..)| !matches!(kind, Fixture::Pantry));
         self.obstacles = self.partitions.clone();
@@ -120,7 +125,9 @@ impl Plan {
         }
         self.obstacles.push([-w, -d, w, 0.297 - d]);
         self.obstacles.push([-w, 1.205 - d, 0.011, 1.622 - d]);
-        self.companion = V::new(-0.402, 0., 0.548);
+        if w < 2. || d < 2. {
+            self.companion = V::new(-0.402, 0., 0.548);
+        }
     }
     fn join_beds(&mut self, a: usize, b: usize) {
         if self.address.lodging
@@ -162,6 +169,7 @@ impl Plan {
         let wide = w > 1.;
         let deep = d > 1.;
         let lane = d - 0.53;
+        let washroom = w > 2.65 && d > 2.5;
         let meal = if wide { w - 0.64 } else { 0.328 };
         let mut s = Self {
             textile: weave::Weave::default(),
@@ -179,7 +187,11 @@ impl Plan {
             table: spot(meal, lane),
             table2: spot(meal + if wide { 0.31 } else { 0.245 }, lane),
             hearth: spot(-w + 0.222, lane),
-            wash: spot(if wide { -w + 0.716 } else { -0.313 }, lane),
+            wash: if washroom {
+                spot(-w + 0.89, -0.358)
+            } else {
+                spot(if wide { -w + 0.716 } else { -0.313 }, lane)
+            },
             chair: spot(meal, lane),
             companion: spot(-0.305, if deep { 0.34 } else { lane }),
             idle: spot(0., if deep { 0.52 } else { lane }),
@@ -244,7 +256,7 @@ impl Plan {
         s.fixture(
             Fixture::Basin,
             s.wash.x,
-            d - 0.18,
+            if washroom { -0.035 } else { d - 0.18 },
             if wide { 0.29 } else { 0.212 },
             0.211,
         );
@@ -373,9 +385,12 @@ fn furniture(m: &mut Mesh, s: &Plan, seed: u32, cloth: Color) {
     }
     for &(ref kind, p, w, d) in &s.fixtures {
         match kind {
-            Fixture::Desk | Fixture::Cupboard | Fixture::Keys => {
-                detail::fixture(m, kind, p, w, d, cloth)
-            }
+            Fixture::Desk
+            | Fixture::Cupboard
+            | Fixture::Keys
+            | Fixture::Settee
+            | Fixture::Tea
+            | Fixture::Library => detail::fixture(m, kind, p, w, d, cloth),
             Fixture::Fire => {
                 block(m, p, w, 0.248, d, BRICK);
                 block(m, p - V::Z * (d * 0.5), w * 0.71, 0.174, 0.012, INK);
@@ -463,13 +478,15 @@ pub(super) fn furnish(m: &mut Mesh, room: Room, view: V, seed: u32, s: &Plan) {
     };
     let cloth = s.textile.dye(None, s.address.cloth(cloth));
     block(m, -V::Y * 0.141, 2. * w, 0.136, 2. * d, ROCK);
+    // Surface residences retain their stone foundation at local y=0.
+    // Keep the finished boards above it and below the woven rugs.
     let boards = (d * 17.).ceil() as u32;
     let step = 2. * d / boards as f32;
     for i in 0..boards {
         let tint = 0.78 + 0.33 * noise(seed + i);
         block(
             m,
-            V::new(0., -0.012, -d + step * (i as f32 + 0.5)),
+            V::new(0., -0.01, -d + step * (i as f32 + 0.5)),
             2. * w,
             0.012,
             step - 0.001,
@@ -531,7 +548,7 @@ mod tests {
     }
     #[test]
     fn usable_rooms_fit_plot_and_have_clear_approaches() {
-        for width in 1..=4 {
+        for width in 1..=5 {
             for depth in 1..=5 {
                 let fp = footprint(width as f32, depth as f32);
                 assert!(fp.half.x < width as f32);
@@ -583,10 +600,45 @@ mod tests {
         assert!(draw(&plan).iter().any(|v| v[2] < 0. && v[1] > 0.6));
     }
     #[test]
+    fn mansion_floors_grow_around_fixed_size_furniture() {
+        let mut previous = V::ZERO;
+        for side in 3..=5 {
+            let n = side as f32;
+            let fp = footprint(n, n);
+            assert!(fp.half.x > previous.x && fp.half.z > previous.z);
+            assert!((fp.center + fp.half.z - 0.22).abs() < 0.001);
+            assert!(fp.half.x + 1.23 < n);
+            let s = Plan::new(fp.half, 6);
+            assert!((s.table.distance(s.table2) - 0.28).abs() < 0.001);
+            assert!((s.beds[0].distance(s.beds[2]) - 0.419).abs() < 0.001);
+            let mut mesh = Mesh::default();
+            furnish(
+                &mut mesh,
+                Room::new(V::ZERO, V::ONE, Homes, 0),
+                V::Z,
+                23,
+                &s,
+            );
+            let bounds = mesh
+                .0
+                .iter()
+                .filter(|v| v[1] < -0.08)
+                .fold(V::ZERO, |a, v| a.max(V::new(v[0].abs(), 0., v[2].abs())));
+            assert!((bounds - fp.half).length() < 0.001);
+            println!(
+                "{side}x{side} floor {:.2} by {:.2}",
+                2. * bounds.x,
+                2. * bounds.z
+            );
+            previous = fp.half;
+        }
+    }
+
+    #[test]
     fn full_and_cutaway_home_meshes_are_finite() {
         for style in 0..=3 {
             let room = Room::new(V::ZERO, V::ONE, Homes, style);
-            for size in 1..=3 {
+            for size in 1..=5 {
                 let fp = footprint(size as f32, size as f32);
                 let s = Plan::new(fp.half, 6);
                 for octant in 0..=8 {

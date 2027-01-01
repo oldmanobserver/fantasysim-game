@@ -158,7 +158,14 @@ fn assign(
                 (V::new(plan.half.x - 0.373, 0., 0.434 - plan.half.z), -V::Z)
             }
             "Tidying up" => (plan.idle, V::X),
-            "Visiting neighbors" | "Talking" => (plan.companion, -V::X),
+            "Visiting neighbors" | "Talking" => (
+                plan.companion,
+                if plan.half.x >= 2. && plan.half.z >= 2. {
+                    V::X
+                } else {
+                    -V::X
+                },
+            ),
             _ => (plan.idle, V::X),
         };
         let available =
@@ -254,24 +261,32 @@ fn walk_between(
         (true, false) => walk_between(floor, stairs, b, a, 1. - t).map(|(p, d)| (p, -d)),
         (false, true) => {
             let bottom = stair.bottom();
-            if t < 0.32 {
-                return floor.walk(a, bottom, t / 0.32);
-            }
             let top = stair.top();
-            if t < 0.65 {
-                let u = (t - 0.32) / 0.33;
-                let x = bottom.x + (top.x - bottom.x) * u;
+            let aisle = stair.passage();
+            // Longer wings need a longer share of the walk. Keep the ascent
+            // and the upstairs turn at the same pace in either direction.
+            let approach = a.distance(bottom).max(0.1);
+            let climb = top.distance(bottom);
+            let landing = top.distance(aisle);
+            let finish = b.distance(aisle).max(0.01);
+            let travel = t * (approach + climb + landing + finish);
+            if travel < approach {
+                return floor.walk(a, bottom, travel / approach);
+            }
+            let travel = travel - approach;
+            if travel < climb {
+                let x = bottom.x + (top.x - bottom.x) * travel / climb;
                 return Some((
                     V::new(x, (-x).clamp(0., 1.) * gallery::Stairs::RISE, bottom.z),
                     -V::X,
                 ));
             }
-            let aisle = stair.passage();
-            if t < 0.742 {
-                return Some((top.lerp(aisle, (t - 0.65) / 0.092), -V::Z));
+            let travel = travel - climb;
+            if travel < landing {
+                return Some((top.lerp(aisle, travel / landing), -V::Z));
             }
             Some((
-                aisle.lerp(b, (t - 0.742) / 0.258),
+                aisle.lerp(b, ((travel - landing) / finish).clamp(0., 1.)),
                 (b - aisle).normalize_or_zero(),
             ))
         }
@@ -479,8 +494,8 @@ mod tests {
 
     #[test]
     fn gallery_stairs_connect_every_bed_both_ways() {
-        for w in [2., 3.] {
-            for d in [2., 3.] {
+        for w in [2., 3., 4., 5.] {
+            for d in [2., 3., 4., 5.] {
                 let mut plan = home::Plan::new(home::footprint(w, d).half, 6);
                 plan.add_gallery();
                 let floor = Floor::new(plan.half, &plan.obstacles);

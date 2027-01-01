@@ -468,6 +468,10 @@ pub(super) fn draw(
         return;
     }
     let dwelling = view::interior::home::footprint(w, d);
+    // The street threshold stays fixed while the rear court recedes with the house.
+    let back = dwelling.center - dwelling.half.z;
+    let large = w >= 4. && d >= 4.;
+    let court = if large { back - 1. } else { -d - 0.4 };
     let z = if k == Homes {
         dwelling.center
     } else if d >= 2. {
@@ -621,7 +625,7 @@ pub(super) fn draw(
                 );
             }
             if w >= 3. && d >= 3. {
-                let at = p + V::new(w - 1., 0., -2.65);
+                let at = p + V::new(w - 1., 0., if large { back + 0.3 } else { -2.65 });
                 if state.features & 2 != 0 {
                     m.ring(at.to_array(), 0.7, 0.68, 0.12, 20, ROCK);
                     m.ring(
@@ -712,29 +716,39 @@ pub(super) fn draw(
                         0.44,
                         gravel,
                     );
-                    rect(
-                        m,
-                        p + V::new(0., 0.034, -d - 0.4),
-                        2. * w - 1.8,
-                        0.41,
-                        gravel,
-                    );
+                    rect(m, p + V::new(0., 0.034, court), 2. * w - 1.8, 0.41, gravel);
                     for sign in [-1., 1.] {
                         for j in 0..4 {
-                            let shrub =
-                                p + V::new(sign * (1.94 + j as f32 * 0.26), 0.21, -d + 0.12);
+                            let shrub = p + V::new(
+                                sign * (w - 1.86 + j as f32 * 0.26),
+                                0.21,
+                                if large { back + 1.19 } else { -d + 0.12 },
+                            );
                             cluster(m, shrub, V::new(0.18, 0.23, 0.17), u32::from(id) + j, LEAF);
                         }
                     }
                     // Extend the main roof into the court, leaving the fountain clear.
-                    let hall = p - V::Z * 3.13;
+                    let hall_depth = if large { 1.04 + (d - 4.) * 0.48 } else { 1.64 };
+                    let hall = p + V::Z
+                        * if large {
+                            back - hall_depth * 0.5
+                        } else {
+                            -3.13
+                        };
                     let height = 2.06 + 0.34 * f32::from(state.grade - 5);
                     let span = if state.grade == 5 { 2.06 } else { 3.1 };
-                    block(m, hall, span, height, 1.64, PLASTER);
-                    roof(m, hall + V::Y * height, span + 0.18, 1.88, 0.9, SLATE);
+                    block(m, hall, span, height, hall_depth, PLASTER);
+                    roof(
+                        m,
+                        hall + V::Y * height,
+                        span + 0.18,
+                        hall_depth + 0.16,
+                        0.9,
+                        SLATE,
+                    );
                     for side in [-1., 1.] {
                         for y in [0.36, 1.3] {
-                            for z in [-0.51, 0., 0.51] {
+                            for z in [-0.31 * hall_depth, 0., 0.31 * hall_depth] {
                                 let window = hall + V::new(side * span * 0.5, y, z);
                                 block(m, window, 0.06, 0.52, 0.23, WOOD);
                                 block(m, window + V::Y * 0.52, 0.13, 0.061, 0.31, silk);
@@ -749,7 +763,11 @@ pub(super) fn draw(
                 }
                 if state.grade >= 5 {
                     // Founder's bronze on a stepped plinth beside the water.
-                    let base = p + V::new(1.42, 0., -d - 0.4);
+                    let base = p + V::new(
+                        if large { w - 2.91 } else { 1.42 },
+                        0.,
+                        if large { rear + 1.04 } else { court },
+                    );
                     block(m, base, 0.62, 0.17, 0.62, ROCK);
                     block(m, base + V::Y * 0.17, 0.43, 0.56, 0.43, PLASTER);
                     let bronze = [0.14, 0.35, 0.27];
@@ -792,7 +810,7 @@ pub(super) fn draw(
                         ROCK,
                     );
                 }
-                let basin = p - V::Z * (d + 0.4);
+                let basin = p + V::Z * if large { rear + 1.04 } else { court };
                 m.ring(basin.to_array(), 0.62, 0.64, 0.26, 16, ROCK);
                 m.ring(
                     (basin + V::Y * 0.26).to_array(),
@@ -841,17 +859,17 @@ pub(super) fn draw(
                     if key & 8 == 0 { SLATE } else { BRICK },
                 );
             }
-            if d > 2. {
+            if d > 2. && !(large && state.grade >= 4) {
                 fruit(m, p + V::new(-0.43, 0., rear + 0.61));
                 garden(m, p + V::new(0.41, 0., rear + 0.71), 0.68, 0.94, false);
                 if w >= 2. && state.grade < 5 {
-                    let seat = p + V::new(-0.42, 0., -3.25);
+                    let seat = p + V::new(-0.42, 0., back - 0.49);
                     block(m, seat, 0.58, 0.14, 0.24, WOOD);
                     block(m, seat - V::Z * 0.11, 0.58, 0.32, 0.055, WOOD);
                     if id.is_multiple_of(3) {
-                        fruit(m, p + V::new(0.42, 0., -3.26))
+                        fruit(m, p + V::new(0.42, 0., back - 0.5))
                     } else if id.is_multiple_of(2) {
-                        garden(m, p + V::new(0.43, 0., -3.42), 0.58, 0.84, false)
+                        garden(m, p + V::new(0.43, 0., back - 0.66), 0.58, 0.84, false)
                     }
                 }
             }
