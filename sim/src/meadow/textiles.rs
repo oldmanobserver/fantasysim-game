@@ -50,6 +50,7 @@ impl Textiles {
         self.coats.insert(
             who,
             Coat {
+                cut: 0,
                 home,
                 issued: tick,
                 through: tick,
@@ -213,6 +214,7 @@ impl City {
                     && c.through <= self.world.ticks
                     && c.home < SIZE
                     && c.roots != 0
+                    && (c.cut == 0 || (50..=100).contains(&c.cut))
             })
             && t.issued
                 .iter()
@@ -383,6 +385,9 @@ fn fabric_survives_a_freight_cut() {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Coat {
+    /// Percentage of adult length when cut. Legacy pieces are measured at first fitting.
+    #[serde(default)]
+    cut: u8,
     home: Id,
     issued: u64,
     through: u64,
@@ -391,13 +396,32 @@ struct Coat {
     first: u64,
 }
 impl City {
+    fn coat_length(&self, who: u64) -> u8 {
+        (100. * self.life_scale(who)).round() as u8
+    }
     // The textile ledger counts one batch per household order. Record its
     // original recipients once, so newborns cannot create additional coats.
     fn fit_coats(&self, t: &mut Textiles) {
         let now = self.world.ticks;
         let residents = &self.world.economy.residents;
         let mut loose = BTreeMap::<(Id, bool, u8), Vec<Coat>>::new();
-        for coat in std::mem::take(&mut t.wardrobe) {
+        for mut coat in std::mem::take(&mut t.wardrobe) {
+            // A garment may have moved into storage *before* the tailor
+            // arrives. Only adjust for an actual recipient at this address.
+            if let Some(&since) = t.worn.get(&coat.home).filter(|&&s| {
+                s == coat.through + 3 * 720 && now.saturating_sub(coat.through) < 14 * 720
+            }) {
+                if let Some((&wearer, _)) = residents.iter().find(|&(&id, r)| {
+                    r.home == coat.home
+                        && r.ancestry == coat.roots
+                        && !t.coats.contains_key(&id)
+                        && self.coat_length(id).abs_diff(coat.cut) <= 8
+                }) {
+                    coat.through = since;
+                    coat.cut = self.coat_length(wearer);
+                    coat.child = !self.working_age(wearer);
+                }
+            }
             if now.saturating_sub(coat.through) < 14 * 720 {
                 loose
                     .entry((coat.home, coat.child, coat.roots))
@@ -407,10 +431,19 @@ impl City {
         }
         let mut fitted = BTreeMap::new();
         for (who, mut coat) in std::mem::take(&mut t.coats) {
+            let length = self.coat_length(who);
+            if coat.cut == 0 {
+                coat.cut = length;
+            }
             if let Some(&since) = t.worn.get(&coat.home) {
                 // Tailor repairs advance the effective purchase date by three days.
                 if since == coat.through + 3 * 720 && now - coat.through < 14 * 720 {
                     coat.through = since;
+                    // A tailor can let out a hem during the paid repair, within the seam allowance.
+                    if residents.contains_key(&who) && length.abs_diff(coat.cut) <= 8 {
+                        coat.cut = length;
+                        coat.child = !self.working_age(who);
+                    }
                 }
             }
             if now.saturating_sub(coat.through) >= 14 * 720 {
@@ -418,7 +451,10 @@ impl City {
             }
             if let Some(r) = residents.get(&who) {
                 coat.home = r.home;
-                if coat.child != self.working_age(who) && coat.roots == r.ancestry {
+                if coat.child != self.working_age(who)
+                    && coat.roots == r.ancestry
+                    && coat.cut.abs_diff(length) <= 4
+                {
                     fitted.insert(who, coat);
                     continue;
                 }
@@ -440,6 +476,7 @@ impl City {
                 fitted.insert(
                     who,
                     Coat {
+                        cut: self.coat_length(who),
                         home: r.home,
                         issued: since,
                         through: since,
@@ -451,7 +488,12 @@ impl City {
             } else if let std::collections::btree_map::Entry::Vacant(slot) = fitted.entry(who) {
                 if let Some(coat) = loose
                     .get_mut(&(r.home, child, r.ancestry))
-                    .and_then(Vec::pop)
+                    .and_then(|pieces| {
+                        let i = pieces.iter().position(|coat| {
+                            coat.cut == 0 || coat.cut.abs_diff(self.coat_length(who)) <= 4
+                        })?;
+                        Some(pieces.remove(i))
+                    })
                 {
                     slot.insert(coat);
                 }
@@ -473,7 +515,15 @@ impl City {
         } else {
             ""
         };
-        format!("{origin} coat{mended} / {} days left", self.coat_days(id))
+        format!(
+            "{origin} coat{mended} / {}% / {} days left",
+            if c.cut == 0 {
+                self.coat_length(id)
+            } else {
+                c.cut
+            },
+            self.coat_days(id)
+        )
     }
     pub fn coat_days(&self, id: u64) -> u64 {
         self.world.textiles.coats.get(&id).map_or(0, |c| {
@@ -532,4 +582,26 @@ fn single_workshop_coat_has_one_owner() {
     assert_eq!(t.coats.len(), 1);
     assert_eq!(t.coats[&who].first, who);
     assert!(!t.clothed(r.home, c.world.ticks));
+}
+
+#[test]
+fn outgrown_coat_requires_paid_adjustment() {
+    let mut c = trial::neighborhood(46, [36, 12, 16, 30, 24]);
+    for _ in 0..75 {
+        c.step();
+    }
+    let (&who, r) = c.world.economy.residents.first_key_value().unwrap();
+    let home = r.home;
+    let mut t = Textiles::default();
+    t.worn.insert(home, c.world.ticks);
+    c.fit_coats(&mut t);
+    let cut = c.coat_length(who);
+    t.coats.get_mut(&who).unwrap().cut = cut - 6;
+    c.world.ticks += 12 * 720;
+    c.fit_coats(&mut t);
+    assert!(!t.coats.contains_key(&who));
+    assert!(t.wardrobe.iter().any(|piece| piece.first == who));
+    *t.worn.get_mut(&home).unwrap() += 3 * 720;
+    c.fit_coats(&mut t);
+    assert_eq!(t.coats[&who].cut, cut);
 }
