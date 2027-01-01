@@ -151,11 +151,23 @@ fn run_game(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::E
             return;
         }
         if matches!(event, Event::AboutToWait) && game.active && !legacy {
-            if std::time::Instant::now() >= next_frame {
+            let now = std::time::Instant::now();
+            if now >= next_frame {
                 window.request_redraw();
                 el.set_control_flow(winit::event_loop::ControlFlow::Wait)
             } else {
-                el.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(next_frame))
+                let size = window.inner_size();
+                let mut wake = next_frame;
+                if size.width > 0 && size.height > 0 {
+                    if meadow.step_due(last_frame).is_some_and(|due| due <= now) {
+                        meadow.tick((now - last_frame).as_secs_f32().min(0.5));
+                        last_frame = now;
+                    }
+                    if let Some(due) = meadow.step_due(last_frame) {
+                        wake = wake.min(due);
+                    }
+                }
+                el.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(wake))
             }
             return;
         }
