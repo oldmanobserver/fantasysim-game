@@ -83,6 +83,33 @@ pub struct Book {
     #[serde(default)]
     pub events: VecDeque<Event>,
 }
+struct Candidate {
+    path: PathBuf,
+    world: Realm,
+    // Only retained while updating the last validated checkpoint.
+    raw: Vec<u8>,
+}
+
+impl Candidate {
+    fn reusable(&self, index: usize, current: &City) -> Option<&[u8]> {
+        let older = self.world.towns.get(index)?.as_ref()?;
+        // A map can change even while paused. Compare all persisted state,
+        // never just the tick. Nested regions have additional state.
+        if current.province.is_some()
+            || older.province.is_some()
+            || current.world.ticks != older.world.ticks
+            || current.world != older.world
+        {
+            return None;
+        }
+        let sizes = &self.world.book.sizes;
+        let end = self
+            .raw
+            .len()
+            .checked_sub(4 + sizes[index + 1..].iter().sum::<usize>())?;
+        self.raw.get(end.checked_sub(sizes[index])?..end)
+    }
+}
 pub struct Checkpoint {
     realm: Realm,
     live: City,
@@ -285,11 +312,22 @@ impl Realm {
         Ok(Checkpoint { realm, live })
     }
     fn bytes(&self, live: &City) -> Result<Vec<u8>, String> {
-        let cities: Vec<_> = (0..self.towns.len()).map(|i| self.town(live, i)).collect();
-        let large = cities.iter().any(|c| c.total.people >= 1000);
-        let maps = map_members(cities, large, City::encode)?;
+        self.incremental(live, None)
+    }
+    fn incremental(&self, live: &City, previous: Option<&Candidate>) -> Result<Vec<u8>, String> {
+        use std::borrow::Cow;
+        let cities: Vec<_> = (0..self.towns.len())
+            .map(|i| (i, self.town(live, i)))
+            .collect();
+        let large = cities.iter().any(|(_, c)| c.total.people >= 1000);
+        let maps = map_members(cities, large, |(i, c)| {
+            if let Some(bytes) = previous.and_then(|old| old.reusable(i, c)) {
+                return Ok(Cow::Borrowed(bytes));
+            }
+            c.encode().map(Cow::Owned)
+        })?;
         let mut book = self.book.clone();
-        book.sizes = maps.iter().map(Vec::len).collect();
+        book.sizes = maps.iter().map(|m| m.len()).collect();
         let head = serde_json::to_vec(&book).map_err(|e| e.to_string())?;
         let mut buf = Vec::with_capacity(20 + head.len() + book.sizes.iter().sum::<usize>());
         buf.extend_from_slice(b"FO-CR001");
@@ -402,7 +440,12 @@ impl Realm {
         f.read_exact(&mut bytes).ok()?;
         Some(serde_json::from_slice::<Book>(&bytes).ok()?.generation)
     }
-    fn candidates(dir: &Path, base: &City, previous: bool) -> Result<Vec<(PathBuf, Self)>, String> {
+    fn candidates(
+        dir: &Path,
+        base: &City,
+        previous: bool,
+        retain: bool,
+    ) -> Result<Vec<Candidate>, String> {
         let mut list = vec![];
         let mut exists = false;
         let mut paths = Self::paths(dir);
@@ -418,10 +461,15 @@ impl Realm {
             if fs::metadata(&path).map_err(io)?.len() > MAX as u64 {
                 continue;
             }
-            if let Ok(world) = Self::parse(&fs::read(&path).map_err(io)?, base) {
+            let bytes = fs::read(&path).map_err(io)?;
+            if let Ok(world) = Self::parse(&bytes, base) {
                 let newest = Some(world.book.generation) == hints[0].max(hints[1])
                     && hints.iter().all(Option::is_some);
-                list.push((path, world));
+                list.push(Candidate {
+                    path,
+                    world,
+                    raw: if retain { bytes } else { Vec::new() },
+                });
                 if newest && !previous {
                     break;
                 }
@@ -430,14 +478,14 @@ impl Realm {
         if exists && list.is_empty() {
             return Err("No intact realm checkpoint. Files preserved.".into());
         }
-        list.sort_by_key(|(_, r)| r.book.generation);
+        list.sort_by_key(|r| r.world.book.generation);
         Ok(list)
     }
     pub fn load(dir: &Path, base: &City, previous: bool) -> Result<Option<Self>, String> {
-        let mut list = Self::candidates(dir, base, previous)?;
+        let mut list = Self::candidates(dir, base, previous, false)?;
         if previous {
-            let (_, latest) = list.pop().ok_or("No checkpoint")?;
-            let (_, mut old) = list.pop().ok_or("No previous checkpoint")?;
+            let latest = list.pop().ok_or("No checkpoint")?.world;
+            let mut old = list.pop().ok_or("No previous checkpoint")?.world;
             if old.book.world_id != latest.book.world_id {
                 return Err("Wrong world".into());
             }
@@ -445,7 +493,7 @@ impl Realm {
             old.book.next = latest.book.next.max(old.book.next);
             return Ok(Some(old));
         }
-        Ok(list.pop().map(|(_, w)| w))
+        Ok(list.pop().map(|c| c.world))
     }
     pub fn save(&mut self, dir: &Path, live: &City) -> Result<(), String> {
         fs::create_dir_all(dir).map_err(io)?;
@@ -456,12 +504,15 @@ impl Realm {
             .open(dir.join("realms.lock"))
             .map_err(io)?;
         lock.try_lock().map_err(|_| "Another session is saving")?;
-        let latest = Self::candidates(dir, live, false)?.pop();
+        let latest = Self::candidates(dir, live, false, true)?.pop();
         let [a, b] = Self::paths(dir);
         let dest = match latest {
-            Some((ref path, ref r))
-                if (r.book.world_id, r.book.generation)
-                    == (self.book.world_id, self.book.generation) =>
+            Some(Candidate {
+                ref path,
+                world: ref r,
+                ..
+            }) if (r.book.world_id, r.book.generation)
+                == (self.book.world_id, self.book.generation) =>
             {
                 if *path == a {
                     b
@@ -472,10 +523,10 @@ impl Realm {
             None if self.book.generation == 0 => a,
             _ => return Err("World changed. Reload before saving.".into()),
         };
-        drop(latest);
         self.book.generation += 1;
         let result = (|| {
-            let bytes = self.bytes(live)?;
+            let bytes = self.incremental(live, latest.as_ref())?;
+            drop(latest);
             let tmp = dir.join("realms.pending");
             // Validate the exact payload while the disk flushes it. Compare
             // every byte on disk before replacing either recovery checkpoint.
@@ -557,6 +608,26 @@ mod tests {
         assert_eq!(snap.realm.book.active, 1);
         assert_eq!(before, snap.realm.bytes(&snap.live)?);
         assert_ne!(live.world.ticks, snap.live.world.ticks);
+        Ok(())
+    }
+    #[test]
+    fn incremental_rechecks_paused_edits() -> Result<(), String> {
+        let c = City::new_game(46, [36, 12, 16, 30, 24]);
+        let mut w = Realm::create(19);
+        for _ in 0..3 {
+            w.add(c.clone(), None)?;
+        }
+        let (w, mut live) = w.activate(1)?;
+        let raw = w.bytes(&live)?;
+        let prior = Candidate {
+            path: PathBuf::new(),
+            world: Realm::parse(&raw, &live)?,
+            raw,
+        };
+        assert!(prior.reusable(1, &live).is_some());
+        live.world.finance.cash += 1;
+        assert!(prior.reusable(1, &live).is_none());
+        assert_eq!(w.incremental(&live, Some(&prior))?, w.bytes(&live)?);
         Ok(())
     }
     #[test]
