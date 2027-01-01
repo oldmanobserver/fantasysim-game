@@ -181,6 +181,7 @@ fn press(g: &mut Meadow, action: Action) {
         "Expected a visible menu control"
     );
     g.choose_home(action);
+    g.poll_save(true);
     assert!(g.menu.note.is_empty(), "{}", g.menu.note);
 }
 

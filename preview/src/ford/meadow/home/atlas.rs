@@ -48,7 +48,7 @@ pub(super) struct Saving {
     worker: std::thread::JoinHandle<Result<observer_sim::meadow::connected::Book, String>>,
 }
 impl Meadow {
-    fn start_save(&mut self) -> Result<(), String> {
+    fn start_save(&mut self, visit: Option<usize>) -> Result<(), String> {
         if self.menu.saving.is_some() {
             return Err("Save in progress".into());
         }
@@ -60,7 +60,7 @@ impl Meadow {
             .realm
             .as_ref()
             .ok_or("No connected map")?
-            .checkpoint(&self.city, None)?;
+            .checkpoint(&self.city, visit)?;
         let worker = std::thread::Builder::new()
             .name("realm-save".into())
             .spawn(move || snapshot.write(&root))
@@ -81,7 +81,13 @@ impl Meadow {
             .unwrap_or_else(|_| Err("Save worker stopped".into()));
         match result {
             Ok(book) => {
+                let old = self.realm.as_ref().unwrap().book.active;
+                let index = book.active;
                 self.realm.as_mut().unwrap().book = book;
+                if old != index {
+                    self.finish_switch(old, index);
+                    return;
+                }
                 self.enter(Closed);
                 self.message = "All connected maps saved".into();
             }
@@ -107,7 +113,7 @@ fn deferred_save_keeps_live_town() -> Result<(), String> {
     let before = g.city.encode()?;
     g.realm_op(SaveAll);
     assert!(g.menu.saving.is_some());
-    assert!(g.start_save().is_err());
+    assert!(g.start_save(None).is_err());
     g.choose_home(Back);
     assert!(g.menu_open());
     g.poll_save(true);
@@ -116,12 +122,19 @@ fn deferred_save_keeps_live_town() -> Result<(), String> {
     let loaded = Realm::load(&dir, &g.city, false)?.unwrap();
     assert_eq!(loaded.book.generation, 1);
     assert_eq!(loaded.town(&g.city, 0).encode()?, before);
+    g.realm_op(Visit(1));
+    assert_eq!(g.realm.as_ref().unwrap().book.active, 0);
+    g.poll_save(true);
+    assert_eq!(g.realm.as_ref().unwrap().book.active, 1);
+    assert_eq!(Realm::load(&dir, &g.city, false)?.unwrap().book.active, 1);
+    let before_failure = g.city.encode()?;
     g.menu.root = dir.join("realms-a.sav");
-    g.realm_op(SaveAll);
+    g.realm_op(Visit(0));
     g.poll_save(true);
     assert!(g.menu_open() && !g.menu.note.is_empty());
-    assert_eq!(g.realm.as_ref().unwrap().book.generation, 1);
-    assert_eq!(g.city.encode()?, before);
+    assert_eq!(g.realm.as_ref().unwrap().book.generation, 2);
+    assert_eq!(g.realm.as_ref().unwrap().book.active, 1);
+    assert_eq!(g.city.encode()?, before_failure);
     std::fs::remove_dir_all(dir).unwrap();
     Ok(())
 }
@@ -229,7 +242,13 @@ impl Meadow {
     }
     pub(super) fn realm_op(&mut self, op: Op) {
         let result = if op == SaveAll {
-            self.start_save()
+            self.start_save(None)
+        } else if let Visit(i) = op {
+            if self.realm.as_ref().is_some_and(|w| w.book.active != i) {
+                self.start_save(Some(i))
+            } else {
+                self.realm_change(op)
+            }
         } else {
             self.realm_change(op)
         };
@@ -237,6 +256,17 @@ impl Meadow {
             self.enter(Atlas);
             self.menu.note = e;
         }
+    }
+    fn finish_switch(&mut self, old: usize, index: usize) {
+        let mut world = self.realm.take().unwrap();
+        let next = world.towns[index].take().unwrap();
+        world.park(old, self.replace_town(next, false));
+        self.message = format!(
+            "Connected Realms   /   Map {}   /   Paused",
+            world.book.members[index].id
+        );
+        self.realm = Some(world);
+        self.paused = true;
     }
     fn realm_change(&mut self, op: Op) -> Result<(), String> {
         let root = self.menu.root.clone();
@@ -454,15 +484,7 @@ impl Meadow {
                     w.book = saved;
                     return Err(e);
                 }
-                let mut world = self.realm.take().unwrap();
-                let next = world.towns[index].take().unwrap();
-                world.park(old, self.replace_town(next, false));
-                self.message = format!(
-                    "Connected Realms   /   Map {}   /   Paused",
-                    world.book.members[index].id
-                );
-                self.realm = Some(world);
-                self.paused = true;
+                self.finish_switch(old, index);
                 return Ok(());
             }
         }
