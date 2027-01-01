@@ -515,6 +515,7 @@ fn match_day_region_returns_to_the_same_live_fixture() -> Result<(), String> {
     g.menu.playing = true;
     g.enter(New);
     g.choose_home(MapSize);
+    g.enter(Visits);
     g.home_draw();
     assert!(g.menu.buttons.iter().any(|(_, a)| *a == Festival));
     g.choose_home(Festival);
@@ -550,7 +551,7 @@ fn house_walk_is_a_playable_menu_start() {
     let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
     g.size = (1280, 720);
     g.menu.playing = true;
-    g.enter(New);
+    g.enter(Visits);
     g.home_draw();
     assert!(g.menu.buttons.iter().any(|(_, a)| *a == HouseWalk));
     g.choose_home(HouseWalk);
@@ -570,7 +571,7 @@ fn house_walk_is_a_playable_menu_start() {
 fn living_street_requires_confirmation_and_opens_paused() {
     let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
     g.menu.playing = true;
-    g.enter(New);
+    g.enter(Visits);
     g.home_draw();
     assert!(g.menu.buttons.iter().any(|(_, a)| *a == LivingStreet));
     g.choose_home(LivingStreet);
@@ -600,7 +601,7 @@ fn visits_offer_active_atlas_controls() {
         let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
         g.size = (1280, 720);
         g.menu.playing = true;
-        g.enter(New);
+        g.enter(Visits);
         g.home_draw();
         assert!(g.menu.buttons.iter().any(|(_, a)| *a == visit));
         g.choose_home(visit);
@@ -893,4 +894,34 @@ fn settler_guide_f1_preserves_camp_and_chapter() {
     g.access_action(access::Action::Starter);
     assert_eq!(g.city.encode().unwrap(), data);
     assert_eq!(g.guide_index, Some(2));
+}
+#[test]
+fn map_options_match_the_actual_site_and_do_not_modify_the_active_town() {
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    g.size = (1280, 720);
+    let data = g.city.encode().unwrap();
+    g.choose_home(Go(NewGame));
+    g.choose_home(Pick);
+    for _ in 0..3 {
+        for _ in 0..3 {
+            g.home_draw();
+            for (i, ([x, y, w, h], _)) in g.menu.buttons.clone().into_iter().enumerate() {
+                g.cursor = (x + w / 2., y + h / 2.);
+                assert_eq!(g.menu_hit(), Some(i));
+            }
+            let (town, party) = g.prepare_party().unwrap();
+            assert_eq!(party.site, chart::site(g.menu.campsite));
+            assert_eq!(town.world.landform, g.menu.landscape);
+            g.choose_home(Campsite);
+        }
+        g.choose_home(Landscape);
+    }
+    assert_eq!(g.city.encode().unwrap(), data);
+    g.choose_home(ExpeditionSetup);
+    g.home_draw();
+    assert!(g.menu.buttons.iter().any(|b| b.1 == Roster));
+    assert!(!g.menu.buttons.iter().any(|b| b.1 == Families));
+    g.choose_home(Roster);
+    g.home_draw();
+    assert!(g.menu.buttons.iter().any(|b| b.1 == Families));
 }

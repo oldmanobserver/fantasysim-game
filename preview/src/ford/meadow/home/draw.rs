@@ -106,6 +106,9 @@ impl Meadow {
             2. * self.scale() / self.size.0 as f32,
             2. * self.scale() / self.size.1 as f32,
         );
+        if self.menu.page == New && !self.menu.expedition_setup {
+            self.cache_chart();
+        }
         let m = &self.menu;
         let f = m.focus;
         if m.saving.is_some() {
@@ -316,6 +319,7 @@ impl Meadow {
                 Root => "Alder Vale",
                 Visits => "Visit the World",
                 ChooseStart => "New Game",
+                New if m.expedition_setup => "Choose settlers",
                 New => "Pick a Map",
                 Load => "Load Game",
                 Save => "Save Game",
@@ -396,17 +400,27 @@ impl Meadow {
                     }
                     New if m.expedition_setup => {
                         use observer_sim::meadow::{settlers::Scenario, survey, PEOPLES};
-                        row(&mut c, 135., Scenario::ALL[m.origin].label(), Origin, f);
                         row(
                             &mut c,
-                            195.,
-                            &format!(
-                                "Founders   /   {}   >",
-                                PEOPLES.get(m.tradition).unwrap_or(&"Mixed")
-                            ),
-                            Tradition,
+                            135.,
+                            &format!("{}   >", Scenario::ALL[m.origin].label()),
+                            Origin,
                             f,
                         );
+                        if m.roster {
+                            row(
+                                &mut c,
+                                195.,
+                                &format!(
+                                    "Founders   /   {}   >",
+                                    PEOPLES.get(m.tradition).unwrap_or(&"Mixed")
+                                ),
+                                Tradition,
+                                f,
+                            );
+                        } else {
+                            c.center(305., 209., 0, Scenario::ALL[m.origin].purpose(), GOLD);
+                        }
                         row(
                             &mut c,
                             255.,
@@ -464,26 +478,84 @@ impl Meadow {
                             Err(e) => c.center(305., 400., 0, &e, GOLD),
                         }
                         row(&mut c, 453., "Set out", Depart, f);
-                        row(&mut c, 515., "Other starts", ExpeditionSetup, f);
-                    }
-                    New => {
-                        row(&mut c, 219., "Founding expedition", ExpeditionSetup, f);
                         row(
                             &mut c,
-                            281.,
+                            515.,
+                            "Quick Start   /   Town Planning",
+                            Start(true),
+                            f,
+                        );
+                    }
+                    New => {
+                        row(
+                            &mut c,
+                            140.,
                             &format!("Terrain   /   {}   >", m.landscape.label()),
                             Landscape,
                             f,
                         );
-                        row(&mut c, 343., "Free Play", Start(false), f);
-                        c.center(305., 404., 0, "Terrain applies to Free Play only.", SOFT);
                         row(
                             &mut c,
-                            519.,
-                            "Quick Start  /  Town Planning",
-                            Start(true),
+                            196.,
+                            &format!("Site   /   {}   >", chart::NAMES[m.campsite]),
+                            Campsite,
                             f,
                         );
+                        row(
+                            &mut c,
+                            252.,
+                            &format!(
+                                "{}   /   {:.1} km across   >",
+                                m.extent.label(),
+                                m.extent.metres() as f32 / 1000.
+                            ),
+                            MapSize,
+                            f,
+                        );
+                        c.rect([110., 321., 390., 1.], GOLD);
+                        row(&mut c, 344., "Choose settlers", ExpeditionSetup, f);
+                        c.button(
+                            [110., 400., 217., 46.],
+                            "Start empty town",
+                            Start(false),
+                            f == Some(c.buttons.len()),
+                        );
+                        c.button(
+                            [335., 400., 165., 46.],
+                            if m.all_peoples {
+                                "8 peoples   >"
+                            } else {
+                                "3 peoples   >"
+                            },
+                            Peoples,
+                            f == Some(c.buttons.len()),
+                        );
+                        if !self.in_district
+                            && self.training.previous.is_none()
+                            && !self.guided()
+                            && self.studio.draft.is_none()
+                        {
+                            row(&mut c, 456., "World Atlas", RealmOp(atlas::Op::Open), f);
+                            if m.playing
+                                && self.city.region_independent()
+                                && self.city.town_sponsor()
+                            {
+                                row(&mut c, 512., "Sponsor from current town", Sponsor(None), f);
+                            } else if !m.playing {
+                                if let Some(i) = m.sponsor() {
+                                    let slot = m.slots.get(i).unwrap_or(&m.autosave);
+                                    row(&mut c, 512., "Sponsored settlement", Sponsor(Some(i)), f);
+                                    c.fitted(
+                                        110.,
+                                        565.,
+                                        390.,
+                                        0,
+                                        &format!("Open {} to choose new land", slot.name),
+                                        SOFT,
+                                    );
+                                }
+                            }
+                        }
                     }
                     Load | Save => {
                         let save = m.page == Save;
@@ -780,107 +852,40 @@ impl Meadow {
                     );
                 }
             } else {
-                c.text(656., 112., 1, "Visit a working settlement", GOLD);
-                for (i, name) in visits::NAMES.iter().enumerate() {
-                    c.button(
-                        [656., 151. + i as f32 * 51., 418., 42.],
-                        name,
-                        FieldTrip(i),
-                        f == Some(c.buttons.len()),
+                c.text(656., 112., 1, "Founding expedition", GOLD);
+                use observer_sim::meadow::settlers::Scenario;
+                for (i, scenario) in Scenario::ALL.into_iter().enumerate() {
+                    let y = 159. + i as f32 * 65.;
+                    c.text(
+                        656.,
+                        y,
+                        1,
+                        scenario.label(),
+                        if i == m.origin { GOLD } else { WHITE },
                     );
+                    c.fitted(656., y + 25., 415., 0, scenario.purpose(), SOFT);
                 }
+                c.fitted(
+                    656.,
+                    505.,
+                    410.,
+                    0,
+                    "Use Advanced Setup to change families and provisions.",
+                    WHITE,
+                );
             }
             c.button(
                 [656., 565., 418., 46.],
                 if m.roster {
-                    "Visit a working settlement"
+                    "View founding scenarios"
                 } else {
-                    "Edit party and supplies"
+                    "Advanced Setup"
                 },
                 Roster,
                 f == Some(c.buttons.len()),
             );
         } else if m.page == New {
-            c.panel([632., 91., 470., 153.], PINE);
-            c.text(656., 112., 1, "Free Play arrivals", GOLD);
-            if m.page == Root {
-                c.panel([632., 120., 470., 115.], PINE);
-                c.text(656., 137., 1, "Free Play", GOLD);
-                c.button(
-                    [656., 172., 418., 43.],
-                    "Start empty town",
-                    Start(false),
-                    f == Some(c.buttons.len()),
-                );
-            }
-            c.panel([632., 261., 470., 153.], PINE);
-            c.text(656., 282., 1, "Free Play region", GOLD);
-            c.text(
-                656.,
-                315.,
-                0,
-                "Choose a size. Open land from the map.",
-                WHITE,
-            );
-            c.button(
-                [656., 351., 418., 43.],
-                &format!(
-                    "{}   /   {:.1} km across   >",
-                    m.extent.label(),
-                    m.extent.metres() as f32 / 1000.
-                ),
-                MapSize,
-                f == Some(c.buttons.len()),
-            );
-            c.text(
-                656.,
-                145.,
-                0,
-                "Choose who moves into open districts.",
-                WHITE,
-            );
-            c.button(
-                [656., 181., 418., 43.],
-                if m.all_peoples {
-                    "All eight peoples  >"
-                } else {
-                    "Humans, Dwarves and Elves  >"
-                },
-                Peoples,
-                f == Some(c.buttons.len()),
-            );
-            c.panel([632., 431., 470., 205.], PINE);
-            c.button(
-                [871., 479., 203., 40.],
-                "Visit Match Day",
-                Festival,
-                f == Some(c.buttons.len()),
-            );
-            c.button(
-                [656., 579., 203., 40.],
-                "Visit Architecture",
-                Architecture,
-                f == Some(c.buttons.len()),
-            );
-            c.button(
-                [869., 579., 205., 40.],
-                "Visit Neighbours",
-                Neighbours,
-                f == Some(c.buttons.len()),
-            );
-            c.text(656., 446., 1, "Visit a neighborhood", GOLD);
-            c.button(
-                [656., 479., 203., 40.],
-                "House Walk",
-                HouseWalk,
-                f == Some(c.buttons.len()),
-            );
-            c.button(
-                [656., 529., 418., 40.],
-                "Living Street   /   Eight peoples",
-                LivingStreet,
-                f == Some(c.buttons.len()),
-            );
+            chart::draw(&mut c, m);
         }
         if let Some(([x, y, w, h], _)) = f
             .filter(|_| matches!(m.page, Settings(_)))

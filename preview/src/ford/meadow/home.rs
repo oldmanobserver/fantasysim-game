@@ -2,6 +2,7 @@
 use super::*;
 use std::path::Path;
 mod atlas;
+mod chart;
 mod draw;
 mod options;
 mod preferences;
@@ -33,6 +34,7 @@ enum Action {
     Go(PageLink),
     Resume,
     Pick,
+    Sponsor(Option<usize>),
     Launch(u8, bool),
     Skip(u8),
     Landscape,
@@ -83,6 +85,7 @@ struct Slot {
     occupied: bool,
     summary: String,
     name: String,
+    sponsor: bool,
     stamp: Option<std::time::SystemTime>,
 }
 #[derive(Default)]
@@ -108,6 +111,7 @@ pub(super) struct Menu {
     note: String,
     slots: [Slot; 6],
     autosave: Slot,
+    chart: Option<chart::Chart>,
     title_elapsed: f32,
     prefs: Prefs,
     session: settings::Session,
@@ -140,6 +144,15 @@ fn slot_path(base: &Path, index: usize) -> PathBuf {
     }
 }
 impl Menu {
+    fn sponsor(&self) -> Option<usize> {
+        self.slots
+            .iter()
+            .chain(std::iter::once(&self.autosave))
+            .enumerate()
+            .filter(|(_, s)| s.sponsor)
+            .max_by_key(|(_, s)| s.stamp)
+            .map(|(i, _)| i)
+    }
     fn latest(&self) -> Option<usize> {
         self.slots
             .iter()
@@ -175,7 +188,7 @@ impl Meadow {
         use observer_sim::meadow::settlers::{Camp, Scenario};
         let mut town = self.blank();
         town.world.landform = self.menu.landscape;
-        let site = [tile(41, 48), tile(62, 62), tile(88, 36)][self.menu.campsite].unwrap();
+        let site = chart::site(self.menu.campsite);
         let mask = if self.menu.tradition == 8 {
             255
         } else {
@@ -303,6 +316,7 @@ impl Meadow {
                 Slot {
                     occupied: true,
                     stamp: Some(time),
+                    sponsor: probe.region_independent() && probe.town_sponsor(),
                     name: probe
                         .town_name(probe.district_number())
                         .unwrap_or_else(|| probe.world.landform.label().to_owned()),
@@ -325,6 +339,7 @@ impl Meadow {
                 Slot {
                     occupied: true,
                     summary: "Unavailable".into(),
+                    sponsor: false,
                     name: String::new(),
                     stamp: None,
                 }
@@ -849,7 +864,30 @@ impl Meadow {
             },
             Go(Catalogue) => self.enter(Visits),
             Go(NewGame) => self.enter(ChooseStart),
+            Sponsor(source) => {
+                if let Some(i) = source {
+                    if self.menu.playing || self.menu.sponsor() != Some(i) {
+                        return;
+                    }
+                    self.choose_home(Read(i));
+                    if self.menu_open() {
+                        return;
+                    }
+                } else if self.menu.playing
+                    && self.city.region_independent()
+                    && self.city.town_sponsor()
+                {
+                    self.enter(Closed);
+                } else {
+                    return;
+                }
+                self.paused = true;
+                self.act(Button::RegionMap(region_map::Op::Open));
+            }
             Pick => {
+                self.menu.roster = false;
+                self.menu.origin = 1;
+                self.menu.tradition = 8;
                 self.menu.expedition_setup = false;
                 self.enter(New)
             }
