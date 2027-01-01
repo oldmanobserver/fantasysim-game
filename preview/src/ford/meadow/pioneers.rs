@@ -1,6 +1,7 @@
 //! A town-owned guide. No build commands or simulation rewards.
 use super::*;
 mod camp;
+mod graduation;
 mod guide;
 mod show;
 use super::super::ui::{width, Canvas, BG, GOLD, SOFT, WHITE};

@@ -9,6 +9,7 @@ impl Meadow {
         self.access.help = false;
         self.access.immersive = false;
         self.guide_story = false;
+        self.guide_graduation = false;
         self.guide_index = None;
         self.guide_hint = true;
         self.guide_read = None;

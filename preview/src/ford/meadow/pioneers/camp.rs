@@ -34,7 +34,7 @@ fn meet(c: &Camp, founder: Option<u64>) -> Lesson {
         text: if selected.is_some() {
             format!("{} belongs to a family of {}. Adults share work while children learn. Use Hint to see what this family's tradition means for the land.", p.name, kin)
         } else {
-            format!("{} and the other families brought supplies for their first days. Select a name in the camp list to follow one settler into town.",p.name)
+            format!("{} settlers have arrived with {} days of food. Select a name in the camp list to follow one settler into town.",c.people.len(),c.food_days())
         },
         hint: if selected.is_some() {
             format!(
@@ -111,7 +111,7 @@ pub(super) fn lesson(g: &Meadow, n: u8, founder: Option<u64>) -> Lesson {
             let unsafe_site=land.as_ref().is_some_and(|v|v.slope>50||v.flood>35);
             Lesson{
                 title: "Read the campsite",
-                text: "Resume time so adults can unload. Compare water, soil and timber. Flooding or a steep slope can block permanent shelter.".into(),
+                text: "Pan with WASD and zoom with the wheel. Compare water, soil and timber. Press Space to watch the adults unload.".into(),
                 hint: if unsafe_site {"Cabins need flood risk at most 35 and slope at most 50. Plan nearby homes. Resume to watch the crew unload."}else{"Resume at 1x. Watch adults unload. Leave neighboring land clear for water runs and later gathering."}.into(),
                 evidence: land.as_ref().map_or_else(||"Site survey unavailable".into(),|v| format!("Water {} / soil {} / timber {} / flood {} / slope {}",v.water,v.soil,v.timber,v.flood,v.slope)),
                 done: land.is_some() && c.hours>0 && a.kg()==0,visit: Some(13)
@@ -126,7 +126,7 @@ pub(super) fn lesson(g: &Meadow, n: u8, founder: Option<u64>) -> Lesson {
         },
         5 => Lesson{
             title: "The first night",
-            text: "At night adults take turns on watch while others sleep. Dawn records who went hungry, how much water was missing and who still needs shelter.".into(),
+            text: "At night adults stand watch while others sleep. Check hunger, water and shelter at dawn. Press F5 to save the town and Insert to load a save.".into(),
             hint: if !dawn {"Resume until the first 06:00. Follow a settler overnight to see their duty change."}else if c.hungry+c.dry>0 {"Leave gathering routes open. Check supplies again after the next dawn to see whether the shortage eases."}else{"Check the camp for exposed sleepers. Three people can share one tent or cabin."}.into(),
             evidence: format!("{} h in camp / {} hungry / {} L short / {} exposed",c.hours,c.hungry,c.dry,c.exposed()),
             done: dawn,visit: Some(0)

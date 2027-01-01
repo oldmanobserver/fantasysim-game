@@ -4,6 +4,7 @@ pub(in crate::ford::meadow) enum Action {
     Fold,
     Read,
     Hide,
+    Graduate(bool),
     Hint,
     Show,
     Jump(u8),
@@ -52,6 +53,18 @@ impl Meadow {
                 ));
                 self.guide_read = Some(n);
             }
+            Graduate(keep) => {
+                if !self.guide_graduation {
+                    return;
+                }
+                self.guide_graduation = false;
+                p.graduated = true;
+                p.hidden = !keep;
+                if !keep {
+                    self.message =
+                        "Your town is paused. Space resumes time. F1 opens the Field Guide.".into();
+                }
+            }
             Fold => p.folded = !p.folded,
             Hide => {
                 p.hidden = true;
@@ -70,6 +83,14 @@ impl Meadow {
             Advance(credit) => {
                 if credit && !lesson(self, p).done {
                     return;
+                }
+                if credit
+                    && (15..40).contains(&n)
+                    && !p.graduated
+                    && super::graduation::established(&self.city)
+                {
+                    self.guide_graduation = true;
+                    self.paused = true;
                 }
                 advance(&mut p, credit);
                 self.guide_hint = false;
@@ -260,6 +281,9 @@ pub(in crate::ford::meadow) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
         return;
     }
     let n = p.chapter.clamp(1, 40);
+    if g.guide_graduation {
+        return super::graduation::draw(c);
+    }
     if let Some(i) = g.guide_index {
         return index(c, p, i);
     }
