@@ -643,6 +643,7 @@ impl City {
             {
                 town.world.society.population.ages.insert(id, years * YEAR);
             }
+            town.opening_family(home, &family);
         }
         for _ in 0..5 {
             town.step();
@@ -663,6 +664,14 @@ fn living_street_has_a_school_and_families() -> Result<(), String> {
         .filter(|&&i| town.activity(i) == "Studying")
         .count();
     let home = town.showcase_home().unwrap();
+    let parents = town.home_partners(home).unwrap();
+    assert!(parents.iter().all(|&id| town.working_age(id)));
+    assert!(town
+        .world
+        .economy
+        .residents
+        .keys()
+        .any(|&id| town.close_kin(home, id).1 == Some(parents)));
     assert!(town
         .world
         .economy

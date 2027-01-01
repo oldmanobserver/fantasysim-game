@@ -280,6 +280,34 @@ impl City {
                     .is_none_or(|(i, d, n)| known(i) && d <= now && n >= 0)
         })
     }
+    pub fn home_partners(&self, home: Id) -> Option<[u64; 2]> {
+        let family = self.world.society.population.families.get(&home)?;
+        Some([family.head, family.partner?.0])
+    }
+
+    // Living Street opens on an established family. This never runs in free
+    // play, where the population clock owns weddings, births and inheritance.
+    pub(super) fn opening_family(&mut self, home: Id, members: &[u64]) {
+        let &[a, b, ref rest @ ..] = members else {
+            return;
+        };
+        let w = &mut self.world;
+        let parents = [a, b];
+        let p = &mut w.society.population;
+        let f = p.families.entry(home).or_default();
+        f.head = a;
+        f.founder = a;
+        f.partner = Some((b, 0));
+        p.ages.insert(a, 38 * YEAR);
+        p.ages.insert(b, 37 * YEAR);
+        let roots = w.economy.residents[&a].ancestry | w.economy.residents[&b].ancestry;
+        for &child in rest {
+            if p.ages.get(&child).is_some_and(|age| *age < 16 * YEAR) {
+                w.economy.residents.get_mut(&child).unwrap().ancestry = roots;
+                f.parents.insert(child, parents);
+            }
+        }
+    }
     pub(in crate::meadow) fn close_kin(
         &self,
         home: Id,
