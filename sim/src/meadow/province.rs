@@ -1,6 +1,7 @@
 //! Sparse regions. Local tile addresses stay short and globally unique when
 //! paired with a district. Only founded districts allocate a street simulation.
 use super::*;
+mod festival;
 mod freight;
 pub use freight::{Wagon, LOAD};
 
