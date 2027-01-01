@@ -2226,6 +2226,11 @@ impl Meadow {
                 let y = height(floor(a)) + (height(floor(b)) - height(floor(a))) * self.clock;
                 self.flight.goal = y;
                 self.camera.target = V::new(p.x, 0.55, p.z);
+                if let Focus::Person(who) = f {
+                    if let Some((pos, _)) = view::expedition_position(self, who) {
+                        self.camera.target = pos + V::Y * 0.35;
+                    }
+                }
                 if floor(a) != floor(b) {
                     self.flight.y = y;
                     self.camera.target.y =

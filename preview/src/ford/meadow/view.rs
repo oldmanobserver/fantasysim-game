@@ -1309,6 +1309,42 @@ impl Meadow {
     }
 }
 
+pub(super) fn expedition_position(g: &Meadow, id: u64) -> Option<(V, bool)> {
+    use observer_sim::meadow::settlers::Duty;
+    let c = g.city.world.camp.as_ref()?;
+    let person = c.people.get(&id)?;
+    let index = c.people.keys().position(|&who| who == id)?;
+    let hour = ((g.city.world.ticks % 30) as f32 + g.clock) / 30.;
+    let base = point(c.site);
+    let mut pos = base
+        + V::new(
+            (index % 3) as f32 * 0.95 - 0.95,
+            0.,
+            (index / 3) as f32 * 0.87,
+        );
+    let mut walking = false;
+    if let Some(path) = c.field.routes.get(&id).filter(|path| path.len() > 1) {
+        let along = ((hour.min(1. - hour) * 3.).clamp(0., 1.)) * (path.len() - 1) as f32;
+        let step = (along as usize).min(path.len() - 2);
+        pos = point(path[step]).lerp(point(path[step + 1]), along - step as f32)
+            + (pos - base) * 0.26;
+        walking = along < (path.len() - 1) as f32;
+    } else if person.duty == Duty::Watch {
+        let a = hour * std::f32::consts::TAU;
+        pos = base + V::new(3.3 * a.cos(), 0., 3.6 * a.sin());
+        walking = true;
+    } else if person.duty == Duty::Sleep && (index / 3) < (c.pitched + c.cabins()) as usize {
+        let cabin = index / 3 < c.cabins() as usize;
+        pos = base
+            + V::new(
+                (index / 3) as f32 * 2.1 - 1.05 + ((index % 3) as f32 - 1.) * 0.45,
+                0.1,
+                if cabin { 2.5 } else { -1.6 },
+            );
+    }
+    pos.y += g.relief.rise(pos) + 0.04;
+    Some((pos, walking))
+}
 pub fn people(g: &Meadow) -> Mesh {
     let mut mesh = crowd(g, None, g.layer);
     if g.layer == 0 {
@@ -1337,29 +1373,42 @@ pub fn people(g: &Meadow) -> Mesh {
                 );
             }
             for i in 0..(camp.stores.wagons + camp.cargo.wagons).min(camp.people.len() as u32) {
-                figures::cart(
-                    &mut mesh,
-                    ground(2.3, i as f32),
-                    V::Z,
-                    0.,
-                    camp.cargo.food > 0,
-                    true,
-                );
+                let at = ground(2.3, i as f32 * 1.6 - 0.6);
+                if i < camp.cargo.horses + camp.stores.horses {
+                    figures::coach_model(
+                        &mut mesh,
+                        at,
+                        V::Z,
+                        0.,
+                        camp.cargo.food > 0,
+                        false,
+                        false,
+                    );
+                } else {
+                    figures::cart(&mut mesh, at, V::Z, 0., false, true);
+                }
             }
-            for (index, (&id, p)) in camp.people.iter().enumerate() {
-                let pos = ground((index % 3) as f32 * 0.95 - 0.95, (index / 3) as f32 * 0.87);
+            for (&id, p) in &camp.people {
+                let Some((pos, walking)) = expedition_position(g, id) else {
+                    continue;
+                };
                 let first = mesh.0.len();
                 figures::visitors::resident(
                     &mut mesh,
-                    0.,
+                    g.time() * 5.,
                     p.ancestry,
                     id as u32,
                     g.camera.radius,
-                    false,
+                    walking,
                     None,
                 );
                 let scale = if p.adult() { 1. } else { 0.68 };
                 for v in &mut mesh.0[first..] {
+                    if p.duty == observer_sim::meadow::settlers::Duty::Sleep {
+                        let y = v[1];
+                        v[1] = 0.14 - v[2];
+                        v[2] = y - 0.32;
+                    }
                     v[0] = pos.x + scale * v[0];
                     v[1] = pos.y + scale * v[1];
                     v[2] = pos.z + scale * v[2];
