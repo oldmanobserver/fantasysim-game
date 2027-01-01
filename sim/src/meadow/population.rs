@@ -253,6 +253,32 @@ impl City {
             if !deceased.is_empty() && deceased.len() < members.len() {
                 self.world.society.mourn(home, day);
             }
+            // Children living independently still mourn a parent. Likewise,
+            // surviving parents are affected by the loss of a grown child.
+            if !deceased.is_empty() {
+                let p = &self.world.society.population;
+                let mut affected = std::collections::BTreeSet::new();
+                for family in p.families.values() {
+                    for (child, parents) in &family.parents {
+                        if deceased.contains(child) {
+                            for parent in parents {
+                                if let Some(r) = self.world.economy.residents.get(parent) {
+                                    affected.insert(r.home);
+                                }
+                            }
+                        } else if parents.iter().any(|id| deceased.contains(id)) {
+                            if let Some(r) = self.world.economy.residents.get(child) {
+                                affected.insert(r.home);
+                            }
+                        }
+                    }
+                }
+                for other in affected {
+                    if other != home && self.world.plots.contains_key(&other) {
+                        self.world.society.mourn(other, day);
+                    }
+                }
+            }
             for id in deceased {
                 let w = &mut self.world;
                 let r = w.economy.residents.remove(&id).unwrap();
@@ -470,6 +496,17 @@ fn live_cohorts() {
     assert!(!c.world.economy.residents.contains_key(&id));
     assert_eq!(c.world.society.population.deaths, 1);
     let memorial = &c.world.society.population.memorials[&id];
+    assert!(c.world.society.population.families.values().all(|f| f
+        .parents
+        .iter()
+        .filter(|(_, p)| p.contains(&id))
+        .all(
+            |(child, _)| c.world.economy.residents.get(child).is_none_or(|r| c
+                .world
+                .society
+                .needs
+                .contains_key(&r.home))
+        )));
     assert_eq!(memorial.age, 80 * YEAR);
     assert!(c
         .family_lines(Some(memorial.home))
