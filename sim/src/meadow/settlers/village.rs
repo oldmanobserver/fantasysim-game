@@ -28,6 +28,12 @@ impl Camp {
         )
     }
     pub(super) fn crop_shares(&mut self, grain: u32) {
+        // Faith communities agree at departure to pool their harvest.
+        // This is a share of the actual crop, never a bonus ration.
+        if self.scenario == Scenario::Religious {
+            self.stores.food += grain;
+            return;
+        }
         if let Some(grower) = self.people.values().find(|p| p.skill == Skill::Gardening) {
             let share = grain / 4;
             *self.village.grain.entry(grower.family).or_default() += share;
@@ -153,4 +159,28 @@ fn recurring_work_and_no_demand() {
     assert_eq!(withdrawn.stores.timber, timber);
     let bytes = serde_json::to_vec(&c).unwrap();
     assert_eq!(c, serde_json::from_slice(&bytes).unwrap());
+}
+
+#[test]
+fn harvest_obligations_only_divide_real_food() {
+    for scenario in Scenario::ALL {
+        let (_, mut c) = tests::camp(scenario);
+        let before = c.cargo;
+        c.crop_shares(0);
+        assert_eq!(c.stores.food, 0);
+        c.crop_shares(20);
+        let held = c.village.grain.values().sum::<u32>();
+        assert_eq!(c.stores.food + held, 20);
+        assert_eq!(
+            held,
+            if scenario == Scenario::Religious {
+                0
+            } else {
+                5
+            }
+        );
+        assert_eq!(before, c.cargo);
+        let restored: Camp = serde_json::from_slice(&serde_json::to_vec(&c).unwrap()).unwrap();
+        assert_eq!(restored, c);
+    }
 }

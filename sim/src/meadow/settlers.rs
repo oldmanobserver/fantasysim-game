@@ -44,6 +44,16 @@ impl Scenario {
             Self::Sponsored => "Sponsored colony",
         }
     }
+    pub fn purpose(self) -> &'static str {
+        match self {
+            Self::Wilderness => "Scout food and safe shelter",
+            Self::Homesteaders => "Save seed and feed the herd",
+            Self::Merchants => "Find buyers or live on reserves",
+            Self::Religious => "Share the full harvest",
+            Self::Refugees => "Mend clothes and cover dependants",
+            Self::Sponsored => "Establish an independent settlement",
+        }
+    }
     fn cargo(self) -> Result<Stores, String> {
         let mut s = Stores {
             food: 30,
@@ -397,11 +407,12 @@ impl Camp {
 
     pub fn summary(&self) -> String {
         format!(
-            "{} / {} people / {} kg packed / {} meals",
+            "{} / {} people / {} kg packed / {} meals / {}",
             self.scenario.label(),
             self.people.len(),
             self.cargo.kg(),
-            self.stores.food + self.cargo.food
+            self.stores.food + self.cargo.food,
+            self.scenario.purpose()
         )
     }
 }
