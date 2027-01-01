@@ -57,7 +57,7 @@ pub(super) fn draw(
     (w, d): (f32, f32),
     id: Id,
     style: u8,
-    grade: u8,
+    (grade, levels): (u8, usize),
     kind: &str,
 ) {
     let n = noise(id.into());
@@ -83,6 +83,7 @@ pub(super) fn draw(
         } else {
             0.
         } + f32::from(grade) * 0.38;
+    let h = h.max((levels - 1) as f32 * 1.2 + 0.94);
     let wall = if stone {
         ROCK
     } else {
@@ -94,8 +95,23 @@ pub(super) fn draw(
         let frame = door + V::X * side * (width - 0.043);
         block(m, frame, 0.085, h, 0.105, WOOD);
         let win = door + V::X * width * 0.58 * side;
-        for level in 0..=u8::from(h > 1.22) {
-            let a = win + V::Y * (0.24 + f32::from(level) * 0.6);
+        for level in 0..levels {
+            let a = win + V::Y * (0.24 + level as f32 * 1.2);
+            if level > 0 {
+                block(
+                    m,
+                    q + V::Y * (level as f32 * 1.2 - 0.045),
+                    2. * width + 0.046,
+                    0.06,
+                    2. * depth + 0.046,
+                    WOOD,
+                );
+                for z in [-0.46, 0.46] {
+                    let pane = q + V::new(side * width, 0.24 + level as f32 * 1.2, depth * z);
+                    block(m, pane, 0.05, 0.33, 0.34, WOOD);
+                    block(m, pane + V::Y * 0.03, 0.061, 0.27, 0.25, CREAM);
+                }
+            }
             block(m, a, 0.29, 0.285, 0.06, DARK);
             block(m, a + V::new(0., 0.028, 0.023), 0.235, 0.222, 0.024, CREAM);
             block(m, a + V::Z * 0.04, 0.034, 0.285, 0.03, WOOD);
@@ -386,7 +402,7 @@ fn venue_roofs_and_market_stands_fit_the_footprint() {
         for style in 0..3 {
             for (w, d) in [(1., 1.), (1., 3.), (2., 2.), (3., 1.)] {
                 let mut m = Mesh::default();
-                draw(&mut m, V::ZERO, (w, d), 103, style, 0, k);
+                draw(&mut m, V::ZERO, (w, d), 103, style, (0, 1), k);
                 assert!(!m.0.is_empty());
                 for v in m.0 {
                     assert!(

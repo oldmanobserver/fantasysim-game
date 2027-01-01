@@ -15,7 +15,7 @@ const THREAD: [Color; 8] = [
 
 #[derive(Default, Clone, Copy)]
 pub(super) struct Weave {
-    roots: u8,
+    pub(super) roots: u8,
     owners: [u8; 6],
 }
 

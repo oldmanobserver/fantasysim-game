@@ -102,6 +102,7 @@ impl Meadow {
             })
     }
     pub(super) fn focus_property(&mut self, id: Id, visit: bool) {
+        self.floors = Default::default();
         self.release_focus();
         let layer = floor(id);
         let root = self

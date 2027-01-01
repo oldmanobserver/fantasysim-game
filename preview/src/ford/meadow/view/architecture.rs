@@ -563,7 +563,7 @@ fn oriel(m: &mut Mesh, p: V, h: f32, clay: Color, wall: Color) {
     if h > 1.4 {
         face(
             m,
-            p + V::new(0., 0.806, 0.818),
+            p + V::new(0., 0.944, 0.818),
             V::X * 0.268,
             V::Y * 0.036,
             OAK,
@@ -732,6 +732,7 @@ fn flowers(m: &mut Mesh, q: V, out: V, along: V, key: u32) {
 pub(super) struct Facade {
     craft: u8,
     pub grade: u8,
+    pub storeys: usize,
     pub features: u8,
     pub house: u32,
     pub culture: u8,
@@ -747,6 +748,7 @@ impl Facade {
             .as_ref()
             .map_or_else(Self::default, |m| Self {
                 grade: m.grade(id),
+                storeys: city.home_storeys(id),
                 features: m.features(id),
                 house: city.heraldry(id),
                 culture: if city.elves(id) {
@@ -759,7 +761,8 @@ impl Facade {
                 craft: 0,
             });
         if floor(id) == 0 {
-            facade.craft = city.operator(id);
+            facade.storeys = facade.storeys.max(1);
+            facade.craft = city.home_design(id);
         }
         facade
     }
@@ -838,10 +841,24 @@ pub(super) fn residence(m: &mut Mesh, p: V, k: Use, id: Id, repaired: bool, stat
     let vacant = state.vacancy.is_some();
     let key = hash(u32::from(id) + 172);
     let civic = matches!(k, Clinic | School);
-    let tall = grade > 0 || civic || k == Industry || key % 7 < 3;
-    let y = if tall { 1.51 } else { 0.95 } + noise(key) * 0.24;
+    // Align occupied floors with the 0.15 plinth and the gallery stair rise.
+    // Only roof pitch, ridge direction and detailing vary between neighbours.
+    let home = k == Homes;
+    let levels = if home {
+        state.storeys.clamp(1, 4)
+    } else {
+        1 + usize::from(civic || k == Industry || key % 7 < 3)
+    };
+    let tall = levels > 1;
+    let floor_at = |level: usize| 0.15 + 0.836 * level as f32;
+    let y = if home {
+        floor_at(levels.min(2))
+    } else {
+        (if tall { 1.51 } else { 0.95 }) + noise(key) * 0.24
+    };
+    let upper = if home { floor_at(1) } else { 0.855 };
     let pitch = 0.73 + noise(key ^ 519) * 0.54;
-    let eaves = y + if grade == 2 { 0.68 } else { 0. };
+    let eaves = if home { floor_at(levels) } else { y };
     let style = match k {
         School => 3.,
         Clinic => 2.,
@@ -873,26 +890,43 @@ pub(super) fn residence(m: &mut Mesh, p: V, k: Use, id: Id, repaired: bool, stat
     let wall = if worn {
         [0.39, 0.315, 0.225]
     } else if grade > 0 {
-        [0.98, 0.81, 0.51]
+        match state.craft {
+            1 => [0.78, 0.683, 0.541],
+            2 => [0.922, 0.856, 0.596],
+            _ => [
+                [0.98, 0.81, 0.51],
+                [0.903, 0.667, 0.421],
+                [0.953, 0.838, 0.701],
+            ][(key % 3) as usize],
+        }
     } else {
         wall
     };
-    if grade == 2 {
-        let sill = p + V::Y * y;
-        block(m, sill, 1.54, 0.68, 1.32, wall);
+    for level in 2..levels {
+        let sill = p + V::Y * floor_at(level);
+        let plaster = if level == 2 {
+            wall
+        } else {
+            wall.map(|v| v * 0.92)
+        };
+        block(m, sill, 1.54, 0.836, 1.32, plaster);
         block(m, sill, 1.65, 0.072, 1.42, OAK);
         for s in [-1., 1.] {
-            let front = sill + V::new(0., 0.36, 0.672 * s);
+            let front = sill + V::new(0., 0.43, 0.672 * s);
             for x in [-0.72, -0.24, 0.24, 0.72] {
-                face(m, front + V::X * x, V::X * 0.028, V::Y * 0.33, OAK);
+                face(m, front + V::X * x, V::X * 0.028, V::Y * 0.403, OAK);
             }
             for x in [-0.48, 0., 0.48] {
                 arched(m, front + V::X * x, V::X, V::Z * s, 0.145, 0.212);
             }
-            let side = sill + V::new(0.78 * s, 0.36, 0.);
+            let side = sill + V::new(0.78 * s, 0.43, 0.);
             for z in [-0.32, 0.32] {
                 arched(m, side + V::Z * z, V::Z, V::X * s, 0.14, 0.19);
             }
+        }
+        // Only the highest floor has the household's viewing balcony.
+        if level + 1 != levels {
+            continue;
         }
         let balcony = sill + V::Z * 0.795;
         block(m, balcony, 1.58, 0.068, 0.32, OAK);
@@ -916,10 +950,17 @@ pub(super) fn residence(m: &mut Mesh, p: V, k: Use, id: Id, repaired: bool, stat
         );
     }
     block(m, p, 1.55, 0.15, 1.34, ROCK);
-    block(m, p + V::Y * 0.15, 1.46, y - 0.15, 1.25, wall);
+    block(
+        m,
+        p + V::Y * 0.15,
+        1.46,
+        (if tall { upper } else { y }) - 0.15,
+        1.25,
+        wall,
+    );
     if tall {
-        block(m, p + V::Y * 0.77, 1.59, 0.085, 1.37, OAK);
-        block(m, p + V::Y * 0.855, 1.55, y - 0.855, 1.32, wall);
+        block(m, p + V::Y * (upper - 0.085), 1.59, 0.085, 1.37, OAK);
+        block(m, p + V::Y * upper, 1.55, y - upper, 1.32, wall);
     }
     // Turn some ridge lines across the street, fitting the long half-timbered
     // attic to the shorter front wall without reversing triangle winding.
@@ -944,7 +985,7 @@ pub(super) fn residence(m: &mut Mesh, p: V, k: Use, id: Id, repaired: bool, stat
             v[2] = p.z - dx * 0.876;
         }
     }
-    let bay = if k == Homes && !(key >> 9).is_multiple_of(3) {
+    let bay = if k == Homes && levels <= 2 && !(key >> 9).is_multiple_of(3) {
         let sign = if key & 16 == 0 { 1. } else { -1. };
         oriel(m, p + V::X * (sign * 0.463), y, clay, wall);
         sign
@@ -958,8 +999,8 @@ pub(super) fn residence(m: &mut Mesh, p: V, k: Use, id: Id, repaired: bool, stat
     ][(key % 3) as usize];
     for s in [-1., 1.] {
         for level in 0..=usize::from(tall) {
-            let bottom = if level == 0 { 0.14 } else { 0.85 };
-            let top = if level == 0 && tall { 0.77 } else { y };
+            let bottom = if level == 0 { 0.14 } else { upper - 0.005 };
+            let top = if level == 0 && tall { upper - 0.085 } else { y };
             let z = if level == 0 { 0.63 } else { 0.667 };
             let f = p + V::new(0., (top + bottom) * 0.5, z * s);
             let up = V::Y * ((top - bottom) * 0.5);
@@ -1148,7 +1189,7 @@ pub(super) fn residence(m: &mut Mesh, p: V, k: Use, id: Id, repaired: bool, stat
         m.ring((top + V::Y * 0.72).to_array(), 0.069, 0.014, 0.178, 6, GLOW)
     }
     if k == Homes && !worn {
-        let sill = if tall { 0.838 } else { 0.18 };
+        let sill = if tall { upper + 0.129 } else { 0.234 };
         for side in [-1., 1.] {
             let front = if bay == side { 0.855 } else { 0.71 };
             let q = p + V::new(0.463 * side, sill, front);
@@ -1352,6 +1393,7 @@ mod tests {
                     false,
                     Facade {
                         grade: grade as u8,
+                        storeys: [1, 1, 1, 2, 2, 3, 4, 4][grade],
                         house: grade as u32,
                         features: if grade >= 4 { 7 } else { 0 },
                         ..Default::default()
@@ -1470,6 +1512,40 @@ mod tests {
         }
     }
     #[test]
+    fn house_walk_window_rows_follow_the_completed_floors() -> Result<(), String> {
+        let city = City::house_walk([36, 12, 16, 30, 24])?;
+        for (x, count) in [
+            (33, 1),
+            (34, 2),
+            (36, 2),
+            (39, 3),
+            (43, 4),
+            (48, 2),
+            (50, 3),
+            (52, 4),
+        ] {
+            let id = tile(x, 45).unwrap();
+            let state = Facade::at(&city, id);
+            assert_eq!(state.storeys, count);
+            let mut m = Mesh::default();
+            residence(&mut m, V::ZERO, Homes, id, false, state);
+            for level in 0..count {
+                let y = 0.15 + 0.836 * level as f32;
+                assert!(
+                    m.0.iter().any(|v| v[3..] == GLASS
+                        && v[0].abs() > 0.73
+                        && (y + 0.12..y + 0.68).contains(&v[1])),
+                    "House {x}, floor {level}"
+                );
+            }
+            assert!(m
+                .0
+                .iter()
+                .any(|v| v[3] == 18. && (v[1] - 0.15 - 0.836 * count as f32).abs() < 0.001));
+        }
+        Ok(())
+    }
+    #[test]
     fn neighborhood_silhouettes() {
         let model = |grade, wear, vacancy| {
             let mut mesh = Mesh::default();
@@ -1482,6 +1558,7 @@ mod tests {
                 false,
                 Facade {
                     craft: 0,
+                    storeys: 1,
                     culture: 0,
                     features: 0,
                     house: 0,
@@ -1507,6 +1584,7 @@ mod tests {
                 false,
                 Facade {
                     grade: 7,
+                    storeys: 4,
                     features: 7,
                     culture,
                     ..Default::default()
@@ -1524,7 +1602,7 @@ mod tests {
         assert!(model(3, 0, None).len() > manor.len());
         assert!(model(1, 0, None) != original);
         let peak = |vertices: &[[f32; 6]]| vertices.iter().map(|v| v[1]).fold(0f32, f32::max);
-        assert!(peak(&manor) > peak(&original) + 0.5);
+        assert!(peak(&estate(0)) > peak(&original) + 2.);
         let vacant = model(0, 6, Some(false));
         assert!(model(0, 6, Some(true)).len() > vacant.len());
         assert!(vacant != original && manor == model(2, 0, None));

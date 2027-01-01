@@ -16,6 +16,81 @@ const JADE: Color = [0.025, 0.328, 0.234];
 const GLOW: Color = [19., 1., 0.];
 
 pub(in crate::ford::meadow) fn interior_key(g: &Meadow) -> Option<(Id, i32)> {
+    candidate(g).filter(|&(site, _)| g.floor_mode(site) != floors::Mode::Exterior)
+}
+
+fn dwelling(g: &Meadow, id: Id) -> bool {
+    g.city
+        .world
+        .lots
+        .get(&id)
+        .is_some_and(|lot| lot.kind == Homes)
+        && g.city.world.plots.contains_key(&id)
+}
+
+pub(in crate::ford::meadow) fn storeys(g: &Meadow, id: Id) -> usize {
+    if dwelling(g, id) {
+        g.city.home_storeys(id)
+    } else {
+        workplace::storeys(g, id)
+    }
+}
+pub(in crate::ford::meadow) fn rise(g: &Meadow, id: Id) -> f32 {
+    if dwelling(g, id) {
+        gallery::Stairs::RISE
+    } else {
+        workplace::RISE
+    }
+}
+
+// Classify poses by their actual feet, before seated or sleeping adjustments.
+// Sampling after the route calculation keeps the camera with the traveller on stairs.
+pub(super) struct Stack {
+    site: Id,
+    base: f32,
+    step: f32,
+    count: usize,
+    mode: floors::Mode,
+}
+impl Stack {
+    pub(super) fn new(g: &Meadow, layer: Id) -> Option<Self> {
+        let (site, _) = interior_key(g)?;
+        let count = storeys(g, site);
+        if floor(site) != layer || count < 2 {
+            return None;
+        }
+        let base = if let Some(s) = g.city.world.services.sites.get(&site) {
+            point(site).y
+                + 0.128
+                + if layer == 0 {
+                    homestead::level(g, &s.kind.cells(site)?)
+                } else {
+                    0.
+                }
+        } else {
+            visit::layout(g, site)?.1.y
+        };
+        Some(Self {
+            site,
+            base,
+            step: rise(g, site),
+            count,
+            mode: g.floor_mode(site),
+        })
+    }
+    pub(super) fn place(&self, g: &Meadow, who: u64, p: &mut V) -> bool {
+        let level = (((p.y - self.base) / self.step + 0.22).floor() as usize).min(self.count - 1);
+        let watched = g
+            .visit
+            .is_some_and(|v| v.site == self.site && v.person == who);
+        if watched {
+            g.record_floor(self.site, who, level);
+        }
+        p.y += self.mode.extra(level);
+        watched || self.mode.visible(level)
+    }
+}
+pub(in crate::ford::meadow) fn candidate(g: &Meadow) -> Option<(Id, i32)> {
     if let Some(root) = visit::room_for(g) {
         return Some((
             root,
@@ -29,7 +104,7 @@ pub(in crate::ford::meadow) fn interior_key(g: &Meadow) -> Option<(Id, i32)> {
     if g.camera.radius > 11.3 || g.in_district {
         return None;
     }
-    let cam = g.surface_camera();
+    let cam = g.base_camera();
     if cam.radius > 11.3 {
         return None;
     }
@@ -309,17 +384,19 @@ pub(super) fn reveal(g: &Meadow, m: &mut Mesh, start: usize, p: V, id: Id, front
         }
     }
     if focus.kind == Homes {
-        home::furnish(
-            m,
-            focus,
-            eye(octant, front, sign),
-            id.into(),
-            &home::furnished_plan(g, id),
-        );
+        let plan = home::furnished_plan(g, id);
+        let mode = g.floor_mode(id);
+        for n in 0..plan.storeys {
+            if mode.visible(n) {
+                let mut room = focus;
+                room.origin.y += mode.extra(n);
+                home::furnish_floor(m, room, eye(octant, front, sign), id.into(), &plan, n);
+            }
+        }
         return;
     }
     for (index, room) in rooms.into_iter().enumerate() {
-        workplace::furnish(
+        draw_workplace(
             g,
             id,
             m,
@@ -327,6 +404,17 @@ pub(super) fn reveal(g: &Meadow, m: &mut Mesh, start: usize, p: V, id: Id, front
             eye(octant, front, sign),
             u32::from(id) + index as u32,
         );
+    }
+}
+
+fn draw_workplace(g: &Meadow, id: Id, m: &mut Mesh, room: Room, view: V, seed: u32) {
+    let mode = g.floor_mode(id);
+    for n in 0..workplace::storeys(g, id) {
+        if mode.visible(n) {
+            let mut at = room;
+            at.origin.y += n as f32 * workplace::RISE + mode.extra(n);
+            workplace::furnish(g, id, m, at, view, seed, n);
+        }
     }
 }
 
@@ -517,7 +605,7 @@ pub(super) fn institution(g: &Meadow, m: &mut Mesh, start: usize, id: Id, front:
     for side in [-1., 1.] {
         let q = V::new(side * r * 0.48, 0.116, -0.19);
         let room = Room::new(q, V::new(r * 0.574, 1.28, r * 0.974), kind, style);
-        workplace::furnish(g, id, m, room, facing, u32::from(id) + u32::from(side > 0.));
+        draw_workplace(g, id, m, room, facing, u32::from(id) + u32::from(side > 0.));
         let flag = V::new(side * (r - 0.17), 0.08, r - 0.214);
         block(m, flag, 0.078, 1.19, 0.078, WOOD);
         let tint = if site.staff == 0 {
@@ -693,7 +781,7 @@ fn cutaway_faces_the_view_and_keeps_the_working_floor() {
     for kind in [Clinic, School, Industry, Commerce, Farms] {
         let mut mesh = Mesh::default();
         let room = Room::new(V::ZERO, V::ONE, kind, 0);
-        workplace::furnish(&g, 74, &mut mesh, room, V::Z, 74);
+        workplace::furnish(&g, 74, &mut mesh, room, V::Z, 74, 0);
         assert!(mesh.0.len() > 500 && mesh.0.len().is_multiple_of(3));
         assert!(mesh.0.iter().all(|v| v[..3].iter().all(|n| n.is_finite())));
         assert!(!mesh

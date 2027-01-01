@@ -2,6 +2,8 @@
 //! pair of stations. The positions match the approach lanes used by visit.
 use super::*;
 mod civic;
+pub(super) mod levels;
+pub(in crate::ford::meadow) use levels::{storeys, RISE};
 mod fittings;
 pub(in crate::ford::meadow) mod shelter;
 pub(in crate::ford::meadow::view) mod sports;
@@ -13,7 +15,20 @@ const RIGHT: V = V::new(0.445, 0., -0.272);
 const NEAR: V = V::new(-0.445, 0., 0.272);
 const COUNTER: V = V::new(0.445, 0., 0.272);
 
-pub(super) fn furnish(g: &Meadow, id: Id, m: &mut Mesh, room: Room, view: V, seed: u32) {
+pub(super) fn furnish(
+    g: &Meadow,
+    id: Id,
+    m: &mut Mesh,
+    room: Room,
+    view: V,
+    seed: u32,
+    level: usize,
+) {
+    let count = storeys(g, id);
+    if count > 1 {
+        levels::Deck { level, count }.draw(g, id, m, room, view, seed);
+        return;
+    }
     let site = g.city.world.services.sites.get(&id);
     if site.is_none() && !matches!(room.kind, Commerce | Farms | Industry | Clinic | School) {
         return;

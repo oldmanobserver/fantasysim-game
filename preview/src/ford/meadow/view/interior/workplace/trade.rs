@@ -254,7 +254,8 @@ impl Trade<'_> {
         let h = half(plan);
         let tint = if self.venue == "Pub" { JADE } else { BRICK };
         let wood = if self.worn { ROCK } else { OAK };
-        for i in 0..plan.indoor_pairs() {
+        // The second indoor party sits above the stair in a deep taproom.
+        for i in 0..plan.indoor_pairs().min(1) {
             pair(m, origin + table_at(plan, i), tint);
         }
         patio(m, origin, plan, tint);

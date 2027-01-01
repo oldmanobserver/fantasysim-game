@@ -157,7 +157,7 @@ pub(super) fn top(c: &mut Canvas<Button>, g: &Meadow) {
     };
     c.button([526., 9., 152., 29.], &coins, Tray(6), f.arrears > 0);
     crown(c, 530., 18.);
-    if g.tray == 0 && !g.guided() && standard(g) {
+    if g.tray == 0 && !g.guided() && standard(g) && g.floor_site().is_none() {
         if let Some(i) = g.pinned {
             let (name, _, state) = g.city.world.objectives.cards()[i].clone();
             c.button(

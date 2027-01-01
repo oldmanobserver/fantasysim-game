@@ -657,12 +657,15 @@ pub(super) fn draw(
             if state.grade >= 3 && w >= 3. {
                 for side in [-1., 1.] {
                     let wing = q + V::new(side * (dwelling.half.x + 0.54), 0., -0.18);
-                    let h =
-                        1.2 + if hash(state.house) % 2 == 1 && side > 0. {
-                            0.61
-                        } else {
-                            0.
-                        } + 0.19 * f32::from(state.grade - 3);
+                    // Wings share the main house's joist heights. A shorter
+                    // service wing still gets a full window for each level.
+                    let main = state.storeys.clamp(1, 4);
+                    let wing_levels = if hash(state.house) % 2 == 1 && side > 0. {
+                        main.min(3)
+                    } else {
+                        (main - 1).max(1)
+                    };
+                    let h = 0.15 + 0.836 * wing_levels as f32;
                     block(
                         m,
                         wing,
@@ -697,8 +700,19 @@ pub(super) fn draw(
                     } else {
                         roof(m, wing + V::Y * h, 1.12, 1.29, 0.58, SLATE);
                     }
-                    for y in [0.46, 0.95] {
-                        block(m, wing + V::new(0., y, 0.56), 0.28, 0.31, 0.04, WOOD);
+                    for level in 0..wing_levels {
+                        let at = wing + V::new(0., 0.398 + 0.836 * level as f32, 0.56);
+                        block(m, at, 0.348, 0.345, 0.04, WOOD);
+                        block(
+                            m,
+                            at + V::new(0., 0.037, 0.024),
+                            0.273,
+                            0.27,
+                            0.018,
+                            [0.035, 0.12, 0.145],
+                        );
+                        block(m, at + V::new(0., 0.037, 0.037), 0.029, 0.27, 0.014, WOOD);
+                        block(m, at + V::new(0., 0.181, 0.037), 0.273, 0.026, 0.014, WOOD);
                     }
                 }
             }

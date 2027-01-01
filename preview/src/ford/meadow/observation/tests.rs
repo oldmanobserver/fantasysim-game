@@ -205,6 +205,14 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
         "school",
         "day_log",
         "profiles",
+        "walk_controls",
+        "walk_spread",
+        "walk_library",
+        "walk_hospital",
+        "walk_brewery",
+        "walk_townhouse",
+        "walk_estate",
+        "walk_workshop",
         "house_walk",
         "cottage_walk",
         "family_walk",
@@ -313,6 +321,32 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
                     g.track_walker(0.15);
                 }
                 assert!((3..=8).contains(&g.observation.events.len()));
+                g.refresh();
+            }
+            "walk_controls" | "walk_spread" | "walk_library" | "walk_hospital" | "walk_brewery"
+            | "walk_townhouse" | "walk_workshop" | "walk_estate" => {
+                g = Meadow::from_city(City::house_walk([36, 12, 16, 30, 24])?);
+                g.size = (1280, 720);
+                g.paused = true;
+                g.walk_stop = Some(0);
+                let stop = match name {
+                    "walk_library" => 9,
+                    "walk_hospital" => 10,
+                    "walk_brewery" => 11,
+                    "walk_workshop" => 12,
+                    "walk_townhouse" | "walk_spread" => 8,
+                    _ => 5,
+                };
+                g.walk_jump(stop);
+                g.camera.target = g.flight.destination.take().unwrap();
+                g.camera.radius = g.zoom;
+                let site = g.floor_site().expect("multi-storey stop");
+                let n = view::interior::storeys(&g, site);
+                g.set_floor(if name == "walk_spread" {
+                    floors::Mode::Spread
+                } else {
+                    floors::Mode::Only(n - 1)
+                });
                 g.refresh();
             }
             "house_walk" | "cottage_walk" | "family_walk" | "manor_walk" | "mansion_walk"
@@ -447,6 +481,13 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
             "family_floor"
                 | "family_supper"
                 | "house_walk"
+                | "walk_spread"
+                | "walk_library"
+                | "walk_hospital"
+                | "walk_brewery"
+                | "walk_townhouse"
+                | "walk_workshop"
+                | "walk_estate"
                 | "cottage_walk"
                 | "family_walk"
                 | "manor_walk"

@@ -729,19 +729,14 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                 } else if !l.built() {
                     format!("Building   {} / 6", l.progress)
                 } else if l.kind == Homes {
-                    let (n, dwarf) = city.family(id);
-                    format!(
-                        "{} household  /  Residents {n}",
-                        if city.mixed(id) {
-                            "Mixed"
-                        } else if city.elves(id) {
-                            "Elf"
-                        } else if dwarf {
-                            "Dwarf"
-                        } else {
-                            "Human"
-                        }
-                    )
+                    let (n, _) = city.family(id);
+                    let mask = city.home_ancestry(id);
+                    let people = if mask.count_ones() > 1 {
+                        "Mixed"
+                    } else {
+                        observer_sim::meadow::heritage_label(mask)
+                    };
+                    format!("{people} household  /  Residents {n}")
                 } else if let Some((profile, _)) =
                     city.regional_call(id).filter(|_| l.kind == Commerce)
                 {
@@ -1134,6 +1129,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
         if g.tool == Erase { RED } else { SOFT },
     );
     people::notice(&mut c, g);
+    floors::draw(&mut c, g);
     observation::tooltip(&mut c, g);
     access::controls(&mut c, g);
     g.buttons = c.buttons;

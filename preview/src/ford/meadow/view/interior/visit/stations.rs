@@ -10,6 +10,7 @@ struct Station {
     z: f32,
     face: V,
     seat: bool,
+    level: usize,
 }
 impl Station {
     fn new(x: f32, z: f32, face: V) -> Self {
@@ -18,6 +19,7 @@ impl Station {
             z,
             face,
             seat: false,
+            level: 0,
         }
     }
     fn chair(x: f32, z: f32) -> Self {
@@ -26,6 +28,7 @@ impl Station {
             z,
             face: -V::Z,
             seat: true,
+            level: 0,
         }
     }
 }
@@ -65,12 +68,9 @@ fn tap_guest(plan: venues::Taproom, venue: &str, slot: usize) -> Option<Station>
         let p = bar_stool(index - 2 * (plan.indoor_pairs() + plan.patio_pairs()));
         return Some(Station::chair(p.x, p.z));
     }
-    // Seat the first party inside, then fill the garden in pairs.
-    let i = match index / 2 {
-        0 => 0,
-        i if i <= plan.patio_pairs() => plan.indoor_pairs() + i - 1,
-        _ => 1,
-    };
+    // Seat the first party at the bar end and the second above the pub.
+    // Preserve the patio pair count and all numbered reservations.
+    let i = index / 2;
     let side = if index.is_multiple_of(2) { 1. } else { -1. };
     let p = table_at(plan, i) + V::Z * side * 0.275;
     Some(Station {
@@ -78,6 +78,7 @@ fn tap_guest(plan: venues::Taproom, venue: &str, slot: usize) -> Option<Station>
         z: p.z,
         face: -V::Z * side,
         seat: true,
+        level: 0,
     })
 }
 
@@ -138,7 +139,7 @@ pub(in crate::ford::meadow::view) struct Stations {
 
 impl Stations {
     pub(in crate::ford::meadow::view) fn regional_guest(&self, g: &Meadow, m: &mut Mesh) {
-        if self.room.kind != Commerce {
+        if self.room.kind != Commerce || !g.floor_mode(self.site).visible(0) {
             return;
         }
         if let Some(plan) = g.city.taproom(self.site) {
@@ -217,6 +218,7 @@ impl Stations {
         let venue = g.city.venue_kind(site);
         let plan = g.city.taproom(site);
         let extended = room.kind == School && g.city.classrooms(site);
+        let levels = workplace::storeys(g, site);
         for (&id, r) in &g.city.world.economy.residents {
             let watched = g.visit.filter(|v| v.person == id && v.site == site);
             if watched.is_none()
@@ -231,7 +233,11 @@ impl Stations {
             let arriving = watched.is_some() || r.at == door && r.next == door;
             // Reserve the same desk on the walk to school and through class.
             let station = if room.kind == School && matches!(action, "Studying" | "To school") {
-                let desk = pupil(pupils, extended);
+                let mut desk = pupil(pupils, extended);
+                if let Some(s) = desk.as_mut().filter(|_| levels > 1) {
+                    s.level = pupils / 4;
+                    s.z = 0.22 + 0.164 / room.scale.z;
+                }
                 pupils += 1;
                 desk
             } else if (watched.is_none() && r.leisure)
@@ -246,10 +252,34 @@ impl Stations {
                 }
                 let chair = if let Some(plan) = plan {
                     if r.leisure || action == "Socializing" {
-                        tap_guest(plan, venue, diners)
+                        tap_guest(plan, venue, diners).map(|mut s| {
+                            if levels > 1 && s.seat && s.x < 0. && s.z < 0. {
+                                s.level = 1;
+                                s.x = -0.429 * room.scale.x;
+                                s.z = 0.166 * room.scale.z - s.face.z * 0.275;
+                            }
+                            s
+                        })
                     } else {
                         None
                     }
+                } else if levels > 1
+                    && r.leisure
+                    && matches!(venue, "Inn" | "Restaurant" | "Tea house" | "Banquet hall")
+                    && diners < 4
+                {
+                    let face = if diners.is_multiple_of(2) {
+                        -V::Z
+                    } else {
+                        V::Z
+                    };
+                    Some(Station {
+                        x: if diners < 2 { -0.445 } else { 0.445 },
+                        z: 0.248 - face.z * 0.275 / room.scale.z,
+                        face,
+                        seat: true,
+                        level: 1,
+                    })
                 } else {
                     (room.kind == Commerce
                         && matches!(action, "Dining out" | "Sharing tea" | "Socializing"))
@@ -275,7 +305,31 @@ impl Stations {
                 if !arriving && r.job != Some(site) {
                     continue;
                 }
-                let place = plan.map_or_else(|| worker(room.kind, staff), |t| barkeeper(t, staff));
+                let place = if levels > 1 && plan.is_none() {
+                    let level = staff % levels;
+                    let row = staff / levels;
+                    let side = if row.is_multiple_of(2) { -1. } else { 1. };
+                    (row < 4).then_some(Station {
+                        x: side * 0.119,
+                        // Reserve the forward right corner for checkout.
+                        z: if level == 0 && room.kind == Commerce && side > 0. {
+                            if row == 1 {
+                                -0.062
+                            } else {
+                                0.49
+                            }
+                        } else if row < 2 {
+                            0.197
+                        } else {
+                            -0.067
+                        },
+                        face: V::X * side,
+                        seat: false,
+                        level,
+                    })
+                } else {
+                    plan.map_or_else(|| worker(room.kind, staff), |t| barkeeper(t, staff))
+                };
                 staff += 1;
                 place
             };
@@ -319,14 +373,15 @@ impl Stations {
             feet,
             self.places.range(..id).map(|(&other, _)| other),
         );
-        let target = local(station.x, station.z);
+        let lift = V::Y * (station.level as f32 * workplace::RISE);
+        let target = local(station.x, station.z) + lift;
         let access = if plan.is_some() && station.seat {
             let near = station.x - station.x.signum() * 0.127;
-            local(near, station.z)
+            local(near, station.z) + lift
         } else if station.seat {
             // Approach the aisle edge of the chair before turning to face
             // the desk. Stop short of the tabletop and its front legs.
-            local(station.x - station.x.signum() * 0.105, station.z - 0.053)
+            local(station.x - station.x.signum() * 0.105, station.z - 0.053) + lift
         } else {
             target
         };
@@ -338,14 +393,26 @@ impl Stations {
                 depth
             }
         });
-        let sit = route::Aisle {
+        let aisle = route::Aisle {
             door: local(0., threshold),
             front,
             access,
             target,
             face: station.face.x * side + station.face.z * front,
-        }
-        .walk(feet, dir, u, 0.54, visit.is_some_and(|v| v.leaving));
+        };
+        let leaving = visit.is_some_and(|v| v.leaving);
+        let sit = if station.level > 0 {
+            StairWalk {
+                center: self.center,
+                side,
+                scale: self.room.scale,
+                tap: plan.is_some(),
+                level: station.level,
+            }
+            .walk(aisle, feet, dir, u, leaving)
+        } else {
+            aisle.walk(feet, dir, u, 0.54, leaving)
+        };
         let mut p = gesture(
             self.room.kind,
             action,
@@ -372,14 +439,130 @@ impl Stations {
             }
         }
         p.sit = sit;
-        p.seat_top = 0.162 * self.room.scale.y;
+        p.seat_top = if workplace::storeys(g, self.site) > 1 {
+            0.162
+        } else {
+            0.162 * self.room.scale.y
+        };
         Some(p)
+    }
+}
+
+// Progress includes the real street approach. Each flight begins and
+// ends on the cross aisle so the next flight can rise in the same direction.
+pub(super) struct StairWalk {
+    pub center: V,
+    pub side: V,
+    pub scale: V,
+    pub tap: bool,
+    pub level: usize,
+}
+
+impl StairWalk {
+    pub(super) fn walk(
+        &self,
+        mut aisle: route::Aisle,
+        feet: &mut V,
+        dir: &mut V,
+        u: f32,
+        leaving: bool,
+    ) -> f32 {
+        let front = aisle.front;
+        let sign = if leaving { -1. } else { 1. };
+        if u < 0.28 {
+            approach_step(feet, aisle.door, front, u / 0.28);
+            *dir = -front * sign;
+            return 0.;
+        }
+        let flight = workplace::levels::Flight::new(self.scale, self.tap);
+        let world = |p: V| self.center + self.side * p.x + front * p.z + V::Y * p.y;
+        let points = flight.points();
+        let span = points.windows(2).map(|p| p[0].distance(p[1])).sum::<f32>();
+        let approach = aisle.door.distance(world(points[0]));
+        let ascent = approach + span * self.level as f32;
+        let final_start = world(flight.landing) + V::Y * (self.level as f32 * workplace::RISE);
+        if u < 0.83 {
+            let mut distance = ascent * (u - 0.28) / 0.55;
+            let mut from = aisle.door;
+            for floor in 0..self.level {
+                let offset = V::Y * (floor as f32 * workplace::RISE);
+                for p in points {
+                    let to = world(p) + offset;
+                    let delta = to - from;
+                    let length = delta.length();
+                    if length > 0.0001 && distance <= length {
+                        *feet = from.lerp(to, distance / length);
+                        *dir = V::new(delta.x, 0., delta.z).normalize_or_zero() * sign;
+                        return 0.;
+                    }
+                    distance -= length;
+                    from = to;
+                }
+            }
+            *feet = final_start;
+            *dir = front * sign;
+            return 0.;
+        }
+        aisle.door = final_start;
+        aisle.front = -front;
+        aisle.walk(feet, dir, ((u - 0.83) / 0.17).clamp(0., 1.), 0., leaving)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stairs_are_continuous_and_reversible_through_four_storeys() {
+        for (tap, level, scale) in [
+            (false, 1, V::ONE),
+            (false, 3, V::new(1.722, 1.28, 2.922)),
+            (true, 1, V::new(2.01, 1., 2.015)),
+        ] {
+            let stair = StairWalk {
+                center: V::ZERO,
+                side: V::X,
+                scale,
+                tap,
+                level,
+            };
+            let target = V::new(-0.347, workplace::RISE * level as f32, 0.319);
+            let start = V::Z * 2.481;
+            let mut last = start;
+            let mut climbed = 0;
+            for i in 0..=480 {
+                let step = |leaving| {
+                    let mut feet = start;
+                    let mut dir = V::ZERO;
+                    let aisle = route::Aisle {
+                        door: V::Z * (0.61 * scale.z),
+                        front: V::Z,
+                        access: target + V::X * 0.11,
+                        target,
+                        face: -V::Z,
+                    };
+                    let seat = stair.walk(aisle, &mut feet, &mut dir, i as f32 / 480., leaving);
+                    assert!(dir.is_finite() && feet.is_finite());
+                    (feet, seat)
+                };
+                let (feet, sit) = step(false);
+                assert_eq!((feet, sit), step(true));
+                assert!(
+                    feet.distance(last) < 0.095 && feet.y + 0.0001 >= last.y,
+                    "{i}: {last:?} -> {feet:?}"
+                );
+                if feet.y > last.y + 0.001 {
+                    climbed += 1;
+                }
+                if i == 480 {
+                    assert!(feet.distance(target) < 0.001 && sit > 0.999);
+                }
+                last = feet;
+            }
+            assert!(climbed > 20);
+        }
+    }
 
     #[test]
     fn taproom_capacity_has_a_unique_place_and_a_clear_checkout() {

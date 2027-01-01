@@ -673,7 +673,12 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
                 } else {
                     Default::default()
                 };
-                let height = height + 0.56 * f32::from(state.grade.max(site.grade));
+                let height = if l.kind == Homes {
+                    0.15 + state.storeys.max(1) as f32 * interior::rise(g, id)
+                } else {
+                    (height + 0.56 * f32::from(site.grade))
+                        .max((interior::storeys(g, id) - 1) as f32 * 1.2 + 0.78)
+                };
                 let walls = if state.wear >= 2 || site.wear >= 2 || site.closed {
                     [0.39, 0.315, 0.225]
                 } else {
@@ -736,7 +741,15 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
             && site.wear < 2
             && venues::kind(id) != "Market"
         {
-            social::draw(&mut m, p, (w, d), id, style, site.grade, venues::kind(id));
+            social::draw(
+                &mut m,
+                p,
+                (w, d),
+                id,
+                style,
+                (site.grade, interior::storeys(g, id)),
+                venues::kind(id),
+            );
         } else if private && l.kind != Homes && (extract || style != 0) {
             trades::workplace(
                 &mut m,
@@ -758,13 +771,9 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
             build(&mut m, p, l, id, (w, d), &g.city);
             if private && l.kind == Homes && style != 0 {
                 // Keep gardens and foundations under the cultural facade.
-                let sill = p.y + 0.4;
                 for v in &mut m.0[start..] {
                     if v[3] == 18. {
                         v[5] = style as f32;
-                    }
-                    if v[1] > sill {
-                        v[1] = sill + (v[1] - sill) * if style == 1 { 0.76 } else { 1.12 };
                     }
                 }
             }
@@ -1522,6 +1531,7 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
     if layer == 0 {
         audience.prepare(g, poses.is_none().then_some(&mut m));
     }
+    let stack = interior::Stack::new(g, layer);
     let household = interior::visit::Household::new(g, layer);
     let stations = interior::visit::Stations::new(g, layer);
     if let Some(stations) = stations.as_ref().filter(|_| poses.is_none()) {
@@ -1733,6 +1743,12 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
             .or_else(|| stations.as_ref()?.pose(g, id, &mut pos, &mut facing))
             .or_else(|| civic.as_ref()?.pose(g, id, &mut pos, &mut facing))
             .or(spectator);
+        if indoor.is_some()
+            && spectator.is_none()
+            && stack.as_ref().is_some_and(|s| !s.place(g, id, &mut pos))
+        {
+            continue;
+        }
         let indoor = indoor.map(|mut pose| {
             if let (Some(profile), Some(ref mut target)) =
                 (figures::visitors::profile(r.ancestry), &mut pose.reach)

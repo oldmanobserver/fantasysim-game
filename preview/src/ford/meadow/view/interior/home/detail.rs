@@ -307,28 +307,6 @@ pub(super) fn finish(m: &mut Mesh, s: &Plan, dye: Color) {
     if a.grade < 3 || w < 1. || d < 1. {
         return;
     }
-    // The gallery has room between the bedroom divider and the inner
-    // berth for matching bedside cabinets. Keep the foot aisle clear.
-    if let Some(stairs) = s.stairs {
-        if w >= 2. {
-            for sign in [-1., 1.] {
-                let p = V::new(sign * (w - 1.685), stairs.top().y, -d + 0.319);
-                table(m, p, 0.32, 0.281, 0.202);
-                let q = p + V::Y * 0.202;
-                book(m, q + V::Z * 0.061);
-                let light = q + V::new(0.07 * sign, 0., -0.066);
-                m.ring(light.to_array(), 0.061, 0.024, 0.084, 10, BRASS);
-                m.ring(
-                    (light + V::Y * 0.084).to_array(),
-                    0.083,
-                    0.048,
-                    0.102,
-                    10,
-                    LINEN,
-                );
-            }
-        }
-    }
     // Framed wool rugs mark the study and reception alcove.
     if w >= 2. && d >= 2. {
         for side in [-1., 1.] {

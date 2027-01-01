@@ -286,10 +286,10 @@ impl Meadow {
     }
     pub(super) fn frame_house_walk(&mut self) {
         self.camera = Camera {
-            target: point(tile(40, 44).unwrap()) + V::Y * 0.72,
+            target: point(tile(45, 44).unwrap()) + V::Y * 0.72,
             yaw: 0.,
             pitch: 0.86,
-            radius: 26.,
+            radius: 34.,
         };
         self.zoom = self.camera.radius;
     }
@@ -481,8 +481,11 @@ impl Meadow {
                     self.install(city, false);
                     self.paused = true;
                     self.tool = Inspect;
+                    self.tray = 0;
                     self.frame_house_walk();
-                    self.message="House Walk   /   Small to large along the far side   /   Double-click a home".into();
+                    self.walk_stop = Some(0);
+                    self.message =
+                        "House Walk   /   Choose a stop or double-click any property".into();
                     self.refresh();
                 }
                 Err(error) => self.menu.note = error,

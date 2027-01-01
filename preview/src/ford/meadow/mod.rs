@@ -17,6 +17,7 @@ mod bells;
 mod breach;
 mod cinema;
 mod civic;
+mod floors;
 mod history;
 mod home;
 mod keep_view;
@@ -48,6 +49,8 @@ use std::{fs, path::PathBuf};
 use Use::*;
 #[derive(Clone, Copy, PartialEq)]
 enum Button {
+    WalkStop(i8),
+    Floors(floors::Mode),
     RegionMap(region_map::Op),
     Tour(cinema::Action),
     People(people::Action),
@@ -232,6 +235,8 @@ pub struct Meadow {
     approach: std::collections::HashMap<u64, (Id, Id)>,
     tour: cinema::State,
     people: people::State,
+    walk_stop: Option<usize>,
+    floors: floors::Floors,
     visit: Option<view::Visit>,
     checkout: Option<(Id, u64)>,
     observation: observation::State,
@@ -352,6 +357,8 @@ impl Meadow {
             approach: Default::default(),
             tour: Default::default(),
             people: Default::default(),
+            walk_stop: None,
+            floors: floors::Floors::default(),
             visit: None,
             checkout: None,
             observation: Default::default(),
@@ -399,6 +406,9 @@ impl Meadow {
         fit * self.ui_factor()
     }
     pub fn surface_camera(&self) -> Camera {
+        self.floor_camera(self.base_camera())
+    }
+    fn base_camera(&self) -> Camera {
         if self.close_view() {
             return self.camera;
         }
@@ -644,6 +654,12 @@ impl Meadow {
         Ok(())
     }
     fn act(&mut self, b: Button) {
+        if let Button::WalkStop(n) = b {
+            return self.walk_jump(n);
+        }
+        if let Button::Floors(mode) = b {
+            return self.set_floor(mode);
+        }
         if let Button::Tour(action) = b {
             return self.tour_action(action);
         }
@@ -872,6 +888,8 @@ impl Meadow {
             self.follow = None;
         }
         match b {
+            Button::WalkStop(n) => self.walk_jump(n),
+            Button::Floors(mode) => self.set_floor(mode),
             Button::RegionMap(op) => self.region_map_action(op),
             Button::Alert(action) => self.alert_action(action),
             Button::Facility(k) => {
@@ -1747,7 +1765,7 @@ impl Meadow {
                         self.switch_view();
                         return;
                     }
-                    if self.toggle_camera_option(k) {
+                    if self.floor_key(k) || self.toggle_camera_option(k) {
                         return;
                     }
                     if self.close_view()
@@ -2230,12 +2248,17 @@ impl Meadow {
             let v = self.camera.target;
             V::new((v.x / 8.).round() * 8., 0., (v.z / 8.).round() * 8.)
         });
+        self.sync_floors();
         let interior = view::interior_key(self);
         if self.world
             || self.hidden != hidden
             || self.detail_center != center
             || self.flight.interior != interior
         {
+            if self.flight.interior != interior {
+                self.hud = true;
+                self.actors = true;
+            }
             self.flight.interior = interior;
             self.detail_center = center;
             self.hidden = hidden;

@@ -1,4 +1,4 @@
-//! A sleeping gallery over the rear store. The landing, treads and
+//! Stacked flights above the rear store. The landing, treads and
 //! approach use identical coordinates in the mesh and the walk.
 use super::*;
 
@@ -18,14 +18,28 @@ impl Stairs {
         V::new(self.top().x, Self::RISE, 0.992 - self.half.z)
     }
 
-    pub fn draw(self, m: &mut Mesh, view: V, seed: u32) {
-        let (w, d) = (self.half.x, self.half.z);
+    pub fn draw(self, m: &mut Mesh) {
+        // Open underneath, so people can climb the preceding flight.
         let y = Self::RISE;
         let z = self.bottom().z;
         for i in 0..12 {
             let height = y * (i + 1) as f32 / 12.;
             let at = V::new(-(i as f32 + 0.5) / 12., 0., z);
-            block(m, at, 1. / 12., height - 0.014, 0.378, WOOD);
+            rect(
+                m,
+                at + V::Y * (height - 0.083).max(0.),
+                -1. / 12.,
+                0.378,
+                WOOD,
+            );
+            block(
+                m,
+                at + V::Y * (height - 0.083).max(0.),
+                1. / 12.,
+                height.min(0.083) - 0.014,
+                0.378,
+                WOOD,
+            );
             block(m, at + V::Y * (height - 0.014), 0.092, 0.014, 0.39, OAK);
             block(
                 m,
@@ -45,99 +59,55 @@ impl Stairs {
             }
             crate::actors::rod(m, a + V::Y * 0.241, b + V::Y * 0.241, 0.021, 0.021, OAK);
         }
-        let landing = V::new(-(w + 1.) * 0.5, y - 0.064, z);
-        block(m, landing, w - 1., 0.064, 0.412, WOOD);
-        block(
-            m,
-            V::new(0., y - 0.064, 0.606 - d),
-            2. * w,
-            0.051,
-            1.212,
-            WOOD,
-        );
-        for i in 0..12 {
-            let q = V::new(0., y - 0.013, -d + (i as f32 + 0.5) * 0.101);
+    }
+
+    pub fn deck(self, m: &mut Mesh, seed: u32) {
+        let (w, d) = (self.half.x, self.half.z);
+        let z = self.bottom().z;
+        // Both the ceiling below and the walking surface above use the same opening.
+        for (x0, x1, z0, z1) in [
+            (-w, w, -d, z - 0.206),
+            (-w, w, z + 0.206, d),
+            (-w, -1.01, z - 0.206, z + 0.206),
+            (0.01, w, z - 0.206, z + 0.206),
+        ] {
+            let x = (x0 + x1) * 0.5;
+            // Valley blocks have no underside. Give this ceiling a downward face.
+            rect(
+                m,
+                V::new(x, -0.047, (z0 + z1) * 0.5),
+                x0 - x1,
+                z1 - z0,
+                WOOD,
+            );
             block(
                 m,
-                q,
-                2. * w,
-                0.013,
-                0.1,
-                OAK.map(|c| c * (0.8 + 0.33 * noise(seed + i))),
+                V::new(x, -0.047, (z0 + z1) * 0.5),
+                x1 - x0,
+                0.036,
+                z1 - z0,
+                WOOD,
             );
-        }
-        // Leave an opening in the railing for the top of the stairs.
-        for i in 0..=10 {
-            let post = V::new(-0.962 + (w + 0.962) * i as f32 / 10., y, 1.191 - d);
-            block(m, post, 0.023, 0.209, 0.024, WOOD);
-        }
-        block(
-            m,
-            V::new((w - 0.962) * 0.5, y + 0.204, 1.191 - d),
-            w + 0.99,
-            0.026,
-            0.034,
-            OAK,
-        );
-        block(
-            m,
-            landing + V::new(0., 0.064, 0.184),
-            w - 1.,
-            0.187,
-            0.031,
-            WOOD,
-        );
-        block(
-            m,
-            V::new(0., y, -d + 0.433),
-            0.045,
-            if view == V::ZERO { 0.711 } else { 0.148 },
-            0.823,
-            PLASTER,
-        );
-        for x in [-w + 0.347, -w + 0.897, w - 0.373] {
-            shelf(m, V::new(x, 0., 0.167 - d), seed, false);
-        }
-        let high = view.z >= -0.01;
-        for x in [-w + 0.065, w - 0.065] {
-            block(m, V::new(x, 0., 1.155 - d), 0.083, y - 0.064, 0.083, WOOD);
-            let h = if view.x * x > 0.01 { 0.123 } else { 0.712 };
-            block(m, V::new(x, y, 0.606 - d), 0.056, h, 1.212, PLASTER);
-            block(m, V::new(x, y + h, 0.606 - d), 0.069, 0.034, 1.212, WOOD);
-        }
-        let h = if high { 0.711 } else { 0.115 };
-        let back = V::new(0., y, 0.025 - d);
-        block(m, back, 2. * w, h, 0.046, PLASTER);
-        block(m, back + V::Y * h, 2. * w, 0.033, 0.061, WOOD);
-        if high {
-            for x in [-0.53 * w, 0.53 * w] {
-                let q = back + V::new(x, 0.353, 0.031);
-                block(m, q, 0.452, 0.281, 0.027, WOOD);
+            let n = ((z1 - z0) * 9.).ceil() as u32;
+            let spacing = (z1 - z0) / n as f32;
+            for i in 0..n {
+                let q = V::new(x, -0.011, z0 + spacing * (i as f32 + 0.5));
                 block(
                     m,
-                    q + V::new(0., 0.027, 0.017),
-                    0.411,
-                    0.224,
-                    0.014,
-                    [0.27, 0.49, 0.54],
+                    q,
+                    x1 - x0,
+                    0.012,
+                    spacing - 0.001,
+                    OAK.map(|c| c * (0.81 + 0.32 * noise(seed + i))),
                 );
-                block(m, q + V::Z * 0.028, 0.018, 0.27, 0.012, OAK);
-                block(m, q + V::new(0., 0.146, 0.028), 0.439, 0.019, 0.012, OAK);
             }
         }
-        if view == V::ZERO {
-            block(m, V::Y * (y + 0.747), 2. * w, 0.036, 2. * d, WOOD);
-            block(m, V::new(0., y, d - 0.025), 2. * w, 0.749, 0.051, PLASTER);
-            for sign in [-1., 1.] {
-                block(
-                    m,
-                    V::new(sign * (w - 0.03), y, 0.606),
-                    0.061,
-                    0.749,
-                    2. * d - 1.212,
-                    PLASTER,
-                );
+        for sign in [-1., 1.] {
+            let p = V::new(-0.5, 0., z + sign * 0.224);
+            for i in -4..=4 {
+                block(m, p + V::X * (i as f32 * 0.122), 0.021, 0.181, 0.023, WOOD);
             }
+            block(m, p + V::Y * 0.176, 1.02, 0.026, 0.033, OAK);
         }
     }
 }

@@ -7,6 +7,7 @@ pub(in crate::ford::meadow::view) struct Civic {
     front: V,
     right: V,
     span: f32,
+    storeys: usize,
     kind: Kind,
     roster: Vec<(u64, usize)>,
 }
@@ -62,6 +63,7 @@ impl Civic {
             right: V::new(front.z, 0., -front.x),
             span,
             kind: service.kind,
+            storeys: workplace::storeys(g, site),
             roster,
         })
     }
@@ -97,17 +99,43 @@ impl Civic {
         // Keep the actor approximately an arm's length from the bench edge.
         let reach = (column - 0.366).max(0.12);
         let door = room + self.front * (0.61 * depth);
-        let aisle =
-            room + self.front * (row * (0.272 * depth - if depth > 2.5 { 0.383 } else { 0. }));
-        let target = aisle + axis * reach;
-        route::Aisle {
+        let level = if self.storeys == 1 {
+            0
+        } else if slot >= usize::from(self.kind.required()) {
+            self.storeys - 1
+        } else {
+            slot % self.storeys
+        };
+        let z = if self.storeys > 1 {
+            if slot < 2 {
+                0.083 * depth
+            } else {
+                0.404 * depth
+            }
+        } else {
+            row * (0.272 * depth - if depth > 2.5 { 0.383 } else { 0. })
+        };
+        let target = room + self.front * z + axis * reach + V::Y * (level as f32 * workplace::RISE);
+        let aisle = route::Aisle {
             door,
             front: self.front,
             access: target,
             target,
             face: axis,
+        };
+        let leaving = visit.is_some_and(|v| v.leaving);
+        if level > 0 {
+            super::stations::StairWalk {
+                center: room,
+                side: self.right,
+                scale: V::new(self.span * 0.574, 1.28, depth),
+                level,
+                tap: false,
+            }
+            .walk(aisle, feet, dir, u, leaving);
+        } else {
+            aisle.walk(feet, dir, u, 0.51, leaving);
         }
-        .walk(feet, dir, u, 0.51, visit.is_some_and(|v| v.leaving));
         let action = visit.map_or_else(|| g.city.activity(id), |v| v.action);
         use Kind::*;
         let prop = match self.kind {
@@ -153,6 +181,9 @@ mod tests {
             let mut feet = V::ZERO;
             let mut dir = V::ZERO;
             scene.pose(&g, person, &mut feet, &mut dir).unwrap();
+            if person == guest {
+                assert!((feet.y - scene.center.y - workplace::RISE).abs() < 0.001);
+            }
             assert!(points.iter().all(|&p| (p - feet).length() > 0.5));
             points.push(feet);
         }

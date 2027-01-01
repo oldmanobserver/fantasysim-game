@@ -146,6 +146,27 @@ fn assign(
         } else {
             person.action
         };
+        if plan.storeys > 1 {
+            let upper = plan.storeys - 1;
+            let preferred = match action {
+                "Reading" => upper,
+                "Tidying up" => upper.div_ceil(2),
+                _ => person
+                    .bed
+                    .filter(|&slot| slot < plan.beds.len())
+                    .map_or(1, |slot| plan.bed_level(slot)),
+            };
+            // Reserve the nearest spare station when siblings wash together.
+            let station = (0..upper)
+                .filter_map(|offset| plan.upstairs(1 + (preferred - 1 + offset) % upper, action))
+                .find(|(p, _)| taken.values().all(|other| other.at.distance(*p) >= 0.225));
+            if let Some((at, face)) = station {
+                let mut place = Place::standing(at, face, action);
+                place.seated = action == "Reading";
+                taken.insert(person.id, place);
+                continue;
+            }
+        }
         let (wanted, look) = match action {
             "Cooking" => (plan.hearth, V::Z),
             "Washing" => (plan.wash, V::Z),
@@ -255,42 +276,76 @@ fn walk_between(
     let Some(stair) = stairs else {
         return floor.walk(a, b, t);
     };
-    match (a.y > 0.5, b.y > 0.5) {
-        (false, false) => floor.walk(a, b, t),
-        (true, true) => Some((a.lerp(b, t), (b - a).normalize_or_zero())),
-        (true, false) => walk_between(floor, stairs, b, a, 1. - t).map(|(p, d)| (p, -d)),
-        (false, true) => {
-            let bottom = stair.bottom();
-            let top = stair.top();
-            let aisle = stair.passage();
-            // Longer wings need a longer share of the walk. Keep the ascent
-            // and the upstairs turn at the same pace in either direction.
-            let approach = a.distance(bottom).max(0.1);
-            let climb = top.distance(bottom);
-            let landing = top.distance(aisle);
-            let finish = b.distance(aisle).max(0.01);
-            let travel = t * (approach + climb + landing + finish);
-            if travel < approach {
-                return floor.walk(a, bottom, travel / approach);
-            }
-            let travel = travel - approach;
-            if travel < climb {
-                let x = bottom.x + (top.x - bottom.x) * travel / climb;
-                return Some((
-                    V::new(x, (-x).clamp(0., 1.) * gallery::Stairs::RISE, bottom.z),
-                    -V::X,
-                ));
-            }
-            let travel = travel - climb;
-            if travel < landing {
-                return Some((top.lerp(aisle, travel / landing), -V::Z));
-            }
-            Some((
-                aisle.lerp(b, ((travel - landing) / finish).clamp(0., 1.)),
-                (b - aisle).normalize_or_zero(),
-            ))
+    if a.y > b.y {
+        return walk_between(floor, stairs, b, a, 1. - t).map(|(p, d)| (p, -d));
+    }
+    if b.y < 0.5 {
+        return floor.walk(a, b, t);
+    }
+    let rise = gallery::Stairs::RISE;
+    let first = (a.y / rise).round() as usize;
+    let last = (b.y / rise).round() as usize;
+    let spine = 0.32;
+    let aisle = stair.passage().z;
+    // Each upper floor has an unobstructed north-south passage to the
+    // right of the stairwell. Stay on that side until the cross aisle.
+    let corner = |p: V| V::new(spine, p.y, p.z);
+    let mut path = Vec::with_capacity(24);
+    let mut approach = 0.;
+    if first == 0 {
+        approach = a.distance(stair.bottom());
+    } else if first == last && (a.z - b.z).abs() < 0.001 {
+        path.push(a);
+    } else {
+        path.extend([a, corner(a)]);
+    }
+    for level in first..last {
+        let offset = V::Y * (level as f32 * rise);
+        let start = stair.bottom() + offset;
+        let top = stair.top() + offset;
+        if level > 0 {
+            path.push(corner(start));
+        }
+        path.extend([
+            start,
+            V::new(0., start.y, start.z),
+            V::new(-1., top.y, top.z),
+            top,
+            stair.passage() + offset,
+        ]);
+        if level + 1 < last {
+            path.push(V::new(spine, top.y, aisle));
         }
     }
+    if first != last && (b.z - aisle).abs() > 0.001 {
+        path.push(V::new(spine, b.y, aisle));
+    }
+    if (first == last && (a.z - b.z).abs() > 0.001)
+        || (first != last && (b.z - aisle).abs() > 0.001)
+    {
+        path.push(corner(b));
+    }
+    path.push(b);
+    let length = path.windows(2).map(|v| v[0].distance(v[1])).sum::<f32>();
+    let mut travel = (length + approach) * t;
+    if travel < approach {
+        return floor.walk(a, stair.bottom(), travel / approach);
+    }
+    travel -= approach;
+    let mut face = V::Z;
+    for pair in path.windows(2) {
+        let delta = pair[1] - pair[0];
+        let len = delta.length();
+        if len < 0.00001 {
+            continue;
+        }
+        face = V::new(delta.x, 0., delta.z).normalize_or_zero();
+        if travel <= len {
+            return Some((pair[0].lerp(pair[1], travel / len), face));
+        }
+        travel -= len;
+    }
+    Some((b, face))
 }
 
 pub(in crate::ford::meadow::view) struct Household {
@@ -491,6 +546,50 @@ impl Household {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn full_storeys_link_every_station_and_keep_walkers_out_of_the_void() {
+        for size in [2., 3., 4., 5.] {
+            for levels in 2..=4 {
+                let mut s = home::Plan::new(home::footprint(size, size).half, 6);
+                s.add_gallery();
+                s.arrange_storeys(levels);
+                let stair = s.stairs.unwrap();
+                let floor = Floor::new(s.half, &s.obstacles);
+                let mut start = s.door - V::Z * 0.15;
+                for action in ["Reading", "Washing", "Tidying up"] {
+                    let person = Occupant {
+                        id: 1,
+                        bed: Some(0),
+                        action,
+                        previous: "Sleeping",
+                    };
+                    let target = assign(&s, &floor, &[person], false)[&1];
+                    assert_eq!(target.activity, action);
+                    assert_eq!(target.seated, action == "Reading");
+                    assert!(target.at.y > 0.5);
+                    let mut prev = start;
+                    for i in 0..=320 {
+                        let t = i as f32 / 320.;
+                        let (p, _) = walk_between(&floor, s.stairs, start, target.at, t).unwrap();
+                        let (q, _) =
+                            walk_between(&floor, s.stairs, target.at, start, 1. - t).unwrap();
+                        assert!(p.distance(q) < 0.001 && p.distance(prev) < 0.14);
+                        let y = p.y / gallery::Stairs::RISE;
+                        if (y - y.round()).abs() > 0.001 {
+                            assert!((p.z - stair.bottom().z).abs() < 0.001);
+                            assert!((y.fract() + p.x).abs() < 0.001);
+                        } else if y > 0.5 && (p.z - stair.bottom().z).abs() < 0.2 {
+                            assert!(p.x <= -0.998 || p.x >= -0.002);
+                        }
+                        prev = p;
+                    }
+                    assert!(prev.distance(target.at) < 0.001);
+                    start = target.at;
+                }
+            }
+        }
+    }
 
     #[test]
     fn gallery_stairs_connect_every_bed_both_ways() {

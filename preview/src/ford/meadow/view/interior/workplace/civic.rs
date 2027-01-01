@@ -5,7 +5,7 @@ use super::*;
 use services::Wing;
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
-enum Station {
+pub(super) enum Station {
     Desk,
     Ledger,
     Strongbox,
@@ -39,7 +39,7 @@ enum Station {
 }
 use Station::*;
 
-fn wings(k: Kind) -> [[Station; 4]; 2] {
+pub(super) fn wings(k: Kind) -> [[Station; 4]; 2] {
     use Kind::*;
     match k {
         TownHall => [[Desk, Ledger, Pew, Pew], [Chart, Stacks, Desk, Desk]],
@@ -189,7 +189,7 @@ pub(super) fn school(m: &mut Mesh, extension: bool, cloth: Color) {
 }
 
 impl Station {
-    fn draw(self, m: &mut Mesh, p: V, c: Color, staffed: bool, seed: u32) {
+    pub(super) fn draw(self, m: &mut Mesh, p: V, c: Color, staffed: bool, seed: u32) {
         match self {
             Bed => bed(m, p, c),
             Desk => desk(m, p, c),

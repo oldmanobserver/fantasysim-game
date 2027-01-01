@@ -490,7 +490,7 @@ impl Meadow {
             c.text(656., 446., 1, "Visit a neighborhood", GOLD);
             c.button(
                 [656., 479., 418., 40.],
-                "House Walk   /   Five home sizes",
+                "House Walk   /   Eight peoples",
                 HouseWalk,
                 f == Some(c.buttons.len()),
             );
