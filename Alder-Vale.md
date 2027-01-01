@@ -145,9 +145,30 @@ Open a resident's journal to see their favourite sport, role and wins. Clubs dra
 
 Each ground starts with a local event. Open exports and establish a route to Haven or a freight gate for Copperdeep. Isolation, disputes and embargoes can prevent visits. If no route is open, clubs play locally and keep their league points. A visiting club takes the second team or the last two individual slots. Three qualifying visits lead to a final against the strongest available challenger. A win earns three points and a draw earns one. Qualifying points break a drawn final, with the visitor winning a level tie. The venue keeps the last champion as a new season begins.
 
-## One pass through First Settlement
+## First Settlement
 
-Start **New Game > First Settlement** for the revised walkthrough. Follow the gold target. Cyan marks the currently inspected property. Some choices are locked during guided steps. After graduation the same town stays open, paused, with normal controls available.
+Choose **New Settlement → First Settlement → Begin guided journey**. The default expedition has two Homesteader families with mixed ancestry. Review names, ages and work before setting out. The buttons let you change the expedition, people, skills, cargo and campsite. Wilderness, Homesteaders, Merchants, Religious settlement and Refugees bring different supplies. A sponsored colony requires an actual sponsor in a developed region.
+
+Start paused. Select a name in the camp list on the right, then choose **Next**. **Hint** explains how that settler's tradition relates to the land. The camp shows packed weight and unpacked stores separately. Resume time to watch adults unload and set up shelters. Keep an eye on supplies before advancing several days.
+
+| Chapters | What to look for |
+| --- | --- |
+| 1–5 · Arrival | Follow a family, read the manifest and campsite, watch supper and the first dawn. |
+| 6–10 · Survival | Look for cabins, crops or wild food, fodder, clothing and enough fuel for a hard frost. One night's reserve can run out. |
+| 11–15 · Streets | Lay a road, zone homes, find your settler after the move and trace food deliveries. |
+| 16–20 · Families | Read journals, follow work and pay, check housing pressure and family traditions. |
+| 21–25 · Town life | Inspect upper floors, services, business ownership, gatherings and watch duty. |
+| 26–30 · Economy | Check tools, reserves, transport, the treasury and shortages. |
+| 31–35 · Region | Survey another site, trace shipments and riders, build trust and sponsor a settlement. |
+| 36–40 · Legacy | Observe an election, connect districts, prepare for shortages, trace a deed and revisit your founder. |
+
+**Chapters** pauses the town. Choose a group and a lesson to revisit it. **Skip** records a skipped lesson separately. Moving around the list never awards credit. Some opportunities pass when people move away. The treasury and regional survey can register while their panels cover the guide. **Example** opens a separate visit. Press **Esc** to return to your paused town. You keep your own progress and supplies.
+
+**Fold** makes the guide smaller. **Chapters → Hide guide** removes it. Use **F1 → Settler guide** in a camp town to reopen it. Use the usual town save to keep your chapter and founder.
+
+## Quick Start and town planning
+
+Start **New Settlement → Quick Start / Town Planning** for the road walkthrough. Follow the gold target. Cyan marks the currently inspected property. Some choices are locked during guided steps. After graduation the same town stays open, paused, with normal controls available.
 
 **Explore your settlement** starts after the clinic. Time runs briefly, then pauses for six required camera exercises. Drag with the right mouse button or press W, A, S or D. Zoom in and out with the wheel or the plus and minus keys. Turn with Q or E or drag sideways with the middle mouse button. Move, rotate and zoom in either direction at any time. Perform the requested movement once to unlock Continue. Moving back keeps your credit. Click Continue or press Enter when ready after each pan, zoom and rotation exercise. Press G or click Reset. Double-click the highlighted cottage or press Enter to focus on it. Choose **Continue to school** to return to the street. Find Camera controls in the F1 Guide during free play.
 
@@ -162,9 +183,9 @@ The 30 settlement steps follow eight chapters in one town. The gold outline show
 7. **Town accounts** — At midnight compare income and expenses. Try the optional tax preview and cancel, or press Enter in Treasury to move on. No tax change takes effect.
 8. **You're in charge** — The journey screen shows completed chapters and suggests the next one. Start with jobs, try Opening Night or The People's Voice early, or enter Free play. Press Space to resume the town.
 
-## Your journey
+## Your town planning journey
 
-All 16 chapters use the town you began in First Settlement. Select **Chapters** to revisit the list. **Next** names the destination. From free play, use **F1 Guide > Town tutorials**. Use **Menu > Save Game** to keep the town and progress together. Opening lessons resume at a safe checkpoint. Later chapters restart their instructions on the saved map. Existing construction stays in place. Review any new spending, policy changes or advance of time before committing.
+All 16 planning chapters use the town you began in Quick Start. Select **Chapters** to revisit the list. **Next** names the destination. From free play, use **F1 Guide > Town tutorials**. Use **Menu > Save Game** to keep the town and progress together. Opening lessons resume at a safe checkpoint. Later chapters restart their instructions on the saved map. Existing construction stays in place. Review any new spending, policy changes or advance of time before committing.
 
 - **Settle the valley** — First Settlement, A Place to Work, Room to Grow and A Diverse Community. Add jobs and extend your street. Choose ownership rules for new homes.
 - **Connect the neighborhoods** — Connecting the Town, Caring for Citizens, A Day in Their Lives and Opening Night. Bridge the river with stone, try a freehand or curved branch, compare clinic and school needs, follow a neighbor and build a Skyball arena. Match fast forward runs the entire town, including bills and food use.
@@ -173,7 +194,7 @@ All 16 chapters use the town you began in First Settlement. Select **Chapters** 
 
 Use **Show me how** for a target outline in later lessons. **City needs** shows current staffing and demand. Inspect a site during construction when prompted. **Exit** returns you to free play with the town paused. Keep roads connected and allow workers to reach their jobs.
 
-**Tutorial chapters** also offers eleven independent practice scenarios. These use separate towns and checkpoints for experiments. The 16-chapter Journey entry starts a new First Settlement. To continue your existing journey, load its save and use F1.
+**Tutorial chapters** also offers eleven independent practice scenarios. These use separate towns and checkpoints for experiments. The Planning entry starts a fresh town. To continue your existing journey, load its save and use F1.
 
 ## Free play
 
@@ -192,7 +213,7 @@ For a disruption test, try a temporary road closure in a separate save. Watch de
 
 ## Exploring the new build
 
-Choose **New Game**. First Settlement keeps the original valley. For Free Play, click Terrain to cycle through Alder Vale, High ridges and Low meadows. Each town remembers its contours. The protected river, resources and construction rules remain common to all three. The terrain control changes the shape of the land within the valley.
+Choose **New Settlement**. Quick Start keeps the original valley. First Settlement offers terrain choices on the expedition screen. For Free Play, click Terrain to cycle through Alder Vale, High ridges and Low meadows. Each town remembers its contours. The protected river, resources and construction rules remain common to all three. The terrain control changes the shape of the land within the valley.
 
 Use **Inspect** on clear surface land to check the local height and distance along the row to the river. Choose road or Choose zone selects a tool. Draw on the map to commit the work. A road alone does not guarantee a home will be built. Check demand and let time run. On a developed street look for copper and slate steps on dwarf rooflines and paired green leaves on elf ridges. The roof reflects the builders, even if a new family moves in.
 
@@ -605,7 +626,7 @@ Follow the gold outlines. Enter activates the highlighted button. As guidance fa
 
 **Continue learning** picks up an active chapter first. The chapter list shows difficulty and estimated time. Each recap offers an optional challenge. Click an answer or press 1, 2 or 3. In chapters 1, 2 and 5, finish the map task after answering. Completing the challenge earns **Mastered**. You can finish without answering and revisit the challenge later. Continuing to the next chapter picks up its saved progress.
 
- **Save and exit** returns to the list. **Skip** or Esc marks the chapter skipped while keeping your place. **Resume** reopens the last saved step. For a timed step, press Resume in the top bar to continue the clock. **Replay** starts that chapter over and asks before replacing an unfinished attempt. A completed chapter keeps its completion credit during replay. Each practice town has its own checkpoint outside the six town slots. The separate **New Game > First Settlement** walkthrough still lets you keep playing the town you build.
+ **Save and exit** returns to the list. **Skip** or Esc marks the chapter skipped while keeping your place. **Resume** reopens the last saved step. For a timed step, press Resume in the top bar to continue the clock. **Replay** starts that chapter over and asks before replacing an unfinished attempt. A completed chapter keeps its completion credit during replay. Each practice town has its own checkpoint outside the six town slots. The separate **New Settlement → Quick Start / Town Planning** walkthrough still lets you keep playing the town you build.
 
 ## Optional advisor
 
@@ -865,7 +886,7 @@ Start fresh with the normal 20,000 crowns. The save folder is Meadow-v16 and the
 
 ## Home and local saves
 
-Choose **New Game** for a guided First Settlement or empty Free Play. Both start paused. The village behind the title is a preview. **Continue** opens the latest verified local town. Use the mouse or arrow keys and Enter. Esc goes back.
+Choose **New Settlement** for a guided First Settlement or empty Free Play. Both start paused. The village behind the title is a preview. **Continue** opens the latest verified local town. Use the mouse or arrow keys and Enter. Esc goes back.
 
 In town, click **Menu** or press **Home** to hold the simulation, change settings or return to play. **Quit** and closing the Alder Vale window ask for confirmation. Save before quitting or switching towns. Autosave is off by default. In Settings > Gameplay, choose 5, 10 or 15 minutes of active town play. Load autosave has its own entry alongside the six manual slots.
 
