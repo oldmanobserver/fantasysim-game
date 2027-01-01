@@ -19,6 +19,7 @@ use Mode::*;
 #[derive(Default)]
 pub(super) struct Floors {
     selected: Option<(Id, Mode)>,
+    focus: Option<(Id, usize)>,
     walking: Cell<Option<(Id, u64, Mode)>>,
     rendered: Option<(Id, Mode)>,
     bedding: Option<(Id, u64, bool)>,
@@ -139,6 +140,7 @@ impl Meadow {
             .is_some_and(|(id, _)| Some(id) != site || self.observing())
         {
             self.floors.selected = None;
+            self.floors.focus = None;
         }
         let next = site.map(|id| (id, self.floor_mode(id)));
         if self.floors.rendered != next {
@@ -152,6 +154,11 @@ impl Meadow {
         let Some(id) = self.floor_site() else { return };
         if self.observing() {
             return;
+        }
+        match mode {
+            Only(k) | Through(k) => self.floors.focus = Some((id, k)),
+            Cellar | Auto => self.floors.focus = None,
+            _ => {}
         }
         self.floors.selected = (mode != Auto).then_some((id, mode));
         self.world = true;
@@ -184,6 +191,14 @@ impl Meadow {
         }
         cam
     }
+    fn current_level(&self, id: Id) -> usize {
+        self.floors
+            .focus
+            .filter(|(site, _)| *site == id)
+            .map_or(0, |(_, k)| {
+                k.min(interior::storeys(self, id).saturating_sub(1))
+            })
+    }
     pub(super) fn floor_key(&mut self, key: KeyCode) -> bool {
         if !matches!(key, KeyCode::PageUp | KeyCode::PageDown)
             || self.observing()
@@ -196,10 +211,7 @@ impl Meadow {
             return false;
         };
         let mode = self.floor_choice(id);
-        let index = match mode {
-            Through(k) | Only(k) => k,
-            _ => 0,
-        };
+        let index = self.current_level(id);
         if mode == Cellar || (key == KeyCode::PageDown && index == 0 && self.city.home_cellar(id)) {
             self.set_floor(if mode == Cellar && key == KeyCode::PageUp {
                 Through(0)
@@ -328,15 +340,27 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
         return;
     }
     let mode = g.floor_choice(id);
-    let level = match mode {
-        Through(k) | Only(k) => k,
-        _ => 0,
-    };
+    let level = g.current_level(id);
     let only = matches!(mode, Only(_));
     let cellar = g.city.home_cellar(id);
     let w = 344. + count as f32 * 42. + if cellar { 70. } else { 0. };
     let mut x = 640. - w * 0.5;
-    c.panel([x - 4., 60., w + 8., 38.], BG);
+    c.panel([x - 4., 60., w + 8., 60.], BG);
+    let hint = match mode {
+        Auto => "Ground floor   /   PgUp and PgDn change floors".into(),
+        Only(k) => format!(
+            "Floor {} alone   /   Isolate again to show lower floors",
+            k + 1
+        ),
+        Through(k) => format!("Floors 1 to {}   /   Higher floors hidden", k + 1),
+        Exterior => "Exterior   /   Auto returns inside".into(),
+        Cellar => "Cellar   /   PgUp returns to the ground floor".into(),
+        Spread => format!(
+            "Floors separated   /   Isolate returns to floor {}",
+            level + 1
+        ),
+    };
+    c.fitted(x + 5., 98., w - 10., 0, &hint, super::super::ui::GOLD);
     let mut item = |width: f32, label: &str, value: Mode, active: bool| {
         c.button(
             [x, 64., width - 3., 30.],
@@ -409,6 +433,9 @@ mod tests {
             }
             g.act(Button::Floors(Spread));
             assert!(g.surface_camera().radius > g.camera.radius);
+            assert_eq!(g.current_level(id), count - 1);
+            g.act(Button::Floors(Auto));
+            assert_eq!(g.current_level(id), 0);
             g.act(Button::Floors(Exterior));
             assert!(view::interior_key(&g).is_none());
             assert!(g.floor_key(KeyCode::PageUp));
