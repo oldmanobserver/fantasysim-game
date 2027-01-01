@@ -1,5 +1,7 @@
 """Run repeatable Observer release workloads. All timings use microseconds."""
 import argparse
+import hashlib
+import platform
 import json
 import math
 import re
@@ -104,6 +106,21 @@ def regressions(old, current, percent, floor_us):
     return issues
 
 
+def report(result, issues, revision, digest, repeats, people, comparison):
+    status = 'No baseline selected'
+    if comparison:
+        status = 'Review flagged measurements' if issues else 'Within comparison tolerances'
+    lines = ['# Fantasy Observer performance', '', status, '',
+             f'Revision `{revision}` on {platform.system()} {platform.machine()}',
+             f'Executable SHA-256 `{digest}`', '',
+             f'{repeats} offscreen metro runs with {people:,} residents. Each speed has '
+             '24 samples per run at 1080p, with 250 ms of simulation input per frame. '
+             'The serial population sweep uses independent copies. Times are in microseconds.',
+             '', *['- '+msg for msg in issues], '',
+             '| Workload | µs |', '|---|---:|']
+    return '\n'.join(lines+[f'| {key} | {value:,.2f} |' for key,value in sorted(result.items())])+'\n'
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--repeat', type=int, default=3)
@@ -132,11 +149,18 @@ def main():
         result.update(visits(stress('observer-preview',['busy_visits'],args.out/'visits.log')))
     (args.out/'metrics.json').write_text(json.dumps(result, indent=2), encoding='utf8')
 
+    issues = []
     if args.baseline:
         issues = regressions(json.loads(args.baseline.read_text(encoding='utf8')),result,
                              args.percent,args.floor_us)
-        if issues:
-            raise SystemExit("\n".join(issues))
+    revision = run('git','rev-parse','--short','HEAD').strip()
+    if run('git','status','--porcelain').strip():
+        revision += ' + local changes'
+    text = report(result, issues, revision, hashlib.sha256(exe.read_bytes()).hexdigest(),
+                  args.repeat, runs[0]['people'], bool(args.baseline))
+    (args.out/'Performance.md').write_text(text, encoding='utf8')
+    if issues:
+        raise SystemExit("\n".join(issues))
 
 
 class Checks(unittest.TestCase):
@@ -159,6 +183,12 @@ class Checks(unittest.TestCase):
         with self.assertRaises(ValueError):
             regressions(old,dict(frame=float('nan')),15,500)
 
+    def test_report(self):
+        text=report({'metric':1200}, ['slow'], 'rev','digest',3,12197,True)
+        self.assertIn('1,200.00',text)
+        self.assertIn('Review flagged',text)
+        self.assertIn('12,197',text)
+
     def test_replay(self):
         with self.assertRaises(ValueError):
             metro([dict(matched=False)])
@@ -176,4 +206,8 @@ if __name__ == '__main__':
     if sys.argv[1:] == ['--test']:
         unittest.main(argv=sys.argv[:1])
     else:
-        main()
+        try:
+            main()
+        except subprocess.CalledProcessError as exc:
+            print(exc.output, file=sys.stderr)
+            sys.exit(exc.returncode)
