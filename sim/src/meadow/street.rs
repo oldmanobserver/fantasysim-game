@@ -378,6 +378,11 @@ impl City {
     pub fn pending_paving(&self, id: Id) -> bool {
         self.world.street.paving.contains(&id)
     }
+    /// Remaining sections and spare stone availability for an active job.
+    pub fn paving_state(&self) -> Option<(usize, bool)> {
+        let s = &self.world.street;
+        (!s.paving.is_empty()).then_some((s.paving.len(), s.spare))
+    }
     pub fn paving_report(&self) -> String {
         let s = &self.world.street;
         if s.paving.is_empty() {

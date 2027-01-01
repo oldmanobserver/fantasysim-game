@@ -154,6 +154,12 @@ impl Trade {
     fn current(&self) -> Option<&Entry> {
         self.entries.last().filter(|e| !e.settled())
     }
+    pub fn border_closed(&self) -> bool {
+        self.closed
+    }
+    pub fn rebate_suspended(&self) -> bool {
+        self.suspended
+    }
     pub fn wagon_loaded(&self) -> bool {
         self.current().is_some_and(|e| e.custody()[1] > 0)
     }

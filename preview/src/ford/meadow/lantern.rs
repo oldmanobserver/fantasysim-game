@@ -5,6 +5,8 @@ use super::super::{
 use super::*;
 use Button::Lantern;
 mod food;
+mod street;
+mod trade;
 mod utilities;
 #[derive(Copy, Clone, PartialEq)]
 pub(super) enum Tab {
@@ -17,6 +19,8 @@ pub(super) enum Tab {
 pub(super) enum Command {
     Toggle,
     Regional,
+    FreightBook,
+    PaveRange(Id, Id),
     Apply,
     Cancel,
     Page(Tab),
@@ -103,6 +107,13 @@ impl Meadow {
         }
     }
     pub(super) fn lantern_command(&mut self, cmd: Command) {
+        if cmd == FreightBook && self.city.region_independent() {
+            self.lantern = Menu::default();
+            for op in [atlas::Op::Toggle, atlas::Op::Region, atlas::Op::Freight] {
+                self.atlas_action(op);
+            }
+            return;
+        }
         if cmd == Regional {
             self.lantern = Menu::default();
             self.region_map_action(region_map::Op::Open);
@@ -121,7 +132,7 @@ impl Meadow {
         menu.look = matches!(cmd, Look | Locate | FindHome | FindMiss);
         menu.query = None;
         match cmd {
-            Regional => unreachable!(),
+            Regional | FreightBook | PaveRange(..) => return,
             Search => {
                 menu.look = false;
                 menu.query = Some(String::new());
@@ -134,10 +145,26 @@ impl Meadow {
                 menu.phase = None;
             }
             Street(a) => {
+                use StreetAction::*;
+                if matches!(a, Repair | Procession | Emergency | Resume) {
+                    menu.editing = false;
+                    self.message = self
+                        .city
+                        .street_action(0, 0, a)
+                        .map(|_| "Street schedule updated.".to_owned())
+                        .unwrap_or_else(|e| e);
+                }
                 menu.street = a;
                 menu.phase = None;
             }
-            Trade(a) => menu.trade = a,
+            Trade(a) => {
+                use TradeAction::*;
+                menu.trade = a;
+                if matches!(a, Dispatch | Border | Treaty | Sell) {
+                    menu.editing = false;
+                    menu.pending = Some(cmd);
+                }
+            }
             Utility(a) => {
                 menu.utility_target = self
                     .selected
@@ -150,13 +177,29 @@ impl Meadow {
             }
             Phase(m) => {
                 menu.phase = m;
-                menu.look = true;
             }
             Cancel => {}
             ReliefOrder(policy) => {
                 menu.pending = Some(ReliefOrder(policy));
             }
             Apply => match pending {
+                Some(PaveRange(a, b)) => {
+                    self.message = self
+                        .city
+                        .street_action(a, b, StreetAction::Pave)
+                        .map(|_| "Paving started.".to_owned())
+                        .unwrap_or_else(|e| e)
+                }
+                Some(Paving(sell)) => {
+                    self.message = self.city.paving_order(sell).unwrap_or_else(|e| e)
+                }
+                Some(Trade(a)) => {
+                    self.message = self
+                        .city
+                        .trade_action(self.selected.unwrap_or_default(), a)
+                        .map(|_| "Customs updated.".to_owned())
+                        .unwrap_or_else(|e| e)
+                }
                 Some(Utility(a)) => {
                     if let Some((id, before)) =
                         menu.utility_target.take().filter(|&(id, before)| {
@@ -185,10 +228,7 @@ impl Meadow {
                 }
                 _ => {}
             },
-            Paving(sell) => {
-                menu.look = true;
-                self.message = self.city.paving_order(sell).unwrap_or_else(|e| e);
-            }
+            Paving(_) => menu.pending = Some(cmd),
             FindMiss => {
                 let r = &self.city.world.economy.relief;
                 if let Some((&h, n)) = r
@@ -240,8 +280,16 @@ impl Meadow {
         self.selected = Some(a);
         if self.lantern.editing {
             let result = match self.lantern.tab.unwrap() {
-                Tab::Food => {
-                    self.selected = Some(self.city.root(a));
+                Tab::Food => return,
+                Tab::Street if self.lantern.street == StreetAction::Pave => {
+                    self.lantern.pending = Some(PaveRange(a, b));
+                    self.lantern.editing = false;
+                    self.refresh();
+                    return;
+                }
+                Tab::Trade if self.lantern.trade == TradeAction::Buy => {
+                    self.lantern.pending = Some(Trade(TradeAction::Buy));
+                    self.lantern.editing = false;
                     self.refresh();
                     return;
                 }
@@ -254,7 +302,7 @@ impl Meadow {
                 Ok(()) => {
                     self.message = "Updated. Inspect a tile or choose the next tool.".into();
                     self.lantern.editing = false;
-                    self.lantern.look = true;
+                    self.lantern.look = false;
                 }
             }
         }
@@ -371,7 +419,6 @@ fn import_limits_warn_before_depletion() {
     assert!(import_warning(&c).starts_with("Too few"));
 }
 pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
-    let city = &g.city;
     let menu = &g.lantern;
     let Some(tab) = menu.tab else { return };
     let map = menu.look || menu.editing;
@@ -437,177 +484,11 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
         },
         WHITE,
     );
-    let mut n = 0;
-    let mut tool = |label: &str, cmd, active: bool| {
-        if !map {
-            c.button(
-                [
-                    245. + (n % 2) as f32 * 320.,
-                    178. + (n / 2) as f32 * 55.,
-                    310.,
-                    46.,
-                ],
-                label,
-                Lantern(cmd),
-                active,
-            );
-            n += 1;
-        }
-    };
-    let id = g
-        .selected
-        .or_else(|| city.lantern())
-        .unwrap_or(tile(48, 48).unwrap());
-    let (title, lines, tips) = match tab {
-        Tab::Food => return food::draw(c, g),
-        Tab::Street => {
-            for &(a, label) in STREET_ACTIONS.iter() {
-                tool(label, Street(a), menu.street == a);
-            }
-            let m = menu.phase.unwrap_or_else(|| city.minute());
-            let s = city.street_status(id, m);
-            let mut lines = if s.designated {
-                vec![
-                    format!("{}   /   {}", clock(m), s.phase),
-                    format!(
-                        "Width   {} metres     Historic   {}",
-                        s.width,
-                        if s.locked { "Yes" } else { "No" }
-                    ),
-                    format!(
-                        "Stalls   {} / {}     Sales   {}",
-                        s.occupied, s.pitches, s.sales
-                    ),
-                    format!("Noise   {}     Repair   {} minutes", s.noise, s.repair),
-                    format!("Flour delivered   {}   /   Stock   {}", s.flour, s.stock),
-                    format!(
-                        "Crew   {}     Packing   {}",
-                        if s.crew { "On site" } else { "Away" },
-                        s.pack
-                    ),
-                ]
-            } else {
-                vec![
-                    "Drag along an existing surface road.".into(),
-                    "Inspect a section to see its schedule.".into(),
-                ]
-            };
-            lines.push(city.paving_report());
-            c.button(
-                [942., 460., 149., 29.],
-                "Sell spare 2",
-                Lantern(Paving(true)),
-                false,
-            );
-            c.button(
-                [1097., 460., 149., 29.],
-                "Cancel works",
-                Lantern(Paving(false)),
-                false,
-            );
-            c.text(942., 353., 1, "COMPARE HOURS", GOLD);
-            for (i, m) in [None, Some(480), Some(600), Some(1200)]
-                .into_iter()
-                .enumerate()
-            {
-                c.button(
-                    [
-                        942. + (i % 2) as f32 * 155.,
-                        382. + (i / 2) as f32 * 40.,
-                        149.,
-                        34.,
-                    ],
-                    &m.map_or("Live".into(), clock),
-                    Lantern(Phase(m)),
-                    menu.phase == m,
-                );
-            }
-            (
-                "Street section",
-                lines,
-                [
-                    "08:58   Wagon fault",
-                    "09:00   Clear carts for the market",
-                    "18:00   Reopen after packing",
-                    "20:00   Evening entertainment",
-                ],
-            )
-        }
-        Tab::Trade if city.region_independent() => {
-            tool("Open regional map", Regional, false);
-            (
-                "Regional trade",
-                vec!["Trade connects towns in this region.".into()],
-                ["Open the map to view routes.", "", "", ""],
-            )
-        }
-        Tab::Trade => {
-            for &(a, label) in TRADE_ACTIONS.iter() {
-                tool(label, Trade(a), menu.trade == a);
-            }
-            tool("Find cargo", Locate, false);
-            tool("Search receipts", Search, false);
-            if let Some(query) = &menu.query {
-                let hits = city.world.trade.lookup_trade(query);
-                let mut lines = vec![
-                    format!("Search   {query}_"),
-                    format!("{} records    Offset {}", hits.len(), menu.offset),
-                ];
-                for line in hits.iter().rev().skip(menu.offset).take(5) {
-                    let (a, b) =
-                        line.split_at(line[..line.len().min(39)].rfind(" / ").unwrap_or(0));
-                    lines.push(a.to_string());
-                    lines.push(b.trim_start_matches(" / ").to_string());
-                }
-                (
-                    "Receipt history",
-                    lines,
-                    [
-                        "Type a name, entry, gate or treaty.",
-                        "Use Up and Down to scroll.",
-                        "Newest assessments appear first.",
-                        "Enter or Esc returns to the ledger.",
-                    ],
-                )
-            } else {
-                (
-                    "Customs ledger",
-                    city.trade_info(id),
-                    [
-                        "Set a road gate and a road depot.",
-                        "Choose a built shop, then dispatch.",
-                        "Buy or sell a forge on Industry.",
-                        "Inspect to check title and cargo.",
-                    ],
-                )
-            }
-        }
-        Tab::Utilities => return utilities::draw(c, g),
-    };
-    c.text(942., 100., 2, title, GOLD);
-    c.text(
-        942.,
-        132.,
-        0,
-        &format!(
-            "{}    /    {} , {}",
-            if menu.phase.is_some() {
-                "PREVIEW"
-            } else if g.selected.is_some() {
-                "SELECTED"
-            } else {
-                "OVERVIEW"
-            },
-            id % SIDE,
-            id % PLANE / SIDE
-        ),
-        SOFT,
-    );
-    for (i, line) in lines.iter().take(12).enumerate() {
-        c.fitted(922., 162. + 24. * i as f32, 328., 0, line, WHITE);
-    }
-    for (i, line) in tips.iter().enumerate() {
-        c.text(942., 491. + 21. * i as f32, 0, line, SOFT);
+    match tab {
+        Tab::Food => food::draw(c, g),
+        Tab::Street => street::draw(c, g),
+        Tab::Trade => trade::draw(c, g),
+        Tab::Utilities => utilities::draw(c, g),
     }
 }
 pub(super) fn actors(g: &Meadow, m: &mut Mesh) {
@@ -767,6 +648,19 @@ mod tests {
         assert!(!g.lantern.editing);
         g.act(Lantern(Regional));
         assert!(g.lantern.tab.is_none());
+    }
+    #[test]
+    fn customs_changes_do_not_need_a_map_click() {
+        let mut g = start();
+        g.act(Lantern(Page(Tab::Trade)));
+        let closed = g.city.world.trade.border_closed();
+        g.act(Lantern(Trade(TradeAction::Border)));
+        assert!(!g.lantern.editing);
+        g.act(Lantern(Cancel));
+        assert_eq!(closed, g.city.world.trade.border_closed());
+        g.act(Lantern(Trade(TradeAction::Border)));
+        g.act(Lantern(Apply));
+        assert_ne!(closed, g.city.world.trade.border_closed());
     }
     #[test]
     fn trade_boundaries_survive_view_and_speed() {
