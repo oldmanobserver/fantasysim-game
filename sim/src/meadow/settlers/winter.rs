@@ -67,6 +67,7 @@ impl Camp {
         None
     }
     pub(super) fn finish_day(&mut self, city: &City, day: u32) {
+        self.weather_barn(day);
         let stock = self.stores.horses + self.stores.livestock.div_ceil(4);
         if self.stores.fodder < stock {
             self.winter.unfed += 1;

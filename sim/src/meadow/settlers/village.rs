@@ -12,16 +12,19 @@ pub struct Village {
     pub loans: u32,
     pub bench: bool,
     last_order: u32,
+    #[serde(default)]
+    repairs: u32,
 }
 impl Camp {
     pub fn trade_summary(&self) -> String {
         let v = &self.village;
         format!(
-            "{} orders / {} grain paid / {} horse loans / {}",
+            "{} orders / {} grain / {} loans / {} / barn {}/8",
             v.orders,
             v.wages,
             v.loans,
-            if v.bench { "workbench" } else { "home craft" }
+            if v.bench { "workbench" } else { "home craft" },
+            v.barn_beams
         )
     }
     pub(super) fn crop_shares(&mut self, grain: u32) {
@@ -36,6 +39,16 @@ impl Camp {
     pub(super) fn return_horse(&mut self) {
         if self.village.loan.take().is_some() {
             self.stores.horses += 1;
+        }
+    }
+    pub(super) fn weather_barn(&mut self, day: u32) {
+        let v = &mut self.village;
+        // Missing planks reduce protection until the grower can fund a repair.
+        if v.barn_beams > 0
+            && day.saturating_sub(v.last_order) >= 45
+            && (day - v.last_order).is_multiple_of(45)
+        {
+            v.barn_beams = v.barn_beams.saturating_sub(2);
         }
     }
     pub(super) fn commission(&mut self, id: u64, day: u32) -> Option<Duty> {
@@ -57,7 +70,9 @@ impl Camp {
             return None;
         }
         let v = &mut self.village;
-        if self.stores.timber < 2 || v.barn_beams >= 8 && day < v.last_order + 45 {
+        let repair = v.orders >= 4;
+        let boards = if repair && v.bench { 1 } else { 2 };
+        if self.stores.timber < boards || v.barn_beams >= 8 {
             return None;
         }
         let (buyer, grain) = v
@@ -77,7 +92,10 @@ impl Camp {
             v.loan = Some(id);
             v.loans += 1;
         }
-        self.stores.timber -= 2;
+        self.stores.timber -= boards;
+        if repair {
+            v.repairs += 1;
+        }
         v.barn_beams = (v.barn_beams + 2).min(8);
         v.last_order = day;
         v.worker = Some(id);
@@ -91,6 +109,28 @@ impl Camp {
             Duty::RaiseBarn
         })
     }
+}
+#[test]
+fn damaged_barn_waits_for_a_paying_customer() {
+    let (_, mut c) = tests::camp(Scenario::Wilderness);
+    c.stores.food = 18;
+    c.stores.tools = 1;
+    c.stores.timber = 1;
+    c.village.orders = 4;
+    c.village.wages = 4;
+    c.village.barn_beams = 8;
+    c.village.bench = true;
+    c.weather_barn(45);
+    assert_eq!(c.village.barn_beams, 6);
+    assert_eq!(c.commission(2, 45), None);
+    let mut c: Camp = serde_json::from_slice(&serde_json::to_vec(&c).unwrap()).unwrap();
+    c.village.grain.insert(4, 1);
+    assert_eq!(c.commission(2, 46), Some(Duty::Repair));
+    assert_eq!(c.village.barn_beams, 8);
+    assert_eq!(c.village.grain[&1], 1);
+    assert_eq!(c.village.grain[&4], 0);
+    assert_eq!(c.stores.timber, 0);
+    assert_eq!(c.village.repairs, 1);
 }
 #[test]
 fn recurring_work_and_no_demand() {
