@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## Scale and continuity | 1 January 2027
+
+[Phase ledger and measured release results](ScaleReview.md) covers AF–AM, phases 205–268. See d8016c0 for the tested source. Verification includes baseline archive comparisons, busy visits and linked markets. Continue with input latency during simulation and map changes, the paused and 1× frame regressions and camera review. No content changes.
+
 ## Performance review | 1 January 2027
 
 [Release benchmarks and remaining decisions](PerformanceReview.md). Base 337dcfe. Game changes cover census, age and household lookups, save encoding, checkpoint readback and the optional 4K market stress test. No item edits. The final release SHA-256 is 55C2210C5AF5A6EC5DB612A0CDE74260763FC89CBDE905A14A6F9226C3E942B8. The 12× metro update median moved from 28.44 to 21.07 ms. Four baseline saves matched exactly. Workspace tests passed 1,071 with 49 ignored before the additional 4K test, which passed separately. All release visits, metro replay, both six-city variants and the 320-ward week passed. Continue with interactive frame pacing and checkpoint responsiveness.
