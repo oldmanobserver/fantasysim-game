@@ -2,6 +2,7 @@
 import argparse
 import json
 import math
+import re
 from pathlib import Path
 import subprocess
 import statistics
@@ -36,10 +37,39 @@ def metro(samples):
     return result
 
 
+def stress(package, filters, path):
+    try:
+        data = run('cargo', 'test', '--locked', '--release', '-p', package, '--lib', '--',
+                   '--ignored', '--nocapture', '--test-threads=1', *filters)
+    except subprocess.CalledProcessError as failure:
+        path.write_text(failure.output, encoding='utf8')
+        raise
+    path.write_text(data, encoding='utf8')
+    if 'test result: ok.' not in data:
+        raise ValueError("Missing benchmark results")
+    return data
+
+
+def ladder(data):
+    rows = re.findall(r'LADDER target=(\d+) towns=\d+ start=\d+ p50_us=\d+ p95_us=(\d+)', data)
+    if [int(k) for k,_ in rows] != [100,1000,10000,50000,100000,500000]:
+        raise ValueError("Incomplete population sweep")
+    results = {f'serial.{k}.step_us.p95': int(t) for k,t in rows}
+    for line in data.splitlines():
+        if 'BASELINE {' in line:
+            row = json.loads(line.split('BASELINE ')[-1])
+            if row['pass']=='repeat':
+                results[row['scenario']+'.step_us.p95'] = row['step_ns'][1]/1000
+    if not all(k+'.step_us.p95' in results for k in ('camp','homestead','metro','match','six')):
+        raise ValueError("Missing reference town")
+    return results
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--repeat', type=int, default=3)
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument("--extended", action="store_true")
     args = parser.parse_args()
     if args.repeat < 1:
         parser.error("Use at least one run")
@@ -52,10 +82,17 @@ def main():
         (args.out/f'metro-{n}.json').write_text(json.dumps(sample), encoding='utf8')
         runs.append(sample)
     result = metro(runs)
+    if args.extended:
+        result.update(ladder(stress('observer-sim', ['reference_worlds', 'scale_ladder'],
+                                    args.out/'scale.log')))
     (args.out/'metrics.json').write_text(json.dumps(result, indent=2), encoding='utf8')
 
 
 class Checks(unittest.TestCase):
+    def test_ladder(self):
+        with self.assertRaises(ValueError):
+            ladder('LADDER target=100 towns=1 start=103 p50_us=170 p95_us=264')
+
     def test_replay(self):
         with self.assertRaises(ValueError):
             metro([dict(matched=False)])
