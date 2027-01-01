@@ -1,0 +1,212 @@
+//! Storage and accounting for daily deliveries and maintenance.
+use super::*;
+impl Production {
+    pub(super) fn weather(&mut self, day: u64, storm: bool, capacity: &BTreeMap<Id, u32>) {
+        let mut remaining = capacity.clone();
+        self.lots.retain(|_, l| {
+            let room = remaining.entry(l.place).or_default();
+            let exposed = *room < u32::from(l.units);
+            *room = room.saturating_sub(u32::from(l.units));
+            let age = day.saturating_sub(l.day);
+            let decay = match l.good {
+                Milk | Fish | Meat | Game => 35,
+                Eggs | Fruit | Bread => 14,
+                Grain | Seed | Hay | Flour | Dried if exposed => 5,
+                _ => 0,
+            };
+            if age > 0 && l.carrier.is_none() {
+                l.quality = l
+                    .quality
+                    .saturating_sub(decay * (if storm && exposed { 2 } else { 1 }));
+            }
+            if l.quality == 0 {
+                self.lost += u64::from(l.units);
+                false
+            } else {
+                true
+            }
+        });
+    }
+}
+#[test]
+fn rain_spares_stored_grain() {
+    let mut p = Production::default();
+    p.deposit(3, Grain, 2, 1);
+    p.deposit(3, Grain, 3, 1);
+    for day in 2..=11 {
+        p.weather(day, true, &BTreeMap::from([(3, 2)]));
+    }
+    assert_eq!((p.available(3, Grain), p.lost), (2, 3));
+}
+
+impl Production {
+    pub fn take_goods(&mut self, site: Id, good: Good, n: u16) -> bool {
+        n > 0 && self.use_units(site, good, n)
+    }
+    pub fn balanced(&self) -> bool {
+        let remaining = self
+            .lots
+            .values()
+            .map(|l| u128::from(l.units))
+            .sum::<u128>();
+        u128::from(self.output) == remaining + u128::from(self.lost) + u128::from(self.consumed)
+    }
+    pub(super) fn use_units(&mut self, site: Id, g: Good, mut n: u16) -> bool {
+        if self.available(site, g) < u32::from(n) {
+            return false;
+        }
+        self.consumed += u64::from(n);
+        self.lots.retain(|_, l| {
+            if n > 0
+                && l.place == site
+                && l.good == g
+                && l.reserved.is_none()
+                && l.carrier.is_none()
+            {
+                let take = n.min(l.units);
+                l.units -= take;
+                n -= take;
+            }
+            l.units > 0
+        });
+        true
+    }
+    pub(super) fn sawmill(&mut self, site: Id, day: u64) {
+        if self.available(site, Axe) == 0 {
+            if self.use_units(site, Timber, 2) {
+                self.deposit(site, Axe, 1, day);
+            }
+            return;
+        }
+        if self.available(site, Boards) >= 4
+            && !self.sheds.contains(&site)
+            && self.use_units(site, Boards, 4)
+        {
+            self.sheds.insert(site);
+            return;
+        }
+        if self.available(site, Boards) < 16 && self.use_units(site, Timber, 1) {
+            self.lots.retain(|_, l| {
+                if l.place == site && l.good == Axe && l.reserved.is_none() && l.carrier.is_none() {
+                    l.quality = l.quality.saturating_sub(10);
+                    if l.quality == 0 {
+                        self.lost += 1;
+                        return false;
+                    }
+                }
+                true
+            });
+            self.deposit(site, Boards, 1, day);
+        }
+    }
+}
+#[test]
+fn sawyer_repairs_from_windfall() {
+    let mut p = Production::default();
+    p.deposit(4, Timber, 14, 1);
+    for day in 1..=12 {
+        p.sawmill(4, day);
+    }
+    assert!(p.sheds.contains(&4));
+    assert_eq!(p.available(4, Axe), 0);
+    p.sawmill(4, 13);
+    assert_eq!(p.available(4, Axe), 1);
+}
+
+impl Production {
+    pub(super) fn sell(
+        &mut self,
+        f: &mut finance::Finance,
+        key: u64,
+        buyer: Id,
+        driver: u64,
+        haul: i64,
+    ) -> bool {
+        let Some(lot) = self.lots.get(&key) else {
+            return false;
+        };
+        let from = lot.place;
+        if from == buyer || lot.reserved.is_some() || lot.carrier.is_some() {
+            return false;
+        }
+        let price =
+            i64::from(lot.units) * (1 + i64::from(self.available(from, lot.good) < 4)) + haul;
+        let Some(seller) = f.firms.get(&from) else {
+            return false;
+        };
+        if seller.cash > finance::LIMIT - price {
+            return false;
+        }
+        let Some(b) = f.firms.get_mut(&buyer).filter(|b| b.cash >= price) else {
+            return false;
+        };
+        b.cash -= price;
+        f.firms.get_mut(&from).unwrap().cash += price;
+        let l = self.lots.get_mut(&key).unwrap();
+        l.carrier = Some(driver);
+        l.owner = buyer;
+        self.sales += price as u64;
+        true
+    }
+    pub(super) fn arrivals(&mut self, c: &City) {
+        for l in self.lots.values_mut().filter(|l| l.carrier.is_some()) {
+            if !c.world.plots.contains_key(&l.owner) {
+                l.owner = l.place;
+                l.carrier = None;
+                continue;
+            }
+            if c.freight_district(l.place)
+                .is_some_and(|n| Some(n) == c.freight_district(l.owner))
+            {
+                l.place = l.owner;
+                l.carrier = None;
+            }
+        }
+    }
+    pub(super) fn order(&mut self, c: &mut City, site: Id, driver: u64, wants: &[Good]) {
+        let Some(net) = c.freight_district(site) else {
+            return;
+        };
+        for &good in wants {
+            if self.available(site, good) >= 2 {
+                continue;
+            }
+            let offer = self
+                .lots
+                .iter()
+                .filter(|(_, l)| {
+                    l.good == good
+                        && l.place != site
+                        && l.carrier.is_none()
+                        && l.reserved.is_none()
+                        && c.freight_district(l.place) == Some(net)
+                })
+                .map(|(&key, l)| {
+                    let dist = (l.place % SIDE).abs_diff(site % SIDE)
+                        + (l.place / SIDE).abs_diff(site / SIDE);
+                    (i64::from(dist / 12), key)
+                })
+                .min();
+            if let Some((haul, key)) = offer {
+                if self.sell(&mut c.world.finance, key, site, driver, haul) {
+                    return;
+                }
+            }
+        }
+    }
+}
+#[test]
+fn paid_lot_waits_in_custody() {
+    let mut c = City::new(4, [1; 5]);
+    let f = &mut c.world.finance;
+    f.firms.insert(1, Default::default());
+    f.firms.insert(2, Default::default());
+    let mut p = Production::default();
+    let key = p.deposit(1, Boards, 2, 1);
+    assert!(!p.sell(f, key, 2, 1, 1));
+    f.firms.get_mut(&2).unwrap().cash = 10;
+    assert!(p.sell(f, key, 2, 1, 1));
+    assert!(!p.sell(f, key, 2, 1, 1));
+    assert_eq!(f.firms[&1].cash + f.firms[&2].cash, 10);
+    assert_eq!(p.available(1, Boards) + p.available(2, Boards), 0);
+}

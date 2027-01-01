@@ -1,0 +1,448 @@
+//! Farm planting, grazing, livestock and preserved food.
+use super::*;
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Holding {
+    pub fields: u16,
+    pub garden: u16,
+    pub barn: u16,
+    pub pasture: u16,
+    pub orchard: u16,
+    pub paths: u16,
+}
+impl Holding {
+    pub(super) fn new(area: u16, pasture: u16) -> Self {
+        let paths = u16::from(area >= 4);
+        let barn = u16::from(area >= 6);
+        let garden = u16::from(area >= 8);
+        let orchard = u16::from(area >= 12);
+        let grow = area - (paths + barn + garden + orchard);
+        let pasture = pasture.min(grow);
+        Self {
+            fields: grow - pasture,
+            garden,
+            barn,
+            pasture,
+            orchard,
+            paths,
+        }
+    }
+    pub fn graze(&mut self, tiles: u16) -> bool {
+        let usable = self.pasture + self.fields;
+        if tiles > usable {
+            return false;
+        }
+        self.fields = usable - tiles;
+        self.pasture = tiles;
+        true
+    }
+}
+impl Production {
+    pub(in crate::meadow::economy) fn crop_share(&self, site: Id, rate: u64) -> u64 {
+        let Some(f) = self.farms.get(&site) else {
+            return rate;
+        };
+        let food = u64::from(f.fields + f.garden + f.orchard);
+        rate * food / (food + u64::from(f.pasture)).max(1)
+    }
+}
+#[test]
+fn pasture_competes_with_fields() {
+    let mut p = Production::default();
+    p.farms.insert(2, Holding::new(16, 0));
+    assert_eq!(p.crop_share(2, 140), 140);
+    assert!(p.farms.get_mut(&2).unwrap().graze(7));
+    assert_eq!(p.crop_share(2, 140), 70);
+    assert!(!p.farms.get_mut(&2).unwrap().graze(20));
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Soil {
+    pub planted: u16,
+    pub fertility: u16,
+    pub water: u16,
+    pub harvested: u16,
+}
+impl Production {
+    pub(super) fn tend(&mut self, site: Id, day: u64, workers: u16, weather: &str) {
+        let date = (day - 1) % seasons::YEAR;
+        let f = &self.farms[&site];
+        let fields = f.fields;
+        let grazing = f.pasture;
+        if date < 270
+            && grazing > 0
+            && weather != "Drought"
+            && self.available(site, Hay) < u32::from(grazing) * 14
+        {
+            self.deposit(site, Hay, grazing, day);
+        }
+        let mut soil = self.soil.remove(&site).unwrap_or_default();
+        if date < 90 && soil.planted < fields {
+            let n = workers
+                .min(fields - soil.planted)
+                .min(self.available(site, Seed) as u16);
+            if n > 0 && self.use_units(site, Seed, n) {
+                soil.planted += n;
+            }
+        }
+        if date < 180 && soil.planted > 0 {
+            if weather != "Drought" || self.use_units(site, Water, 1) {
+                soil.water = soil.water.saturating_add(1);
+            }
+            if self.use_units(site, Manure, 1) {
+                soil.fertility = (soil.fertility + 1).min(100);
+            }
+        }
+        if (180..270).contains(&date) && soil.planted > 0 {
+            let n = workers.min(soil.planted);
+            soil.planted -= n;
+            let yield_n = n * (soil.fertility / 20 + 1) * soil.water.min(90) / 90;
+            if yield_n > 0 {
+                self.deposit(site, Grain, yield_n, day);
+                soil.harvested += yield_n;
+                soil.fertility = soil.fertility.saturating_sub(n);
+            }
+        }
+        if date >= 270 {
+            soil.planted = 0;
+            soil.water = 0;
+        }
+        if date == 0 {
+            soil.harvested = 0;
+            soil.fertility = (soil.fertility + 5).min(100);
+        }
+        if self.available(site, Seed) < u32::from(fields) && self.use_units(site, Grain, 1) {
+            self.deposit(site, Seed, 1, day);
+        }
+        self.soil.insert(site, soil);
+    }
+}
+#[test]
+fn seed_and_irrigation_limit_crop() {
+    for (seed, weather, success) in [
+        (1, "Showers", true),
+        (0, "Showers", false),
+        (1, "Drought", false),
+    ] {
+        let mut p = Production::default();
+        p.farms.insert(4, Holding::new(2, 0));
+        if seed > 0 {
+            p.deposit(4, Seed, seed, 1);
+        }
+        for d in 1..=200 {
+            p.tend(4, d, 1, weather);
+        }
+        assert_eq!(p.soil[&4].harvested > 0, success);
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Species {
+    Cattle,
+    Sheep,
+    Fowl,
+    Horse,
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Animal {
+    pub species: Species,
+    pub origin: Id,
+    pub age: u32,
+    pub health: u8,
+    pub female: bool,
+    pub training: u16,
+    pub nursing: u16,
+}
+impl Animal {
+    pub(super) fn new(species: Species, origin: Id, age: u32, female: bool) -> Self {
+        Self {
+            species,
+            origin,
+            age,
+            health: 100,
+            female,
+            training: 0,
+            nursing: 0,
+        }
+    }
+}
+impl Production {
+    pub fn space(&self, site: Id) -> usize {
+        self.farms.get(&site).map_or(0, |f| {
+            usize::from(
+                f.pasture
+                    .saturating_add(f.fields.saturating_sub(1))
+                    .min(8u16.saturating_mul(f.barn)),
+            )
+        })
+    }
+    pub fn receive_animal(&mut self, farm: Id, animal: Animal) -> Result<(), Animal> {
+        if self.herds.get(&farm).map_or(0, Vec::len) >= self.space(farm) {
+            return Err(animal);
+        }
+        // A newly imported animal can convert uncommitted field area into grazing.
+        let herd = self.herds.entry(farm).or_default();
+        let f = self
+            .farms
+            .get_mut(&farm)
+            .expect("space requires existing farm");
+        if usize::from(f.pasture) <= herd.len() {
+            f.graze((herd.len() + 1) as u16);
+            if let Some(soil) = self.soil.get_mut(&farm) {
+                soil.planted = soil.planted.min(f.fields);
+            }
+        }
+        herd.push(animal);
+        Ok(())
+    }
+    pub fn butcher(&mut self, farm: Id, index: usize, day: u64) -> bool {
+        let Some(a) = self.herds.get_mut(&farm).filter(|v| v.len() > index) else {
+            return false;
+        };
+        let small = a.remove(index).species == Species::Fowl;
+        self.deposit(farm, Meat, if small { 1 } else { 6 }, day);
+        if !small {
+            self.deposit(farm, Hide, 1, day);
+            self.deposit(farm, Tallow, 1, day);
+        }
+        true
+    }
+    pub(super) fn husbandry(&mut self, site: Id, day: u64, water: bool, workers: u16) {
+        let capacity = self.farms.get(&site).map_or(0, |f| usize::from(f.pasture));
+        let Some(mut herd) = self.herds.remove(&site) else {
+            return;
+        };
+        let mut births = vec![];
+        let sires: Vec<_> = herd
+            .iter()
+            .filter(|a| !a.female && a.age >= 720 && a.health > 80)
+            .map(|a| a.species)
+            .collect();
+        let count = herd.len();
+        for (i, a) in herd.iter_mut().enumerate() {
+            a.age = a.age.saturating_add(1);
+            if i >= usize::from(workers) * 8 || !water || !self.use_units(site, Hay, 1) {
+                a.health = a.health.saturating_sub(4);
+                continue;
+            }
+            a.health = a.health.saturating_add(1).min(100);
+            if day.is_multiple_of(7) && self.available(site, Manure) < 12 {
+                self.deposit(site, Manure, 1, day);
+            }
+            if a.age < 720 || a.health < 70 {
+                continue;
+            }
+            a.nursing = a.nursing.saturating_sub(1);
+            if day % 360 == 40
+                && a.female
+                && sires.contains(&a.species)
+                && count + births.len() < capacity
+            {
+                a.nursing = 120;
+                births.push(Animal::new(
+                    a.species,
+                    site,
+                    0,
+                    (day + u64::from(site) + i as u64).is_multiple_of(2),
+                ));
+            }
+            let output = match a.species {
+                Species::Cattle if a.nursing > 0 => Some(Milk),
+                Species::Fowl if a.female => Some(Eggs),
+                Species::Sheep if day % 180 == 60 => Some(Wool),
+                _ => None,
+            };
+            if let Some(g) = output {
+                if self.available(site, g) < 12 {
+                    self.deposit(site, g, 1, day);
+                }
+            }
+        }
+        herd.retain(|a| {
+            if a.health == 0 {
+                self.deaths += 1;
+                false
+            } else {
+                true
+            }
+        });
+        herd.extend(births);
+        self.herds.insert(site, herd);
+    }
+}
+#[test]
+fn cow_cannot_be_both_meat_and_milk() {
+    let mut p = Production::default();
+    p.farms.insert(3, Holding::new(16, 6));
+    for female in [true, false] {
+        p.receive_animal(3, Animal::new(Species::Cattle, 3, 720, female))
+            .unwrap();
+    }
+    p.deposit(3, Hay, 6, 1);
+    p.husbandry(3, 40, true, 1);
+    assert_eq!(p.herds[&3].len(), 3);
+    assert_eq!(p.available(3, Milk), 1);
+    assert!(p.butcher(3, 0, 41));
+    p.husbandry(3, 41, true, 1);
+    assert_eq!(p.available(3, Milk), 1);
+    assert_eq!(p.available(3, Meat), 6);
+}
+
+impl Animal {
+    pub fn ready(&self) -> bool {
+        self.species == Species::Horse
+            && self.training >= 60
+            && self.health >= 85
+            && self.age >= 720
+            && self.nursing == 0
+    }
+}
+impl Production {
+    pub fn spare_horses(&self, farm: Id) -> usize {
+        self.herds
+            .get(&farm)
+            .into_iter()
+            .flatten()
+            .filter(|a| a.ready())
+            .count()
+    }
+    pub fn take_horse(&mut self, farm: Id) -> Option<Animal> {
+        let herd = self.herds.get_mut(&farm)?;
+        let i = herd.iter().position(Animal::ready)?;
+        Some(herd.remove(i))
+    }
+    pub(super) fn train(&mut self, site: Id, hands: u16) {
+        let Some(herd) = self.herds.get_mut(&site) else {
+            return;
+        };
+        for a in herd
+            .iter_mut()
+            .filter(|a| {
+                a.species == Species::Horse
+                    && a.age >= 660
+                    && a.health >= 85
+                    && a.nursing == 0
+                    && a.training < 60
+            })
+            .take(usize::from(hands))
+        {
+            a.training += 1;
+        }
+    }
+}
+#[test]
+fn transfer_removes_a_real_horse() {
+    let mut p = Production::default();
+    p.farms.insert(2, Holding::new(16, 6));
+    p.receive_animal(2, Animal::new(Species::Horse, 2, 700, true))
+        .unwrap();
+    for _ in 0..60 {
+        p.train(2, 1);
+    }
+    assert_eq!(p.spare_horses(2), 0);
+    p.herds.get_mut(&2).unwrap()[0].age = 750;
+    let horse = p.take_horse(2).unwrap();
+    assert!(p.take_horse(2).is_none());
+    let horse = p.receive_animal(5, horse).unwrap_err();
+    assert_eq!(horse.origin, 2);
+    p.receive_animal(2, horse).unwrap();
+    p.herds.get_mut(&2).unwrap()[0].nursing = 5;
+    assert_eq!(p.spare_horses(2), 0);
+}
+
+impl Production {
+    pub(super) fn preserve(&mut self, site: Id, day: u64) {
+        if self.available(site, Dried) < 32
+            && [Fish, Meat, Game, Fruit]
+                .into_iter()
+                .any(|g| self.use_units(site, g, 1))
+        {
+            self.deposit(site, Dried, 1, day);
+        }
+        if self.available(site, Cheese) < 8 && self.use_units(site, Milk, 2) {
+            self.deposit(site, Cheese, 1, day);
+        }
+    }
+    pub fn feed_days(&self, site: Id) -> Option<u32> {
+        self.available(site, Hay)
+            .checked_div(self.herds.get(&site)?.len() as u32)
+    }
+    pub(super) fn share(&mut self, site: Id, home: Id, need: u32, e: &mut Economy) {
+        let Some(n) = e.stock.get_mut(&home).filter(|n| **n < need) else {
+            return;
+        };
+        let need = need - *n;
+        for g in [Dried, Cheese, Eggs, Bread] {
+            let n_food = self.available(site, g).min(need);
+            if n_food > 0 && self.use_units(site, g, n_food as u16) {
+                *n += n_food;
+                self.shared_meals += u64::from(n_food);
+                break;
+            }
+        }
+    }
+}
+#[test]
+fn emergency_meals_debit_stock() {
+    let mut p = Production::default();
+    let mut e = Economy::default();
+    e.stock.insert(2, 0);
+    p.deposit(2, Game, 1, 1);
+    p.preserve(2, 1);
+    p.share(2, 2, 1, &mut e);
+    p.share(2, 2, 1, &mut e);
+    assert_eq!(e.stock[&2], 1);
+    assert_eq!(p.available(2, Game) + p.available(2, Dried), 0);
+    e.production = p;
+    assert_eq!(e.produced, 0);
+    assert!(e.conserved());
+}
+
+#[test]
+fn market_farm_converts_field_only_on_arrival() {
+    let mut p = Production::default();
+    p.farms.insert(2, Holding::new(16, 0));
+    assert!(p.space(2) > 0);
+    assert_eq!(p.farms[&2].pasture, 0);
+    let old = p.farms[&2].fields;
+    p.receive_animal(2, Animal::new(Species::Horse, 7, 1000, true))
+        .unwrap();
+    assert_eq!(p.farms[&2].fields + 1, old);
+    assert_eq!(p.farms[&2].pasture, 1);
+    for day in 1..=25 {
+        p.husbandry(2, day, false, 0);
+    }
+    assert_eq!(p.deaths, 1);
+}
+#[test]
+fn settlers_keep_horse_custody_on_arrival() {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let mut party = settlers::Camp::new(settlers::Scenario::Homesteaders, &mut c, 4500, 1).unwrap();
+    for _ in 0..8 {
+        party.advance_hour(&c);
+    }
+    assert_eq!(party.stores.horses, 2);
+    c.world.camp = Some(party);
+    for (k, x, z, x2, z2) in [
+        (Road, 1, 5, 45, 5),
+        (Homes, 1, 6, 12, 8),
+        (Farms, 1, 1, 4, 4),
+        (Commerce, 18, 3, 19, 4),
+    ] {
+        assert!(c.edit(tile(x, z).unwrap(), tile(x2, z2).unwrap(), k) > 0);
+    }
+    for _ in 0..720 * 6 {
+        c.step();
+    }
+    let p = &c.world.economy.production;
+    let transferred = p
+        .herds
+        .values()
+        .flatten()
+        .filter(|a| a.species == Species::Horse)
+        .count();
+    assert_eq!(transferred, 2);
+    assert_eq!(c.world.camp.as_ref().unwrap().stores.horses, 0);
+    assert_eq!(p.deaths, 0);
+    assert!(c.validate_economy());
+    assert!(p.balanced());
+}

@@ -1,0 +1,339 @@
+//! Household occupations, local retail and workshop recipes.
+use super::*;
+impl Production {
+    pub(super) fn alterations(&mut self, c: &mut City, e: &Economy) {
+        let tick = c.world.ticks;
+        let mut available = BTreeMap::<Id, Vec<Id>>::new();
+        let mut homes = BTreeSet::new();
+        for (&who, r) in &e.residents {
+            if !homes.insert(r.home) {
+                continue;
+            }
+            if r.job.is_none()
+                && !r.shopping
+                && !r.leisure
+                && !r.blocked
+                && r.at == r.next
+                && c.door(r.home) == Some(r.at)
+                && c.can_work(who, r.ancestry)
+                && !c.recovering(who)
+                && !c.riding(who)
+                && !c.on_duty(who)
+            {
+                if let Some(net) = c.district(r.home) {
+                    available.entry(net).or_default().push(r.home);
+                }
+            } else {
+                homes.remove(&r.home);
+            }
+        }
+        if available.is_empty() {
+            return;
+        }
+        let customers: Vec<_> = c
+            .world
+            .textiles
+            .worn
+            .iter()
+            .filter_map(|(&id, &since)| {
+                (tick.saturating_sub(since) >= 12 * 720 && self.mended.get(&id) != Some(&since))
+                    .then_some(id)
+            })
+            .collect();
+        for id in customers {
+            let Some(providers) = c.district(id).and_then(|d| available.get_mut(&d)) else {
+                continue;
+            };
+            let Some(index) = providers.iter().position(|&p| p != id) else {
+                continue;
+            };
+            let provider = providers[index];
+            if self.mend(&mut c.world.finance, id, provider) {
+                providers.swap_remove(index);
+                let since = c.world.textiles.worn.get_mut(&id).unwrap();
+                *since = since.saturating_add(3 * 720).min(tick);
+                self.mended.insert(id, *since);
+            }
+        }
+    }
+    pub(super) fn mend(&mut self, f: &mut finance::Finance, client: Id, provider: Id) -> bool {
+        if client == provider
+            || !f
+                .households
+                .get(&provider)
+                .is_some_and(|a| a.cash < finance::LIMIT)
+        {
+            return false;
+        }
+        let Some(a) = f.households.get_mut(&client).filter(|a| a.cash >= 1) else {
+            return false;
+        };
+        a.cash -= 1;
+        f.households.get_mut(&provider).unwrap().cash += 1;
+        let count = self.orders.entry(provider).or_default();
+        *count = count.saturating_add(1);
+        true
+    }
+}
+#[test]
+fn alterations_need_a_paying_customer() {
+    let mut c = City::new(2, [1; 5]);
+    let f = &mut c.world.finance;
+    f.households.insert(2, Default::default());
+    f.households.insert(3, Default::default());
+    let mut p = Production::default();
+    assert!(!p.mend(f, 2, 3));
+    f.households.get_mut(&2).unwrap().cash = 4;
+    for _ in 0..4 {
+        assert!(p.mend(f, 2, 3));
+    }
+    assert_eq!(p.orders[&3], 4);
+    assert_eq!(f.households[&3].cash, 4);
+}
+
+type Recipe = (Good, &'static [(Good, u16)]);
+const RECIPES: &[Recipe] = &[
+    (Coach, &[(Wagon, 1), (Cloth, 2), (Chair, 1)]),
+    (Wagon, &[(Wheel, 4), (Iron, 2), (Boards, 4)]),
+    (Cart, &[(Wheel, 2), (Boards, 2)]),
+    (Tent, &[(Boards, 1), (Cloth, 1)]),
+    (Kit, &[(Good::Stone, 1), (Boards, 1)]),
+    (Wheel, &[(Boards, 1), (Iron, 1)]),
+    (Blade, &[(Iron, 2), (Timber, 1)]),
+    (Shield, &[(Iron, 1), (Boards, 1)]),
+    (Tack, &[(Leather, 1), (Iron, 1)]),
+    (Shoes, &[(Leather, 1), (Thread, 1)]),
+    (Coat, &[(Cloth, 2), (Thread, 1)]),
+    (Bed, &[(Boards, 2), (Cloth, 1)]),
+    (Chair, &[(Boards, 1)]),
+    (Barrel, &[(Iron, 1), (Boards, 2)]),
+    (Book, &[(Paper, 2), (Leather, 1)]),
+    (Candle, &[(Tallow, 1)]),
+    (Pot, &[(Clay, 1)]),
+    (Bread, &[(Flour, 1)]),
+    (Ale, &[(Grain, 1), (Barrel, 1)]),
+    (Flour, &[(Grain, 1)]),
+    (Iron, &[(Ore, 1), (Charcoal, 1)]),
+    (Charcoal, &[(Timber, 1)]),
+    (Leather, &[(Hide, 1)]),
+    (Paper, &[(Flax, 1)]),
+    (Cloth, &[(Thread, 2)]),
+    (Thread, &[(Wool, 1)]),
+    (Thread, &[(Flax, 1)]),
+];
+impl Production {
+    pub(super) fn make(&mut self, site: Id, day: u64, (good, inputs): Recipe) -> bool {
+        if !inputs
+            .iter()
+            .all(|&(g, n)| self.available(site, g) >= u32::from(n))
+        {
+            return false;
+        }
+        for &(g, n) in inputs {
+            self.use_units(site, g, n);
+        }
+        self.deposit(site, good, 1, day);
+        self.finished.insert(site, good);
+        true
+    }
+    pub(super) fn commission(&mut self, site: Id, day: u64, grade: u8) {
+        for &recipe in RECIPES {
+            let cap = match recipe.0 {
+                Iron | Wheel | Thread | Charcoal => 6,
+                _ => 2,
+            };
+            if Self::qualified(grade, recipe.0)
+                && self.available(site, recipe.0) < cap
+                && self.make(site, day, recipe)
+            {
+                break;
+            }
+        }
+    }
+}
+#[test]
+fn wagon_requires_all_parts() {
+    let mut p = Production::default();
+    p.deposit(1, Boards, 4, 1);
+    p.deposit(1, Wheel, 4, 1);
+    let recipe = RECIPES[1];
+    assert!(!p.make(1, 1, recipe));
+    assert_eq!(p.available(1, Boards), 4);
+    p.deposit(1, Iron, 2, 1);
+    assert!(p.make(1, 2, recipe));
+    assert_eq!(p.available(1, Wagon), 1);
+    assert_eq!(p.consumed, 10);
+}
+
+impl Production {
+    pub(super) fn artisan_grade(
+        &mut self,
+        workers: &[u64],
+        careers: &careers::Careers,
+        site: Id,
+        day: u64,
+    ) -> u8 {
+        let Some(&master) = workers
+            .iter()
+            .max_by_key(|&&who| careers.premium(who, Industry))
+        else {
+            return 0;
+        };
+        let rank = careers.premium(master, Industry) as u8;
+        if rank > 0 && day.is_multiple_of(7) {
+            if let Some(&student) = workers.iter().find(|&&who| {
+                who != master
+                    && careers.premium(who, Industry) == 0
+                    && self.training.get(&who).copied().unwrap_or_default() < 8
+            }) {
+                if self.use_units(site, Boards, 1) {
+                    *self.training.entry(student).or_default() += 1;
+                    return 0;
+                }
+            }
+        }
+        rank.max(u8::from(
+            workers.iter().any(|w| self.training.get(w) == Some(&8)),
+        ))
+    }
+    pub(super) fn qualified(rank: u8, g: Good) -> bool {
+        match g {
+            Coach => rank >= 2,
+            Wagon | Blade | Shield | Book | Tack => rank >= 1,
+            _ => true,
+        }
+    }
+}
+#[test]
+fn workshop_requires_present_mentor() {
+    assert!(!Production::qualified(0, Wagon));
+    assert!(Production::qualified(0, Chair));
+    assert!(!Production::qualified(1, Coach));
+    assert!(Production::qualified(2, Coach));
+    let mut p = Production::default();
+    p.training.insert(3, 8);
+    assert_eq!(p.artisan_grade(&[3], &careers::Careers::default(), 2, 1), 1);
+    assert_eq!(p.artisan_grade(&[], &careers::Careers::default(), 2, 1), 0);
+}
+
+impl Production {
+    pub(super) fn retail(&mut self, c: &mut City, site: Id, driver: u64, capacity: u32) {
+        let usage: u32 = self
+            .lots
+            .values()
+            .filter(|l| l.owner == site)
+            .map(|l| u32::from(l.units))
+            .sum();
+        if usage >= capacity || c.premises(site).closed {
+            return;
+        }
+        let needs: &[Good] = match venues::kind(site) {
+            "Bakery" => &[Flour, Bread],
+            "Brewery" => &[Barrel, Grain],
+            "Tavern" | "Pub" => &[Ale, Cheese, Chair],
+            "Inn" => &[Bed, Candle, Bread],
+            "Restaurant" | "Banquet hall" | "Tea house" => &[Cheese, Bread, Eggs, Pot],
+            _ => &[Coat, Shoes, Book, Tack, Cart, Wagon, Coach, Blade, Shield],
+        };
+        self.order(c, site, driver, needs);
+    }
+}
+#[test]
+fn loft_stock_is_separate() {
+    let mut p = Production::default();
+    let upper = 2 + 3 * PLANE;
+    p.deposit(2, Bread, 3, 1);
+    p.deposit(upper, Coat, 1, 1);
+    p.retain(&BTreeMap::from([(upper, Commerce)]));
+    assert_eq!(p.lost, 3);
+    assert_eq!(p.available(upper, Coat), 1);
+}
+impl Production {
+    pub(super) fn settle_sale(
+        &mut self,
+        f: &mut finance::Finance,
+        shop: Id,
+        home: Id,
+        g: Good,
+        price: i64,
+    ) -> bool {
+        if price <= 0
+            || !f.households.get(&home).is_some_and(|a| a.cash >= price)
+            || !f
+                .firms
+                .get(&shop)
+                .is_some_and(|a| a.cash <= finance::LIMIT - price)
+            || !self.use_units(shop, g, 1)
+        {
+            return false;
+        }
+        f.households.get_mut(&home).unwrap().cash -= price;
+        f.firms.get_mut(&shop).unwrap().cash += price;
+        self.sales += price as u64;
+        true
+    }
+    pub(super) fn shop_day(&mut self, c: &mut City, crews: &BTreeMap<Id, Vec<u64>>, e: &Economy) {
+        let mut shops = BTreeMap::<Id, Id>::new();
+        for &site in crews.keys() {
+            if c.world.lots.get(&site).is_some_and(|l| l.kind == Commerce)
+                && !c.premises(site).closed
+            {
+                if let Some(net) = c.freight_district(site) {
+                    shops.insert(net, site);
+                }
+            }
+        }
+        for &home in e
+            .stock
+            .keys()
+            .filter(|h| c.world.lots.get(h).is_some_and(|l| l.kind == Homes))
+        {
+            let Some(&shop) = c.freight_district(home).and_then(|net| shops.get(&net)) else {
+                continue;
+            };
+            if (u64::from(home) + c.day()).is_multiple_of(14)
+                && !c.world.textiles.clothed(home, c.world.ticks)
+                && self.settle_sale(&mut c.world.finance, shop, home, Coat, 4)
+            {
+                c.world.textiles.worn.insert(home, c.world.ticks);
+            }
+        }
+        let mut listed = BTreeSet::new();
+        let auctions: Vec<_> = self
+            .lots
+            .iter()
+            .filter_map(|(&key, l)| {
+                if l.carrier.is_some()
+                    || l.reserved.is_some()
+                    || c.world.enterprises.open(l.place)
+                    || !listed.insert(l.place)
+                {
+                    return None;
+                }
+                let buyer = *shops.get(&c.freight_district(l.place)?)?;
+                Some((key, buyer, crews[&buyer][0]))
+            })
+            .collect();
+        for (key, buyer, who) in auctions {
+            if self.sell(&mut c.world.finance, key, buyer, who, 0) {
+                self.auctions += 1;
+            }
+        }
+    }
+}
+#[test]
+fn retail_neither_mints_cash_nor_duplicates_clothing() {
+    let mut c = City::new(1, [1; 5]);
+    let f = &mut c.world.finance;
+    f.households.insert(2, Default::default());
+    f.firms.insert(3, Default::default());
+    let mut p = Production::default();
+    p.deposit(3, Coat, 1, 2);
+    assert!(!p.settle_sale(f, 3, 2, Coat, 4));
+    assert_eq!(p.available(3, Coat), 1);
+    f.households.get_mut(&2).unwrap().cash = 10;
+    assert!(p.settle_sale(f, 3, 2, Coat, 4));
+    assert!(!p.settle_sale(f, 3, 2, Coat, 4));
+    assert_eq!(f.households[&2].cash, 6);
+    assert_eq!(f.firms[&3].cash, 4);
+}
