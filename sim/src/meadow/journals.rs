@@ -762,6 +762,9 @@ impl City {
             "{bed} / morale {joy} / {}",
             self.sleeping_plan(r.home)
         ));
+        if let Some(line) = self.morale_history(id) {
+            lines.push(line);
+        }
         if r.blocked {
             lines.push("Waiting for a reachable route".into());
         }

@@ -17,6 +17,8 @@ pub(super) struct Needs {
     yesterday_gaps: u8,
     #[serde(default)]
     bereaved: Option<u64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    sleep_log: Vec<SleepReview>,
     due: u32,
     eaten: u32,
     missed: u32,
@@ -28,6 +30,13 @@ pub(super) struct Needs {
     secure: bool,
     pub(super) joy: u32,
     pub(super) strain: u16,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+struct SleepReview {
+    day: u64,
+    family: u32,
+    people: BTreeMap<u64, u32>,
 }
 impl Needs {
     pub(super) fn willing(&self) -> bool {
@@ -240,12 +249,57 @@ impl City {
             } else {
                 0
             };
+            if first_review {
+                let joy = n.joy;
+                n.sleep_log
+                    .retain(|entry| day.saturating_sub(entry.day) < 7);
+                if missing > 0
+                    || n.crowding.penalty() > 0
+                    || n.sleep_log.last().is_some_and(|r| r.family != joy)
+                {
+                    let people = self
+                        .sleeping_order(home)
+                        .into_iter()
+                        .enumerate()
+                        .map(|(i, id)| (id, self.sleep_report_at(id, i).1))
+                        .collect();
+                    self.world
+                        .society
+                        .needs
+                        .get_mut(&home)
+                        .unwrap()
+                        .sleep_log
+                        .push(SleepReview {
+                            day,
+                            family: joy,
+                            people,
+                        });
+                }
+            }
             if first_review && crowded > 0 {
                 self.adapt_bedding(home);
             } else if first_review && day.is_multiple_of(7) {
                 self.prepare_annex(home);
             }
         }
+    }
+    pub(in crate::meadow) fn morale_history(&self, id: u64) -> Option<String> {
+        let home = self.world.economy.residents.get(&id)?.home;
+        let n = self.world.society.needs.get(&home)?;
+        let start = n.sleep_log.iter().find(|d| d.people.contains_key(&id))?;
+        let end = n.sleep_log.last()?;
+        if start.day == end.day {
+            return None;
+        }
+        Some(format!(
+            "D{}-{}  Family {}>{}  Self {}>{}",
+            start.day,
+            end.day,
+            start.family,
+            end.family,
+            start.people[&id],
+            end.people.get(&id)?
+        ))
     }
     pub(super) fn valid_needs(&self) -> bool {
         self.world.society.needs.iter().all(|(&id, n)| {
@@ -258,6 +312,13 @@ impl City {
                 && n.day <= self.day()
                 && n.joy <= 100
                 && n.bereaved.is_none_or(|d| d <= self.day())
+                && n.sleep_log.len() <= 7
+                && n.sleep_log.windows(2).all(|p| p[0].day < p[1].day)
+                && n.sleep_log.iter().all(|r| {
+                    r.day <= n.day
+                        && r.family <= 100
+                        && r.people.iter().all(|(&id, &joy)| id > 0 && joy <= 100)
+                })
                 && n.crowding.valid(n.day)
                 && n.furnished <= u32::from(u16::MAX)
                 && n.eaten <= n.due
