@@ -462,9 +462,14 @@ impl Realm {
                 continue;
             }
             let bytes = fs::read(&path).map_err(io)?;
-            if let Ok(world) = Self::parse(&bytes, base) {
+            if let Ok(mut world) = Self::parse(&bytes, base) {
                 let newest = Some(world.book.generation) == hints[0].max(hints[1])
                     && hints.iter().all(Option::is_some);
+                // Recovery needs only the newer generation and ID counters.
+                // Drop its town payloads before inflating the older generation.
+                if previous && newest && hints[0] != hints[1] && list.is_empty() {
+                    world.towns.clear();
+                }
                 list.push(Candidate {
                     path,
                     world,
@@ -486,6 +491,9 @@ impl Realm {
         if previous {
             let latest = list.pop().ok_or("No checkpoint")?.world;
             let mut old = list.pop().ok_or("No previous checkpoint")?.world;
+            if old.towns.is_empty() {
+                return Err("Checkpoint order changed. Retry recovery.".into());
+            }
             if old.book.world_id != latest.book.world_id {
                 return Err("Wrong world".into());
             }
@@ -649,6 +657,9 @@ mod tests {
         w.add(base.clone(), None)?;
         w.save(&root, &base)?;
         assert!(stale.save(&root, &base).is_err());
+        let pair = Realm::candidates(&root, &base, true, false)?;
+        assert!(pair[1].world.towns.is_empty());
+        assert_eq!(pair[0].world.towns.len(), 1);
         assert_eq!(Realm::load(&root, &base, true)?.unwrap().towns.len(), 1);
         // A readable, newer header alone cannot win over an intact backup.
         let file = root.join("realms-b.sav");
