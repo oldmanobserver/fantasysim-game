@@ -2092,7 +2092,8 @@ impl Meadow {
         }
     }
     fn narration_line(&self) -> Option<usize> {
-        if self.guide_read.is_some()
+        if self.settler_voice_visible()
+            && self.guide_read.is_some()
             && !self.menu_open()
             && self
                 .city
@@ -2107,6 +2108,9 @@ impl Meadow {
             .map(|i| self.lesson_line(i))
     }
     pub fn live_audio(&mut self, active: bool) {
+        if active {
+            self.prepare_settler_voice();
+        }
         let line = self.narration_line();
         self.access
             .bells

@@ -17,6 +17,27 @@ pub(in crate::ford::meadow) enum Action {
 use Action::*;
 use Button::Pioneer;
 impl Meadow {
+    pub(in crate::ford::meadow) fn settler_voice_visible(&self) -> bool {
+        self.city
+            .world
+            .pioneers
+            .is_some_and(|p| !p.hidden && !p.folded)
+            && self.menu.example_return.is_none()
+            && !self.menu_open()
+            && !self.guide_graduation
+            && self.guide_index.is_none()
+            && !self.access.help
+            && !self.access.immersive
+            && !self.observing()
+            && !matches!(self.tray, 6 | 8 | 9 | 11 | 15 | 30 | 36 | 44..=47)
+    }
+    pub(in crate::ford::meadow) fn prepare_settler_voice(&mut self) {
+        if self.settler_voice_visible()
+            && self.guide_read != self.city.world.pioneers.map(|p| p.chapter)
+        {
+            self.pioneer_action(Read);
+        }
+    }
     pub(in crate::ford::meadow) fn pioneer_action(&mut self, a: Action) {
         if a == Return {
             return self.return_from_example();
@@ -319,7 +340,7 @@ pub(in crate::ford::meadow) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
     c.buttons.push((area, Button::Ignore));
     c.panel(area, BG);
     if cfg!(windows) {
-        c.button([643., 59., 71., 29.], "Read", Pioneer(Read), false);
+        c.button([643., 59., 71., 29.], "Replay", Pioneer(Read), false);
     }
     c.fitted(375., 65., 263., 0, STAGES[((n - 1) / 5) as usize], GOLD);
     c.fitted(375., 89., 526., 1, l.title, WHITE);

@@ -785,6 +785,18 @@ fn guided_homesteaders_launch() {
     assert!(g.paused && g.selected == Some(camp.site));
     assert_eq!(camp.scenario, settlers::Scenario::Homesteaders);
     assert_eq!(camp.people.len(), 6);
+    g.prepare_settler_voice();
+    assert_eq!(g.narration_line(), Some(bells::READ));
+    g.hud = false;
+    g.prepare_settler_voice();
+    assert!(!g.hud);
+    g.pioneer_action(pioneers::Action::Fold);
+    g.prepare_settler_voice();
+    assert!(g.narration_line().is_none());
+    g.pioneer_action(pioneers::Action::Jump(11));
+    g.prepare_settler_voice();
+    assert_eq!(g.guide_read, Some(11));
+    assert_eq!(g.narration_line(), Some(bells::READ));
 }
 fn settled_start() -> Meadow {
     let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
