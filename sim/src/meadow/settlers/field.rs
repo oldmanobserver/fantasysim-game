@@ -165,7 +165,7 @@ impl Camp {
         }
         Duty::Search
     }
-    fn record_trip(&mut self, id: u64, site: Id, previous: &BTreeMap<Id, Id>) {
+    pub(super) fn record_trip(&mut self, id: u64, site: Id, previous: &BTreeMap<Id, Id>) {
         let mut path = vec![site];
         let mut at = site;
         while let Some(&next) = previous.get(&at) {

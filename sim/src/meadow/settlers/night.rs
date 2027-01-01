@@ -32,6 +32,7 @@ pub enum Duty {
     CutHay,
     SplitLogs,
     AwaitRescue,
+    CollectAid,
     RaiseBarn,
     FitBench,
 }
@@ -106,7 +107,17 @@ impl Camp {
         self.field.routes.clear();
         self.return_horse();
         let hour = (self.hours + 8) % 24;
-        if self.winter.abandoned || self.people.is_empty() {
+        if self.winter.abandoned && !self.people.is_empty() {
+            self.hours += 1;
+            if hour == 5 {
+                for p in self.people.values_mut() {
+                    p.age_days += 1;
+                }
+                self.age_stores();
+            }
+            return;
+        }
+        if self.people.is_empty() {
             return;
         }
         let day = self.calendar_day();
@@ -158,6 +169,9 @@ impl Camp {
         if hour == 5 {
             self.dawn(city, day);
         }
+        self.record_duties();
+    }
+    pub(super) fn record_duties(&mut self) {
         for (&id, p) in &self.people {
             let recent = self.history.entry(id).or_default();
             if recent.last().is_none_or(|&(_, d)| d != p.duty) {

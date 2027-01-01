@@ -6,6 +6,8 @@ pub struct Winter {
     pub rationed: u32,
     pub short_days: u32,
     pub abandoned: bool,
+    #[serde(default)]
+    pub rescues: u32,
     pub animals_lost: u32,
     unfed: u32,
     pub cold_nights: u32,
@@ -21,15 +23,16 @@ impl Camp {
     pub fn outlook(&self) -> String {
         let days = 270u32.saturating_sub((self.calendar_day() - 1) % 360);
         if self.winter.abandoned {
-            return "Camp abandoned / party awaiting rescue".into();
+            return "Awaiting aid / need relief funds and open market nearby".into();
         }
         format!(
-            "{} days of food / {} to frost / {} seed / {} fodder / {} cold nights",
+            "{}d food / {} to frost / {} seed / {} hay / {} cold / {} rescues",
             self.food_days(),
             days,
             self.stores.seed,
             self.stores.fodder,
-            self.winter.cold_nights
+            self.winter.cold_nights,
+            self.winter.rescues
         )
     }
     pub(super) fn prepare(&mut self, city: &City, day: u32, id: u64) -> Option<Duty> {

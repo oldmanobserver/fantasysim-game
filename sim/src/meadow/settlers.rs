@@ -9,6 +9,7 @@ pub use tradition::Tradition;
 mod night;
 mod village;
 pub use village::Village;
+mod rescue;
 mod winter;
 pub use field::Field;
 pub use home::Homestead;
@@ -504,6 +505,7 @@ impl Camp {
             self.village.loans,
             self.winter.short_days,
             self.winter.rationed,
+            self.winter.rescues,
             self.winter.animals_lost,
             self.winter.cold_nights,
         ];
