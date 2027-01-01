@@ -797,8 +797,12 @@ impl City {
         debug_assert!(jobs.values().all(Vec::is_empty));
         let mut markets = BTreeMap::<Id, Vec<Id>>::new();
         let crop = self.crop_percent();
+        let mut mouths = BTreeMap::<Id, u32>::new();
         let mut attending = BTreeSet::new();
         for r in e.residents.values() {
+            if let Some(net) = self.freight_district(r.home) {
+                *mouths.entry(net).or_default() += 1;
+            }
             let Some(job) = r.job else {
                 continue;
             };
@@ -832,7 +836,13 @@ impl City {
                     }
                     if advance && *n < limit && *tended > 0 {
                         // Prioritize the first cartload when bins are nearly empty.
-                        let collected = if *n < 12 && attending.contains(&id) {
+                        let collected = if *n < 12
+                            && attending.contains(&id)
+                            && self
+                                .freight_district(id)
+                                .and_then(|net| mouths.get(&net))
+                                .is_some_and(|&people| people > 36)
+                        {
                             2
                         } else {
                             1
