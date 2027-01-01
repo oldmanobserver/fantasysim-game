@@ -661,6 +661,12 @@ impl Meadow {
         Ok(())
     }
     fn act(&mut self, b: Button) {
+        if matches!(
+            b,
+            Button::Tool(_) | Button::Reset | Button::Load | Button::Locate(_)
+        ) {
+            self.atlas.rider = None;
+        }
         if let Button::Atlas(op) = b {
             return self.atlas_action(op);
         }
@@ -1780,6 +1786,10 @@ impl Meadow {
                         self.switch_view();
                         return;
                     }
+                    if k == Escape && self.atlas.rider.take().is_some() {
+                        self.hud = true;
+                        return;
+                    }
                     if k == Backquote && !self.guided() && !self.observing() && !self.in_district {
                         self.atlas_action(atlas::Op::Toggle);
                         return;
@@ -2177,6 +2187,9 @@ impl Meadow {
                 }
             }
             self.actors = true;
+        }
+        if self.ride_camera() {
+            return;
         }
         if self.observing() {
             if self.tour.active() {

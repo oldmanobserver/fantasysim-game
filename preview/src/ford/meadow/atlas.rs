@@ -4,11 +4,13 @@ use super::*;
 pub(super) struct Guide {
     open: bool,
     region: bool,
+    pub(super) rider: Option<(u16, u64, bool)>,
     index: usize,
 }
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Op {
     Toggle,
+    Ride,
     Region,
     Prev,
     Next,
@@ -76,6 +78,13 @@ impl Meadow {
             ids.len().max(1)
         };
         match op {
+            Op::Ride => {
+                if let Some(&(h, id, _, _)) = self.city.regional_riders().first() {
+                    self.atlas.open = false;
+                    self.atlas.rider = Some((h, id, true));
+                    self.ride_camera();
+                }
+            }
             Op::Region => {
                 self.atlas.region = !self.atlas.region;
                 self.atlas.index = 0;
@@ -103,6 +112,25 @@ impl Meadow {
     }
 }
 pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
+    if let Some((h, id, _)) = g.atlas.rider {
+        let name = g
+            .city
+            .regional_city(h)
+            .map(|c| c.resident_name(id))
+            .unwrap_or_default();
+        c.panel([396., 74., 488., 36.], BG);
+        c.fitted(
+            410.,
+            83.,
+            456.,
+            0,
+            &format!(
+                "{name}    Visiting #{}    Esc to leave",
+                g.city.district_number() + 1
+            ),
+            GOLD,
+        );
+    }
     if !g.atlas.open || g.observing() || g.in_district {
         return;
     }
@@ -159,6 +187,14 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
         &format!("{} / {}", (i + 1).min(count), count),
         GOLD,
     );
+    if region && !g.city.regional_riders().is_empty() {
+        c.button(
+            [675., 404., 205., 35.],
+            "Follow coach",
+            Button::Atlas(Op::Ride),
+            false,
+        );
+    }
     if region || count == 0 {
         return;
     }
@@ -194,4 +230,132 @@ fn history_controls() {
     assert_eq!(g.atlas.index, 0);
     g.act(Button::Atlas(Op::Toggle));
     assert!(!g.atlas.open);
+}
+impl Meadow {
+    fn ride_site(&mut self, site: u16) -> bool {
+        if site == self.city.district_number() {
+            return true;
+        }
+        if self.city.regional_city(site).is_none() || self.city.enter_district(site).is_err() {
+            return false;
+        }
+        let empty = City::new(self.city.world.seed, self.city.capacity);
+        let town = std::mem::replace(&mut self.city, empty);
+        let (paused, speed, clock, zoom, yaw, pitch) = (
+            self.paused,
+            self.speed,
+            self.clock,
+            self.zoom,
+            self.camera.yaw,
+            self.camera.pitch,
+        );
+        self.replace_town(town, false);
+        self.paused = paused;
+        self.speed = speed;
+        self.clock = clock;
+        self.zoom = zoom;
+        self.camera.radius = zoom;
+        self.camera.yaw = yaw;
+        self.camera.pitch = pitch;
+        self.tool = Inspect;
+        self.refresh();
+        true
+    }
+    pub(super) fn ride_camera(&mut self) -> bool {
+        let resume;
+        let (home, id) = match self.atlas.rider {
+            Some((home, id, observe)) => {
+                resume = observe;
+                (home, id)
+            }
+            None => match self.follow {
+                Some(Focus::Person(i)) if self.city.riding(i) => {
+                    resume = self.observing();
+                    (self.city.district_number(), i)
+                }
+                _ => return false,
+            },
+        };
+        let current = self
+            .city
+            .regional_riders()
+            .into_iter()
+            .find(|&(h, i, _, _)| h == home && i == id);
+        let Some((_, _, site, cell)) = current else {
+            self.atlas.rider = None;
+            if self.ride_site(home) && self.city.world.economy.residents.contains_key(&id) {
+                if resume {
+                    self.start_observing(id)
+                } else {
+                    self.follow = Some(Focus::Person(id))
+                }
+            }
+            return false;
+        };
+        if self.observing() {
+            self.finish_observing(false);
+        }
+        if !self.ride_site(site) {
+            self.atlas.rider = None;
+            return false;
+        }
+        self.follow = None;
+        self.atlas.rider = Some((home, id, resume));
+        self.flight.destination = None;
+        self.flight.anchor = None;
+        let stop = self
+            .city
+            .regional_visitors()
+            .into_iter()
+            .find(|&(h, i, _, _, _)| h == home && i == id);
+        let target = if let Some((_, _, _, venue, _)) = stop {
+            point(venue)
+        } else {
+            self.city
+                .local_vehicles_at(self.clock)
+                .into_iter()
+                .find(|v| v.4 == Some(id) && v.5 == home)
+                .map_or_else(
+                    || point(cell),
+                    |(a, b, t, _, _, _)| point(a) * (1. - t) + point(b) * t,
+                )
+        };
+        self.camera.target = target;
+        self.zoom = self.zoom.clamp(7., 24.);
+        self.mark = true;
+        true
+    }
+}
+#[test]
+fn coach_crosses_and_returns() -> Result<(), String> {
+    let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
+    city.found_region(province::Extent::Village);
+    let a = city.district_number();
+    let b = a + 1;
+    for (site, x, first, last) in [(a, 94, 109, 123), (b, 6, 0, 5)] {
+        city.enter_district(site)?;
+        let id = tile(x, 46).unwrap();
+        city.author(creator::Action::Village, id, id)?;
+        city.edit(tile(first, 46).unwrap(), tile(last, 46).unwrap(), Road);
+    }
+    let mut g = Meadow::from_city(city);
+    for _ in 0..2160 {
+        g.city.step();
+        if let Some((h, i, _, _)) = g.city.regional_riders().first().copied() {
+            g.atlas.rider = Some((h, i, true));
+            let mut crossed = false;
+            for _ in 0..500 {
+                if !g.ride_camera() {
+                    break;
+                }
+                crossed |= g.city.district_number() != h;
+                g.city.step();
+            }
+            assert!(crossed);
+            assert_eq!(g.city.district_number(), h);
+            assert!(g.observing() && g.follow == Some(Focus::Person(i)));
+            return Ok(());
+        }
+    }
+    Err("No coach".into())
 }
