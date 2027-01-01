@@ -1,6 +1,6 @@
 # Fantasy Observer | Desktop development plan
 
-See [Proportions and neighbouring towns](Regions.md) for milestones A through D, phases 26–52. Continue with [From first settlers to a living region](Settlers.md) for proposed phases 53–94, including milestones E through K.
+See [Proportions and neighbouring towns](Regions.md) for milestones A through D, phases 26–52. Continue with [From first settlers to a living region](Settlers.md) for phases 53–94, including milestones E through K.
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 

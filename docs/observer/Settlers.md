@@ -1,7 +1,7 @@
 # From first settlers to a living region
-## Fantasy Observer · Proposed base-game roadmap · Phases 53–94
+## Fantasy Observer · Base-game roadmap · Phases 53–94
 
-**Planning only.** This continues the [A–D region work](Regions.md). E–K here refer to this base-game sequence. Existing release gates and content identifiers keep their original meaning. No phase below is marked implemented. The order is by dependency. Players can build a town without unlocking a prescribed sequence of historical ages.
+**[Playable build, phase commits and open work](SettlersReview.md).** This continues the [A–D region work](Regions.md). E–K here refer to this base-game sequence. Existing release gates and content identifiers keep their original meaning. The entries below describe the target design. The order is by dependency. Players can build a town without unlocking a prescribed sequence of historical ages.
 
 **The first playable goal** is to follow a household from arrival through its first winter and the next planting, with every meal, bed, tool and hour of work accounted for. **The final goal** is to watch a descendant take a real wagon to found another map, then trace goods back from the child settlement to the original family.
 
@@ -171,7 +171,7 @@ The founding phases establish identity and inventory for settlers. Extend those 
 
 **Visit Founders’ Day** reunites the earlier visits through a working local festival. Attendance, food, transport and lost work depend on that day’s circumstances. A poor harvest can visibly change the celebration.
 
-## How to judge the work when implementation begins
+## Acceptance criteria
 
 - **Each phase** gets a reproducible starting state, a normal run, a failure and recovery case, a save and reload check and a focused regression test. Record results and commit each passing phase separately. At milestone reviews rebuild the release executable and verify the actual launch path and visit in the game.
 - **Coverage** crosses the five independent starts with eight single-ancestry parties, then tests eight sponsored starts once J exists. Exercise mixed households, all supported ancestry combinations for eligibility, mixed traditions, different body sizes and every architectural style. Compare the same terrain and weather across parties, then vary biome and season. No ancestry should require a neighbouring town to survive on viable land.

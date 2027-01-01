@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## First settlers and E–K | 1 January 2027
+
+See [the build review](SettlersReview.md) for play instructions, phase commits and remaining acceptance checks. New Game → Founding expedition offers five independent origins and eight review visits. Regional sponsorship is available from eligible source settlements. The release executable was rebuilt and checked with --metro-check. Workspace tests passed with 41 ignored, plus two separate founding tests. Prioritize the outstanding economy and visible resident audits before treating the roadmap as complete.
+
 ## Regional proportions A–D | 1 January 2027
 
 The owner requested work across phases 26–52 with independent player-founded towns, playable buildings, visible residents, tested local commits and a Windows release. The [roadmap](Regions.md) records delivered scope and remaining limitations. [Try the region](../../Alder-Vale.md#try-the-region) covers both new visits, House Walk, the away team, ordinary Free Play and the backquote guide. See [ScaleAudit.md](ScaleAudit.md) for mesh measurements and memory, timing and save evidence.
