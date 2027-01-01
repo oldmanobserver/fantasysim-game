@@ -26,9 +26,17 @@ impl Meadow {
         self.hud = true;
         self.guide_index = None;
         self.guide_read = None;
+        let story = self.guide_story;
+        if a != Read {
+            self.guide_story = false;
+        }
         match a {
             Read => {
-                let l = lesson(self, p);
+                let l = if story {
+                    super::story::page(self, p)
+                } else {
+                    lesson(self, p)
+                };
                 self.access.bells.read_lesson(format!(
                     "{}. {}. {}",
                     l.title,
@@ -72,8 +80,12 @@ impl Meadow {
             }
             Return => return,
             Find => {
-                if let Some(id) = p.founder {
+                self.guide_hint = false;
+                self.guide_story = !story;
+                if let Some(id) = p.founder.filter(|_| !story) {
                     if let Some(r) = self.city.world.economy.residents.get(&id) {
+                        self.act(Button::Locate(r.home));
+                    } else if let Some(r) = self.city.world.lineage.people.get(&id) {
                         self.act(Button::Locate(r.home));
                     } else if let Some(c) = &self.city.world.camp {
                         self.act(Button::Locate(c.site));
@@ -200,7 +212,11 @@ pub(in crate::ford::meadow) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
         );
         return;
     }
-    let l = lesson(g, p);
+    let l = if g.guide_story {
+        super::story::page(g, p)
+    } else {
+        lesson(g, p)
+    };
     let body = if g.guide_hint { &l.hint } else { &l.text };
     let mut lines = vec![String::new()];
     for word in body.split_whitespace() {
@@ -234,6 +250,15 @@ pub(in crate::ford::meadow) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
         &l.evidence,
         if l.done { GOLD } else { SOFT },
     );
+    if g.guide_story {
+        c.button(
+            [374., y, 532., 34.],
+            "Return to lesson",
+            Pioneer(Find),
+            true,
+        );
+        return;
+    }
     for (x, w, s, a) in [
         (374., 72., "Back", Jump(n.saturating_sub(1))),
         (450., 118., "Chapters", Index((n - 1) / 5)),
