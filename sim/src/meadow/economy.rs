@@ -797,6 +797,23 @@ impl City {
         debug_assert!(jobs.values().all(Vec::is_empty));
         let mut markets = BTreeMap::<Id, Vec<Id>>::new();
         let crop = self.crop_percent();
+        let mut attending = BTreeSet::new();
+        for r in e.residents.values() {
+            let Some(job) = r.job else {
+                continue;
+            };
+            if matches!(sites[&job], Farms | Industry)
+                && r.target == Some(job)
+                && !r.blocked
+                && !r.shopping
+                && !r.leisure
+                && r.at == r.next
+                && entrance(self, job) == Some(r.at)
+                && job_hours(job, sites[&job], e.short_shifts).contains(&self.minute())
+            {
+                attending.insert(job);
+            }
+        }
         let mut farms = BTreeMap::<Id, Vec<Id>>::new();
         for &id in &active {
             let district = network_for(self, id).unwrap();
@@ -807,7 +824,7 @@ impl City {
                     let n = e.stock.entry(id).or_default();
                     let limit =
                         self.storage_limit(district) + self.world.enterprises.storage_bonus(id);
-                    if advance && *n < limit {
+                    if advance && *n < limit && attending.contains(&id) {
                         let rate = if self.operator(id) == 1 || floor(id) == 1 {
                             100
                         } else {
@@ -819,7 +836,8 @@ impl City {
                         let rate =
                             (rate + rate * (extra + fields).min(10) / 10) * u64::from(crop) / 100;
                         let phase = (self.world.ticks % 100 * 37 + u64::from(id) * 13) % 100;
-                        let rate = e.production.crop_share(id, rate);
+                        // Eight working hours yield one day's crop. Short shifts reduce the harvest.
+                        let rate = e.production.crop_share(id, rate * 3);
                         let yield_units = rate / 100 + u64::from(phase < rate % 100);
                         let harvest = (yield_units as u32
                             * (1 + u32::from(self.world.ambitions.agriculture())))
@@ -834,7 +852,11 @@ impl City {
         if advance && self.world.ticks.is_multiple_of(24) {
             self.materials(&active, &e);
             for &id in &active {
-                if crop == 0 || sites[&id] != Industry || self.extraction(id) {
+                if crop == 0
+                    || sites[&id] != Industry
+                    || self.extraction(id)
+                    || !attending.contains(&id)
+                {
                     continue;
                 }
                 if let Some(local) = farms.get(&network_for(self, id).unwrap()) {
@@ -856,12 +878,14 @@ impl City {
                             / 3;
                     for _ in 0..kits {
                         let farm = local[(e.repairs % local.len() as u64) as usize];
+
                         let stock = e.stock.get_mut(&farm).unwrap();
                         let yield_bonus = 3
                             + 2 * u32::from(self.world.cultures.benefit(1))
                             + u32::from(self.world.ambitions.metallurgy())
                             + u32::from(self.world.ambitions.wonder());
-                        let yield_bonus = yield_bonus * crop / 100;
+                        let yield_bonus =
+                            yield_bonus * crop / 100 * u32::from(attending.contains(&farm));
                         if *stock
                             <= self.storage_limit(network_for(self, farm).unwrap()) - yield_bonus
                         {
@@ -1938,7 +1962,13 @@ mod tests {
             c.step();
         }
         let e = &c.world.economy;
-        assert!(e.repairs > 0 && e.consumed > e.starter && e.conserved());
+        assert!(
+            e.repairs > 0 && e.consumed > e.starter && e.conserved(),
+            "{} repairs {} consumed {} starter",
+            e.repairs,
+            e.consumed,
+            e.starter
+        );
         assert!(c.validate_economy());
     }
 }
