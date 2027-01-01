@@ -59,6 +59,44 @@ impl Rig {
         }
     }
 }
+impl Rig {
+    // Loading rules stay attached to the vehicle on its empty return.
+    fn manifest(&self) -> String {
+        let load = if self.returning {
+            0
+        } else if self.tools {
+            specialty::CRATE
+        } else {
+            u64::from(LOAD)
+        };
+        if self.passenger.is_some() {
+            let seats = if self.teammates.is_empty() { 2 } else { 7 };
+            format!(
+                "{} {}/{}",
+                self.outing.label(),
+                self.riders().count(),
+                seats
+            )
+        } else if self.tools {
+            format!("Tool van {load}/{}", specialty::CRATE)
+        } else if matches!(self.outing, passengers::Outing::Barge) {
+            format!("River grain {load}/{LOAD}")
+        } else {
+            format!("Grain wagon {load}/{LOAD}")
+        }
+    }
+}
+
+#[test]
+fn freight_body_retains_capacity_on_return() -> Result<(), String> {
+    let (mut c, _, _) = market::pair()?;
+    c.clear_markets();
+    let mut r = c.rigs()[0].clone();
+    assert_eq!(r.manifest(), "Grain wagon 8/8");
+    r.returning = true;
+    assert_eq!(r.manifest(), "Grain wagon 0/8");
+    Ok(())
+}
 impl Traffic {
     pub(super) fn valid(&self, s: &State) -> bool {
         self.fleet.iter().all(|r| {
@@ -170,11 +208,7 @@ impl City {
             .map(|r| {
                 format!(
                     "{} {} > {}  {}/{}",
-                    if r.passenger.is_some() {
-                        r.outing.label()
-                    } else {
-                        r.label()
-                    },
+                    r.manifest(),
                     r.road[0].0,
                     r.road.last().unwrap().0,
                     r.index + 1,
