@@ -3,6 +3,8 @@
 use super::*;
 
 const BED_PRICE: i64 = 45;
+const ADAPT_AFTER: u32 = 7;
+const RECOVERY_PER_NIGHT: u32 = 3;
 
 #[derive(Default, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -37,7 +39,7 @@ impl Crowding {
             _ => 16,
         };
         let target = (severity + (severity * short * 2).div_ceil(beds.max(1))).min(45);
-        self.penalty = target.max(self.penalty.saturating_sub(3));
+        self.penalty = target.max(self.penalty.saturating_sub(RECOVERY_PER_NIGHT));
     }
     pub(super) fn valid(&self, day: u64) -> bool {
         self.penalty <= 45
@@ -125,7 +127,11 @@ impl City {
         let (nights, loss, _, covered) = self.crowding(home);
         if self.family(home).0 <= self.room(home) {
             return if loss > 0 {
-                "Recovering after crowding".into()
+                let remaining = loss.div_ceil(RECOVERY_PER_NIGHT);
+                format!(
+                    "Recovering / {remaining} clear night{} left",
+                    if remaining == 1 { "" } else { "s" }
+                )
             } else if self.extra_beds(home) > 0 {
                 if self.nursery_members(home).next().is_some() {
                     "Nursery fitted".into()
@@ -160,7 +166,11 @@ impl City {
             if self.bed_supplier(home).is_none() {
                 format!("Waiting for a local bed / {BED_PRICE} crowns")
             } else {
-                format!("Ordering bed / {BED_PRICE} crowns")
+                let wait = ADAPT_AFTER.saturating_sub(nights).max(1);
+                format!(
+                    "Bed review in {wait} night{} / {BED_PRICE} crowns",
+                    if wait == 1 { "" } else { "s" }
+                )
             }
         }
     }
@@ -199,7 +209,10 @@ impl City {
     }
     pub(super) fn adapt_bedding(&mut self, home: Id) {
         let nights = self.crowding(home).0;
-        if nights < 7 || !nights.is_multiple_of(7) || !self.can_furnish(home) {
+        // A blocked purchase is reconsidered at each nightly household review.
+        // Check the current shortage again after moves, shelter and deliveries.
+        let short = self.family(home).0.saturating_sub(self.room(home));
+        if nights < ADAPT_AFTER || short <= self.crowding(home).3 || !self.can_furnish(home) {
             return;
         }
         self.furnish_bed(home, 0)
@@ -301,4 +314,60 @@ fn grace_proportional_loss_and_recovery() {
         heavy.review(day, 0, 5, 0);
     }
     assert_eq!(heavy.penalty, 0);
+}
+
+#[test]
+fn house_walk_retries_a_missed_bed_and_restores_the_same_sleeper() -> Result<(), String> {
+    let mut city = City::house_walk([36, 12, 16, 30, 24])?;
+    let home = tile(61, 47).unwrap();
+    let id = city
+        .sleeping_order(home)
+        .into_iter()
+        .find(|&who| city.sleep_report(who).0 == "Mat")
+        .ok_or("No displaced sleeper")?;
+    let before = city.crowding(home);
+    assert_eq!(before.0, 6);
+    assert!(before.1 > 0);
+    assert!(city.sleeping_plan(home).contains("1 night"));
+    let funds = city.world.finance.households[&home].cash;
+    let day = city.day();
+    city.world.finance.households.get_mut(&home).unwrap().cash = 0;
+    city.world.finance.outside += funds;
+    for _ in 0..720 {
+        city.step();
+    }
+    assert_eq!(city.crowding(home).0, 7);
+    assert_eq!(city.sleep_report(id).0, "Mat");
+    city.restore(&city.encode()?)?;
+    city.world.finance.households.get_mut(&home).unwrap().cash += funds;
+    city.world.finance.outside -= funds;
+    let supplier = city.bed_supplier(home).ok_or("No local bed")?;
+    let stock = city
+        .world
+        .economy
+        .production
+        .available(supplier, economy::production::Good::Bed);
+    for _ in 0..720 {
+        city.step();
+    }
+    assert_eq!(city.day(), day + 2);
+    assert_eq!(city.sleep_report(id).0, "Bed");
+    assert_eq!(city.extra_beds(home), 1);
+    assert!(city.sleeping_plan(home).contains("Recovering"));
+    assert_eq!(
+        city.world
+            .economy
+            .production
+            .available(supplier, economy::production::Good::Bed),
+        stock - 1
+    );
+    let nights = city.crowding(home).1.div_ceil(RECOVERY_PER_NIGHT);
+    city.restore(&city.encode()?)?;
+    for _ in 0..nights * 720 {
+        city.step();
+    }
+    assert_eq!(city.crowding(home).1, 0);
+    assert_eq!(city.sleep_report(id), ("Bed", city.crowding(home).2));
+    assert_eq!(city.extra_beds(home), 1);
+    city.restore(&city.encode()?)
 }
