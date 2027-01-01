@@ -92,6 +92,12 @@ impl Production {
         true
     }
     pub(super) fn sawmill(&mut self, site: Id, day: u64) {
+        if day.is_multiple_of(90) && self.sheds.contains(&site) {
+            if !self.use_units(site, Boards, 1) {
+                self.sheds.remove(&site);
+            }
+            return;
+        }
         if self.available(site, Axe) == 0 {
             if self.use_units(site, Timber, 2) {
                 self.deposit(site, Axe, 1, day);
@@ -106,12 +112,23 @@ impl Production {
             return;
         }
         if self.available(site, Boards) < 16 && self.use_units(site, Timber, 1) {
+            let mut used = false;
             self.lots.retain(|_, l| {
-                if l.place == site && l.good == Axe && l.reserved.is_none() && l.carrier.is_none() {
+                if !used
+                    && l.place == site
+                    && l.good == Axe
+                    && l.reserved.is_none()
+                    && l.carrier.is_none()
+                {
+                    used = true;
                     l.quality = l.quality.saturating_sub(10);
                     if l.quality == 0 {
                         self.lost += 1;
-                        return false;
+                        if l.units == 1 {
+                            return false;
+                        }
+                        l.units -= 1;
+                        l.quality = 100;
                     }
                 }
                 true
@@ -239,5 +256,21 @@ fn barn_saves_its_share_of_a_split_load() {
         p.weather(day, true, &BTreeMap::from([(1, 3)]));
     }
     assert_eq!((p.available(1, Grain), p.lost, p.output), (3, 2, 5));
+    assert!(p.balanced());
+}
+
+#[test]
+fn sawmill_leaves_spare_tool_and_loses_unrepaired_shed() {
+    let mut p = Production::default();
+    let first = p.deposit(2, Axe, 1, 1);
+    let spare = p.deposit(2, Axe, 1, 1);
+    p.deposit(2, Timber, 1, 1);
+    p.sawmill(2, 2);
+    assert_eq!((p.lots[&first].quality, p.lots[&spare].quality), (90, 100));
+    p.sheds.insert(2);
+    p.sawmill(2, 90);
+    assert!(p.sheds.contains(&2));
+    p.sawmill(2, 180);
+    assert!(!p.sheds.contains(&2));
     assert!(p.balanced());
 }
