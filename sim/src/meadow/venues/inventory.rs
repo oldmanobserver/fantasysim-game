@@ -193,6 +193,29 @@ impl City {
                         rows.push(("Guest places", self.social_capacity(id)));
                     }
                 }
+                let p = &self.world.economy.production;
+                if let Some(f) = p.farms.get(&id).filter(|_| lot.kind == Farms) {
+                    rows.push((
+                        "Crop and garden tiles",
+                        u32::from(f.fields + f.garden + f.orchard),
+                    ));
+                    rows.push(("Pasture tiles", u32::from(f.pasture)));
+                    rows.push((
+                        "Animals on holding",
+                        p.herds.get(&id).map_or(0, |v| v.len() as u32),
+                    ));
+                    if let Some(days) = p.feed_days(id) {
+                        rows.push(("Feed days", days));
+                    }
+                } else if lot.kind == Industry {
+                    let [received, made, reserved, external] = p.floor_stock(id);
+                    rows.extend([
+                        ("Delivered units on site", received),
+                        ("Local units on site", made),
+                        ("Of which reserved", reserved),
+                        ("Held for others", external),
+                    ]);
+                }
                 rows.push(("Work posts", self.work_posts(id) as u32));
                 rows.push(("Funded posts", self.job_limit(id) as u32));
                 rows

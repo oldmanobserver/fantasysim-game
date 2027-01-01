@@ -169,6 +169,27 @@ impl Production {
             sources.join(", ")
         ))
     }
+    /// Physical occupancy excludes freight already loaded, even before
+    /// ownership changes at delivery. Reservations still occupy space.
+    pub(crate) fn floor_stock(&self, site: Id) -> [u32; 4] {
+        let mut counts = [0u32; 4];
+        for lot in self
+            .lots
+            .values()
+            .filter(|l| l.place == site && l.carrier.is_none())
+        {
+            let n = u32::from(lot.units);
+            let role = usize::from(lot.origin == site);
+            counts[role] = counts[role].saturating_add(n);
+            if lot.reserved.is_some() {
+                counts[2] = counts[2].saturating_add(n);
+            }
+            if lot.owner != site {
+                counts[3] = counts[3].saturating_add(n);
+            }
+        }
+        counts
+    }
     pub fn available(&self, at: Id, g: Good) -> u32 {
         self.lots
             .values()
@@ -918,6 +939,13 @@ fn staffed_town_produces_and_reloads() {
         c.step();
     }
     assert!(!c.world.economy.production.farms.is_empty());
+    for (&id, holding) in &c.world.economy.production.farms {
+        let places = c.building_places(id);
+        assert!(places.contains(&("Pasture tiles", u32::from(holding.pasture))));
+        let stock = &c.world.economy.production;
+        let [a, b, r, o] = stock.floor_stock(id);
+        assert!(r <= a + b && o <= a + b);
+    }
     assert!(c
         .world
         .economy
