@@ -3,6 +3,7 @@ use glam::{Mat4, Vec3};
 use observer_content::Terrain;
 use std::collections::BTreeMap;
 mod quality;
+mod visibility;
 type Batch = (Buffer, u32);
 fn upload(device: &Device, data: &[[f32; 6]]) -> Batch {
     (
@@ -143,6 +144,7 @@ pub struct Gpu {
     lamplight: Texture,
     pub grayscale: bool,
     layers: [Vec<Batch>; 5],
+    bounds: [Vec<Option<visibility::Bounds>>; 5],
     pub plants: crate::foliage::Foliage,
     pub plan: bool,
     pub prepare_ms: f64,
@@ -409,6 +411,7 @@ impl Gpu {
             native_scene: std::env::var_os("OBSERVER_NATIVE").is_some(),
             grayscale: false,
             layers: Default::default(),
+            bounds: Default::default(),
             hud: None,
             studio: None,
             gallery: 0,
@@ -484,9 +487,17 @@ impl Gpu {
         // rounding allocation sizes, including on adapters with a 256 MiB cap.
         let limit = self.device.limits().max_buffer_size.min(64 * 1024 * 1024) as usize;
         let chunk = limit / (3 * std::mem::size_of::<[f32; 6]>()) * 3;
+        let indexed = self.vale && index <= 1;
+        let chunk = if indexed { chunk.min(3 * 16384) } else { chunk };
+        self.bounds[index].clear();
         let layer = &mut self.layers[index];
         let mut old = std::mem::take(layer).into_iter();
         for vertices in m.0.chunks(chunk) {
+            self.bounds[index].push(if indexed {
+                visibility::Bounds::new(vertices)
+            } else {
+                None
+            });
             let mut slot = old.next();
             stream_vertices(&self.device, &self.queue, &mut slot, vertices);
             layer.push(slot.expect("nonempty triangle batch"));
@@ -505,6 +516,7 @@ impl Gpu {
         }
         self.vale = false;
         self.layers = Default::default();
+        self.bounds = Default::default();
         self.studio = row.map(|r| upload(&self.device, &crate::cottage::build(r, mark).0));
         self.gallery = 0;
     }
@@ -559,6 +571,7 @@ impl Gpu {
         let mesh = crate::density::layout(&self.terrain, n);
         self.vale = false;
         self.layers = Default::default();
+        self.bounds = Default::default();
         self.studio = Some(upload(&self.device, &mesh.0));
     }
     pub fn district_config(&self) -> (u32, [usize; 4]) {
@@ -828,7 +841,18 @@ impl Gpu {
                 .values()
                 .filter(|_| !studio)
                 .chain(self.studio.iter())
-                .chain(self.layers.iter().flatten())
+                .chain(
+                    self.layers
+                        .iter()
+                        .flatten()
+                        .zip(self.bounds.iter().flatten())
+                        .filter_map(|(batch, bounds)| {
+                            bounds
+                                .as_ref()
+                                .is_none_or(|b| b.visible(vp))
+                                .then_some(batch)
+                        }),
+                )
                 .chain(moving.iter())
                 .filter(|_| self.gallery == 0)
                 .chain(std::iter::once(&self.sky))
