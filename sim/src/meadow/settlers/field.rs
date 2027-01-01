@@ -6,6 +6,10 @@ use std::collections::{BTreeSet, VecDeque};
 pub struct Field {
     taken: BTreeMap<Id, [u32; 4]>,
     #[serde(default)]
+    pub(super) surveyed: BTreeSet<Id>,
+    #[serde(default)]
+    last_scout_day: u32,
+    #[serde(default)]
     pub routes: BTreeMap<u64, Vec<Id>>,
     pub gear: bool,
     pub spoiled: u32,
@@ -14,16 +18,23 @@ pub struct Field {
     pub harvested: u32,
 }
 impl Camp {
+    pub fn knows_land(&self, site: Id) -> bool {
+        self.site == site || self.field.surveyed.contains(&site)
+    }
     pub(super) fn gather(&mut self, city: &City, id: u64, day: u32) -> Duty {
         let worker = &self.people[&id];
         let wood = self.stores.timber < 24 && self.stores.food >= 12;
-        if !wood && self.stores.food >= 30 {
+        let exploring = !wood && self.stores.food >= 30;
+        if exploring && self.field.last_scout_day == day {
             return Duty::Rest;
         }
         if !self.field.gear && self.stores.cloth > 0 && self.stores.tools > 0 {
             self.stores.cloth -= 1;
             self.field.gear = true;
             return Duty::MakeNet;
+        }
+        if exploring {
+            self.field.last_scout_day = day;
         }
         let mut queue = VecDeque::from([(self.site, 0)]);
         let mut seen = BTreeSet::from([self.site]);
@@ -46,6 +57,13 @@ impl Camp {
                     }
                 }
             }
+            if exploring {
+                if self.knows_land(site) {
+                    continue;
+                }
+                self.record_trip(id, site, &previous);
+                return Duty::Survey;
+            }
             let cap = [s.forage / 3, s.fish / 3, s.game / 4, s.timber / 5];
             let used = self.field.taken.get(&site).copied().unwrap_or_default();
             let preference = worker.tradition.food_order();
@@ -61,21 +79,13 @@ impl Camp {
             if remaining == 0 {
                 continue;
             }
-            let mut path = vec![site];
-            let mut at = site;
-            while let Some(&next) = previous.get(&at) {
-                path.push(next);
-                at = next;
-            }
-            path.reverse();
-            self.field.routes.insert(id, path);
-            self.field.last = Some(site);
-            self.field.journeys += 1;
+            let skill = worker.skill;
+            self.record_trip(id, site, &previous);
             let roll =
                 (self.hours as u64 * 43 + u64::from(city.world.seed) + id * 7 + u64::from(site))
                     % 100;
             let skilled = matches!(
-                (kind, worker.skill),
+                (kind, skill),
                 (3, Skill::Carpentry) | (0..=2, Skill::Foraging)
             );
             if roll < if skilled { 5 } else { 15 } {
@@ -118,6 +128,19 @@ impl Camp {
         }
         Duty::Search
     }
+    fn record_trip(&mut self, id: u64, site: Id, previous: &BTreeMap<Id, Id>) {
+        let mut path = vec![site];
+        let mut at = site;
+        while let Some(&next) = previous.get(&at) {
+            path.push(next);
+            at = next;
+        }
+        path.reverse();
+        self.field.surveyed.extend(path.iter().copied());
+        self.field.routes.insert(id, path);
+        self.field.last = Some(site);
+        self.field.journeys += 1;
+    }
     pub(super) fn age_stores(&mut self) {
         if self.hours > 24 {
             let loss = self.stores.food / if self.village.barn_beams >= 8 { 28 } else { 14 };
@@ -132,6 +155,33 @@ impl Camp {
             }
         }
     }
+}
+#[test]
+fn scouting_uses_a_worker_and_an_accessible_route() {
+    let (mut city, mut c) = tests::camp(Scenario::Wilderness);
+    c.stores.timber = 24;
+    c.stores.food = 30;
+    let before = c.stores;
+    let parcel = adjacent(c.site).next().unwrap();
+    assert!(!c.knows_land(parcel));
+    for i in adjacent(c.site) {
+        city.world.lots.insert(
+            i,
+            crate::meadow::Lot {
+                kind: crate::meadow::Use::Homes,
+                progress: 6,
+            },
+        );
+    }
+    assert_eq!(c.gather(&city, 1, 1), Duty::Search);
+    assert!(!c.knows_land(parcel));
+    city.world.lots.remove(&parcel);
+    assert_eq!(c.gather(&city, 1, 2), Duty::Survey);
+    assert_eq!(c.gather(&city, 2, 2), Duty::Rest);
+    assert_eq!(c.stores, before);
+    assert_eq!(c.field.routes[&1], [c.site, parcel]);
+    let restored: Camp = serde_json::from_slice(&serde_json::to_vec(&c).unwrap()).unwrap();
+    assert!(restored.knows_land(parcel));
 }
 #[test]
 fn field_access() {

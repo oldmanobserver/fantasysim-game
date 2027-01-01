@@ -451,7 +451,8 @@ impl Camp {
         }) {
             return false;
         }
-        if !land(self.site)
+        if self.field.surveyed.iter().any(|&id| !land(id))
+            || !land(self.site)
             || !self.field.last.is_none_or(land)
             || self.hours > u32::MAX / 2
             || !counts.into_iter().all(safe)

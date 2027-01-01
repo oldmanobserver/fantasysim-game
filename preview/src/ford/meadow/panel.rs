@@ -1048,9 +1048,23 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                                 format!("River  /  {distance} tiles {side}")
                             };
                             c.text(x, y + 137., 0, &note, SOFT);
-                            if let Some(s) =
-                                observer_sim::meadow::survey::scout(city, id, id, city.day() as u32)
-                            {
+                            let camp = city.world.camp.as_ref().filter(|c| !c.people.is_empty());
+                            if camp.is_some_and(|c| !c.knows_land(id)) && !river_tile(id) {
+                                c.text(x, y + 158., 0, "Unsurveyed land", GOLD);
+                                c.fitted(
+                                    x,
+                                    y + 180.,
+                                    295.,
+                                    0,
+                                    "Gatherers and scouts reveal local resources.",
+                                    SOFT,
+                                );
+                            } else if let Some(s) = observer_sim::meadow::survey::scout(
+                                city,
+                                camp.map_or(id, |c| c.site),
+                                id,
+                                city.day() as u32,
+                            ) {
                                 for (i, line) in [
                                     format!(
                                         "Soil {}   Water {}   Flood {}",

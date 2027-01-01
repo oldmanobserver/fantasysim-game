@@ -20,6 +20,7 @@ pub enum Duty {
     Trap,
     Timber,
     Search,
+    Survey,
     Build,
     Repair,
     Fence,
