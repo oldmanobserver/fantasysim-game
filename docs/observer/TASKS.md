@@ -1,5 +1,11 @@
 # Fantasy Observer | Session tracker
 
+## Both families in the first cottages | 1 January 2027
+
+Game b11005c through 93e9746. Sibling content 5caf9e4 unchanged. In preview/src/ford/meadow, 208af1c restores Kokoro af_heart for arrival (scripts/Render-Voice.py, clip 699), 6db9d6b clears the Civic panel and 93e9746 updates clips 605–606, home.rs, tutorial/settlement.rs, home/tests.rs and Alder-Vale.md. The original zone fits two households. The last family needed to unload before competing for housing. Tutorial Map simulates the prior camp day and waits for both moves. Free Play unchanged.
+
+Formatting and strict workspace Clippy passed. Preview tests passed 472 with 17 ignored. Ran capture_first_settlement separately and inspected cottages and clinic at 1280×720. See target/{captureHomes.log,fullFinalHomes.log,lintFinalHomes.log,buildFinalHomes.log,visitsFinalHomes}. Release visit check exited zero with 18 frames. Launch target/release/fantasy-observer.exe SHA256 A9378ED42FE7C6FA5CD787C9C83BC92369E306AAE2FD01D89DFD736BE8FCEDEE. Review audio by ear and framing at 4K on a fresh Tutorial Map.
+
 ## Founders before the first street | 1 January 2027
 
 Game 52901fa through dfbc4f1 plus docs. Sibling content 5caf9e4 unchanged. New Game → Tutorial Map opens with six live homesteaders, Windows speech and one highlighted action leading to the recorded road instructions. See preview/src/ford/meadow/{home,mod.rs,tutorial,view.rs} and Alder-Vale.md. The first household moves into the tutorial cottage. The other waits for eligible housing. Tests covered the click, identities, graduation, additional zoning and save restoration.
