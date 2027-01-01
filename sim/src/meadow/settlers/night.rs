@@ -158,6 +158,15 @@ impl Camp {
         if hour == 5 {
             self.dawn(city, day);
         }
+        for (&id, p) in &self.people {
+            let recent = self.history.entry(id).or_default();
+            if recent.last().is_none_or(|&(_, d)| d != p.duty) {
+                if recent.len() == 3 {
+                    recent.remove(0);
+                }
+                recent.push((self.hours - 1, p.duty));
+            }
+        }
     }
 }
 #[test]
@@ -181,6 +190,19 @@ fn unloading_and_watch_recovery() {
     restored.people.get_mut(&1).unwrap().injured_until = 14;
     restored.advance_hour(&city);
     assert_eq!(restored.people[&1].duty, Duty::Watch);
+}
+#[test]
+fn journal_keeps_three_duty_changes_across_reload() {
+    let (city, mut c) = tests::camp(Scenario::Wilderness);
+    for _ in 0..36 {
+        c.advance_hour(&city);
+    }
+    let reloaded: Camp = serde_json::from_slice(&serde_json::to_vec(&c).unwrap()).unwrap();
+    let recent = &reloaded.history[&1];
+    assert_eq!(recent.len(), 3);
+    assert_eq!(recent[2].1, c.people[&1].duty);
+    assert!(reloaded.valid());
+    assert!(recent.windows(2).all(|w| w[0].1 != w[1].1));
 }
 #[test]
 fn first_night() {

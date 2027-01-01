@@ -192,6 +192,9 @@ pub struct Camp {
     pub scenario: Scenario,
     pub site: Id,
     pub people: BTreeMap<u64, Settler>,
+    /// Duty changes in camp hours since arrival, oldest to newest.
+    #[serde(default)]
+    pub history: BTreeMap<u64, Vec<(u32, Duty)>>,
     /// Shared founding property, separated by place of custody.
     pub stores: Stores,
     pub cargo: Stores,
@@ -228,6 +231,7 @@ impl Camp {
             scenario,
             site,
             people,
+            history: BTreeMap::new(),
             cargo,
             stores: Stores::default(),
             hours: 0,
@@ -357,6 +361,7 @@ impl Camp {
             away.village.grain.insert(household, grain);
         }
         self.people.retain(|_, p| p.family != household);
+        self.history.retain(|id, _| !away.people.contains_key(id));
         Ok(away)
     }
     fn unload(&mut self) -> bool {
@@ -538,6 +543,14 @@ impl Camp {
                 !self.people.contains_key(&id) && !self.home.moved.contains_key(&id)
             })
         {
+            return false;
+        }
+        if self.history.iter().any(|(id, entries)| {
+            (!self.people.contains_key(id) && !self.home.moved.contains_key(id))
+                || entries.len() > 3
+                || entries.iter().any(|(at, _)| *at > self.hours)
+                || entries.windows(2).any(|pair| pair[0].0 >= pair[1].0)
+        }) {
             return false;
         }
         let mut prior = None;
