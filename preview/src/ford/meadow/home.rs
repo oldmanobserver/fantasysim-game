@@ -33,6 +33,7 @@ enum Action {
     Launch(u8, bool),
     Skip(u8),
     Landscape,
+    Peoples,
     Start(bool),
     LivingStreet,
     ExtendedTour,
@@ -85,6 +86,7 @@ pub(super) struct Menu {
     pub(super) root: PathBuf,
     progress: [tutorial::Progress; 11],
     landscape: Landform,
+    all_peoples: bool,
     seed: u32,
 }
 fn slot_path(base: &Path, index: usize) -> PathBuf {
@@ -258,6 +260,35 @@ impl Meadow {
         self.scan();
         self.enter(if save { Save } else { Load });
     }
+    pub(in crate::ford::meadow) fn frame_family_house(&mut self) {
+        let family = self
+            .city
+            .world
+            .plots
+            .iter()
+            .filter(|(id, p)| {
+                floor(**id) == 0
+                    && self.city.world.lots[id].kind == Homes
+                    && self.city.world.lots[id].built()
+                    && p.width >= 2
+                    && p.depth >= 2
+            })
+            .max_by_key(|(id, _)| self.city.family(**id).0);
+        if let Some((&site, plot)) = family {
+            let front = (point(plot.front) - point(site)) * 0.5;
+            let cells = plot.cells(site);
+            self.camera = Camera {
+                target: (point(cells[0]) + point(*cells.last().unwrap())) * 0.5 + V::Y * 0.42,
+                yaw: front.x.atan2(front.z),
+                pitch: 0.93,
+                radius: 5.25,
+            };
+        } else {
+            self.camera.target = point(tile(48, 48).unwrap());
+            self.camera.radius = 16.;
+        }
+        self.zoom = self.camera.radius;
+    }
     fn install(&mut self, city: City, guided: bool) {
         self.replace_town(city, guided);
     }
@@ -417,6 +448,7 @@ impl Meadow {
             Go(LoadGame) => self.slots(false),
             Go(Tab(i)) => self.enter(Settings(i)),
             Resume => self.enter(Closed),
+            Peoples => self.menu.all_peoples = !self.menu.all_peoples,
             Landscape => {
                 self.menu.landscape = match self.menu.landscape {
                     Landform::Vale => Landform::Ridges,
@@ -428,9 +460,7 @@ impl Meadow {
                 Ok(city) => {
                     self.install(city, false);
                     self.paused = true;
-                    self.camera.target = point(tile(48, 48).unwrap());
-                    self.camera.radius = 16.;
-                    self.zoom = 16.;
+                    self.frame_family_house();
                     self.tool = Inspect;
                     self.message =
                         "Living Street   /   Resume time and double-click a resident".into();
@@ -445,6 +475,9 @@ impl Meadow {
                 let mut town = self.blank();
                 if !guided {
                     town.world.landform = self.menu.landscape;
+                    if self.menu.all_peoples {
+                        town.welcome_all_peoples();
+                    }
                     town.start_residential_growth();
                 }
                 self.install(town, guided);

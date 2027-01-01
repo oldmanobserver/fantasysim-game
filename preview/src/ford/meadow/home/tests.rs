@@ -492,3 +492,12 @@ fn living_street_requires_confirmation_and_opens_paused() {
         g.menu.note
     );
 }
+
+#[test]
+fn free_play_expanded_arrivals_still_start_empty() {
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    g.enter(New);
+    g.choose_home(Peoples);
+    g.choose_home(Start(false));
+    assert!(g.city.world.economy.all_peoples && g.paused && g.city.total.people == 0);
+}

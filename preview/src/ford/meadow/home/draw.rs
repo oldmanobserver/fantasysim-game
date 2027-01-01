@@ -442,9 +442,28 @@ impl Meadow {
             );
         }
         if m.page == New {
+            c.panel([632., 91., 470., 153.], PINE);
+            c.text(656., 112., 1, "Free Play arrivals", GOLD);
+            c.text(
+                656.,
+                145.,
+                0,
+                "Choose who moves into open districts.",
+                WHITE,
+            );
+            c.button(
+                [656., 181., 418., 43.],
+                if m.all_peoples {
+                    "All eight peoples  >"
+                } else {
+                    "Humans, Dwarves and Elves  >"
+                },
+                Peoples,
+                f == Some(c.buttons.len()),
+            );
             c.panel([632., 431., 470., 153.], PINE);
             c.text(656., 452., 1, "Living Street", GOLD);
-            c.text(656., 485., 0, "Follow families across four levels.", WHITE);
+            c.text(656., 485., 0, "Eight peoples across four levels.", WHITE);
             c.button(
                 [656., 521., 418., 43.],
                 "Visit the neighborhood",

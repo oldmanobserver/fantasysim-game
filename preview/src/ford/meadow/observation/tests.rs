@@ -198,29 +198,7 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
             "family_floor" => {
                 g = Meadow::from_city(City::living_street([36, 12, 16, 30, 24])?);
                 g.paused = true;
-                let (&site, plot) = g
-                    .city
-                    .world
-                    .plots
-                    .iter()
-                    .filter(|(id, p)| {
-                        floor(**id) == 0
-                            && g.city.world.lots[id].kind == Homes
-                            && g.city.world.lots[id].built()
-                            && p.width >= 2
-                            && p.depth >= 2
-                    })
-                    .max_by_key(|(id, _)| g.city.family(**id).0)
-                    .expect("family house");
-                let front = (point(plot.front) - point(site)) * 0.5;
-                let cells = plot.cells(site);
-                g.camera = Camera {
-                    target: (point(cells[0]) + point(*cells.last().unwrap())) * 0.5 + V::Y * 0.42,
-                    yaw: front.x.atan2(front.z),
-                    pitch: 0.93,
-                    radius: 4.45,
-                };
-                g.zoom = g.camera.radius;
+                g.frame_family_house();
                 g.refresh();
             }
             "profiles" => {}
