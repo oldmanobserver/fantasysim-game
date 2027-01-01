@@ -59,7 +59,15 @@ impl Meadow {
             self.actors = true;
         }
     }
+    pub(super) fn frame_tour(&mut self, angle: f32, pitch: f32, distance: f32) {
+        if let Some(c) = &mut self.observation.chase {
+            c.offset = angle;
+            c.pitch = pitch;
+            c.distance = distance;
+        }
+    }
     pub(super) fn switch_view(&mut self) {
+        self.tour.stop();
         if let Some(chase) = self.observation.chase.as_mut().filter(|c| !c.first) {
             chase.first = true;
             self.recenter_chase();
@@ -94,6 +102,7 @@ impl Meadow {
         self.mark = true;
     }
     pub(super) fn turn_chase(&mut self, x: f32, y: f32) {
+        self.tour.manual();
         let factor = self.sensitivity(false);
         if let Some(chase) = &mut self.observation.chase {
             chase.offset += x * factor * 0.007;
@@ -103,6 +112,7 @@ impl Meadow {
         }
     }
     pub(super) fn zoom_chase(&mut self, n: f32) {
+        self.tour.manual();
         if let Some(chase) = &mut self.observation.chase {
             if chase.first {
                 return;
@@ -212,6 +222,7 @@ impl Meadow {
             }
             self.visit = None;
             self.checkout = None;
+            self.tour.stop();
             self.observation.chase = None;
             if restore {
                 self.camera = camera;
@@ -519,7 +530,11 @@ pub(super) fn compact(c: &mut Canvas<Button>, g: &Meadow) {
     let Some(id) = g.observation.selected else {
         return;
     };
-    if g.observation.chase.as_ref().is_some_and(|c| c.hidden) {
+    let hidden = g.observation.chase.as_ref().is_some_and(|c| c.hidden);
+    if g.tour.active() {
+        return cinema::controls(c, g, id, hidden);
+    }
+    if hidden {
         return;
     }
     let m = g.city.minute();

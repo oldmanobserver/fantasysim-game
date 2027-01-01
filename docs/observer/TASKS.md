@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## Take a resident tour
+
+Phase 7 adds timed street-level tours of directory and family results. The pool is fixed at launch, with unavailable walkers skipped at each cut. Checked filtered rotation, pause, subject removal, camera restoration, manual controls, the preview suite, strict Clippy and offscreen captures. No tour state in saves.
+
 ## Follow a resident indoors
 
 Phase 5 adds observation-only room visits, including tree and underground homes. Checked the preview suite, strict Clippy and offscreen home, work, shopping and sleeping scenes. Indoor gestures are illustrative. No new indoor pathfinding or economic state.

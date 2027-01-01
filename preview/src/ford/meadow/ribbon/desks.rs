@@ -1148,6 +1148,20 @@ fn residents(c: &mut Board, g: &Meadow) {
             WHITE,
         );
     }
+    if !rows.is_empty() {
+        c.button(
+            [854., 539., 156., 34.],
+            &format!("Shot   {} sec", g.tour.seconds()),
+            Tour(cinema::Action::Duration),
+            false,
+        );
+        c.button(
+            [1020., 539., 180., 34.],
+            "Start tour",
+            Tour(cinema::Action::Start),
+            true,
+        );
+    }
     let go = |n| if family { Family(n) } else { Directory(n) };
     if page > 0 {
         c.button([160., 539., 150., 34.], "Previous", go(page - 1), false);

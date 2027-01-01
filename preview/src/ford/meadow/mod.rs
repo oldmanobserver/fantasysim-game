@@ -15,6 +15,7 @@ enum Focus {
 mod access;
 mod bells;
 mod breach;
+mod cinema;
 mod civic;
 mod history;
 mod home;
@@ -43,6 +44,7 @@ use std::{fs, path::PathBuf};
 use Use::*;
 #[derive(Clone, Copy, PartialEq)]
 enum Button {
+    Tour(cinema::Action),
     People(people::Action),
     Observe,
     Eyes,
@@ -219,6 +221,7 @@ pub struct Meadow {
     streets: std::cell::RefCell<view::walking::Street>,
     walking_memory: std::cell::RefCell<view::walking::Memory>,
     approach: std::collections::HashMap<u64, (Id, Id)>,
+    tour: cinema::State,
     people: people::State,
     visit: Option<view::Visit>,
     checkout: Option<(Id, u64)>,
@@ -335,6 +338,7 @@ impl Meadow {
             streets: Default::default(),
             walking_memory: Default::default(),
             approach: Default::default(),
+            tour: Default::default(),
             people: Default::default(),
             visit: None,
             checkout: None,
@@ -628,6 +632,9 @@ impl Meadow {
         Ok(())
     }
     fn act(&mut self, b: Button) {
+        if let Button::Tour(action) = b {
+            return self.tour_action(action);
+        }
         if let Button::People(action) = b {
             return self.people_action(action);
         }
@@ -1202,7 +1209,7 @@ impl Meadow {
                 self.lantern_command(cmd)
             }
             Button::Civic(_) | Button::District(_) => unreachable!(),
-            Button::People(_) | Button::Observe | Button::Eyes => unreachable!(),
+            Button::Tour(_) | Button::People(_) | Button::Observe | Button::Eyes => unreachable!(),
             Button::Follow(f) => {
                 self.actors = true;
                 self.follow = if self.follow == Some(f) {
@@ -1702,6 +1709,10 @@ impl Meadow {
                     if self.in_district && self.tree_key(k, event.text.as_deref()) {
                         return;
                     }
+                    if self.tour.active() && k == KeyN {
+                        self.tour_action(cinema::Action::Next);
+                        return;
+                    }
                     if k == F4
                         && self.observation.selected.is_some()
                         && !self.in_district
@@ -2093,7 +2104,12 @@ impl Meadow {
             self.actors = true;
         }
         if self.observing() {
-            self.track_walker(dt);
+            if self.tour.active() {
+                self.direct_tour(dt);
+            }
+            if self.observing() {
+                self.track_walker(dt);
+            }
             return;
         }
         if let Some(f) = self.follow {

@@ -188,9 +188,19 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
         "work_eyes",
         "shopping",
         "sleep",
+        "directory",
+        "tour",
     ] {
         match name {
             "card" => {}
+            "directory" => {
+                g.finish_observing(true);
+                g.act(Button::Directory(0));
+            }
+            "tour" => {
+                g.act(Button::Tour(cinema::Action::Start));
+                assert!(g.tour.active());
+            }
             "shopping" | "sleep" => {
                 g.finish_observing(true);
                 let pid = indoor_subject(&g, true);
@@ -346,4 +356,71 @@ fn a_single_pose_enters_and_leaves_a_real_room() {
         g.finish_observing(true);
         g.city.restore(&saved).unwrap();
     }
+}
+
+#[test]
+fn tour_keeps_filters_pause_and_original_camera() {
+    use cinema::Action::*;
+    let mut g = street();
+    let ids: Vec<_> = people::rows(&g)
+        .into_iter()
+        .map(|(_, id)| id)
+        .filter(|&id| !g.city.is_guard(id))
+        .take(2)
+        .collect();
+    assert_eq!(ids.len(), 2);
+    g.city.world.journals.favorites = ids.iter().copied().collect();
+    g.act(Button::Directory(0));
+    g.act(Button::People(people::Action::Filter(0)));
+    g.act(Button::Tour(Duration));
+    assert_eq!(g.tour.seconds(), 30);
+    g.paused = true;
+    let original = g.camera;
+    g.act(Button::Tour(Start));
+    assert!(g.paused && g.close_view() && g.tour.active());
+    assert_eq!(g.tray, 0);
+    let first = g.observation.selected.unwrap();
+    assert!(ids.contains(&first));
+    g.direct_tour(31.);
+    assert_eq!(g.observation.selected, Some(first));
+    g.paused = false;
+    g.access.still = true;
+    g.direct_tour(15.);
+    let offset = g.observation.chase.as_ref().unwrap().offset;
+    g.direct_tour(10.);
+    assert_eq!(g.observation.chase.as_ref().unwrap().offset, offset);
+    g.direct_tour(5.);
+    let second = g.observation.selected.unwrap();
+    assert_ne!(first, second);
+    assert!(ids.contains(&second));
+    g.act(Button::Tour(Relax));
+    assert!(g.observation.chase.as_ref().unwrap().hidden);
+    g.act(Button::Tour(Next));
+    assert_eq!(g.observation.selected, Some(first));
+    g.city.world.economy.residents.remove(&first);
+    g.direct_tour(0.);
+    assert_eq!(g.observation.selected, Some(second));
+    g.city.world.economy.residents.remove(&second);
+    g.direct_tour(0.);
+    assert!(!g.tour.active() && !g.observing());
+    assert_eq!(g.camera.target, original.target);
+    assert_eq!(g.camera.radius, original.radius);
+}
+
+#[test]
+fn manual_orbit_lasts_one_shot_and_f4_takes_over() {
+    let mut g = street();
+    g.act(Button::Directory(0));
+    g.act(Button::Tour(cinema::Action::Start));
+    g.paused = false;
+    g.turn_chase(28., 0.);
+    let angle = g.observation.chase.as_ref().unwrap().offset;
+    g.direct_tour(3.);
+    assert_eq!(g.observation.chase.as_ref().unwrap().offset, angle);
+    g.direct_tour(12.);
+    assert_ne!(g.observation.chase.as_ref().unwrap().offset, angle);
+    g.switch_view();
+    assert!(g.first_person() && !g.tour.active());
+    g.finish_observing(true);
+    assert!(!g.close_view());
 }

@@ -868,6 +868,10 @@ Open **People** beside Places & map. Type a name or click the filters to cycle t
 
 Stay in follow mode through the doorway. Third person opens a cutaway and first person keeps the walls around you. Look for shopping, work, rest and time with a household member. Open-air workplaces stay outside. Indoor poses illustrate the resident's schedule and do not affect purchases or needs.
 
+## Take a resident tour
+
+Open People or a family list, narrow the results if you like, then click Shot to cycle through 15, 30, 60 or 8 seconds. Start tour uses all pages of the current results. It favors a change of activity and visits each available walker before repeating. Space pauses the town and shot timer together. N skips ahead, V hides or restores controls, and Esc returns to the original camera. Drag or zoom to frame the current shot yourself. F4 leaves the tour for manual first person. Reduced motion turns off the automatic sweep and shutter.
+
 ## Visit your town
 
 Point to a busy street and press U to frame a nearby resident. This places the camera beside them and leaves the clock alone. Pause with Space to study a face or keep the town running to see people pass. Wheel zoom now reaches eye level. Press Y to visit the nearest developed surface farm with a pasture. Farms at least three tiles wide and three deep share their rear field between crops and grazing cattle and sheep. The animals animate with simulation time. They add no new economy rules or chores. Ctrl+Y still redoes an edit.
