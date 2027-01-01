@@ -50,9 +50,8 @@ impl Camp {
             self.stores.water += 10;
             return Duty::Water;
         }
-        if self.stores.fuel < 4 && survey.is_some_and(|v| v.timber > 0 || v.forage > 0) {
-            self.stores.fuel += 2;
-            return Duty::Fuel;
+        if let Some(task) = self.light_fire(city, id, day) {
+            return task;
         }
         if let Some(duty) = self.prepare(city, day, id) {
             return duty;

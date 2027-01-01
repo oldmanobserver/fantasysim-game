@@ -6,6 +6,8 @@ use std::collections::{BTreeSet, VecDeque};
 pub struct Field {
     taken: BTreeMap<Id, [u32; 4]>,
     #[serde(default)]
+    brush: BTreeMap<Id, u32>,
+    #[serde(default)]
     pub(super) surveyed: BTreeSet<Id>,
     #[serde(default)]
     last_scout_day: u32,
@@ -20,6 +22,41 @@ pub struct Field {
 impl Camp {
     pub fn knows_land(&self, site: Id) -> bool {
         self.site == site || self.field.surveyed.contains(&site)
+    }
+    pub(super) fn light_fire(&mut self, city: &City, id: u64, day: u32) -> Option<Duty> {
+        if self.stores.fuel >= 4 {
+            return None;
+        }
+        if self.stores.timber > 0 {
+            self.stores.timber -= 1;
+            self.stores.fuel += 4;
+            return Some(Duty::SplitLogs);
+        }
+        // Fallen branches and dry grasses regrow much faster than trees.
+        // Charge the trip against an accessible patch, even on the first night.
+        for site in std::iter::once(self.site).chain(adjacent(self.site)) {
+            if city.world.lots.contains_key(&site) {
+                continue;
+            }
+            let Some(s) = scout(city, self.site, site, day) else {
+                continue;
+            };
+            if s.slope > 55 {
+                continue;
+            }
+            let cap = u32::from(s.timber) / 4 + u32::from(s.forage) / 3;
+            let used = self.field.brush.get(&site).copied().unwrap_or_default();
+            let load = cap.saturating_sub(used).min(2);
+            if load > 0 {
+                self.field.brush.insert(site, used + load);
+                self.stores.fuel += load;
+                if site != self.site {
+                    self.record_trip(id, site, &BTreeMap::from([(site, self.site)]));
+                }
+                return Some(Duty::Fuel);
+            }
+        }
+        None
     }
     pub(super) fn gather(&mut self, city: &City, id: u64, day: u32) -> Duty {
         let worker = &self.people[&id];
@@ -148,6 +185,9 @@ impl Camp {
             self.stores.food -= loss;
         }
         if (self.hours / 24).is_multiple_of(7) {
+            for used in self.field.brush.values_mut() {
+                *used = used.saturating_sub(2);
+            }
             for taken in self.field.taken.values_mut() {
                 for n in &mut taken[..3] {
                     *n = n.saturating_sub(1);
@@ -182,6 +222,23 @@ fn scouting_uses_a_worker_and_an_accessible_route() {
     assert_eq!(c.field.routes[&1], [c.site, parcel]);
     let restored: Camp = serde_json::from_slice(&serde_json::to_vec(&c).unwrap()).unwrap();
     assert!(restored.knows_land(parcel));
+}
+#[test]
+fn fuel_needs_real_brush_or_logs() {
+    let (city, mut c) = tests::camp(Scenario::Wilderness);
+    for site in std::iter::once(c.site).chain(adjacent(c.site)) {
+        c.field.brush.insert(site, 100);
+    }
+    assert_eq!(c.light_fire(&city, 1, 1), None);
+    assert_eq!(c.stores.fuel, 0);
+    c.stores.timber = 1;
+    assert_eq!(c.light_fire(&city, 1, 1), Some(Duty::SplitLogs));
+    assert_eq!((c.stores.fuel, c.stores.timber), (4, 0));
+    c.hours = 24 * 7;
+    c.age_stores();
+    assert_eq!(c.field.brush[&c.site], 98);
+    let reloaded: Camp = serde_json::from_slice(&serde_json::to_vec(&c).unwrap()).unwrap();
+    assert_eq!(reloaded, c);
 }
 #[test]
 fn field_access() {
