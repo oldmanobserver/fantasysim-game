@@ -80,3 +80,46 @@ fn inherited_traditions() {
         assert_eq!(c.hungry, 0);
     }
 }
+
+impl Camp {
+    pub(super) fn teach_children(&mut self, teacher: u64) {
+        let adult = &self.people[&teacher];
+        let practice = adult.tradition;
+        if !adult.adult() || adult.injured_until > self.hours {
+            return;
+        }
+        for (&who, child) in &mut self.people {
+            if child.adult() || child.injured_until > self.hours {
+                continue;
+            }
+            let education = self.home.instruction.entry(who).or_insert((teacher, 0));
+            if education.0 != teacher {
+                *education = (teacher, 0);
+            }
+            education.1 = education.1.saturating_add(1).min(3);
+            if education.1 == 3 {
+                child.tradition = practice;
+            }
+        }
+    }
+}
+#[test]
+fn caregiver_teaches_practice_without_changing_ancestry() {
+    let (_, base) = tests::camp(Scenario::Wilderness);
+    for practice in [Tradition::Dryland, Tradition::FishTrap] {
+        let mut c = base.clone();
+        let teacher = *c.people.iter().find(|(_, p)| p.adult()).unwrap().0;
+        let who = *c.people.iter().find(|(_, p)| !p.adult()).unwrap().0;
+        c.people.get_mut(&teacher).unwrap().tradition = practice;
+        for _ in 0..2 {
+            c.teach_children(teacher);
+        }
+        assert_eq!(c.people[&who].tradition, base.people[&who].tradition);
+        let mut c: Camp = serde_json::from_slice(&serde_json::to_vec(&c).unwrap()).unwrap();
+        c.teach_children(teacher);
+        assert_eq!(c.people[&who].tradition, practice);
+        assert_eq!(c.people[&who].ancestry, base.people[&who].ancestry);
+        assert_eq!(c.people[&who].skill, base.people[&who].skill);
+        assert_eq!(c.people[&who].age_days, base.people[&who].age_days);
+    }
+}

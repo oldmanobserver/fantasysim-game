@@ -21,6 +21,9 @@ pub struct Homestead {
     pub moved: BTreeMap<u64, String>,
     #[serde(default)]
     pub memories: BTreeMap<u64, FoundingMemory>,
+    /// Child, named teacher and hours of instruction during actual care shifts.
+    #[serde(default)]
+    pub instruction: BTreeMap<u64, (u64, u8)>,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FoundingMemory {

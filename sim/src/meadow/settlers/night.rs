@@ -89,6 +89,7 @@ impl Camp {
         }
         if !self.cared && self.people.values().any(|p| !p.adult()) {
             self.cared = true;
+            self.teach_children(id);
             return Duty::Care;
         }
         if self.hours < 22 {
