@@ -586,6 +586,7 @@ fn visits_offer_active_atlas_controls() {
         assert!(g.paused && g.menu.page == Closed, "{}", g.menu.note);
         panel::draw(&mut g);
         assert!(g.buttons.iter().any(|(_, b)| *b == Button::Atlas(label)));
+        g.verify_visit_save().unwrap();
     }
 }
 #[test]

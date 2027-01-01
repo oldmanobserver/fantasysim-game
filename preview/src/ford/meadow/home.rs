@@ -447,6 +447,24 @@ impl Meadow {
             self.menu.note = "Could not save progress. Check the save folder.".into();
         }
     }
+    fn verify_visit_save(&self) -> Result<(), String> {
+        let bytes = self.city.encode()?;
+        let mut loaded = self.city.clone();
+        if loaded.restore(&bytes[..bytes.len() / 2]).is_ok() || loaded.encode()? != bytes {
+            return Err("Interrupted load replaced the active town".into());
+        }
+        loaded.restore(&bytes)?;
+        if loaded.encode()? != bytes {
+            return Err("Visit changed during reload".into());
+        }
+        let mut original = self.city.clone();
+        original.step();
+        loaded.step();
+        if loaded.encode()? != original.encode()? {
+            return Err("Visit diverged on the first step after reload".into());
+        }
+        Ok(())
+    }
     pub fn visit_check(
         &mut self,
         g: &mut Gpu,
@@ -494,6 +512,8 @@ impl Meadow {
             self.time(),
         );
         g.save_frame(&color, out, &format!("visit-{n}"))?;
+        self.verify_visit_save()
+            .map_err(|e| format!("Visit {n} / {e}"))?;
         if n == 1 {
             // Distinguish mobilized residents from the keep's scheduled watch.
             let road = tile(48, 48).ok_or("missing drill street")?;
