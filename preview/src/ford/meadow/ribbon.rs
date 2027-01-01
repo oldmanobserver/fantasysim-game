@@ -1324,7 +1324,8 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             c.button([19., 570., 203., 32.], "Return to Vale", Region(3), false);
         }
         if !g.guided() {
-            c.button([19., 611., 184., 28.], "Places & map", Places(0), false);
+            c.button([19., 611., 115., 28.], "Places & map", Places(0), false);
+            c.button([138., 611., 86., 28.], "People", Directory(0), false);
         }
         if g.guided() {
             for (level, name) in [(1, "Descend to hall"), (2, "Rise to canopy")] {

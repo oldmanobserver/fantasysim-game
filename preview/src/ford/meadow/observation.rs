@@ -424,7 +424,7 @@ pub(super) fn card(c: &mut Canvas<Button>, g: &Meadow) -> bool {
         return false;
     };
     let x = 930.;
-    ribbon::frame(c, [x - 14., 86., 338., 320.]);
+    ribbon::frame(c, [x - 14., 86., 338., 368.]);
     let [identity, _, _] = city.resident_profile(id).unwrap();
     let destination = r
         .target
@@ -490,6 +490,19 @@ pub(super) fn card(c: &mut Canvas<Button>, g: &Meadow) -> bool {
         [x + 158., 345., 150., 36.],
         "First person",
         Button::Eyes,
+        false,
+    );
+    let starred = city.world.journals.favorites.contains(&id);
+    c.button(
+        [x, 390., 150., 36.],
+        if starred { "Favorited" } else { "Favorite" },
+        Button::People(people::Action::Star(id)),
+        starred,
+    );
+    c.button(
+        [x + 158., 390., 150., 36.],
+        "Family",
+        Button::People(people::Action::Kin(id)),
         false,
     );
     true

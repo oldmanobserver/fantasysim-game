@@ -57,6 +57,8 @@ impl Page {
 #[derive(Default, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Journals {
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub favorites: std::collections::BTreeSet<u64>,
     last_tick: u64,
     pages: BTreeMap<u64, Page>,
     shared: u64,
@@ -282,6 +284,7 @@ impl City {
             .iter()
             .flat_map(|(&site, s)| s.workers.iter().map(move |&id| (id, site)))
             .collect();
+        journal.favorites.retain(|id| people.contains_key(id));
         journal.pages.retain(|id, _| people.contains_key(id));
         // Each street tile has a single waiting contact. Pairing considers at
         // most five tiles per walker even in crowded markets.
@@ -387,7 +390,8 @@ impl City {
         let j = &self.world.journals;
         let next = self.world.economy.next_id;
         // Demolition can leave yesterday's entry until the next live midnight.
-        j.last_tick <= self.world.ticks
+        j.favorites.iter().all(|&id| id > 0 && id <= next)
+            && j.last_tick <= self.world.ticks
             && (j.last_tick == 0 && j.pages.is_empty() || j.last_tick % 720 == 480)
             && j.pages.len() <= SIZE as usize * 6
             && j.pages.iter().all(|(&id, p)| {
@@ -458,6 +462,27 @@ impl City {
             return None;
         }
         residents.keys().nth(index % residents.len()).copied()
+    }
+    pub fn resident_stage(&self, id: u64) -> &'static str {
+        let Some(r) = self.world.economy.residents.get(&id) else {
+            return "Unknown";
+        };
+        let age = self.live_age(id).unwrap_or_default();
+        let span = lives::span(r.ancestry);
+        if age < span.grown {
+            "Child"
+        } else if age < span.elder {
+            "Elder"
+        } else {
+            "Adult"
+        }
+    }
+    pub fn family_summary(&self, id: u64) -> (Option<u64>, usize) {
+        let Some(r) = self.world.economy.residents.get(&id) else {
+            return (None, 0);
+        };
+        let (partner, _, children) = self.close_kin(r.home, id);
+        (partner, children)
     }
     pub fn family_links(&self, id: u64) -> Vec<(&'static str, u64)> {
         let people = &self.world.economy.residents;

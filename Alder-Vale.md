@@ -860,6 +860,10 @@ In free build, press **I** and point at someone walking along a street. Click to
 
 The resident keeps their own schedule. The camera tracks outdoor movement and may wait at the entrance during an indoor activity. Some people in the scenery, such as cart haulers, are part of a larger model and have no individual resident card.
 
+## Favorite residents
+
+Open **People** beside Places & map. Type a name or click the filters to cycle through jobs, ancestry, age groups and household cash in crowns. **Random match** follows someone in the current results. Select a name for the journal or **Family** to browse living relatives. Choose **Observe** to follow someone directly. Use **Favorite** in the list or resident card, then save your town. Click **Everyone** to see favorites. **Favorite alerts** toggles session notices about moves, work, family changes and departures.
+
 ## Visit your town
 
 Point to a busy street and press U to frame a nearby resident. This places the camera beside them and leaves the clock alone. Pause with Space to study a face or keep the town running to see people pass. Wheel zoom now reaches eye level. Press Y to visit the nearest developed surface farm with a pasture. Farms at least three tiles wide and three deep share their rear field between crops and grazing cattle and sheep. The animals animate with simulation time. They add no new economy rules or chores. Ctrl+Y still redoes an edit.

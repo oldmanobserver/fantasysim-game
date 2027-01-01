@@ -1113,6 +1113,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
         &label,
         if g.tool == Erase { RED } else { SOFT },
     );
+    people::notice(&mut c, g);
     observation::tooltip(&mut c, g);
     access::controls(&mut c, g);
     g.buttons = c.buttons;

@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## Favorite residents
+
+Phase 6 extends preview/src/ford/meadow and sim/src/meadow/journals.rs. A defaulted set of stable resident IDs persists with each town. No companion changes. Strict Clippy and 256 preview tests passed, including a save/restore, directory, family and alert check. Manual review of long-running family changes remains open.
+
 ## Surface pedestrian movement
 
 The game preview now joins incoming and outgoing streets with curved paths, reserves space at terrace steps, and adjusts for other pedestrians, local delivery carts, the sightseeing horse and street fixtures. See preview/src/ford/meadow/view/walking.rs and walking/tests.rs. No simulation, save format or companion content changes.

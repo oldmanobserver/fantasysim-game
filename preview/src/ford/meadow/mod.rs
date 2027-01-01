@@ -23,6 +23,7 @@ mod lantern;
 mod medallions;
 mod observation;
 mod panel;
+mod people;
 mod regions;
 mod ribbon;
 mod riding;
@@ -42,6 +43,7 @@ use std::{fs, path::PathBuf};
 use Use::*;
 #[derive(Clone, Copy, PartialEq)]
 enum Button {
+    People(people::Action),
     Observe,
     Eyes,
     Alert(alerts::Action),
@@ -217,6 +219,7 @@ pub struct Meadow {
     streets: std::cell::RefCell<view::walking::Street>,
     walking_memory: std::cell::RefCell<view::walking::Memory>,
     approach: std::collections::HashMap<u64, (Id, Id)>,
+    people: people::State,
     observation: observation::State,
     follow: Option<Focus>,
     ride: Option<riding::Ride>,
@@ -330,6 +333,7 @@ impl Meadow {
             streets: Default::default(),
             walking_memory: Default::default(),
             approach: Default::default(),
+            people: Default::default(),
             observation: Default::default(),
             follow: None,
             ride: None,
@@ -620,6 +624,9 @@ impl Meadow {
         Ok(())
     }
     fn act(&mut self, b: Button) {
+        if let Button::People(action) = b {
+            return self.people_action(action);
+        }
         if b == Button::Eyes {
             if !self.close_view() {
                 self.switch_view()
@@ -1191,7 +1198,7 @@ impl Meadow {
                 self.lantern_command(cmd)
             }
             Button::Civic(_) | Button::District(_) => unreachable!(),
-            Button::Observe | Button::Eyes => unreachable!(),
+            Button::People(_) | Button::Observe | Button::Eyes => unreachable!(),
             Button::Follow(f) => {
                 self.actors = true;
                 self.follow = if self.follow == Some(f) {
@@ -2051,6 +2058,7 @@ impl Meadow {
                         self.message = note;
                     }
                 }
+                self.favorite_updates();
                 self.world |= self.city.day() != day;
                 self.world |= before != self.city.world.legacy.wonder_count();
                 self.world |=

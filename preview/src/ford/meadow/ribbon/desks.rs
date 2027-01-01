@@ -1074,66 +1074,66 @@ fn goals(c: &mut Board, g: &Meadow) {
 fn residents(c: &mut Board, g: &Meadow) {
     let city = &g.city;
     let family = g.tray == 46;
-    let query = g.search_name.to_ascii_lowercase();
-    let mut rows = Vec::new();
+    let rows = people::rows(g);
     let heading = if family {
-        let pid = city.journal_id(g.selected, g.resident_index);
-        if let Some(id) = pid {
-            rows = city.family_links(id);
-            format!("Family of {}", city.resident_name(id))
-        } else {
-            "Family tree".into()
-        }
+        city.journal_id(g.selected, g.resident_index).map_or_else(
+            || "Family tree".into(),
+            |id| format!("Family of {}", city.resident_name(id)),
+        )
     } else {
-        rows.extend(
-            city.world
-                .economy
-                .residents
-                .keys()
-                .copied()
-                .filter(|&pid| {
-                    query.is_empty()
-                        || city
-                            .resident_name(pid)
-                            .to_ascii_lowercase()
-                            .contains(&query)
-                })
-                .map(|id| ("Resident", id)),
-        );
-        format!("Find a resident     /     {}_", g.search_name)
+        format!("Find a resident    /    {}_", g.search_name)
     };
-    let page = g.directory_page.min(rows.len().saturating_sub(1) / 9);
-    c.text(48., 81., 2, &heading, GOLD);
-    line(
-        c,
-        50.,
-        115.,
-        if family {
-            "Choose a relative to see their journal. Family links show living relatives on record."
-        } else {
-            "Type a name to filter. Backspace edits. Esc clears the search and returns to Journals."
-        },
-        SOFT,
-    );
-    c.button([1020., 80., 202., 38.], "Back to journals", Tray(12), false);
-    for (i, &(role, id)) in rows.iter().skip(page * 9).take(9).enumerate() {
-        let y = 150. + 41. * i as f32;
-        line(c, 50., y + 9., role, SOFT);
+    let page = g.directory_page.min(rows.len().saturating_sub(1) / 8);
+    c.fitted(48., 79., 745., 2, &heading, GOLD);
+    people::filters(c, g, family);
+    c.button([1020., 74., 202., 36.], "Back to journals", Tray(12), false);
+    for (i, &(role, id)) in rows.iter().skip(page * 8).take(8).enumerate() {
+        let y = 176. + 43. * i as f32;
+        let starred = city.world.journals.favorites.contains(&id);
         c.button(
-            [160., y, 290., 36.],
+            [48., y, 90., 36.],
+            if starred { "Saved" } else { "Favorite" },
+            People(people::Action::Star(id)),
+            starred,
+        );
+        c.button(
+            [148., y, 244., 36.],
             &city.resident_name(id),
             Journal(id),
             false,
         );
-        line(
-            c,
-            474.,
+        let r = &city.world.economy.residents[&id];
+        c.fitted(
+            407.,
             y + 9.,
-            &city.street_address(city.world.economy.residents[&id].home),
-            WHITE,
+            200.,
+            0,
+            &format!(
+                "{}  {}",
+                if family {
+                    role
+                } else {
+                    city.resident_stage(id)
+                },
+                r.heritage()
+            ),
+            SOFT,
         );
-        line(c, 737., y + 9., &city.workplace_label(id), GOLD);
-        line(c, 1030., y + 9., city.activity(id), WHITE);
+        c.fitted(613., y, 200., 0, &city.workplace_label(id), GOLD);
+        c.fitted(613., y + 18., 200., 0, &city.street_address(r.home), SOFT);
+        c.fitted(820., y + 9., 165., 0, city.activity(id), WHITE);
+        c.button(
+            [990., y, 104., 36.],
+            "Family",
+            People(people::Action::Kin(id)),
+            false,
+        );
+        c.button(
+            [1104., y, 118., 36.],
+            "Observe",
+            People(people::Action::Watch(id)),
+            false,
+        );
     }
     if rows.is_empty() {
         line(
@@ -1152,7 +1152,7 @@ fn residents(c: &mut Board, g: &Meadow) {
     if page > 0 {
         c.button([160., 539., 150., 34.], "Previous", go(page - 1), false);
     }
-    if rows.len() > (page + 1) * 9 {
+    if rows.len() > (page + 1) * 8 {
         c.button([325., 539., 150., 34.], "Next page", go(page + 1), false);
     }
     line(
@@ -1163,7 +1163,7 @@ fn residents(c: &mut Board, g: &Meadow) {
             "{} results    /    Page {} of {}",
             rows.len(),
             page + 1,
-            rows.len().div_ceil(9).max(1)
+            rows.len().div_ceil(8).max(1)
         ),
         SOFT,
     );
