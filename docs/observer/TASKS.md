@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## House Walk and three-a-side Skyball
+
+Open New Game → House Walk. The [player guide](../../Alder-Vale.md) describes the prepared households and [Kingdom notes](Kingdom.md) list dimensions. Recheck all five normal focus distances with the observation_offscreen test. Match Day uses the existing arena lot. The two clubs have three positions each and share career results within each side. On-court movement is illustrative. Larger league grounds and individual possession simulation are open. The standard target/release executable was rebuilt and checked. No items repository changes.
+
 ## Kingdom | Phases 11–25 playtest
 
 [Regional playtest, limits and repeatable checks](Kingdom.md) · [Living Street](LivingStreet.md)

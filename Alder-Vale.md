@@ -2,7 +2,11 @@
 
 ## Follow a household on Living Street
 
-Choose **New Game → Visit the neighborhood**. A separate four-level town opens paused on a family home. Resume and keep the house in view until supper at about 18:24, or follow a resident to work and back. A toddler naps after lunch. Older children can go to school if a classroom is staffed, reachable, open to them and has a place available.
+Choose **New Game → House Walk** to compare five occupied homes along the far side of the street. From left to right they are a cottage, family house, manor, mansion and grand estate. Double-click each house for its cutaway. The three largest plots use the ordinary survey and handover process with savings, improvement levels and handover dates prepared for the visit.
+
+Choose **New Game → Visit Match Day** to see the Kites and Drakes play three a side. Each team has one keeper and two wings. The club supplies stand-ins for vacant places. Resume the game to watch the fixture finish at 21:00.
+
+Choose **New Game → Living Street**. A separate four-level town opens paused on a family home. Resume and keep the house in view until supper at about 18:24, or follow a resident to work and back. A toddler naps after lunch. Older children can go to school if a classroom is staffed, reachable, open to them and has a place available.
 
 Double-click a resident or choose one in **People**. Use **F4** to cycle through close follow, first person and overhead. In close follow or first person, **L** toggles the eight most recent activity changes observed during this follow session. **V** hides or restores the interface. **Esc** leaves follow. Changing the camera does not make time pass or award food, wages or work.
 

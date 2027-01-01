@@ -1,12 +1,14 @@
 # Kingdom playtest
 
-## Three places to start
+## Four places to start
 
 1. **New Game → Visit Match Day** opens at 19:00. The match and tavern bookings come from the town simulation. Resume time to see the fixture end and the audience depart. Zoom in on the tavern across the street to see the bartender, customers, performer and outdoor tables. A pub uses darts in place of the storyteller. The demo uses a fixed layout, compact homes and the selected regional extent. Use Free Play for new family-sized plots.
 2. **New Game → Free Play** creates a new regional save. Cycle the map size on the right. Select **Map** in the top ribbon, then a square, then **Found settlement** or **Enter district**. Return via **Locate capital** and **Enter district**. The map pauses time and entry pauses the new view. Select a different founded district while looking at the map to see terms for a shipment. An export requires two road-connected markets, eight spare units and money at the destination. Follow the wagon on the map between visits. A blocked destination holds the load until it can unload.
-3. **New Game → Visit the neighborhood** remains a standalone household demonstration. Watch the evening meal around 18:24. Double-click a resident to follow, use F4 for the closer view and L for activity. See [Living Street](LivingStreet.md) for other scenarios.
+3. **New Game → Living Street** remains a standalone household demonstration. Watch the evening meal around 18:24. Double-click a resident to follow, use F4 for the closer view and L for activity. See [Living Street](LivingStreet.md) for other scenarios.
 
 Use a fresh slot. Changing districts resets the camera and ends the current follow session. In a region with multiple settlements, pause before editing if you want to undo the edit. Once time advances, a local undo would desynchronize the region. A multi-settlement save stays separate from the six-town Connected Realms mode.
+
+4. **New Game → House Walk** opens beside five homes on 1×1, 2×3, 3×3, 4×4 and 5×5 plots. Compare the houses from the street before zooming in. At the regional scale their main ground footprints are approximately 16, 55, 65, 128 and 212 square metres. These estimates exclude galleries and outbuildings. See the [player guide](../../Alder-Vale.md).
 
 ## Scale
 

@@ -2,7 +2,7 @@
 
 ## Start with supper
 
-Open **New Game → Visit the neighborhood**. The camera begins above the opening home. Unpause and watch the room change during the day. At about 18:24, look for two adults and three children at the table. Follow an adult through a shopping trip and back. Press **F4** for close follow and **L** for recent activity. The game records what you witness from the time you start following. A missed activity is possible at high speed. Switch back with F4 or leave with Esc.
+Open **New Game → Living Street**. The camera begins above the opening home. Unpause and watch the room change during the day. At about 18:24, look for two adults and three children at the table. Follow an adult through a shopping trip and back. Press **F4** for close follow and **L** for recent activity. The game records what you witness from the time you start following. A missed activity is possible at high speed. Switch back with F4 or leave with Esc.
 
 The settlement is a separate four-level scenario. It uses the real household, schools, shifts and economy. I did not load or convert the town in the original screenshot. Keep a different save slot for this visit.
 
