@@ -20,6 +20,7 @@ mod tick_probe;
 pub mod venues;
 mod visitors;
 mod wilds;
+mod workers;
 pub use wilds::*;
 mod roads;
 pub use metro::metro;
@@ -807,17 +808,8 @@ impl City {
         } else if parallel {
             // Both walks read one immutable city. Publish only after the barrier.
             let city = &*self;
-            let ((pedestrians, districts), freight) = std::thread::scope(|scope| {
-                let worker = std::thread::Builder::new()
-                    .name("freight".into())
-                    .spawn_scoped(scope, move || city.walk_roads(true).0);
-                let foot = city.walk_roads(false);
-                let carts = match worker {
-                    Ok(handle) => handle.join().expect("freight walk failed"),
-                    Err(_) => city.walk_roads(true).0,
-                };
-                (foot, carts)
-            });
+            let ((pedestrians, districts), freight) =
+                workers::join(|| city.walk_roads(false), || city.walk_roads(true).0);
             self.network = Arc::new(pedestrians);
             self.districts = districts;
             self.freight_net = Arc::new(freight);
