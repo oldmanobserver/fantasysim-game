@@ -102,13 +102,16 @@ impl City {
             return false;
         }
         let wait = 45usize.saturating_sub(road.len()) as u16;
+        let Some(driver) = home.coachman(r.at, &[id]) else {
+            return false;
+        };
         let mut p = self.province.take().unwrap();
         let c = if from == p.state.active {
             &mut *self
         } else {
             p.others.get_mut(&from).unwrap()
         };
-        c.world.passengers.insert(id);
+        c.world.passengers.extend([id, driver]);
         c.undo.clear();
         c.redo.clear();
         p.state.traffic.fleet.push(Rig {
@@ -116,6 +119,7 @@ impl City {
             index: 0,
             teammates: Vec::new(),
             passenger: Some(id),
+            driver: Some(driver),
             tools: false,
             venue: Some(venue),
             outing,
@@ -294,13 +298,16 @@ impl City {
         if !(480..780).contains(&arrival) {
             return false;
         }
+        let Some(driver) = home.coachman(r.at, &[id]) else {
+            return false;
+        };
         let mut p = self.province.take().unwrap();
         let c = if from == p.state.active {
             &mut *self
         } else {
             p.others.get_mut(&from).unwrap()
         };
-        c.world.passengers.insert(id);
+        c.world.passengers.extend([id, driver]);
         c.undo.clear();
         c.redo.clear();
         let dest = if to == p.state.active {
@@ -316,6 +323,7 @@ impl City {
             index: 0,
             teammates: Vec::new(),
             passenger: Some(id),
+            driver: Some(driver),
             tools: false,
             outing: Outing::School,
             venue: Some(venue),
@@ -365,6 +373,7 @@ fn lessons_release_reserved_desks_at_dismissal() -> Result<(), String> {
             index: 1,
             teammates: Vec::new(),
             passenger: Some(1),
+            driver: None,
             tools: false,
             outing: Outing::School,
             venue: Some(i),

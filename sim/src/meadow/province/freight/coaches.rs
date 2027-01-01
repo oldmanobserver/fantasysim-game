@@ -17,6 +17,7 @@ pub(super) struct Rig {
     #[serde(default)]
     pub(super) teammates: Vec<u64>,
     pub(super) passenger: Option<u64>,
+    pub(super) driver: Option<u64>,
     #[serde(default)]
     pub(super) outing: passengers::Outing,
     #[serde(default)]
@@ -217,6 +218,41 @@ impl City {
             })
             .collect()
     }
+    pub(super) fn coachman(&self, depot: Id, excluded: &[u64]) -> Option<u64> {
+        self.world
+            .economy
+            .residents
+            .iter()
+            .filter(|&(&id, r)| {
+                !excluded.contains(&id)
+                    && self.can_work(id, r.ancestry)
+                    && !self.riding(id)
+                    && !self.recovering(id)
+                    && !r.shopping
+                    && r.basket == 0
+                    && !r.leisure
+                    && !r.blocked
+                    && !self.on_duty(id)
+                    && !self.carrying_goods(id)
+                    && self.institution_job(id).is_none()
+                    && self.district(r.home) == Some(self.network[depot as usize])
+            })
+            .min_by_key(|&(&id, r)| (r.job.is_some(), r.at.abs_diff(depot), id))
+            .map(|(&id, _)| id)
+    }
+    pub fn regional_drivers(&self) -> Vec<(u16, u64, u16, Id)> {
+        self.rigs()
+            .iter()
+            .filter_map(|r| Some((r.road[0].0, r.driver?, r.current().0, r.current().1)))
+            .collect()
+    }
+    pub fn local_drivers(&self) -> Vec<Option<u64>> {
+        self.rigs()
+            .iter()
+            .filter(|r| r.current().0 == self.district_number())
+            .map(|r| r.driver)
+            .collect()
+    }
     pub fn regional_riders(&self) -> Vec<(u16, u64, u16, Id)> {
         self.rigs()
             .iter()
@@ -259,6 +295,28 @@ impl City {
     }
 }
 #[test]
+fn crew_is_one_real_resident_per_route() -> Result<(), String> {
+    let (mut c, from, _) = market::pair()?;
+    c.clear_markets();
+    let crew = c.regional_drivers();
+    assert_eq!(crew.len(), 1);
+    let driver = crew[0].1;
+    let home = c.regional_city(from).unwrap();
+    assert!(home.world.economy.residents.contains_key(&driver) && home.riding(driver));
+    c.restore(&c.encode()?)?;
+    assert_eq!(c.regional_drivers(), crew);
+    for _ in 0..105 {
+        c.step();
+    }
+    assert!(
+        !c.regional_city(from).unwrap().riding(driver)
+            || c.regional_drivers()
+                .iter()
+                .any(|&(h, d, _, _)| h == from && d == driver)
+    );
+    Ok(())
+}
+#[test]
 fn border_routes_require_unbroken_roads() -> Result<(), String> {
     let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
     c.found_region(Extent::Village);
@@ -290,6 +348,7 @@ fn border_routes_require_unbroken_roads() -> Result<(), String> {
         index: 2,
         teammates: Vec::new(),
         passenger: Some(1),
+        driver: None,
         venue: None,
         outing: Default::default(),
         tools: false,
@@ -327,6 +386,14 @@ impl City {
         }
         let mut fleet = std::mem::take(&mut self.province.as_mut().unwrap().state.traffic.fleet);
         fleet.retain_mut(|r| {
+            if let Some(id) = r.driver {
+                if !self
+                    .regional_city(r.road[0].0)
+                    .is_some_and(|c| c.riding(id) && c.world.economy.residents.contains_key(&id))
+                {
+                    return true;
+                }
+            }
             if r.wait > 0 {
                 r.wait -= 1;
                 if r.wait == 0 && r.returning && matches!(r.outing, passengers::Outing::School) {
@@ -343,7 +410,7 @@ impl City {
             if r.returning {
                 r.index = r.index.saturating_sub(1);
                 if r.index == 0 {
-                    for id in r.riders() {
+                    for id in r.riders().chain(r.driver) {
                         let c = if site == self.district_number() {
                             &mut *self
                         } else {
@@ -415,6 +482,7 @@ fn cart_waits_at_closed_border_and_returns() -> Result<(), String> {
         index: 0,
         teammates: Vec::new(),
         passenger: None,
+        driver: None,
         venue: None,
         outing: Default::default(),
         tools: false,

@@ -77,6 +77,9 @@ impl City {
         let Some(road) = self.journey_path(from, to) else {
             return false;
         };
+        let Some(driver) = seller.coachman(road[0].1, &[]) else {
+            return false;
+        };
         let mut p = self.province.take().unwrap();
         for site in [from, to] {
             let c = if p.state.active == site {
@@ -85,6 +88,7 @@ impl City {
                 p.others.get_mut(&site).unwrap()
             };
             if site == from {
+                c.world.passengers.insert(driver);
                 c.world.economy.spares -= CRATE;
             }
             let delta = if site == from { payment } else { -payment };
@@ -98,6 +102,7 @@ impl City {
             index: 0,
             teammates: Vec::new(),
             passenger: None,
+            driver: Some(driver),
             venue: None,
             outing: Default::default(),
             tools: true,

@@ -131,6 +131,16 @@ impl City {
         let (w, road) = self.quote_from(from, dest, self.region_size().ok_or("No region")?)?;
         let source =
             terminal(self.regional_city(from).unwrap(), true).ok_or("Market unavailable")?;
+        let driver = if let Some(&(_, depot)) = road.first() {
+            Some(
+                self.regional_city(from)
+                    .unwrap()
+                    .coachman(depot, &[])
+                    .ok_or("No available wagon driver")?,
+            )
+        } else {
+            None
+        };
         let mut p = self.province.take().unwrap();
         let payment = i64::from(w.price);
         for site in [from, dest] {
@@ -140,6 +150,7 @@ impl City {
                 p.others.get_mut(&site).unwrap()
             };
             if site == from {
+                c.world.passengers.extend(driver);
                 let e = &mut c.world.economy;
                 *e.stock.get_mut(&source).unwrap() -= LOAD;
                 e.realm_out += u64::from(LOAD);
@@ -155,6 +166,7 @@ impl City {
                 index: 0,
                 teammates: Vec::new(),
                 passenger: None,
+                driver,
                 venue: None,
                 outing: if road.windows(2).any(|w| water::seam(w[0], w[1])) {
                     passengers::Outing::Barge

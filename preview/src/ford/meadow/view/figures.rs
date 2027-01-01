@@ -1045,7 +1045,24 @@ fn cart_body(m: &mut Mesh, travel: f32, full: bool, near: bool) {
 }
 
 pub(super) fn coaches(g: &Meadow, m: &mut Mesh) {
-    for (a, b, t, label, passenger, _) in g.city.local_vehicles_at(g.clock) {
+    for ((a, b, t, label, passenger, home), driver) in g
+        .city
+        .local_vehicles_at(g.clock)
+        .into_iter()
+        .zip(g.city.local_drivers())
+    {
+        let crew = driver.and_then(|id| {
+            Some((
+                id,
+                g.city
+                    .regional_city(home)?
+                    .world
+                    .economy
+                    .residents
+                    .get(&id)?
+                    .ancestry,
+            ))
+        });
         if matches!(label, "Barge" | "Empty barge") {
             let z = point(a).lerp(point(b), t).z;
             let x = landscape::reach(z).0;
@@ -1074,6 +1091,9 @@ pub(super) fn coaches(g: &Meadow, m: &mut Mesh) {
                     block(m, V::new(sign * 0.22, 0.218, 0.), 0.39, 0.26, 0.41, BRASS);
                 }
             }
+            if let Some((id, race)) = crew {
+                driver_model(m, id, race, true);
+            }
             orient_cart(m, first, water, dir);
             continue;
         }
@@ -1081,6 +1101,11 @@ pub(super) fn coaches(g: &Meadow, m: &mut Mesh) {
         let dir = (roads::center(&g.city, b) - roads::center(&g.city, a))
             .try_normalize()
             .unwrap_or(V::X);
+        if let Some((id, race)) = crew {
+            let first = m.0.len();
+            driver_model(m, id, race, false);
+            orient_cart(m, first, p - dir * 0.3, dir);
+        }
         coach_model(
             m,
             p,
@@ -1090,6 +1115,71 @@ pub(super) fn coaches(g: &Meadow, m: &mut Mesh) {
             passenger.is_some(),
             a != b,
         );
+    }
+}
+fn driver_model(m: &mut Mesh, id: u64, race: u8, boat: bool) {
+    let seat = if boat {
+        V::new(-0.535, 0.255, 0.)
+    } else {
+        V::new(0.291, 0.402, 0.)
+    };
+    let dye = (id as u32).wrapping_mul(0x9e3779b9).rotate_left(13);
+    let cloth = DYES[(dye % 6) as usize];
+    let skin = if race & 128 != 0 {
+        [0.37, 0.53, 0.13]
+    } else {
+        [
+            [0.79, 0.40, 0.205],
+            [0.54, 0.245, 0.125],
+            [0.33, 0.113, 0.063],
+            [0.89, 0.51, 0.29],
+        ][((dye >> 6) % 4) as usize]
+    };
+    let h = if race & (2 | 8 | 16 | 128) != 0 {
+        0.169
+    } else {
+        0.224
+    };
+    block(m, seat - V::Y * 0.047, 0.141, 0.045, 0.317, WOOD);
+    let shoulder = seat + V::Y * h;
+    rod(m, seat, shoulder, 0.086, 0.081, cloth);
+    let head = shoulder + V::Y * 0.078;
+    lobe(m, head, V::new(0.065, 0.079, 0.068), skin);
+    band(m, head + V::Y * 0.048, 0.094, 0.089, 0.019, 8, LEATHER);
+    band(m, head + V::Y * 0.065, 0.068, 0.051, 0.049, 8, LEATHER);
+    for side in [-1., 1.] {
+        let knee = seat + V::new(0.102, 0., side * 0.044);
+        rod(m, seat + V::Z * (side * 0.043), knee, 0.043, 0.035, cloth);
+        rod(m, knee, knee - V::Y * 0.143, 0.033, 0.027, LEATHER);
+        let hand = shoulder + V::new(0.135, -0.079, side * 0.083);
+        rod(
+            m,
+            shoulder + V::Z * (side * 0.072),
+            hand,
+            0.035,
+            0.021,
+            cloth,
+        );
+        lobe(m, hand, V::splat(0.028), skin);
+        if !boat {
+            rod(
+                m,
+                hand,
+                V::new(0.937, 0.526, side * 0.063),
+                0.006,
+                0.006,
+                LEATHER,
+            );
+        }
+    }
+}
+#[test]
+fn seated_driver_and_reins_remain_on_the_rig() {
+    for race in [1, 2, 4, 8, 16, 32, 64, 128] {
+        let mut m = Mesh::default();
+        driver_model(&mut m, 24, race, false);
+        assert!(m.0.iter().any(|p| p[0] > 0.9));
+        assert!(m.0.iter().all(|p| p[1] > 0.1 && p[1] < 0.92));
     }
 }
 pub(super) fn coach_model(

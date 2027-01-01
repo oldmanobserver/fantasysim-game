@@ -82,6 +82,9 @@ impl City {
         if team.len() != 7 {
             return false;
         }
+        let Some(driver) = home.coachman(depot, &team) else {
+            return false;
+        };
         let mut p = self.province.take().unwrap();
         let c = if from == p.state.active {
             &mut *self
@@ -89,6 +92,7 @@ impl City {
             p.others.get_mut(&from).unwrap()
         };
         c.world.passengers.extend(team.iter().copied());
+        c.world.passengers.insert(driver);
         c.undo.clear();
         c.redo.clear();
         p.state.traffic.fleet.push(Rig {
@@ -96,6 +100,7 @@ impl City {
             road,
             index: 0,
             passenger: team.pop(),
+            driver: Some(driver),
             teammates: team,
             tools: false,
             venue: Some(stadium),
