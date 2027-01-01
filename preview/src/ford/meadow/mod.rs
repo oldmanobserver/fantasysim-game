@@ -1,5 +1,6 @@
 use crate::diagnostics::event as log_event;
 mod alerts;
+mod atlas;
 mod district;
 mod flight;
 mod heights_view;
@@ -49,6 +50,7 @@ use std::{fs, path::PathBuf};
 use Use::*;
 #[derive(Clone, Copy, PartialEq)]
 enum Button {
+    Atlas(atlas::Op),
     WalkStop(i8),
     Floors(floors::Mode),
     RegionMap(region_map::Op),
@@ -236,6 +238,7 @@ pub struct Meadow {
     approach: std::collections::HashMap<u64, (Id, Id)>,
     tour: cinema::State,
     people: people::State,
+    atlas: atlas::Guide,
     walk_stop: Option<usize>,
     sleep_page: Option<(Id, usize)>,
     floors: floors::Floors,
@@ -359,6 +362,7 @@ impl Meadow {
             approach: Default::default(),
             tour: Default::default(),
             people: Default::default(),
+            atlas: Default::default(),
             walk_stop: None,
             sleep_page: None,
             floors: floors::Floors::default(),
@@ -657,6 +661,9 @@ impl Meadow {
         Ok(())
     }
     fn act(&mut self, b: Button) {
+        if let Button::Atlas(op) = b {
+            return self.atlas_action(op);
+        }
         if let Button::WalkStop(n) = b {
             return self.walk_jump(n);
         }
@@ -891,6 +898,7 @@ impl Meadow {
             self.follow = None;
         }
         match b {
+            Button::Atlas(op) => self.atlas_action(op),
             Button::WalkStop(n) => self.walk_jump(n),
             Button::Floors(mode) => self.set_floor(mode),
             Button::RegionMap(op) => self.region_map_action(op),
@@ -1770,6 +1778,10 @@ impl Meadow {
                         && !self.access.help
                     {
                         self.switch_view();
+                        return;
+                    }
+                    if k == Backquote && !self.guided() && !self.observing() && !self.in_district {
+                        self.atlas_action(atlas::Op::Toggle);
                         return;
                     }
                     if self.floor_key(k) || self.toggle_camera_option(k) {

@@ -1191,6 +1191,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     floors::draw(&mut c, g);
     observation::tooltip(&mut c, g);
     access::controls(&mut c, g);
+    atlas::draw(&mut c, g);
     g.buttons = c.buttons;
     c.mesh
 }
