@@ -208,7 +208,7 @@ pub struct Camp {
     pub winter: Winter,
 }
 impl Camp {
-    fn party(
+    pub(in crate::meadow) fn party(
         scenario: Scenario,
         site: Id,
         people: BTreeMap<u64, Settler>,
@@ -216,6 +216,7 @@ impl Camp {
     ) -> Result<Self, String> {
         let adults = people.values().filter(|p| p.adult()).count();
         if site >= PLANE
+            || super::river_tile(site)
             || adults == 0
             || cargo.wagons > cargo.horses
             || cargo.wagons as usize > adults
@@ -407,5 +408,113 @@ mod tests {
             .unwrap();
         assert_eq!(out.people.len() + c.people.len(), start.people.len());
         assert_eq!(out.cargo.food + c.stores.food, start.stores.food);
+    }
+}
+impl Camp {
+    /// Keep arithmetic headroom for a full day's harvest, weather losses and
+    /// combined cargo. These archive checks never set household capacity.
+    pub(in crate::meadow) fn valid(&self) -> bool {
+        let mut cargo = self.cargo;
+        let mut stock = self.stores;
+        let safe = |q: u32| q <= u32::MAX / 128;
+        let land = |id: Id| id < PLANE && !super::river_tile(id);
+        let name =
+            |n: &str| !n.trim().is_empty() && n.len() <= 256 && !n.chars().any(char::is_control);
+        let counts = [
+            self.pitched,
+            self.cooked,
+            self.dry,
+            self.hungry,
+            self.home.beams,
+            self.home.offcuts,
+            self.home.labour_hours,
+            self.home.dried,
+            self.home.harvest,
+            self.field.spoiled,
+            self.field.journeys,
+            self.field.harvested,
+            self.village.orders,
+            self.village.wages,
+            self.village.loans,
+            self.winter.short_days,
+            self.winter.rationed,
+            self.winter.animals_lost,
+            self.winter.cold_nights,
+        ];
+        if !land(self.site)
+            || !self.field.last.is_none_or(land)
+            || self.hours > u32::MAX / 2
+            || !counts.into_iter().all(safe)
+            || self.home.planted > 6
+            || self.home.wear > 12
+            || self.village.barn_beams > 8
+            || self.winter.late_days >= 360
+            || self.village.wages != self.village.orders
+            || !cargo
+                .values()
+                .into_iter()
+                .chain(stock.values())
+                .all(|n| safe(*n))
+            || !self.village.grain.values().all(|&n| safe(n))
+            || self.home.memories.iter().any(|(id, m)| {
+                !self.home.moved.contains_key(id)
+                    || m.hours_in_camp > self.hours
+                    || m.cold_nights > self.winter.cold_nights
+            })
+            || !self.home.moved.values().all(|n| name(n))
+            || self.village.loan.is_some_and(|id| {
+                !self.people.contains_key(&id) && !self.home.moved.contains_key(&id)
+            })
+        {
+            return false;
+        }
+        let mut prior = None;
+        for (&id, p) in &self.people {
+            if id == 0
+                || id > u64::MAX / 16
+                || p.ancestry == 0
+                || !name(&p.name)
+                || p.age_days > u32::MAX / 2
+                || self.home.moved.contains_key(&id)
+                || (id != p.family && prior != Some((id - 1, p.family)))
+            {
+                return false;
+            }
+            prior = Some((id, p.family));
+        }
+        true
+    }
+    pub(super) fn valid_in(&self, w: &super::World) -> bool {
+        self.valid()
+            && self
+                .people
+                .keys()
+                .all(|id| *id <= w.economy.next_id && !w.economy.residents.contains_key(id))
+            && self
+                .home
+                .moved
+                .keys()
+                .all(|id| *id > 0 && *id <= w.economy.next_id)
+    }
+}
+#[test]
+fn invalid_camps_do_not_replace_live_town() {
+    let (mut city, camp) = tests::camp(Scenario::Wilderness);
+    city.world.camp = Some(camp.clone());
+    let good = city.encode().unwrap();
+    city.restore(&good).unwrap();
+    for damage in [
+        (|c: &mut Camp| c.site = PLANE) as fn(&mut Camp),
+        |c| c.stores.water = u32::MAX,
+        |c| c.cargo.food = u32::MAX,
+        |c| c.people.get_mut(&2).unwrap().family = 9,
+        |c| c.hours = u32::MAX,
+        |c| c.home.beams = u32::MAX,
+        |c| c.people.get_mut(&1).unwrap().ancestry = 0,
+    ] {
+        let mut invalid = city.clone();
+        damage(invalid.world.camp.as_mut().unwrap());
+        assert!(city.restore(&invalid.encode().unwrap()).is_err());
+        assert_eq!(city.encode().unwrap(), good);
     }
 }

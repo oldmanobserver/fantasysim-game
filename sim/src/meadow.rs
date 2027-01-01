@@ -1170,7 +1170,8 @@ impl City {
         self.restore_province(&data[12..])
     }
     fn restore_world(&mut self, w: World) -> Result<(), String> {
-        if !w.valid_plots(&self.civic)
+        if w.camp.as_ref().is_some_and(|c| !c.valid_in(&w))
+            || !w.valid_plots(&self.civic)
             || w.seed != self.world.seed
             || w.ticks > u64::MAX / 2
             || w.lots.iter().any(|(&id, l)| {
