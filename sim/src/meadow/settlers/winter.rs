@@ -24,10 +24,27 @@ impl Camp {
         (self.home.dried + self.stores.food + self.cargo.food + self.cooked)
             / self.people.len().max(1) as u32
     }
+    fn heating(city: &City, day: u32) -> u32 {
+        match climate(day.into(), city.landscape_seed()) {
+            ("Winter", "Hard frost", _) => 4,
+            ("Winter", _, _) => 2,
+            _ => 0,
+        }
+    }
     pub fn outlook(&self) -> String {
         let days = 270u32.saturating_sub((self.calendar_day() - 1) % 360);
         if self.winter.abandoned {
             return "Awaiting aid / need relief funds and open market nearby".into();
+        }
+        if self.winter.short_days > 0 {
+            return format!(
+                "Shortages {}/7 days / {}d food / {} fuel / {} beds short / {} without clothes",
+                self.winter.short_days,
+                self.food_days(),
+                self.stores.fuel,
+                (self.people.len() as u32).saturating_sub(self.cabins() * 3),
+                self.people.values().filter(|p| !p.clothing).count()
+            );
         }
         format!(
             "{}d food / {} to frost / {} seed ({} eaten) / {} hay / {} cold / {} rescues",
@@ -63,6 +80,12 @@ impl Camp {
             self.cooked += portions;
             self.winter.seed_eaten = self.winter.seed_eaten.saturating_add(portions);
             return Some(Duty::Cook);
+        }
+        // When stores run out a worker may sacrifice the construction reserve.
+        if self.stores.fuel < Self::heating(city, day) && self.stores.timber > 0 {
+            self.stores.timber -= 1;
+            self.stores.fuel += 4;
+            return Some(Duty::SplitLogs);
         }
         if self.stores.cloth > 0 && !self.people[&id].clothing {
             self.stores.cloth -= 1;
@@ -118,10 +141,9 @@ impl Camp {
             self.winter.unfed = 0;
         }
         self.stores.fodder = self.stores.fodder.saturating_sub(stock);
-        let (season, weather, _) = climate(day.into(), city.landscape_seed());
+        let heat = Self::heating(city, day);
         let mut cold = false;
-        if season == "Winter" {
-            let heat = if weather == "Hard frost" { 4 } else { 2 };
+        if heat > 0 {
             cold = self.stores.fuel < heat
                 || self.cabins() * 3 < self.people.len() as u32
                 || self.people.values().any(|p| !p.clothing);
@@ -168,6 +190,19 @@ fn exhausted_meadow_rests_through_frost() {
     c.stores.horses = 1;
     assert_eq!(c.prepare(&city, 32, id), Some(Duty::CutHay));
     assert_eq!(c.stores.fodder, 2);
+}
+#[test]
+fn winter_emergency_sacrifices_one_real_log() {
+    let (city, mut c) = tests::camp(Scenario::Wilderness);
+    c.stores.timber = 1;
+    c.stores.fuel = 0;
+    c.stores.food = 20;
+    c.winter.short_days = 2;
+    assert!(c.outlook().contains("2/7"));
+    assert_eq!(c.prepare(&city, 271, 1), Some(Duty::SplitLogs));
+    assert_eq!((c.stores.timber, c.stores.fuel), (0, 4));
+    c.stores.fuel = 0;
+    assert_ne!(c.prepare(&city, 271, 1), Some(Duty::SplitLogs));
 }
 #[test]
 fn spring_and_failed_late_landing() {
