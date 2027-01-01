@@ -333,7 +333,11 @@ impl Production {
                     id,
                     u32::from(plot.width) * u32::from(plot.depth) * 4
                         + c.world.enterprises.storage_bonus(id)
-                        + 16 * u32::from(self.sheds.contains(&id)),
+                        + 16 * u32::from(self.sheds.contains(&id))
+                        + self
+                            .farms
+                            .get(&id)
+                            .map_or(0, |f| u32::from(f.pasture.min(f.barn * 8)) * 100),
                 )
             })
             .collect();

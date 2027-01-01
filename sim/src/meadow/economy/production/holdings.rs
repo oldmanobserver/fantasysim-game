@@ -81,9 +81,11 @@ impl Production {
         if date < 270
             && grazing > 0
             && weather != "Drought"
-            && self.available(site, Hay) < u32::from(grazing) * 14
+            && self.available(site, Hay) < u32::from(grazing) * 100
         {
-            self.deposit(site, Hay, grazing, day);
+            let cut = grazing.min(workers * 8);
+            let surplus = if day.is_multiple_of(2) { cut } else { 0 };
+            self.deposit(site, Hay, cut + surplus, day);
         }
         let mut soil = self.soil.remove(&site).unwrap_or_default();
         let year = (day - 1) / seasons::YEAR;
@@ -232,7 +234,11 @@ impl Production {
         true
     }
     pub(super) fn husbandry(&mut self, site: Id, day: u64, water: bool, workers: u16) {
-        let capacity = self.farms.get(&site).map_or(0, |f| usize::from(f.pasture));
+        let capacity = self
+            .farms
+            .get(&site)
+            .map_or(0, |f| usize::from(f.pasture))
+            .min(self.space(site));
         let Some(mut herd) = self.herds.remove(&site) else {
             return;
         };
@@ -500,4 +506,21 @@ fn fallow_rebuilds_soil_but_not_a_missed_crop() {
     p.tend(1, 470, 12, "Showers");
     assert_eq!((p.soil[&1].planted, p.soil[&1].fertility), (0, 12));
     assert_eq!(p.available(1, Seed), 4);
+}
+
+#[test]
+fn barn_capacity_and_winter_reserves_constrain_births() {
+    let mut p = Production::default();
+    p.farms.insert(1, Holding::new(40, 12));
+    for i in 0..8 {
+        p.receive_animal(1, Animal::new(Species::Cattle, 1, 750, i % 2 == 0))
+            .unwrap();
+    }
+    for d in 1..=360 {
+        p.tend(1, d, 2, "Clear");
+        p.husbandry(1, d, true, 2);
+    }
+    assert_eq!(p.herds[&1].len(), 8);
+    assert_eq!(p.deaths, 0);
+    assert!(p.balanced());
 }
