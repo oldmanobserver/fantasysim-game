@@ -16,13 +16,26 @@ fn eye_camera_stays_at_scaled_head_and_hides_only_subject() {
     let id = g.pick_walker().unwrap();
     g.select_walker(id);
     g.switch_view();
-    let full = view::world_people(&mut g);
-    let count = g.observation.walkers.borrow().len();
     g.act(Button::Eyes);
     assert!(g.first_person());
+    // Switching cameras changes the frustum. Compare the same eye position
+    // with and without subject hiding, including the exact pickable identities.
+    g.observation.chase.as_mut().unwrap().first = false;
+    let full = view::world_people(&mut g);
+    let identities = |g: &Meadow| {
+        g.observation
+            .walkers
+            .borrow()
+            .iter()
+            .map(|w| w.id)
+            .collect::<Vec<_>>()
+    };
+    let visible = identities(&g);
+    assert!(visible.contains(&id));
+    g.observation.chase.as_mut().unwrap().first = true;
     let hidden = view::world_people(&mut g);
     assert!(hidden.0.len() < full.0.len() && !hidden.0.is_empty());
-    assert_eq!(g.observation.walkers.borrow().len(), count);
+    assert_eq!(identities(&g), visible);
     for (x, y) in [(0., 0.), (110., 180.), (-320., -240.)] {
         g.turn_chase(x, y);
         g.position_chase();
