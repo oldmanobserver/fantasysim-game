@@ -204,7 +204,7 @@ impl Meadow {
                         probe.day(),
                         probe.minute() / 60,
                         probe.minute() % 60,
-                        probe.total.people,
+                        probe.region_totals().1,
                         if recovered {
                             "    Backup"
                         } else if probe.world.journey.is_some() {

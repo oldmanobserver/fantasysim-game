@@ -3,6 +3,7 @@
 use super::*;
 mod festival;
 mod freight;
+mod schedule;
 pub use freight::{Wagon, LOAD};
 
 pub const DISTRICT_METRES: u32 = 640;
@@ -236,7 +237,7 @@ pub fn centre_m(size: Extent, site: u16, id: Id) -> Option<[f64; 2]> {
     Some([x, z].map(|i| (f64::from(i) + 0.5) * f64::from(DISTRICT_METRES) / f64::from(SIDE)))
 }
 impl City {
-    pub fn survey(&self, site: u16) -> Option<Survey> {
+    pub fn district_terrain(&self, site: u16) -> Option<Landform> {
         let size = self.region_size()?;
         let n = size.side();
         if site >= n * n {
@@ -257,6 +258,10 @@ impl City {
             } else {
                 Landform::Vale
             });
+        Some(terrain)
+    }
+    pub fn survey(&self, site: u16) -> Option<Survey> {
+        let terrain = self.district_terrain(site)?;
         let first = [
             "North", "Hazel", "White", "Elder", "Grey", "Raven", "Gold", "Ash", "Red", "Stone",
             "Fox", "Iron", "Pine", "Green", "West", "Sun",
@@ -340,6 +345,7 @@ mod tests {
         copy.enter_district(399)?;
         assert!(copy.encode()? == data);
         assert!(copy.enter_district(400).is_err());
+        assert!(connected::Realm::create(1).add(copy, None).is_err());
         Ok(())
     }
 }

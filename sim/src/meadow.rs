@@ -970,8 +970,10 @@ impl City {
     }
     pub fn step(&mut self) -> bool {
         if let Some(p) = self.province.as_mut() {
-            for city in p.others.values_mut() {
-                city.step();
+            if !p.others.is_empty() {
+                self.undo.clear();
+                self.redo.clear();
+                p.advance();
             }
         }
         self.world.ticks += 1;

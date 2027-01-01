@@ -111,8 +111,7 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
     let pos = |i: u16| (58. + f32::from(i % n) * cell, 80. + f32::from(i / n) * cell);
     for i in 0..n * n {
         let (x, z) = pos(i);
-        let a = city.survey(i).unwrap();
-        let color = match a.terrain {
+        let color = match city.district_terrain(i).unwrap() {
             Landform::Vale => [0.29, 0.46, 0.28],
             Landform::Ridges => [0.46, 0.47, 0.43],
             Landform::Lowlands => [0.22, 0.42, 0.45],
@@ -187,7 +186,7 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
         l,
         133.,
         1,
-        &format!("{count} districts opened   /   {population} residents"),
+        &format!("Districts opened  {count}    /    Residents  {population}"),
         GOLD,
     );
     c.text(
@@ -204,6 +203,18 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
         "Gold is your location. White marks other settlements.",
         SOFT,
     );
+    for (j, (label, tint)) in [
+        ("Vale", [0.29, 0.46, 0.28]),
+        ("Ridges", [0.46, 0.47, 0.43]),
+        ("Lowlands", [0.22, 0.42, 0.45]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let x = l + j as f32 * 158.;
+        c.rect([x, 222., 13., 13.], tint);
+        c.text(x + 21., 220., 0, label, WHITE);
+    }
     ribbon::frame(c, [678., 244., 546., 295.]);
     let survey = city.survey(k).unwrap();
     c.text(l + 10., 265., 2, &survey.name, GOLD);

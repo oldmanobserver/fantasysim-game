@@ -16,17 +16,28 @@ impl Wagon {
         (now.saturating_sub(self.start) as f64 / (self.due - self.start) as f64).min(1.) as f32
     }
 }
-fn terminal(c: &City) -> Option<Id> {
-    c.world.lots.iter().find_map(|(&i, l)| {
-        (l.kind == Commerce
-            && l.built()
-            && c.root(i) == i
-            && floor(i) == 0
-            && c.world.economy.stock.contains_key(&i)
-            && c.door(i)
-                .is_some_and(|d| c.freight_net[d as usize] != SIZE && c.cart_open(d)))
-        .then_some(i)
-    })
+fn terminal(c: &City, exporting: bool) -> Option<Id> {
+    c.world
+        .lots
+        .iter()
+        .filter_map(|(&i, l)| {
+            (l.kind == Commerce
+                && l.built()
+                && c.root(i) == i
+                && floor(i) == 0
+                && c.world.economy.stock.contains_key(&i)
+                && c.door(i)
+                    .is_some_and(|d| c.freight_net[d as usize] != SIZE && c.cart_open(d)))
+            .then_some(i)
+        })
+        .max_by_key(|i| {
+            let stock = c.world.economy.stock[i];
+            if exporting {
+                stock
+            } else {
+                u32::MAX - stock
+            }
+        })
 }
 fn quote(size: Extent, a: u16, b: u16, now: u64) -> Wagon {
     let side = size.side();
@@ -59,9 +70,20 @@ impl City {
         {
             return Err("A wagon is already on this route");
         }
-        let source = terminal(self).ok_or("Local market needs a freight road")?;
-        terminal(buyer).ok_or("Destination needs a connected market")?;
-        if self.world.economy.stock[&source] < LOAD + self.total.people {
+        let source = terminal(self, true).ok_or("Local market needs a freight road")?;
+        terminal(buyer, false).ok_or("Destination needs a connected market")?;
+        let stock = &self.world.economy.stock;
+        let reserve: u64 = stock
+            .iter()
+            .filter(|(id, _)| {
+                self.world
+                    .lots
+                    .get(id)
+                    .is_some_and(|l| matches!(l.kind, Homes | Commerce))
+            })
+            .map(|(_, n)| u64::from(*n))
+            .sum();
+        if stock[&source] < LOAD || reserve < u64::from(LOAD) + u64::from(self.total.people) {
             return Err("Hold grain for local households");
         }
         if buyer
@@ -77,7 +99,7 @@ impl City {
     }
     pub fn send_grain(&mut self, dest: u16) -> Result<Wagon, &'static str> {
         let w = self.quote_grain(dest)?;
-        let source = terminal(self).ok_or("Market unavailable")?;
+        let source = terminal(self, true).ok_or("Market unavailable")?;
         let p = self.province.as_mut().ok_or("No region")?;
         let buyer = p.others.get_mut(&dest).ok_or("Destination unavailable")?;
         let e = &mut self.world.economy;
@@ -109,7 +131,7 @@ impl City {
                 } else {
                     registry.others.get_mut(&w.to).unwrap()
                 };
-                if let Some(shop) = terminal(buyer) {
+                if let Some(shop) = terminal(buyer, false) {
                     let e = &mut buyer.world.economy;
                     if let Some(next) = e.stock[&shop].checked_add(LOAD) {
                         e.stock.insert(shop, next);
@@ -151,7 +173,7 @@ fn grain_moves_once_across_a_save() -> Result<(), String> {
             c.step();
         }
     }
-    let shop = terminal(&c).ok_or("no market")?;
+    let shop = terminal(&c, true).ok_or("no market")?;
     let e = &mut c.world.economy;
     *e.stock.get_mut(&shop).unwrap() += 500;
     e.produced += 500;

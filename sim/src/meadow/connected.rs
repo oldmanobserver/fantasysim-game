@@ -142,6 +142,11 @@ impl Realm {
                 return Err("This save slot is already linked".into());
             }
         }
+        if town.region_totals().0 > 1 {
+            return Err("Only single settlements can join a connected realm".into());
+        }
+        // Realm copies use the realm's own clock and navigation.
+        town.province = None;
         town.world.crises.region_offset = (self.book.next % 75) as u8;
         town.undo.clear();
         town.redo.clear();
