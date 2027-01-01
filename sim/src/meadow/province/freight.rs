@@ -8,6 +8,9 @@ mod market;
 mod passengers;
 mod specialty;
 impl City {
+    pub fn team_present(&self, _home: u16, _host: u16, _stadium: Id) -> bool {
+        false
+    }
     pub(in crate::meadow::province) fn team_coach(
         &mut self,
         _from: u16,
@@ -17,11 +20,7 @@ impl City {
         false
     }
 }
-impl City {
-    pub fn regional_water_links(&self) -> Vec<(u16, u16)> {
-        Vec::new()
-    }
-}
+mod water;
 pub(super) use coaches::Traffic;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -131,7 +130,8 @@ impl City {
         if self.region_independent() {
             road = self
                 .journey_path(origin, dest)
-                .ok_or("Join both markets by road")?;
+                .or_else(|| self.river_route(origin, dest))
+                .ok_or("Join markets by road or riverbank")?;
             w.due = w.start + 5 + road.len() as u64;
         }
         Ok((w, road))
@@ -164,11 +164,15 @@ impl City {
         }
         if !road.is_empty() {
             p.state.traffic.fleet.push(Rig {
-                road,
                 index: 0,
                 passenger: None,
                 venue: None,
-                outing: Default::default(),
+                outing: if road.windows(2).any(|w| water::seam(w[0], w[1])) {
+                    passengers::Outing::Barge
+                } else {
+                    Default::default()
+                },
+                road,
                 tools: false,
                 returning: false,
                 wait: 6,

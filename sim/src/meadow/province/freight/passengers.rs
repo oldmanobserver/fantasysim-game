@@ -8,6 +8,7 @@ pub(super) enum Outing {
     Skyball,
     Festival,
     School,
+    Barge,
 }
 impl Outing {
     pub(super) fn label(self) -> &'static str {
@@ -17,6 +18,7 @@ impl Outing {
             Self::Skyball => "Skyball",
             Self::Festival => "Festival",
             Self::School => "School",
+            Self::Barge => "Barge",
         }
     }
 }

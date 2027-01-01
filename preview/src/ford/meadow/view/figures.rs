@@ -1046,12 +1046,43 @@ fn cart_body(m: &mut Mesh, travel: f32, full: bool, near: bool) {
 
 pub(super) fn coaches(g: &Meadow, m: &mut Mesh) {
     for (a, b, t, label, passenger, _) in g.city.local_vehicles_at(g.clock) {
+        if matches!(label, "Barge" | "Empty barge") {
+            let z = point(a).lerp(point(b), t).z;
+            let x = landscape::reach(z).0;
+            let water = V::new(x, 0.526 - landscape::drop_at(z), z);
+            let first = m.0.len();
+            let dir = if b < a { -V::Z } else { V::Z };
+            block(m, V::Y * 0.015, 1.48, 0.135, 0.54, WOOD);
+            for sign in [-1., 1.] {
+                block(
+                    m,
+                    V::new(0., 0.131, sign * 0.26),
+                    1.52,
+                    0.134,
+                    0.052,
+                    LEATHER,
+                );
+                block(
+                    m,
+                    V::new(sign * 0.74, 0.131, 0.),
+                    0.05,
+                    0.134,
+                    0.54,
+                    LEATHER,
+                );
+                if label == "Barge" {
+                    block(m, V::new(sign * 0.22, 0.218, 0.), 0.39, 0.26, 0.41, BRASS);
+                }
+            }
+            orient_cart(m, first, water, dir);
+            continue;
+        }
         let p = world::travel(g, a, b, t, true) + V::Y * 0.02;
         let dir = (roads::center(&g.city, b) - roads::center(&g.city, a))
             .try_normalize()
             .unwrap_or(V::X);
         let first = m.0.len();
-        cart_body(m, t * 2., label == "Wagon", true);
+        cart_body(m, t * 2., matches!(label, "Wagon" | "Tools"), true);
         let hide = [0.43, 0.154, 0.055];
         let mane = [0.078, 0.037, 0.019];
         if passenger.is_some() {

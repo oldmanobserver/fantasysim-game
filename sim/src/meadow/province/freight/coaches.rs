@@ -40,7 +40,13 @@ impl Rig {
         self.road.get(i).copied().unwrap_or_else(|| self.current())
     }
     pub(super) fn label(&self) -> &'static str {
-        if self.passenger.is_some() {
+        if matches!(self.outing, passengers::Outing::Barge) && river_tile(self.current().1) {
+            if self.returning {
+                "Empty barge"
+            } else {
+                "Barge"
+            }
+        } else if self.passenger.is_some() {
             "Coach"
         } else if self.returning {
             "Empty cart"
@@ -64,6 +70,10 @@ impl Traffic {
                     let (x, y, _) = position(w[0]);
                     let (u, v, _) = position(w[1]);
                     x.abs_diff(u) + y.abs_diff(v) == 1
+                        || (matches!(r.outing, passengers::Outing::Barge)
+                            && y.abs_diff(v) == 1
+                            && w[0].0.abs_diff(w[1].0) == s.size.side()
+                            && water::seam(w[0], w[1]))
                 })
         })
     }
@@ -189,7 +199,14 @@ impl City {
                     return None;
                 }
                 let (town, j) = r.next();
-                let to = if site == town && open(self, j) { j } else { i };
+                let to = if site == town
+                    && (open(self, j)
+                        || matches!(r.outing, passengers::Outing::Barge) && river_tile(j))
+                {
+                    j
+                } else {
+                    i
+                };
                 Some((
                     i,
                     to,
@@ -278,7 +295,9 @@ impl City {
                 return true;
             }
             let (site, i) = r.next();
-            if !self.regional_city(site).is_some_and(|c| open(c, i)) {
+            if !(self.regional_city(site).is_some_and(|c| open(c, i))
+                || matches!(r.outing, passengers::Outing::Barge) && river_tile(i))
+            {
                 return true;
             }
             if r.returning {

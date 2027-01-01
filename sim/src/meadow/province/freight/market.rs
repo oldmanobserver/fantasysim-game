@@ -9,6 +9,10 @@ impl City {
             graph.entry(a).or_default().insert(b);
             graph.entry(b).or_default().insert(a);
         }
+        for (a, b) in self.regional_water_links() {
+            graph.entry(a).or_default().insert(b);
+            graph.entry(b).or_default().insert(a);
+        }
         for &to in graph.keys() {
             let buyer = self.regional_city(to).unwrap();
             let Some(shop) = terminal(buyer, false) else {
