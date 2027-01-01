@@ -18,21 +18,29 @@ impl Drop for Scratch {
 #[test]
 #[ignore = "Release-mode GPU and six-city checkpoint benchmark"]
 fn six_metros() -> Result<(), Box<dyn std::error::Error>> {
-    metro_benchmark(false)
+    metro_benchmark(false, (1920, 1080))
 }
 #[test]
 #[ignore = "Six cities with regional markets and crew hiring"]
 fn market_six() -> Result<(), Box<dyn std::error::Error>> {
-    metro_benchmark(true)
+    metro_benchmark(true, (1920, 1080))
 }
-fn metro_benchmark(markets: bool) -> Result<(), Box<dyn std::error::Error>> {
+#[test]
+#[ignore = "4K GPU and six-city market checkpoint benchmark"]
+fn market_uhd() -> Result<(), Box<dyn std::error::Error>> {
+    metro_benchmark(true, (3840, 2160))
+}
+fn metro_benchmark(
+    markets: bool,
+    (width, height): (u32, u32),
+) -> Result<(), Box<dyn std::error::Error>> {
     let dir = Scratch::new();
     let terrain: Terrain = serde_json::from_str(
         r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#,
     )?;
     let mut gpu = pollster::block_on(Gpu::new(&wgpu::Instance::default(), None, terrain))?;
-    let color = gpu.texture(1920, 1080, false);
-    let depth = gpu.texture(1920, 1080, true);
+    let color = gpu.texture(width, height, false);
+    let depth = gpu.texture(width, height, true);
     let mut city = metro(19)?;
     if markets {
         city.finance_action(finance::Action::Markets)?;
@@ -84,7 +92,7 @@ fn metro_benchmark(markets: bool) -> Result<(), Box<dyn std::error::Error>> {
         g.refresh();
         g.act(Button::Tool(Inspect));
         let mut draw = |g: &mut Meadow| {
-            g.render(&mut gpu, 1920, 1080);
+            g.render(&mut gpu, width, height);
             gpu.draw(&color, &depth, &g.surface_camera(), 8., g.time());
             gpu.device.poll(wgpu::Maintain::Wait);
         };

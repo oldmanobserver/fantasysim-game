@@ -92,6 +92,31 @@ fn io(e: std::io::Error) -> String {
     format!("Realm storage: {e}")
 }
 const MAX: usize = 400_000_000;
+
+fn verify_written(mut file: impl Read, expected: &[u8]) -> Result<(), String> {
+    let mut buf = vec![0; expected.len().clamp(1, 256 * 1024)];
+    for chunk in expected.chunks(buf.len()) {
+        let part = &mut buf[..chunk.len()];
+        file.read_exact(part).map_err(io)?;
+        if part != chunk {
+            return Err("Checkpoint readback mismatch".into());
+        }
+    }
+    if file.read(&mut buf[..1]).map_err(io)? != 0 {
+        return Err("Unexpected trailing checkpoint data".into());
+    }
+    Ok(())
+}
+#[test]
+fn verify_checkpoint_boundaries() {
+    let bytes = vec![37; 256 * 1024 + 1];
+    verify_written(bytes.as_slice(), &bytes).unwrap();
+    assert!(verify_written(&bytes[1..], &bytes).is_err());
+    assert!(verify_written(bytes.as_slice(), &bytes[1..]).is_err());
+    let mut damaged = bytes.clone();
+    damaged[256 * 1024] = 0;
+    assert!(verify_written(damaged.as_slice(), &bytes).is_err());
+}
 // The registry bounds each batch to six members. Join in registry order.
 fn map_members<T: Send, U: Send>(
     items: Vec<T>,
@@ -236,11 +261,12 @@ impl Realm {
         let mut book = self.book.clone();
         book.sizes = maps.iter().map(Vec::len).collect();
         let head = serde_json::to_vec(&book).map_err(|e| e.to_string())?;
-        let mut buf = b"FO-CR001".to_vec();
+        let mut buf = Vec::with_capacity(20 + head.len() + book.sizes.iter().sum::<usize>());
+        buf.extend_from_slice(b"FO-CR001");
         buf.extend_from_slice(&(head.len() as u64).to_le_bytes());
         buf.extend(head);
         for map in maps {
-            buf.extend(map);
+            buf.extend_from_slice(&map);
         }
         buf.extend(crc32fast::hash(&buf).to_le_bytes());
         Ok(buf)
@@ -403,11 +429,11 @@ impl Realm {
         let latest = Self::candidates(dir, live, false)?.pop();
         let [a, b] = Self::paths(dir);
         let dest = match latest {
-            Some((path, r))
+            Some((ref path, ref r))
                 if (r.book.world_id, r.book.generation)
                     == (self.book.world_id, self.book.generation) =>
             {
-                if path == a {
+                if *path == a {
                     b
                 } else {
                     a
@@ -416,15 +442,33 @@ impl Realm {
             None if self.book.generation == 0 => a,
             _ => return Err("World changed. Reload before saving.".into()),
         };
+        drop(latest);
         self.book.generation += 1;
         let result = (|| {
             let bytes = self.bytes(live)?;
             let tmp = dir.join("realms.pending");
-            let mut f = File::create(&tmp).map_err(io)?;
-            f.write_all(&bytes).map_err(io)?;
-            f.sync_all().map_err(io)?;
-            drop(f);
-            Self::parse(&fs::read(&tmp).map_err(io)?, live)?;
+            // Validate the exact payload while the disk flushes it. Compare
+            // every byte on disk before replacing either recovery checkpoint.
+            let store = || -> Result<(), String> {
+                let mut f = File::create(&tmp).map_err(io)?;
+                f.write_all(&bytes).map_err(io)?;
+                f.sync_all().map_err(io)?;
+                drop(f);
+                verify_written(File::open(&tmp).map_err(io)?, &bytes)
+            };
+            if bytes.len() > 2_000_000 {
+                std::thread::scope(|scope| -> Result<(), String> {
+                    let writer = std::thread::Builder::new()
+                        .spawn_scoped(scope, store)
+                        .map_err(io)?;
+                    let valid = Self::parse(&bytes, live).map(drop);
+                    writer.join().map_err(|_| "Checkpoint writer failed")??;
+                    valid
+                })?;
+            } else {
+                store()?;
+                Self::parse(&bytes, live)?;
+            }
             fs::rename(tmp, dest).map_err(io)
         })();
         if result.is_err() {

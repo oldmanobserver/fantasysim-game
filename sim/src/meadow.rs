@@ -894,8 +894,8 @@ impl City {
                 continue;
             }
             let key = self.district(id).unwrap_or(SIZE);
-            let (size, dwarf) = self.family(id);
-            let elf = self.elves(id);
+            let household =
+                (l.kind == Homes && l.built()).then(|| (self.family(id), self.elves(id)));
             let staffed = l.kind.service().is_some()
                 && occupied[id as usize]
                 && (l.kind != Clinic || self.utility_clinic(id));
@@ -912,7 +912,7 @@ impl City {
             {
                 d.vacancies += 1;
             }
-            if l.kind == Homes && l.built() {
+            if let Some(((size, dwarf), elf)) = household {
                 d.people += size;
                 d.households += 1;
                 if relief.missed > 0 && relief.last_shortage.contains_key(&id) {
@@ -1155,13 +1155,15 @@ impl City {
         result
     }
     pub fn encode(&self) -> Result<Vec<u8>, String> {
-        let bytes = self.province_bytes().map_err(|e| e.to_string())?;
-        if bytes.len() > 63_999_988 {
+        let mut out = Vec::with_capacity(1024);
+        out.extend_from_slice(SAVE_FORMAT.as_bytes());
+        out.extend_from_slice(&[0; 4]);
+        self.write_province(&mut out).map_err(|e| e.to_string())?;
+        if out.len() > 64_000_000 {
             return Err("Archive exceeds the 64 MB world limit".into());
         }
-        let mut out = SAVE_FORMAT.as_bytes().to_vec();
-        out.extend(crc32fast::hash(&bytes).to_le_bytes());
-        out.extend(bytes);
+        let checksum = crc32fast::hash(&out[12..]);
+        out[8..12].copy_from_slice(&checksum.to_le_bytes());
         Ok(out)
     }
     pub fn restore(&mut self, data: &[u8]) -> Result<(), String> {

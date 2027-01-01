@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## Performance review | 1 January 2027
+
+[Release benchmarks and remaining decisions](PerformanceReview.md). Base 337dcfe. Game changes cover census, age and household lookups, save encoding, checkpoint readback and the optional 4K market stress test. No item edits. The final release SHA-256 is 55C2210C5AF5A6EC5DB612A0CDE74260763FC89CBDE905A14A6F9226C3E942B8. The 12× metro update median moved from 28.44 to 21.07 ms. Four baseline saves matched exactly. Workspace tests passed 1,071 with 49 ignored before the additional 4K test, which passed separately. All release visits, metro replay, both six-city variants and the 320-ward week passed. Continue with interactive frame pacing and checkpoint responsiveness.
+
 ## Building inspector | 1 January 2027
 
 Game base b36068b. The four local phases cover direct and directory inspection with explicit management (4de0f15), person and visitor rosters (d80d99b), accounts, supplies, watch, labels and tours (092c4fa), then persistent visitation and history. See Alder-Vale.md under Inspect a building, preview/src/ford/meadow/inspector.rs and its modules, and sim/src/meadow/economy/ledger.rs. No authored content changes. Existing planning and UI design edits in the two checkouts are separate.

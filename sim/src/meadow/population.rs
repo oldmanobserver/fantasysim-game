@@ -118,6 +118,15 @@ impl City {
             .get(&id)
             .is_some_and(|r| self.can_work(id, r.ancestry))
     }
+    pub(in crate::meadow) fn resident_age(&self, id: u64, roots: u8) -> u32 {
+        self.world
+            .society
+            .population
+            .ages
+            .get(&id)
+            .copied()
+            .unwrap_or_else(|| arrival_age(id, roots, u64::from(self.world.seed)))
+    }
     pub(in crate::meadow) fn live_age(&self, id: u64) -> Option<u32> {
         self.world
             .society

@@ -234,8 +234,9 @@ impl Careers {
 
 impl City {
     pub(super) fn requires_school(&self, id: u64, roots: u8) -> bool {
-        self.live_age(id)
-            .is_some_and(|age| age >= 5 * lives::YEAR && age < lives::span(roots).grown)
+        let age = self.resident_age(id, roots);
+        age >= 5 * lives::YEAR
+            && age < lives::span(roots).grown
             && self
                 .world
                 .careers

@@ -4,12 +4,19 @@ use super::*;
 
 pub(super) const YEAR: u32 = 360;
 const TRADES: [&str; 5] = ["farm", "market", "workshop", "clinic", "school"];
+#[derive(Clone, Copy)]
 pub(super) struct Span {
     pub grown: u32,
     pub elder: u32,
     pub end: u32,
 }
 pub(super) fn span(roots: u8) -> Span {
+    // Ancestry is an eight-bit mask. Compute every combination once.
+    static SPANS: std::sync::LazyLock<[Span; 256]> =
+        std::sync::LazyLock::new(|| std::array::from_fn(|i| compute_span(i as u8)));
+    SPANS[roots as usize]
+}
+fn compute_span(roots: u8) -> Span {
     // Mixed families inherit the mean of the represented lineages.
     let mut years = [0; 3];
     for (i, values) in [

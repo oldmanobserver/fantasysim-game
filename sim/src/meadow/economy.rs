@@ -576,6 +576,9 @@ impl City {
         } else {
             BTreeMap::new()
         };
+        // As with fronts, keep direct address lookups only for large towns.
+        // Household size and buyer are fixed after admissions for this pass.
+        let mut households = vec![(0u64, 0u32); fronts.len()];
         for (&id, &kind) in &sites {
             if kind == Homes {
                 let mut count = self.family(id).0;
@@ -632,6 +635,9 @@ impl City {
                         );
                     }
                 }
+                if !households.is_empty() {
+                    households[id as usize] = (heads[&id], count);
+                }
                 if meal {
                     let n = e.stock.get_mut(&id).unwrap();
                     let away = dining.remove(&id).unwrap_or_default();
@@ -665,6 +671,16 @@ impl City {
                 }
             }
         }
+        let household_size = |city: &City, home: Id| {
+            households
+                .get(home as usize)
+                .map_or_else(|| city.family(home).0, |&(_, count)| count)
+        };
+        let buyer = |home: Id| {
+            households
+                .get(home as usize)
+                .map_or_else(|| heads[&home], |&(id, _)| id)
+        };
         for list in jobs.values_mut() {
             list.sort_by_cached_key(|id| std::cmp::Reverse((sites[id].service(), *id)));
         }
@@ -685,8 +701,13 @@ impl City {
             workers
         });
         let mut districts = Vec::with_capacity(e.residents.len());
+        // No resident or age changes between hiring and movement.
+        let mut eligibility = Vec::with_capacity(e.residents.len());
         for (&id, r) in &e.residents {
-            let district = if self.can_work(id, r.ancestry)
+            let age = self.live_age(id);
+            let adult = age.is_none_or(|a| a >= lives::span(r.ancestry).grown);
+            eligibility.push((adult, age.is_some_and(|a| a < 4 * lives::YEAR)));
+            let district = if adult
                 && !self.on_duty(id)
                 && !protected
                     .as_ref()
@@ -813,7 +834,10 @@ impl City {
         let mut mouths = BTreeMap::<Id, u32>::new();
         let mut attending = BTreeSet::new();
         for r in e.residents.values() {
-            if let Some(net) = self.freight_district(r.home) {
+            if let Some(net) = entrance(self, r.home)
+                .map(|d| self.freight_net[d as usize])
+                .filter(|&d| d != SIZE)
+            {
                 *mouths.entry(net).or_default() += 1;
             }
             let Some(job) = r.job else {
@@ -951,7 +975,7 @@ impl City {
                         } else {
                             e.residents[head].basket
                         };
-                    let count = self.family(home).0;
+                    let count = household_size(self, home);
                     let row = needs.entry(net).or_default();
                     row[0] += count.saturating_sub(held);
                     row[1] += (2 * count).saturating_sub(held);
@@ -969,7 +993,7 @@ impl City {
         let mut expected = BTreeMap::<Id, u32>::new();
         let relief_ordered = e.relief.ordered;
         let allowance = |home: Id, stock: &BTreeMap<Id, u32>| {
-            let count = self.family(home).0;
+            let count = household_size(self, home);
             if relief_ordered > 0
                 || network_for(self, home)
                     .and_then(|d| needs.get(&d))
@@ -1099,7 +1123,8 @@ impl City {
         if advance {
             self.invite_founders(&mut e);
         }
-        for (&id, r) in &mut e.residents {
+        debug_assert_eq!(e.residents.len(), eligibility.len());
+        for ((&id, r), (adult, toddler)) in e.residents.iter_mut().zip(eligibility) {
             if self.riding(id) {
                 continue;
             }
@@ -1153,7 +1178,7 @@ impl City {
             }
             // Toddlers cannot set out on solo social visits or buy their
             // household's groceries. Finish any already-carried food first.
-            if !r.shopping && self.live_age(id).is_some_and(|days| days < 4 * lives::YEAR) {
+            if !r.shopping && toddler {
                 let gate = entrance(self, home);
                 r.leisure = false;
                 r.target = (gate != Some(r.at)).then_some(home);
@@ -1195,8 +1220,9 @@ impl City {
             if r.job.is_none()
                 && !r.leisure
                 && !r.shopping
-                && (heads[&home] != id
-                    || e.stock[&home] >= self.family(home).0 + u32::from(e.relief.ordered == 0))
+                && (buyer(home) != id
+                    || e.stock[&home]
+                        >= household_size(self, home) + u32::from(e.relief.ordered == 0))
             {
                 if let Some(&(site, gate)) = public_shifts.get(&id).filter(|&&(site, gate)| {
                     (advance || r.target == Some(site))
@@ -1242,8 +1268,8 @@ impl City {
                 && r.job.is_none()
                 && !r.shopping
                 && !r.leisure
-                && heads[&home] != id
-                && !self.can_work(id, r.ancestry)
+                && buyer(home) != id
+                && !adult
                 && self
                     .live_age(id)
                     .is_some_and(|days| days >= 6 * lives::YEAR)
@@ -1306,7 +1332,7 @@ impl City {
                 if minute == hours.end
                     && !r.shopping
                     && !r.leisure
-                    && (heads[&home] != id || e.stock[&home] >= self.family(home).0)
+                    && (buyer(home) != id || e.stock[&home] >= household_size(self, home))
                 {
                     if let Some(j) = r.job.filter(|&j| {
                         sites.get(&j) == Some(&Industry)
@@ -1402,8 +1428,9 @@ impl City {
                 // When a new load arrives, a shopper walking across town
                 // may now have a quicker route to a fully stocked stall.
                 if r.basket == 0 && (!r.shopping || received != e.received) {
-                    if heads[&home] == id
-                        && e.stock[&home] < self.family(home).0 + u32::from(e.relief.ordered == 0)
+                    if buyer(home) == id
+                        && e.stock[&home]
+                            < household_size(self, home) + u32::from(e.relief.ordered == 0)
                     {
                         let want = allowance(home, &e.stock);
                         let previous = r.target.filter(|&t| r.shopping && t != home);
@@ -1457,7 +1484,7 @@ impl City {
                             r.target = r.job;
                         } else if (480..evening - 20).contains(&minute)
                             && r.job.is_none()
-                            && heads[&home] != id
+                            && buyer(home) != id
                             && self.world.ticks % 48 == id.wrapping_mul(17) % 48
                             && !e.habits.get(&id).is_some_and(habits::Habit::tired)
                             && !estate_staff.contains(&id)
@@ -1471,7 +1498,7 @@ impl City {
                             && r.leisure_day != self.day()
                             && !night_workers.contains(&id)
                             && !e.habits.get(&id).is_some_and(habits::Habit::tired)
-                            && e.stock[&home] >= self.family(home).0
+                            && e.stock[&home] >= household_size(self, home)
                         {
                             if let Some(net) = network_for(self, home).filter(|net| {
                                 // Reserve tonight's outing for a later fixture on this road network.

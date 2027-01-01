@@ -201,15 +201,18 @@ impl City {
         self.province = Some(p);
         Ok(())
     }
-    pub(super) fn province_bytes(&self) -> Result<Vec<u8>, serde_json::Error> {
+    pub(super) fn write_province(&self, out: &mut Vec<u8>) -> Result<(), serde_json::Error> {
         if let Some(p) = &self.province {
-            serde_json::to_vec(&Archive {
-                atlas: p.state.clone(),
-                town: &self.world,
-                others: p.others.iter().map(|(&k, v)| (k, &v.world)).collect(),
-            })
+            serde_json::to_writer(
+                out,
+                &Archive {
+                    atlas: p.state.clone(),
+                    town: &self.world,
+                    others: p.others.iter().map(|(&k, v)| (k, &v.world)).collect(),
+                },
+            )
         } else {
-            serde_json::to_vec(&self.world)
+            serde_json::to_writer(out, &self.world)
         }
     }
     pub(super) fn restore_province(&mut self, bytes: &[u8]) -> Result<(), String> {
