@@ -377,9 +377,9 @@ impl Realm {
             if m.id == 0
                 || m.id >= book.next
                 || m.joined > book.tick
-                || m.government
-                    .leader
-                    .is_some_and(|g| g.identity.world == 0 || g.since * DAY < m.joined)
+                || m.government.leader.is_some_and(|g| {
+                    g.identity.world == 0 || g.since.checked_mul(DAY).is_none_or(|at| at < m.joined)
+                })
                 || m.source.is_some_and(|v| v >= LIMIT)
                 || book.members[..i]
                     .iter()
@@ -531,7 +531,13 @@ impl Realm {
             None if self.book.generation == 0 => a,
             _ => return Err("World changed. Reload before saving.".into()),
         };
-        self.book.generation += 1;
+        let next = self
+            .book
+            .generation
+            .checked_add(1)
+            .filter(|&n| n < u64::MAX - 1)
+            .ok_or("Invalid checkpoint generation")?;
+        self.book.generation = next;
         let result = (|| {
             let bytes = self.incremental(live, latest.as_ref())?;
             drop(latest);
@@ -663,6 +669,22 @@ mod tests {
         assert_eq!(Realm::load(&root, &base, true)?.unwrap().towns.len(), 1);
         // A readable, newer header alone cannot win over an intact backup.
         let file = root.join("realms-b.sav");
+        let first = fs::read(root.join("realms-a.sav")).map_err(io)?;
+        let second = fs::read(&file).map_err(io)?;
+        // An interrupted temp write must never become an atlas candidate.
+        let tmp = root.join("realms.pending");
+        fs::write(&tmp, &second[..second.len() / 2]).map_err(io)?;
+        assert_eq!(
+            Realm::load(&root, &base, false)?.unwrap().book.generation,
+            2
+        );
+        fs::remove_file(&tmp).map_err(io)?;
+        fs::create_dir(&tmp).map_err(io)?;
+        assert!(w.save(&root, &base).is_err());
+        assert_eq!(w.book.generation, 2);
+        assert_eq!(fs::read(root.join("realms-a.sav")).map_err(io)?, first);
+        assert_eq!(fs::read(&file).map_err(io)?, second);
+        fs::remove_dir(tmp).map_err(io)?;
         let mut bytes = fs::read(&file).map_err(io)?;
         *bytes.last_mut().unwrap() ^= 1;
         fs::write(&file, bytes).map_err(io)?;
