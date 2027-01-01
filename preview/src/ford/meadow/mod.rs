@@ -716,6 +716,7 @@ impl Meadow {
             return self.switch_view();
         }
         if let Button::Follow(Focus::Person(id)) = b {
+            self.pin_settler(id);
             if self.observation.selected == Some(id) && self.tray == 0 {
                 if self.observing() {
                     self.finish_observing(true)

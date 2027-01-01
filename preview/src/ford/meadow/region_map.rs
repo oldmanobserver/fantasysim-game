@@ -149,6 +149,7 @@ impl Meadow {
             Op::Close => self.regional_selection = None,
             Op::Select(k) if k < size.side().pow(2) => {
                 self.regional_selection = Some(k);
+                self.survey_credit();
                 self.refresh_charter(k);
             }
             Op::Select(_) => {}
