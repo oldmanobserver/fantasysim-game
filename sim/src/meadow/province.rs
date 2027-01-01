@@ -128,10 +128,14 @@ impl City {
         self.province.as_ref().map(|p| p.state.size)
     }
     pub fn district_number(&self) -> u16 {
-        self.province.as_ref().map_or(0, |p| p.state.active)
+        self.province
+            .as_ref()
+            .map_or(self.inactive_context.0, |p| p.state.active)
     }
     pub fn capital_number(&self) -> u16 {
-        self.province.as_ref().map_or(0, |p| p.state.capital)
+        self.province
+            .as_ref()
+            .map_or(self.inactive_context.1, |p| p.state.capital)
     }
     pub fn regional_city(&self, site: u16) -> Option<&City> {
         if site == self.district_number() {
@@ -173,6 +177,7 @@ impl City {
         let city = p.others.remove(&site).unwrap_or_else(|| {
             let mut c = City::new_game(self.world.seed, self.capacity);
             c.civic = self.civic;
+            c.inactive_context = (site, p.state.capital);
             c.world.landform = terrain;
             c.world.independent = self.world.independent;
             c.world.family_plots = self.world.family_plots;
@@ -187,6 +192,8 @@ impl City {
             c
         });
         let mut prev = std::mem::replace(self, city);
+        prev.inactive_context = (p.state.active, p.state.capital);
+        self.inactive_context = (0, 0);
         prev.undo.clear();
         prev.redo.clear();
         p.others.insert(p.state.active, prev);
@@ -251,7 +258,9 @@ impl City {
         let mut next = decode(town)?;
         let mut districts = BTreeMap::new();
         for (k, w) in others {
-            districts.insert(k, decode(w).map_err(|e| format!("District {k}: {e}"))?);
+            let mut city = decode(w).map_err(|e| format!("District {k}: {e}"))?;
+            city.inactive_context = (k, atlas.capital);
+            districts.insert(k, city);
         }
         next.province = Some(Box::new(Province {
             state: atlas,

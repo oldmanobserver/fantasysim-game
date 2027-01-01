@@ -345,6 +345,9 @@ pub struct City {
     pub capacity: [u32; 5],
     undo: VecDeque<World>,
     redo: Vec<World>,
+    // A non-active district has no Province pointer, but its production
+    // and identity namespaces must still follow its own district number.
+    inactive_context: (u16, u16),
     province: Option<Box<province::Province>>,
 }
 impl City {
@@ -421,6 +424,7 @@ impl City {
             capacity,
             undo: VecDeque::new(),
             redo: vec![],
+            inactive_context: (0, 0),
             province: None,
         }
     }

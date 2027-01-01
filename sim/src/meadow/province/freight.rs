@@ -13,6 +13,8 @@ mod horses;
 mod integrity;
 mod market;
 mod passengers;
+#[cfg(test)]
+mod replay;
 mod specialty;
 mod team;
 mod water;

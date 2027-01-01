@@ -11,7 +11,8 @@ impl Province {
                 .sum::<u64>()
                 < 1800
         {
-            for c in self.others.values_mut() {
+            for (&site, c) in &mut self.others {
+                c.inactive_context = (site, self.state.capital);
                 c.step();
             }
             return;
@@ -22,7 +23,14 @@ impl Province {
         self.advance_groups(threads);
     }
     fn advance_groups(&mut self, threads: usize) {
-        let mut towns: Vec<_> = self.others.values_mut().collect();
+        let mut towns: Vec<_> = self
+            .others
+            .iter_mut()
+            .map(|(&site, c)| {
+                c.inactive_context = (site, self.state.capital);
+                c
+            })
+            .collect();
         let batch = towns.len().div_ceil(threads).max(1);
         std::thread::scope(|scope| {
             let mut groups = towns.chunks_mut(batch);
