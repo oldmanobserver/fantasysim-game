@@ -3,6 +3,18 @@
 use super::*;
 
 impl City {
+    /// Improved stone houses and larger homes have a dry root cellar.
+    /// It adds storage space, never another resident slot.
+    pub fn home_cellar(&self, id: Id) -> bool {
+        if self.home_storeys(id) < 2 {
+            return false;
+        }
+        let root = self.root(id);
+        self.world.lots.get(&root).is_some_and(|l| l.kind == Homes)
+            && self.world.finance.housing.as_ref().is_some_and(|m| {
+                m.grade(root) >= 4 || (m.grade(root) >= 2 && self.home_design(root) == 1)
+            })
+    }
     pub fn home_storeys(&self, id: Id) -> usize {
         if id >= PLANE {
             return 1;

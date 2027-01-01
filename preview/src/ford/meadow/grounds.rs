@@ -471,6 +471,7 @@ pub(super) fn draw(
     // The street threshold stays fixed while the rear court recedes with the house.
     let back = dwelling.center - dwelling.half.z;
     let large = w >= 4. && d >= 4.;
+    let store = state.features & 8 != 0 && w >= 2. && d >= 3.;
     let court = if large { back - 1. } else { -d - 0.4 };
     let z = if k == Homes {
         dwelling.center
@@ -611,6 +612,9 @@ pub(super) fn draw(
             courtyard(m, p, w, d, id, state.grade);
             let silk = [[0.61, 0.09, 0.15], [0.12, 0.28, 0.55], [0.11, 0.38, 0.24]]
                 [(hash(state.house) % 3) as usize];
+            if store {
+                repair_store(m, p + store_position(w, d, state.grade), silk);
+            }
             if state.features & 1 != 0 {
                 let staff = p + V::new(w - 0.24, 0., 0.54);
                 block(m, staff, 0.04, 1.75, 0.04, WOOD);
@@ -793,7 +797,14 @@ pub(super) fn draw(
                         let wall = p + V::new(s * (w - 0.14), 0., 1. - d);
                         block(m, wall, 0.16, 0.77, 2. * d - 0.32, ROCK);
                         block(m, wall + V::Y * 0.77, 0.21, 0.08, 2. * d - 0.29, SLATE);
-                        let lodge = p + V::new(s * (w - 1.52), 0., 3. - 2. * d);
+                        // Keep the carriage house and family lodge. On a
+                        // short lot leave a bay behind the latter for stores.
+                        let inset = if store && s > 0. && (d < 5. || w < 5.) && state.grade >= 6 {
+                            0.49
+                        } else {
+                            0.
+                        };
+                        let lodge = p + V::new(s * (w - 1.52), 0., 3. - 2. * d + inset);
                         if s < 0. {
                             block(m, lodge, 1.71, 0.96, 1.23, WOOD);
                             roof(m, lodge + V::Y * 0.96, 1.98, 1.53, 0.5, silk);
@@ -811,7 +822,7 @@ pub(super) fn draw(
                                 if state.grade == 7 { 0.94 } else { 0.65 },
                                 false,
                             );
-                        } else {
+                        } else if !store || (w >= 5. && d >= 5.) {
                             fruit(m, lodge);
                         }
                     }
@@ -875,12 +886,16 @@ pub(super) fn draw(
             }
             if d > 2. && !(large && state.grade >= 4) {
                 fruit(m, p + V::new(-0.43, 0., rear + 0.61));
-                garden(m, p + V::new(0.41, 0., rear + 0.71), 0.68, 0.94, false);
+                if !store || w >= 3. {
+                    garden(m, p + V::new(0.41, 0., rear + 0.71), 0.68, 0.94, false);
+                }
                 if w >= 2. && state.grade < 5 {
                     let seat = p + V::new(-0.42, 0., back - 0.49);
                     block(m, seat, 0.58, 0.14, 0.24, WOOD);
                     block(m, seat - V::Z * 0.11, 0.58, 0.32, 0.055, WOOD);
-                    if id.is_multiple_of(3) {
+                    if store && w < 3. {
+                        rect(m, p + V::new(0.82, 0.024, back - 0.54), 0.88, 0.421, ROCK);
+                    } else if id.is_multiple_of(3) {
                         fruit(m, p + V::new(0.42, 0., back - 0.5))
                     } else if id.is_multiple_of(2) {
                         garden(m, p + V::new(0.43, 0., back - 0.66), 0.58, 0.84, false)
@@ -902,6 +917,122 @@ pub(super) fn draw(
             cluster(m, q, V::new(0.089, h * 0.59, 0.099), seed, [15., 1., 1.]);
             landscape::bloom(m, q + V::Y * (h * 0.46), 0.068, seed);
         }
+    }
+}
+
+// Keep the dry store off the drive and out of the main house cutaway.
+// The rear orchard yields one fruit tree on a compact mansion plot.
+fn store_position(w: f32, d: f32, grade: u8) -> V {
+    let rear = 1. - 2. * d;
+    if w >= 5. && d >= 5. {
+        V::new(w - 1.16, 0., rear + 3.54)
+    } else if w >= 4. && d >= 4. {
+        V::new(w - 1.24, 0., rear + if grade >= 6 { 0.88 } else { 1.82 })
+    } else {
+        V::new(w - 0.874, 0., rear + 0.821)
+    }
+}
+fn repair_store(m: &mut Mesh, at: V, trim: Color) {
+    let timber = [0.514, 0.267, 0.104];
+    let iron = [0.118, 0.133, 0.144];
+    let brass = [0.88, 0.532, 0.129];
+    block(m, at, 1.172, 0.065, 0.834, ROCK);
+    let p = at + V::Y * 0.065;
+    for side in [-1., 1.] {
+        for z in [-0.323, 0.319] {
+            block(
+                m,
+                p + V::new(side * 0.508, 0., z),
+                0.074,
+                0.731,
+                0.072,
+                WOOD,
+            );
+        }
+        block(
+            m,
+            p + V::new(side * 0.506, 0., -0.104),
+            0.046,
+            0.661,
+            0.432,
+            timber,
+        );
+    }
+    block(m, p - V::Z * 0.343, 1.026, 0.672, 0.053, WOOD);
+    // Open front under a short canopy, with a rack of split timber ends.
+    for y in [0.019, 0.322] {
+        block(
+            m,
+            p + V::new(-0.249, y, -0.061),
+            0.424,
+            0.037,
+            0.482,
+            timber,
+        );
+    }
+    for i in 0..5 {
+        let start = p + V::new(
+            -0.376 + 0.122 * (i % 3) as f32 + if i > 2 { 0.06 } else { 0. },
+            if i > 2 { 0.228 } else { 0.119 },
+            0.164,
+        );
+        crate::actors::rod(m, start - V::Z * 0.432, start, 0.058, 0.059, WOOD);
+        crate::actors::rod(m, start, start + V::Z * 0.014, 0.048, 0.048, STRAW);
+    }
+    for i in 0..4 {
+        let tile = p + V::new(-0.252, 0.359 + 0.037 * i as f32, 0.039);
+        block(
+            m,
+            tile,
+            0.319,
+            0.034,
+            0.245,
+            if i % 2 == 0 { BRICK } else { SLATE },
+        );
+    }
+    // Hardware chest, iron-bound cask and a long-handled mallet.
+    let chest = p + V::new(0.172, 0., -0.143);
+    block(m, chest, 0.364, 0.188, 0.279, timber);
+    block(m, chest + V::Y * 0.188, 0.384, 0.036, 0.293, WOOD);
+    block(
+        m,
+        chest + V::new(0., 0.134, 0.144),
+        0.067,
+        0.079,
+        0.017,
+        brass,
+    );
+    let cask = p + V::new(0.261, 0., 0.186);
+    m.ring(cask.to_array(), 0.122, 0.131, 0.284, 10, timber);
+    for y in [0.037, 0.219] {
+        m.ring((cask + V::Y * y).to_array(), 0.135, 0.135, 0.031, 10, iron);
+    }
+    let tool = p + V::new(0.163, 0.23, -0.227);
+    block(m, tool, 0.038, 0.313, 0.036, STRAW);
+    block(m, tool + V::Y * 0.297, 0.195, 0.069, 0.085, iron);
+    block(m, p + V::Y * 0.66, 1.11, 0.071, 0.758, WOOD);
+    roof(m, p + V::Y * 0.731, 1.206, 0.847, 0.304, SLATE);
+    block(m, p + V::new(0., 0.683, 0.389), 1.084, 0.044, 0.045, trim);
+}
+
+#[test]
+fn paid_stores_fit_the_yard_and_clear_the_sleeping_wing() {
+    for (w, d, g) in [
+        (2., 3., 2),
+        (3., 3., 4),
+        (4., 4., 5),
+        (4., 4., 6),
+        (4., 5., 6),
+        (5., 5., 6),
+        (5., 5., 7),
+    ] {
+        let mut m = Mesh::default();
+        repair_store(&mut m, store_position(w, d, g), BRICK);
+        let fp = view::interior::home::footprint(w, d);
+        assert!(m.0.iter().all(|v| v[0] > 0.
+            && v[0] < w - 0.21
+            && v[2] > 1.26 - 2. * d
+            && (v[2] < fp.center - fp.half.z - 0.3 || v[0] > fp.half.x + 0.3)));
     }
 }
 

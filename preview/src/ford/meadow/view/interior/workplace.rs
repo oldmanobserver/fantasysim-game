@@ -2,7 +2,7 @@
 //! pair of stations. The positions match the approach lanes used by visit.
 use super::*;
 mod civic;
-pub(super) mod levels;
+pub(in crate::ford::meadow::view) mod levels;
 pub(in crate::ford::meadow) use levels::{storeys, RISE};
 mod fittings;
 pub(in crate::ford::meadow) mod shelter;

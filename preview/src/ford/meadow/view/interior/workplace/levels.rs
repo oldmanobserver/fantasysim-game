@@ -1,6 +1,7 @@
 //! Multi-storey workshops. Mesh and walking code share the flight endpoints.
 //! Horizontal positions use room coordinates, rise is always in world units.
 use super::*;
+mod fixtures;
 use civic::Station::{self, *};
 
 pub(in crate::ford::meadow) const RISE: f32 = 1.2;
@@ -47,7 +48,7 @@ pub(in crate::ford::meadow) fn storeys(g: &Meadow, id: Id) -> usize {
     }
 }
 
-fn civic_height(k: Kind) -> usize {
+pub(in crate::ford::meadow::view) fn civic_height(k: Kind) -> usize {
     use Kind::*;
     match k {
         Stadium | Arena | Archery | RuneField | RaceTrack | Pavilion | Grove | SacredGrove
@@ -87,12 +88,16 @@ impl Flight {
             };
         }
         let x = (0.345 * scale.x).min(0.75);
-        let z = -0.424 * scale.z;
+
+        // In deep rooms the transverse aisle must pass behind the headboards.
+        let deep = scale.z >= 1.9;
+        let z = if deep { -0.439 } else { -0.424 } * scale.z;
+        let aisle = if deep { -0.254 } else { -0.142 } * scale.z;
         Self {
             start: V::new(-x, 0., z),
             end: V::new(x, 0., z),
-            cross: V::new(0., 0., -0.142 * scale.z),
-            landing: V::new(0., 0., -0.142 * scale.z),
+            cross: V::new(0., 0., aisle),
+            landing: V::new(0., 0., aisle),
             width: (0.29 * scale.z).min(0.38),
         }
     }
@@ -143,6 +148,54 @@ impl Flight {
         }
     }
 
+    fn aperture(self) -> (V, V) {
+        let axis = (self.end - self.start).normalize();
+        let edge = V::new(axis.z.abs(), 0., axis.x.abs()) * (self.width * 0.5 + 0.012);
+        (
+            self.start.min(self.end) - edge,
+            self.start.max(self.end) + edge,
+        )
+    }
+
+    // When the floor below is hidden or spread out, keep a lined stairwell
+    // and the actual descending treads instead of a view through to terrain.
+    fn descending(self, m: &mut Mesh) {
+        let (lo, hi) = self.aperture();
+        let base = (lo + hi) * 0.5 - V::Y * RISE;
+        let span = hi - lo;
+        block(
+            m,
+            base - V::Y * 0.034,
+            span.x + 0.032,
+            0.034,
+            span.z + 0.032,
+            INK,
+        );
+        for sign in [-1., 1.] {
+            block(
+                m,
+                base + V::X * sign * (span.x * 0.5 + 0.008),
+                0.016,
+                RISE - 0.046,
+                span.z,
+                WOOD,
+            );
+            block(
+                m,
+                base + V::Z * sign * (span.z * 0.5 + 0.008),
+                span.x + 0.032,
+                RISE - 0.046,
+                0.016,
+                WOOD,
+            );
+        }
+        let start = m.0.len();
+        self.draw(m);
+        for v in &mut m.0[start..] {
+            v[1] -= RISE;
+        }
+    }
+
     // Clip both horizontal slabs around the same opening. There is no
     // invisible ceiling through the stairs in a first-person view.
     fn slab(self, m: &mut Mesh, scale: V, y: f32, opening: bool, color: Color) {
@@ -164,10 +217,7 @@ impl Flight {
             panel(-x, -z, x, z);
             return;
         }
-        let axis = (self.end - self.start).normalize();
-        let edge = V::new(axis.z.abs(), 0., axis.x.abs()) * (self.width * 0.5 + 0.012);
-        let lo = self.start.min(self.end) - edge;
-        let hi = self.start.max(self.end) + edge;
+        let (lo, hi) = self.aperture();
         panel(-x, -z, x, lo.z);
         panel(-x, hi.z, x, z);
         panel(-x, lo.z, lo.x, hi.z);
@@ -198,6 +248,11 @@ impl Deck {
         );
         if view == V::ZERO {
             flight.slab(m, room.scale, RISE, upper, WOOD);
+        }
+
+        use crate::ford::meadow::floors::Mode;
+        if self.level > 0 && matches!(g.floor_mode(id), Mode::Only(_) | Mode::Spread) {
+            flight.descending(m);
         }
         if upper {
             flight.draw(m);
@@ -252,7 +307,7 @@ impl Deck {
                     let x = if index % 2 == 0 { -0.445 } else { 0.445 };
                     let z = if index < 2 {
                         if item == Bed {
-                            0.0
+                            0.01
                         } else {
                             0.083
                         }
@@ -299,7 +354,15 @@ impl Deck {
         let right = V::new(-left.x, 0., left.z);
         if room.scale.x > 1.8 && room.scale.z > 1.5 {
             for sign in [-1., 1.] {
-                let p = V::new(sign * 0.573 * room.scale.x, 0., -0.085 * room.scale.z);
+                let p = V::new(sign * 0.573 * room.scale.x, 0., -0.04 * room.scale.z);
+                let front = V::new(sign * 0.473 * room.scale.x, 0., 0.492 * room.scale.z);
+                if room.scale.z >= 1.9 {
+                    if venue == "Brewery" {
+                        fixtures::brewhouse(m, front, self.level);
+                    } else if room.kind == Industry {
+                        fixtures::metalwork(m, front, self.level, staff);
+                    }
+                }
                 match (room.kind, venue, self.level) {
                     (Commerce, "Brewery", _) => {
                         for j in -1..=1 {
@@ -458,6 +521,20 @@ fn program(kind: Kind, wing: usize, level: usize) -> [Station; 4] {
 mod tests {
     use super::*;
     #[test]
+    fn cross_aisle_passes_behind_ward_beds() {
+        for r in [2., 3.] {
+            let scale = V::new(r * 0.574, 1.28, r * 0.974);
+            let f = Flight::new(scale, false);
+            let (_, hi) = f.aperture();
+            let rear = 0.01 * scale.z - 0.38;
+            for i in [0, 1, 6, 7] {
+                let z = f.points()[i].z;
+                assert!(z + 0.12 < rear && z - 0.12 > hi.z);
+            }
+        }
+    }
+
+    #[test]
     fn civic_wings_change_purpose_and_leave_flights_open() {
         for kind in services::ALL.into_iter().chain(services::SIGNATURES) {
             for level in 1..civic_height(kind) {
@@ -479,6 +556,11 @@ mod tests {
                     |i| t.iter().all(|v| v[i] < point[i]) || t.iter().all(|v| v[i] > point[i])
                 ));
             }
+            let mut well = Mesh::default();
+            flight.descending(&mut well);
+            assert!(well.0.iter().any(|v| v[1] <= -RISE && v[3..] == INK));
+            assert!(well.0.iter().any(|v| v[1].abs() < 0.001 && v[3..] == BRASS));
+            assert!(well.0.iter().all(|v| v[1] >= -RISE - 0.035 && v[1] < 0.26));
             flight.draw(&mut mesh);
             assert!(mesh.0.iter().all(|v| v.iter().all(|x| x.is_finite())
                 && v[0].abs() < scale.x * 0.74

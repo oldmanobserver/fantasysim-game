@@ -263,7 +263,7 @@ impl City {
                     .is_none_or(|(x, y, n)| x < SIZE && y < SIZE && x != y && (1..=60).contains(&n))
                 && m.features
                     .iter()
-                    .all(|(i, v)| m.improvements.contains_key(i) && (1..=7).contains(v))
+                    .all(|(i, v)| m.improvements.contains_key(i) && (1..=15).contains(v))
                 && m.lodgings.iter().all(|&id| m.grade(id) >= 4 && !m.owns(id))
                 && m.building_log.iter().all(|(id, log)| {
                     m.improvements.contains_key(id)

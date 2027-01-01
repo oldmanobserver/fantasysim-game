@@ -1,4 +1,6 @@
 use super::*;
+#[path = "storehouse.rs"]
+mod storehouse;
 pub(super) const NAMES: [&str; 8] = [
     "Cottage",
     "Improved cottage",
@@ -427,7 +429,7 @@ impl City {
             if let Some(&(end, site, ..)) = m.orders.get(&id) {
                 lines.push(format!("New home {site} due day {end}"));
             }
-            let extras = ["Banner", "Pond", "Arbour"]
+            let extras = ["Banner", "Pond", "Arbour", "Repair store"]
                 .iter()
                 .enumerate()
                 .filter_map(|(bit, name)| (m.features(id) & (1 << bit) != 0).then_some(*name))
@@ -483,6 +485,24 @@ impl HousingMarket {
 impl City {
     pub(super) fn commission_gardens(&mut self) {
         let month = self.day() / 30;
+        // The first month each quarter reserves one project slot for a
+        // roofed supply store. No second charge for garden work that month.
+        let stores = self
+            .world
+            .finance
+            .housing
+            .as_ref()
+            .unwrap()
+            .improvements
+            .keys()
+            .copied()
+            .filter(|&id| {
+                (month + u64::from(id)).is_multiple_of(4) && self.storehouse_quote(id).is_ok()
+            })
+            .collect::<std::collections::BTreeSet<_>>();
+        for &id in &stores {
+            self.pay_storehouse(id);
+        }
         let funds: BTreeMap<_, _> = self
             .world
             .finance
@@ -498,6 +518,7 @@ impl City {
         let m = f.housing.as_mut().unwrap();
         for (&i, &g) in &m.improvements {
             if g < 2
+                || stores.contains(&i)
                 || m.wear(i) > 0
                 || m.projects.contains_key(&i)
                 || !m.contracts.get(&i).is_some_and(|t| t.owned && t.debt == 0)

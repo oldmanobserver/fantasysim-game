@@ -8,6 +8,7 @@ mod signatures;
 pub(super) mod sports_grounds;
 #[path = "wonders.rs"]
 mod wonders;
+use super::interior::workplace::{levels::civic_height, RISE};
 use super::*;
 use services::Kind::{self, *};
 const GLASS: Color = [0.035, 0.12, 0.145];
@@ -51,6 +52,76 @@ fn hall(m: &mut Mesh, p: V, w: f32, d: f32, h: f32, paint: Color, tiles: Color) 
     block(m, p + V::new(0., 0.9, d * 0.51), 0.61, 0.09, 0.14, GILT);
     roof(m, p + V::Y * h, w + 0.29, d + 0.27, w * 0.37, tiles);
 }
+// One window course per occupied storey. Only the street-facing ground
+// floor has a door. Sills, glazing and the cornice stay human scale.
+fn tiered_hall(m: &mut Mesh, p: V, k: Kind, (w, d): (f32, f32), paint: Color, tiles: Color) {
+    let count = civic_height(k);
+    let height = count as f32 * RISE;
+    block(m, p, w, 0.145, d, ROCK);
+    block(
+        m,
+        p + V::Y * 0.145,
+        w - 0.066,
+        height - 0.145,
+        d - 0.066,
+        paint,
+    );
+    for i in 0..count {
+        let base = p + V::Y * (i as f32 * RISE);
+        block(m, base + V::Y * 0.125, w + 0.021, 0.079, d + 0.021, WOOD);
+        for sign in [-1., 1.] {
+            for sign_z in [-1., 1.] {
+                let at = base + V::new(sign * (w * 0.5 - 0.055), 0., sign_z * (d * 0.5 - 0.055));
+                block(m, at, 0.105, RISE, 0.105, ASH);
+            }
+            let bays = if d > 2.4 { 4 } else { 2 };
+            for j in 0..bays {
+                let z = d * ((j as f32 + 0.5) / bays as f32 - 0.5) * 0.83;
+                let pane = base + V::new(sign * (w * 0.5 - 0.022), 0.373, z);
+                block(m, pane, 0.066, 0.522, 0.29, GLASS);
+                block(m, pane, 0.108, 0.055, 0.367, ASH);
+                block(m, pane + V::Y * 0.327, 0.071, 0.033, 0.296, IVORY);
+            }
+            let bays = if w > 2.1 { 4 } else { 2 };
+            for j in 0..bays {
+                let x = w * ((j as f32 + 0.5) / bays as f32 - 0.5) * 0.865;
+                if i == 0 && sign > 0. && x.abs() < 0.443 {
+                    continue;
+                }
+                let pane = base + V::new(x, 0.387, sign * (d * 0.5 - 0.018));
+                block(m, pane, 0.248, 0.498, 0.061, GLASS);
+                block(m, pane + V::Y * 0.289, 0.258, 0.041, 0.077, IVORY);
+                block(m, pane + V::Y * 0.496, 0.306, 0.046, 0.106, WOOD);
+                block(m, pane, 0.315, 0.058, 0.105, ASH);
+            }
+        }
+    }
+    let entry = p + V::Z * (d * 0.5);
+    block(m, entry, 0.482, 0.887, 0.092, WOOD);
+    for sign in [-1., 1.] {
+        block(
+            m,
+            entry + V::new(sign * 0.111, 0.072, 0.049),
+            0.193,
+            0.768,
+            0.022,
+            [0.45, 0.235, 0.094],
+        );
+        block(
+            m,
+            entry + V::new(sign * 0.048, 0.375, 0.064),
+            0.034,
+            0.079,
+            0.025,
+            GILT,
+        );
+    }
+    block(m, entry + V::Y * 0.888, 0.68, 0.089, 0.156, ASH);
+    let crown = p + V::Y * height;
+    block(m, crown - V::Y * 0.088, w + 0.105, 0.089, d + 0.115, WOOD);
+    block(m, crown - V::Y * 0.043, w + 0.122, 0.024, d + 0.128, GILT);
+    roof(m, crown, w + 0.29, d + 0.27, w * 0.37, tiles);
+}
 fn spire(m: &mut Mesh, p: V, h: f32, r: f32, tint: Color) {
     m.ring(p.to_array(), r, r * 0.94, h, 9, IVORY);
     for y in [0.1, h * 0.69, h - 0.13] {
@@ -80,7 +151,25 @@ fn spire(m: &mut Mesh, p: V, h: f32, r: f32, tint: Color) {
 }
 fn finished(m: &mut Mesh, k: Kind) {
     let p = V::Y * 0.088 - V::Z * 0.24;
+    let start = m.0.len();
     landmarks::crown(m, k, p);
+    // Keep hospital planting, university fountain and guild porch at street level.
+    // Raise only the separate rooftop ornaments to the new ridge.
+    let lift = match k {
+        Hospital => Some((1.55, 1.66)),
+        University => Some((2., 2.)),
+        Library => Some((2., 1.77)),
+        Guild => Some((2., 1.85)),
+        _ => None,
+    };
+    if let Some((cutoff, old_eaves)) = lift {
+        let delta = civic_height(k) as f32 * RISE - old_eaves;
+        for v in &mut m.0[start..] {
+            if v[1] >= p.y + cutoff {
+                v[1] += delta;
+            }
+        }
+    }
     match k {
         Stadium => super::interior::workplace::sports::stadium_shell(m),
         Arena => super::social::arena(m, V::Y * 0.08, 3., 3.),
@@ -139,19 +228,25 @@ fn finished(m: &mut Mesh, k: Kind) {
             }
         }
         Hospital => {
-            hall(m, p, 1.53, 3.63, 1.66, IVORY, TURQUOISE);
+            tiered_hall(m, p, k, (1.53, 3.63), IVORY, TURQUOISE);
             for s in [-1., 1.] {
-                hall(m, p + V::X * 1.42 * s, 1.36, 2.15, 1.32, IVORY, TURQUOISE);
+                tiered_hall(m, p + V::X * 1.42 * s, k, (1.36, 2.15), IVORY, TURQUOISE);
             }
-            let q = p + V::new(0., 1.12, 1.89);
+            let q = p + V::new(0., 1.12, 1.90);
             block(m, q, 0.17, 0.61, 0.05, TURQUOISE);
             block(m, q + V::Y * 0.22, 0.61, 0.17, 0.055, TURQUOISE);
         }
         University => {
-            hall(m, p - V::Z * 0.9, 3.65, 1.38, 2., IVORY, BRICK);
+            tiered_hall(m, p - V::Z * 0.9, k, (3.65, 1.38), IVORY, BRICK);
             for x in [-1.54, 1.54] {
-                hall(m, p + V::new(x, 0., 0.66), 1.27, 2.47, 1.76, PLASTER, BRICK);
-                spire(m, p + V::new(x, 0., -1.08), 2.66, 0.48, SLATE);
+                tiered_hall(m, p + V::new(x, 0., 0.66), k, (1.27, 2.47), PLASTER, BRICK);
+                spire(
+                    m,
+                    p + V::new(x, 0., -1.08),
+                    civic_height(k) as f32 * RISE + 0.66,
+                    0.48,
+                    SLATE,
+                );
             }
             m.ring((p + V::Z * 0.85).to_array(), 0.53, 0.56, 0.19, 9, ASH);
             m.ring(
@@ -164,7 +259,7 @@ fn finished(m: &mut Mesh, k: Kind) {
             )
         }
         Guild => {
-            hall(m, p, 2.5, 2.15, 1.85, PLASTER, OXIDE);
+            tiered_hall(m, p, k, (2.5, 2.15), PLASTER, OXIDE);
             for j in 0..7 {
                 block(
                     m,
@@ -184,11 +279,11 @@ fn finished(m: &mut Mesh, k: Kind) {
             }
         }
         Library => {
-            hall(m, p, 2.82, 2.33, 1.77, BRICK, TURQUOISE);
+            tiered_hall(m, p, k, (2.82, 2.33), BRICK, TURQUOISE);
             for x in [-0.79, 0., 0.79] {
                 hall(
                     m,
-                    p + V::new(x, 1.88, 0.77),
+                    p + V::new(x, civic_height(k) as f32 * RISE + 0.11, 0.77),
                     0.51,
                     0.6,
                     0.61,
@@ -260,13 +355,13 @@ fn finished(m: &mut Mesh, k: Kind) {
             }
         }
         Kitchen => {
-            hall(m, p - V::Z * 0.39, 2.62, 2.12, 1.25, IVORY, OXIDE);
-            block(m, p + V::new(0.88, 0., -0.68), 0.32, 2.24, 0.32, BRICK);
+            tiered_hall(m, p - V::Z * 0.39, k, (2.62, 2.12), IVORY, OXIDE);
+            block(m, p + V::new(0.88, 0., -0.68), 0.32, 3.39, 0.32, BRICK);
             block(m, p + V::Z * 1.12, 2.45, 0.58, 0.48, WOOD);
         }
         Shelter => {
             for x in [-0.78, 0.78] {
-                hall(m, p + V::X * x, 1.47, 2.45, 1.42, IVORY, TURQUOISE);
+                tiered_hall(m, p + V::X * x, k, (1.47, 2.45), IVORY, TURQUOISE);
             }
         }
         Fire => {
@@ -437,6 +532,27 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
         }
     }
 }
+#[test]
+fn occupied_floors_have_window_courses_and_a_roof() {
+    for k in [Hospital, University, Library, Guild, Shelter, Kitchen] {
+        let mut mesh = Mesh::default();
+        finished(&mut mesh, k);
+        for level in 0..civic_height(k) {
+            let y = 0.088 + level as f32 * RISE;
+            assert!(
+                mesh.0
+                    .iter()
+                    .any(|v| v[3..] == GLASS && v[1] > y + 0.32 && v[1] < y + 0.94),
+                "{k:?} floor {level}"
+            );
+        }
+        assert!(mesh
+            .0
+            .iter()
+            .any(|v| v[1] > 0.088 + civic_height(k) as f32 * RISE));
+    }
+}
+
 #[test]
 fn models_fit_reserved_land() {
     for k in services::ALL

@@ -205,6 +205,8 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
         "school",
         "day_log",
         "profiles",
+        "walk_cellar",
+        "walk_draconian",
         "walk_controls",
         "walk_spread",
         "walk_library",
@@ -323,14 +325,16 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
                 assert!((3..=8).contains(&g.observation.events.len()));
                 g.refresh();
             }
-            "walk_controls" | "walk_spread" | "walk_library" | "walk_hospital" | "walk_brewery"
-            | "walk_townhouse" | "walk_workshop" | "walk_estate" => {
+            "walk_controls" | "walk_cellar" | "walk_draconian" | "walk_spread" | "walk_library"
+            | "walk_hospital" | "walk_brewery" | "walk_townhouse" | "walk_workshop"
+            | "walk_estate" => {
                 g = Meadow::from_city(City::house_walk([36, 12, 16, 30, 24])?);
                 g.size = (1280, 720);
                 g.paused = true;
                 g.walk_stop = Some(0);
                 let stop = match name {
                     "walk_library" => 9,
+                    "walk_draconian" => 6,
                     "walk_hospital" => 10,
                     "walk_brewery" => 11,
                     "walk_workshop" => 12,
@@ -342,7 +346,9 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
                 g.camera.radius = g.zoom;
                 let site = g.floor_site().expect("multi-storey stop");
                 let n = view::interior::storeys(&g, site);
-                g.set_floor(if name == "walk_spread" {
+                g.set_floor(if name == "walk_cellar" {
+                    floors::Mode::Cellar
+                } else if name == "walk_spread" {
                     floors::Mode::Spread
                 } else {
                     floors::Mode::Only(n - 1)
@@ -481,6 +487,8 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
             "family_floor"
                 | "family_supper"
                 | "house_walk"
+                | "walk_cellar"
+                | "walk_draconian"
                 | "walk_spread"
                 | "walk_library"
                 | "walk_hospital"

@@ -1,5 +1,13 @@
 # Fantasy Observer | Session tracker
 
+## Full floors and the expanded House Walk
+
+Use New Game → House Walk. Tour eight households and four workplaces using the arrows, then inspect the estate cellar, isolate a bedroom level or spread the Goblin townhouse. See the [player guide](../../Alder-Vale.md#follow-a-household-on-living-street). The floor controls are local to the focused building. Overhead follow tracks the resident on the stairs. First person keeps the surrounding building intact.
+
+Dense upgraded homes can grow vertically. Existing household capacity stays at six. Paid yard stores reduce repair costs. Cellar supply runs illustrate meal preparation using the existing food inventory. Underground cutaways lift the room to grade. Additional workplace floors use existing jobs and visits. Castle controls reveal built upper rooms. No new apartment tenancy or separate business per floor.
+
+Validated with 800 workspace tests passed and 40 ignored, 73 targeted preview tests passed including offscreen rendering, strict workspace Clippy and formatting. Release target rebuilt. Manual interactive play remains to be checked.
+
 ## Professional Skyball at Match Day
 
 Open New Game → Visit Match Day for the 10×10 stadium, then pan left for the neighborhood game. See the [weekly sports table](../../Alder-Vale.md#weekly-sports). Both grounds use the normal staff, admission, match result, local career and market systems. The stadium has 240 assigned places with aisle routes. Seven-a-side formations illustrate the match. Individual passes do not determine the score. Locker rooms and parked vehicles are scenery. Concession meals use the existing connected market logic, with no separate queues at the four stands.

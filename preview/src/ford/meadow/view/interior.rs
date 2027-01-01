@@ -29,6 +29,16 @@ fn dwelling(g: &Meadow, id: Id) -> bool {
 }
 
 pub(in crate::ford::meadow) fn storeys(g: &Meadow, id: Id) -> usize {
+    if g.city.world.castle.estates.contains_key(&id) {
+        return 1 + usize::from(
+            g.city
+                .world
+                .castle
+                .parts
+                .range(3 * PLANE..)
+                .any(|(&key, part)| part.built && g.city.estate_at(key) == Some(id)),
+        );
+    }
     if dwelling(g, id) {
         g.city.home_storeys(id)
     } else {
@@ -36,7 +46,9 @@ pub(in crate::ford::meadow) fn storeys(g: &Meadow, id: Id) -> usize {
     }
 }
 pub(in crate::ford::meadow) fn rise(g: &Meadow, id: Id) -> f32 {
-    if dwelling(g, id) {
+    if g.city.world.castle.estates.contains_key(&id) {
+        1.85
+    } else if dwelling(g, id) {
         gallery::Stairs::RISE
     } else {
         workplace::RISE
@@ -51,6 +63,7 @@ pub(super) struct Stack {
     step: f32,
     count: usize,
     mode: floors::Mode,
+    cellar: bool,
 }
 impl Stack {
     pub(super) fn new(g: &Meadow, layer: Id) -> Option<Self> {
@@ -76,6 +89,7 @@ impl Stack {
             step: rise(g, site),
             count,
             mode: g.floor_mode(site),
+            cellar: g.city.home_cellar(site),
         })
     }
     pub(super) fn place(&self, g: &Meadow, who: u64, p: &mut V) -> bool {
@@ -83,11 +97,25 @@ impl Stack {
         let watched = g
             .visit
             .is_some_and(|v| v.site == self.site && v.person == who);
+        use floors::Mode::*;
+        let below = self.cellar && p.y < self.base - self.step * 0.28;
         if watched {
-            g.record_floor(self.site, who, level);
+            g.record_floor(self.site, who, if below { Cellar } else { Through(level) });
         }
-        p.y += self.mode.extra(level);
-        watched || self.mode.visible(level)
+        if self.cellar && matches!(self.mode, Cellar | Auto | Spread) {
+            p.y += self.step;
+            if !below {
+                p.y += self.mode.extra(level + 1);
+            }
+        } else {
+            p.y += self.mode.extra(level);
+        }
+        watched
+            || if below {
+                matches!(self.mode, Cellar | Auto | Spread)
+            } else {
+                self.mode.visible(level)
+            }
     }
 }
 pub(in crate::ford::meadow) fn candidate(g: &Meadow) -> Option<(Id, i32)> {
@@ -399,10 +427,32 @@ pub(super) fn reveal(g: &Meadow, m: &mut Mesh, start: usize, p: V, id: Id, front
     if focus.kind == Homes {
         let plan = home::furnished_plan(g, id);
         let mode = g.floor_mode(id);
+        // Lift the exposed section so cellar interiors are visible without
+        // deforming terrain or the city's independent underground layer.
+        let basement = plan.cellar
+            && matches!(
+                mode,
+                floors::Mode::Cellar | floors::Mode::Auto | floors::Mode::Spread
+            );
+        let mut focus = focus;
+        if basement {
+            focus.origin.y += gallery::Stairs::RISE;
+            home::cellar(m, focus, eye(octant, front, sign), id.into(), &plan);
+            focus.origin.y += mode.extra(1);
+        }
         for n in 0..plan.storeys {
             if mode.visible(n) {
                 let mut room = focus;
                 room.origin.y += mode.extra(n);
+                if n > 0 && matches!(mode, floors::Mode::Only(_) | floors::Mode::Spread) {
+                    if let Some(stairs) = plan.stairs {
+                        let mut lower = room;
+                        lower.origin.y += (n - 1) as f32 * gallery::Stairs::RISE;
+                        let begin = m.0.len();
+                        stairs.draw(m);
+                        lower.finish(m, begin);
+                    }
+                }
                 home::furnish_floor(m, room, eye(octant, front, sign), id.into(), &plan, n);
             }
         }

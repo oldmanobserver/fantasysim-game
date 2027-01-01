@@ -92,6 +92,9 @@ pub(super) fn runner(m: &mut Mesh, s: &Plan, dye: Color) {
     let mut threads = (0..8).filter(|i| mask & (1 << i) != 0).cycle();
     for index in 0..n {
         let center = V::new(0., 0.006, d - 0.247 - index as f32 * 0.264);
+        if s.cellar && center.z - 0.108 < 1.707 - d {
+            break;
+        }
         let family = threads.next();
         let ink = family.map_or(dye, |i| THREAD[i]);
         for (size, tint, raise) in [(0.108, BRASS, 0.), (0.094, ink, 0.001)] {

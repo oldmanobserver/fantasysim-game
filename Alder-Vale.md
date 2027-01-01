@@ -2,7 +2,11 @@
 
 ## Follow a household on Living Street
 
-Choose **New Game → House Walk** to compare five occupied homes along the far side of the street. From left to right they are a cottage, family house, manor, mansion and grand estate. Double-click each house for its cutaway. The three largest plots use the ordinary survey and handover process with savings, improvement levels and handover dates prepared for the visit.
+Choose **New Game → House Walk** and use the arrows at the bottom to visit eight occupied homes, the library, hospital, brewery and workshop. The homes represent all eight ancestries. Compare the one-storey cottage with the four-storey Halfling estate and the narrow Goblin townhouse. The three largest plots use the ordinary survey and handover process with savings, improvement levels and handover dates prepared for the visit.
+
+Double-click a multi-storey building to inspect it. Choose a number to uncover that floor and everything below it. **Isolate** shows only the chosen level. **Spread** separates the floors so you can compare them. **Exterior** restores the shell. Use **Page Up** and **Page Down** to change levels. Where available, **Cellar** lifts the underground room into view. These controls leave the terrain and simulation alone.
+
+**Auto** opens the ground floor. Follow a resident in overhead view to see the cutaway change as they take the stairs. Use **F4** to switch perspective. Resume time to watch the household. In homes with a cellar, look for the cook fetching supplies before meals. A separate yard store costs 220 crowns and reduces repair bills from 6 to 4 crowns.
 
 Choose **New Game → Visit Match Day** to watch seven-a-side professional Skyball at 19:00. Each side has a keeper, two defenders, two midfielders and two forwards. Zoom in along the street for the locker rooms, food stalls and horse and carriage parking. Pan left to the neighborhood arena for three-a-side Skyball and the tavern across the road. The club supplies stand-ins for vacant places. Resume the game to watch the fixture finish at 21:00.
 

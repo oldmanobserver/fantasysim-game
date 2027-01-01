@@ -268,6 +268,9 @@ impl City {
                     self.home_storeys(id),
                     4 * i64::from(m.grade(id).saturating_sub(2)).pow(2)
                 ));
+                if m.has_storehouse(id) {
+                    rows.push("Repair store · saves 2 cr per repair".into());
+                }
                 if let Some(&(day, grade)) = m.building_log.get(&id).and_then(|v| v.last()) {
                     rows.push(format!("Day {day} · {}", self.grade_name(id, grade)));
                 }

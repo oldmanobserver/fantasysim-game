@@ -206,6 +206,8 @@ impl Stations {
             return None;
         }
         let (room, center, front, side) = layout(g, site)?;
+        // Keep staff within reach of the counter even in expanded workrooms.
+        let reach = (0.445 - 0.366 / room.scale.x).max(0.119);
         if room.kind == Commerce && g.visit.is_none() && courts(g).contains(&site) {
             return None;
         }
@@ -294,7 +296,7 @@ impl Stations {
                     Some(if plan.is_some() {
                         Station::new(0.382, 0.261, -V::Z)
                     } else {
-                        Station::new(0.12, 0.232, V::X)
+                        Station::new(if levels > 1 { reach } else { 0.12 }, 0.232, V::X)
                     })
                 } else {
                     None
@@ -310,7 +312,12 @@ impl Stations {
                     let row = staff / levels;
                     let side = if row.is_multiple_of(2) { -1. } else { 1. };
                     (row < 4).then_some(Station {
-                        x: side * 0.119,
+                        x: side
+                            * if matches!(room.kind, Commerce | Industry) && row < 2 {
+                                reach
+                            } else {
+                                0.119
+                            },
                         // Reserve the forward right corner for checkout.
                         z: if level == 0 && room.kind == Commerce && side > 0. {
                             if row == 1 {
@@ -319,7 +326,7 @@ impl Stations {
                                 0.49
                             }
                         } else if row < 2 {
-                            0.197
+                            0.248
                         } else {
                             -0.067
                         },

@@ -90,11 +90,15 @@ impl City {
                 } else {
                     landlords.get(&id)
                 } {
-                    let Some(a) = f.households.get_mut(owner).filter(|a| a.cash >= 56) else {
+                    // Timber and roofing supplies kept on site save a
+                    // delivery without reducing the cost of skilled labour.
+                    let bill = if m.has_storehouse(id) { 4 } else { 6 };
+                    let Some(a) = f.households.get_mut(owner).filter(|a| a.cash >= 50 + bill)
+                    else {
                         continue;
                     };
-                    a.cash -= 6;
-                    f.outside += 6;
+                    a.cash -= bill;
+                    f.outside += bill;
                 }
                 if wear == 1 {
                     m.wear.remove(&id);

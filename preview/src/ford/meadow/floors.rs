@@ -9,6 +9,7 @@ pub(super) enum Mode {
     #[default]
     Auto,
     Exterior,
+    Cellar,
     Through(usize),
     Only(usize),
     Spread,
@@ -18,14 +19,14 @@ use Mode::*;
 #[derive(Default)]
 pub(super) struct Floors {
     selected: Option<(Id, Mode)>,
-    walking: Cell<Option<(Id, u64, usize)>>,
+    walking: Cell<Option<(Id, u64, Mode)>>,
     rendered: Option<(Id, Mode)>,
 }
 
 impl Mode {
     pub(super) fn visible(self, n: usize) -> bool {
         match self {
-            Exterior => false,
+            Cellar | Exterior => false,
             Through(k) => n <= k,
             Only(k) => n == k,
             _ => true,
@@ -63,8 +64,7 @@ impl Meadow {
         if choice != Auto || self.first_person() {
             return choice;
         }
-        let level = self
-            .visit
+        self.visit
             .filter(|v| v.site == site && self.observing())
             .and_then(|v| {
                 self.floors
@@ -72,10 +72,9 @@ impl Meadow {
                     .get()
                     .filter(|&(root, id, _)| root == site && id == v.person)
             })
-            .map_or(0, |(_, _, k)| k);
-        Through(level)
+            .map_or(Through(0), |(_, _, k)| k)
     }
-    pub(super) fn record_floor(&self, site: Id, id: u64, level: usize) {
+    pub(super) fn record_floor(&self, site: Id, id: u64, level: Mode) {
         self.floors.walking.set(Some((site, id, level)));
     }
     pub(super) fn sync_floors(&mut self) {
@@ -120,8 +119,10 @@ impl Meadow {
                 match mode {
                     Through(n) | Only(n) => cam.target.y += rise * n as f32,
                     Spread => {
-                        let lift =
-                            (rise + mode.extra(1)) * (interior::storeys(self, id) - 1) as f32;
+                        let lift = (rise + mode.extra(1))
+                            * (interior::storeys(self, id) - 1
+                                + usize::from(self.city.home_cellar(id)))
+                                as f32;
                         cam.target.y += lift * 0.5;
                         cam.radius += lift * 0.94;
                         cam.pitch = cam.pitch.min(0.54);
@@ -148,6 +149,14 @@ impl Meadow {
             Through(k) | Only(k) => k,
             _ => 0,
         };
+        if mode == Cellar || (key == KeyCode::PageDown && index == 0 && self.city.home_cellar(id)) {
+            self.set_floor(if mode == Cellar && key == KeyCode::PageUp {
+                Through(0)
+            } else {
+                Cellar
+            });
+            return true;
+        }
         let index = if key == KeyCode::PageUp {
             (index + 1).min(interior::storeys(self, id) - 1)
         } else {
@@ -241,7 +250,10 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
     let Some(id) = g.floor_site() else { return };
     let count = interior::storeys(g, id);
     if g.observing() {
-        if let Through(k) = g.floor_mode(id) {
+        if g.floor_mode(id) == Cellar {
+            c.panel([552., 60., 176., 28.], BG);
+            c.center(640., 66., 0, "Following   Cellar", super::super::ui::GOLD);
+        } else if let Through(k) = g.floor_mode(id) {
             c.panel([552., 60., 176., 28.], BG);
             c.center(
                 640.,
@@ -259,7 +271,8 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
         _ => 0,
     };
     let only = matches!(mode, Only(_));
-    let w = 344. + count as f32 * 42.;
+    let cellar = g.city.home_cellar(id);
+    let w = 344. + count as f32 * 42. + if cellar { 70. } else { 0. };
     let mut x = 640. - w * 0.5;
     c.panel([x - 4., 60., w + 8., 38.], BG);
     let mut item = |width: f32, label: &str, value: Mode, active: bool| {
@@ -273,6 +286,9 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
     };
     item(92., "Exterior", Exterior, mode == Exterior);
     item(62., "Auto", Auto, mode == Auto);
+    if cellar {
+        item(70., "Cellar", Cellar, mode == Cellar);
+    }
     for n in 0..count {
         item(
             42.,
@@ -369,8 +385,11 @@ mod tests {
         g.clock = 1.;
         view::world_people(&mut g);
         assert_eq!(g.floor_mode(home), Through(3));
+        g.visit.as_mut().unwrap().action = "Fetching supplies";
+        view::world_people(&mut g);
+        assert_eq!(g.floor_mode(home), Cellar);
         g.switch_view();
-        assert_eq!(g.floor_mode(home), Through(3));
+        assert_eq!(g.floor_mode(home), Cellar);
         g.switch_view();
         assert_eq!(g.floor_mode(home), Auto);
         g.finish_observing(true);

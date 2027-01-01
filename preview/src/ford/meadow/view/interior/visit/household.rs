@@ -146,6 +146,15 @@ fn assign(
         } else {
             person.action
         };
+        if action == "Fetching supplies" {
+            if let Some(at) = plan
+                .supplies()
+                .filter(|&p| taken.values().all(|other| other.at.distance(p) >= 0.225))
+            {
+                taken.insert(person.id, Place::standing(at, V::X, action));
+                continue;
+            }
+        }
         if plan.storeys > 1 {
             let upper = plan.storeys - 1;
             let preferred = match action {
@@ -278,6 +287,39 @@ fn walk_between(
     };
     if a.y > b.y {
         return walk_between(floor, stairs, b, a, 1. - t).map(|(p, d)| (p, -d));
+    }
+    if a.y < -0.5 {
+        if b.y < -0.5 {
+            return Some((a.lerp(b, t), (b - a).normalize_or_zero()));
+        }
+        // Approach the flight along the clear central cellar aisle. Once on
+        // the landing the ordinary floor solver takes over, including any
+        // further climbs to a bedroom or wash station.
+        let rise = gallery::Stairs::RISE;
+        let landing = stair.top() - V::Y * rise;
+        let run = a.x;
+        let climb = 1f32.hypot(rise);
+        let lip = -1. - landing.x;
+        let below = run + climb + lip;
+        let above = landing.distance(b) + b.y * 3.;
+        let travel = t * (below + above);
+        if travel < run {
+            return Some((a - V::X * travel, -V::X));
+        }
+        if travel < run + climb {
+            let f = (travel - run) / climb;
+            return Some((V::new(-f, (f - 1.) * rise, a.z), -V::X));
+        }
+        if travel < below || above < 0.0001 {
+            return Some((landing + V::X * (below - travel), -V::X));
+        }
+        return walk_between(
+            floor,
+            stairs,
+            landing,
+            b,
+            ((travel - below) / above).clamp(0., 1.),
+        );
     }
     if b.y < 0.5 {
         return floor.walk(a, b, t);
@@ -546,6 +588,47 @@ impl Household {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fetch_supplies_climbs_from_cellar_to_kitchen_and_back() {
+        for width in 2..=5 {
+            for depth in 2..=5 {
+                let mut plan = home::Plan::new(home::footprint(width as f32, depth as f32).half, 6);
+                plan.cellar = true;
+                plan.add_gallery();
+                plan.arrange_storeys(4);
+                let floor = Floor::new(plan.half, &plan.obstacles);
+                let resident = Occupant {
+                    id: 1,
+                    bed: Some(2),
+                    action: "Fetching supplies",
+                    previous: "Cooking",
+                };
+                let bench = assign(&plan, &floor, &[resident], false)[&1];
+                assert_eq!(bench.at, plan.supplies().unwrap());
+                assert!(bench.at.y < -0.8);
+                let stove = assign(&plan, &floor, &[resident], true)[&1].at;
+                assert_eq!(stove, plan.hearth);
+                for target in [stove, plan.bed_approach[2], plan.door - V::Z * 0.15] {
+                    let mut prev = bench.at;
+                    for i in 0..=400 {
+                        let t = i as f32 / 400.;
+                        let (p, _) =
+                            walk_between(&floor, plan.stairs, bench.at, target, t).unwrap();
+                        let (q, _) =
+                            walk_between(&floor, plan.stairs, target, bench.at, 1. - t).unwrap();
+                        assert!(p.distance(q) < 0.001 && p.distance(prev) < 0.15);
+                        if p.y < -0.001 && p.y > bench.at.y + 0.001 {
+                            assert!((p.z - bench.at.z).abs() < 0.001);
+                            assert!((p.y - bench.at.y * (1. + p.x)).abs() < 0.001);
+                        }
+                        prev = p;
+                    }
+                    assert!(prev.distance(target) < 0.001);
+                }
+            }
+        }
+    }
 
     #[test]
     fn full_storeys_link_every_station_and_keep_walkers_out_of_the_void() {

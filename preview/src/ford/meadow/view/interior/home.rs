@@ -2,6 +2,8 @@
 //! furniture never inherits the shell's stretch or the camera's zoom.
 mod accents;
 mod detail;
+mod undercroft;
+pub(super) use undercroft::cellar;
 mod millwork;
 mod storeys;
 mod weave;
@@ -38,6 +40,7 @@ pub(in crate::ford::meadow) fn footprint(w: f32, d: f32) -> Footprint {
 
 pub(super) struct Plan {
     pub(super) storeys: usize,
+    pub(super) cellar: bool,
     pub(super) stairs: Option<gallery::Stairs>,
     address: Residence,
     textile: weave::Weave,
@@ -88,6 +91,7 @@ pub(super) fn plan(g: &Meadow, id: Id) -> Plan {
     let mut s = Residence::at(g, id).apply(Plan::new(area.half, count as usize));
     let levels = g.city.home_storeys(id).clamp(1, 4);
     if levels > 1 {
+        s.cellar = g.city.home_cellar(id);
         s.add_gallery();
     }
     if let Some([a, b]) = g.city.home_partners(id) {
@@ -132,7 +136,13 @@ impl Plan {
                 .push([p.x - w * 0.5, p.z - d * 0.5, p.x + w * 0.5, p.z + d * 0.5]);
         }
         self.obstacles.push([-w, -d, w, 0.297 - d]);
-        self.obstacles.push([-w, 1.205 - d, 0.011, 1.622 - d]);
+        // Keep the west landing open for the flight from the cellar.
+        self.obstacles.push([
+            if self.cellar { -1.01 } else { -w },
+            1.205 - d,
+            0.011,
+            1.622 - d,
+        ]);
         if w < 2. || d < 2. {
             self.companion = V::new(-0.402, 0., 0.548);
         }
@@ -184,6 +194,7 @@ impl Plan {
             pair: None,
             stairs: None,
             storeys: 1,
+            cellar: false,
             address: Residence {
                 occupants: count,
                 ..Residence::default()
@@ -509,23 +520,28 @@ pub(super) fn furnish_floor(m: &mut Mesh, room: Room, view: V, seed: u32, s: &Pl
         room.finish(m, start);
         return;
     }
-    block(m, -V::Y * 0.141, 2. * w, 0.136, 2. * d, ROCK);
-    // Surface residences retain their stone foundation at local y=0.
-    // Keep the finished boards above it and below the woven rugs.
-    let boards = (d * 17.).ceil() as u32;
-    let step = 2. * d / boards as f32;
-    for i in 0..boards {
-        let tint = 0.78 + 0.33 * noise(seed + i);
-        block(
-            m,
-            V::new(0., -0.01, -d + step * (i as f32 + 0.5)),
-            2. * w,
-            0.012,
-            step - 0.001,
-            floor.map(|x| x * tint),
-        );
+    if let Some(stair) = s.stairs.filter(|_| s.cellar) {
+        stair.deck(m, seed);
+        undercroft::hatch(m, stair);
+    } else {
+        block(m, -V::Y * 0.141, 2. * w, 0.136, 2. * d, ROCK);
+        // Surface residences retain their stone foundation at local y=0.
+        // Keep the finished boards above it and below the woven rugs.
+        let boards = (d * 17.).ceil() as u32;
+        let step = 2. * d / boards as f32;
+        for i in 0..boards {
+            let tint = 0.78 + 0.33 * noise(seed + i);
+            block(
+                m,
+                V::new(0., -0.01, -d + step * (i as f32 + 0.5)),
+                2. * w,
+                0.012,
+                step - 0.001,
+                floor.map(|x| x * tint),
+            );
+        }
     }
-    let length = (2. * d - 1.39).max(0.37);
+    let length = (2. * d - if s.cellar { 1.757 } else { 1.39 }).max(0.37);
     let center = V::new(0., 0.004, d - 0.075 - length * 0.5);
     rect(m, center, 0.46, length, cloth);
     for sign in [-1., 1.] {

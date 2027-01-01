@@ -8,7 +8,7 @@
 
 Use a fresh slot. Changing districts resets the camera and ends the current follow session. In a region with multiple settlements, pause before editing if you want to undo the edit. Once time advances, a local undo would desynchronize the region. A multi-settlement save stays separate from the six-town Connected Realms mode.
 
-4. **New Game → House Walk** opens beside five homes on 1×1, 2×3, 3×3, 4×4 and 5×5 plots. Compare the houses from the street before zooming in. At the regional scale their main ground footprints are approximately 16, 55, 65, 128 and 212 square metres. These estimates exclude galleries and outbuildings. See the [player guide](../../Alder-Vale.md).
+4. **New Game → House Walk** visits eight occupied homes on 1×1 through 5×5 plots and four staffed workplaces. Inspect the estate and narrow townhouse to compare four full levels on different plots. Use the arrows below the scene to move between stops. See the [player guide](../../Alder-Vale.md).
 
 ## Scale
 
@@ -28,7 +28,7 @@ These are regional coordinates, including undeveloped terrain. Each square opens
 |---|---|---|
 | 11–14 | Regional addresses, terrain survey, size picker, saved districts, shared clock and population | City streets, rivers and camera movement still end at the district boundary. Seamless travel needs cross-border roads, terrain continuity, and unique regional resident identities. |
 | 15, 20, 23 | Market-to-market grain, household reserve, payment, delivery timing, map tracking, save validation | Freight uses grid distance and checks the endpoints. It needs regional road construction, actual vehicles traversing the roads, other goods, automated demand and economy balancing. |
-| 16 | Upper sleeping gallery and stairs in eligible upgraded surface homes | Limited to larger homes with improvements. More floors for shops, inns and civic buildings remain open. |
+| 16 | Full floors, stairs, cellars and property cutaways | Completed upgrades and building type determine the available levels. Floor viewing does not change the six-person household limit. |
 | 17 | Sleep history, fatigue, preferences and shared outings | Broader childcare, emergency behavior, and persistent queues at individual objects remain open. |
 | 18 | Bars, seats, patios, paired guests and performances | Food service and table turnover still need more detailed transactions. |
 | 19 | Five sports grounds, occupied places, arrivals, cheering, concession stalls and a hitching area. A spectator at a meal interval can eat from a connected market with more than twelve portions. The meal replaces the household portion. | Spectator spending still uses the existing shop ledger. Individual concession queues, boarding, vehicle ownership and parking demand remain open. Horse parking is visual. Seat animation is based on live bookings. |

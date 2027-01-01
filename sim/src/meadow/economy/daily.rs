@@ -337,6 +337,9 @@ impl City {
                     .then_some(other)
                 });
                 if cook == Some(id) {
+                    if minute < begin + 6 && self.home_cellar(r.home) {
+                        return "Fetching supplies";
+                    }
                     return "Cooking";
                 }
             }

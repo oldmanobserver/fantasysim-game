@@ -97,6 +97,7 @@ impl City {
             order.0 = day;
         }
         c.deliver_estates();
+        c.commission_storehouse(at(39, 45))?;
         if c.world.finance.housing.as_ref().unwrap().relocations != 3 {
             return Err("Incomplete estate handover".into());
         }
@@ -151,6 +152,9 @@ fn house_walk_families_occupy_five_connected_sizes_and_resume() -> Result<(), St
             .count();
         assert!(count > 0 && count as u32 == c.family(id).0);
     }
+    assert!(c.home_storehouse(tile(39, 45).unwrap()));
+    assert!(c.home_cellar(tile(43, 45).unwrap()));
+    assert!(!c.home_cellar(tile(33, 45).unwrap()));
     assert!(c.family(tile(33, 45).unwrap()).0 <= 2);
     for x in [34, 36, 39, 43] {
         assert!(c.family(tile(x, 45).unwrap()).0 >= 3);

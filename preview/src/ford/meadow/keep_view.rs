@@ -891,13 +891,26 @@ pub fn draw(g: &Meadow, m: &mut Mesh) {
             }
         }
         let start = m.0.len();
-        if g.layer == 0
-            && focused.is_some()
-            && piece.built
-            && matches!(piece.kind, Hall | Store | Floor | Stair)
-            && g.city.estate_at(id) == focused
-        {
-            interior(g, m, id, piece.kind, p);
+        if let Some(root) = focused.filter(|&root| {
+            g.layer == 0
+                && piece.built
+                && matches!(piece.kind, Hall | Store | Floor | Stair)
+                && g.city.estate_at(id) == Some(root)
+        }) {
+            let mode = g.floor_mode(root);
+            if mode.visible(0) {
+                interior(g, m, id, piece.kind, p);
+            }
+            let upper = id + 3 * PLANE;
+            if let Some(next) = parts.get(&upper).filter(|x| x.built && mode.visible(1)) {
+                interior(
+                    g,
+                    m,
+                    upper,
+                    next.kind,
+                    p + V::Y * (view::interior::rise(g, root) + mode.extra(1)),
+                );
+            }
             continue;
         }
         let style = if piece.built && g.layer == 0 {
@@ -1370,6 +1383,13 @@ mod tests {
             let mut open = Mesh::default();
             draw(&g, &mut open);
             assert!(open.0 != closed.0);
+            if view::interior::storeys(&g, center) > 1 {
+                g.set_floor(crate::ford::meadow::floors::Mode::Only(1));
+                let mut loft = Mesh::default();
+                draw(&g, &mut loft);
+                assert!(loft.0 != open.0);
+                g.set_floor(crate::ford::meadow::floors::Mode::Auto);
+            }
             assert!(open.0.iter().flatten().all(|v| v.is_finite()));
             g.camera.radius = 10.;
             let mut restored = Mesh::default();
