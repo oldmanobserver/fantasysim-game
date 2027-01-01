@@ -778,18 +778,17 @@ fn divide(w: &mut World, home: Id, day: u64, heirs: &[Id]) -> Option<Settlement>
     // Existing loans stay attached to the house. Reserve the debt before
     // paying remote claimants. No creditor receives an early payment here.
     let available = (a.cash - 300 - a.emergency_due - w.banking.household_debt(home)).max(0);
-    let room = heirs
-        .iter()
-        .map(|id| finance::LIMIT - accounts[id].cash)
-        .min()
-        .unwrap_or_default()
-        .max(0);
-    let share = (available / (heirs.len() as i64 + 1)).min(room);
-    let paid = share * heirs.len() as i64;
-    accounts.get_mut(&home)?.cash -= paid;
+    // A branch with a full account must not veto its siblings' payments.
+    // Leave its unpaid share at the estate and flag the contested balance.
+    let share = available / (heirs.len() as i64 + 1);
+    let mut paid = 0;
     for id in &heirs {
-        accounts.get_mut(id)?.cash += share;
+        let account = accounts.get_mut(id)?;
+        let payment = share.min((finance::LIMIT - account.cash).max(0));
+        account.cash += payment;
+        paid += payment;
     }
+    accounts.get_mut(&home)?.cash -= paid;
     let firms: Vec<_> = w.banking.portfolio(home).skip(1).collect();
     for (&firm, &to) in firms.iter().zip(heirs.iter().cycle()) {
         w.banking.bequeath(firm, to);
@@ -798,7 +797,9 @@ fn divide(w: &mut World, home: Id, day: u64, heirs: &[Id]) -> Option<Settlement>
         branches: heirs.len() as Id,
         paid,
         firms: firms.len() as Id,
-        dispute_until: if share < 60 && firms.len() < heirs.len() {
+        dispute_until: if paid < share * heirs.len() as i64
+            || (share < 60 && firms.len() < heirs.len())
+        {
             day + 360
         } else {
             0
@@ -815,6 +816,22 @@ impl City {
             .and_then(|f| f.settlement.as_ref())
             .is_some_and(|s| s.dispute_until > (self.world.ticks + 240) / 720)
     }
+}
+#[test]
+fn inheritance_reserves_only_the_unpayable_share() {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let w = &mut c.world;
+    for (h, cash) in [(1, 1200), (2, finance::LIMIT - 10), (3, 0)] {
+        w.finance.households.entry(h).or_default().cash = cash;
+    }
+    assert!(divide(w, 1, 12, &[]).is_none());
+    assert_eq!(w.finance.households[&1].cash, 1200);
+    let settlement = divide(w, 1, 12, &[2, 3]).unwrap();
+    assert_eq!(settlement.paid, 310);
+    assert_eq!(settlement.dispute_until, 372);
+    assert_eq!(w.finance.households[&1].cash, 890);
+    assert_eq!(w.finance.households[&2].cash, finance::LIMIT);
+    assert_eq!(w.finance.households[&3].cash, 300);
 }
 #[test]
 fn sibling_buyout_and_distant_claims() {
