@@ -45,6 +45,21 @@ fn loan_account(f: &mut Finance, id: Id, firm: bool) -> Option<&mut finance::Acc
     }
 }
 impl Banking {
+    pub(super) fn household_debt(&self, id: Id) -> i64 {
+        self.notes.get(&id).filter(|n| !n.firm).map_or(0, |n| n.due)
+    }
+    #[cfg(test)]
+    pub(super) fn grant_test_note(&mut self, home: Id) {
+        self.notes.insert(
+            home,
+            Note {
+                public: false,
+                firm: false,
+                due: 112,
+                issued: 0,
+            },
+        );
+    }
     pub(super) fn firm_debt(&self, id: Id) -> i64 {
         self.notes.get(&id).filter(|n| n.firm).map_or(0, |n| n.due)
     }

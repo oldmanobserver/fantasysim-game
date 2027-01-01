@@ -20,6 +20,8 @@ pub(super) struct Family {
     pub(super) parents: BTreeMap<u64, [u64; 2]>,
     #[serde(default)]
     inherited_bills: i64,
+    #[serde(default)]
+    inherited_loan: i64,
     inheritance: Option<(u64, u64, i64)>,
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -124,6 +126,7 @@ impl Family {
         if let Some((_, date)) = &mut self.partner {
             *date = day;
         }
+        self.inherited_loan = 0;
         self.inherited_bills = 0;
         self.inheritance = None;
         self.settlement = None;
@@ -211,6 +214,7 @@ impl City {
                     .households
                     .get(&home)
                     .map_or(0, |a| a.emergency_due);
+                f.inherited_loan = w.banking.household_debt(home);
                 f.settlement = settlement;
                 f.inheritance = Some((old, day, cash));
                 f.inherited_firms = w.banking.portfolio(home).count() as u32;
@@ -260,6 +264,7 @@ impl City {
                         && s.dispute_until <= now + 360
                 })
                 && f.inherited_firms <= u32::from(SIZE)
+                && (0..=112).contains(&f.inherited_loan)
                 && (0..=60).contains(&f.inherited_bills)
                 && f.background.is_none_or(|(tier, _)| tier < 4)
                 && f.last_birth.is_none_or(|d| d <= now)
@@ -372,6 +377,13 @@ impl City {
                 if s.dispute_until > (self.world.ticks + 240) / 720 {
                     lines.push(format!("Dispute until day {}", s.dispute_until));
                 }
+            }
+            if f.inherited_loan > 0 {
+                lines.push(format!(
+                    "Loan at succession {} cr / now {} cr",
+                    f.inherited_loan,
+                    self.world.banking.household_debt(h)
+                ));
             }
             if f.inherited_bills > 0 {
                 lines.push(format!("Inherited bills {} crowns", f.inherited_bills));
@@ -763,8 +775,16 @@ fn divide(w: &mut World, home: Id, day: u64, heirs: &[Id]) -> Option<Settlement>
     // The resident branch keeps its home and first firm. Cash buys out
     // off-site interests, leaving a living reserve and unpaid bills intact.
     let a = accounts.get(&home)?;
-    let available = (a.cash - 300 - a.emergency_due).max(0);
-    let share = available / (heirs.len() as i64 + 1);
+    // Existing loans stay attached to the house. Reserve the debt before
+    // paying remote claimants. No creditor receives an early payment here.
+    let available = (a.cash - 300 - a.emergency_due - w.banking.household_debt(home)).max(0);
+    let room = heirs
+        .iter()
+        .map(|id| finance::LIMIT - accounts[id].cash)
+        .min()
+        .unwrap_or_default()
+        .max(0);
+    let share = (available / (heirs.len() as i64 + 1)).min(room);
     let paid = share * heirs.len() as i64;
     accounts.get_mut(&home)?.cash -= paid;
     for id in &heirs {
@@ -825,6 +845,12 @@ fn sibling_buyout_and_distant_claims() {
     assert_eq!(w.finance.households[&1].cash, 600);
     assert_eq!(w.finance.households[&2].cash, 300);
     assert_eq!(w.banking.portfolio(3).next(), Some(9));
+    w.banking.grant_test_note(1);
+    w.finance.households.get_mut(&1).unwrap().cash = 502;
+    let next = divide(w, 1, 79, &heirs).unwrap();
+    assert_eq!(next.paid, 60);
+    assert_eq!(w.finance.households[&1].cash, 442);
+    assert_eq!(w.banking.household_debt(1), 112);
     w.finance.households.get_mut(&1).unwrap().cash = 301;
     assert_eq!(divide(w, 1, 80, &heirs).unwrap().dispute_until, 440);
 }
