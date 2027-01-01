@@ -189,7 +189,7 @@ impl Meadow {
     }
 }
 
-const STOPS: [(&str, i32, i32); 13] = [
+const STOPS: [(&str, i32, i32); 16] = [
     ("Street overview", 0, 0),
     ("Human cottage", 33, 45),
     ("Dwarf family home", 34, 45),
@@ -203,6 +203,9 @@ const STOPS: [(&str, i32, i32); 13] = [
     ("Hospital", 56, 43),
     ("Brewery", 52, 47),
     ("Workshop", 56, 47),
+    ("New arrivals", 59, 47),
+    ("Making room", 61, 47),
+    ("A new bed", 63, 47),
 ];
 impl Meadow {
     pub(super) fn walk_jump(&mut self, n: i8) {
@@ -233,11 +236,19 @@ impl Meadow {
             let root = tile(x, z).unwrap();
             self.selected = Some(root);
             self.focus_property(root, false);
-            self.message = format!(
-                "{}    /    {} floors",
-                STOPS[i].0,
-                interior::storeys(self, root)
-            );
+            self.message = match i {
+                13 => "New arrivals   /   Watch bedding unfold at 20:00".into(),
+                14 => "Making room   /   Resume through midnight to see the next review".into(),
+                15 => "A new bed   /   Watch morale recover after the purchase".into(),
+                _ => {
+                    let count = interior::storeys(self, root);
+                    format!(
+                        "{}    /    {count} floor{}",
+                        STOPS[i].0,
+                        if count == 1 { "" } else { "s" }
+                    )
+                }
+            };
         }
         self.refresh();
     }

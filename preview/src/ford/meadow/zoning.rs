@@ -446,7 +446,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
         } else if homes && r.habitat == 1 {
             "Style changes looks, not access."
         } else if homes && !g.city.world.organic.enabled {
-            "Family projects paused."
+            "Tree and hall projects paused."
         } else if homes && r.habitat == 0 && r.mode == 2 && matches!(r.mask, 2 | 4) {
             if g.city.world.finance.arrears > 0 || g.city.world.finance.cash < 502 {
                 "Access needs 502 crowns, no arrears"

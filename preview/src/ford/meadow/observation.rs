@@ -549,18 +549,8 @@ pub(super) fn card(c: &mut Canvas<Button>, g: &Meadow) -> bool {
             hours.end % 60
         )
     } else if city.door(r.home) == Some(r.at) {
-        let bed = city
-            .world
-            .economy
-            .residents
-            .range(..=id)
-            .filter(|(_, other)| other.home == r.home)
-            .count();
-        if bed > city.household_room(r.home) as usize {
-            "Home  /  Needs a permanent bed".into()
-        } else {
-            format!("Home  /  Bed {bed}")
-        }
+        let (place, joy) = city.sleep_report(id);
+        format!("Home  /  {place}  /  Joy {joy}%")
     } else {
         "No current destination".into()
     };

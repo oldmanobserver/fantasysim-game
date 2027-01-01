@@ -208,6 +208,10 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
         "walk_cellar",
         "walk_draconian",
         "walk_controls",
+        "walk_hosting",
+        "walk_shortage",
+        "walk_recovery",
+        "walk_capacity",
         "walk_spread",
         "walk_library",
         "walk_hospital",
@@ -323,6 +327,27 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
                     g.track_walker(0.15);
                 }
                 assert!((3..=8).contains(&g.observation.events.len()));
+                g.refresh();
+            }
+            "walk_hosting" | "walk_shortage" | "walk_recovery" | "walk_capacity" => {
+                g = Meadow::from_city(City::house_walk([36, 12, 16, 30, 24])?);
+                g.size = (1280, 720);
+                g.paused = true;
+                g.walk_stop = Some(0);
+                let stop = match name {
+                    "walk_hosting" => 13,
+                    "walk_shortage" => 14,
+                    "walk_capacity" => 10,
+                    _ => 15,
+                };
+                if stop == 13 || stop == 14 {
+                    while g.city.minute() < 1200 {
+                        g.city.step();
+                    }
+                }
+                g.walk_jump(stop);
+                g.camera.target = g.flight.destination.take().unwrap();
+                g.camera.radius = g.zoom;
                 g.refresh();
             }
             "walk_controls" | "walk_cellar" | "walk_draconian" | "walk_spread" | "walk_library"

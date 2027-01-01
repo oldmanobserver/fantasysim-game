@@ -256,35 +256,41 @@ fn district_summary_matches_individual_checks() -> Result<(), String> {
 fn roster(c: &mut Canvas<Button>, g: &Meadow, id: Id) {
     let city = &g.city;
     let people = &city.world.economy.residents;
-    let residents = people
-        .iter()
-        .filter(|(_, r)| r.home == id)
-        .collect::<Vec<_>>();
+    let residents = city.sleeping_order(id);
     let n = residents.len();
+    let pages = n.div_ceil(6).max(1);
+    let page = g
+        .sleep_page
+        .filter(|&(h, _)| h == id)
+        .map_or(0, |(_, i)| i % pages);
+    let (beds, extra) = city.sleeping_spaces(id);
+    let (nights, loss, joy, _) = city.crowding(id);
     ribbon::frame(c, [936., 85., 328., 232.]);
-    c.text(
+    c.fitted(
         948.,
-        94.,
-        1,
-        &format!(
-            "{}   {n} / {} beds",
-            if n > city.household_room(id) as usize {
-                "Crowded"
-            } else {
-                "Household"
-            },
-            city.household_room(id)
-        ),
+        96.,
+        if pages > 1 { 222. } else { 303. },
+        0,
+        &format!("{n} people   {beds} beds   +{extra} temp"),
         GOLD,
     );
+    if pages > 1 {
+        c.button(
+            [1175., 90., 80., 25.],
+            &format!("{}/{} >", page + 1, pages),
+            SleepPage(id, (page + 1) % pages),
+            false,
+        );
+    }
     let (mx, my) = g.cursor;
     if n == 0 {
         c.text(950., 148., 0, "Awaiting residents", SOFT);
     }
-    for (index, (&pid, r)) in residents.into_iter().take(6).enumerate() {
-        let top = 121. + 27. * index as f32;
-        let hot = (944. ..1256.).contains(&mx) && (top..top + 26.).contains(&my);
-        let bounds = [944., top, 312., 26.];
+    for (index, pid) in residents.into_iter().skip(page * 6).take(6).enumerate() {
+        let r = &people[&pid];
+        let top = 118. + 21. * index as f32;
+        let hot = (944. ..1256.).contains(&mx) && (top..top + 20.).contains(&my);
+        let bounds = [944., top, 312., 20.];
         c.buttons.push((bounds, Journal(pid)));
         c.rect(
             bounds,
@@ -308,7 +314,8 @@ fn roster(c: &mut Canvas<Button>, g: &Meadow, id: Id) {
         let detail = if hot {
             city.daily_action(pid).to_owned()
         } else {
-            r.heritage().to_owned()
+            let (place, mood) = city.sleep_report_at(pid, page * 6 + index);
+            format!("{place}  {mood}%")
         };
         let right = 1246. - super::super::ui::width(0, &detail).min(139.);
         c.fitted(
@@ -328,6 +335,36 @@ fn roster(c: &mut Canvas<Button>, g: &Meadow, id: Id) {
             if hot { GOLD } else { SOFT },
         );
     }
+    let state = match nights {
+        _ if n <= beds as usize && loss > 0 => "Recovering",
+        0 if loss > 0 => "Recovering",
+        0 if n > beds as usize => "Sharing",
+        0 => "Settled",
+        1..=3 => "Hosting",
+        4..=7 => "Cramped",
+        8..=14 => "Crowded",
+        15..=30 => "Strained",
+        _ => "Chronic",
+    };
+    let mut report = format!("{state}   Joy {joy}%");
+    if nights > 0 {
+        report.push_str(&format!(
+            "   {nights} night{}",
+            if nights == 1 { "" } else { "s" }
+        ));
+    }
+    if loss > 0 {
+        report.push_str(&format!("   -{loss}"));
+    }
+    c.fitted(
+        948.,
+        247.,
+        302.,
+        0,
+        &report,
+        if loss > 0 { GOLD } else { SOFT },
+    );
+    c.fitted(948., 268., 302., 0, &city.sleeping_plan(id), WHITE);
     c.text(
         948.,
         289.,
@@ -336,8 +373,6 @@ fn roster(c: &mut Canvas<Button>, g: &Meadow, id: Id) {
             "Pick a name to read their journal"
         } else if g.guided() {
             "Names open journals in free play"
-        } else if n > 6 {
-            "Browse more via Next resident"
         } else {
             "Select a name to read a journal"
         },
@@ -445,7 +480,27 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
         let local = network.and_then(|net| city.districts.get(&net));
         let district = local.unwrap_or(d);
         let totals = city.planning_totals(network);
-        if d.people > 0 {
+        let places = selected
+            .filter(|_| g.tool == Inspect && !g.guided())
+            .map(|id| city.building_places(id))
+            .unwrap_or_default();
+        if !places.is_empty() {
+            ribbon::frame(&mut c, [x, 85., 328., 232.]);
+            c.text(x + 13., 97., 1, "Building capacity", GOLD);
+            for (i, (label, count)) in places.iter().enumerate() {
+                let y = 133. + i as f32 * 25.;
+                c.fitted(x + 13., y, 225., 0, label, WHITE);
+                c.text(x + 255., y, 0, &count.to_string(), GOLD);
+            }
+            c.fitted(
+                x + 13.,
+                291.,
+                302.,
+                0,
+                "Staff and supplies affect daily service",
+                SOFT,
+            );
+        } else if d.people > 0 {
             if let Some(home) = selected.filter(|id| {
                 city.world
                     .lots
@@ -569,7 +624,11 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
             {
                 inspection(&mut c, g, city.service_at(id).unwrap_or(id));
             }
-            let y = if d.people > 0 { 327. } else { 85. };
+            let y = if d.people > 0 || !places.is_empty() {
+                327.
+            } else {
+                85.
+            };
             let box2 = [x, y, 328., 292.];
             c.panel(box2, BG);
             c.buttons.push((box2, Ignore));
@@ -1290,6 +1349,25 @@ fn street_story_follows_the_selected_person() -> Result<(), String> {
     assert!(lines[0].starts_with(&name));
     assert!(memory.is_some());
     assert_eq!(g.city.journal_id(g.selected, g.resident_index), Some(pid));
+    Ok(())
+}
+
+#[test]
+fn household_roster_pages_to_last_temporary_sleeper() -> Result<(), String> {
+    let mut g = Meadow::from_city(City::house_walk([36, 12, 16, 30, 24])?);
+    let home = tile(59, 47).unwrap();
+    g.selected = Some(home);
+    g.tool = Inspect;
+    g.tray = 0;
+    let residents = g.city.sleeping_order(home);
+    assert!(residents.len() > 6);
+    draw(&mut g);
+    assert!(g.buttons.iter().any(|(_, b)| *b == SleepPage(home, 1)));
+    g.act(SleepPage(home, 1));
+    draw(&mut g);
+    let last = *residents.last().unwrap();
+    assert!(g.buttons.iter().any(|(_, b)| *b == Journal(last)));
+    assert_eq!(g.city.sleep_report(last).0, "Mat");
     Ok(())
 }
 

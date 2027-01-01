@@ -83,6 +83,7 @@ enum Button {
     PlaceFilter(u8),
     Bookmark,
     Journal(u64),
+    SleepPage(Id, usize),
     NextResident,
     Directory(usize),
     Family(usize),
@@ -236,6 +237,7 @@ pub struct Meadow {
     tour: cinema::State,
     people: people::State,
     walk_stop: Option<usize>,
+    sleep_page: Option<(Id, usize)>,
     floors: floors::Floors,
     visit: Option<view::Visit>,
     checkout: Option<(Id, u64)>,
@@ -358,6 +360,7 @@ impl Meadow {
             tour: Default::default(),
             people: Default::default(),
             walk_stop: None,
+            sleep_page: None,
             floors: floors::Floors::default(),
             visit: None,
             checkout: None,
@@ -1180,6 +1183,10 @@ impl Meadow {
                 e.short_shifts = !e.short_shifts;
                 self.message =
                     "Shorter shifts open leisure earlier but reduce farm bonuses.".into();
+            }
+            Button::SleepPage(home, page) => {
+                self.sleep_page = Some((home, page));
+                self.hud = true;
             }
             Button::Journal(pid) => {
                 let residents = &self.city.world.economy.residents;

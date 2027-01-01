@@ -226,7 +226,7 @@ impl Plan {
         for i in 0..count {
             let column = i % columns;
             let x = if wide {
-                let sx = if column % 2 == 0 { -1. } else { 1. };
+                let sx = if column.is_multiple_of(2) { -1. } else { 1. };
                 sx * (w - 0.30 - (column / 2) as f32 * 0.419)
             } else {
                 (column as f32 - (columns - 1) as f32 * 0.5) * 0.448

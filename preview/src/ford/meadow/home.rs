@@ -485,7 +485,8 @@ impl Meadow {
                     self.frame_house_walk();
                     self.walk_stop = Some(0);
                     self.message =
-                        "House Walk   /   Choose a stop or double-click any property".into();
+                        "House Walk   /   Use < for families making room or > to tour the street"
+                            .into();
                     self.refresh();
                 }
                 Err(error) => self.menu.note = error,
