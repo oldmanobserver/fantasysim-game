@@ -1,7 +1,7 @@
 //! A coach belongs to a town. Roads and border crossings share the same
 //! address space, so changing the active district never restarts a trip.
 use super::*;
-use std::collections::VecDeque;
+use std::{cmp::Reverse, collections::BinaryHeap};
 pub(super) type Node = (u16, Id);
 pub type Vehicle = (Id, Id, f32, &'static str, Option<u64>, u16);
 #[derive(Default, Clone, Debug, Serialize, Deserialize)]
@@ -199,8 +199,16 @@ impl City {
             return None;
         }
         let mut pred = BTreeMap::from([(start, start)]);
-        let mut q = VecDeque::from([start]);
-        while let Some(n) = q.pop_front() {
+        let mut best = BTreeMap::from([(start, 0u32)]);
+        let mut q = BinaryHeap::from([Reverse((0u32, start))]);
+        let mut congestion = BTreeMap::<Node, u32>::new();
+        for rig in self.rigs() {
+            *congestion.entry(rig.current()).or_default() += 16;
+        }
+        while let Some(Reverse((cost, n))) = q.pop() {
+            if best[&n] != cost {
+                continue;
+            }
             if n == end {
                 let mut path = vec![end];
                 let mut at = end;
@@ -221,13 +229,31 @@ impl City {
                 let Some(next) = size.address(a, b, 0) else {
                     continue;
                 };
-                if !pred.contains_key(&next)
+                if best.get(&next).is_none_or(|&old| old > cost + 8)
                     && self.regional_city(next.0).is_some_and(|c| {
                         open(c, next.1) || (relief && next.0 == end.0 && aid::trail(c, next.1))
                     })
                 {
-                    pred.insert(next, n);
-                    q.push_back(next);
+                    let c = self.regional_city(next.0)?;
+                    let rough = c.world.lots.get(&next.1).is_none_or(|l| l.kind == Road);
+                    let wet = matches!(c.weather(), "Heavy rain" | "Storm" | "Snow");
+                    let dark = !(360..1200).contains(&c.minute());
+                    let grade = survey::scout(c, next.1, next.1, c.day() as u32)
+                        .map_or(0, |s| u32::from(s.slope) / 12);
+                    let candidate = cost
+                        + 8
+                        + grade
+                        + if rough {
+                            4 + 4 * u32::from(wet) + 2 * u32::from(dark)
+                        } else {
+                            0
+                        }
+                        + congestion.get(&next).copied().unwrap_or_default();
+                    if best.get(&next).is_none_or(|&old| candidate < old) {
+                        best.insert(next, candidate);
+                        pred.insert(next, n);
+                        q.push(Reverse((candidate, next)));
+                    }
                 }
             }
         }
@@ -591,6 +617,30 @@ fn crew_is_one_real_resident_per_route() -> Result<(), String> {
     Ok(())
 }
 #[test]
+fn stone_detour_beats_long_dirt_track() -> Result<(), String> {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.found_region(Extent::Village);
+    let s = c.district_number();
+    for x in 50..=69 {
+        for z in 21..=22 {
+            c.world.lots.insert(
+                tile(x, z).unwrap(),
+                Lot {
+                    kind: if z == 21 { Road } else { Stone },
+                    progress: 6,
+                },
+            );
+        }
+    }
+    let a = (s, tile(50, 21).unwrap());
+    let b = (s, tile(69, 21).unwrap());
+    let route = c.route(a, b).unwrap();
+    assert!(route.contains(&(s, tile(59, 22).unwrap())));
+    c.world.lots.remove(&tile(59, 22).unwrap());
+    assert!(c.route(a, b).unwrap().contains(&(s, tile(59, 21).unwrap())));
+    Ok(())
+}
+#[test]
 fn border_routes_require_unbroken_roads() -> Result<(), String> {
     let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
     c.found_region(Extent::Village);
@@ -669,7 +719,13 @@ impl Traffic {
 }
 impl Rig {
     fn leg(&self) -> (Node, Node) {
-        (self.current(), self.next())
+        let (a, b) = (self.current(), self.next());
+        // Bridge decks are single file in both directions.
+        if (river_tile(a.1) || river_tile(b.1)) && a > b {
+            (b, a)
+        } else {
+            (a, b)
+        }
     }
     fn at_bay(&self) -> bool {
         self.index + 1 == self.road.len() && (!self.returning || self.wait > 0)
