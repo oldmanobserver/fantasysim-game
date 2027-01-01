@@ -151,6 +151,17 @@ impl Production {
         {
             return false;
         }
+        let mut trace = matches!(
+            good,
+            Coach | Cart | Wagon | Axle | Wheel | Nail | Iron | Leather | Tack | Boards
+        )
+        .then(|| {
+            Box::new(BuildTrace {
+                serial: 0,
+                makers: BTreeSet::new(),
+                sources: BTreeSet::new(),
+            })
+        });
         let mut quality = 100;
         let mut sources = Vec::new();
         for &(g, n) in inputs {
@@ -159,6 +170,13 @@ impl Production {
                 l.good == g && l.place == site && l.carrier.is_none() && l.reserved.is_none()
             }) {
                 quality = quality.min(l.quality);
+                if let Some(t) = &mut trace {
+                    t.sources.insert((g, l.origin));
+                    if let Some(part) = &l.trace {
+                        t.sources.extend(&part.sources);
+                        t.makers.extend(&part.makers);
+                    }
+                }
                 sources.push((g, l.origin, need.min(l.units)));
                 need = need.saturating_sub(l.units);
                 if need == 0 {
@@ -168,7 +186,12 @@ impl Production {
             self.use_units(site, g, n);
         }
         let key = self.deposit(site, good, 1, day);
-        self.lots.get_mut(&key).unwrap().quality = quality;
+        let lot = self.lots.get_mut(&key).unwrap();
+        lot.quality = quality;
+        if let Some(t) = &mut trace {
+            t.serial = key;
+        }
+        lot.trace = trace;
         let scrap = match good {
             Coat | Tent | Shoes => Some(Rags),
             Bed | Chair | Wheel | Table | Axle => Some(Offcut),
@@ -600,4 +623,44 @@ fn coachworks_completes_running_gear_before_upholstery() {
     assert_eq!(p.available(1, Coach), 1);
     assert_eq!(p.available(1, Wagon), 0);
     assert!(p.balanced());
+}
+
+#[test]
+fn delivered_coach_keeps_chassis_and_timber_provenance() {
+    let mut p = Production::default();
+    p.deposit(4, Timber, 4, 1);
+    for _ in 0..4 {
+        assert!(p.make(4, 2, (Boards, &[(Timber, 1)])));
+    }
+    for l in p.lots.values_mut() {
+        l.place = 5;
+        l.owner = 5;
+    }
+    for (g, n) in [
+        (Wheel, 4),
+        (Iron, 2),
+        (Axle, 2),
+        (Nail, 1),
+        (Leather, 1),
+        (Cloth, 2),
+        (Chair, 1),
+    ] {
+        p.deposit(5, g, n, 3);
+    }
+    assert!(p.make(5, 4, RECIPES[1]));
+    assert!(p.make(5, 5, RECIPES[0]));
+    let k = p.next;
+    let l = p.lots.get_mut(&k).unwrap();
+    l.owner = 6;
+    l.place = 6;
+    let mut q: Production = serde_json::from_slice(&serde_json::to_vec(&p).unwrap()).unwrap();
+    let (builder, t) = q.body_lot(6, Coach).unwrap();
+    let t = t.unwrap();
+    assert_eq!((builder, t.serial), (5, k));
+    for source in [(Timber, 4), (Iron, 5), (Leather, 5), (Wagon, 5)] {
+        assert!(t.sources.contains(&source));
+    }
+    assert!(q.take_goods(6, Coach, 1));
+    assert!(q.body_lot(6, Coach).is_none());
+    assert!(q.balanced());
 }

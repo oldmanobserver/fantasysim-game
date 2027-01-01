@@ -12,6 +12,8 @@ pub(in crate::meadow) struct Conveyance {
     pub(super) recalled: bool,
     pub(super) body: Good,
     pub(super) builder: Id,
+    #[serde(default)]
+    pub(super) title: Option<Box<economy::production::BuildTrace>>,
     pub(super) owner: Id,
     pub(super) team: Animal,
     pub(super) remaining: u32,
@@ -71,6 +73,7 @@ impl Conveyance {
             && self.team.origin < SIZE
             && self.owner < SIZE
             && self.builder < SIZE
+            && self.title.as_ref().is_none_or(|t| t.valid())
             && matches!(self.body, Good::Coach | Good::Wagon | Good::Cart)
             && (!self.private || self.body == Good::Coach)
             && (!self.covered || self.body == Good::Wagon)
@@ -99,6 +102,7 @@ impl City {
                 recalled: false,
                 body,
                 builder: at,
+                title: None,
                 owner: at,
                 team: Animal {
                     serial: (u64::from(self.district_number()) << 48)
@@ -177,6 +181,7 @@ impl City {
                 .map(|l| l.place)
         };
         let place = site(body)?;
+        let (builder, title) = p.body_lot(place, body)?;
         let tack = site(Good::Tack)?;
         let hull = if barge {
             Some(site(Good::Boards).filter(|&i| p.available(i, Good::Boards) >= 12)?)
@@ -201,7 +206,8 @@ impl City {
             recalled: false,
             body,
             owner: place,
-            builder: place,
+            builder,
+            title,
             team,
             remaining: 4096,
             fodder: 0,

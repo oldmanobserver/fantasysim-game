@@ -140,7 +140,7 @@ impl Production {
             self.sheds.insert(site);
             return;
         }
-        if self.available(site, Boards) < 16 && self.use_units(site, Timber, 1) {
+        if self.available(site, Boards) < 16 && self.make(site, day, (Boards, &[(Timber, 1)])) {
             let mut used = false;
             self.lots.retain(|_, l| {
                 if !used
@@ -162,7 +162,6 @@ impl Production {
                 }
                 true
             });
-            self.deposit(site, Boards, 1, day);
         }
     }
 }

@@ -68,9 +68,27 @@ pub enum Good {
     Dye,
 }
 use Good::*;
+/// Local lot identity and upstream workshops travel with parts and the finished chassis.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(in crate::meadow) struct BuildTrace {
+    pub serial: u64,
+    makers: BTreeSet<u64>,
+    sources: BTreeSet<(Good, Id)>,
+}
+impl BuildTrace {
+    pub(in crate::meadow) fn valid(&self) -> bool {
+        self.serial > 0
+            && !self.sources.is_empty()
+            && self.sources.iter().all(|(_, site)| *site < SIZE)
+            && !self.makers.contains(&0)
+    }
+}
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LotStock {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(in crate::meadow) trace: Option<Box<BuildTrace>>,
     #[serde(default)]
     price: i64,
     pub good: Good,
@@ -155,6 +173,16 @@ struct Batch {
     inputs: Vec<(Good, Id, u16)>,
 }
 impl Production {
+    pub(in crate::meadow) fn body_lot(
+        &self,
+        site: Id,
+        good: Good,
+    ) -> Option<(Id, Option<Box<BuildTrace>>)> {
+        let lot = self.lots.values().find(|l| {
+            l.place == site && l.good == good && l.reserved.is_none() && l.carrier.is_none()
+        })?;
+        Some((lot.origin, lot.trace.clone()))
+    }
     pub fn latest_batch(&self, site: Id) -> Option<String> {
         let batch = self.batches.get(&site)?;
         let sources = batch
@@ -205,6 +233,7 @@ impl Production {
             self.next,
             LotStock {
                 price: 0,
+                trace: None,
                 good: g,
                 units: n,
                 origin: at,
@@ -331,6 +360,9 @@ impl Production {
                     && key <= self.next
                     && l.units > 0
                     && l.quality <= 100
+                    && l.trace
+                        .as_ref()
+                        .is_none_or(|t| t.serial == key && t.valid())
                     && l.day <= c.day()
                     && l.origin < SIZE
                     && (c.world.plots.contains_key(&l.place) || self.picked.contains(&key))
@@ -902,7 +934,13 @@ impl Production {
             if kind == Industry && !c.extraction(site) {
                 let grade = self.artisan_grade(people, &c.world.careers, site, day);
                 if !self.lessons.contains_key(&site) {
+                    let previous = self.next;
                     self.commission(site, day, grade);
+                    for lot in self.lots.range_mut(previous + 1..).map(|(_, l)| l) {
+                        if let Some(trace) = &mut lot.trace {
+                            trace.makers.extend(people.iter().copied());
+                        }
+                    }
                 }
                 if e.spares < 12 && self.take_goods(site, Kit, 1) {
                     e.spares += 1;
