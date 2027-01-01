@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import platform
+import os
 import json
 import math
 import re
@@ -138,6 +139,22 @@ def gate(path, result, percent=15, floor_us=500):
     return regressions(json.loads(path.read_text(encoding='utf8')), result, percent, floor_us), True
 
 
+def verify_archives(folder, out):
+    previous = os.environ.get('OBSERVER_REFERENCE_DIR')
+    try:
+        os.environ['OBSERVER_REFERENCE_DIR'] = str(folder.resolve())
+        if not folder.exists():
+            stress('observer-sim', ['capture_reference_archives'], out/'capture.log')
+        log = stress('observer-sim', ['match_reference_archives'], out/'replay.log')
+        if log.count('Exact match rows=') != 4:
+            raise ValueError("Expected four deterministic city checkpoints")
+    finally:
+        if previous is None:
+            del os.environ['OBSERVER_REFERENCE_DIR']
+        else:
+            os.environ['OBSERVER_REFERENCE_DIR'] = previous
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--repeat', type=int, default=3)
@@ -155,6 +172,8 @@ def main():
     args.out.mkdir(parents=True, exist_ok=False)
     exe = ROOT/'target/release/fantasy-observer.exe'
     run('cargo','build','--release','--locked','-p','observer-preview','--bin','fantasy-observer')
+    if args.milestone:
+        verify_archives(ROOT/'target/performance-reference/cities',args.out)
     runs = []
     for n in range(args.repeat):
         sample = json.loads(run(str(exe), '--metro-check').splitlines()[-1])
