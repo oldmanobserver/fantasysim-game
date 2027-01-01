@@ -1310,7 +1310,7 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
             zoning::target(c, [a, b, e - a, f - b], pulse);
         }
     }
-    let x = if g.zone_active() || g.tray == 7 {
+    let x = if g.zone_active() || matches!(g.tray, 3 | 7) {
         306.
     } else {
         232.

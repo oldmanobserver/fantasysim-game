@@ -230,6 +230,19 @@ fn settlement_choices_and_layouts() {
 }
 
 #[test]
+fn clinic_price_clears_lesson() {
+    let mut g = town();
+    g.walk_opening(23);
+    panel::draw(&mut g);
+    let bounds = |button| g.buttons.iter().find(|(_, b)| *b == button).unwrap().0;
+    let [left, _, width, _] = bounds(Tool(Clinic));
+    let lesson_left = bounds(LeaveLesson)[0] - 517.;
+    assert!(lesson_left > left + width + 5.);
+    click(&mut g, Tool(Clinic));
+    assert_eq!(g.lesson, Some(24));
+}
+
+#[test]
 fn settlement_interruption_at_every_step() {
     for i in 0..settlement::OPENING.len() {
         let mut g = town();
