@@ -314,6 +314,33 @@ impl City {
             "Driving"
         })
     }
+    pub fn service_book(&self, site: u16) -> Vec<String> {
+        self.rigs()
+            .iter()
+            .filter(|r| r.road[0].0 == site)
+            .map(|r| {
+                let legs = r.road.len() - 1;
+                let cost = 1 + legs / 30;
+                let charge = if r.passenger.is_some()
+                    && r.teammates.is_empty()
+                    && !matches!(r.outing, passengers::Outing::School)
+                {
+                    format!("Fare {cost}")
+                } else if let Some(w) = self.wagons().iter().find(|&&w| r.carrying(w)) {
+                    format!("Freight {}", w.price.saturating_sub(2 * w.units))
+                } else {
+                    "Charter".into()
+                };
+                format!(
+                    "{} / round trip {} legs / wage {} / {}",
+                    r.outing.label(),
+                    legs * 2,
+                    cost,
+                    charge
+                )
+            })
+            .collect()
+    }
     pub fn crew_report(&self, site: u16) -> Option<[String; 2]> {
         let r = self
             .rigs()

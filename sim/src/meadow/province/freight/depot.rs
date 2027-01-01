@@ -435,7 +435,7 @@ impl City {
         } else {
             self.checkout(from, true, false)?
         };
-        if buy || v.private {
+        {
             let c = if self.district_number() == from {
                 self
             } else {
@@ -472,6 +472,30 @@ impl City {
             team.covered = p.take_goods(site, Good::Cloth, 2);
         }
     }
+}
+#[test]
+fn return_ticket_debits_only_uncommitted_funds() -> Result<(), String> {
+    let (mut c, from, _) = market::pair()?;
+    c.enter_district(from)?;
+    let h = c.world.economy.residents.values().next().unwrap().home;
+    let a = c.world.finance.households.entry(h).or_default();
+    a.cash = 5;
+    a.emergency_due = 4;
+    let balance = c.world.finance.cash;
+    let teams = c.world.creator.depot.len();
+    assert!(c.passenger_carriage(from, h, 45).is_none());
+    assert_eq!(teams, c.world.creator.depot.len());
+    c.world
+        .finance
+        .households
+        .get_mut(&h)
+        .unwrap()
+        .emergency_due = 3;
+    let v = c.passenger_carriage(from, h, 45).unwrap();
+    assert!(!v.private);
+    assert_eq!(c.world.finance.cash, balance + 2);
+    assert_eq!(c.world.finance.households[&h].cash, 3);
+    Ok(())
 }
 #[test]
 fn private_owner_pays_and_public_cannot_rebook_the_carriage() -> Result<(), String> {
