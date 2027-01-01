@@ -68,6 +68,7 @@ pub struct LotStock {
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Production {
+    pub soil: BTreeMap<Id, Soil>,
     pub farms: BTreeMap<Id, Holding>,
     pub sales: u64,
     sheds: BTreeSet<Id>,
@@ -139,6 +140,7 @@ impl Production {
             })
     }
     pub(super) fn retain(&mut self, sites: &BTreeMap<Id, Use>) {
+        self.soil.retain(|id, _| sites.get(id) == Some(&Farms));
         self.farms.retain(|id, _| sites.get(id) == Some(&Farms));
         self.sheds.retain(|id| sites.contains_key(id));
         self.lots.retain(|_, l| {
@@ -316,6 +318,20 @@ impl Production {
                 self.farms
                     .entry(site)
                     .or_insert_with(|| Holding::new(area, grazing));
+            }
+            if kind == Farms {
+                if let std::collections::btree_map::Entry::Vacant(ent) = self.soil.entry(site) {
+                    ent.insert(Soil {
+                        fertility: u16::from(s.soil),
+                        ..Default::default()
+                    });
+                    if let Some(n) = e.stock.get_mut(&site).filter(|n| **n > 12) {
+                        *n -= 1;
+                        e.consumed += 1;
+                        self.deposit(site, Seed, 1, day);
+                    }
+                }
+                self.tend(site, day, hands, c.weather());
             }
             // next shift
         }
@@ -584,4 +600,84 @@ fn pasture_competes_with_fields() {
     assert!(p.farms.get_mut(&2).unwrap().graze(7));
     assert_eq!(p.crop_share(2, 140), 70);
     assert!(!p.farms.get_mut(&2).unwrap().graze(20));
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Soil {
+    pub planted: u16,
+    pub fertility: u16,
+    pub water: u16,
+    pub harvested: u16,
+}
+impl Production {
+    fn tend(&mut self, site: Id, day: u64, workers: u16, weather: &str) {
+        let date = (day - 1) % seasons::YEAR;
+        let f = &self.farms[&site];
+        let fields = f.fields;
+        let grazing = f.pasture;
+        if date < 270
+            && grazing > 0
+            && weather != "Drought"
+            && self.available(site, Hay) < u32::from(grazing) * 14
+        {
+            self.deposit(site, Hay, grazing, day);
+        }
+        let mut soil = self.soil.remove(&site).unwrap_or_default();
+        if date < 90 && soil.planted < fields {
+            let n = workers
+                .min(fields - soil.planted)
+                .min(self.available(site, Seed) as u16);
+            if n > 0 && self.use_units(site, Seed, n) {
+                soil.planted += n;
+            }
+        }
+        if date < 180 && soil.planted > 0 {
+            if weather != "Drought" || self.use_units(site, Water, 1) {
+                soil.water = soil.water.saturating_add(1);
+            }
+            if self.use_units(site, Manure, 1) {
+                soil.fertility = (soil.fertility + 1).min(100);
+            }
+        }
+        if (180..270).contains(&date) && soil.planted > 0 {
+            let n = workers.min(soil.planted);
+            soil.planted -= n;
+            let yield_n = n * (soil.fertility / 20 + 1) * soil.water.min(90) / 90;
+            if yield_n > 0 {
+                self.deposit(site, Grain, yield_n, day);
+                soil.harvested += yield_n;
+                soil.fertility = soil.fertility.saturating_sub(n);
+            }
+        }
+        if date >= 270 {
+            soil.planted = 0;
+            soil.water = 0;
+        }
+        if date == 0 {
+            soil.harvested = 0;
+            soil.fertility = (soil.fertility + 5).min(100);
+        }
+        if self.available(site, Seed) < u32::from(fields) && self.use_units(site, Grain, 1) {
+            self.deposit(site, Seed, 1, day);
+        }
+        self.soil.insert(site, soil);
+    }
+}
+#[test]
+fn seed_and_irrigation_limit_crop() {
+    for (seed, weather, success) in [
+        (1, "Showers", true),
+        (0, "Showers", false),
+        (1, "Drought", false),
+    ] {
+        let mut p = Production::default();
+        p.farms.insert(4, Holding::new(2, 0));
+        if seed > 0 {
+            p.deposit(4, Seed, seed, 1);
+        }
+        for d in 1..=200 {
+            p.tend(4, d, 1, weather);
+        }
+        assert_eq!(p.soil[&4].harvested > 0, success);
+    }
 }
