@@ -4,6 +4,8 @@ use crate::meadow::{seasons::climate, survey::scout};
 pub struct Winter {
     pub late_days: u32,
     pub rationed: u32,
+    #[serde(default)]
+    pub seed_eaten: u32,
     pub short_days: u32,
     pub abandoned: bool,
     #[serde(default)]
@@ -26,10 +28,11 @@ impl Camp {
             return "Awaiting aid / need relief funds and open market nearby".into();
         }
         format!(
-            "{}d food / {} to frost / {} seed / {} hay / {} cold / {} rescues",
+            "{}d food / {} to frost / {} seed ({} eaten) / {} hay / {} cold / {} rescues",
             self.food_days(),
             days,
             self.stores.seed,
+            self.winter.seed_eaten,
             self.stores.fodder,
             self.winter.cold_nights,
             self.winter.rescues
@@ -41,6 +44,23 @@ impl Camp {
             self.home.dried -= portions;
             self.cooked += portions;
             return Some(Duty::Share);
+        }
+        // Only sacrifice spring planting after a missed meal when all
+        // ordinary reserves, including family stocks, are exhausted.
+        if self.hungry > 0
+            && self.stores.food == 0
+            && self.cargo.food == 0
+            && self.cooked < self.people.len() as u32
+            && self.stores.seed > 0
+            && self.stores.fuel > 0
+            && self.village.grain.values().all(|n| *n == 0)
+        {
+            let portions = self.stores.seed.min(self.people.len() as u32 - self.cooked);
+            self.stores.seed -= portions;
+            self.stores.fuel -= 1;
+            self.cooked += portions;
+            self.winter.seed_eaten = self.winter.seed_eaten.saturating_add(portions);
+            return Some(Duty::Cook);
         }
         if self.stores.cloth > 0 && !self.people[&id].clothing {
             self.stores.cloth -= 1;
@@ -128,4 +148,25 @@ fn spring_and_failed_late_landing() {
     }
     assert!(late.winter.abandoned && late.winter.cold_nights >= 7);
     assert_eq!(late.people.len(), 6);
+}
+
+#[test]
+fn seed_grain_is_last_resort_and_reduces_planting() {
+    let (city, mut c) = tests::camp(Scenario::Wilderness);
+    c.cargo = Stores::default();
+    c.stores.seed = 8;
+    c.stores.fuel = 1;
+    assert_eq!(c.prepare(&city, 271, 1), None);
+    c.hungry = 6;
+    c.village.grain.insert(1, 2);
+    assert_eq!(c.prepare(&city, 271, 1), None);
+    c.village.grain.clear();
+    assert_eq!(c.prepare(&city, 271, 1), Some(Duty::Cook));
+    assert_eq!((c.cooked, c.stores.fuel, c.winter.seed_eaten), (6, 0, 6));
+    let mut restored: Camp = serde_json::from_slice(&serde_json::to_vec(&c).unwrap()).unwrap();
+    restored.stores.food = 20;
+    restored.home.beams = 24;
+    restored.home.fenced = true;
+    assert_eq!(restored.build(&city, 361, 1), Some(Duty::Sow));
+    assert_eq!(restored.home.planted + restored.stores.seed, 2);
 }
