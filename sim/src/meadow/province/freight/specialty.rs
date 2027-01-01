@@ -103,6 +103,7 @@ impl City {
             teammates: Vec::new(),
             passenger: None,
             driver: Some(driver),
+            sale: None,
             venue: None,
             outing: Default::default(),
             tools: true,

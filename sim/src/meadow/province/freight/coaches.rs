@@ -19,6 +19,8 @@ pub(super) struct Rig {
     pub(super) passenger: Option<u64>,
     pub(super) driver: Option<u64>,
     #[serde(default)]
+    pub(super) sale: Option<horses::Sale>,
+    #[serde(default)]
     pub(super) outing: passengers::Outing,
     #[serde(default)]
     pub(super) venue: Option<Id>,
@@ -63,6 +65,9 @@ impl Rig {
 impl Rig {
     // Loading rules stay attached to the vehicle on its empty return.
     fn manifest(&self) -> String {
+        if self.sale.is_some() {
+            return "Trained horse".into();
+        }
         let load = if self.returning {
             0
         } else if self.tools {
@@ -369,6 +374,7 @@ fn border_routes_require_unbroken_roads() -> Result<(), String> {
         teammates: Vec::new(),
         passenger: Some(1),
         driver: None,
+        sale: None,
         venue: None,
         outing: Default::default(),
         tools: false,
@@ -384,6 +390,7 @@ fn border_routes_require_unbroken_roads() -> Result<(), String> {
 impl Rig {
     pub(super) fn carrying(&self, w: Wagon) -> bool {
         !self.returning
+            && self.sale.is_none()
             && !self.tools
             && self.passenger.is_none()
             && self.road[0].0 == w.from
@@ -539,6 +546,10 @@ impl City {
             if r.index + 1 < r.road.len() {
                 r.index += 1;
             }
+            if r.sale.is_some() && r.index + 1 == r.road.len() {
+                self.accept_horse(r);
+                return true;
+            }
             if r.passenger.is_some() && r.index + 1 == r.road.len() {
                 if r.teammates.is_empty() {
                     self.spend_at_stop(r);
@@ -591,6 +602,7 @@ fn cart_waits_at_closed_border_and_returns() -> Result<(), String> {
         teammates: Vec::new(),
         passenger: None,
         driver: None,
+        sale: None,
         venue: None,
         outing: Default::default(),
         tools: false,

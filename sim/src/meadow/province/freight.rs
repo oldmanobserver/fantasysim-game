@@ -4,6 +4,7 @@ use super::*;
 use coaches::{Node, Rig};
 pub const LOAD: u32 = 8;
 mod coaches;
+mod horses;
 mod market;
 mod passengers;
 mod specialty;
@@ -167,6 +168,7 @@ impl City {
                 teammates: Vec::new(),
                 passenger: None,
                 driver,
+                sale: None,
                 venue: None,
                 outing: if road.windows(2).any(|w| water::seam(w[0], w[1])) {
                     passengers::Outing::Barge

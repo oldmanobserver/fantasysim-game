@@ -101,6 +101,7 @@ impl City {
             index: 0,
             passenger: team.pop(),
             driver: Some(driver),
+            sale: None,
             teammates: team,
             tools: false,
             venue: Some(stadium),

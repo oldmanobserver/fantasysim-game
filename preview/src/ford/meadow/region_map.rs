@@ -9,6 +9,7 @@ pub(super) enum Op {
     Enter,
     Send,
     Extend,
+    SellHorse,
     Rename,
 }
 impl Meadow {
@@ -21,6 +22,14 @@ impl Meadow {
             self.menu.town_name_draft = None;
         }
         match op {
+            Op::SellHorse => {
+                if let Some(k) = self.regional_selection {
+                    self.message = match self.city.sell_horse(k) {
+                        Ok(()) => "Horse sale dispatched".into(),
+                        Err(reason) => reason.into(),
+                    };
+                }
+            }
             Op::Rename => {
                 let Some(k) = self.regional_selection else {
                     return;
@@ -382,7 +391,16 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
             } else {
                 format!("Town  {wards} wards / {people} people")
             };
-            c.text(l + 173., 422., 0, &line, GOLD);
+            if let Some(price) = (!editing).then(|| city.horse_quote(k).ok()).flatten() {
+                c.button(
+                    [l + 173., 409., 325., 41.],
+                    &format!("Sell trained horse +{price}"),
+                    Button::RegionMap(Op::SellHorse),
+                    false,
+                );
+            } else {
+                c.text(l + 173., 422., 0, &line, GOLD);
+            }
         } else if city.can_extend(k) {
             c.button(
                 [l + 10., 409., 495., 41.],
