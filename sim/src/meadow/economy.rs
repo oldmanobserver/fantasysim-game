@@ -834,7 +834,19 @@ impl City {
         let crop = self.crop_percent();
         let mut mouths = BTreeMap::<Id, u32>::new();
         let mut attending = BTreeSet::new();
-        for r in e.residents.values() {
+        let mut needs = BTreeMap::<Id, [u32; 2]>::new();
+        for (&id, r) in &e.residents {
+            // Home food and baskets are fixed between meals and freight.
+            // Count each pantry in its walking district only once.
+            if advance && buyer(r.home) == id {
+                if let Some(net) = network_for(self, r.home) {
+                    let held = e.stock[&r.home] + if self.on_duty(id) { 0 } else { r.basket };
+                    let count = household_size(self, r.home);
+                    let row = needs.entry(net).or_default();
+                    row[0] += count.saturating_sub(held);
+                    row[1] += (2 * count).saturating_sub(held);
+                }
+            }
             if let Some(net) = entrance(self, r.home)
                 .map(|d| self.freight_net[d as usize])
                 .filter(|&d| d != SIZE)
@@ -962,25 +974,6 @@ impl City {
         for &id in markets.values().flatten() {
             if let Some(key) = self.freight_district(id) {
                 depots.entry(key).or_default().push(id);
-            }
-        }
-        // Lifts can serve several separate walking districts. Count each
-        // pantry and returning basket once, where it can actually be eaten.
-        let mut needs = BTreeMap::<Id, [u32; 2]>::new();
-        if advance {
-            for (&home, head) in &heads {
-                if let Some(net) = network_for(self, home) {
-                    let held = e.stock[&home]
-                        + if self.on_duty(*head) {
-                            0
-                        } else {
-                            e.residents[head].basket
-                        };
-                    let count = household_size(self, home);
-                    let row = needs.entry(net).or_default();
-                    row[0] += count.saturating_sub(held);
-                    row[1] += (2 * count).saturating_sub(held);
-                }
             }
         }
         let received = e.received;
