@@ -132,40 +132,52 @@ impl City {
             graph.entry(a).or_default().insert(b);
             graph.entry(b).or_default().insert(a);
         }
+        // Each buyer is processed once. Orders dispatched below only
+        // affect that buyer's remaining demand and the seller's stock.
+        let mut inbound = BTreeMap::<u16, u64>::new();
+        for wagon in self.wagons() {
+            *inbound.entry(wagon.to).or_default() += u64::from(wagon.units);
+        }
+        let mut regions = BTreeMap::<u16, usize>::new();
+        let mut markets = Vec::<Vec<u16>>::new();
+        let mut surplus = BTreeMap::new();
         for &to in graph.keys() {
             let buyer = self.regional_city(to).unwrap();
             let Some(shop) = terminal(buyer, false) else {
                 continue;
             };
-            let incoming = self
-                .wagons()
-                .iter()
-                .filter(|w| w.to == to)
-                .map(|w| u64::from(w.units))
-                .sum::<u64>();
+            let incoming = inbound.get(&to).copied().unwrap_or_default();
             let target = u64::from(buyer.total.people) * 2;
             let mut need =
                 target.saturating_sub(u64::from(buyer.world.economy.stock[&shop]) + incoming);
             if need == 0 {
                 continue;
             }
-            let mut seen = BTreeSet::from([to]);
-            let mut queue = VecDeque::from([to]);
+            // Discover each component lazily on its first actual shortage.
+            if let std::collections::btree_map::Entry::Vacant(entry) = regions.entry(to) {
+                let mut connected = Vec::new();
+                entry.insert(markets.len());
+                let mut queue = VecDeque::from([to]);
+                while let Some(site) = queue.pop_front() {
+                    connected.push(site);
+                    for &next in &graph[&site] {
+                        if regions.insert(next, markets.len()).is_none() {
+                            queue.push_back(next);
+                        }
+                    }
+                }
+                markets.push(connected);
+            }
             let mut bids = Vec::new();
             let mut cheapest = None;
-            while let Some(from) = queue.pop_front() {
-                if from != to && self.surplus(from) > 0 {
+            for &from in &markets[regions[&to]] {
+                if from != to && *surplus.entry(from).or_insert_with(|| self.surplus(from)) > 0 {
                     if let Ok((w, path)) = self.quote_from(from, to, self.region_size().unwrap()) {
                         let bid = (w.price * 1000 / w.units, w.due, from);
                         if cheapest.as_ref().is_none_or(|(best, _)| bid < *best) {
                             cheapest = Some((bid, (w, path)));
                         }
                         bids.push(bid);
-                    }
-                }
-                for &site in &graph[&from] {
-                    if seen.insert(site) {
-                        queue.push_back(site);
                     }
                 }
             }
@@ -183,6 +195,7 @@ impl City {
                     self.fill_order(seller, to, demand)
                 };
                 if let Ok(order) = result {
+                    surplus.remove(&seller);
                     need -= u64::from(order.units);
                     if need == 0 {
                         break;
