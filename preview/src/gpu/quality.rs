@@ -244,11 +244,14 @@ fn visibility_offscreen() -> Result<(), Box<dyn std::error::Error>> {
         gpu.buildings = Default::default();
         vale.refresh();
         vale.render(&mut gpu, w, h);
+        let board_surface = gpu.board_surface;
+        gpu.board_surface = gpu.studio.as_ref().map_or(0, |b| b.1);
         let bounds = std::mem::take(&mut gpu.bounds);
         gpu.bounds = std::array::from_fn(|i| bounds[i].iter().map(|_| None).collect());
         gpu.draw(&color, &depth, &camera, 12., 1.);
         let expected = gpu.save_frame(&color, &out, &format!("{name}_all"))?;
         gpu.bounds = bounds;
+        gpu.board_surface = board_surface;
         gpu.plain_blocks = false;
         gpu.buildings = Default::default();
         let changed = actual.iter().zip(&expected).filter(|(a, b)| a != b).count();

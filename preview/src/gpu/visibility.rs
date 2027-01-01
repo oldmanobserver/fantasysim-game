@@ -1,6 +1,30 @@
 //! Static geometry has no plant transform. Conservative clip-plane tests
 //! preserve batches straddling the eye or any screen edge.
 use glam::{Mat4, Vec3};
+// Keep mixed triangles and every possible clip-space override. The terrain
+// builder appends immutable bedrock after all surface terrain.
+pub(super) fn surface_count(vertices: &[[f32; 6]]) -> u32 {
+    let buried = vertices
+        .rchunks_exact(3)
+        .take_while(|tri| {
+            tri.iter()
+                .all(|&[_, y, _, tag, _, _]| y < -2.51 && tag - 8192. > -1.49)
+        })
+        .count();
+    (vertices.len() - 3 * buried) as u32
+}
+#[test]
+fn bedrock_suffix_leaves_mixed_cables_and_openings() {
+    let mut v = [[0., -8., 0., 8193., 0., 0.]; 12];
+    assert_eq!(surface_count(&v), 0);
+    v[1][3] = 1.;
+    assert_eq!(surface_count(&v), 3);
+    v[5][1] = -2.5;
+    assert_eq!(surface_count(&v), 6);
+    v[8][3] = 8190.;
+    assert_eq!(surface_count(&v), 9);
+}
+
 pub(super) struct Bounds {
     lo: Vec3,
     hi: Vec3,

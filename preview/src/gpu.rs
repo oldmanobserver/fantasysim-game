@@ -167,6 +167,7 @@ pub struct Gpu {
     reduced: bool,
     wind_time: Option<f32>,
     studio: Option<Batch>,
+    board_surface: u32,
     pub gallery: u32,
     hud: Option<Batch>,
     pub device: Device,
@@ -432,6 +433,7 @@ impl Gpu {
             buildings: Default::default(),
             hud: None,
             studio: None,
+            board_surface: 0,
             gallery: 0,
             device,
             queue,
@@ -483,6 +485,7 @@ impl Gpu {
         self.density = 1;
         self.gallery = 0;
         self.lighting = None;
+        self.board_surface = visibility::surface_count(&m.0);
         self.studio = Some(upload(&self.device, &m.0));
     }
     pub fn layer(&mut self, index: usize, m: &scene::Mesh) {
@@ -876,11 +879,21 @@ impl Gpu {
             pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &self.group, &[]);
             pass.set_vertex_buffer(1, self.plants.identity.slice(..));
+            // The color pass would discard the buried suffix. Shadows still
+            // receive the complete board, including during the descent.
+            if let Some((buffer, count)) = self.studio.as_ref().filter(|_| self.gallery == 0) {
+                let visible = if self.vale && (0.0..100.).contains(&data[67]) {
+                    self.board_surface
+                } else {
+                    *count
+                };
+                pass.set_vertex_buffer(0, buffer.slice(..));
+                pass.draw(0..visible, 0..1);
+            }
             for (batch, plan) in self
                 .tiles
                 .values()
                 .filter(|_| !studio)
-                .chain(self.studio.iter())
                 .map(|b| (b, None))
                 .chain(
                     self.layers

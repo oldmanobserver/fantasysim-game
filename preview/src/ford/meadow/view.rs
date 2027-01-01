@@ -524,7 +524,7 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
         if layer == g.layer
             && !squares.contains(&id)
             && g.hidden.binary_search(&id).is_ok()
-            && interior::interior_key(g).is_none_or(|(root, _)| root != id)
+            && open_site != Some(id)
         {
             for cell in g.city.property(id) {
                 rect(&mut m, point(cell), 1.98, 1.98, [0.42, 0.38, 0.25]);
@@ -802,7 +802,7 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
             }
             architecture::pennant(&mut m, p, w, g.city.zone_rule(id));
         }
-        if layer == g.layer
+        if open_site == Some(id)
             && l.built()
             && !l.kind.road()
             && (!squares.contains(&id) || interior::visit::room_for(g) == Some(id))
