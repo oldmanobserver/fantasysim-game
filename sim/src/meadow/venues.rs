@@ -588,33 +588,10 @@ impl StreetLife {
                 {
                     continue;
                 }
-                if !city.world.services.sites[&site].crew().iter().any(|who| {
-                    residents
-                        .get(who)
-                        .is_some_and(|r| !r.blocked && !city.riding(*who) && !city.on_duty(*who))
-                }) {
-                    continue;
-                }
-                let Some(shop) = *stands.entry(site).or_insert_with(|| {
-                    let net = city.district(site)?;
-                    stock
-                        .iter()
-                        .filter_map(|(&id, &n)| {
-                            (n > 12
-                                && city
-                                    .world
-                                    .lots
-                                    .get(&id)
-                                    .is_some_and(|l| l.kind == Commerce && l.built())
-                                && city.world.society.open(id)
-                                && city.world.enterprises.open(id)
-                                && city.district(id) == Some(net))
-                            .then_some(id)
-                        })
-                        .min_by_key(|id| {
-                            (site % SIDE).abs_diff(id % SIDE) + (site / SIDE).abs_diff(id / SIDE)
-                        })
-                }) else {
+                let Some(shop) = *stands
+                    .entry(site)
+                    .or_insert_with(|| city.concession_supplier(site, residents, stock))
+                else {
                     continue;
                 };
                 shop
@@ -900,6 +877,45 @@ impl City {
         }
         active
     }
+    fn concession_supplier(
+        &self,
+        site: Id,
+        residents: &BTreeMap<u64, Resident>,
+        stock: &BTreeMap<Id, u32>,
+    ) -> Option<Id> {
+        let city = self;
+        let gate = self.service_road(site)?;
+        if !self.sport_open(site)
+            || !self.world.services.sites[&site].crew().iter().any(|who| {
+                residents.get(who).is_some_and(|r| {
+                    !r.blocked
+                        && r.target == Some(site)
+                        && r.at == gate
+                        && r.next == gate
+                        && !self.riding(*who)
+                        && !self.on_duty(*who)
+                })
+            })
+        {
+            return None;
+        }
+        let net = city.district(site)?;
+        stock
+            .iter()
+            .filter_map(|(&id, &n)| {
+                (n > 12
+                    && city
+                        .world
+                        .lots
+                        .get(&id)
+                        .is_some_and(|l| l.kind == Commerce && l.built())
+                    && city.world.society.open(id)
+                    && city.world.enterprises.open(id)
+                    && city.district(id) == Some(net))
+                .then_some(id)
+            })
+            .min_by_key(|id| (site % SIDE).abs_diff(id % SIDE) + (site / SIDE).abs_diff(id / SIDE))
+    }
     pub fn venue_attendance(&self, id: Id) -> u32 {
         self.venue_guests(id).count() as u32
     }
@@ -926,8 +942,25 @@ impl City {
     pub fn venue_lines(&self, id: Id) -> Vec<String> {
         if let Some(sport) = self.sport_at(id) {
             let site = &self.world.services.sites[&id];
+            let e = &self.world.economy;
+            let concessions = if !self.fixture_live(id) {
+                "Concessions closed".to_string()
+            } else {
+                self.concession_supplier(id, &e.residents, &e.stock)
+                    .map_or_else(
+                        || "Concessions need crew or supplies".into(),
+                        |shop| {
+                            format!(
+                                "{} · {} spare portions",
+                                self.venue_name(shop),
+                                e.stock[&shop].saturating_sub(12)
+                            )
+                        },
+                    )
+            };
             let mut lines = vec![
                 self.venue_name(id),
+                concessions,
                 format!("Civic building    {} staff", site.staff),
                 self.sport_status(id),
                 format!(
@@ -1392,6 +1425,12 @@ mod tests {
         guests.retain(|_, r| r.target == Some(arena));
         assert!(guests.len() > 1);
         e.stock.insert(shop, 13);
+        let mut unstaffed = guests.clone();
+        for who in c.world.services.sites[&arena].crew() {
+            unstaffed.remove(who);
+        }
+        assert!(e.life.dining(&unstaffed, &c, &mut e.stock).is_empty());
+        assert_eq!(e.stock[&shop], 13);
         let diners = e.life.dining(&guests, &c, &mut e.stock);
         assert_eq!(diners.values().sum::<u32>(), 1);
         assert_eq!(e.stock[&shop], 12);
