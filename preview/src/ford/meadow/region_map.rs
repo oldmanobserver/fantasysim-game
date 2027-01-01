@@ -7,6 +7,7 @@ pub(super) enum Op {
     Close,
     Select(u16),
     Enter,
+    Send,
 }
 impl Meadow {
     pub(super) fn region_map_action(&mut self, op: Op) {
@@ -29,6 +30,13 @@ impl Meadow {
             Op::Close => self.regional_selection = None,
             Op::Select(k) if k < size.side().pow(2) => self.regional_selection = Some(k),
             Op::Select(_) => {}
+            Op::Send => {
+                if let Some(k) = self.regional_selection {
+                    if let Err(e) = self.city.send_grain(k) {
+                        self.message = e.into();
+                    }
+                }
+            }
             Op::Enter => {
                 let Some(k) = self.regional_selection.take() else {
                     return;
@@ -145,6 +153,18 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
             }
         }
     }
+    for w in city.wagons() {
+        let (a, b) = pos(w.from);
+        let (d, e) = pos(w.to);
+        let h = cell / 2.;
+        c.rect([a.min(d) + h, b + h, (a - d).abs() + 1., 1.], GOLD);
+        c.rect([d + h, b.min(e) + h, 1., (b - e).abs() + 1.], GOLD);
+        let dx = (d - a).abs();
+        let step = w.progress(city.region_tick()) * (dx + (b - e).abs());
+        let x = a + (d - a).signum() * step.min(dx);
+        let z = b + (e - b).signum() * (step - dx).max(0.);
+        c.rect([x + h - 3., z + h - 3., 6., 6.], WHITE);
+    }
     let (x, y) = pos(k);
     for b in [
         [x, y, cell, 2.],
@@ -232,6 +252,35 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
             SOFT,
         );
     }
+    if other.is_some() && k != city.district_number() {
+        if let Some(w) = city
+            .wagons()
+            .iter()
+            .find(|w| w.from == city.district_number() && w.to == k)
+        {
+            let remaining = w.due.saturating_sub(city.region_tick()) * 2;
+            let note = if remaining == 0 {
+                "Waiting for market road".into()
+            } else {
+                format!("8 grain in transit   /   {remaining} min left")
+            };
+            c.text(l + 10., 424., 0, &note, GOLD);
+        } else {
+            match city.quote_grain(k) {
+                Ok(w) => c.button(
+                    [l + 10., 409., 495., 43.],
+                    &format!(
+                        "Sell 8 grain    +{}    {} min",
+                        w.price,
+                        (w.due - w.start) * 2
+                    ),
+                    Button::RegionMap(Op::Send),
+                    false,
+                ),
+                Err(e) => c.text(l + 10., 424., 0, e, SOFT),
+            }
+        }
+    }
     c.button(
         [l + 10., 463., 495., 49.],
         if k == city.district_number() {
@@ -282,4 +331,10 @@ fn region_pointer_opens_distinct_towns() {
     assert!(g.paused);
     assert!(g.city.world.lots.is_empty());
     assert_eq!(g.city.region_totals().0, 2);
+    g.region_map_action(Op::Open);
+    g.region_map_action(Op::Select(210));
+    panel::draw(&mut g);
+    g.region_map_action(Op::Send);
+    assert!(g.city.wagons().is_empty());
+    assert!(g.message.contains("market"));
 }
