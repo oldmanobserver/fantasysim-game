@@ -134,11 +134,13 @@ impl City {
         if site == self.district_number() {
             return Ok(());
         }
+        let terrain = self.survey(site).unwrap().terrain;
         let now = self.region_tick();
         let mut p = self.province.take().unwrap();
         let city = p.others.remove(&site).unwrap_or_else(|| {
             let mut c = City::new_game(self.world.seed, self.capacity);
             c.civic = self.civic;
+            c.world.landform = terrain;
             c.world.family_plots = self.world.family_plots;
             c.world.economy.all_peoples = self.world.economy.all_peoples;
             c.start_residential_growth();
@@ -215,6 +217,77 @@ impl City {
         *self = next;
         Ok(())
     }
+}
+#[derive(Debug, PartialEq, Eq)]
+pub struct Survey {
+    pub terrain: Landform,
+    pub name: String,
+}
+/// Position in metres from the regional origin to the centre of a tile.
+pub fn centre_m(size: Extent, site: u16, id: Id) -> Option<[f64; 2]> {
+    let (x, z, _) = size.global(site, id)?;
+    Some([x, z].map(|i| (f64::from(i) + 0.5) * f64::from(DISTRICT_METRES) / f64::from(SIDE)))
+}
+impl City {
+    pub fn survey(&self, site: u16) -> Option<Survey> {
+        let size = self.region_size()?;
+        let n = size.side();
+        if site >= n * n {
+            return None;
+        }
+        let x = f32::from(site % n);
+        let z = f32::from(site / n);
+        let seed = self.world.seed as f32;
+        let ridge = (x * 0.42 + seed).sin() + (z * 0.55).cos() + 0.38 * (x * 1.5 + z).cos();
+        let water = (x - f32::from(n) * 0.43 - 2.2 * (z * 0.38 + seed).sin()).abs();
+        let terrain = self
+            .regional_city(site)
+            .map(|c| c.world.landform)
+            .unwrap_or(if water < 1.1 || ridge < -1.38 {
+                Landform::Lowlands
+            } else if ridge > 0.83 {
+                Landform::Ridges
+            } else {
+                Landform::Vale
+            });
+        let first = [
+            "North", "Hazel", "White", "Elder", "Grey", "Raven", "Gold", "Ash", "Red", "Stone",
+            "Fox", "Iron", "Pine", "Green", "West", "Sun",
+        ];
+        let end = match terrain {
+            Landform::Lowlands => ["port", "ford", "water", "mere"],
+            Landform::Ridges => ["peak", "hold", "stone", "crest"],
+            Landform::Vale => ["field", "wood", "brook", "vale"],
+        };
+        let hash = u32::from(site).wrapping_mul(0x9e3779b9) ^ self.world.seed;
+        let name = if site == self.capital_number() {
+            "Alder Vale".into()
+        } else {
+            format!(
+                "{}{}   {}",
+                first[(hash % 16) as usize],
+                end[(hash >> 24) as usize % 4],
+                site + 1
+            )
+        };
+        Some(Survey { terrain, name })
+    }
+}
+#[test]
+fn regional_metres_and_district_terrain() {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.open_province(Extent::Kingdom);
+    let left = centre_m(Extent::Kingdom, 0, 123).unwrap();
+    let right = centre_m(Extent::Kingdom, 1, 0).unwrap();
+    assert!((right[0] - left[0] - 640. / 124.).abs() < 1e-9);
+    for terrain in [Landform::Vale, Landform::Ridges, Landform::Lowlands] {
+        let i = (0..400)
+            .find(|&i| c.survey(i).unwrap().terrain == terrain)
+            .unwrap();
+        c.enter_district(i).unwrap();
+        assert_eq!(c.world.landform, terrain);
+    }
+    assert!(c.survey(400).is_none());
 }
 #[cfg(test)]
 mod tests {
