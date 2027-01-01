@@ -30,11 +30,7 @@ impl Frame {
         } else {
             V::Z * delta.z.signum()
         };
-        for cell in kind.cells(id)? {
-            for d in [V::X + V::Z, V::X - V::Z, -V::X + V::Z, -V::X - V::Z] {
-                center.y = center.y.max(g.relief.rise(point(cell) + d));
-            }
-        }
+        center.y += homestead::level(g, &kind.cells(id)?);
         Some(Self {
             center,
             front,
@@ -147,7 +143,7 @@ impl Audience {
             if elapsed < 10. {
                 let at = g.city.door(site)?;
                 let mut street = walking::sample(&g.city, id as u32, Some(from), at, at, 0.).0;
-                street.y = g.relief.rise(street) + 0.016;
+                street.y = point(at).y + g.relief.rise(street) + 0.016;
                 let path = path(k, pass.seat, frame.local(street), target);
                 let delay = (pass.seat % 4) as f32 * 0.084;
                 if let Some((p, dir)) = sample(&path, (elapsed - delay).max(0.) * 2.24) {
@@ -293,6 +289,13 @@ mod tests {
             let mut mesh = Mesh::default();
             audience.prepare(&g, Some(&mut mesh));
             assert!(!mesh.0.is_empty(), "{name}");
+            let frame = audience.frames[&site];
+            let level = point(site).y + homestead::level(&g, &frame.kind.cells(site).unwrap());
+            assert!((frame.center.y - level).abs() < 0.001);
+            assert!(
+                mesh.0.iter().all(|v| v[1] >= level),
+                "{name}: athlete below foundation"
+            );
             let door = g.city.door(site).unwrap();
             let ids = g
                 .city
@@ -310,6 +313,14 @@ mod tests {
             for &id in ids.iter().rev() {
                 let (p, _, moving) = audience.place(&g, site, id).unwrap();
                 assert!(!moving);
+                let seat = audience.passes[&id].seat;
+                let expected = ticket(
+                    frame.kind,
+                    seat,
+                    g.city.world.services.sites[&site].grandstand,
+                )
+                .unwrap();
+                assert!((p.y - level - expected.y).abs() < 0.001);
                 positions.push(p);
             }
             audience.prepare(&g, None);
@@ -337,4 +348,29 @@ mod tests {
         }
         Ok(())
     }
+}
+
+#[test]
+fn match_day_places_the_actual_crowd_on_the_raised_arena() -> Result<(), String> {
+    let mut g = Meadow::from_city(City::festival([36, 12, 16, 30, 24])?);
+    g.city.open_province(province::Extent::Kingdom);
+    g.paused = true;
+    g.size = (1280, 720);
+    g.frame_match();
+    g.refresh();
+    let arena = g.city.next_arena(None).unwrap();
+    let base = point(arena).y + homestead::level(&g, &Kind::Arena.cells(arena).unwrap());
+    world_people(&mut g);
+    let audience = g.audience.borrow();
+    let walkers = g.observation.walkers.borrow();
+    let mut seated = 0;
+    for (id, pass) in audience.passes.iter().filter(|(_, p)| p.site == arena) {
+        let walker = walkers.iter().find(|w| w.id == *id).unwrap();
+        let seat = ticket(Kind::Arena, pass.seat, false).unwrap();
+        assert!((walker.feet.y - base - seat.y).abs() < 0.001);
+        seated += 1;
+    }
+    assert!(seated > 0);
+    assert_eq!(g.city.venue_attendance(arena), seated);
+    Ok(())
 }

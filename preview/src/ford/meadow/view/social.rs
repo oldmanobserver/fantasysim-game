@@ -220,6 +220,29 @@ pub(super) fn distant_arena(m: &mut Mesh, p: V, w: f32, d: f32) {
     oval(m, q + V::Y * 1.14, (w, d), 0.94, 0.7, 0.002, CREAM);
     oval(m, q + V::Y * 1.14, (w, d), 0.7, 0., 0.001, EMERALD);
 }
+// The tiers need open centres. Mesh::ring closes its top, which would
+// hide both the smaller terraces and the pitch beneath the highest rim.
+fn terrace_band(
+    m: &mut Mesh,
+    center: V,
+    width: f32,
+    depth: f32,
+    outer: f32,
+    inner: f32,
+    color: Color,
+) {
+    let at = |i: usize, r: f32| {
+        let (x, z) = (std::f32::consts::TAU * (i % 48) as f32 / 48.).sin_cos();
+        (center + V::new(x * width * r, 0., z * depth * r)).to_array()
+    };
+    for i in 0..48 {
+        m.tri(at(i, outer), at(i + 1, outer), at(i, inner), color);
+        if inner > 0. {
+            m.tri(at(i + 1, outer), at(i + 1, inner), at(i, inner), color);
+        }
+    }
+}
+
 pub(super) fn arena(m: &mut Mesh, p: V, w: f32, d: f32) {
     let n = 16;
     for i in 0..n {
@@ -249,8 +272,29 @@ pub(super) fn arena(m: &mut Mesh, p: V, w: f32, d: f32) {
         (0.77, 0.7, 0.21, WOOD),
         (0.7, 0., 0.13, EMERALD),
     ] {
-        oval(m, q, (w, d), r, r, h, c);
-        oval(m, q + V::Y * h, (w, d), r, s, 0.001, c);
+        for i in 0..48 {
+            let edge = |j: usize| {
+                let (x, z) = (std::f32::consts::TAU * (j % 48) as f32 / 48.).sin_cos();
+                q + V::new(x * w * r, 0., z * d * r)
+            };
+            let (a, b) = (edge(i), edge(i + 1));
+            quad(m, [a, b, b + V::Y * h, a + V::Y * h], c);
+        }
+        terrace_band(m, q + V::Y * (h + 0.001), w, d, r, s, c);
+    }
+    let turf = q + V::Y * 0.136;
+    terrace_band(m, turf, w, d, 0.675, 0.658, CREAM);
+    terrace_band(m, turf, w, d, 0.189, 0.174, CREAM);
+    for sign in [-1., 1.] {
+        block(
+            m,
+            turf + V::Z * sign * 0.425 * d,
+            0.037,
+            0.004,
+            0.47 * d,
+            CREAM,
+        );
+        terrace_band(m, turf + V::X * w * sign * 0.535, w, d, 0.095, 0.082, CREAM);
     }
     for s in [-1., 1.] {
         let end = q + V::X * w * 0.59 * s;
@@ -282,11 +326,7 @@ pub(super) fn spectator(g: &Meadow, id: Id, seat: u32, m: Option<&mut Mesh>) -> 
     let cells = site.kind.cells(id)?;
     let mut center = (point(cells[0]) + point(*cells.last()?)) * 0.5;
     if g.layer == 0 {
-        for i in cells {
-            for corner in [V::X + V::Z, V::X - V::Z, -V::X + V::Z, -V::X - V::Z] {
-                center.y = center.y.max(g.relief.rise(point(i) + corner));
-            }
-        }
+        center.y += homestead::level(g, &cells);
     }
     let sport = g.city.sport_at(id)?;
     let local = super::interior::workplace::sports::ticket(site.kind, seat, site.grandstand)?;
@@ -380,4 +420,21 @@ fn venue_roofs_and_market_stands_fit_the_footprint() {
             }
         }
     }
+}
+
+#[test]
+fn arena_tiers_never_cap_the_pitch() {
+    let mut m = Mesh::default();
+    arena(&mut m, V::Y * 0.08, 3., 3.);
+    let mut turf = false;
+    for t in m.0.as_chunks::<3>().0 {
+        if t.iter().all(|v| v[1] > 0.92) && t.iter().any(|v| v[0].hypot(v[2]) < 0.05) {
+            assert!(
+                t.iter().all(|v| v[1] < 0.94),
+                "A raised tier covers the pitch: {t:?}"
+            );
+            turf = true;
+        }
+    }
+    assert!(turf);
 }
