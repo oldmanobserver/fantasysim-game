@@ -214,6 +214,9 @@ pub struct Meadow {
     base: bool,
     vegetation: bool,
     relief: view::Relief,
+    streets: std::cell::RefCell<view::walking::Street>,
+    walking_memory: std::cell::RefCell<view::walking::Memory>,
+    approach: std::collections::HashMap<u64, (Id, Id)>,
     observation: observation::State,
     follow: Option<Focus>,
     ride: Option<riding::Ride>,
@@ -324,6 +327,9 @@ impl Meadow {
             base: true,
             vegetation: true,
             relief: Default::default(),
+            streets: Default::default(),
+            walking_memory: Default::default(),
+            approach: Default::default(),
             observation: Default::default(),
             follow: None,
             ride: None,
@@ -2009,6 +2015,14 @@ impl Meadow {
             self.clock += dt * self.speed as f32;
             while self.clock >= 1. {
                 self.clock -= 1.;
+                // Keep the incoming edge for rendered walkers only. The simulation
+                // owns the next edge and never needs to predict a second hop.
+                self.approach.clear();
+                for w in self.observation.walkers.get_mut().iter() {
+                    if let Some(r) = self.city.world.economy.residents.get(&w.id) {
+                        self.approach.insert(w.id, (r.at, r.next));
+                    }
+                }
                 let before = self.city.world.legacy.wonder_count();
                 let day = self.city.day();
                 let sound_before = bells::State::from(&self.city);

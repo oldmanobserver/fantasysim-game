@@ -120,6 +120,19 @@ fn section(g: &Meadow, m: &mut Mesh, id: Id, s: StreetStatus) {
         rect(m, p + V::new(0., 0.006, sign * 3. / 7.), 1.85, 0.025, CREAM);
     }
     let lamp = p + V::new(-0.84, 0., 0.82 + if side > 0. { extra } else { 0. });
+    let obstacle = |q: V, radius| {
+        let d = q - p;
+        let point = if s.vertical {
+            p + V::new(d.z, 0., -d.x)
+        } else {
+            q
+        };
+        g.streets
+            .borrow_mut()
+            .fixtures
+            .obstacle(point, V::ZERO, radius);
+    };
+    obstacle(lamp, 0.08);
     let power = g.city.lamp_power(id);
     block(m, lamp, 0.04, 0.65, 0.04, IRON);
     m.ring(
@@ -145,6 +158,7 @@ fn section(g: &Meadow, m: &mut Mesh, id: Id, s: StreetStatus) {
         IRON,
     );
     if s.broken {
+        obstacle(p - V::Z * 4. / 7., 0.34);
         wagon(m, p - V::Z * 4. / 7., true);
         if s.crew {
             trader(m, p + V::new(-0.41, 0., -0.32), GOLD)
@@ -160,6 +174,16 @@ fn section(g: &Meadow, m: &mut Mesh, id: Id, s: StreetStatus) {
             continue;
         }
         let q = p + V::Z * z / 7. + V::X * if j >= 2 { 0.42 } else { -0.3 };
+        match s.phase {
+            "Market" | "Music" if count > 0 => {
+                obstacle(q, 0.32);
+                obstacle(q + V::X * 0.46, 0.10);
+            }
+            "Deliveries" if j == 0 => obstacle(q, 0.34),
+            "Setup" | "Deliveries" => obstacle(q, 0.22),
+            "Pack-down" if count > 0 => obstacle(q, 0.22),
+            _ => {}
+        }
         match s.phase {
             "Market" | "Music" if count > 0 => {
                 stall(
@@ -210,6 +234,7 @@ fn section(g: &Meadow, m: &mut Mesh, id: Id, s: StreetStatus) {
                     if lit { [1., 0.60, 0.14] } else { RED },
                 );
             }
+            obstacle(p, 0.46);
             block(m, p, 0.9, 0.09, 0.52, WOOD);
             trader(m, p + V::Y * 0.09, [0.011, 0.99, 0.982]);
             trader(m, p + V::new(-0.3, 0.09, 0.), RED);

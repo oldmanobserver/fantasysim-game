@@ -31,6 +31,7 @@ mod interior;
 pub(super) use interior::interior_key;
 mod regions;
 mod social;
+pub(super) mod walking;
 mod wilds;
 mod world;
 pub(super) use world::{
@@ -454,9 +455,15 @@ fn terrace(g: &Meadow, m: &mut Mesh, start: usize, cells: &[Id], front: Option<I
         let threshold = edge + out;
         let gap = level - g.relief.rise(threshold + out * 0.46);
         if gap > 0.075 {
+            g.streets
+                .borrow_mut()
+                .steps
+                .entry(road)
+                .or_default()
+                .push(-out);
             let steps = (gap / 0.115).ceil().clamp(1., 6.) as usize;
             for n in 0..steps {
-                let run = 0.54 / steps as f32;
+                let run = walking::STEP_RUN / steps as f32;
                 let h = gap * (1. - (n + 1) as f32 / (steps + 1) as f32);
                 let p = threshold + out * (run * (n as f32 + 0.5)) + V::Y * (level - gap - 0.1);
                 block(
@@ -1440,6 +1447,13 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         lantern::actors(g, &mut m);
         terrain_follow(g, &mut m.0);
     }
+    let mut traffic = walking::Grid::default();
+    if let Some(ride) = g.ride.filter(|_| layer == 0) {
+        let (p, dir) = ride.position(&g.city);
+        for k in [-0.26, 0.1, 0.46, 0.82] {
+            traffic.obstacle(p + dir * k, ride.velocity(&g.city), 0.24);
+        }
+    }
     let mut occupied = std::collections::BTreeSet::new();
     for (&farm, r) in &e.deliveries {
         if poses.is_some() {
@@ -1464,6 +1478,13 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
             }
         }
         let moving = !r.blocked && r.at != r.next && floor(r.next) == layer;
+        if layer == 0 && r.next < PLANE {
+            let forward = dir.try_normalize().unwrap_or(V::X);
+            let velocity = if moving { dir } else { V::ZERO };
+            for (length, radius) in [(-0.1, 0.24), (0.12, 0.24), (0.32, 0.13), (0.545, 0.15)] {
+                traffic.obstacle(p + forward * length, velocity, radius);
+            }
+        }
         figures::Hauler {
             seed: u32::from(farm),
             range: eye.distance(p + V::Y * height(layer)),
@@ -1497,6 +1518,8 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
     } else {
         None
     };
+    let mut crowd = Vec::new();
+    let mut walkers = Vec::new();
     for (&id, r) in &e.residents {
         if r.at >= SIZE
             || r.next >= SIZE
@@ -1519,7 +1542,6 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         if large && outside(pos) && g.follow != Some(Focus::Person(id)) {
             continue;
         }
-        let dwarf = r.ancestry & 2 != 0;
         let idle = !climbing && r.target.is_none() && !g.city.evacuating(id);
         let seed = id as u32;
         let range = eye.distance(pos + V::Y * height(layer));
@@ -1544,24 +1566,8 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         } else {
             (point(r.home).z - a.z).abs() >= (point(r.home).x - a.x).abs()
         };
-        let shaped = layer == 0
-            && !idle
-            && !climbing
-            && (g.city.world.bends.contains_key(&r.at) || g.city.world.bends.contains_key(&r.next));
-        let along = if shaped && delta.length_squared() > 0. {
-            delta.normalize()
-        } else if horizontal {
-            V::X
-        } else {
-            V::Z
-        };
-        let across = if shaped {
-            V::new(-along.z, 0., along.x)
-        } else if horizontal {
-            V::Z
-        } else {
-            V::X
-        };
+        let along = if horizontal { V::X } else { V::Z };
+        let across = if horizontal { V::Z } else { V::X };
         // A frontage can host a conversation or a lone browser. Form an
         // arc around a shared point, with each member facing into the group.
         let tile_seed = hash(u32::from(r.at) ^ g.city.world.seed);
@@ -1580,8 +1586,9 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         } else {
             0
         };
+        let street = layer == 0 && !climbing;
         for j in 0..24 {
-            if climbing {
+            if climbing || street {
                 break;
             }
             let key = hash(seed.wrapping_add(j * 131));
@@ -1608,8 +1615,6 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
             let candidate = pos
                 + if layer == 2 && !idle {
                     across * offset.dot(across) * 0.17
-                } else if shaped {
-                    offset * 0.58
                 } else {
                     offset
                 };
@@ -1624,10 +1629,62 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
                 break;
             }
         }
+        if street {
+            let previous = g
+                .approach
+                .get(&id)
+                .and_then(|&(from, to)| (to == r.at).then_some(from));
+            let pose = walking::sample(&g.city, seed, previous, r.at, r.next, g.clock);
+            pos = pose.0;
+            facing = pose.1;
+            placed = true;
+        }
         if !placed && gathering && !followed {
             continue;
         }
-        if layer == 0 && !climbing {
+        let index = if street
+            && !r
+                .target
+                .is_some_and(|i| r.leisure && r.at == r.next && g.city.sport_at(i).is_some())
+        {
+            let index = walkers.len();
+            walkers.push(walking::Pedestrian {
+                id,
+                position: pos,
+                velocity: if r.at != r.next {
+                    facing.normalize_or_zero() * 2.
+                } else {
+                    V::ZERO
+                },
+            });
+            Some(index)
+        } else {
+            None
+        };
+        crowd.push((id, r, pos, facing, range, index));
+    }
+    if layer == 0 {
+        let mut memory = g.walking_memory.borrow_mut();
+        walking::resolve(
+            &g.city,
+            &g.streets.borrow(),
+            traffic,
+            &mut walkers,
+            poses.is_none().then_some(&mut memory),
+            g.time(),
+        );
+    }
+    for (id, r, mut pos, mut facing, range, index) in crowd {
+        let seed = id as u32;
+        let followed = g.follow == Some(Focus::Person(id));
+        let dwarf = r.ancestry & 2 != 0;
+        if let Some(i) = index {
+            pos = walkers[i].position;
+            if walkers[i].velocity != V::ZERO {
+                facing = walkers[i].velocity;
+            }
+        }
+        if layer == 0 && r.next < PLANE {
             pos.y = point(r.at).y + 0.016 + g.relief.rise(pos);
         }
         if let Some(root) = r.target.filter(|&i| {
@@ -1646,7 +1703,13 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
                 facing = dir;
             }
         }
-        let sway = if r.at == r.next {
+        // Finish the approach to a door before switching to the idle pose.
+        let walking = r.at != r.next
+            || index.is_some()
+                && g.approach
+                    .get(&id)
+                    .is_some_and(|&(a, b)| a != b && b == r.at && a < PLANE);
+        let sway = if !walking {
             0.16 * (g.time() * 1.6 + seed as f32).sin()
         } else {
             0.
@@ -1696,7 +1759,7 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         if followed && g.first_person() {
             continue;
         }
-        let phase = if r.at == r.next {
+        let phase = if !walking {
             g.time() * 0.21 + noise(seed)
         } else {
             g.time() * 1.24 + noise(seed)
@@ -1712,13 +1775,13 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
             } else {
                 range * [1.8, 1.35, 1., 0.75][detail]
             },
-            r.at != r.next,
+            walking,
         );
         if range < 17. {
             if r.basket == 0 && g.city.carrying_goods(id) {
                 social::package(&mut m, dwarf);
             }
-            figures::carry(&mut m, phase, dwarf, r.basket, minute, seed, r.at != r.next);
+            figures::carry(&mut m, phase, dwarf, r.basket, minute, seed, walking);
         }
         for v in &mut m.0[start..] {
             smooth::turn(v, s, c, 1., scale / width);

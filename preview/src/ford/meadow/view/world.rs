@@ -78,6 +78,7 @@ pub(in crate::ford::meadow) fn world_groves(g: &mut Meadow) -> Mesh {
     m
 }
 pub(in crate::ford::meadow) fn world_buildings(g: &mut Meadow) -> Mesh {
+    *g.streets.get_mut() = Default::default();
     let mut m = assemble(g, buildings);
     regions::towns(g, &mut m);
     m

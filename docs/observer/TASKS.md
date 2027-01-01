@@ -1,5 +1,11 @@
 # Fantasy Observer | Session tracker
 
+## Surface pedestrian movement
+
+The game preview now joins incoming and outgoing streets with curved paths, reserves space at terrace steps, and adjusts for other pedestrians, local delivery carts, the sightseeing horse and street fixtures. See preview/src/ford/meadow/view/walking.rs and walking/tests.rs. No simulation, save format or companion content changes.
+
+Workspace formatting, strict preview Clippy and 255 preview library tests passed (7 ignored). The focused run also included the offscreen observation test. In the 180-frame town sample at 1x, no two measured surface walkers were closer than 0.25 world units. The largest frame displacement was 0.21 at 20 samples per second. This checks one scene. Review crowded junctions, high speeds and horse encounters by hand. Windows locked the running game during release installation, so the verified linked binary was copied to target/release/fantasy-observer-walking.exe for playtesting. The next regular build can update the main executable once the running game closes.
+
 ## Resident Observation Mode | phases 1 through 4
 
 Game preview changes in preview/src/ford/meadow cover picking the visible street crowd, a resident card, double-click overhead follow, third-person orbit and first-person observation. See [controls](../../Alder-Vale.md#observe-a-resident). No simulation, save schema or companion fantasysim-items changes. Local commits aaa45b3, c5c4580 and 9b77b3c cover the first three phases. This entry accompanies phase four.

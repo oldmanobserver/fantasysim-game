@@ -25,6 +25,13 @@ fn exit(city: &City, at: Id, want: V, exclude: Option<Id>) -> Option<Id> {
         .max_by(|&a, &b| score(a).total_cmp(&score(b)))
 }
 impl Ride {
+    pub(super) fn velocity(&self, city: &City) -> V {
+        if self.stopped {
+            V::ZERO
+        } else {
+            (roads::center(city, self.to) - roads::center(city, self.from)) * 0.7
+        }
+    }
     pub(super) fn position(&self, city: &City) -> (V, V) {
         let f = V::new(-self.yaw.sin(), 0., -self.yaw.cos());
         let p = roads::center(city, self.from).lerp(roads::center(city, self.to), self.progress);
