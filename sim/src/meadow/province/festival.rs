@@ -1,6 +1,23 @@
 //! Match day is a normal playable town. Let the street simulation build,
 //! hire, supply, book and walk the guests before handing control to the player.
 use super::*;
+mod chronicle;
+pub(super) use chronicle::Chronicle;
+impl City {
+    pub fn visitor_event(&self) -> Option<(Id, &'static str)> {
+        self.match_day()
+            .then(|| {
+                self.world
+                    .services
+                    .sites
+                    .keys()
+                    .copied()
+                    .find(|&i| self.arena_open(i))
+            })
+            .flatten()
+            .map(|i| (i, "Skyball"))
+    }
+}
 
 impl City {
     pub fn festival(capacity: [u32; 5]) -> Result<Self, String> {
