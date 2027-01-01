@@ -30,13 +30,13 @@ def metro(samples):
         if sorted(r['speed'] for r in sample['runs']) != [0, 1, 4, 12]:
             raise ValueError("Expected one series per speed per run")
         for row in sample['runs']:
-            for key in ('frame_us', 'update_us', 'inspect_us'):
+            for key in ('frame_us', 'update_us', 'inspect_us', 'prepare_us', 'submit_us', 'wait_us'):
                 series = row[key]['samples']
                 if len(series) != 24 or any(not math.isfinite(v) or v < 0 for v in series):
                     raise ValueError("Invalid frame sample series")
     result = {}
     for speed in (0, 1, 4, 12):
-        for key in ('frame_us', 'update_us', 'inspect_us'):
+        for key in ('frame_us', 'update_us', 'inspect_us', 'prepare_us', 'submit_us', 'wait_us'):
             values = sorted(v for s in samples for r in s['runs'] if r['speed'] == speed
                             for v in r[key]['samples'])
             for p in (50, 95):
@@ -91,7 +91,7 @@ def connected(data, name):
 def visits(data):
     values = {name+'.frame_us.p95':int(n) for name,n in
               re.findall(r'VISIT (\w+) people=\d+ p95_us=(\d+)',data)}
-    if len(values)!=5:
+    if set(values) != {'storehouse','coach','stadium','festival','homes','neighbors'}:
         raise ValueError('Incomplete visit timings')
     return values
 
@@ -247,7 +247,7 @@ class Checks(unittest.TestCase):
         sample = dict(matched=True, midpoint_reload=True, people=10001,
                       save=dict(bytes=1, encode_us=2, restore_us=3),
                       runs=[dict(speed=s, **{k: dict(samples=list(range(24)))
-                            for k in ('frame_us','update_us','inspect_us')}) for s in (0,1,4,12)])
+                            for k in ('frame_us','update_us','inspect_us','prepare_us','submit_us','wait_us')}) for s in (0,1,4,12)])
         self.assertEqual(metro([sample]*3)['12x.frame_us.p95'],22)
         sample['runs'][0]['frame_us']['samples'][0] = float('nan')
         with self.assertRaises(ValueError):

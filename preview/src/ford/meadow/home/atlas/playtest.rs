@@ -432,11 +432,20 @@ fn busy_visits() -> Result<(), Box<dyn std::error::Error>> {
     for (visit, label) in [
         (2, "storehouse"),
         (5, "coach"),
+        (7, "festival"),
         (8, "stadium"),
         (9, "homes"),
         (12, "neighbors"),
     ] {
         g.visit_check(&mut gpu, &dir.0, visit)?;
+        if visit == 7 {
+            assert!(g.city.founders_day());
+            assert!(g
+                .city
+                .venue_ids()
+                .into_iter()
+                .any(|id| g.city.venue_attendance(id) > 0));
+        }
         let mut reference = g.city.clone();
         g.paused = false;
         g.clock = 0.;
