@@ -77,6 +77,21 @@ impl Card {
             _ => ("For information", SOFT),
         }
     }
+    fn primary(&self) -> &'static str {
+        match self.key {
+            Key::Hearing(_) => "Compare rulings",
+            Key::Fixture(..) => "Watch event",
+            Key::Petition(_, _, true) => "View progress",
+            Key::Petition(_, _, false) => "Review petition",
+            Key::Food => "Manage food",
+            Key::Crowding => "Inspect home",
+            Key::Waiting => "Find housing",
+            Key::Debt => "Review unpaid bills",
+            Key::Attack if self.priority == Information => "Watch drill",
+            Key::Attack if self.priority == Decision => "Review stand-down",
+            Key::Attack => "Manage defense",
+        }
+    }
     fn at(mut self, id: Option<Id>) -> Self {
         self.home = id;
         self
@@ -148,6 +163,7 @@ fn notices(city: &City) -> Vec<Card> {
     }
     let mut hungry = None;
     let mut crowded = None;
+    let mut uncovered = None;
     let mut hungry_count = 0;
     let mut crowded_count = 0;
     for &id in w.plots.keys() {
@@ -161,6 +177,9 @@ fn notices(city: &City) -> Vec<Card> {
         }
         if city.family(id).0 > city.household_room(id) {
             crowded.get_or_insert(id);
+            if city.crowding(id).3 < city.family(id).0.saturating_sub(city.household_room(id)) {
+                uncovered.get_or_insert(id);
+            }
             crowded_count += 1;
         }
     }
@@ -187,7 +206,7 @@ fn notices(city: &City) -> Vec<Card> {
             .at(hungry),
         );
     }
-    if let Some(id) = crowded {
+    if let Some(id) = uncovered.or(crowded) {
         let title = if crowded_count == 1 {
             "1 overcrowded home".into()
         } else {
@@ -196,8 +215,7 @@ fn notices(city: &City) -> Vec<Card> {
         out.push(
             Card::new(
                 Key::Crowding,
-                if city.crowding(id).3 >= city.family(id).0.saturating_sub(city.household_room(id))
-                {
+                if uncovered.is_none() {
                     Information
                 } else {
                     Warning
@@ -419,7 +437,7 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
     }
     let total = if b.history { b.log.len() } else { count };
     let rows = total.saturating_sub(4 * b.page).clamp(1, 4);
-    let bottom = 124. + rows as f32 * 100.;
+    let bottom = 124. + rows as f32 * 116.;
     let pages = b.pages();
     ribbon::frame(
         c,
@@ -460,9 +478,9 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
         );
     }
     for i in 0..rows.min(total) {
-        let y = 124. + 100. * i as f32;
+        let y = 124. + 116. * i as f32;
         let index = b.page * 4 + i;
-        c.panel([949., y, 307., 95.], [0.025, 0.039, 0.051]);
+        c.panel([949., y, 307., 112.], [0.025, 0.039, 0.051]);
         if b.history {
             let (key, title, detail) = &b.log[index];
             line(c, y + 8., title, WHITE);
@@ -481,39 +499,51 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
             continue;
         };
         let (label, color) = card.heading();
-        c.rect([949., y, 2., 95.], color);
+        c.rect([949., y, 2., 112.], color);
         line(c, y + 2., label, color);
         line(c, y + 20., &card.title, WHITE);
-        line(c, y + 39., &card.detail, SOFT);
+        c.fitted(955., y + 39., 294., 0, &card.detail, SOFT);
         let key = card.key;
-        let mut buttons = vec![("Review", Review(key))];
-        if card.home.is_some() {
-            if key != Key::Crowding {
-                buttons.push(("Locate", Locate(key)));
-            }
-            buttons.push(("Resident", Resident(key)));
-        }
-        if !matches!(key,Key::Hearing(end) if end<=g.city.day()) {
-            if card.home.is_some() {
-                buttons.push(("Later", Later(key)));
-            } else {
-                buttons.push(("Remind later", Later(key)));
-            }
-        }
-        if !matches!(key, Key::Hearing(_)) {
-            buttons.push(("Dismiss", Dismiss(key)));
-        }
-        let gap = (300. - buttons.iter().map(|(name, _)| width(0, name)).sum::<f32>())
-            / buttons.len() as f32;
-        let mut x = 953.;
-        for (j, (name, action)) in buttons.into_iter().enumerate() {
+        let later = !matches!(key,Key::Hearing(end) if end<=g.city.day());
+        let secondary = card.home.is_some() || !matches!(key, Key::Hearing(_));
+
+        c.button(
+            [954., y + 57., if later { 184. } else { 296. }, 25.],
+            card.primary(),
+            Alert(Review(key)),
+            card.priority != Information,
+        );
+        if later {
             c.button(
-                [x, y + 63., width(0, name) + gap - 3., 27.],
-                name,
-                Alert(action),
-                j == 0 && card.priority <= Decision,
+                [1142., y + 57., 108., 25.],
+                "Remind tomorrow",
+                Alert(Later(key)),
+                false,
             );
-            x += width(0, name) + gap;
+        }
+        if secondary {
+            let mut x = 954.;
+            if card.home.is_some() {
+                if key != Key::Crowding {
+                    c.button([x, y + 85., 75., 23.], "Locate", Alert(Locate(key)), false);
+                    x += 79.;
+                }
+                c.button(
+                    [x, y + 85., 93., 23.],
+                    "Resident",
+                    Alert(Resident(key)),
+                    false,
+                );
+                x += 97.;
+            }
+            c.button(
+                [x, y + 85., 1250. - x, 23.],
+                "Dismiss alert",
+                Alert(Dismiss(key)),
+                false,
+            );
+        } else {
+            line(c, y + 87., "The council acts if you wait.", SOFT);
         }
     }
     if pages > 1 {
@@ -706,6 +736,24 @@ mod tests {
         );
         assert_eq!(heading(Key::Attack, Information), "For information");
         assert_eq!(heading(Key::Food, Urgent), "Urgent problem");
+    }
+    #[test]
+    fn primary_labels_name_the_destination_and_fit() {
+        for key in [
+            Key::Hearing(1),
+            Key::Fixture(1, 1),
+            Key::Petition(1, 1, false),
+            Key::Petition(1, 1, true),
+            Key::Food,
+            Key::Crowding,
+            Key::Waiting,
+            Key::Debt,
+            Key::Attack,
+        ] {
+            let card = Card::new(key, Decision, "", "", Button::Ignore);
+            assert_ne!(card.primary(), "Review");
+            assert!(width(0, card.primary()) <= 178.);
+        }
     }
     #[test]
     fn every_visible_alert_is_clickable_across_pages() {
