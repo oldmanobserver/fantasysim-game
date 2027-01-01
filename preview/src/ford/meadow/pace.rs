@@ -74,3 +74,18 @@ fn final_drag_pick_uses_last_camera() {
     assert!(!m.pick_pending);
     assert_eq!(m.hover, hit);
 }
+impl Meadow {
+    // A newly resumed clock cannot charge time spent in the paused UI.
+    pub(crate) fn running(&self) -> bool {
+        !self.paused && !self.menu_open() && self.regional_selection.is_none()
+    }
+}
+#[test]
+fn menu_holds_the_simulation_deadline() {
+    let mut m = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    m.paused = false;
+    assert!(m.running());
+    m.start_home();
+    assert!(!m.running());
+    assert!(m.step_due(Instant::now()).is_none());
+}

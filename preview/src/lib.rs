@@ -342,7 +342,11 @@ fn run_game(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::E
             if legacy {
                 game.event(&event)
             } else {
+                let running = meadow.running();
                 meadow.event(&event);
+                if !running && meadow.running() {
+                    last_frame = std::time::Instant::now();
+                }
                 if meadow.quitting() {
                     el.exit();
                     return;
