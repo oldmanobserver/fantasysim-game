@@ -187,6 +187,10 @@ fn press(g: &mut Meadow, action: Action) {
 
 fn atlas(g: &mut Meadow) {
     g.open_menu();
+    if !g.menu.playing {
+        press(g, Go(NewGame));
+        press(g, Pick);
+    }
     press(g, RealmOp(Open));
 }
 

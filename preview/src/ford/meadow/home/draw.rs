@@ -152,7 +152,11 @@ impl Meadow {
             return c.mesh;
         }
         if m.page == Root && !m.playing {
-            landing(&mut c, m);
+            if let Some(n) = &m.notice {
+                n.draw(&mut c, m.focus);
+            } else {
+                landing(&mut c, m);
+            }
             self.menu.buttons = c.buttons;
             return c.mesh;
         }

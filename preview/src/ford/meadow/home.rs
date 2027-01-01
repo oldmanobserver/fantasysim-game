@@ -1,6 +1,7 @@
 //! Front door and pause menu. A title tableau is never the player's city.
 use super::*;
 use std::path::Path;
+mod archive;
 mod atlas;
 mod chart;
 mod draw;
@@ -30,6 +31,7 @@ enum Page {
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Action {
+    RemoveOld,
     RealmOp(atlas::Op),
     Go(PageLink),
     Resume,
@@ -90,6 +92,7 @@ struct Slot {
 }
 #[derive(Default)]
 pub(super) struct Menu {
+    notice: Option<archive::Notice>,
     pub(super) example_return: Option<Box<Meadow>>,
     loading: Option<visits::CityLoad>,
     saving: Option<atlas::Saving>,
@@ -297,6 +300,7 @@ impl Meadow {
         self.read_prefs();
         self.load_advice(&self.menu.root.clone());
         self.scan();
+        self.check_old_maps();
     }
     fn scan(&mut self) {
         let mut probe = self.blank();
@@ -673,6 +677,12 @@ impl Meadow {
         }
     }
     fn choose_home(&mut self, action: Action) {
+        if self.menu.page == Root && self.menu.notice.is_some() && action != Quit {
+            if matches!(action, Back | RemoveOld) {
+                self.resolve_notice(action == RemoveOld);
+            }
+            return;
+        }
         if self.menu.example_return.is_some() {
             return self.return_from_example();
         }
@@ -765,6 +775,7 @@ impl Meadow {
             }
         }
         match action {
+            RemoveOld => (),
             RealmOp(op) => self.realm_op(op),
 
             Launch(n, resume) => self.launch_chapter(n, resume),

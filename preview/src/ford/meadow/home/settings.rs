@@ -512,6 +512,9 @@ impl Meadow {
         if play
             && self.menu.review.is_none()
             && interval != 0
+            && (self.realm.is_some()
+                || !self.menu.autosave.occupied
+                || self.menu.autosave.stamp.is_some())
             && !self.menu.root.as_os_str().is_empty()
         {
             s.elapsed += dt;
