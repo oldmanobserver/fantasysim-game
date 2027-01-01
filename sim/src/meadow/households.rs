@@ -44,6 +44,9 @@ impl Needs {
     }
 }
 impl Society {
+    pub(in crate::meadow) fn care_interrupted(&self, home: Id) -> bool {
+        self.needs.get(&home).is_some_and(|n| n.yesterday_gaps > 0)
+    }
     pub(in crate::meadow) fn mourn(&mut self, home: Id, day: u64) {
         self.needs.entry(home).or_default().bereaved = Some(day);
     }

@@ -304,12 +304,18 @@ impl City {
             let employed = self.world.careers.attended.remove(&id);
             let adult = self.working_age(id);
             let pupil = self.requires_school(id, person.ancestry);
+            // Apprentices retain practice already earned. An absent learner cannot
+            // also occupy a local seat, and a missed care day falls to adults first.
+            let available = !self.riding(id)
+                && !self.on_duty(id)
+                && !person.blocked
+                && !(adult && self.world.society.care_interrupted(person.home));
             let record = self.world.careers.records.entry(id).or_default();
             if let Some(index) = employed {
                 record.practice[index] = record.practice[index].saturating_add(1).min(70);
             }
             if let Some(d) = district.filter(|d| seats.contains_key(d)) {
-                if record.lessons < 35 && (adult || pupil) {
+                if available && record.lessons < 35 && (adult || pupil) {
                     learners.push((!pupil, record.lessons, id, d, person.ancestry));
                 }
             }
@@ -479,6 +485,40 @@ mod tests {
             .iter()
             .any(|(&i, r)| i > count && r == &studied));
         assert!(c.world.careers.officers[0].is_none());
+        Ok(())
+    }
+    #[test]
+    fn absent_learners_do_not_consume_school_places() -> Result<(), String> {
+        let mut town = City::new(46, [36, 12, 16, 30, 24]);
+        let x = tile(44, 46).unwrap();
+        town.author(creator::Action::Village, x, x)?;
+        let school = tile(44, 45).unwrap();
+        town.edit(school, school, School);
+        while town.day() < 4 {
+            town.step();
+        }
+        while town.world.ticks % 720 != 479 {
+            town.step();
+        }
+        town.world.ticks += 1;
+        let mut absent = town.clone();
+        absent
+            .world
+            .passengers
+            .extend(absent.world.economy.residents.keys().copied());
+        let total = |c: &City| {
+            c.world
+                .careers
+                .records
+                .values()
+                .map(|r| usize::from(r.lessons))
+                .sum::<usize>()
+        };
+        let before = total(&absent);
+        absent.careers_day();
+        town.careers_day();
+        assert_eq!(total(&absent), before);
+        assert!(total(&town) > before);
         Ok(())
     }
     #[test]
