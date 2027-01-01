@@ -165,7 +165,14 @@ try {
         $report.performanceReview=if (@($tour.profiles | Where-Object {!$_.within_trial}).Count -gt 0) {'review required'} else {'route targets met'}
         Write-Host "Route performance - $($report.performanceReview)"
         Write-Host "Return cache median preparation savings (ms) - $($report.density.median_prepare_saved_ms)"
-        $report.status='passed' 
+        if (!$portable) {
+            Write-Host 'Checking release performance'
+            $perf = Join-Path $out 'performance'
+            & python scripts/Performance.py --extended --out $perf
+            if ($LASTEXITCODE) {throw 'Release performance verification failed'}
+            $report.milestoneMetrics = Get-Content (Join-Path $perf 'metrics.json') -Raw | ConvertFrom-Json
+        }
+        $report.status='passed'
     }
     if ($portable) { $report.status='prebuilt runtime only - '+$report.status }
 } catch {
