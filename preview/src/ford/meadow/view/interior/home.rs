@@ -35,6 +35,7 @@ pub(in crate::ford::meadow) fn footprint(w: f32, d: f32) -> Footprint {
 }
 
 pub(super) struct Plan {
+    pub(super) stairs: Option<gallery::Stairs>,
     address: Residence,
     textile: weave::Weave,
     pair: Option<[usize; 2]>,
@@ -79,6 +80,9 @@ pub(super) fn plan(g: &Meadow, id: Id) -> Plan {
         .max(g.city.household_room(id))
         .clamp(1, 6);
     let mut s = Residence::at(g, id).apply(Plan::new(area.half, count as usize));
+    if id < PLANE && s.address.grade > 0 && !s.address.lodging && s.half.x > 1. && s.half.z > 1. {
+        s.add_gallery();
+    }
     if let Some([a, b]) = g.city.home_partners(id) {
         let members = g
             .city
@@ -98,6 +102,26 @@ pub(super) fn plan(g: &Meadow, id: Id) -> Plan {
 }
 
 impl Plan {
+    // The rear store replaces the ground-floor bedroom. Preserve each bed's
+    // identity and textile on the sleeping gallery directly above.
+    pub(super) fn add_gallery(&mut self) {
+        self.stairs = Some(gallery::Stairs { half: self.half });
+        let (w, d) = (self.half.x, self.half.z);
+        for p in self.beds.iter_mut().chain(&mut self.bed_approach) {
+            p.y += gallery::Stairs::RISE;
+        }
+        self.partitions.retain(|r| r[1] > d - 0.422);
+        self.fixtures
+            .retain(|(kind, ..)| !matches!(kind, Fixture::Pantry));
+        self.obstacles = self.partitions.clone();
+        for (_, p, w, d) in &self.fixtures {
+            self.obstacles
+                .push([p.x - w * 0.5, p.z - d * 0.5, p.x + w * 0.5, p.z + d * 0.5]);
+        }
+        self.obstacles.push([-w, -d, w, 0.297 - d]);
+        self.obstacles.push([-w, 1.205 - d, 0.011, 1.622 - d]);
+        self.companion = V::new(-0.402, 0., 0.548);
+    }
     fn join_beds(&mut self, a: usize, b: usize) {
         if self.address.lodging
             || self.half.x <= 1.
@@ -142,6 +166,7 @@ impl Plan {
         let mut s = Self {
             textile: weave::Weave::default(),
             pair: None,
+            stairs: None,
             address: Residence {
                 occupants: count,
                 ..Residence::default()
@@ -303,7 +328,7 @@ fn walls(m: &mut Mesh, plan: &Plan, view: V, plaster: Color) {
             block(m, end, 0.059, h + 0.03, 0.059, OAK);
         }
     }
-    if view == V::ZERO {
+    if view == V::ZERO && plan.stairs.is_none() {
         block(m, V::Y * 0.812, 2. * w, 0.04, 2. * d, WOOD);
     }
 }
@@ -322,12 +347,12 @@ fn furniture(m: &mut Mesh, s: &Plan, seed: u32, cloth: Color) {
         let p = feet - V::new(0., 0.255, 0.293);
         // The ladder and frame of a spare upper berth fold away together.
         // Leave the lower sleeper clear until this bunk is actually needed.
-        if p.y > 0.2 && index >= s.address.occupants && !s.address.lodging {
+        if s.stairs.is_none() && p.y > 0.2 && index >= s.address.occupants && !s.address.lodging {
             continue;
         }
         let dye = [cloth, JADE, SLATE, BRICK, JADE, cloth][index];
         detail::berth(m, s.address, p, index, s.textile.dye(Some(index), dye));
-        if p.y > 0.2 {
+        if s.stairs.is_none() && p.y > 0.2 {
             for a in [-1., 1.] {
                 for b in [-1., 1.] {
                     let at = V::new(p.x + a * 0.175, 0., p.z + b * 0.342);
@@ -471,6 +496,9 @@ pub(super) fn furnish(m: &mut Mesh, room: Room, view: V, seed: u32, s: &Plan) {
         );
     }
     walls(m, s, view, plaster);
+    if let Some(stairs) = s.stairs {
+        stairs.draw(m, view, seed);
+    }
     furniture(m, s, seed, cloth);
     detail::finish(m, s, cloth);
     weave::runner(m, s, cloth);

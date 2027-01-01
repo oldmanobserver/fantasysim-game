@@ -75,8 +75,15 @@ fn reserve_care(
             .unwrap_or(plan.idle),
         _ => plan.companion,
     };
+    let passable = |pos: V| {
+        if plan.stairs.is_some() && pos.y > 0.5 {
+            pos.x.abs() < plan.half.x - 0.147 && (pos.z + plan.half.z - 0.992).abs() < 0.01
+        } else {
+            floor.free(pos)
+        }
+    };
     let free =
-        |pos: V| floor.free(pos) && taken.values().all(|other| other.at.distance(pos) >= 0.225);
+        |pos: V| passable(pos) && taken.values().all(|other| other.at.distance(pos) >= 0.225);
     for at in [first, plan.idle, plan.table] {
         if !free(at) {
             continue;
@@ -87,7 +94,7 @@ fn reserve_care(
             at + V::X * 0.27
         };
         for helper in [nearby, at - V::X * 0.27, at + V::Z * 0.27, at - V::Z * 0.27] {
-            if free(helper) && floor.free(at.lerp(helper, 0.5)) {
+            if free(helper) && passable(at.lerp(helper, 0.5)) {
                 let face = (helper - at).normalize();
                 taken.insert(child.id, Place::standing(at, face, task(child)));
                 taken.insert(adult.id, Place::standing(helper, -face, task(adult)));
@@ -147,6 +154,9 @@ fn assign(
                 plan.chair,
                 if plan.chair == plan.table { V::Z } else { V::X },
             ),
+            "Tidying up" if plan.stairs.is_some() => {
+                (V::new(plan.half.x - 0.373, 0., 0.434 - plan.half.z), -V::Z)
+            }
             "Tidying up" => (plan.idle, V::X),
             "Visiting neighbors" | "Talking" => (plan.companion, -V::X),
             _ => (plan.idle, V::X),
@@ -174,7 +184,7 @@ fn assign(
                 plan.wash,
                 plan.door - V::Z * 0.15,
             ])
-            .chain(plan.bed_approach.iter().copied())
+            .chain(plan.bed_approach.iter().copied().filter(|p| p.y == 0.))
             .find(available)
         {
             let face = if at == wanted {
@@ -226,11 +236,54 @@ fn sitting_order(occupants: &mut [Occupant], minute: u16, previous: bool) {
     }
 }
 
+// Ground routes still use the obstacle solver. The upper landing and
+// foot aisle are straight, and the descent retraces the ascent.
+fn walk_between(
+    floor: &Floor,
+    stairs: Option<gallery::Stairs>,
+    a: V,
+    b: V,
+    t: f32,
+) -> Option<(V, V)> {
+    let Some(stair) = stairs else {
+        return floor.walk(a, b, t);
+    };
+    match (a.y > 0.5, b.y > 0.5) {
+        (false, false) => floor.walk(a, b, t),
+        (true, true) => Some((a.lerp(b, t), (b - a).normalize_or_zero())),
+        (true, false) => walk_between(floor, stairs, b, a, 1. - t).map(|(p, d)| (p, -d)),
+        (false, true) => {
+            let bottom = stair.bottom();
+            if t < 0.32 {
+                return floor.walk(a, bottom, t / 0.32);
+            }
+            let top = stair.top();
+            if t < 0.65 {
+                let u = (t - 0.32) / 0.33;
+                let x = bottom.x + (top.x - bottom.x) * u;
+                return Some((
+                    V::new(x, (-x).clamp(0., 1.) * gallery::Stairs::RISE, bottom.z),
+                    -V::X,
+                ));
+            }
+            let aisle = stair.passage();
+            if t < 0.742 {
+                return Some((top.lerp(aisle, (t - 0.65) / 0.092), -V::Z));
+            }
+            Some((
+                aisle.lerp(b, (t - 0.742) / 0.258),
+                (b - aisle).normalize_or_zero(),
+            ))
+        }
+    }
+}
+
 pub(in crate::ford::meadow::view) struct Household {
     center: V,
     front: V,
     side: V,
     entry: V,
+    stairs: Option<gallery::Stairs>,
     floor: Floor,
     now: BTreeMap<u64, Place>,
     before: BTreeMap<u64, Place>,
@@ -306,6 +359,7 @@ impl Household {
             front,
             side,
             entry: plan.door - V::Z * 0.15,
+            stairs: plan.stairs,
             floor,
             now,
             before,
@@ -394,9 +448,13 @@ impl Household {
             } else {
                 sleep = 0.;
                 let fraction = (t - start) / (finish - start);
-                if let Some((position, direction)) =
-                    self.floor.walk(prior.access, target.access, fraction)
-                {
+                if let Some((position, direction)) = walk_between(
+                    &self.floor,
+                    self.stairs,
+                    prior.access,
+                    target.access,
+                    fraction,
+                ) {
                     at = position;
                     moving = true;
                     look = if leaving { -direction } else { direction };
@@ -418,6 +476,51 @@ impl Household {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gallery_stairs_connect_every_bed_both_ways() {
+        for w in [2., 3.] {
+            for d in [2., 3.] {
+                let mut plan = home::Plan::new(home::footprint(w, d).half, 6);
+                plan.add_gallery();
+                let floor = Floor::new(plan.half, &plan.obstacles);
+                let stair = plan.stairs.unwrap();
+                let mut mesh = Mesh::default();
+                let room = Room::new(V::ZERO, V::ONE, Homes, 0);
+                home::furnish(&mut mesh, room, V::ZERO, 23, &plan);
+                assert!(mesh.0.iter().any(|v| v[1] > 1. && v[2] < 0.));
+                assert!(mesh.0.iter().all(|v| v.iter().all(|f| f.is_finite())));
+                for (i, &bed) in plan.bed_approach.iter().enumerate() {
+                    assert!((plan.beds[i].y - bed.y - 0.255).abs() < 0.001);
+                    let start = plan.door - V::Z * 0.15;
+                    let mut previous = start;
+                    for tick in 0..=120 {
+                        let t = tick as f32 / 120.;
+                        let (p, dir) = walk_between(&floor, plan.stairs, start, bed, t).unwrap();
+                        let (back, _) =
+                            walk_between(&floor, plan.stairs, bed, start, 1. - t).unwrap();
+                        assert!(p.distance(back) < 0.001 && dir.is_finite());
+                        assert!(p.y >= previous.y - 0.0001 && p.distance(previous) < 0.12);
+                        if p.y > 0.001 && p.y < 0.835 {
+                            assert!((p.z - stair.bottom().z).abs() < 0.001);
+                            assert!((-1.0..0.).contains(&p.x));
+                        }
+                        previous = p;
+                    }
+                    assert!(previous.distance(bed) < 0.001);
+                }
+                for at in plan
+                    .seats()
+                    .chain([plan.hearth, plan.wash, plan.idle, plan.companion])
+                {
+                    assert!(
+                        floor.walk(at, stair.bottom(), 0.5).is_some(),
+                        "{w}x{d} {at:?}"
+                    );
+                }
+            }
+        }
+    }
 
     #[test]
     fn family_diners_rotate_through_both_stools() {

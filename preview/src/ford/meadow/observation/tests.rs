@@ -205,6 +205,7 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
         "school",
         "day_log",
         "profiles",
+        "gallery_floor",
         "arena_floor",
         "tavern_floor",
         "regional_map",
@@ -305,6 +306,21 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
                 assert!((3..=8).contains(&g.observation.events.len()));
                 g.refresh();
             }
+            "gallery_floor" => {
+                g = Meadow::from_city(City::living_street([36, 12, 16, 30, 24])?);
+                g.paused = true;
+                let site = g.city.showcase_home().unwrap();
+                let p = &g.city.world.plots[&site];
+                assert!(p.width >= 2 && p.depth >= 2 && site < PLANE);
+                g.city.start_residential_growth();
+                // Isolate the upgraded interior without waiting on the housing market.
+                let mut housing = serde_json::to_value(&g.city.world.finance.housing)?;
+                housing["improvements"][site.to_string()] = serde_json::json!(1);
+                g.city.world.finance.housing = serde_json::from_value(housing)?;
+                g.frame_family_house();
+                g.camera.target.y += 0.42;
+                g.refresh();
+            }
             "arena_floor" | "regional_map" => {
                 g = Meadow::from_city(City::festival([36, 12, 16, 30, 24])?);
                 g.city.open_province(province::Extent::Kingdom);
@@ -381,6 +397,7 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
             name,
             "family_floor"
                 | "family_supper"
+                | "gallery_floor"
                 | "arena_floor"
                 | "tavern_floor"
                 | "bakery_floor"
