@@ -18,8 +18,17 @@ pub struct Village {
 impl Camp {
     pub fn trade_summary(&self) -> String {
         let v = &self.village;
+        let stage = if self.winter.abandoned {
+            "Stranded"
+        } else if self.cabins() == 0 {
+            "Camp"
+        } else if v.bench && v.barn_beams > 0 && self.cabins() > 1 {
+            "Hamlet"
+        } else {
+            "Homestead"
+        };
         format!(
-            "{} orders / {} grain / {} loans / {} / barn {}/8",
+            "{stage} / {} orders / {} grain / {} loans / {} / barn {}/8",
             v.orders,
             v.wages,
             v.loans,
@@ -49,6 +58,13 @@ impl Camp {
     }
     pub(super) fn weather_barn(&mut self, day: u32) {
         let v = &mut self.village;
+        // Two seasons without customers release the bench and reclaim
+        // half of the four boards. Reopening still costs four boards.
+        if v.bench && day.saturating_sub(v.last_order) >= 180 {
+            v.bench = false;
+            v.worker = None;
+            self.stores.timber += 2;
+        }
         // Missing planks reduce protection until the grower can fund a repair.
         if v.barn_beams > 0
             && day.saturating_sub(v.last_order) >= 45
@@ -91,6 +107,7 @@ impl Camp {
         if v.orders >= 3 && !v.bench && self.stores.timber >= 4 {
             self.stores.timber -= 4;
             v.bench = true;
+            v.last_order = day;
             return Some(Duty::FitBench);
         }
         if self.stores.horses > 0 && self.tethered && v.loan.is_none() {
@@ -183,4 +200,31 @@ fn harvest_obligations_only_divide_real_food() {
         let restored: Camp = serde_json::from_slice(&serde_json::to_vec(&c).unwrap()).unwrap();
         assert_eq!(restored, c);
     }
+}
+
+#[test]
+fn dormant_trade_salvages_once_then_needs_paying_customer() {
+    let (_, mut c) = tests::camp(Scenario::Homesteaders);
+    c.home.beams = 24;
+    c.village.bench = true;
+    c.village.orders = 4;
+    c.village.wages = 4;
+    c.village.barn_beams = 6;
+    c.village.worker = Some(2);
+    assert!(c.trade_summary().starts_with("Hamlet"));
+    c.weather_barn(180);
+    assert_eq!(c.stores.timber, 2);
+    assert!(c.trade_summary().starts_with("Homestead"));
+    let mut c: Camp = serde_json::from_slice(&serde_json::to_vec(&c).unwrap()).unwrap();
+    c.weather_barn(181);
+    assert_eq!(c.stores.timber, 2);
+    c.stores.timber += 2;
+    c.stores.tools = 1;
+    c.stores.food = 18;
+    assert_eq!(c.commission(2, 181), None);
+    c.village.grain.insert(4, 1);
+    assert_eq!(c.commission(2, 181), Some(Duty::FitBench));
+    c.weather_barn(182);
+    assert!(c.village.bench);
+    assert_eq!(c.stores.timber, 0);
 }
