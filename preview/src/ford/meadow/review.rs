@@ -492,3 +492,6 @@ fn crossing_matches_headless_at_every_speed() {
         assert_eq!(g.city.world, reference.world);
     }
 }
+
+#[cfg(test)]
+mod living;
