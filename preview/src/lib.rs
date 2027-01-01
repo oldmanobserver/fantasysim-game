@@ -132,6 +132,7 @@ fn run_game(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::E
     let start = std::time::Instant::now();
     let mut animation_origin = 0.;
     let mut last_frame = start;
+    let mut presented = None::<(Camera, f32, f32)>;
     let mut last_stats = start;
     let mut frames = 0;
     let mut keys = std::collections::HashSet::new();
@@ -191,12 +192,9 @@ fn run_game(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::E
                     } else if legacy {
                         ("East Ford", game.camera, game.hour(), game.time())
                     } else {
-                        (
-                            "Alder Vale",
-                            meadow.surface_camera(),
-                            meadow.hour(),
-                            meadow.time(),
-                        )
+                        let (camera, hour, time) =
+                            presented.unwrap_or_else(|| meadow.frame_state());
+                        ("Alder Vale", camera, hour, time)
                     };
                     diagnostics::event(format_args!("report opened scene={}", scene.0));
                     if game.active && !legacy {
@@ -404,7 +402,7 @@ fn run_game(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::E
                     } else {
                         meadow.tick(dt);
                         meadow.render(&mut gpu, s.width, s.height);
-                        (meadow.surface_camera(), meadow.hour(), meadow.time())
+                        meadow.frame_state()
                     };
                     if legacy {
                         window.request_redraw();
@@ -413,6 +411,7 @@ fn run_game(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::E
                         Ok(frame) => {
                             gpu.draw(&frame.texture, &depth, &camera, hour, time);
                             frame.present();
+                            presented = (!legacy).then_some((camera, hour, time));
                         }
                         Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
                             diagnostics::event(format_args!(

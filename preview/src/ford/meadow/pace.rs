@@ -32,3 +32,17 @@ fn capped_view_advances_the_same_city() {
     m.paused = true;
     assert!(m.step_due(now).is_none());
 }
+impl Meadow {
+    pub(crate) fn frame_state(&self) -> (Camera, f32, f32) {
+        (self.surface_camera(), self.hour(), self.time())
+    }
+}
+#[test]
+fn snapshot_survives_another_step() {
+    let mut m = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    let (camera, _, tick) = m.frame_state();
+    m.city.step();
+    m.camera.radius += 2.;
+    assert_eq!(tick + 1., m.time());
+    assert_ne!(camera.radius, m.surface_camera().radius);
+}
