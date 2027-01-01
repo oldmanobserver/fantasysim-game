@@ -35,16 +35,41 @@ const RACES: [&str; 3] = ["Human", "Dwarf", "Elf"];
 const HABITATS: [&str; 4] = ["Auto", "Surface", "Mine", "Canopy"];
 const DENSITIES: [&str; 4] = ["Auto", "Low", "Medium", "High"];
 const MODES: [&str; 3] = ["Open", "Preferred", "Restricted"];
-const GROUPS: [&str; 8] = [
-    "",
-    "Human",
-    "Dwarf",
-    "Human + Dwarf",
-    "Elf",
-    "Human + Elf",
-    "Dwarf + Elf",
-    "Everyone",
-];
+fn household(city: &City, home: Id) -> &'static str {
+    let roots = city
+        .world
+        .economy
+        .residents
+        .values()
+        .filter(|r| r.home == home)
+        .fold(0, |mask, r| mask | r.ancestry);
+    if roots == 0 {
+        "Vacant"
+    } else {
+        heritage_label(roots)
+    }
+}
+
+fn group_label(city: &City, rule: ZoneRule, all: u8) -> String {
+    let mask = if rule.mode == 0 { all } else { rule.mask };
+    if let Some(name) = city.group_name(mask) {
+        name.into()
+    } else if mask == all {
+        "Everyone".into()
+    } else if mask.count_ones() > 3 {
+        format!("{} peoples", mask.count_ones())
+    } else {
+        heritage_label(mask).replace('/', " + ")
+    }
+}
+
+fn everyone(city: &City, homes: bool, r: ZoneRule) -> u8 {
+    if (city.world.economy.all_peoples && homes) || r.mask > 7 {
+        u8::MAX
+    } else {
+        7
+    }
+}
 
 impl Meadow {
     fn zone_target(&self) -> Option<Id> {
@@ -79,6 +104,12 @@ impl Meadow {
     pub(super) fn zone_action(&mut self, a: Action) {
         let mut r = self.current_rule();
         let target = self.zone_target();
+        let homes = target.map_or(self.tool == Homes, |id| {
+            self.city.world.lots[&id].kind == Homes
+        });
+        let all = everyone(&self.city, homes, r);
+        // Open is stored as the original default rule so it still inherits district rules.
+        let selected = if r.mode == 0 { all } else { r.mask };
         match a {
             Extract => {
                 self.act(Tool(Industry));
@@ -86,17 +117,18 @@ impl Meadow {
                 return;
             }
             Mode(m) => {
+                r.mask = selected;
                 r.mode = m;
                 if m == 0 {
                     r.mask = 7;
                 }
             }
             Race(bit) => {
-                if r.mask == bit {
+                if selected == bit {
                     self.message = "Keep at least one community selected.".into();
                     return;
                 }
-                r.mask ^= bit;
+                r.mask = selected ^ bit;
                 if r.mode == 0 {
                     r.mode = 2;
                 }
@@ -106,11 +138,29 @@ impl Meadow {
                 r.mask = bit;
             }
             NextGroup => {
-                r.mask = r.mask % 7 + 1;
-                r.mode = if r.mask == 7 { 0 } else { 2 };
+                // Skip unnamed combinations in eight-people mode. Every combination
+                // is available directly through the toggles.
+                let next = (selected.saturating_add(1)..=all)
+                    .find(|&mask| {
+                        all == 7
+                            || mask.is_power_of_two()
+                            || self.city.group_name(mask).is_some()
+                            || mask == all
+                    })
+                    .unwrap_or(all);
+                if selected == all {
+                    r.mask = 1;
+                    r.mode = 2;
+                } else if next == all {
+                    r.mask = 7;
+                    r.mode = 0;
+                } else {
+                    r.mask = next;
+                    r.mode = 2;
+                }
             }
             Name => {
-                self.zone.naming = Some((r.mask, String::new()));
+                self.zone.naming = Some((selected, String::new()));
                 self.message = "Type a group name, then Enter. Esc cancels.".into();
                 return;
             }
@@ -203,12 +253,15 @@ impl Meadow {
 pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
     let id = g.zone_target();
     let r = g.current_rule();
+    let residential = id.map_or(g.tool == Homes, |i| g.city.world.lots[&i].kind == Homes);
+    let all = everyone(&g.city, residential, r);
+    let wide = all == u8::MAX;
     ribbon::frame(c, [15., 63., 283., 536.]);
     if let Some(id) = id {
         let lot = g.city.world.lots[&id];
         c.text(26., 76., 1, g.city.site_label(id), GOLD);
-        let owner = if lot.kind == Homes && g.city.mixed(id) {
-            "Mixed"
+        let owner = if lot.kind == Homes {
+            household(&g.city, id)
         } else if lot.built() {
             RACES
                 .get(g.city.operator(id) as usize)
@@ -217,21 +270,24 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
         } else {
             "Vacant"
         };
-        c.text(
+        c.fitted(
             26.,
             104.,
+            260.,
             0,
             &format!("{}   /   {}", owner, g.city.rule_source(id)),
             WHITE,
         );
         let old = g.city.zone_rule(id);
-        c.text(
+        c.fitted(
             26.,
             130.,
+            260.,
             0,
             &format!(
                 "{}   {}",
-                MODES[old.mode as usize], GROUPS[old.mask as usize]
+                MODES[old.mode as usize],
+                group_label(&g.city, old, everyone(&g.city, residential, old))
             ),
             SOFT,
         );
@@ -287,36 +343,42 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             g.tool == Industry && r.extraction,
         );
     }
-    c.text(26., 204., 1, "Community", GOLD);
-    if g.zone.overlay {
-        symbol(c, 35., 238., 1);
-        c.text(49., 231., 0, "Preferred", SOFT);
-        symbol(c, 162., 238., 2);
-        c.text(177., 231., 0, "Restricted", SOFT);
-    } else {
-        c.text(26., 231., 0, "Households and business owners", SOFT);
+    if !wide {
+        c.text(26., 204., 1, "Community", GOLD);
+        if g.zone.overlay {
+            symbol(c, 35., 238., 1);
+            c.text(49., 231., 0, "Preferred", SOFT);
+            symbol(c, 162., 238., 2);
+            c.text(177., 231., 0, "Restricted", SOFT);
+        } else {
+            c.text(26., 231., 0, "Households and business owners", SOFT);
+        }
     }
     for (i, mode) in MODES.into_iter().enumerate() {
         let x = 26. + 88. * i as f32;
-        let bit = 1 << i;
         c.button(
-            [x, 255., 84., 29.],
+            [x, if wide { 198. } else { 255. }, 84., 29.],
             mode,
             Zone(Mode(i as u8)),
             r.mode == i as u8,
         );
-        c.button(
-            [x, 289., 84., 29.],
-            ["    Human", "    Dwarf", "    Elf"][i],
-            Zone(Race(bit)),
-            r.mask & bit != 0,
-        );
-        crest(c, x + 12., 303., i);
     }
-    let mut name = g.city.group_name(r.mask).unwrap_or(GROUPS[r.mask as usize]);
-    while super::super::ui::width(0, name) > 157. {
-        name = &name[..name.len() - 1];
+    if wide {
+        grid(c, 230., if r.mode == 0 { all } else { r.mask }, false);
+    } else {
+        for (i, label) in RACES.iter().enumerate() {
+            let x = 26. + 88. * i as f32;
+            let bit = 1 << i;
+            c.button(
+                [x, 289., 84., 29.],
+                &format!("    {label}"),
+                Zone(Race(bit)),
+                r.mask & bit != 0,
+            );
+            crest(c, x + 12., 303., i);
+        }
     }
+    let name = group_label(&g.city, r, all);
     c.button(
         [26., 324., 183., 29.],
         &format!("{name}  >"),
@@ -346,7 +408,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
         Zone(Density),
         false,
     );
-    let homes = g.layer == 0 && id.map_or(g.tool == Homes, |i| g.city.world.lots[&i].kind == Homes);
+    let homes = g.layer == 0 && residential;
     if homes {
         c.button(
             [132., 427., 154., 29.],
@@ -453,6 +515,9 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             },
             SOFT,
         );
+    } else if wide && residential && r.habitat < 2 {
+        c.text(26., 490., 0, "Single-group shortcuts", GOLD);
+        grid(c, 509., if r.mode == 2 { r.mask } else { 0 }, true);
     } else {
         c.text(
             26.,
@@ -509,10 +574,39 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
     }
 }
 
-pub(super) const HERALDRY: [[f32; 3]; 3] = [
+fn grid(c: &mut Canvas<Button>, top: f32, selected: u8, only: bool) {
+    for (i, name) in PEOPLES.iter().enumerate() {
+        let slot = [0, 1, 2, 3, 4, 7, 5, 6][i];
+        let x = 26. + (slot % 3) as f32 * 88.;
+        let y = top + (slot / 3) as f32 * if only { 28. } else { 31. };
+        let w = if i == 5 { 172. } else { 84. };
+        let bit = 1 << i;
+        c.button(
+            [x, y, w, if only { 25. } else { 28. }],
+            name,
+            Zone(if only { Only(bit) } else { Race(bit) }),
+            if only {
+                selected == bit
+            } else {
+                selected & bit != 0
+            },
+        );
+        c.rect(
+            [x + 3., y + 3., 3., if only { 19. } else { 22. }],
+            HERALDRY[i],
+        );
+    }
+}
+
+pub(super) const HERALDRY: [[f32; 3]; 8] = [
     [0.74, 0.115, 0.06],
     [0.098, 0.28, 0.73],
     [0.027, 0.42, 0.166],
+    [0.038, 0.55, 0.66],
+    [0.85, 0.48, 0.034],
+    [0.65, 0.16, 0.32],
+    [0.39, 0.18, 0.62],
+    [0.42, 0.57, 0.04],
 ];
 fn crest(c: &mut Canvas<Button>, x: f32, y: f32, i: usize) {
     let ink = HERALDRY[i];
@@ -534,6 +628,7 @@ fn crest(c: &mut Canvas<Button>, x: f32, y: f32, i: usize) {
             c.rect([x - 5., y - 4., 9., 4.], WHITE);
             c.rect([x - 1., y, 2., 5.], WHITE);
         }
+        3..=7 => c.center(x, y - 8., 0, ["G", "H", "D", "O", "G"][i - 3], WHITE),
         _ => {
             c.triangle(
                 [[x - 4., y + 2.], [x - 3., y - 3.], [x + 4., y - 6.]],
@@ -573,13 +668,19 @@ fn badge(c: &mut Canvas<Button>, rule: ZoneRule, x: f32, y: f32, small: bool) {
         return;
     }
     let count = rule.mask.count_ones() as f32;
-    let spacing = if small { 6. } else { 18. };
+    let stripes = small || count > 3.;
+    let spacing = if stripes {
+        let available = if small { 20. } else { 56. };
+        (available / count).min(6.)
+    } else {
+        18.
+    };
     let mut left = x - spacing * count * 0.5;
     c.panel([left - 10., y - 11., spacing * count + 20., 22.], BG);
     for (i, &color) in HERALDRY.iter().enumerate() {
         if rule.mask & (1 << i) != 0 {
-            if small {
-                c.rect([left - 2., y - 7., 5., 14.], color);
+            if stripes {
+                c.rect([left - spacing * 0.4, y - 7., spacing * 0.85, 14.], color);
             } else {
                 crest(c, left, y, i);
             }
@@ -812,41 +913,52 @@ pub(super) fn overlay(c: &mut Canvas<Button>, g: &Meadow) {
         }
         badge(c, rule, x, y, small);
         if (g.cursor.0 - x).abs() < if small { 21. } else { 38. } && (g.cursor.1 - y).abs() < 11. {
-            tip = Some((x, y, rule));
+            tip = Some((x, y, rule, lot.kind == Homes));
         }
         if taken.len() >= 128 {
             break;
         }
     }
-    if let Some((x, y, r)) = tip {
+    if let Some((x, y, r, homes)) = tip {
         let x = x.clamp(464., 1088.);
+        let all = everyone(&g.city, homes, r);
+        if r.mode != 0
+            && r.mask != all
+            && (r.mask.count_ones() > 3 || g.city.group_name(r.mask).is_some())
+        {
+            c.panel([x - 142., y - 61., 284., 24.], BG);
+            c.fitted(x - 136., y - 58., 272., 0, heritage_label(r.mask), GOLD);
+        }
         c.panel([x - 142., y - 37., 284., 23.], BG);
-        c.center(
-            x,
+        c.fitted(
+            x - 136.,
             y - 35.,
+            272.,
             0,
             &format!(
                 "{}   {}",
                 MODES[usize::from(r.mode)],
-                GROUPS[usize::from(r.mask)]
+                group_label(&g.city, r, all)
             ),
             WHITE,
         );
     }
 }
 
+#[cfg(test)]
+fn click(g: &mut Meadow, button: Button) {
+    panel::draw(g);
+    let [x, y, w, h] = g.buttons.iter().find(|(_, b)| *b == button).unwrap().0;
+    g.cursor = (x + w * 0.5, y + h * 0.5);
+    assert!(g.button() == Some(button));
+    g.left_button(true);
+    g.left_button(false);
+}
+
 #[test]
 fn paint_and_edit_community() {
     let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
     let p = tile(44, 46).unwrap();
-    fn click(g: &mut Meadow, button: Button) {
-        panel::draw(g);
-        let [x, y, w, h] = g.buttons.iter().find(|(_, b)| *b == button).unwrap().0;
-        g.cursor = (x + w * 0.5, y + h * 0.5);
-        assert!(g.button() == Some(button));
-        g.left_button(true);
-        g.left_button(false);
-    }
     click(&mut g, Button::Tray(2));
     click(&mut g, Tool(Homes));
     click(&mut g, Zone(Race(1)));
@@ -876,4 +988,67 @@ fn paint_and_edit_community() {
     assert!(g.zone.brush.extraction);
     g.act(Tool(Industry));
     assert!(!g.zone.brush.extraction);
+}
+
+#[test]
+fn expanded_housing_controls_keep_saved_groups_and_styles_separate() -> Result<(), String> {
+    let mut city = City::new(46, [36, 12, 16, 30, 24]);
+    city.welcome_all_peoples();
+    let mut g = Meadow::from_city(city);
+    let p = tile(44, 46).unwrap();
+    click(&mut g, Button::Tray(2));
+    click(&mut g, Tool(Homes));
+    for i in 0..8 {
+        click(&mut g, Zone(Only(1 << i)));
+        assert_eq!(g.zone.brush.mask, 1 << i);
+        click(&mut g, Zone(Mode(0)));
+        assert_eq!(g.zone.brush, ZoneRule::default());
+        click(&mut g, Zone(Race(1 << i)));
+        assert_eq!(g.zone.brush.mask, u8::MAX ^ (1 << i));
+    }
+    click(&mut g, Zone(Only(128)));
+    click(&mut g, Zone(Race(128)));
+    assert_eq!(g.zone.brush.mask, 128);
+    click(&mut g, Zone(Race(32)));
+    click(&mut g, Zone(Facade));
+    assert_eq!(g.zone.brush.facade, 1);
+    click(&mut g, Zone(Name));
+    assert!(g.zone_name_key(KeyCode::KeyG, Some("Grove")));
+    assert!(g.zone_name_key(KeyCode::Enter, None));
+    g.commit(p, p);
+    let save = g.city.encode()?;
+    g.city.restore(&save)?;
+    let rule = g.city.zone_rule(p);
+    assert_eq!(rule.mask, 160);
+    assert_eq!(rule.facade, 1);
+    assert_eq!(group_label(&g.city, rule, 255), "Grove");
+    g.act(Tool(Inspect));
+    g.commit(p, p);
+    click(&mut g, Zone(Race(32)));
+    click(&mut g, Zone(Apply));
+    assert_eq!(g.city.zone_rule(p).mask, 128);
+    click(&mut g, Zone(NextGroup));
+    assert_eq!(g.current_rule().mask, 160);
+    click(&mut g, Zone(NextGroup));
+    assert_eq!(g.current_rule().mode, 0);
+    for mask in 1..=u8::MAX {
+        let mut c = Canvas::<Button>::new(1., 1.);
+        let r = ZoneRule { mask, ..rule };
+        assert!(!group_label(&g.city, r, 255).is_empty());
+        badge(&mut c, r, 200., 200., false);
+        badge(&mut c, r, 200., 200., true);
+    }
+    Ok(())
+}
+
+#[test]
+fn residents_define_household_heritage() -> Result<(), String> {
+    let mut city = City::living_street([36, 12, 16, 30, 24])?;
+    let residents = &mut city.world.economy.residents;
+    let home = residents.values().next().unwrap().home;
+    for resident in residents.values_mut().filter(|r| r.home == home) {
+        resident.ancestry = 8 | 128;
+    }
+    assert_eq!(household(&city, home), "Gnome/Goblin");
+    Ok(())
 }
