@@ -68,6 +68,7 @@ pub struct LotStock {
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Production {
+    pub auctions: u64,
     training: BTreeMap<u64, u8>,
     pub finished: BTreeMap<Id, Good>,
     orders: BTreeMap<Id, u32>,
@@ -305,6 +306,7 @@ impl Production {
                 crews.entry(job).or_default().push(id);
             }
         }
+        self.shop_day(c, &crews, e);
         for (&site, people) in &crews {
             let Some(lot) = c.world.lots.get(&site) else {
                 continue;
@@ -440,8 +442,6 @@ impl Production {
             {
                 self.deposit(site, Flax, 1, day);
             }
-
-            // next shift
         }
     }
 }
@@ -1290,4 +1290,94 @@ fn staffed_town_produces_and_reloads() {
     let save = serde_json::to_string(&c.world.economy).unwrap();
     assert_eq!(c.world.economy, serde_json::from_str(&save).unwrap());
     assert!(c.validate_economy());
+}
+
+impl Production {
+    fn settle_sale(
+        &mut self,
+        f: &mut finance::Finance,
+        shop: Id,
+        home: Id,
+        g: Good,
+        price: i64,
+    ) -> bool {
+        if price <= 0
+            || !f.households.get(&home).is_some_and(|a| a.cash >= price)
+            || !f
+                .firms
+                .get(&shop)
+                .is_some_and(|a| a.cash <= finance::LIMIT - price)
+            || !self.use_units(shop, g, 1)
+        {
+            return false;
+        }
+        f.households.get_mut(&home).unwrap().cash -= price;
+        f.firms.get_mut(&shop).unwrap().cash += price;
+        self.sales += price as u64;
+        true
+    }
+    fn shop_day(&mut self, c: &mut City, crews: &BTreeMap<Id, Vec<u64>>, e: &Economy) {
+        let mut shops = BTreeMap::<Id, Id>::new();
+        for &site in crews.keys() {
+            if c.world.lots.get(&site).is_some_and(|l| l.kind == Commerce)
+                && !c.premises(site).closed
+            {
+                if let Some(net) = c.freight_district(site) {
+                    shops.insert(net, site);
+                }
+            }
+        }
+        for &home in e
+            .stock
+            .keys()
+            .filter(|h| c.world.lots.get(h).is_some_and(|l| l.kind == Homes))
+        {
+            let Some(&shop) = c.freight_district(home).and_then(|net| shops.get(&net)) else {
+                continue;
+            };
+            if (u64::from(home) + c.day()).is_multiple_of(14)
+                && !c.world.textiles.clothed(home, c.world.ticks)
+                && self.settle_sale(&mut c.world.finance, shop, home, Coat, 4)
+            {
+                c.world.textiles.worn.insert(home, c.world.ticks);
+            }
+        }
+        let mut listed = BTreeSet::new();
+        let auctions: Vec<_> = self
+            .lots
+            .iter()
+            .filter_map(|(&key, l)| {
+                if l.carrier.is_some()
+                    || l.reserved.is_some()
+                    || c.world.enterprises.open(l.place)
+                    || !listed.insert(l.place)
+                {
+                    return None;
+                }
+                let buyer = *shops.get(&c.freight_district(l.place)?)?;
+                Some((key, buyer, crews[&buyer][0]))
+            })
+            .collect();
+        for (key, buyer, who) in auctions {
+            if self.sell(&mut c.world.finance, key, buyer, who, 0) {
+                self.auctions += 1;
+            }
+        }
+    }
+}
+#[test]
+fn retail_neither_mints_cash_nor_duplicates_clothing() {
+    let mut c = City::new(1, [1; 5]);
+    let f = &mut c.world.finance;
+    f.households.insert(2, Default::default());
+    f.firms.insert(3, Default::default());
+    let mut p = Production::default();
+    p.deposit(3, Coat, 1, 2);
+    assert!(!p.settle_sale(f, 3, 2, Coat, 4));
+    assert_eq!(p.available(3, Coat), 1);
+    f.households.get_mut(&2).unwrap().cash = 10;
+    assert!(p.settle_sale(f, 3, 2, Coat, 4));
+    assert!(!p.settle_sale(f, 3, 2, Coat, 4));
+    assert_eq!(f.households[&2].cash, 6);
+    assert_eq!(f.firms[&3].cash, 4);
 }
