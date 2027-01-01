@@ -300,12 +300,13 @@ impl City {
     }
 
     fn resting_at(&self, id: u64, minute: u16) -> bool {
-        let night = self.world.services.sites.values().any(|s| {
-            s.kind == services::Kind::Shelter
-                && s.progress == 6
-                && s.staffing != 2
-                && s.crew().contains(&id)
-        });
+        let night = self.night_watch(id)
+            || self.world.services.sites.values().any(|s| {
+                s.kind == services::Kind::Shelter
+                    && s.progress == 6
+                    && s.staffing != 2
+                    && s.crew().contains(&id)
+            });
         let early = self.working_hours(id).is_some_and(|h| h.start <= 420);
         let (wake, bed) = habits::sleep_hours(
             false,
@@ -330,13 +331,14 @@ impl City {
         let child = age < lives::span(r.ancestry).grown;
         let young = age < 4 * lives::YEAR;
         let early = self.working_hours(id).is_some_and(|h| h.start <= 420);
-        let overnight = r.job.is_none()
-            && self.world.services.sites.values().any(|s| {
-                s.kind == services::Kind::Shelter
-                    && s.progress == 6
-                    && s.staffing != 2
-                    && s.crew().contains(&id)
-            });
+        let overnight = self.night_watch(id)
+            || r.job.is_none()
+                && self.world.services.sites.values().any(|s| {
+                    s.kind == services::Kind::Shelter
+                        && s.progress == 6
+                        && s.staffing != 2
+                        && s.crew().contains(&id)
+                });
         let (wake, bedtime) = habits::sleep_hours(
             young,
             child,

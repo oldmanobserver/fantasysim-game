@@ -1005,6 +1005,9 @@ impl City {
 
         for (&root, estate) in &self.world.castle.estates {
             if estate.kind == CastleKind::Keep {
+                if let Some(&who) = estate.workers.first() {
+                    night_workers.insert(who);
+                }
                 if let Some(&(who, goal)) = rounds.get(&root) {
                     night_workers.insert(who);
                     public_shifts.insert(who, (root, goal));
@@ -1077,6 +1080,20 @@ impl City {
                 continue;
             }
 
+            // Off-duty night staff need an uninterrupted return and daytime sleep.
+            if night_workers.contains(&id)
+                && (360..870).contains(&self.minute())
+                && !r.shopping
+                && r.basket == 0
+            {
+                let gate = entrance(self, home);
+                r.target = (gate != Some(r.at)).then_some(home);
+                r.leisure = false;
+                let step = gate.and_then(|to| self.route_step(r.at, to, false));
+                r.blocked = r.target.is_some() && step.is_none();
+                r.next = step.unwrap_or(r.at);
+                continue;
+            }
             // Leave the usual shopper available when the household is low.
             // Invalid or ended shifts fall through to the ordinary return trip.
             if r.job.is_none()

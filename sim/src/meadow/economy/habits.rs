@@ -147,6 +147,13 @@ impl City {
             .values()
             .filter(|s| s.kind == services::Kind::Shelter && s.progress == 6 && s.staffing != 2)
             .flat_map(|s| s.crew().iter().copied())
+            .chain(
+                self.world
+                    .castle
+                    .estates
+                    .keys()
+                    .filter_map(|&root| self.watch_worker(root)),
+            )
             .collect();
         let mut records = std::mem::take(&mut self.world.economy.habits);
         for (&id, r) in &self.world.economy.residents {

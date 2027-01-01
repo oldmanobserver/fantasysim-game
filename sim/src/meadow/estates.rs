@@ -437,6 +437,13 @@ impl City {
                 .then_some(id)
             })
     }
+    pub(super) fn night_watch(&self, id: u64) -> bool {
+        self.world
+            .castle
+            .estates
+            .values()
+            .any(|e| e.kind == Keep && e.workers.first() == Some(&id))
+    }
     pub fn watch_worker(&self, root: Id) -> Option<u64> {
         let e = self.world.castle.estates.get(&root)?;
         (e.kind == Keep)
@@ -836,4 +843,25 @@ fn night_round(minute: u16) -> bool {
 fn watch_crosses_midnight_with_recovery_time() {
     assert!(night_round(1200) && night_round(359) && night_round(0));
     assert!(!night_round(360) && !night_round(1199));
+}
+#[test]
+fn keep_worker_recovers_after_round() -> Result<(), String> {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let road = tile(48, 48).unwrap();
+    let root = road - 2 * SIDE;
+    c.edit(road, road + 9, Use::Road);
+    c.place_estate(root, Keep)?;
+    c.edit(road + 4 + SIDE, road + 9 + SIDE, Use::Homes);
+    for _ in 0..385 {
+        c.step();
+    }
+    let id = c.watch_worker(root).ok_or("No watch")?;
+    assert_eq!(c.daily_action_at(id, 540), "Sleeping");
+    assert_ne!(c.daily_action_at(id, 1260), "Sleeping");
+    c.restore(&c.encode()?)?;
+    while c.minute() != 600 {
+        c.step();
+    }
+    assert_eq!(c.daily_action(id), "Sleeping");
+    Ok(())
 }
