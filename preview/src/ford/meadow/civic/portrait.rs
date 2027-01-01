@@ -209,12 +209,28 @@ fn gallery(c: &mut Canvas<Button>, g: &Meadow, building: Button, title: &str) {
     c.button([1090., 278., 165., 28.], zoom, Civic(Action::Zoom), false);
 }
 
+fn earnings(k: services::Kind) -> &'static str {
+    use services::Kind::*;
+    match k {
+        k if k.is_sport() => "Weekly tickets + sponsors depend on crowds",
+        Exchange => "Visitors + regional sales commissions",
+        Temple | Academy | University | Library | Merchants | Cathedral | Archive => {
+            "Attraction / connect shops for visitor fees"
+        }
+        Guild | Bank | Granary | Forge | GreatForge | Mint | Vault | Engineering => {
+            "Economic support / no direct income"
+        }
+        _ => "Civic benefit / no direct income",
+    }
+}
+
 pub(in crate::ford::meadow) fn service_card(c: &mut Canvas<Button>, g: &Meadow, k: services::Kind) {
     let city = &g.city;
     gallery(c, g, Button::Facility(k), k.label());
     let mut lines = vec![
         city.service_advice(k),
         k.benefit().into(),
+        earnings(k).into(),
         format!(
             "{} x {} tiles    {} crowns",
             k.size(),
@@ -231,13 +247,13 @@ pub(in crate::ford::meadow) fn service_card(c: &mut Canvas<Button>, g: &Meadow, 
     ];
     if k.local_shift() && city.village_shift() < 100 && city.staffed_count(k) == 0 {
         lines.push(format!(
-            "Village hours   {}% wage budget",
+            "Village pay   {}% of base wages",
             city.village_shift()
         ));
     }
     if k.is_sport() {
         lines.push(format!(
-            "Weekly base cost {}   Gate varies",
+            "Weekly base cost {} / daily expenses",
             7 * (k.upkeep() + 12 * u32::from(k.required()))
         ));
     }
@@ -262,9 +278,12 @@ pub(in crate::ford::meadow) fn service_card(c: &mut Canvas<Button>, g: &Meadow, 
         ));
     }
     for (i, line) in lines.iter().enumerate() {
-        c.text(
+        let bottom = if k.signature().is_some() { 514. } else { 454. };
+        let spacing = ((bottom - 330.) / (lines.len() - 1) as f32).min(20.);
+        c.fitted(
             922.,
-            315. + i as f32 * 20.,
+            315. + i as f32 * spacing,
+            330.,
             0,
             line,
             if i == 0 { GOLD } else { WHITE },
@@ -461,6 +480,14 @@ pub(super) fn main_card(c: &mut Canvas<Button>, g: &Meadow) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_visitor_and_sports_venues_promise_fees() {
+        use services::Kind::*;
+        assert!(earnings(Arena).contains("crowds"));
+        assert!(earnings(Temple).contains("visitor"));
+        assert!(earnings(Watch).contains("no direct"));
+        assert!(earnings(Exchange).contains("commissions"));
+    }
     #[test]
     fn all_civic_designs_render_at_both_scales() {
         let buildings = [
