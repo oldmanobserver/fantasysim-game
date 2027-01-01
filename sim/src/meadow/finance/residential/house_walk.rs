@@ -3,6 +3,33 @@
 use super::*;
 
 impl City {
+    // Start the comparison row a week apart using real daily reviews, salaries
+    // and food consumption. Time advances together for the entire neighborhood.
+    fn welcome_relatives(&mut self, home: Id, extra: u32) -> Result<(), String> {
+        let (beds, mats) = self.sleeping_spaces(home);
+        if mats < extra || !self.world.lots[&home].built() || self.root(home) != home {
+            return Err(format!("Missing sleeping spaces at {home} ({beds}+{mats})"));
+        }
+        let size = beds + extra;
+        let before = self.family(home).0;
+        let roots = self.home_ancestry(home);
+        for i in before..size {
+            let age = if i == before { 10 } else { 32 };
+            let id = self.settle(home, age * 360);
+            self.world.economy.residents.get_mut(&id).unwrap().ancestry = roots;
+        }
+        self.world
+            .society
+            .grown_family(home, size - self.world.society.arrival(home));
+        let f = &mut self.world.finance;
+        let a = f
+            .households
+            .get_mut(&home)
+            .ok_or("Missing household budget")?;
+        f.outside += std::mem::replace(&mut a.cash, 650) - 650;
+        self.rebuild();
+        Ok(())
+    }
     pub fn house_walk(capacity: [u32; 5]) -> Result<Self, String> {
         let mut c = Self::new(46, capacity);
         c.welcome_all_peoples();
@@ -18,6 +45,17 @@ impl City {
             if c.edit(at(x, z), at(u, v), kind) == 0 {
                 return Err(format!("House Walk site unavailable at {x},{z}"));
             }
+        }
+        for x in [59, 61, 63] {
+            c.edit_zone(
+                at(x, 47),
+                at(x + 1, 49),
+                Homes,
+                ZoneRule {
+                    density: 3,
+                    ..Default::default()
+                },
+            );
         }
         let family = at(34, 45);
         c.edit_zone(
@@ -117,6 +155,17 @@ impl City {
                 r.ancestry = 1 << index;
             }
         }
+        for night in 0..7 {
+            match night {
+                0 => c.welcome_relatives(at(63, 47), 1)?,
+                1 => c.welcome_relatives(at(61, 47), 1)?,
+                6 => c.welcome_relatives(at(59, 47), 2)?,
+                _ => {}
+            }
+            for _ in 0..720 {
+                c.step();
+            }
+        }
         for _ in 0..15 {
             c.step();
         }
@@ -195,6 +244,14 @@ fn house_walk_families_occupy_five_connected_sizes_and_resume() -> Result<(), St
             "unfilled at x={x}"
         );
     }
+    for (x, nights, added) in [(59, 1, 0), (61, 6, 0), (63, 7, 1)] {
+        let site = tile(x, 47).unwrap();
+        assert_eq!(
+            (c.crowding(site).0, c.extra_beds(site)),
+            (nights, added),
+            "x={x}"
+        );
+    }
     assert!(!c.undo(false));
     let save = c.encode()?;
     let mut copy = City::new(46, c.capacity);
@@ -205,6 +262,18 @@ fn house_walk_families_occupy_five_connected_sizes_and_resume() -> Result<(), St
         copy.step();
     }
     assert_eq!(copy.encode()?, c.encode()?);
+    assert_eq!(c.extra_beds(tile(61, 47).unwrap()), 1);
+    let old = tile(63, 47).unwrap();
+    assert_eq!(
+        c.crowding(old).0,
+        0,
+        "family {:?}, layout {:?}, spaces {:?}, added {}, history {:?}",
+        c.family(old),
+        c.sleeping_layout(old),
+        c.sleeping_spaces(old),
+        c.extra_beds(old),
+        c.crowding(old)
+    );
     for (x, w, d, _) in row {
         let id = tile(x, 45).unwrap();
         assert_eq!(c.property(id).len(), usize::from(w) * usize::from(d));

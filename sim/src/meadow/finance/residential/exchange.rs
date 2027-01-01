@@ -20,15 +20,16 @@ impl City {
             if !eligible(i) {
                 continue;
             }
-            if acct.cash >= 1000 && m.grade(i) >= 2 {
-                buyers.push((acct.cash, i));
+            let nights = self.crowding(i).0;
+            if acct.cash >= 1000 && (m.grade(i) >= 2 || nights > 30) {
+                buyers.push((nights > 30, acct.cash, i));
             }
             if acct.cash < 120 {
                 sellers.push(i);
             }
         }
         buyers.sort_unstable();
-        for (cash, a) in buyers.into_iter().rev().take(16) {
+        for (_, cash, a) in buyers.into_iter().rev().take(16) {
             let size = self.property(a).len();
             let founder = self.dynasty(a).map(|v| v.0);
             let offer = sellers

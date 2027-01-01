@@ -35,6 +35,17 @@ impl Habit {
         }
     }
 
+    // A floor pallet becomes harder to rest on after the hosting grace period.
+    // Work with measured sleep so an absence cannot be charged twice.
+    fn interrupted_rest(&mut self, nights: u32) {
+        let lost = match nights {
+            0..=3 => 0,
+            4..=7 => 1,
+            8..=14 => 2,
+            _ => 3,
+        };
+        self.slept = self.slept.saturating_sub(lost);
+    }
     fn finish(&mut self) {
         // Don't charge a newcomer for sleep before they moved in.
         if self.sampled >= 14 {
@@ -152,6 +163,13 @@ impl City {
                 h.tired(),
             );
             if minute == wake {
+                let nights = self.crowding(r.home).0;
+                if nights > 3
+                    && self.family(r.home).0 > self.room(r.home)
+                    && self.sleep_report(id).0 == "Mat"
+                {
+                    h.interrupted_rest(nights);
+                }
                 h.finish();
             } else if asleep(minute, wake, bed) {
                 h.sample(
@@ -267,6 +285,25 @@ mod tests {
                 c.world.economy.produced += 24;
             }
         }
+    }
+
+    #[test]
+    fn pallets_aftermath() {
+        let mut h = Habit::default();
+        for nights in [3, 4, 5, 6] {
+            for _ in 0..16 {
+                h.sample(true);
+            }
+            h.interrupted_rest(nights);
+            h.finish();
+            assert_eq!(h.last, Some(if nights == 3 { 16 } else { 15 }));
+        }
+        assert!(h.tired());
+        for _ in 0..16 {
+            h.sample(true);
+        }
+        h.finish();
+        assert!(!h.tired());
     }
 
     #[test]

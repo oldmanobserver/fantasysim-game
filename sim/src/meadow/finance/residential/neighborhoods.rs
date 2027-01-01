@@ -169,7 +169,15 @@ impl City {
                     } else {
                         1
                     }] += 1;
-                    homes.push((key, id, n, crowded, self.taste(id).reserves(m.grade(id))));
+                    let nights = self.crowding(id).0;
+                    homes.push((
+                        key,
+                        id,
+                        n,
+                        crowded,
+                        nights,
+                        self.taste(id).reserves(m.grade(id)),
+                    ));
                 }
                 Commerce if workers.contains(&id) => *score += 8,
                 School | Clinic => *score += 10,
@@ -182,7 +190,7 @@ impl City {
         let f = &mut self.world.finance;
         let m = f.housing.as_mut().unwrap();
         m.ratings.clear();
-        for (key, id, n, crowded, reserve) in homes {
+        for (key, id, n, crowded, nights, reserve) in homes {
             let [worn, ordinary, large] = profiles[&key];
             let shift = if worn > ordinary + large {
                 -6
@@ -208,10 +216,12 @@ impl City {
                 }
                 continue;
             }
+            // Reconsider a build weekly after two weeks of unrelieved crowding.
+            let urgent = crowded && nights >= 14 && nights.is_multiple_of(7);
             if grade >= 7
                 || m.orders.contains_key(&id)
                 || m.wear(id) > 0
-                || !estate::review_due(id, grade, day)
+                || !(urgent || estate::review_due(id, grade, day))
                 || (!crowded && score < if grade < 2 { 35 } else { 50 })
                 || !m.contracts.get(&id).is_some_and(|t| t.owned && t.debt == 0)
             {
