@@ -3,10 +3,30 @@ use super::*;
 impl Production {
     pub(super) fn weather(&mut self, day: u64, storm: bool, capacity: &BTreeMap<Id, u32>) {
         let mut remaining = capacity.clone();
+        // A partly filled barn shelters the units which actually fit. Do not split
+        // an outstanding reservation into independently claimable lots.
+        let mut overflow = Vec::new();
+        for l in self.lots.values_mut().filter(|l| l.carrier.is_none()) {
+            let room = remaining.entry(l.place).or_default();
+            if *room > 0 && *room < u32::from(l.units) && l.reserved.is_none() {
+                let mut excess = l.clone();
+                excess.units -= *room as u16;
+                l.units = *room as u16;
+                overflow.push(excess);
+            }
+            *room = room.saturating_sub(u32::from(l.units));
+        }
+        for excess in overflow {
+            self.next += 1;
+            self.lots.insert(self.next, excess);
+        }
+        remaining.clone_from(capacity);
         self.lots.retain(|_, l| {
             let room = remaining.entry(l.place).or_default();
-            let exposed = *room < u32::from(l.units);
-            *room = room.saturating_sub(u32::from(l.units));
+            let exposed = l.carrier.is_some() || *room < u32::from(l.units);
+            if l.carrier.is_none() {
+                *room = room.saturating_sub(u32::from(l.units));
+            }
             let age = day.saturating_sub(l.day);
             let decay = match l.good {
                 Milk | Fish | Meat | Game => 35,
@@ -14,7 +34,7 @@ impl Production {
                 Grain | Seed | Hay | Flour | Dried if exposed => 5,
                 _ => 0,
             };
-            if age > 0 && l.carrier.is_none() {
+            if age > 0 {
                 l.quality = l
                     .quality
                     .saturating_sub(decay * (if storm && exposed { 2 } else { 1 }));
@@ -209,4 +229,15 @@ fn paid_lot_waits_in_custody() {
     assert!(!p.sell(f, key, 2, 1, 1));
     assert_eq!(f.firms[&1].cash + f.firms[&2].cash, 10);
     assert_eq!(p.available(1, Boards) + p.available(2, Boards), 0);
+}
+
+#[test]
+fn barn_saves_its_share_of_a_split_load() {
+    let mut p = Production::default();
+    p.deposit(1, Grain, 5, 1);
+    for day in 2..=11 {
+        p.weather(day, true, &BTreeMap::from([(1, 3)]));
+    }
+    assert_eq!((p.available(1, Grain), p.lost, p.output), (3, 2, 5));
+    assert!(p.balanced());
 }
