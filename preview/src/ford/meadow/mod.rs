@@ -21,6 +21,7 @@ mod bells;
 mod breach;
 mod cinema;
 mod civic;
+mod discovery;
 mod floors;
 mod history;
 mod home;
@@ -71,6 +72,7 @@ enum Button {
     CivicAnswer(u8),
     Journey(u8),
     Pioneer(pioneers::Action),
+    Discovery(discovery::Action),
     NextGuide,
     FreeGuide,
     Mentor(tutorial::Coach),
@@ -172,6 +174,7 @@ pub struct Meadow {
     realm: Option<Box<observer_sim::meadow::connected::Realm>>,
     guide_index: Option<u8>,
     guide_hint: bool,
+    guide_graduation: bool,
     guide_story: bool,
     guide_read: Option<u8>,
     menu: home::Menu,
@@ -213,6 +216,7 @@ pub struct Meadow {
     city: City,
     lantern: lantern::Menu,
     access: access::Menu,
+    discovery: discovery::State,
     studio: studio::Menu,
     history: history::Menu,
     breach: breach::Menu,
@@ -302,6 +306,7 @@ impl Meadow {
             realm: None,
             guide_index: None,
             guide_hint: false,
+            guide_graduation: false,
             guide_story: false,
             guide_read: None,
             menu: Default::default(),
@@ -343,6 +348,7 @@ impl Meadow {
             city,
             lantern: Default::default(),
             access: access::Menu::initial(),
+            discovery: Default::default(),
             studio: Default::default(),
             history: Default::default(),
             breach: Default::default(),
@@ -678,6 +684,9 @@ impl Meadow {
         Ok(())
     }
     fn act(&mut self, b: Button) {
+        if let Button::Discovery(a) = b {
+            return self.discovery_action(a);
+        }
         if let Button::Pioneer(a) = b {
             return self.pioneer_action(a);
         }
@@ -1417,6 +1426,7 @@ impl Meadow {
             Button::CameraNext
             | Button::CivicAnswer(_)
             | Button::Journey(_)
+            | Button::Discovery(_)
             | Button::Pioneer(_)
             | Button::NextGuide
             | Button::FreeGuide
@@ -2121,6 +2131,9 @@ impl Meadow {
     pub fn tick(&mut self, dt: f32) {
         self.poll_city_visit(false);
         self.preferences_tick(dt);
+        if self.menu_open() {
+            self.title_tick(dt);
+        }
         if self.regional_selection.is_some() {
             return;
         }
@@ -2132,6 +2145,7 @@ impl Meadow {
             self.hud = true;
         }
         self.advisor_tick(dt);
+        self.discovery_tick();
         self.track_region();
         let flying = !self.in_district && self.fly(dt);
         if self.in_district || self.guided() || self.follow.is_some() {
@@ -2173,7 +2187,7 @@ impl Meadow {
         self.ride_tick(dt);
         self.studio_tick();
         self.history_tick();
-        if !self.paused {
+        if self.running() {
             self.clock += dt * self.speed as f32;
             while self.clock >= 1. {
                 self.clock -= 1.;

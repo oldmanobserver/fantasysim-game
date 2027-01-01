@@ -1395,6 +1395,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     people::notice(&mut c, g);
     floors::draw(&mut c, g);
     observation::tooltip(&mut c, g);
+    discovery::draw(&mut c, g);
     access::controls(&mut c, g);
     atlas::draw(&mut c, g);
     pioneers::draw(&mut c, g);

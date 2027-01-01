@@ -89,3 +89,17 @@ fn menu_holds_the_simulation_deadline() {
     assert!(!m.running());
     assert!(m.step_due(Instant::now()).is_none());
 }
+#[test]
+fn field_guide_holds_the_clock_and_restores_play() {
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    g.paused = false;
+    let start = g.city.world.ticks;
+    g.open_field_topic(4);
+    g.tick(2.);
+    assert_eq!(g.city.world.ticks, start);
+    assert!(!g.running());
+    g.access_key(KeyCode::F1);
+    assert!(g.running());
+    g.tick(2.);
+    assert!(g.city.world.ticks > start);
+}

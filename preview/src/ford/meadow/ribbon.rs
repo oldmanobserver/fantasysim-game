@@ -176,7 +176,7 @@ pub(super) fn top(c: &mut Canvas<Button>, g: &Meadow) {
         ("Redo", Redo),
         ("Save", Save),
         ("Load", Load),
-        ("F1 Guide", Access(access::Action::Guide)),
+        ("F1 Field Guide", Access(access::Action::Guide)),
         ("Menu", Button::Menu),
     ]
     .into_iter()
