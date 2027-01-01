@@ -8,6 +8,8 @@ pub(in crate::meadow) struct Conveyance {
     pub(super) private: bool,
     pub(super) covered: bool,
     pub(super) rescue: Option<(u64, usize, bool)>,
+    #[serde(default)]
+    pub(super) recalled: bool,
     pub(super) body: Good,
     pub(super) builder: Id,
     pub(super) owner: Id,
@@ -73,6 +75,7 @@ impl Conveyance {
             && (!self.private || self.body == Good::Coach)
             && (!self.covered || self.body == Good::Wagon)
             && (!self.barge || self.body == Good::Wagon)
+            && (!self.recalled || self.rescue.is_some_and(|(_, _, back)| back))
             && self.remaining <= 4096
     }
 }
@@ -93,6 +96,7 @@ impl City {
                 private: false,
                 covered: false,
                 rescue: None,
+                recalled: false,
                 body,
                 builder: at,
                 owner: at,
@@ -194,6 +198,7 @@ impl City {
             private: false,
             covered: false,
             rescue: None,
+            recalled: false,
             body,
             owner: place,
             builder: place,

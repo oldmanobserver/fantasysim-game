@@ -376,6 +376,8 @@ impl City {
                     .is_some_and(|v| v.care_due != 0 && v.care_due <= self.region_tick())
                 {
                     "Need feed / water"
+                } else if r.vehicle.as_ref().is_some_and(|v| v.recalled) {
+                    "Returning parts"
                 } else if r.helper().is_some() {
                     "Repair crew"
                 } else if r.vehicle.as_ref().is_some_and(|v| v.remaining == 0) {
@@ -859,12 +861,24 @@ impl City {
                         .get_mut(&from)
                         .unwrap()
                 };
+                let wage = 1 + ((2 * path.len() - 1) / 30) as i64;
+                if town.world.finance.available().min(town.world.finance.cash) < wage
+                    || (vehicle.recalled && town.world.economy.spares >= 1000)
+                {
+                    return;
+                }
                 town.settle_driver(id, 2 * path.len());
                 town.world.passengers.remove(&id);
                 town.undo.clear();
                 town.redo.clear();
                 vehicle.rescue = None;
-                vehicle.remaining = 4096;
+                if vehicle.recalled {
+                    town.world.economy.spares += 1;
+                    vehicle.recalled = false;
+                    *wait = 30;
+                } else {
+                    vehicle.remaining = 4096;
+                }
             } else if !returning && pos + 1 == path.len() {
                 vehicle.rescue = Some((id, pos, true));
                 *wait = 6;
@@ -876,6 +890,10 @@ impl City {
                     .is_some_and(|c| open(c, cell) || aid::trail(c, cell))
                 {
                     vehicle.rescue = Some((id, next, returning));
+                } else if !returning {
+                    // Bring unused parts back. Never reset durability on a failed service.
+                    vehicle.recalled = true;
+                    vehicle.rescue = Some((id, pos, true));
                 }
             }
             return;
@@ -890,7 +908,10 @@ impl City {
                 .get_mut(&from)
                 .unwrap()
         };
-        if c.world.economy.spares == 0 {
+        if c.world.economy.spares == 0
+            || c.world.finance.available().min(c.world.finance.cash)
+                < 1 + ((2 * path.len() - 1) / 30) as i64
+        {
             return;
         }
         if let Some(id) = c.coachman(depot, &[]) {
@@ -1145,6 +1166,33 @@ fn night_and_grade_slow_a_loaded_team_on_dirt() {
     assert_eq!(rest_time(true, false, 600, 40, 192), 5);
 }
 
+#[test]
+fn failed_call_returns_unused_axle_and_pays_once() -> Result<(), String> {
+    let (mut c, from, _) = market::pair()?;
+    c.enter_district(from)?;
+    let mut v = c.checkout(from, false, false).unwrap();
+    v.remaining = 0;
+    let gate = c.door(terminal(&c, true).unwrap()).unwrap();
+    let blocked = (0..PLANE).find(|&i| river_tile(i) && !open(&c, i)).unwrap();
+    let path = [(from, gate), (from, blocked)];
+    c.world.economy.spares = 1;
+    let funds = c.world.finance.cash;
+    let mut wait = 0;
+    c.service_axle(&mut v, &path, &mut wait);
+    let id = v.rescue.unwrap().0;
+    assert!(c.riding(id));
+    assert_eq!(c.world.economy.spares, 0);
+    c.service_axle(&mut v, &path, &mut wait);
+    assert!(v.recalled);
+    let mut v: Conveyance = serde_json::from_str(&serde_json::to_string(&v).unwrap()).unwrap();
+    c.service_axle(&mut v, &path, &mut wait);
+    assert_eq!(c.world.finance.cash, funds - 1);
+    assert_eq!(v.remaining, 0);
+    assert!(!v.recalled);
+    assert!(!c.riding(id));
+    assert_eq!(c.world.economy.spares, 1);
+    Ok(())
+}
 #[test]
 fn broken_axle_keeps_its_load_and_driver_through_reload() -> Result<(), String> {
     let (mut c, from, to) = market::pair()?;
