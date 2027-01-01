@@ -192,7 +192,7 @@ impl Meadow {
                     0
                 };
             }
-            Facade => r.facade = (r.facade + 1) % 4,
+            Facade => r.facade = (r.facade + 1) % 9,
             Vertical => r.vertical = (r.vertical + 1) % 3,
             Density => r.density = (r.density + 1) % 4,
             Overlay => {
@@ -440,7 +440,11 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             [132., 427., 154., 29.],
             &format!(
                 "Style   {}",
-                ["Auto", "Human", "Dwarf", "Elf"][usize::from(r.facade)]
+                if r.facade == 0 {
+                    "Auto"
+                } else {
+                    PEOPLES[usize::from(r.facade - 1)]
+                }
             ),
             Zone(Facade),
             r.facade > 0,

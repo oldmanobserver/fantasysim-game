@@ -1,5 +1,6 @@
 //! Road-oriented structures. The parcel transform rotates the entire local kit.
 use super::*;
+const JADE: Color = [0.025, 0.328, 0.234];
 const GLASS: Color = [0.035, 0.12, 0.145];
 const GLOW: Color = [19., 1., 0.];
 const OAK: Color = [0.122, 0.048, 0.024];
@@ -247,7 +248,10 @@ pub(super) fn build(m: &mut Mesh, p: V, l: Lot, id: Id, (w, d): (f32, f32), city
         return;
     }
     let state = if k == Homes {
-        Facade::at(city, id)
+        Facade {
+            craft: city.house_craft(id),
+            ..Facade::at(city, id)
+        }
     } else {
         Facade::default()
     };
@@ -821,19 +825,97 @@ fn ridge_craft(m: &mut Mesh, peak: V, craft: u8) {
                 }
             }
         }
+        3 => {
+            // Copper lantern cupola with clerestory lights.
+            block(m, peak - V::Y * 0.17, 0.38, 0.24, 0.44, OAK);
+            block(m, peak + V::Y * 0.07, 0.25, 0.19, 0.31, GLOW);
+            for s in [-1., 1.] {
+                for t in [-1., 1.] {
+                    block(
+                        m,
+                        peak + V::new(0.13 * s, 0.05, 0.16 * t),
+                        0.045,
+                        0.24,
+                        0.045,
+                        brass,
+                    );
+                }
+            }
+            block(m, peak + V::Y * 0.26, 0.4, 0.06, 0.46, JADE);
+            block(m, peak + V::Y * 0.32, 0.23, 0.075, 0.29, brass);
+        }
+        4 => {
+            // Low planted ridge with clay pots and flowering herbs.
+            block(m, peak - V::Y * 0.095, 0.24, 0.13, 1.37, WOOD);
+            for i in -3..=3 {
+                let pot = peak + V::new(0., 0.035, i as f32 * 0.193);
+                block(m, pot, 0.168, 0.075, 0.142, BRICK);
+                block(
+                    m,
+                    pot + V::Y * 0.075,
+                    0.19,
+                    0.086,
+                    0.16,
+                    [0.41, 0.59, 0.123],
+                );
+                block(m, pot + V::Y * 0.161, 0.069, 0.051, 0.074, brass);
+            }
+        }
+        5 => {
+            // Paired scales with a sweep of flame-shaped copper spines.
+            block(m, peak - V::Y * 0.09, 0.134, 0.135, 1.41, BRICK);
+            for i in -3i32..=3 {
+                let base = peak + V::Z * (i as f32 * 0.188);
+                let tip = base + V::new(0., 0.21 + 0.081 * i.abs() as f32, 0.14);
+                for side in [-1., 1.] {
+                    let edge = base + V::new(side * 0.141, -0.17, -0.072);
+                    let back = base - V::Z * 0.11;
+                    m.tri(edge.to_array(), back.to_array(), tip.to_array(), brass);
+                    m.tri(edge.to_array(), tip.to_array(), back.to_array(), brass);
+                }
+            }
+        }
+        6 => {
+            // Twin heavy timber lintels rising beyond the gable.
+            for sign in [-1., 1.] {
+                let end = peak + V::Z * (0.62 * sign);
+                for i in -2i32..=2 {
+                    block(
+                        m,
+                        end + V::new(0.145 * i as f32, -0.13, 0.),
+                        0.148,
+                        0.22 + 0.098 * i.abs() as f32,
+                        0.172,
+                        OAK,
+                    );
+                }
+                block(m, end + V::Y * 0.025, 0.82, 0.052, 0.205, brass);
+            }
+        }
+        7 => {
+            // Offset copper flues and a narrow service duct.
+            block(m, peak - V::Y * 0.08, 0.14, 0.142, 1.351, SLATE);
+            for i in 0..3 {
+                let at = peak + V::Z * (0.264 * i as f32 - 0.4);
+                let h = 0.18 + 0.091 * i as f32;
+                block(m, at, 0.127, h, 0.127, brass);
+                block(m, at + V::Y * h, 0.195, 0.057, 0.195, JADE);
+                block(m, at + V::Y * (h + 0.057), 0.108, 0.016, 0.108, OAK);
+            }
+        }
         _ => {}
     }
 }
 #[test]
 fn ridge_craft_fits_both_ends() {
     let mut counts = Vec::new();
-    for craft in 0..3 {
+    for craft in 0..8 {
         let mut m = Mesh::default();
         ridge_craft(&mut m, V::ZERO, craft);
         assert!(m.0.iter().all(|v| v[0].abs() < 0.5 && v[2].abs() < 0.8));
         counts.push(m.0.len());
     }
-    assert!(counts[0] == 0 && counts[1] > counts[2] && counts[2] > 0);
+    assert!(counts[0] == 0 && counts[1] > counts[2] && counts[1..].iter().all(|&n| n > 0));
 }
 pub(super) fn residence(m: &mut Mesh, p: V, k: Use, id: Id, repaired: bool, state: Facade) {
     let grade = state.grade.min(2);
@@ -889,6 +971,14 @@ pub(super) fn residence(m: &mut Mesh, p: V, k: Use, id: Id, repaired: bool, stat
     };
     let wall = if worn {
         [0.39, 0.315, 0.225]
+    } else if home && state.craft >= 3 {
+        match state.craft {
+            3 => [0.93, 0.72, 0.44],
+            4 => [0.92, 0.83, 0.57],
+            5 => [0.66, 0.48, 0.33],
+            6 => [0.70, 0.72, 0.48],
+            _ => [0.59, 0.51, 0.63],
+        }
     } else if grade > 0 {
         match state.craft {
             1 => [0.78, 0.683, 0.541],

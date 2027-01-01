@@ -48,6 +48,7 @@ pub(super) struct Plan {
     textile: weave::Weave,
     pair: Option<[usize; 2]>,
     permanent: usize,
+    craft: u8,
     nursery: Vec<usize>,
     unfolded: bool,
     pub door: V,
@@ -90,6 +91,7 @@ pub(super) fn plan(g: &Meadow, id: Id) -> Plan {
     let address = Residence::at(g, id);
     let count = (permanent as usize).max(address.occupants.min((permanent + temporary) as usize));
     let mut s = address.apply(Plan::new(area.half, count));
+    s.craft = g.city.house_craft(id);
     s.permanent = permanent as usize;
     let levels = g.city.home_storeys(id).clamp(1, 4);
     if levels > 1 {
@@ -199,6 +201,7 @@ impl Plan {
             textile: weave::Weave::default(),
             pair: None,
             permanent: count,
+            craft: 0,
             nursery: Vec::new(),
             unfolded: true,
             stairs: None,
@@ -552,7 +555,12 @@ pub(super) fn furnish_floor(m: &mut Mesh, room: Room, view: V, seed: u32, s: &Pl
     }
     let start = m.0.len();
     let (w, d) = (s.half.x, s.half.z);
-    let (floor, plaster, cloth) = match room.style {
+    let (floor, plaster, cloth) = match s.craft.max(room.style) {
+        3 => (OAK, [0.93, 0.72, 0.44], [0.04, 0.49, 0.56]),
+        4 => (WOOD, [0.92, 0.83, 0.57], [0.52, 0.63, 0.16]),
+        5 => (ROCK, [0.66, 0.48, 0.33], [0.72, 0.26, 0.12]),
+        6 => (WOOD, [0.70, 0.72, 0.48], [0.31, 0.51, 0.34]),
+        7 => (ROCK, [0.59, 0.51, 0.63], [0.52, 0.17, 0.44]),
         1 => (ROCK, [0.49, 0.409, 0.386], BRICK),
         2 => (OAK, [0.757, 0.711, 0.404], JADE),
         _ => (OAK, PLASTER, [BRICK, SLATE, JADE][seed as usize % 3]),

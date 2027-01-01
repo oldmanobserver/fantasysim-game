@@ -41,7 +41,7 @@ impl ZoneRule {
             && self.mode <= 2
             && self.habitat <= 3
             && self.density <= 3
-            && self.facade <= 3
+            && self.facade <= 8
             && self.vertical <= 2
     }
     fn compatible(self, id: Id, k: Use) -> bool {
@@ -213,10 +213,32 @@ impl City {
         group.len()
     }
 
+    /// The compact map and cellar rules still use three structural
+    /// traditions. Near-detail ornament and furnishings follow all peoples.
+    pub fn house_craft(&self, id: Id) -> u8 {
+        let rule = self.zone_rule(id);
+        if rule.facade != 0 && floor(id) == 0 {
+            return rule.facade - 1;
+        }
+        let roots = self.home_ancestry(id);
+        if roots == 0 {
+            return self.home_design(id);
+        }
+        let count = roots.count_ones();
+        let pick = u32::from(id) % count;
+        (0..8)
+            .filter(|&bit| roots & (1 << bit) != 0)
+            .nth(pick as usize)
+            .unwrap_or_default()
+    }
     pub fn home_design(&self, id: Id) -> u8 {
         let r = self.zone_rule(id);
         if floor(id) == 0 && r.facade > 0 {
-            r.facade - 1
+            match r.facade {
+                2 => 1,
+                3 => 2,
+                _ => 0,
+            }
         } else {
             self.operator(id)
         }
@@ -872,6 +894,25 @@ mod tests {
             c.restore(&c.encode().unwrap()).unwrap();
         }
     }
+}
+
+#[test]
+fn urban_styles_leave_occupants_and_admissions_unchanged() -> Result<(), String> {
+    let mut c = City::house_walk([36, 12, 16, 30, 24])?;
+    for (i, x) in [33, 34, 36, 39, 43, 48, 50, 52].into_iter().enumerate() {
+        let h = tile(x, 45).unwrap();
+        assert_eq!(c.house_craft(h), i as u8);
+        let old = c.zone_rule(h);
+        let new = ZoneRule {
+            facade: ((i + 1) % 8 + 1) as u8,
+            ..old
+        };
+        assert!(c.set_rule(h, new));
+        assert_eq!(c.house_craft(h), new.facade - 1);
+        assert_eq!(c.home_ancestry(h), 1 << i);
+    }
+    c.restore(&c.encode()?)?;
+    Ok(())
 }
 
 #[test]
