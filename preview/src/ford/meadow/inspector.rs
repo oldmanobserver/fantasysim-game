@@ -2,11 +2,14 @@
 use super::super::ui::{Canvas, GOLD, SOFT, WHITE};
 use super::*;
 use Button::InspectSite as I;
+mod people;
 
 #[derive(Clone, Copy, PartialEq, Default)]
 pub(super) enum Tab {
     #[default]
     Overview,
+    People,
+    Visitors,
     Property,
 }
 #[derive(Clone, Copy, PartialEq)]
@@ -14,6 +17,10 @@ pub(super) enum Action {
     Tab(Tab),
     Page(usize),
     Site(Id),
+    Person(u64),
+    Track(u64),
+    Journal(u64),
+    Return,
     Manage,
     Done,
     Close,
@@ -22,6 +29,8 @@ pub(super) enum Action {
 #[derive(Default)]
 pub(super) struct State {
     manage: Option<Id>,
+    person: Option<u64>,
+    return_to: Option<Id>,
     tab: Tab,
     page: usize,
     trail: Vec<(Id, Tab, usize)>,
@@ -57,14 +66,32 @@ fn selected(g: &Meadow) -> Option<Id> {
     available(g, id).then(|| root(&g.city, id)).flatten()
 }
 pub(super) fn act(g: &mut Meadow, a: Action) {
+    if a == Action::Return {
+        if let Some(id) = g.inspector.return_to.take() {
+            g.tray = 0;
+            g.selected = Some(id);
+            g.focus_property(id, true);
+            g.hud = true;
+        }
+        return;
+    }
     let Some(id) = selected(g) else { return };
     let s = &mut g.inspector;
     match a {
         Action::Tab(tab) => {
+            s.person = None;
             s.tab = tab;
             s.page = 0;
         }
         Action::Page(n) => s.page = n,
+        Action::Person(who) => s.person = Some(who),
+        Action::Track(who) => g.start_observing(who),
+        Action::Journal(who) => {
+            s.return_to = Some(id);
+            g.act(Button::Journal(who));
+        }
+        Action::Back if s.person.is_some() => s.person = None,
+        Action::Return => unreachable!(),
         Action::Manage => {
             s.manage = Some(id);
             g.venue_focus = None;
@@ -141,6 +168,9 @@ impl Row {
             ..Self::text(s)
         }
     }
+    fn person(s: impl Into<String>, who: u64) -> Self {
+        Self::link(s, I(Action::Person(who)))
+    }
     fn site(s: impl Into<String>, id: Id) -> Self {
         Self::link(s, I(Action::Site(id)))
     }
@@ -151,6 +181,31 @@ fn premises(city: &City, id: Id) -> Vec<(Id, &'static str)> {
         .enumerate()
         .filter_map(|(i, label)| root(city, id % PLANE + i as Id * PLANE).map(|site| (site, label)))
         .collect()
+}
+fn details(c: &City, site: Id, who: u64) -> Vec<Row> {
+    let Some(r) = c.world.economy.residents.get(&who) else {
+        return vec![Row::text("This resident has left town")];
+    };
+    let mut rows = vec![
+        Row::heading(c.resident_name(who)),
+        Row::text(c.daily_action(who)),
+        Row::link("Follow resident", I(Action::Track(who))),
+        Row::link("Read journal", I(Action::Journal(who))),
+    ];
+    if r.home != site {
+        rows.push(Row::site(
+            format!("Home   {}", c.street_address(r.home)),
+            r.home,
+        ));
+    }
+    if let Some(job) = c.workplace_site(who).filter(|&job| job != site) {
+        rows.push(Row::site(format!("Work   {}", c.workplace_label(who)), job));
+    }
+    if let Some(pay) = c.wage_receipt(who) {
+        rows.push(Row::text(pay));
+    }
+    rows.push(Row::text(c.tastes_line(who)));
+    rows
 }
 fn overview(g: &Meadow, id: Id) -> Vec<Row> {
     let c = &g.city;
@@ -218,6 +273,15 @@ fn overview(g: &Meadow, id: Id) -> Vec<Row> {
             rows.extend(c.service_lines(id).into_iter().map(Row::text));
         }
     }
+    if !c.world.lots.get(&id).is_some_and(|l| l.kind == Homes) {
+        let count = people::related(g, id).len();
+        if count > 0 {
+            rows.push(Row::link(
+                format!("Explore {count} connected residents"),
+                I(Action::Tab(Tab::People)),
+            ));
+        }
+    }
     let places = c.building_places(id);
     if !places.is_empty() {
         rows.push(Row::heading("Building capacity"));
@@ -232,6 +296,14 @@ fn overview(g: &Meadow, id: Id) -> Vec<Row> {
     rows
 }
 pub(super) fn return_button(c: &mut Canvas<Button>, g: &Meadow) {
+    if g.inspector.return_to.is_some() && g.tray == 12 {
+        c.button(
+            [455., 578., 300., 29.],
+            "Back to building",
+            I(Action::Return),
+            false,
+        );
+    }
     if selected(g).is_some_and(|id| g.inspector.managing(id)) {
         c.button(
             [944., 54., 310., 28.],
@@ -263,7 +335,7 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) -> bool {
     ribbon::frame(c, rect);
     c.buttons.push((rect, Button::Ignore));
     c.fitted(x, top + 11., 282., 1, &title(city, id), GOLD);
-    if !s.trail.is_empty() {
+    if !s.trail.is_empty() || s.person.is_some() {
         c.button(
             [x + 285., top + 7., 44., 26.],
             "Back",
@@ -289,7 +361,12 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) -> bool {
         &format!("{}   /   {}", kind, city.street_address(id)),
         SOFT,
     );
-    let tabs = [(Tab::Overview, "Overview"), (Tab::Property, "Property")];
+    let tabs = [
+        (Tab::Overview, "Overview"),
+        (Tab::People, "People"),
+        (Tab::Visitors, "Visitors"),
+        (Tab::Property, "Property"),
+    ];
     let w = 368. / tabs.len() as f32;
     for (i, (tab, name)) in tabs.into_iter().enumerate() {
         c.button(
@@ -299,7 +376,13 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) -> bool {
             tab == s.tab,
         );
     }
-    let rows = overview(g, id);
+    let rows = if let Some(who) = s.person {
+        details(city, id, who)
+    } else if matches!(s.tab, Tab::People | Tab::Visitors) {
+        people::rows(g, id, s.tab == Tab::Visitors)
+    } else {
+        overview(g, id)
+    };
     let n = if home { 3 } else { 9 };
     let pages = rows.len().div_ceil(n).max(1);
     let page = s.page.min(pages - 1);
@@ -350,6 +433,32 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn named_person_returns_to_visitor_page() -> Result<(), String> {
+        let mut g = Meadow::from_city(City::festival([36, 12, 16, 30, 24])?);
+        let id = g
+            .city
+            .venue_ids()
+            .into_iter()
+            .max_by_key(|&i| g.city.venue_attendance(i))
+            .unwrap();
+        let who = g.city.venue_guests(id).next().unwrap();
+        g.act(Button::Locate(id));
+        g.act(I(Action::Tab(Tab::Visitors)));
+        g.act(I(Action::Page(1)));
+        g.act(I(Action::Person(who)));
+        g.act(I(Action::Track(who)));
+        assert!(g.observing());
+        g.finish_observing(true);
+        g.act(I(Action::Journal(who)));
+        assert_eq!(g.tray, 12);
+        g.act(I(Action::Return));
+        assert_eq!(g.selected, Some(id));
+        g.act(I(Action::Back));
+        assert_eq!(g.inspector.page, 1);
+        assert!(g.inspector.person.is_none());
+        Ok(())
+    }
     #[test]
     fn inspect_first_and_manage_explicitly() -> Result<(), String> {
         let mut g = Meadow::from_city(City::house_walk([36, 12, 16, 30, 24])?);
