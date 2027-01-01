@@ -1110,6 +1110,45 @@ impl City {
 }
 
 #[test]
+#[ignore = "Live first-winter comparison on the same street with monthly reloads"]
+fn family_land_budget() -> Result<(), String> {
+    for (fresh, expanded) in [(false, false), (true, false), (true, true)] {
+        let mut city = trial::neighborhood(46, [36, 12, 16, 30, 24]);
+        city.world.family_plots = fresh;
+        if expanded {
+            city.welcome_all_peoples();
+        }
+        city.start_residential_growth();
+        for day in 1..=360 {
+            for _ in 0..720 {
+                city.step();
+            }
+            if day % 30 == 0 || day == 1 {
+                let save = city.encode()?;
+                city.restore(&save)?;
+                let mut wide = 0;
+                let mut land = 0;
+                for (&id, p) in &city.world.plots {
+                    if city.world.lots[&id].kind == Homes && city.world.lots[&id].built() {
+                        land += u32::from(p.width) * u32::from(p.depth);
+                        wide += usize::from(p.width >= 2 && p.depth >= 2);
+                    }
+                }
+                let stuck = city
+                    .world
+                    .economy
+                    .residents
+                    .values()
+                    .filter(|r| r.blocked)
+                    .count();
+                println!("family={fresh} expanded={expanded} day={day} people={} homes={} broad={} land={} staff={:?} food_gap={} blocked={} cash={} net={}",city.total.people,city.total.households,wide,land,city.total.staffed,city.total.food_gap,stuck,city.world.finance.cash,city.world.finance.net);
+                assert!(city.total.people > 0 && city.total.households > 0);
+            }
+        }
+    }
+    Ok(())
+}
+#[test]
 fn auto_family_frontage_and_compact_capacity_survive_reload() -> Result<(), String> {
     for fresh in [false, true] {
         let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
