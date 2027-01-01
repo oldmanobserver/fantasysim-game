@@ -83,3 +83,37 @@ impl City {
         orders
     }
 }
+
+impl City {
+    /// Spread guests across separate half-hour calls. The daily ledger is
+    /// authoritative, so re-entering a shop never books another sale.
+    pub fn regional_call(&self, site: Id) -> Option<(usize, u16)> {
+        let n = self
+            .world
+            .finance
+            .firms
+            .get(&site)?
+            .guest_count
+            .clamp(0, 12) as u16;
+        if n == 0
+            || !self
+                .world
+                .lots
+                .get(&site)
+                .is_some_and(|l| l.kind == Commerce && l.built())
+            || !self.world.society.open(site)
+            || !self.world.enterprises.open(site)
+            || self.district(site).is_none()
+        {
+            return None;
+        }
+        let elapsed = self.minute().checked_sub(600)?;
+        let interval = 600 / n;
+        let index = elapsed / interval;
+        if index >= n || elapsed % interval >= 30 {
+            return None;
+        }
+        let profile = ((self.day().wrapping_add(u64::from(site)) + u64::from(index)) % 8) as usize;
+        Some((profile, elapsed % interval))
+    }
+}

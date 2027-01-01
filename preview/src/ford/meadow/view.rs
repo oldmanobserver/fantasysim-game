@@ -1251,7 +1251,7 @@ fn ferry(g: &Meadow, m: &mut Mesh) {
     };
     harbor::fleet(m, center, phase, sailing, lo, hi);
 }
-mod figures;
+pub(super) mod figures;
 mod flock;
 pub(super) fn pasture_view(g: &Meadow) -> Option<Camera> {
     flock::visit(g)
@@ -1492,6 +1492,9 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
     let mut seats = std::collections::BTreeMap::new();
     let household = interior::visit::Household::new(g, layer);
     let stations = interior::visit::Stations::new(g, layer);
+    if let Some(stations) = stations.as_ref().filter(|_| poses.is_none()) {
+        stations.regional_guest(g, &mut m);
+    }
     let indoors = if poses.is_none() && household.is_none() && stations.is_none() {
         interior::resident(g, &mut m, layer)
     } else {

@@ -49,6 +49,7 @@ fn worker(kind: Use, slot: usize) -> Option<Station> {
 }
 
 pub(in crate::ford::meadow::view) struct Stations {
+    site: Id,
     places: BTreeMap<u64, (Station, &'static str)>,
     room: Room,
     center: V,
@@ -57,6 +58,16 @@ pub(in crate::ford::meadow::view) struct Stations {
 }
 
 impl Stations {
+    pub(in crate::ford::meadow::view) fn regional_guest(&self, g: &Meadow, m: &mut Mesh) {
+        if self.room.kind != Commerce || self.places.values().any(|(p, _)| p.x > 0. && p.z > 0.) {
+            return;
+        }
+        let Some((profile, _)) = g.city.regional_call(self.site) else {
+            return;
+        };
+        let at = self.center + self.front * (0.232 * self.room.scale.z) + self.side * 0.09;
+        figures::guest(m, at, self.side, profile, g.time());
+    }
     pub(in crate::ford::meadow::view) fn new(g: &Meadow, layer: Id) -> Option<Self> {
         let (site, _) = interior_key(g)?;
         if floor(site) != layer || g.city.world.lots.get(&site)?.kind == Homes {
@@ -105,6 +116,7 @@ impl Stations {
             }
         }
         Some(Self {
+            site,
             places,
             room,
             center,

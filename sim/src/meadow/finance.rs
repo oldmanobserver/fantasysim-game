@@ -115,6 +115,9 @@ pub fn cost(k: Use) -> i64 {
 #[derive(Clone, Default, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Account {
+    /// Regional guests represented by the daily posting, already paid.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub(in crate::meadow) guest_count: i64,
     #[serde(default)]
     trading_days: u8,
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -697,6 +700,7 @@ impl City {
                 a.comforts = [0; 2];
                 a.overhead = 0;
                 a.sales = 0;
+                a.guest_count = 0;
                 a.receipts = 0;
                 a.wages = 0;
             }
@@ -892,6 +896,7 @@ impl City {
         }
         for (id, sale) in guests.sales {
             if let Some(firm) = f.firms.get_mut(&id) {
+                firm.guest_count = sale / if venues::kind(id) == "Inn" { 8 } else { 4 };
                 firm.sales += sale;
                 firm.cash += sale;
                 f.outside -= sale;

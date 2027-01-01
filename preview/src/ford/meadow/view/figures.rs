@@ -1,7 +1,11 @@
 //! Dress the walking rig in local coordinates. Keep far crowds inexpensive.
 use super::*;
 use crate::actors::rod;
+mod visitors;
 use std::f32::consts::TAU;
+#[cfg(test)]
+pub(in crate::ford::meadow) use visitors::calibration;
+pub(in crate::ford::meadow) use visitors::{guest, CALIBRATION_NAMES};
 
 const BRASS: Color = [0.95, 0.52, 0.095];
 const LEATHER: Color = [0.091, 0.036, 0.014];

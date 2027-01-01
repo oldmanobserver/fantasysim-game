@@ -265,3 +265,29 @@ fn estate_scale() -> Result<(), String> {
     );
     Ok(())
 }
+
+#[test]
+fn guest_calls_follow_paid_visits() -> Result<(), String> {
+    let mut city = village_services();
+    city.place_service(tile(92, 43).unwrap(), services::Kind::University)?;
+    while city.day() < 8 || city.minute() != 600 {
+        city.step();
+    }
+    let site = *city
+        .world
+        .finance
+        .firms
+        .keys()
+        .find(|&&site| city.regional_call(site).is_some())
+        .expect("paid guest call");
+    let save = city.encode()?;
+    let call = city.regional_call(site);
+    assert_eq!(city.encode()?, save);
+    city.restore(&save)?;
+    assert_eq!(city.regional_call(site), call);
+    for _ in 0..15 {
+        city.step();
+    }
+    assert!(city.regional_call(site).is_none());
+    Ok(())
+}

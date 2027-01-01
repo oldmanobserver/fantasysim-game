@@ -730,6 +730,14 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                             "Human"
                         }
                     )
+                } else if let Some((profile, _)) =
+                    city.regional_call(id).filter(|_| l.kind == Commerce)
+                {
+                    format!(
+                        "{} visitor / {}",
+                        view::figures::CALIBRATION_NAMES[profile],
+                        city.venue_kind(id)
+                    )
                 } else if city.staffed(id) {
                     let i = l.kind.service().unwrap();
                     let gap = local.map_or(0, |d| {
