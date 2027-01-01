@@ -18,12 +18,63 @@ static POOL: LazyLock<Option<ThreadPool>> = LazyLock::new(|| {
         .ok()
 });
 
+#[cfg(test)]
+thread_local! {static REPLAY:std::cell::Cell<Option<usize>>=const{std::cell::Cell::new(None)};}
+
+fn selected_pool() -> Option<&'static ThreadPool> {
+    #[cfg(test)]
+    if let Some(n) = REPLAY.get() {
+        static TEST_POOLS: LazyLock<[ThreadPool; 2]> = LazyLock::new(|| {
+            [2, 4].map(|threads| {
+                ThreadPoolBuilder::new()
+                    .num_threads(threads)
+                    .build()
+                    .unwrap()
+            })
+        });
+        return match n {
+            1 => None,
+            2 => Some(&TEST_POOLS[0]),
+            4 => Some(&TEST_POOLS[1]),
+            _ => unreachable!(),
+        };
+    }
+    POOL.as_ref()
+}
+
+#[test]
+fn worker_counts_match_serial_city_after_reload() -> Result<(), String> {
+    // Force the parallel branches on a small street so debug CI exercises
+    // them without building the full release metropolis.
+    let mut start = super::metro(1)?;
+    for _ in 0..430 {
+        start.step();
+    }
+    let replay = |n| {
+        REPLAY.set(Some(n));
+        let mut c = start.clone();
+        for i in 0..96 {
+            c.step();
+            if i == 48 {
+                c.restore(&c.encode()?)?;
+            }
+        }
+        REPLAY.set(None);
+        c.encode()
+    };
+    let serial = replay(1)?;
+    for n in [2, 4] {
+        assert!(replay(n)? == serial, "workers={n}");
+    }
+    Ok(())
+}
+
 pub(super) fn scope<'scope, T>(
     parallel: bool,
     f: impl FnOnce(Option<&rayon::Scope<'scope>>) -> T,
 ) -> T {
     if parallel {
-        if let Some(pool) = POOL.as_ref() {
+        if let Some(pool) = selected_pool() {
             return pool.in_place_scope(|scope| f(Some(scope)));
         }
     }
@@ -39,8 +90,10 @@ where
     F: Fn(I::Item) -> T + Send + Sync,
 {
     use rayon::prelude::*;
+    #[cfg(test)]
+    let grain = if REPLAY.get().is_some() { 4 } else { grain };
     if items.len() >= grain * 2 {
-        if let Some(pool) = POOL.as_ref() {
+        if let Some(pool) = selected_pool() {
             let work: Vec<_> = items.collect();
             return pool.install(|| {
                 work.into_par_iter()
@@ -87,8 +140,10 @@ fn balance_splits_neighbouring_large_towns() {
 
 pub(super) fn independent<T: Send>(items: Vec<T>, grain: usize, work: impl Fn(T) + Send + Sync) {
     use rayon::prelude::*;
+    #[cfg(test)]
+    let grain = if REPLAY.get().is_some() { 4 } else { grain };
     if items.len() >= grain * 2 {
-        if let Some(pool) = POOL.as_ref() {
+        if let Some(pool) = selected_pool() {
             return pool.install(|| items.into_par_iter().with_min_len(grain).for_each(work));
         }
     }
@@ -106,7 +161,7 @@ pub(super) fn join<A: Send, B: Send>(
     left: impl FnOnce() -> A + Send,
     right: impl FnOnce() -> B + Send,
 ) -> (A, B) {
-    if let Some(pool) = POOL.as_ref() {
+    if let Some(pool) = selected_pool() {
         pool.join(left, right)
     } else {
         (left(), right())
