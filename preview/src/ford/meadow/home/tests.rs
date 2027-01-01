@@ -477,6 +477,42 @@ fn journey_save_from_menu_reopens_the_same_town() {
 }
 
 #[test]
+fn match_day_region_returns_to_the_same_live_fixture() -> Result<(), String> {
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    g.size = (1280, 720);
+    g.menu.playing = true;
+    g.enter(New);
+    g.choose_home(MapSize);
+    g.home_draw();
+    assert!(g.menu.buttons.iter().any(|(_, a)| *a == Festival));
+    g.choose_home(Festival);
+    assert!(g.menu.page == Confirm(Festival));
+    g.choose_home(Accept);
+    assert!(g.paused && g.menu.page == Closed);
+    assert_eq!(g.city.region_size(), Some(province::Extent::Empire));
+    let cap = g.city.capital_number();
+    let arena = g.city.next_arena(None).unwrap();
+    assert!(g.city.fixture_live(arena));
+    use region_map::Op;
+    for op in [Op::Open, Op::Select(0), Op::Enter] {
+        g.region_map_action(op);
+    }
+    assert_eq!(g.city.district_number(), 0);
+    assert!(g.city.world.lots.is_empty());
+    g.city.step();
+    let bytes = g.city.encode()?;
+    let mut copy = City::new_game(46, g.city.capacity);
+    copy.restore(&bytes)?;
+    g.replace_town(copy, false);
+    for op in [Op::Open, Op::Select(cap), Op::Enter] {
+        g.region_map_action(op);
+    }
+    assert_eq!(g.city.minute(), 1142);
+    assert!(g.city.fixture_live(arena) && g.city.venue_attendance(arena) > 0);
+    Ok(())
+}
+
+#[test]
 fn living_street_requires_confirmation_and_opens_paused() {
     let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
     g.menu.playing = true;

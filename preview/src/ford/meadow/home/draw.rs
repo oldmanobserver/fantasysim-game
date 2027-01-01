@@ -293,7 +293,6 @@ impl Meadow {
                         );
                         row(&mut c, 343., "Free Play", Start(false), f);
                         c.center(305., 404., 0, "Terrain applies to Free Play only.", SOFT);
-                        row(&mut c, 535., "Visit Match Day", Festival, f);
                         row(&mut c, 437., "Tutorial chapters", Browse, f);
                         c.center(
                             305.,
@@ -302,6 +301,7 @@ impl Meadow {
                             "One connected journey or separate practice towns.",
                             GOLD,
                         );
+                        row(&mut c, 519., "Visit Match Day", Festival, f);
                     }
                     Load | Save => {
                         let save = m.page == Save;
