@@ -15,6 +15,8 @@ pub(super) struct Rig {
     pub(super) road: Vec<Node>,
     pub(super) index: usize,
     pub(super) passenger: Option<u64>,
+    #[serde(default)]
+    pub(super) tools: bool,
     pub(super) returning: bool,
     pub(super) wait: u16,
 }
@@ -38,6 +40,8 @@ impl Rig {
             "Coach"
         } else if self.returning {
             "Empty cart"
+        } else if self.tools {
+            "Tools"
         } else {
             "Wagon"
         }
@@ -221,6 +225,7 @@ fn border_routes_require_unbroken_roads() -> Result<(), String> {
         road: path,
         index: 2,
         passenger: Some(1),
+        tools: false,
         returning: true,
         wait: 5,
     });
@@ -233,6 +238,7 @@ fn border_routes_require_unbroken_roads() -> Result<(), String> {
 impl Rig {
     pub(super) fn carrying(&self, w: Wagon) -> bool {
         !self.returning
+            && !self.tools
             && self.passenger.is_none()
             && self.road[0].0 == w.from
             && self.road.last().unwrap().0 == w.to
@@ -269,6 +275,25 @@ impl City {
             if r.index + 1 < r.road.len() {
                 r.index += 1;
             }
+            if r.tools && r.index + 1 == r.road.len() {
+                let c = if site == self.district_number() {
+                    &mut *self
+                } else {
+                    self.province
+                        .as_mut()
+                        .unwrap()
+                        .others
+                        .get_mut(&site)
+                        .unwrap()
+                };
+                if c.world.economy.spares <= 1000 - specialty::CRATE {
+                    c.world.economy.spares += specialty::CRATE;
+                    c.undo.clear();
+                    c.redo.clear();
+                    r.returning = true;
+                    r.wait = 3;
+                }
+            }
             true
         });
         self.province.as_mut().unwrap().state.traffic.fleet = fleet;
@@ -292,6 +317,7 @@ fn cart_waits_at_closed_border_and_returns() -> Result<(), String> {
         road: vec![(a, SIDE - 1), (b, 0)],
         index: 0,
         passenger: None,
+        tools: false,
         returning: false,
         wait: 0,
     });

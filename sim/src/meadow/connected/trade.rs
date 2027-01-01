@@ -74,7 +74,7 @@ fn tool_target(c: &City, days: u32) -> u32 {
     };
     recent.max(c.total.staffed[0].min(cap)) * days
 }
-fn workshops(c: &mut City, reserved: u64, specialty: Specialty) {
+pub(in crate::meadow) fn workshops(c: &mut City, reserved: u64, specialty: Specialty) {
     let (rate, limit, yield_per_farm) = match specialty {
         Specialty::Mixed => (2, 1, 4u32),
         Specialty::Grain => (0, 4, 8),
