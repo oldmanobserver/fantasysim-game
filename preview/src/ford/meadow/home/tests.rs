@@ -834,3 +834,15 @@ fn example_preserves_the_live_settlement() {
         assert_eq!(g.selected, site);
     }
 }
+#[test]
+fn settler_guide_f1_preserves_camp_and_chapter() {
+    let mut g = settled_start();
+    g.act(Button::Pioneer(pioneers::Action::Jump(13)));
+    let data = g.city.encode().unwrap();
+    g.act(Button::Pioneer(pioneers::Action::Hide));
+    assert!(g.city.world.pioneers.unwrap().hidden);
+    g.access_action(access::Action::Guide);
+    g.access_action(access::Action::Starter);
+    assert_eq!(g.city.encode().unwrap(), data);
+    assert_eq!(g.guide_index, Some(2));
+}

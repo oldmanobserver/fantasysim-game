@@ -127,6 +127,20 @@ impl Meadow {
             Mono => self.access.gray = !self.access.gray,
             Lens => self.access.large = !self.access.large,
             Language => self.access.german = !self.access.german,
+            Starter if self.city.world.camp.is_some() || self.city.world.pioneers.is_some() => {
+                self.access.help = false;
+                self.access.focus = None;
+                self.access.practice = None;
+                self.tray = 0;
+                self.paused = true;
+                let p = self.city.world.pioneers.get_or_insert(PioneerRecord {
+                    chapter: 1,
+                    ..Default::default()
+                });
+                p.hidden = false;
+                p.folded = false;
+                self.guide_index = Some((p.chapter.clamp(1, 40) - 1) / 5);
+            }
             Starter => {
                 let start = tile(44, 46).unwrap();
                 match self.city.author(creator::Action::Village, start, start) {
@@ -536,28 +550,35 @@ fn guide(c: &mut Canvas<Button>, g: &Meadow) {
             || matches!(a, Sound) && m.bells.level > 0
             || matches!(a, Still) && m.still;
         let name = if m.german { *de } else { *en };
-        let label = if *a == Sound {
-            let level = if m.bells.unavailable {
+        let label =
+            if *a == Starter && (g.city.world.camp.is_some() || g.city.world.pioneers.is_some()) {
                 if m.german {
-                    "Fehler"
+                    "Siedlerhilfe".to_owned()
                 } else {
-                    "unavailable"
+                    "Settler guide".to_owned()
                 }
+            } else if *a == Sound {
+                let level = if m.bells.unavailable {
+                    if m.german {
+                        "Fehler"
+                    } else {
+                        "unavailable"
+                    }
+                } else {
+                    [["off", "soft", "clear"], ["aus", "leise", "klar"]][usize::from(m.german)]
+                        [m.bells.level as usize]
+                };
+                format!("{name}   {level}")
+            } else if matches!(a, Mono | Lens | Still) {
+                let status = if m.german {
+                    ["aus", "an"]
+                } else {
+                    ["off", "on"]
+                };
+                format!("{name}   {}", status[usize::from(on)])
             } else {
-                [["off", "soft", "clear"], ["aus", "leise", "klar"]][usize::from(m.german)]
-                    [m.bells.level as usize]
+                name.to_owned()
             };
-            format!("{name}   {level}")
-        } else if matches!(a, Mono | Lens | Still) {
-            let status = if m.german {
-                ["aus", "an"]
-            } else {
-                ["off", "on"]
-            };
-            format!("{name}   {}", status[usize::from(on)])
-        } else {
-            name.to_owned()
-        };
         c.button(
             [
                 287. + (i % 2) as f32 * 361.,

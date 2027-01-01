@@ -2,6 +2,7 @@ use super::*;
 #[derive(Clone, Copy, PartialEq)]
 pub(in crate::ford::meadow) enum Action {
     Fold,
+    Hide,
     Hint,
     Jump(u8),
     Index(u8),
@@ -25,6 +26,10 @@ impl Meadow {
         self.guide_index = None;
         match a {
             Fold => p.folded = !p.folded,
+            Hide => {
+                p.hidden = true;
+                self.message = "Guide hidden. Press F1 and choose Settler guide to return.".into();
+            }
             Hint => self.guide_hint = !self.guide_hint,
             Index(i) => {
                 self.guide_index = Some(i.min(7));
@@ -108,6 +113,7 @@ fn index(c: &mut Canvas<Button>, p: PioneerRecord, i: u8) {
             i == j as u8,
         );
     }
+    c.button([642., 401., 256., 35.], "Hide guide", Pioneer(Hide), false);
     for j in 0..5 {
         let n = i * 5 + j + 1;
         let bit = 1u64 << (n - 1);
@@ -142,7 +148,7 @@ fn index(c: &mut Canvas<Button>, p: PioneerRecord, i: u8) {
         );
     }
     c.button(
-        [382., 401., 516., 35.],
+        [382., 401., 252., 35.],
         "Return to town",
         Pioneer(Jump(p.chapter)),
         false,
