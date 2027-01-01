@@ -429,6 +429,12 @@ impl City {
             return format!("Home tailor · {} orders", n);
         }
         if let Some(f) = p.farms.get(&id) {
+            if self.world.finance.leases.contains_key(&id) && (self.world.ticks / 12) % 3 == 0 {
+                return format!(
+                    "Tenant / {} fields / {} pasture / {} barn",
+                    f.fields, f.pasture, f.barn
+                );
+            }
             return if let Some(days) = p.feed_days(id) {
                 format!(
                     "{} grazing · {} draft · {}d feed",
@@ -720,6 +726,11 @@ impl Production {
                         e.consumed += 1;
                         self.deposit(site, Seed, 1, day);
                     }
+                }
+                if c.world.finance.leases.contains_key(&site)
+                    && (day - 1).is_multiple_of(seasons::YEAR)
+                {
+                    self.tenant_rotation(site);
                 }
                 self.tend(site, day, hands, c.weather());
             }

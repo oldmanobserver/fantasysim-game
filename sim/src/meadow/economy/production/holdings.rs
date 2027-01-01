@@ -73,6 +73,20 @@ pub struct Soil {
     pub harvested: u16,
 }
 impl Production {
+    // Leaseholders adjust each spring without tearing up standing crops.
+    // A reserve grazing tile permits breeding when a stall is available.
+    pub(super) fn tenant_rotation(&mut self, site: Id) {
+        let Some(f) = self.farms.get_mut(&site) else {
+            return;
+        };
+        let herd = self.herds.get(&site).map_or(0, Vec::len) as u16;
+        let planted = self.soil.get(&site).map_or(0, |s| s.planted);
+        let available = (f.fields + f.pasture).saturating_sub(planted.max(1));
+        let target = (herd + u16::from(herd >= 2)).min(f.barn * 8).min(available);
+        if target >= herd {
+            f.graze(target);
+        }
+    }
     pub(super) fn tend(&mut self, site: Id, day: u64, workers: u16, weather: &str) {
         let date = (day - 1) % seasons::YEAR;
         let f = &self.farms[&site];
@@ -588,4 +602,27 @@ fn emergency_seed_reduces_next_sowing() {
     assert!(p.balanced());
     e.production = p;
     assert!(e.conserved());
+}
+
+#[test]
+fn tenant_rotation_preserves_acreage_and_planted_area() {
+    let mut p = Production::default();
+    p.farms.insert(3, Holding::new(16, 5));
+    for female in [true, false] {
+        p.receive_animal(3, Animal::new(Species::Cattle, 3, 720, female))
+            .unwrap();
+    }
+    p.tenant_rotation(3);
+    let f = &p.farms[&3];
+    assert_eq!((f.fields, f.pasture), (9, 3));
+    assert_eq!(
+        f.fields + f.pasture + f.paths + f.garden + f.orchard + f.barn,
+        16
+    );
+    p.soil.entry(3).or_default().planted = 9;
+    p.tenant_rotation(3);
+    assert_eq!(p.farms[&3].fields, 9);
+    p.herds.clear();
+    p.tenant_rotation(3);
+    assert_eq!(p.farms[&3].fields, 12);
 }
