@@ -13,6 +13,7 @@ pub(super) struct Menu {
 }
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Action {
+    Suite,
     Extract,
     Mode(u8),
     Race(u8),
@@ -111,6 +112,19 @@ impl Meadow {
         // Open is stored as the original default rule so it still inherits district rules.
         let selected = if r.mode == 0 { all } else { r.mask };
         match a {
+            Suite => {
+                if let Some(id) = target {
+                    match self.city.add_suite(id, Homes) {
+                        Err(e) => self.message = e,
+                        Ok(upper) => {
+                            self.act(Button::Level(3));
+                            self.selected = Some(upper);
+                            self.message = "Apartment zoned. A new household can move in.".into();
+                        }
+                    }
+                }
+                return;
+            }
             Extract => {
                 self.act(Tool(Industry));
                 self.zone.brush.extraction = true;
@@ -259,7 +273,9 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
     ribbon::frame(c, [15., 63., 283., 536.]);
     if let Some(id) = id {
         let lot = g.city.world.lots[&id];
-        let label = if g.city.home_storeys(id) > 1 {
+        let label = if let Some(label) = g.city.suite_label(id) {
+            label
+        } else if g.city.home_storeys(id) > 1 {
             g.city.home_name(id)
         } else {
             g.city.site_label(id)
@@ -493,9 +509,20 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             Zone(Apply),
             g.zone.pending.is_some(),
         );
+        let lease = id < PLANE
+            && residential
+            && g.city.world.lots[&id].built()
+            && !g.city.world.lots.contains_key(&(id + 3 * PLANE));
+        if lease {
+            c.button([158., 526., 128., 30.], "Add flat", Zone(Suite), false);
+        }
         c.button(
-            [26., 526., 260., 30.],
-            "Set district community",
+            [26., 526., if lease { 128. } else { 260. }, 30.],
+            if lease {
+                "Set district"
+            } else {
+                "Set district community"
+            },
             Zone(SetDistrict),
             false,
         );
@@ -961,6 +988,21 @@ fn click(g: &mut Meadow, button: Button) {
     g.left_button(false);
 }
 
+#[test]
+fn urban_flat_click() {
+    let mut city = City::new(46, [36, 12, 16, 30, 24]);
+    city.edit(300, 304, Road);
+    city.edit(300 + SIDE, 300 + 3 * SIDE, Homes);
+    for _ in 0..50 {
+        city.step();
+    }
+    let mut g = Meadow::from_city(city);
+    g.act(Tool(Inspect));
+    g.commit(300 + SIDE, 300 + SIDE);
+    click(&mut g, Zone(Suite));
+    assert_eq!(g.layer, 3);
+    assert_eq!(g.selected, Some(300 + SIDE + 3 * PLANE));
+}
 #[test]
 fn paint_and_edit_community() {
     let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));

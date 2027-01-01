@@ -9,6 +9,7 @@ mod house_walk;
 mod neighborhoods;
 mod sites;
 mod tastes;
+mod urban;
 mod vertical;
 #[derive(Default, Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
