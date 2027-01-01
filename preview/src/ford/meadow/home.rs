@@ -41,6 +41,7 @@ enum Action {
     LivingStreet,
     Festival,
     HouseWalk,
+    GuideStart,
     ExpeditionSetup,
     Origin,
     Tradition,
@@ -108,6 +109,7 @@ pub(super) struct Menu {
     pub(super) root: PathBuf,
     progress: [tutorial::Progress; 11],
     expedition_setup: bool,
+    pioneer_setup: bool,
     origin: usize,
     tradition: usize,
     campsite: usize,
@@ -668,7 +670,23 @@ impl Meadow {
                     self.menu.note = "Could not save chapter status.".into();
                 }
             }
-            ExpeditionSetup => self.menu.expedition_setup = !self.menu.expedition_setup,
+            GuideStart => {
+                self.enter(New);
+                self.menu.expedition_setup = true;
+                self.menu.pioneer_setup = true;
+                self.menu.roster = true;
+                self.menu.origin = 1;
+                self.menu.tradition = 8;
+                self.menu.group = 0;
+                self.menu.campsite = 0;
+                self.menu.extra_seed = false;
+                self.menu.extra_tools = false;
+                self.menu.training.fill(0);
+            }
+            ExpeditionSetup => {
+                self.menu.pioneer_setup = false;
+                self.menu.expedition_setup = !self.menu.expedition_setup;
+            }
             Origin => {
                 self.menu.origin =
                     (self.menu.origin + 1) % observer_sim::meadow::settlers::Scenario::ALL.len()
@@ -708,6 +726,12 @@ impl Meadow {
                     let at = camp.site;
                     let manifest = camp.summary();
                     town.world.camp = Some(camp);
+                    if self.menu.pioneer_setup {
+                        town.world.pioneers = Some(PioneerRecord {
+                            chapter: 1,
+                            ..Default::default()
+                        });
+                    }
                     town.world.family_plots = true;
                     town.welcome_all_peoples();
                     town.start_residential_growth();
@@ -727,6 +751,7 @@ impl Meadow {
             Go(Catalogue) => self.enter(Visits),
             Go(NewGame) => {
                 self.menu.expedition_setup = false;
+                self.menu.pioneer_setup = false;
                 self.enter(New)
             }
             Go(SaveGame) => self.slots(true),

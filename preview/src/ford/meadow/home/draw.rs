@@ -183,7 +183,7 @@ impl Meadow {
                 475.,
                 626.,
                 0,
-                "Start First Settlement and grow one town across all chapters.",
+                "Town Planning starts with a road and grows one town.",
                 WHITE,
             );
             if m.note.is_empty() {
@@ -398,16 +398,26 @@ impl Meadow {
                             }
                             Err(e) => c.center(305., 400., 0, &e, GOLD),
                         }
-                        row(&mut c, 453., "Set out", Depart, f);
+                        row(
+                            &mut c,
+                            453.,
+                            if m.pioneer_setup {
+                                "Begin guided journey"
+                            } else {
+                                "Set out"
+                            },
+                            Depart,
+                            f,
+                        );
                         row(&mut c, 515., "Other starts", ExpeditionSetup, f);
                     }
                     New => {
-                        row(&mut c, 136., "First Settlement", Start(true), f);
+                        row(&mut c, 136., "First Settlement", GuideStart, f);
                         c.center(
                             305.,
                             193.,
                             0,
-                            "Build your first town in eight short stages.",
+                            "Meet the settlers   /   40 guided chapters",
                             SOFT,
                         );
                         row(&mut c, 219., "Founding expedition", ExpeditionSetup, f);
@@ -428,7 +438,13 @@ impl Meadow {
                             "One connected journey or separate practice towns.",
                             GOLD,
                         );
-                        row(&mut c, 519., "Visit Match Day", Festival, f);
+                        row(
+                            &mut c,
+                            519.,
+                            "Quick Start  /  Town Planning",
+                            Start(true),
+                            f,
+                        );
                     }
                     Load | Save => {
                         let save = m.page == Save;
@@ -617,7 +633,17 @@ impl Meadow {
         if m.page == New && m.expedition_setup {
             c.panel([632., 91., 470., 545.], PINE);
             if m.roster {
-                c.text(656., 112., 1, "Departure manifest", GOLD);
+                c.text(
+                    656.,
+                    112.,
+                    1,
+                    if m.pioneer_setup {
+                        "Meet your settlers"
+                    } else {
+                        "Departure manifest"
+                    },
+                    GOLD,
+                );
                 c.button(
                     [656., 150., 174., 40.],
                     &format!(
@@ -805,6 +831,12 @@ impl Meadow {
             );
             c.panel([632., 431., 470., 205.], PINE);
             c.button(
+                [871., 479., 203., 40.],
+                "Visit Match Day",
+                Festival,
+                f == Some(c.buttons.len()),
+            );
+            c.button(
                 [656., 579., 203., 40.],
                 "Visit Architecture",
                 Architecture,
@@ -818,8 +850,8 @@ impl Meadow {
             );
             c.text(656., 446., 1, "Visit a neighborhood", GOLD);
             c.button(
-                [656., 479., 418., 40.],
-                "House Walk   /   15 stops",
+                [656., 479., 203., 40.],
+                "House Walk",
                 HouseWalk,
                 f == Some(c.buttons.len()),
             );

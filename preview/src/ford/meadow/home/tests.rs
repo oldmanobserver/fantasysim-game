@@ -732,3 +732,19 @@ fn visit_columns_reach_all_destinations() {
         }
     }
 }
+#[test]
+fn guided_homesteaders_launch() {
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    g.choose_home(Go(NewGame));
+    g.home_draw();
+    assert!(g.menu.buttons[0].1 == GuideStart);
+    assert!(g.menu.buttons.iter().any(|b| b.1 == Start(true)));
+    g.choose_home(GuideStart);
+    assert!(g.menu.roster && g.menu.tradition == 8);
+    g.choose_home(Depart);
+    assert_eq!(g.city.world.pioneers.unwrap().chapter, 1);
+    let camp = g.city.world.camp.as_ref().unwrap();
+    assert!(g.paused && g.selected == Some(camp.site));
+    assert_eq!(camp.scenario, settlers::Scenario::Homesteaders);
+    assert_eq!(camp.people.len(), 6);
+}
