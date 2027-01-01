@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## Performance protection and regional scale | 1 January 2027
+
+[AN through AP verification, timings and remaining interactive checks](PerformanceProtection.md). Game 676f298 to efeae4a, sibling content 5caf9e4 unchanged. Changed scripts, preview rendering, scheduling and profiling, and sim connected-town processing and fixtures. Ran workspace tests, strict lint, release build, milestone checks, memory sampling, GPU reference and visit tests. Evidence in target/PerformanceAP, target/soakAP and target/visitsAP. Next compare live input and movement at 1× and 12× on the owner's desktop. Player acceptance and AQ remain open.
+
 ## Scale and continuity | 1 January 2027
 
 [Phase ledger and measured release results](ScaleReview.md) covers AF–AM, phases 205–268. See d8016c0 for the tested source. Verification includes baseline archive comparisons, busy visits and linked markets. Continue with input latency during simulation and map changes, the paused and 1× frame regressions and camera review. No content changes.
