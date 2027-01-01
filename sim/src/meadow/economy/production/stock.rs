@@ -122,12 +122,17 @@ impl Production {
             }
             return;
         }
-        if self.available(site, Axe) == 0 {
-            if self.use_units(site, Timber, 2) {
-                self.deposit(site, Axe, 1, day);
-            }
+        // A wooden wedge can split windfall but never enables logging.
+        let tool = if self.available(site, Axe) > 0 {
+            Axe
+        } else if self.make(site, day, (Axe, &[(Iron, 1), (Timber, 1)])) {
             return;
-        }
+        } else if self.available(site, Wedge) > 0 {
+            Wedge
+        } else {
+            self.make(site, day, (Wedge, &[(Timber, 2)]));
+            return;
+        };
         if self.available(site, Boards) >= 4
             && !self.sheds.contains(&site)
             && self.use_units(site, Boards, 4)
@@ -140,7 +145,7 @@ impl Production {
             self.lots.retain(|_, l| {
                 if !used
                     && l.place == site
-                    && l.good == Axe
+                    && l.good == tool
                     && l.reserved.is_none()
                     && l.carrier.is_none()
                 {
@@ -171,7 +176,14 @@ fn sawyer_repairs_from_windfall() {
     assert!(p.sheds.contains(&4));
     assert_eq!(p.available(4, Axe), 0);
     p.sawmill(4, 13);
+    assert_eq!(p.available(4, Wedge), 1);
+    assert_eq!(p.available(4, Axe), 0);
+    p.deposit(4, Iron, 1, 14);
+    p.deposit(4, Timber, 1, 14);
+    p.sawmill(4, 14);
     assert_eq!(p.available(4, Axe), 1);
+    assert_eq!(p.available(4, Iron), 0);
+    assert!(p.balanced());
 }
 
 impl Production {

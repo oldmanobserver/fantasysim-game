@@ -24,6 +24,7 @@ pub enum Good {
     Hide,
     Manure,
     Axe,
+    Wedge,
     Boards,
     Iron,
     Tack,
