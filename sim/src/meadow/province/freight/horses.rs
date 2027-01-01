@@ -170,6 +170,7 @@ fn full_barn_holds_horse_until_a_space_opens() -> Result<(), String> {
         .next()
         .unwrap_or(&20);
     let animal = Animal {
+        serial: 1,
         species: Species::Horse,
         origin: 5,
         age: 920,

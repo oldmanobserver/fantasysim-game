@@ -168,6 +168,7 @@ pub enum Species {
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Animal {
+    pub serial: u64,
     pub species: Species,
     pub origin: Id,
     pub age: u32,
@@ -179,6 +180,7 @@ pub struct Animal {
 impl Animal {
     pub(super) fn new(species: Species, origin: Id, age: u32, female: bool) -> Self {
         Self {
+            serial: 0,
             species,
             origin,
             age,
@@ -190,6 +192,10 @@ impl Animal {
     }
 }
 impl Production {
+    fn tag(&mut self) -> u64 {
+        self.tags += 1;
+        (u64::from(self.region) << 48) | self.tags
+    }
     pub fn space(&self, site: Id) -> usize {
         self.farms.get(&site).map_or(0, |f| {
             usize::from(
@@ -202,8 +208,18 @@ impl Production {
             )
         })
     }
-    pub fn receive_animal(&mut self, farm: Id, animal: Animal) -> Result<(), Animal> {
+    pub fn receive_animal(&mut self, farm: Id, mut animal: Animal) -> Result<(), Animal> {
         if self.herds.get(&farm).map_or(0, Vec::len) >= self.space(farm) {
+            return Err(animal);
+        }
+        if animal.serial == 0 {
+            animal.serial = self.tag();
+        } else if self
+            .herds
+            .values()
+            .flatten()
+            .any(|a| a.serial == animal.serial)
+        {
             return Err(animal);
         }
         // A newly imported animal can convert uncommitted field area into grazing.
@@ -296,6 +312,9 @@ impl Production {
                 true
             }
         });
+        for a in &mut births {
+            a.serial = self.tag();
+        }
         herd.extend(births);
         self.herds.insert(site, herd);
     }
@@ -523,4 +542,29 @@ fn barn_capacity_and_winter_reserves_constrain_births() {
     assert_eq!(p.herds[&1].len(), 8);
     assert_eq!(p.deaths, 0);
     assert!(p.balanced());
+}
+
+#[test]
+fn cattle_keep_birth_tags_across_purchase_and_reload() {
+    let mut p = Production {
+        region: 2,
+        ..Default::default()
+    };
+    let mut q = Production {
+        region: 3,
+        ..Default::default()
+    };
+    for ranch in [&mut p, &mut q] {
+        ranch.farms.insert(3, Holding::new(16, 6));
+        ranch
+            .receive_animal(3, Animal::new(Species::Horse, 3, 750, false))
+            .unwrap();
+    }
+    let a = p.herds.get_mut(&3).unwrap().remove(0);
+    let id = a.serial;
+    q.receive_animal(3, a.clone()).unwrap();
+    assert!(q.receive_animal(3, a).is_err());
+    let loaded: Production = serde_json::from_slice(&serde_json::to_vec(&q).unwrap()).unwrap();
+    assert_eq!(loaded.herds[&3][1].serial, id);
+    assert_ne!(loaded.herds[&3][0].serial, id);
 }

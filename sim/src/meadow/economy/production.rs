@@ -84,6 +84,8 @@ pub struct Production {
     mended: BTreeMap<Id, u64>,
     pub herds: BTreeMap<Id, Vec<Animal>>,
     pub deaths: u64,
+    tags: u64,
+    region: u16,
     pub soil: BTreeMap<Id, Soil>,
     pub farms: BTreeMap<Id, Holding>,
     pub sales: u64,
@@ -145,7 +147,9 @@ impl Production {
         true
     }
     pub(super) fn valid(&self, c: &City) -> bool {
+        let mut tags = BTreeSet::new();
         self.balanced()
+            && self.tags < (1 << 48)
             && self.shared_meals <= self.consumed
             && self.farms.iter().all(|(&site, f)| {
                 c.world
@@ -165,7 +169,9 @@ impl Production {
             && self.herds.iter().all(|(&site, v)| {
                 v.len() <= self.space(site)
                     && v.iter().all(|a| {
-                        a.origin < SIZE
+                        a.serial != 0
+                            && tags.insert(a.serial)
+                            && a.origin < SIZE
                             && a.health > 0
                             && a.health <= 100
                             && a.training <= 60
@@ -321,6 +327,7 @@ impl Production {
     }
     pub(super) fn shift(&mut self, c: &mut City, e: &mut Economy) {
         let day = c.day();
+        self.region = c.district_number();
         self.training.retain(|id, _| e.residents.contains_key(id));
 
         self.alterations(c, e);

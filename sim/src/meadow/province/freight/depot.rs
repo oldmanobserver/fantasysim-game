@@ -39,6 +39,9 @@ impl City {
                 builder: at,
                 owner: at,
                 team: Animal {
+                    serial: (u64::from(self.district_number()) << 48)
+                        | (1 << 47)
+                        | self.world.creator.depot.len() as u64,
                     species: Species::Horse,
                     origin: at,
                     age: 1000,
