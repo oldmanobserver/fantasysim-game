@@ -1337,9 +1337,10 @@ pub(super) fn expedition_position(g: &Meadow, id: u64) -> Option<(V, bool)> {
         let cabin = index / 3 < c.cabins() as usize;
         pos = base
             + V::new(
-                (index / 3) as f32 * 2.1 - 1.05 + ((index % 3) as f32 - 1.) * 0.45,
+                ((index / 3) - if cabin { 0 } else { c.cabins() as usize }) as f32 * 2.1 - 1.05
+                    + [-0.577, 0.577, 0.][index % 3],
                 0.1,
-                if cabin { 2.5 } else { -1.6 },
+                if cabin { 2.804 } else { -1.904 },
             );
     }
     pos.y += g.relief.rise(pos) + 0.04;
@@ -1355,12 +1356,11 @@ pub fn people(g: &Meadow) -> Mesh {
                 p + V::Y * (g.relief.rise(p) + 0.04)
             };
             for i in 0..camp.cabins().min(camp.people.len() as u32) {
-                shelter::temporary(
+                shelter::camp_cabin(
                     &mut mesh,
                     ground((i as f32 - 0.5) * 2.1, 2.5),
                     -V::Z,
-                    true,
-                    3,
+                    camp.home.infill,
                 );
             }
             for i in 0..camp.pitched.min(camp.people.len() as u32) {
@@ -1373,7 +1373,7 @@ pub fn people(g: &Meadow) -> Mesh {
                 );
             }
             for i in 0..(camp.stores.wagons + camp.cargo.wagons).min(camp.people.len() as u32) {
-                let at = ground(2.3, i as f32 * 1.6 - 0.6);
+                let at = ground(4.9 + i as f32 * 1.8, 0.);
                 if i < camp.cargo.horses + camp.stores.horses {
                     figures::coach_model(
                         &mut mesh,

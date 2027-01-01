@@ -522,6 +522,8 @@ impl Camp {
             || !self.field.last.is_none_or(land)
             || self.hours > u32::MAX / 2
             || !counts.into_iter().all(safe)
+            || self.home.infill.iter().copied().map(u64::from).sum::<u64>()
+                > u64::from(self.home.beams)
             || self.home.planted > 6
             || self.home.wear > 12
             || self.village.barn_beams > 8

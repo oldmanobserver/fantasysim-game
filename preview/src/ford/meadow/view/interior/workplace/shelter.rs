@@ -18,6 +18,29 @@ pub(in crate::ford::meadow::view) fn temporary(
     cabin: bool,
     count: usize,
 ) {
+    build(m, origin, front, cabin, count, OAK);
+}
+pub(in crate::ford::meadow::view) fn camp_cabin(
+    m: &mut Mesh,
+    origin: V,
+    front: V,
+    infill: [u32; 3],
+) {
+    let wall = match infill
+        .iter()
+        .enumerate()
+        .filter(|(_, q)| **q > 0)
+        .max_by_key(|(_, q)| **q)
+        .map(|(i, _)| i)
+    {
+        Some(0) => ROCK,
+        Some(1) => COPPER,
+        Some(2) => LINEN,
+        _ => OAK,
+    };
+    build(m, origin, front, true, 3, wall);
+}
+fn build(m: &mut Mesh, origin: V, front: V, cabin: bool, count: usize, wall: [f32; 3]) {
     let start = m.0.len();
     let tint = if cabin { SLATE } else { LINEN };
     block(m, -V::Y * 0.18, 1.85, 0.18, 1.76, ROCK);
@@ -27,7 +50,7 @@ pub(in crate::ford::meadow::view) fn temporary(
         1.782,
         0.715,
         0.064,
-        if cabin { OAK } else { PLASTER },
+        if cabin { wall } else { PLASTER },
     );
     for sign in [-1., 1.] {
         let q = V::X * (sign * 0.864);
@@ -37,7 +60,7 @@ pub(in crate::ford::meadow::view) fn temporary(
             0.062,
             if cabin { 0.32 } else { 0.144 },
             1.625,
-            if cabin { WOOD } else { PLASTER },
+            if cabin { wall } else { PLASTER },
         );
         for z in [-0.76, -0.216] {
             block(m, q + V::Z * z, 0.06, 0.785, 0.06, WOOD);

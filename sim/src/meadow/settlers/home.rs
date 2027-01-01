@@ -3,7 +3,11 @@ use crate::meadow::{seasons::climate, survey::scout};
 
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Homestead {
+    /// Completed structural sections, including local infill.
     pub beams: u32,
+    /// Local stone, earth and reeds used for walls, in section equivalents.
+    #[serde(default)]
+    pub infill: [u32; 3],
     pub offcuts: u32,
     pub labour_hours: u32,
     pub fenced: bool,
@@ -42,6 +46,39 @@ impl Camp {
             self.stores.timber -= 1;
             h.wear = 0;
             return Some(Duty::Repair);
+        }
+        // Keep timber for lintels and roofs. A local wall takes two hours
+        // to gather and fit. Flooded ground rules out earthen walls.
+        if h.beams < self.people.len().div_ceil(3) as u32 * 12 && h.beams % 12 < 8 {
+            let preferred = match self.people[&id].tradition {
+                Tradition::Dryland | Tradition::StoneTerrace => 0,
+                Tradition::RiverFarm | Tradition::KitchenGarden | Tradition::Pastoral => 1,
+                Tradition::Wetland | Tradition::FishTrap | Tradition::ForestGarden => 2,
+            };
+            let supply = [
+                u32::from(land.stone) / 2,
+                if land.flood == 0 {
+                    u32::from(land.clay + land.soil) / 3
+                } else {
+                    0
+                },
+                if land.water >= 30 {
+                    u32::from(land.forage) / 2
+                } else {
+                    0
+                },
+            ];
+            let material = [preferred, 0, 1, 2]
+                .into_iter()
+                .find(|&m| (m == preferred || self.stores.timber == 0) && h.infill[m] < supply[m]);
+            if let Some(index) = material {
+                h.labour_hours += 1;
+                if h.labour_hours.is_multiple_of(2) {
+                    h.infill[index] += 1;
+                    h.beams += 1;
+                }
+                return Some(Duty::Build);
+            }
         }
         if self.stores.timber > 0 && h.beams < self.people.len().div_ceil(3) as u32 * 12 {
             h.labour_hours += 1;
@@ -134,6 +171,25 @@ impl Camp {
             .collect();
         Some((moved, provisions))
     }
+}
+#[test]
+fn stone_walls_need_labour_and_timber_for_a_roof() {
+    let (city, mut c) = tests::camp(Scenario::Wilderness);
+    c.stores.food = 10;
+    c.people.get_mut(&1).unwrap().tradition = Tradition::StoneTerrace;
+    for _ in 0..16 {
+        assert_eq!(c.build(&city, 1, 1), Some(Duty::Build));
+    }
+    assert_eq!(c.home.infill, [8, 0, 0]);
+    assert_eq!(c.build(&city, 1, 1), None);
+    assert_eq!(c.cabins(), 0);
+    let mut c: Camp = serde_json::from_slice(&serde_json::to_vec(&c).unwrap()).unwrap();
+    c.stores.timber = 4;
+    for _ in 0..8 {
+        assert_eq!(c.build(&city, 1, 1), Some(Duty::Build));
+    }
+    assert_eq!(c.cabins(), 1);
+    assert_eq!(c.stores.timber, 0);
 }
 #[test]
 fn shelter_and_migration() {
