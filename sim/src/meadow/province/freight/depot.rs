@@ -15,6 +15,10 @@ pub(in crate::meadow) struct Conveyance {
     pub(super) remaining: u32,
     pub(super) barge: bool,
     pub(super) fodder: u16,
+    #[serde(default)]
+    pub(super) care_due: u64,
+    #[serde(default)]
+    pub(super) water: u16,
     pub(super) rest_until: u64,
 }
 impl Conveyance {
@@ -106,6 +110,8 @@ impl City {
                 },
                 remaining: 4096,
                 fodder: 8,
+                care_due: 0,
+                water: 8,
                 rest_until: 0,
                 barge,
             });
@@ -153,6 +159,7 @@ impl City {
             } else if !p.take_goods(hay?, Good::Hay, 1) {
                 return None;
             }
+            yard[i].care_due = now.saturating_add(720);
             return Some(yard.remove(i));
         }
         if private.is_some() {
@@ -193,6 +200,8 @@ impl City {
             team,
             remaining: 4096,
             fodder: 0,
+            care_due: now.saturating_add(720),
+            water: 0,
             rest_until: 0,
             barge,
         })
@@ -248,6 +257,81 @@ fn rest_and_fodder_gate_a_second_departure() -> Result<(), String> {
 }
 
 impl City {
+    // A weather or queue delay can spend a full extra day at the host town.
+    // Use stores on board first, then buy a matched ration from one staffed yard.
+    pub(super) fn tend_rig(&mut self, r: &mut Rig) -> bool {
+        let now = self.region_tick();
+        let (site, gate) = r.current();
+        let home = r.road[0].0;
+        let Some(v) = r.vehicle.as_mut() else {
+            return true;
+        };
+        if v.care_due == 0 {
+            v.care_due = now.saturating_add(720);
+        }
+        if now < v.care_due {
+            return true;
+        }
+        let food = v.fodder == 0;
+        let water = v.water == 0;
+        let cost = i64::from(food) + i64::from(water);
+        if cost > 0 {
+            let account = &self.regional_city(home).unwrap().world.finance;
+            if account.cash.min(account.available()) < cost {
+                return false;
+            }
+            let town = self.regional_city(site).unwrap();
+            let p = &town.world.economy.production;
+            let supplier = town.world.finance.firms.keys().copied().find(|&s| {
+                town.staffed(s)
+                    && town.district(s) == Some(town.network[gate as usize])
+                    && (!food || p.available(s, Good::Hay) > 0)
+                    && (!water || p.available(s, Good::Water) > 0)
+            });
+            let Some(lot) = supplier else {
+                return false;
+            };
+            let c = if site == self.district_number() {
+                &mut *self
+            } else {
+                self.province
+                    .as_mut()
+                    .unwrap()
+                    .others
+                    .get_mut(&site)
+                    .unwrap()
+            };
+            let p = &mut c.world.economy.production;
+            if food {
+                assert!(p.take_goods(lot, Good::Hay, 1));
+            }
+            if water {
+                assert!(p.take_goods(lot, Good::Water, 1));
+            }
+            let seller = c.world.finance.firms.get_mut(&lot).unwrap();
+            seller.cash += cost;
+            seller.sales += cost;
+            c.world.finance.outside -= cost;
+            let payer = if home == self.district_number() {
+                &mut *self
+            } else {
+                self.province
+                    .as_mut()
+                    .unwrap()
+                    .others
+                    .get_mut(&home)
+                    .unwrap()
+            };
+            payer.world.finance.cash -= cost;
+            payer.world.finance.outside += cost;
+        }
+        v.fodder = v.fodder.saturating_sub(1);
+        v.water = v.water.saturating_sub(1);
+        v.care_due = now.saturating_add(720);
+        v.team.health = v.team.health.saturating_add(1).min(100);
+        r.wait = r.wait.max(6);
+        true
+    }
     pub fn fleet_summary(&self, site: u16) -> Option<String> {
         let c = self.regional_city(site)?;
         let stock = &c.world.creator.depot;
@@ -269,6 +353,30 @@ impl City {
             stock.len()
         ))
     }
+}
+#[test]
+fn away_care_is_finite_and_once_per_day() -> Result<(), String> {
+    let (mut c, _, _) = market::pair()?;
+    c.clear_markets();
+    let mut r = c.rigs()[0].clone();
+    r.index = r.road.len() - 1;
+    let now = c.region_tick();
+    let v = r.vehicle.as_mut().unwrap();
+    v.care_due = now;
+    v.water = 1;
+    v.fodder = 1;
+    assert!(c.tend_rig(&mut r));
+    let fed = r.vehicle.clone();
+    assert!(c.tend_rig(&mut r));
+    assert_eq!(r.vehicle, fed);
+    let v = r.vehicle.as_mut().unwrap();
+    assert_eq!((v.water, v.fodder), (0, 0));
+    v.care_due = now;
+    c.world.finance.cash = 0;
+    c.world.economy.production = Default::default();
+    assert!(!c.tend_rig(&mut r));
+    assert_eq!(r.vehicle.as_ref().unwrap().care_due, now);
+    Ok(())
 }
 #[test]
 fn team_custody_survives_switch_and_rejects_duplicate() -> Result<(), String> {

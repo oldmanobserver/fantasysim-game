@@ -317,7 +317,13 @@ impl City {
             .take(5)
             .map(|r| {
                 let (s, i) = r.next();
-                let status = if r.helper().is_some() {
+                let status = if r
+                    .vehicle
+                    .as_ref()
+                    .is_some_and(|v| v.care_due != 0 && v.care_due <= self.region_tick())
+                {
+                    "Need feed / water"
+                } else if r.helper().is_some() {
                     "Repair crew"
                 } else if r.vehicle.as_ref().is_some_and(|v| v.remaining == 0) {
                     "Axle - need parts"
@@ -513,7 +519,11 @@ impl City {
                 }
                 let (town, j) = r.next();
 
-                let to = if self.approaching(r).is_none()
+                let to = if r
+                    .vehicle
+                    .as_ref()
+                    .is_none_or(|v| v.care_due == 0 || v.care_due > self.region_tick())
+                    && self.approaching(r).is_none()
                     && r.vehicle.as_ref().is_none_or(|v| v.remaining > 0)
                     && site == town
                     && !queued
@@ -852,6 +862,9 @@ impl City {
                 }
             }
             if r.vehicle.is_some() && r.driver.is_none() {
+                return true;
+            }
+            if !self.tend_rig(r) {
                 return true;
             }
             if let Some((home, id, _, at)) = self.approaching(r) {
