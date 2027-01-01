@@ -754,6 +754,9 @@ impl City {
                         !r.blocked
                             && if s.kind.is_sport() {
                                 self.fixture_live(root)
+                                    && r.target == Some(root)
+                                    && r.at == gate
+                                    && r.next == gate
                             } else {
                                 s.kind.shift(slot, self.minute())
                                     && r.target == Some(root)
@@ -1379,5 +1382,19 @@ fn professional_stadium_reserves_all_rows_and_caps_a_full_crew() -> Result<(), S
     c.cycle_staffing(site)?;
     assert!(!c.sport_open(site));
     assert_eq!(c.world.services.sites[&site].stadium_seats(), 0);
+    Ok(())
+}
+#[test]
+fn stadium_admission_requires_crew_at_the_gate() -> Result<(), String> {
+    let mut c = City::festival([36, 12, 16, 30, 24])?;
+    let root = c.next_arena(None).unwrap();
+    let seats = c.open_places(root);
+    assert!(seats > 0);
+    c.restore(&c.encode()?)?;
+    assert_eq!(seats, c.open_places(root));
+    for who in c.world.services.sites[&root].crew() {
+        c.world.economy.residents.get_mut(who).unwrap().blocked = true;
+    }
+    assert_eq!(c.open_places(root), 0);
     Ok(())
 }

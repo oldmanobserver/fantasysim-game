@@ -987,7 +987,10 @@ impl City {
         let mut public_shifts = BTreeMap::new();
         let mut night_workers = BTreeSet::new();
         for (&site, service) in &self.world.services.sites {
-            if service.progress != 6 || service.staffing == 2 || service.kind.is_sport() {
+            if service.progress != 6
+                || service.staffing == 2
+                || self.world.budgets.service(service.kind) == 0
+            {
                 continue;
             }
             let Some(gate) = self.service_road(site) else {
@@ -997,7 +1000,12 @@ impl City {
                 if service.kind == services::Kind::Shelter {
                     night_workers.insert(worker);
                 }
-                if service.kind.shift(slot, self.minute()) {
+                let event = self.sport_at(site).is_some_and(|sport| {
+                    let (_, start, end) = sport.schedule();
+                    sport.next_day(self.day(), 0) == self.day()
+                        && (start.saturating_sub(120)..end).contains(&self.minute())
+                });
+                if event || service.kind.shift(slot, self.minute()) {
                     public_shifts.insert(worker, (site, gate));
                 }
             }
@@ -1080,6 +1088,19 @@ impl City {
                 continue;
             }
 
+            if let Some(&(site, gate)) = public_shifts
+                .get(&id)
+                .filter(|&&(s, _)| arenas.contains(&s))
+            {
+                if !r.shopping && r.basket == 0 {
+                    r.target = Some(site);
+                    r.leisure = false;
+                    let step = self.route_step(r.at, gate, false);
+                    r.next = step.unwrap_or(r.at);
+                    r.blocked = step.is_none();
+                    continue;
+                }
+            }
             // Off-duty night staff need an uninterrupted return and daytime sleep.
             if night_workers.contains(&id)
                 && (360..870).contains(&self.minute())
@@ -1658,6 +1679,10 @@ impl City {
                     !(self.world.plots.contains_key(&t)
                         || !r.shopping && !r.leisure && self.world.castle.estates.contains_key(&t)
                         || r.leisure && self.sport_at(t).is_some()
+                        || !r.shopping
+                            && !r.leisure
+                            && self.sport_at(t).is_some()
+                            && self.world.services.sites[&t].crew().contains(&id)
                         || !r.shopping
                             && !r.leisure
                             && r.job.is_none()
