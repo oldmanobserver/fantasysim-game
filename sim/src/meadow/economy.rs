@@ -557,17 +557,38 @@ impl City {
         };
         for (&id, &kind) in &sites {
             if kind == Homes {
-                let count = self.family(id).0;
+                let mut count = self.family(id).0;
                 if let std::collections::btree_map::Entry::Vacant(slot) = heads.entry(id) {
                     let at = self.world.plots[&id].front;
+                    let mut provisions = None;
+                    if !slots.contains_key(&id) && self.world.camp.is_some() {
+                        let limit = self.household_limit(id);
+                        let rule = self.zone_rule(id);
+                        if let Some((family, food)) = self
+                            .world
+                            .camp
+                            .as_mut()
+                            .and_then(|c| c.move_in(limit, rule))
+                        {
+                            count = family.len() as u32;
+                            self.world.society.grown_family(id, count);
+                            slots.insert(id, family[0].0);
+                            for (rid, p) in family {
+                                self.world.society.founder_age(rid, p.age_days);
+                                roots.insert(rid, p.ancestry);
+                            }
+                            provisions = Some(food);
+                        }
+                    }
                     let start = slots.get(&id).copied().unwrap_or_else(|| {
                         let next = e.next_id + 1;
                         e.next_id += u64::from(count);
                         next
                     });
                     slot.insert(start);
-                    e.stock.insert(id, count);
-                    e.starter += u64::from(count);
+                    let meals = provisions.unwrap_or(count);
+                    e.stock.insert(id, meals);
+                    e.starter += u64::from(meals);
                     for rid in start..start + u64::from(count) {
                         e.residents.insert(
                             rid,

@@ -372,6 +372,9 @@ impl City {
         (id, r.ancestry)
     }
     pub fn resident_name(&self, id: u64) -> String {
+        if let Some(name) = self.world.camp.as_ref().and_then(|c| c.home.moved.get(&id)) {
+            return name.clone();
+        }
         self.world.economy.residents.get(&id).map_or_else(
             || "Former resident".into(),
             |r| personal_name(id, r.ancestry, self.family_line(id)),

@@ -62,6 +62,9 @@ impl Population {
     }
 }
 impl Society {
+    pub(in crate::meadow) fn founder_age(&mut self, id: u64, age: u32) {
+        self.population.ages.insert(id, age);
+    }
     pub(in crate::meadow) fn has_births(&self) -> bool {
         self.population.births > 0
     }
