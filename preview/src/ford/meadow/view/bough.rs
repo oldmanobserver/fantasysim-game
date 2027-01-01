@@ -176,7 +176,93 @@ fn gallery(m: &mut Mesh, p: V, seed: u32) {
     );
 }
 
-pub(super) fn home(m: &mut Mesh, p: V, id: Id, _w: f32, _d: f32) {
+// The approach spans the real road-facing cell through to the central door.
+// Keep this deck and its load-bearing forks intact when the shell is hidden.
+pub(super) fn platform(m: &mut Mesh, p: V, w: f32, d: f32) {
+    let fp = interior::home::footprint(w, d);
+    let center = p + V::Z * fp.center;
+    let (x, z) = (fp.half.x, fp.half.z);
+    block(
+        m,
+        center - V::Y * 0.103,
+        2. * x + 0.106,
+        0.164,
+        2. * z + 0.106,
+        HEART,
+    );
+    block(
+        m,
+        center + V::Y * 0.061,
+        2. * x + 0.128,
+        0.014,
+        2. * z + 0.128,
+        HONEY,
+    );
+    let edge = fp.center + z;
+    let q = p + V::new((1. - w) * 0.5, 0., (1. + edge) * 0.5);
+    block(m, q - V::Y * 0.079, w - 0.405, 0.124, 1. - edge, HEART);
+    for j in 0..4 {
+        let strip = q + V::new(0., 0.045, (j as f32 - 1.5) * (1. - edge) * 0.25);
+        block(
+            m,
+            strip,
+            w - 0.41,
+            0.027,
+            (1. - edge) * 0.243,
+            if j % 2 == 0 {
+                WOOD
+            } else {
+                [0.41, 0.198, 0.069]
+            },
+        );
+    }
+    // Four shoulders hold the corners of the family floor.
+    let stem = center - V::Y * 1.17;
+    for sx in [-1., 1.] {
+        for sz in [-1., 1.] {
+            let end = center + V::new(sx * x * 0.851, -0.123, sz * z * 0.827);
+            canopy::limb(
+                m,
+                &[
+                    (stem, 0.212),
+                    (stem.lerp(end, 0.56) + V::Y * 0.127, 0.137),
+                    (end, 0.074),
+                ],
+                6,
+                237,
+            );
+        }
+    }
+}
+
+pub(super) fn home(m: &mut Mesh, p: V, id: Id, w: f32, d: f32) {
+    let fp = interior::home::footprint(w, d);
+    let center = p + V::Z * fp.center;
+    let start = m.0.len();
+    pod(m, center, id);
+    // The old gallery has a wall at 0.547 and an outer rim at 0.994.
+    // Fit those two radii independently. A deeper hall gains living space
+    // without pushing the rear balcony or the street threshold off its site.
+    let fit = |value: f32, wall: f32, edge: f32| {
+        let u = value.abs();
+        let inner = 0.547;
+        let rim = (wall + 0.276).min(edge - 0.008);
+        value.signum()
+            * (u.min(inner) * wall / inner + (u - inner).max(0.) * (rim - wall) / (1. - inner))
+    };
+    for v in &mut m.0[start..] {
+        let z = v[2] - center.z;
+        let edge = if z > 0. {
+            1. - fp.center
+        } else {
+            fp.center + 2. * d - 1.
+        };
+        v[0] = center.x + fit(v[0] - center.x, fp.half.x, w);
+        v[2] = center.z + fit(z, fp.half.z, edge);
+    }
+}
+
+fn pod(m: &mut Mesh, p: V, id: Id) {
     let seed = u32::from(id) * 79;
     let fork = p + V::new(0., 1.24, -0.658);
     canopy::limb(
@@ -297,18 +383,20 @@ pub(super) fn bridge(m: &mut Mesh, a: V, b: V) {
     }
 }
 pub(super) fn complex(m: &mut Mesh, p: V, id: Id, w: f32, d: f32) {
-    let center = p + V::Z * (1. - d);
-    let seed = u32::from(id);
-    let arrival = p + V::new(1. - w, 0., 1.);
-    let pad = center + V::Z * (d - 1.).min(0.8);
-    let hub = pad + V::Y * 0.035;
-    m.ring((hub - V::Y * 0.16).to_array(), 0.58, 0.923, 0.15, 14, HEART);
-    m.ring((hub - V::Y * 0.01).to_array(), 0.923, 0., 0.012, 14, HONEY);
-    bridge(m, arrival, hub);
-    if w < 2. || d < 2. {
-        home(m, center, id, 1., 1.);
+    platform(m, p, w, d);
+    home(m, p, id, w, d);
+    annexes(m, p, id, w, d);
+}
+
+pub(super) fn annexes(m: &mut Mesh, p: V, id: Id, w: f32, d: f32) {
+    if w < 2. || d < 3. {
         return;
     }
+    let fp = interior::home::footprint(w, d);
+    let seed = u32::from(id);
+    // The additional tree rooms meet a landing behind the main house.
+    let hub = p + V::new(0., 0.035, fp.center - fp.half.z - 0.086);
+    let center = p + V::Z * (1. - d);
     let junction = center + V::Y * 0.61;
     canopy::limb(
         m,
@@ -333,7 +421,7 @@ pub(super) fn complex(m: &mut Mesh, p: V, id: Id, w: f32, d: f32) {
             7,
             seed,
         );
-        home(m, h, id.wrapping_add(u16::from(side > 0.)), 1., 1.);
+        pod(m, h, id.wrapping_add(u16::from(side > 0.)));
         bridge(m, hub, h + V::Z * 0.687);
         let tip = center + V::new(side * (w - 0.669), 2.009, d * 0.382);
         let k = seed + u32::from(side > 0.);
@@ -355,9 +443,9 @@ pub(super) fn complex(m: &mut Mesh, p: V, id: Id, w: f32, d: f32) {
             k + 3,
             1.15,
         );
-        if w >= 3. && d >= 3. {
+        if w >= 4. && d >= 3. {
             let extra = center + V::new(side * (w - 1.), 0.263, d - 1.);
-            home(m, extra, id.wrapping_add(11), 1., 1.);
+            pod(m, extra, id.wrapping_add(11));
             bridge(m, hub, extra - V::X * side * 0.653);
         }
     }
@@ -377,5 +465,41 @@ fn connected_gallery_follows_the_reserved_frontage() {
             .0
             .iter()
             .any(|v| v[2] > 0.9 && (v[0] + w - 1.).abs() < 0.5));
+    }
+}
+
+#[test]
+fn cutaway_decks_support_every_corner_without_crossing_the_plot() {
+    for w in [1., 2., 3., 4.] {
+        for d in [1., 2., 3., 4.] {
+            let fp = interior::home::footprint(w, d);
+            for layer in 1..=3 {
+                let mut m = Mesh::default();
+                match layer {
+                    1 => delve::foundation(&mut m, V::ZERO, w, d),
+                    2 => platform(&mut m, V::ZERO, w, d),
+                    _ => heights_view::loft(&mut m, V::ZERO, w, d, true),
+                }
+                for v in &m.0 {
+                    assert!(
+                        v[0].abs() <= w + 0.001
+                            && v[2] >= 0.999 - 2. * d
+                            && v[2] <= 1.001
+                            && v[1] < 0.09,
+                        "{w}x{d} layer {layer}: {v:?}"
+                    );
+                }
+                for sx in [-1., 1.] {
+                    for sz in [-1., 1.] {
+                        assert!(
+                            m.0.iter().any(|v| v[1] > 0.07
+                                && v[0] * sx >= fp.half.x
+                                && (v[2] - fp.center) * sz >= fp.half.z),
+                            "{w}x{d} layer {layer}"
+                        );
+                    }
+                }
+            }
+        }
     }
 }

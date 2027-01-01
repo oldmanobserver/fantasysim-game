@@ -481,6 +481,9 @@ fn terrace(g: &Meadow, m: &mut Mesh, start: usize, cells: &[Id], front: Option<I
     }
 }
 fn properties(g: &Meadow, layer: Id) -> Mesh {
+    let open_site = interior::interior_key(g)
+        .filter(|_| layer == g.layer)
+        .map(|(id, _)| id);
     let squares = courts(g);
     let mut m = Mesh::default();
     for (&id, &l) in &g.city.world.lots {
@@ -564,12 +567,6 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
             terrain_follow(g, &mut m.0[start..]);
             continue;
         }
-        if layer == 3 && l.built() && l.kind == Homes && interior::visit::room_for(g) != Some(id) {
-            for i in g.city.property(id) {
-                heights_view::loft(&mut m, point(i));
-            }
-            continue;
-        }
         if matches!(layer, 1 | 2) && l.kind.road() {
             realms::lane(&mut m, g, id);
             continue;
@@ -603,7 +600,9 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
         } else {
             Default::default()
         };
-        let distant = l.built()
+        let open_hall = open_site == Some(id) && matches!(layer, 1..=3) && l.kind == Homes;
+        let distant = !open_hall
+            && l.built()
             && !l.kind.road()
             && !l.kind.special()
             && !(layer == 2 && dedicated(g, id))
@@ -611,7 +610,9 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
                 p.distance_squared(center)
                     > [16.0_f32, 24., 32., 56.][g.visual_detail[4] as usize].powi(2)
             });
-        if distant {
+        if layer == 3 && private && l.kind == Homes {
+            heights_view::loft(&mut m, p, w, d, open_hall);
+        } else if distant {
             if matches!(layer, 1 | 2) && l.kind == Homes {
                 realms::distant(&mut m, p, layer);
                 continue;
@@ -676,26 +677,36 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
             if grand {
                 grounds::hall_standards(&mut m, p, w, state);
             }
-            if layer == 2 && (dedicated(g, id) || grand) {
-                bough::complex(&mut m, p, id, w, d);
-            } else if layer == 2 {
-                bough::home(&mut m, p, id, w, d);
-                if d >= 2. {
-                    canopy::garden_tree(&mut m, p - V::Z * 1.85, id.into());
+            if layer == 2 {
+                let paired = dedicated(g, id) || grand;
+                if open_hall {
+                    // Avoid a partial cut through the crown, old gallery or a
+                    // support. Only the family's actual deck remains exposed.
+                    bough::platform(&mut m, p, w, d);
+                } else if paired {
+                    bough::complex(&mut m, p, id, w, d);
+                } else {
+                    bough::platform(&mut m, p, w, d);
+                    bough::home(&mut m, p, id, w, d);
+                }
+                if d >= 3. && !paired {
+                    canopy::garden_tree(&mut m, p - V::Z * 3.971, id.into());
+                    for side in [-1., 1.] {
+                        canopy::flowers(
+                            &mut m,
+                            p + V::new(side * 0.57, 0., -3.62),
+                            id as u32 + u32::from(side > 0.),
+                        );
+                    }
                 }
             } else {
-                delve::home(&mut m, p, id, w, d);
+                if open_hall {
+                    delve::foundation(&mut m, p, w, d);
+                } else {
+                    delve::home(&mut m, p, id, w, d);
+                }
                 if grand {
                     delve::arcades(&mut m, p, w, d, state.house);
-                }
-            }
-            if layer == 2 && d >= 3. && !grand && !dedicated(g, id) {
-                for side in [-1., 1.] {
-                    canopy::flowers(
-                        &mut m,
-                        p + V::new(side * 0.57, 0., -3.62),
-                        id as u32 + u32::from(side > 0.),
-                    );
                 }
             }
         } else if l.built() && l.kind.special() && g.city.civic_style(id) != 0 {
@@ -768,7 +779,8 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
             && !l.kind.road()
             && (!squares.contains(&id) || interior::visit::room_for(g) == Some(id))
         {
-            interior::reveal(g, &mut m, start, p, id, front);
+            let remove_from = if open_hall { m.0.len() } else { start };
+            interior::reveal(g, &mut m, remove_from, p, id, front);
         }
         if let Some(front) = front.filter(|_| !l.kind.road()) {
             let side = V::new(front.z, 0., -front.x);

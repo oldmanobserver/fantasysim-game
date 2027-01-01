@@ -64,33 +64,47 @@ fn forge(m: &mut Mesh, p: V) {
     block(m, anvil, 0.25, 0.2, 0.27, OAK);
     block(m, anvil + V::Y * 0.2, 0.51, 0.11, 0.26, IRON);
 }
-pub(super) fn loft(m: &mut Mesh, p: V) {
-    planks(m, p);
-    for x in [-0.91, 0.91] {
-        block(m, p + V::X * x, 0.09, 0.43, 1.86, CREAM);
-        for z in [-0.9, 0.88] {
+pub(super) fn loft(m: &mut Mesh, p: V, w: f32, d: f32, open: bool) {
+    // The terrace spans every cell, but only one household sits on it.
+    for i in 0..w as usize {
+        for j in 0..d as usize {
+            planks(m, p + V::new(1. - w + 2. * i as f32, 0., -2. * j as f32));
+        }
+    }
+    let fp = view::interior::home::footprint(w, d);
+    let (x, z) = (fp.half.x, fp.half.z);
+    let p = p + V::Z * fp.center;
+    block(m, p, 2. * x + 0.13, 0.082, 2. * z + 0.13, OAK);
+    block(m, p + V::Z * (z + 0.12), 0.52, 0.04, 0.18, BEAM);
+    if open {
+        return;
+    }
+    let p = p + V::Y * 0.082;
+    for side in [-x, x] {
+        block(m, p + V::X * side, 0.09, 0.43, 2. * z, CREAM);
+        for end in [-z, z] {
             block(
                 m,
-                p + V::new(x, 0., z),
+                p + V::new(side, 0., end),
                 0.13,
-                if z < 0. { 0.94 } else { 0.53 },
+                if end < 0. { 0.94 } else { 0.53 },
                 0.13,
                 BEAM,
             );
         }
     }
-    block(m, p - V::Z * 0.9, 1.8, 0.81, 0.1, CREAM);
-    block(m, p + V::new(0., 0.81, -0.9), 1.96, 0.1, 0.15, BEAM);
-    for x in [-0.13, 0.13] {
-        block(m, p + V::new(x, 0.35, -0.82), 0.23, 0.36, 0.05, TEAL);
+    block(m, p - V::Z * z, 2. * x, 0.81, 0.1, CREAM);
+    block(m, p + V::new(0., 0.81, -z), 2. * x + 0.14, 0.1, 0.15, BEAM);
+    for side in [-0.13, 0.13] {
+        block(m, p + V::new(side, 0.35, 0.08 - z), 0.23, 0.36, 0.05, TEAL);
     }
-    let bed = p + V::new(-0.5, 0., -0.27);
-    block(m, bed, 0.56, 0.16, 1., BEAM);
-    block(m, bed + V::Y * 0.16, 0.54, 0.09, 0.97, RUST);
-    block(m, bed + V::new(0., 0.25, -0.32), 0.45, 0.05, 0.24, CREAM);
-    rect(m, p + V::new(0.28, 0.012, -0.14), 0.76, 1.18, TEAL);
-    let desk = p + V::new(0.48, 0., -0.59);
-    block(m, desk, 0.6, 0.3, 0.36, OAK);
+    let bed = p + V::new(0.32 - x, 0., 0.51 - z);
+    block(m, bed, 0.42, 0.16, 0.8, BEAM);
+    block(m, bed + V::Y * 0.16, 0.4, 0.09, 0.77, RUST);
+    block(m, bed + V::new(0., 0.25, -0.25), 0.36, 0.05, 0.19, CREAM);
+    rect(m, p + V::new(0.1, 0.012, 0.), 0.68, 1.18, TEAL);
+    let desk = p + V::new(x - 0.37, 0., 0.29 - z);
+    block(m, desk, 0.52, 0.3, 0.36, OAK);
     ring(m, desk + V::Y * 0.3, 0.07, 0.04, 0.16, SUN);
 }
 pub(super) fn tree(m: &mut Mesh, p: V, protected: bool) {
@@ -471,7 +485,7 @@ pub fn scene(t: &Heights, layer: Layer, selected: Id, center: Id) -> Mesh {
                             forge(&mut m, p);
                         } else {
                             block(&mut m, q, 1.86, drop - 0.19, 1.86, OAK);
-                            loft(&mut m, p);
+                            loft(&mut m, p, 1., 1., false);
                         }
                     }
                 }

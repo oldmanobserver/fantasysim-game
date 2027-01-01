@@ -166,13 +166,40 @@ pub(super) fn arcades(m: &mut Mesh, p: V, w: f32, d: f32, house: u32) {
         sigil(m, crest + V::new(0., 0.4, 0.1), house);
     }
 }
-pub(super) fn home(m: &mut Mesh, p: V, id: Id, w: f32, d: f32) {
-    let seed = u32::from(id) * 117;
+// The retained basalt slab and steps are the same for the furnished cutaway
+// and the district view. The back gallery and outdoor walls sit beyond it.
+pub(super) fn foundation(m: &mut Mesh, p: V, w: f32, d: f32) {
+    let fp = interior::home::footprint(w, d);
     let center = p + V::Z * (1. - d);
     block(m, center, w * 2. - 0.035, 0.057, d * 2. - 0.035, BASALT);
+    let q = p + V::new(0., 0.057, fp.center);
+    block(
+        m,
+        q,
+        2. * fp.half.x + 0.074,
+        0.026,
+        2. * fp.half.z + 0.075,
+        ASH,
+    );
+    let front = fp.center + fp.half.z;
+    let walk = p + V::new((1. - w) * 0.5, 0.058, (front + 1.) * 0.5);
+    block(m, walk, w - 0.48, 0.022, 0.98 - front, ASH);
+    for sign in [-1., 1.] {
+        block(
+            m,
+            walk + V::new(sign * (w - 0.547) * 0.5, 0.022, 0.),
+            0.021,
+            0.005,
+            0.974 - front,
+            BRONZE,
+        );
+    }
+}
 
-    // Leave the living floor open to the cutaway camera. Each extra depth
-    // adds a sleeping alcove, with one carved gallery along the rear wall.
+pub(super) fn home(m: &mut Mesh, p: V, id: Id, w: f32, d: f32) {
+    let seed = u32::from(id) * 117;
+    foundation(m, p, w, d);
+    let fp = interior::home::footprint(w, d);
     let q = p + V::Y * 0.061;
     let rear = q + V::Z * (1.14 - 2. * d);
     block(m, rear, 1.93, 1.22, 0.21, BASALT);
@@ -191,6 +218,8 @@ pub(super) fn home(m: &mut Mesh, p: V, id: Id, w: f32, d: f32) {
     // Larger halls have a hearth to one side and a pantry opposite it.
     if w >= 2. {
         block(m, rear, w * 2. - 0.17, 1.19, 0.2, BASALT);
+    }
+    if w >= 2. && d >= 2. {
         let hearth = rear + V::new(w - 0.603, 0., 0.286);
         block(m, hearth, 0.812, 0.716, 0.41, ASH);
         block(m, hearth + V::Y * 0.712, 0.89, 0.118, 0.5, BRONZE);
@@ -236,36 +265,63 @@ pub(super) fn home(m: &mut Mesh, p: V, id: Id, w: f32, d: f32) {
             block(m, post + V::Y * 0.55, 0.14, 0.14, 0.14, FIRE);
             block(m, post + V::Y * 0.69, 0.16, 0.04, 0.16, GILT);
         }
-        // Bound rug, raised timber bed, pillow and a folded wool cover.
-        rect(m, t + V::new(0.15, 0.006, 0.29), 1.12, 0.91, GILT);
-        rect(m, t + V::new(0.15, 0.012, 0.29), 1.02, 0.8, textile);
-        let bed = t + V::new(-0.56, 0., 0.04);
-        block(m, bed, 0.47, 0.17, 1.07, WOOD);
-        block(m, bed + V::Y * 0.17, 0.45, 0.093, 1.04, PLASTER);
+    }
+    // A single lived-in hall replaces the repeated dormitory painted onto
+    // every tile. Keep the entry and its warm metal inlay on the same axis.
+    let room = p + V::new(0., 0.086, fp.center);
+    let (x, z) = (fp.half.x, fp.half.z);
+    let entry = room + V::Z * (z - 0.382);
+    rect(m, entry, 0.46, 0.61, GILT);
+    rect(m, entry + V::Y * 0.004, 0.429, 0.575, textile);
+    // The arched sill takes up the rear of a single-depth chamber.
+    let back = room - V::Z * (z - if d < 2. { 0.759 } else { 0.435 });
+    for side in [-1., 1.] {
+        if d < 2. && side > 0. {
+            continue;
+        }
+        let bed = back + V::X * side * (x - 0.316);
+        block(m, bed, 0.37, 0.17, 0.724, WOOD);
+        block(m, bed + V::Y * 0.17, 0.355, 0.045, 0.705, PLASTER);
         block(
             m,
-            bed + V::new(0., 0.255, 0.156),
-            0.456,
-            0.052,
-            0.72,
+            bed + V::new(0., 0.213, 0.097),
+            0.362,
+            0.042,
+            0.482,
             textile,
         );
         block(
             m,
-            bed + V::new(0., 0.253, -0.353),
-            0.339,
-            0.094,
-            0.201,
+            bed + V::new(0., 0.211, -0.233),
+            0.293,
+            0.052,
+            0.137,
             [0.97, 0.88, 0.68],
         );
-        let table = t + V::new(0.34, 0., 0.13);
-        block(m, table, 0.11, 0.24, 0.11, WOOD);
-        block(m, table + V::Y * 0.24, 0.62, 0.075, 0.4, BRONZE);
-        block(m, table + V::Y * 0.315, 0.09, 0.124, 0.09, FIRE);
-        for sign in [-1., 1.] {
-            block(m, table + V::Z * 0.37 * sign, 0.22, 0.16, 0.18, WOOD);
+        if d > 1. {
+            // The outer sleeping screens leave the family passage open.
+            let divider = room + V::new(side * (x - 0.235), 0., 1.235 - z);
+            block(m, divider, 0.33, 0.13, 0.057, ASH);
+            block(m, divider + V::Y * 0.13, 0.344, 0.021, 0.061, BRONZE);
         }
     }
+    let large = w > 1. && d > 1.;
+    let table = room
+        + if large {
+            V::new(x - 0.65, 0., z - 0.53)
+        } else {
+            V::new(0.464, 0., z - 0.196)
+        };
+    block(m, table, 0.106, 0.209, 0.106, WOOD);
+    block(
+        m,
+        table + V::Y * 0.209,
+        if large { 0.79 } else { 0.46 },
+        0.039,
+        if large { 0.32 } else { 0.247 },
+        BRONZE,
+    );
+    block(m, table + V::Y * 0.248, 0.07, 0.103, 0.07, FIRE);
     // The low threshold leaves a visible route to the street.
     for side in [-1., 1.] {
         block(
