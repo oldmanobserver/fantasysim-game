@@ -65,6 +65,20 @@ def ladder(data):
     return results
 
 
+def connected(data, name):
+    result = {}
+    for metric, count in [('save',3), ('switch',6), ('reload',1)]:
+        values = [int(v)*1000 for v in re.findall(metric + r'_ms=(\d+)',data)]
+        if len(values)!=count:
+            raise ValueError('Incomplete '+metric+' sequence')
+        result[f'{name}.{metric}_us'] = statistics.median(values)
+    for n,s,p in re.findall(r'cities=(\d) speed=(\d+) .*?frame_us p50=\d+ p95=(\d+)',data):
+        result[f'{name}.{n}cities.{s}x.frame_us.p95'] = int(p)
+    if len(result)!=9:
+        raise ValueError('Missing regional speed')
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--repeat', type=int, default=3)
@@ -85,6 +99,8 @@ def main():
     if args.extended:
         result.update(ladder(stress('observer-sim', ['reference_worlds', 'scale_ladder'],
                                     args.out/'scale.log')))
+        for scene in ['six_metros', 'market_six']:
+            result.update(connected(stress('observer-preview', [scene], args.out/(scene+'.log')), scene))
     (args.out/'metrics.json').write_text(json.dumps(result, indent=2), encoding='utf8')
 
 
@@ -92,6 +108,10 @@ class Checks(unittest.TestCase):
     def test_ladder(self):
         with self.assertRaises(ValueError):
             ladder('LADDER target=100 towns=1 start=103 p50_us=170 p95_us=264')
+
+    def test_connected(self):
+        with self.assertRaises(ValueError):
+            connected("save_ms=200", "markets")
 
     def test_replay(self):
         with self.assertRaises(ValueError):
