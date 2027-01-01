@@ -24,6 +24,10 @@ Use Treasury > Expenses for institution staffing, demand and base daily costs. A
 
 Civic cards identify public benefits, economic support and visitor attractions. Sports have daily costs even between matches. Gate income needs paying spectators. Visitors need open trade and staffed shops on the same road network.
 
+### Treasurer's advice
+
+The advisor prioritizes tax resistance, unpaid expenses and short cash reserves. During rapid growth, check Development before changing taxes. A positive settlement can still accompany a negative weekly trend.
+
 ## Paying for a village
 
 Open **Treasury > Overview > Daily breakdown**. Public wages are the city's share of payroll. All wages includes private jobs too. The new breakdown starts at the next settlement for older accounts. Seven and thirty day estimates use the available recent history. A single match day can look much better than the rest of the week. Compare average income with recurring costs before expanding.

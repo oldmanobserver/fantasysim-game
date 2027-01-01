@@ -810,7 +810,11 @@ fn treasury(c: &mut Board, g: &Meadow) {
         }
     } else {
         card(c, 918., 356., 336., 208., "Treasurer's advice");
-        for (i, t) in city.treasury_advice().iter().enumerate() {
+        let (tips, label, action) = clarity::advice(city);
+        if g.lesson.is_none() {
+            c.button([930., 516., 312., 37.], label, action, false);
+        }
+        for (i, t) in tips.iter().take(4).enumerate() {
             c.fitted(
                 932.,
                 396. + i as f32 * 25.,

@@ -350,6 +350,67 @@ pub(super) fn expenses(c: &mut Board, g: &Meadow) {
         SOFT,
     );
 }
+pub(super) fn advice(city: &City) -> (Vec<String>, &'static str, Button) {
+    let f = &city.world.finance;
+    let pending = city.total.households as i64 - f.households.len() as i64;
+    let mut tips = city.treasury_advice();
+    if city.tax_strike()
+        || f.tax >= 25
+        || tips
+            .first()
+            .is_some_and(|s| s.starts_with("Strike pressure"))
+    {
+        return (tips, "Review taxes", BudgetPage(1));
+    }
+    if f.arrears > 0 || city.finance_budget() != f.funding {
+        return (tips, "Review relief", Tray(10));
+    }
+    if f.unlimited {
+        return (
+            vec!["Unlimited funds cover expenses.".into()],
+            "Game rules",
+            BudgetPage(5),
+        );
+    }
+    if f.net < 0 && (f.cash <= -f.net * 7 || f.weekly_net() < 0 && f.daily_balances().count() >= 6)
+    {
+        tips.insert(
+            1,
+            format!("Payroll {} / Expenses {}", f.breakdown.payroll, f.spending),
+        );
+        return (tips, "Review staffing costs", BudgetPage(30));
+    }
+    if pending > 0 || f.daily_balances().count() < 2 {
+        return (
+            vec![
+                format!("Homes since settlement  {pending:+}"),
+                "Costs and income update at midnight.".into(),
+                "License fees need 7 trading days.".into(),
+                "Review settlements before tax hikes.".into(),
+            ],
+            "View development",
+            BudgetPage(7),
+        );
+    }
+    if f.hardship > 0 {
+        return (tips, "View economy", Tray(22));
+    }
+    if f.net > 0 {
+        return (
+            vec![
+                format!("Last surplus  {} crowns", grouped(f.net)),
+                format!("7-day trend  {:+}", f.weekly_net()),
+                city.skyball_status(),
+            ],
+            "Explore income",
+            BudgetPage(10),
+        );
+    }
+    if f.breakdown.firms[2] == 0 && city.total.staffed[2] > 0 {
+        return (tips, "Review industrial taxes", BudgetPage(12));
+    }
+    (tips, "Explore income", BudgetPage(10))
+}
 #[test]
 fn health_distinguishes_growth_and_crisis() {
     let mut f = finance::Finance::default();

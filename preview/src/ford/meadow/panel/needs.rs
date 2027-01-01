@@ -85,7 +85,15 @@ pub(in crate::ford::meadow) fn draw_needs(c: &mut Canvas<Button>, g: &Meadow) {
         c.button([x + 462., y + 1., 136., 26.], title, action, hover);
     }
     c.panel([x + 10., 537., 592., 44.], PANEL);
-    let help = if f.net < 0 {
+    let pending = g.city.total.households as i64 - f.households.len() as i64;
+    let growth=format!("Coverage shows access. {pending} more homes since settlement.\nIncome and costs update at midnight. See Treasury > Development.");
+    let help = if pending > 0
+        && f.arrears == 0
+        && f.cash > f.net.saturating_neg() * 7
+        && !g.city.tax_strike()
+    {
+        growth.as_str()
+    } else if f.net < 0 {
         "Covered measures access. Your treasury is losing money.\nOpen Treasury for costs. Optional services can wait."
     } else {
         "Hover for details. Check the budget before building.\nReview suggests improvements. Optional buildings are your choice."
