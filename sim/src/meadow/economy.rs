@@ -135,6 +135,19 @@ impl City {
             "Taking food home"
         } else if r.shopping {
             "Shopping"
+        } else if let Some((site, service)) = r.target.and_then(|t| {
+            self.world
+                .services
+                .sites
+                .get(&t)
+                .filter(|s| !s.kind.is_sport())
+                .map(|s| (t, s))
+        }) {
+            if r.at == r.next && self.service_road(site) == Some(r.at) {
+                service.kind.task()
+            } else {
+                "To civic work"
+            }
         } else if r.target == Some(r.home) {
             "Going home"
         } else if r.leisure {
@@ -899,6 +912,23 @@ impl City {
             }
         }
 
+        // Build the address list once per tick. This roster belongs to the
+        // service simulation, not the private employers or the payroll ledger.
+        let mut public_shifts = BTreeMap::new();
+        for (&site, service) in &self.world.services.sites {
+            if service.progress != 6 || service.staffing == 2 || service.kind.is_sport() {
+                continue;
+            }
+            let Some(gate) = self.service_road(site) else {
+                continue;
+            };
+            for (slot, &worker) in service.crew().iter().enumerate() {
+                if service.kind.shift(slot, self.minute()) {
+                    public_shifts.insert(worker, (site, gate));
+                }
+            }
+        }
+
         let estate_staff = self.estate_workers();
         for (&id, r) in &mut e.residents {
             let home = r.home;
@@ -943,6 +973,26 @@ impl City {
                 r.shopping = true;
                 r.leisure = false;
             }
+            // Leave the usual shopper available when the household is low.
+            // Invalid or ended shifts fall through to the ordinary return trip.
+            if r.job.is_none()
+                && !r.leisure
+                && !r.shopping
+                && (heads[&home] != id
+                    || e.stock[&home] >= self.family(home).0 + u32::from(e.relief.ordered == 0))
+            {
+                if let Some(&(site, gate)) = public_shifts.get(&id).filter(|&&(site, gate)| {
+                    (advance || r.target == Some(site))
+                        && network_for(self, home) == Some(self.network[gate as usize])
+                }) {
+                    r.target = Some(site);
+                    let next = self.route_step(r.at, gate, false);
+                    r.blocked = next.is_none();
+                    r.next = next.unwrap_or(r.at);
+                    continue;
+                }
+            }
+
             // Keep household supply trips and duty ahead of lessons.
             if !classrooms.is_empty()
                 && r.job.is_none()
@@ -1419,7 +1469,17 @@ impl City {
                 || (r.leisure && (r.shopping || r.target.is_none() || r.target == Some(r.home)))
                 || r.basket > 12
                 || r.target.is_some_and(|t| {
-                    !(self.world.plots.contains_key(&t) || r.leisure && self.sport_at(t).is_some())
+                    !(self.world.plots.contains_key(&t)
+                        || r.leisure && self.sport_at(t).is_some()
+                        || !r.shopping
+                            && !r.leisure
+                            && r.job.is_none()
+                            && self
+                                .world
+                                .services
+                                .sites
+                                .get(&t)
+                                .is_some_and(|s| !s.kind.is_sport() && s.progress == 6))
                 })
             {
                 return false;

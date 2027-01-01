@@ -1495,7 +1495,9 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
     if let Some(stations) = stations.as_ref().filter(|_| poses.is_none()) {
         stations.regional_guest(g, &mut m);
     }
-    let indoors = if poses.is_none() && household.is_none() && stations.is_none() {
+    let civic = interior::visit::Civic::new(g, layer);
+    let indoors = if poses.is_none() && household.is_none() && stations.is_none() && civic.is_none()
+    {
         interior::resident(g, &mut m, layer)
     } else {
         None
@@ -1531,7 +1533,8 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         // A cutaway uses the same crowd rig and selection pass for every occupant.
         if !followed
             && (household.as_ref().is_some_and(|h| h.contains(id))
-                || stations.as_ref().is_some_and(|s| s.contains(id)))
+                || stations.as_ref().is_some_and(|s| s.contains(id))
+                || civic.as_ref().is_some_and(|s| s.contains(id)))
         {
             crowd.push((id, r, pos, V::ZERO, range, None));
             continue;
@@ -1697,7 +1700,8 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         let indoor = household
             .as_ref()
             .and_then(|h| h.pose(g, id, &mut pos, &mut facing))
-            .or_else(|| stations.as_ref()?.pose(g, id, &mut pos, &mut facing));
+            .or_else(|| stations.as_ref()?.pose(g, id, &mut pos, &mut facing))
+            .or_else(|| civic.as_ref()?.pose(g, id, &mut pos, &mut facing));
         let walking = indoor.map_or_else(
             || {
                 r.at != r.next

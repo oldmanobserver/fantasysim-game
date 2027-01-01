@@ -314,6 +314,60 @@ pub struct Services {
     #[serde(default)]
     pub specialties: specialties::Ledger,
 }
+impl Kind {
+    /// Preserve existing staffing and service coverage. A commute uses the
+    /// current roster, without creating a second private-sector job.
+    pub(super) fn shift(self, slot: usize, minute: u16) -> bool {
+        match self {
+            Shelter => !(360..1200).contains(&minute),
+            Watch | Fire | Hospital if slot % 2 == 1 => (840..1320).contains(&minute),
+            Kitchen | Granary | Watch | Fire | Hospital => (360..840).contains(&minute),
+            _ => !self.is_sport() && (480..960).contains(&minute),
+        }
+    }
+
+    pub(super) fn task(self) -> &'static str {
+        match self {
+            TownHall => "Hearing petitions",
+            Bank => "Balancing accounts",
+            Granary => "Weighing grain",
+            Hospital => "Making ward rounds",
+            University => "Teaching a seminar",
+            Guild => "Reviewing commissions",
+            Temple => "Leading worship",
+            Library => "Shelving books",
+            Academy => "Studying wards",
+            Forge => "Teaching smithing",
+            Grove => "Tending the healing grove",
+            Watch => "Keeping watch",
+            Fire => "Inspecting firefighting tools",
+            Kitchen => "Preparing meals",
+            Shelter => "Receiving overnight guests",
+            Exchange => "Matching trade orders",
+            Mint => "Striking coins",
+            Engineering => "Testing designs",
+            Merchants => "Reviewing contracts",
+            Cathedral => "Preparing the sanctuary",
+            GreatForge => "Working the great forge",
+            Runes => "Inscribing runes",
+            Vault => "Checking deposits",
+            Masons => "Dressing stone",
+            Ancestors => "Tending memorials",
+            SacredGrove => "Preparing the sacred grove",
+            Moonwell => "Studying the moonwell",
+            Archive => "Copying records",
+            Druids => "Preparing herbs",
+            LifeTree => "Tending the Tree of Life",
+            Arena | RaceTrack | RuneField | Archery | Pavilion => "Preparing the grounds",
+        }
+    }
+}
+impl Site {
+    pub fn crew(&self) -> &[u64] {
+        &self.workers
+    }
+}
+
 fn street(city: &City, id: Id, kind: Kind) -> Option<Id> {
     kind.cells(id)?
         .into_iter()
@@ -1161,5 +1215,53 @@ fn neighbourhood_relief() -> Result<(), String> {
     }
     assert!(c.world == copy.world && c.world.services.kitchen_meals > n);
     assert!(!c.world.finance.unlimited && c.world.finance.cash > 0);
+    Ok(())
+}
+
+#[test]
+fn civic_workers_travel_to_the_actual_gate_and_return() -> Result<(), String> {
+    let mut city = City::new(46, [36, 12, 16, 30, 24]);
+    let library = tile(48, 46).unwrap();
+    let road = library + 2 * SIDE;
+    city.edit(road, road + 12, Road);
+    city.edit(road + SIDE, road + SIDE + 12, Homes);
+    city.place_service(library, Library)?;
+    for _ in 0..65 {
+        city.step();
+    }
+    let gate = city.service_road(library).unwrap();
+    let (&id, r) = city
+        .world
+        .economy
+        .residents
+        .iter()
+        .find(|(&id, _)| city.activity(id) == "Shelving books")
+        .expect("library crew");
+    assert_eq!((r.at, r.next, r.target), (gate, gate, Some(library)));
+    assert!(city.world.services.sites[&library].crew().contains(&id));
+    assert_eq!(r.job, None);
+    let snapshot = city.encode()?;
+    let mut loaded = City::new(46, city.capacity);
+    loaded.restore(&snapshot)?;
+    for _ in 0..200 {
+        city.step();
+        loaded.step();
+    }
+    assert_eq!(city.encode()?, loaded.encode()?);
+    assert!(!city
+        .world
+        .economy
+        .residents
+        .values()
+        .any(|r| r.target == Some(library)));
+    loaded.restore(&snapshot)?;
+    loaded.edit(gate, gate, Erase);
+    assert!(!loaded
+        .world
+        .economy
+        .residents
+        .values()
+        .any(|r| r.target == Some(library)));
+    loaded.restore(&loaded.encode()?)?;
     Ok(())
 }

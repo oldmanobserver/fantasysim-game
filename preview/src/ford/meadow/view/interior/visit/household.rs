@@ -159,7 +159,6 @@ impl Household {
                     || g.city.evacuating(id)
                     || r.target.unwrap_or(r.home) != site
                     || g.city.is_guard(id)
-                    || g.city.institution_job(id).is_some()
                     || !matches!(
                         g.city.activity(id),
                         "At home" | "Sleeping" | "Visiting neighbors" | "Recovering"

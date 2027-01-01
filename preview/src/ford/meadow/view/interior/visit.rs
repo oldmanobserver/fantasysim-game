@@ -1,5 +1,7 @@
 //! Observation follows a real arrival. Poses and furniture never advance the economy.
 use super::*;
+mod civic;
+pub(in crate::ford::meadow::view) use civic::Civic;
 mod household;
 mod route;
 mod stations;
@@ -40,6 +42,12 @@ impl Meadow {
             None
         };
         let site = site.filter(|&site| {
+            if let Some(service) = self.city.world.services.sites.get(&site) {
+                return !service.kind.is_sport()
+                    && service.progress == 6
+                    && service.crew().contains(&id)
+                    && self.city.service_road(site) == Some(r.at);
+            }
             self.city
                 .world
                 .plots
@@ -63,7 +71,8 @@ impl Meadow {
         };
         if let Some(old) = &mut self.visit {
             if old.person != id
-                || !self.city.world.plots.contains_key(&old.site)
+                || (!self.city.world.plots.contains_key(&old.site)
+                    && !self.city.world.services.sites.contains_key(&old.site))
                 || floor(r.at) != floor(old.site)
             {
                 self.visit = None;
