@@ -127,7 +127,23 @@ impl City {
         if let Some(root) = self.service_at(cell) {
             let site = &self.world.services.sites[&root];
             return if site.progress == 6 {
-                site.physical_places(self.world.civics.get(root).style)
+                let mut rows = site.physical_places(self.world.civics.get(root).style);
+                if !site.kind.is_sport() {
+                    let available = self.open_places(root);
+                    let label = if self.service_road(root).is_none() {
+                        "Closed / no access"
+                    } else if site.staffing == 2 {
+                        "Closed by order"
+                    } else if self.world.budgets.service(site.kind) == 0 {
+                        "Closed / unfunded"
+                    } else if available == 0 {
+                        "No live service"
+                    } else {
+                        "Open capacity now"
+                    };
+                    rows.push((label, available));
+                }
+                rows
             } else {
                 vec![]
             };
@@ -157,9 +173,34 @@ impl City {
         let Some(lot) = self.world.lots.get(&id).filter(|l| l.built()) else {
             return vec![];
         };
+        let on_shift = || {
+            let Some(door) = self.door(id) else { return 0 };
+            self.world
+                .economy
+                .residents
+                .iter()
+                .filter(|&(&who, r)| {
+                    r.job == Some(id)
+                        && r.target == Some(id)
+                        && r.at == door
+                        && r.next == door
+                        && !r.blocked
+                        && !r.shopping
+                        && !r.leisure
+                        && !self.recovering(who)
+                        && self
+                            .working_hours(who)
+                            .is_some_and(|h| h.contains(&self.minute()))
+                })
+                .count() as u32
+        };
         match lot.kind {
-            School => vec![("Pupil desks", u32::from(self.classroom_desks(id)))],
+            School => vec![
+                ("Teachers on site", on_shift()),
+                ("Pupil desks", u32::from(self.classroom_desks(id))),
+            ],
             Clinic => vec![
+                ("Clinicians on site", on_shift()),
                 (
                     "Patient beds",
                     1 + u32::from(self.clinic_wing(id) == Some(services::Wing::Ward)),

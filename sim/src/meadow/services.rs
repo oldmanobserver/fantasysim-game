@@ -1359,6 +1359,9 @@ fn civic_workers_travel_to_the_actual_gate_and_return() -> Result<(), String> {
     assert_eq!((r.at, r.next, r.target), (gate, gate, Some(library)));
     assert!(city.world.services.sites[&library].crew().contains(&id));
     assert!(city.open_places(library) > 0);
+    assert!(city
+        .building_places(library)
+        .contains(&("Open capacity now", city.open_places(library))));
     assert_eq!(city.service_blocker(library), None);
     assert_eq!(r.job, None);
     let snapshot = city.encode()?;
