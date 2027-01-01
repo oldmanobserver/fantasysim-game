@@ -90,12 +90,7 @@ pub(in crate::ford::meadow) struct Audience {
 }
 
 impl Audience {
-    pub(in crate::ford::meadow::view) fn player(
-        &self,
-        site: Id,
-        t: f32,
-        slot: usize,
-    ) -> Option<(V, V)> {
+    pub(in crate::ford::meadow) fn player(&self, site: Id, t: f32, slot: usize) -> Option<(V, V)> {
         let frame = self.frames.get(&site)?;
         let p = frame.world(court(
             frame.kind,

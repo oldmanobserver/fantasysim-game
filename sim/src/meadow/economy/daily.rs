@@ -49,6 +49,24 @@ impl City {
         let Some(r) = self.world.economy.residents.get(&id) else {
             return "Away";
         };
+        if let Some((site, _)) = self.active_players().get(&id) {
+            return if self.is_arena(*site) {
+                "Playing Skyball"
+            } else {
+                "Competing"
+            };
+        }
+        if let Some(site) = r.target.filter(|site| {
+            self.sport_at(*site).is_some() && self.world.services.sites[site].crew().contains(&id)
+        }) {
+            return if r.blocked {
+                "Access blocked"
+            } else if self.service_road(site) == Some(r.at) && r.at == r.next {
+                "Staffing the grounds"
+            } else {
+                "To the grounds"
+            };
+        }
         if let Some(estate) = r
             .target
             .and_then(|root| self.world.castle.estates.get(&root))

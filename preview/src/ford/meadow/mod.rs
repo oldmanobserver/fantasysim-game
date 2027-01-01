@@ -2229,6 +2229,12 @@ impl Meadow {
                 if let Focus::Person(who) = f {
                     if let Some((pos, _)) = view::expedition_position(self, who) {
                         self.camera.target = pos + V::Y * 0.35;
+                    } else if let Some(&(site, slot)) = self.city.active_players().get(&who) {
+                        if let Some((feet, _)) =
+                            self.audience.borrow().player(site, self.time(), slot)
+                        {
+                            self.camera.target = feet + V::Y * 0.35;
+                        }
                     }
                 }
                 if floor(a) != floor(b) {

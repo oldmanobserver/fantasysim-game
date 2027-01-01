@@ -671,8 +671,39 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                 .filter(|party| party.site == id && !party.people.is_empty())
             {
                 let stock = camp.stores;
-                c.fitted(x, y + 254., 298., 0, &camp.trade_summary(), WHITE);
-                c.fitted(x, y + 271., 298., 0, &camp.outlook(), GOLD);
+                if let Some((who, member)) = g.follow.and_then(|focus| match focus {
+                    Focus::Person(id) => camp.people.get_key_value(&id),
+                    _ => None,
+                }) {
+                    let remaining = member.injured_until.saturating_sub(camp.hours);
+                    let health = if remaining > 0 {
+                        format!("Recovering {remaining}h")
+                    } else {
+                        format!("Fatigue {}", member.fatigue)
+                    };
+                    let history = camp
+                        .history
+                        .get(who)
+                        .into_iter()
+                        .flatten()
+                        .rev()
+                        .take(3)
+                        .map(|(hour, duty)| format!("{:02}h {:?}", (hour + 8) % 24, duty))
+                        .collect::<Vec<_>>()
+                        .join(" / ");
+                    c.fitted(
+                        x,
+                        y + 254.,
+                        298.,
+                        0,
+                        &format!("{} / {:?} / {health}", member.name, member.skill),
+                        WHITE,
+                    );
+                    c.fitted(x, y + 271., 298., 0, &history, GOLD);
+                } else {
+                    c.fitted(x, y + 254., 298., 0, &camp.trade_summary(), WHITE);
+                    c.fitted(x, y + 271., 298., 0, &camp.outlook(), GOLD);
+                }
                 c.fitted(
                     x,
                     y + 36.,
@@ -962,7 +993,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                         c.text(x, y + 130., 0, &city.workplace_label(pid), SOFT);
                         let action = city
                             .carrying_line(pid)
-                            .unwrap_or_else(|| city.activity(pid).to_owned());
+                            .unwrap_or_else(|| city.daily_action(pid).to_owned());
                         c.text(x, y + 150., 0, &action, GOLD);
                         let f = Focus::Person(pid);
                         c.button(

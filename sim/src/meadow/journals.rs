@@ -743,7 +743,7 @@ impl City {
         if let Some(a) = self.world.finance.households.get(&r.home) {
             lines.push(format!("Household wages {} / cash {}", a.wages, a.cash));
         }
-        if self.castle_job(id) == Some(CastleKind::Keep) {
+        if self.night_watch(id) {
             lines.push("Keep watch   20:00 - 06:00".into());
         }
         if let Some(whereabouts) = self.location_record(self.district_number(), id) {
