@@ -136,6 +136,7 @@ fn taste(id: u64, seed: u32, child: bool) -> &'static str {
 impl City {
     pub(super) fn sample_rest(&mut self) {
         self.observe_care();
+        self.observe_practice();
         let minute = self.minute();
         if !minute.is_multiple_of(30) || (900..1140).contains(&minute) {
             return;

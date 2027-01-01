@@ -31,6 +31,9 @@ impl Record {
 #[serde(deny_unknown_fields)]
 pub struct Careers {
     last_tick: u64,
+    // One attended trade per review, even across a job change or a reload.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    attended: BTreeMap<u64, usize>,
     pub(super) records: BTreeMap<u64, Record>,
     officers: [Option<Appointment>; 5],
 }
@@ -216,6 +219,7 @@ impl Careers {
                 *office = None;
             }
         }
+        self.attended.retain(|id, _| e.residents.contains_key(id));
         self.records.retain(|id, _| e.residents.contains_key(id));
     }
 
@@ -258,6 +262,34 @@ impl City {
 
         seats
     }
+    pub(super) fn observe_practice(&mut self) {
+        if !self.minute().is_multiple_of(30) {
+            return;
+        }
+        for (&id, r) in &self.world.economy.residents {
+            let Some(job) = r.job else { continue };
+            if r.target != Some(job)
+                || r.at != r.next
+                || r.blocked
+                || r.shopping
+                || r.leisure
+                || self.world.careers.attended.contains_key(&id)
+                || self.door(job) != Some(r.at)
+                || !self.working_age(id)
+                || !self
+                    .working_hours(id)
+                    .is_some_and(|h| h.contains(&self.minute()))
+                || self.riding(id)
+                || self.recovering(id)
+                || self.on_duty(id)
+            {
+                continue;
+            }
+            if let Some(field) = self.world.lots[&job].kind.service() {
+                self.world.careers.attended.insert(id, field);
+            }
+        }
+    }
     pub(super) fn careers_day(&mut self) {
         let tick = self.world.ticks;
         if tick % 720 != 480 || tick <= self.world.careers.last_tick {
@@ -268,8 +300,7 @@ impl City {
         let mut learners = Vec::new();
         for (&id, person) in &self.world.economy.residents {
             let district = self.district(person.home);
-            let field = person.job.and_then(|j| self.world.lots[&j].kind.service());
-            let employed = field.filter(|_| self.working_age(id) && !person.blocked);
+            let employed = self.world.careers.attended.remove(&id);
             let adult = self.working_age(id);
             let pupil = self.requires_school(id, person.ancestry);
             let record = self.world.careers.records.entry(id).or_default();
@@ -325,14 +356,18 @@ impl City {
     pub(super) fn valid_careers(&self) -> bool {
         let c = &self.world.careers;
 
-        c.officers.iter().enumerate().all(|(i, o)| {
-            o.is_none_or(|a| {
-                a.tick <= self.world.ticks
-                    && self.working_age(a.id)
-                    && c.records.get(&a.id).is_some_and(|r| r.grade(i) > 0)
-                    && c.officers[..i].iter().flatten().all(|b| b.id != a.id)
+        c.attended
+            .iter()
+            .all(|(id, &i)| i < SUBJECTS.len() && self.world.economy.residents.contains_key(id))
+            && c.officers.iter().enumerate().all(|(i, o)| {
+                o.is_none_or(|a| {
+                    a.tick <= self.world.ticks
+                        && self.working_age(a.id)
+                        && c.records.get(&a.id).is_some_and(|r| r.grade(i) > 0)
+                        && c.officers[..i].iter().flatten().all(|b| b.id != a.id)
+                })
             })
-        }) && c.last_tick <= self.world.ticks
+            && c.last_tick <= self.world.ticks
             && (c.last_tick == 0 || c.last_tick % 720 == 480)
             && (c.last_tick != 0 || c.records.values().all(|r| r.imported))
             && c.records
