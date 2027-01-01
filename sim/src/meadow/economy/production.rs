@@ -115,7 +115,7 @@ impl Production {
             .map(|l| u32::from(l.units))
             .sum()
     }
-    fn deposit(&mut self, at: Id, g: Good, n: u16, day: u64) -> u64 {
+    pub(in crate::meadow) fn deposit(&mut self, at: Id, g: Good, n: u16, day: u64) -> u64 {
         assert!(n > 0);
         self.next += 1;
         self.output += u64::from(n);
