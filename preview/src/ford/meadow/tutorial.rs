@@ -406,9 +406,10 @@ impl Meadow {
     pub(super) fn begin_arrival(&mut self, site: Id) {
         self.training.arrival = true;
         self.tray = 0;
-        self.camera.target = point(site);
-        self.camera.radius = 12.;
-        self.zoom = 12.;
+        self.camera.target = point(site) + V::new(1.6, 0., 0.2);
+        self.camera.radius = 6.;
+        self.camera.pitch = 0.70;
+        self.zoom = 6.;
         self.access.bells.read_lesson(ARRIVAL.into());
         self.refresh();
     }

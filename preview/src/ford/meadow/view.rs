@@ -1429,21 +1429,22 @@ fn people(g: &Meadow, players: &Players) -> Mesh {
                     &mut mesh,
                     g.time() * 5.,
                     p.ancestry,
-                    id as u32,
+                    g.city.world.seed.wrapping_add(id as u32),
                     settler_detail(figures::distance(g, pos)),
                     walking,
                     None,
                 );
-                let scale = if p.adult() { 1. } else { 0.68 };
+                let (width, scale) =
+                    interior::body_scale(p.ancestry, id as u32, if p.adult() { 1. } else { 0.68 });
                 for v in &mut mesh.0[first..] {
                     if p.duty == observer_sim::meadow::settlers::Duty::Sleep {
                         let y = v[1];
                         v[1] = 0.14 - v[2];
                         v[2] = y - 0.32;
                     }
-                    v[0] = pos.x + scale * v[0];
+                    v[0] = pos.x + width * v[0];
                     v[1] = pos.y + scale * v[1];
-                    v[2] = pos.z + scale * v[2];
+                    v[2] = pos.z + width * v[2];
                 }
             }
         }

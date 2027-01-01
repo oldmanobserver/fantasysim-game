@@ -756,6 +756,18 @@ fn visit_columns_reach_all_destinations() {
         }
     }
 }
+fn click_arrival(g: &mut Meadow) {
+    panel::draw(g);
+    let ([x, y, w, h], _) = *g
+        .buttons
+        .iter()
+        .find(|(_, v)| *v == Button::NextGuide)
+        .unwrap();
+    g.cursor = (x + w / 2., y + h / 2.);
+    g.left_button(true);
+    g.left_button(false);
+    assert!(!g.arriving() && g.settlement());
+}
 #[test]
 fn guided_road_launch_from_new_game() {
     let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
@@ -786,7 +798,7 @@ fn guided_road_launch_from_new_game() {
     assert_eq!(founders.len(), 6);
     g.lesson_action(Button::Tool(Road));
     assert!(g.arriving());
-    g.lesson_action(Button::NextGuide);
+    click_arrival(&mut g);
     assert_eq!(g.tray, 1);
     let first = g.narration_line().unwrap();
     assert_ne!(first, bells::READ);
@@ -813,6 +825,32 @@ fn guided_road_launch_from_new_game() {
     }
     let data = g.city.encode().unwrap();
     g.city.restore(&data).unwrap();
+}
+#[test]
+fn guided_road_with_founders_through_graduation() {
+    let mut g = Meadow::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
+    g.choose_home(ExtendedTour);
+    click_arrival(&mut g);
+    g.walk_opening(30);
+    assert!(!g.guided());
+    // The second family needs another eligible plot. The grove and hall
+    // are reserved for other communities.
+    let camp = g.city.world.camp.as_ref().unwrap();
+    assert_eq!((camp.home.moved.len(), camp.people.len()), (3, 3));
+    let remaining: Vec<_> = camp.people.keys().copied().collect();
+    g.city
+        .edit(tile(53, 45).unwrap(), tile(58, 43).unwrap(), Homes);
+    for _ in 0..600 {
+        g.city.step();
+        if g.city.world.camp.as_ref().unwrap().people.is_empty() {
+            break;
+        }
+    }
+    assert!(remaining
+        .iter()
+        .all(|id| g.city.world.economy.residents.contains_key(id)));
+    let save = g.city.encode().unwrap();
+    g.city.restore(&save).unwrap();
 }
 #[test]
 fn guided_homesteaders_launch() {
