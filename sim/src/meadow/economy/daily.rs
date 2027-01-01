@@ -361,6 +361,12 @@ impl City {
         if young {
             return "Playing";
         }
+        // Quiet household projects yield to care, shifts, meals and rest.
+        if !child && (960..1008).contains(&minute) {
+            if let Some((activity, _)) = Self::craft_session(id, r.ancestry, self.day()) {
+                return activity;
+            }
+        }
         let offset = (id.wrapping_mul(13) ^ self.day()) % 4;
         match (u64::from(minute / 48) + offset) % 4 {
             0 if child => "Playing",

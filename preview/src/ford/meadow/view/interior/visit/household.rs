@@ -486,11 +486,23 @@ impl Household {
             } else {
                 action
             };
+            // Quiet crafts share the reading desk and its reservation queue.
+            let station = |action| match action {
+                "Sketching a town map"
+                | "Tracing stone inlays"
+                | "Pressing leaves"
+                | "Drawing clockwork"
+                | "Exchanging recipes"
+                | "Charting constellations"
+                | "Drawing knot patterns"
+                | "Folding paper lanterns" => "Reading",
+                _ => action,
+            };
             residents.push(Occupant {
                 id,
                 bed,
-                action,
-                previous,
+                action: station(action),
+                previous: station(previous),
             });
         }
         let current = g.city.minute();

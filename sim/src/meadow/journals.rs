@@ -342,7 +342,7 @@ impl City {
             p.events
                 .iter()
                 .rev()
-                .map(|&(day, e)| format!("Day {day}   {}", self.memory(e)))
+                .map(|&(day, e)| format!("Day {day}   {}", self.memory(who, day, e)))
                 .collect()
         } else {
             let mut lines = vec![format!("Settled at {}", self.street_address(r.home))];
@@ -397,8 +397,22 @@ impl City {
             _ => lot.kind.label().into(),
         }
     }
-    fn memory(&self, event: Event) -> String {
+    fn memory(&self, id: u64, day: u64, event: Event) -> String {
         use Event::*;
+        if matches!(
+            event,
+            Gathering(services::Kind::Library | services::Kind::Guild)
+        ) {
+            if let Some((_, memory)) = self
+                .world
+                .economy
+                .residents
+                .get(&id)
+                .and_then(|r| Self::craft_session(id, r.ancestry, day))
+            {
+                return memory.into();
+            }
+        }
         match event {
             FormerHome(h) => format!("Former home at {}", address(h)),
             Home(h) => format!("Home at {}", self.street_address(h)),
@@ -606,7 +620,7 @@ impl City {
             .pages
             .get(&id)
             .and_then(|p| p.events.back())
-            .map(|&(day, event)| format!("Day {day}  {}", self.memory(event)));
+            .map(|&(day, event)| format!("Day {day}  {}", self.memory(id, day, event)));
         Some((self.resident_name(id), last))
     }
     pub fn journal_id(&self, home: Option<Id>, index: usize) -> Option<u64> {
@@ -719,7 +733,7 @@ impl City {
         ));
         lines.push("Latest memories".into());
         for &(day, event) in p.events.iter().rev() {
-            let text = self.memory(event);
+            let text = self.memory(id, day, event);
             lines.push(format!("Day {day}   {text}"));
         }
         lines

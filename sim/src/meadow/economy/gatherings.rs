@@ -44,6 +44,31 @@ fn in_session(minute: u16) -> bool {
 }
 
 impl City {
+    // Interests vary within a family. Choose among inherited traditions on
+    // different days and leave the ordinary programme open to everybody.
+    pub(in crate::meadow) fn craft_session(
+        id: u64,
+        roots: u8,
+        day: u64,
+    ) -> Option<(&'static str, &'static str)> {
+        if roots == 0 || day < 2 || (id.wrapping_mul(13) ^ day) % 5 >= 2 {
+            return None;
+        }
+        let pick = (day.wrapping_add(id / 5) % u64::from(roots.count_ones())) as usize;
+        let index = (0..8).filter(|&bit| roots & (1 << bit) != 0).nth(pick)?;
+        Some(
+            [
+                ("Sketching a town map", "Joined a mapmaking circle"),
+                ("Tracing stone inlays", "Studied stone inlay patterns"),
+                ("Pressing leaves", "Pressed leaves for a herbarium"),
+                ("Drawing clockwork", "Sketched clockwork mechanisms"),
+                ("Exchanging recipes", "Shared family recipes"),
+                ("Charting constellations", "Made a star chart"),
+                ("Drawing knot patterns", "Practiced decorative knotwork"),
+                ("Folding paper lanterns", "Made paper lanterns"),
+            ][index],
+        )
+    }
     pub fn civic_guests(&self, site: Id) -> impl Iterator<Item = (u64, usize)> + '_ {
         self.world
             .economy
@@ -62,6 +87,16 @@ impl City {
 
     pub(super) fn guest_task(&self, id: u64, kind: Kind) -> &'static str {
         let later = self.minute() % 240 >= 135;
+        if matches!(kind, Library | Guild) {
+            let person = &self.world.economy.residents[&id];
+            if let Some((activity, _)) = Self::craft_session(id, person.ancestry, self.day()) {
+                return if later {
+                    "Showing a finished project"
+                } else {
+                    activity
+                };
+            }
+        }
         match kind {
             Hospital if !later => "Checking in for an examination",
             Hospital => "Receiving a checkup",
@@ -192,6 +227,7 @@ impl City {
                         continue;
                     };
                     let local = self.world.cultures.participation(r.home);
+                    let craft = Self::craft_session(id, r.ancestry, self.day()).is_some();
                     let Some(index) = list
                         .iter()
                         .enumerate()
@@ -201,6 +237,7 @@ impl City {
                         })
                         .min_by_key(|(_, &(site, kind, _))| {
                             (
+                                craft && !matches!(kind, Library | Guild),
                                 local & tradition(kind) == 0,
                                 (u64::from(site) ^ id ^ self.day()) % 31,
                             )
@@ -297,7 +334,7 @@ mod tests {
         for kind in [Hospital, University, Academy, Temple, TownHall] {
             let mut c = City::new(46, [36, 12, 16, 30, 24]);
             let site = tile(48, 46).unwrap();
-            let road = site + u16::from(kind.size()) * SIDE;
+            let road = site + kind.size() * SIDE;
             c.edit(road, road + 20, Road);
             c.edit(road + SIDE, road + SIDE + 20, Homes);
             c.place_service(site, kind)?;
@@ -319,6 +356,26 @@ mod tests {
         }
         Ok(())
     }
+    #[test]
+    fn urban_workshops_follow_individual_interests_and_mixed_inheritance() {
+        let mut activities = BTreeSet::new();
+        let mut memories = BTreeSet::new();
+        for bit in 0..8 {
+            let (act, memory) = (2..32)
+                .find_map(|day| City::craft_session(19, 1 << bit, day))
+                .unwrap();
+            activities.insert(act);
+            memories.insert(memory);
+        }
+        let mixed = (2..256)
+            .filter_map(|day| City::craft_session(19, 255, day).map(|s| s.0))
+            .collect::<BTreeSet<_>>();
+        assert_eq!(activities.len(), 8);
+        assert_eq!(memories.len(), 8);
+        assert_eq!(mixed, activities);
+        assert!((2..32).any(|day| City::craft_session(19, 255, day).is_none()));
+    }
+
     #[test]
     fn admissions_follow_public_access_and_shared_traditions() {
         for roots in 1..=u8::MAX {
