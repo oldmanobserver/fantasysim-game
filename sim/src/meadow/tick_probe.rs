@@ -89,3 +89,31 @@ fn match_reference_archives() -> Result<(), String> {
     }
     Ok(())
 }
+#[test]
+#[ignore = "create a new set of local deterministic performance fixtures"]
+fn capture_reference_archives() -> Result<(), String> {
+    use std::fs;
+    let dir = std::path::PathBuf::from(
+        std::env::var_os("OBSERVER_REFERENCE_DIR")
+            .ok_or("Set OBSERVER_REFERENCE_DIR to a new directory")?,
+    );
+    fs::create_dir(&dir).map_err(|e| format!("Create fresh fixture folder: {e}"))?;
+    for rows in [1, 19] {
+        let mut city = metro(rows)?;
+        for tick in [1440, 1512] {
+            while city.world.ticks < tick {
+                city.step();
+            }
+            let path = dir.join(format!("ref{rows}-{tick}"));
+            fs::write(&path, city.encode()?).map_err(|e| e.to_string())?;
+            let mut restored = City::new(city.world.seed, city.capacity);
+            restored.restore(&fs::read(path).map_err(|e| e.to_string())?)?;
+            assert!(restored.encode()? == city.encode()?);
+            println!(
+                "Captured rows={rows} tick={tick} people={}",
+                city.total.people
+            );
+        }
+    }
+    Ok(())
+}
