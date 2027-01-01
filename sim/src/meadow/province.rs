@@ -89,8 +89,8 @@ pub struct Province {
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Archive<T> {
-    atlas: State,
+struct Archive<T, A = State> {
+    atlas: A,
     town: T,
     others: BTreeMap<u16, T>,
 }
@@ -206,7 +206,7 @@ impl City {
             serde_json::to_writer(
                 out,
                 &Archive {
-                    atlas: p.state.clone(),
+                    atlas: &p.state,
                     town: &self.world,
                     others: p.others.iter().map(|(&k, v)| (k, &v.world)).collect(),
                 },
