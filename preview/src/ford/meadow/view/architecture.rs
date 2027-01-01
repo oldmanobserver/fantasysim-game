@@ -256,15 +256,14 @@ pub(super) fn build(m: &mut Mesh, p: V, l: Lot, id: Id, (w, d): (f32, f32), city
         Facade::default()
     };
     if l.built() || state.vacancy.is_some() {
-        grounds::draw(
-            m,
+        let input = parcels::Input {
             p,
-            k,
-            id,
-            (w, d),
-            k == Homes && roof_date(city, id).is_some(),
+            kind: k,
+            dims: (w, d),
+            repaired: k == Homes && roof_date(city, id).is_some(),
             state,
-        );
+        };
+        parcels::draw(m, id, input);
         return;
     }
     let center = p + V::Z * (1. - d);
@@ -732,7 +731,8 @@ fn flowers(m: &mut Mesh, q: V, out: V, along: V, key: u32) {
     }
 }
 
-#[derive(Default, Clone, Copy)]
+mod parcels;
+#[derive(Default, Clone, Copy, PartialEq)]
 pub(super) struct Facade {
     craft: u8,
     pub grade: u8,
