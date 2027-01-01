@@ -2211,7 +2211,14 @@ impl Meadow {
                     .get(&root)
                     .and_then(|e| e.patrol.zip(e.next)),
                 Focus::Party => self.city.party_at().map(|i| (i, i)),
-                Focus::Person(id) => e.residents.get(&id).map(|r| (r.at, r.next)),
+                Focus::Person(id) => e.residents.get(&id).map(|r| (r.at, r.next)).or_else(|| {
+                    self.city
+                        .world
+                        .camp
+                        .as_ref()
+                        .filter(|c| c.people.contains_key(&id))
+                        .map(|c| (c.site, c.site))
+                }),
                 Focus::Freight(id) => e.deliveries.get(&id).map(|r| (r.at, r.next)),
             };
             if let Some((a, b)) = pair.filter(|&(a, b)| a < SIZE && b < SIZE) {

@@ -664,7 +664,60 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                 ),
                 GOLD,
             );
-            if let Some(root) = city.service_at(id) {
+            if let Some(camp) = city
+                .world
+                .camp
+                .as_ref()
+                .filter(|party| party.site == id && !party.people.is_empty())
+            {
+                let stock = camp.stores;
+                c.fitted(
+                    x,
+                    y + 36.,
+                    298.,
+                    0,
+                    &format!(
+                        "{} / {} h / {} exposed",
+                        camp.scenario.label(),
+                        camp.hours,
+                        camp.exposed()
+                    ),
+                    GOLD,
+                );
+                c.fitted(
+                    x,
+                    y + 56.,
+                    298.,
+                    0,
+                    &format!(
+                        "Food {}   Water {}   Fuel {}   Seed {}",
+                        stock.food, stock.water, stock.fuel, stock.seed
+                    ),
+                    WHITE,
+                );
+                c.fitted(
+                    x,
+                    y + 76.,
+                    298.,
+                    0,
+                    &format!(
+                        "{} kg packed   {} tents up   {} horses",
+                        camp.cargo.kg(),
+                        camp.pitched,
+                        stock.horses + camp.cargo.horses
+                    ),
+                    WHITE,
+                );
+                for (i, (&who, p)) in camp.people.iter().take(6).enumerate() {
+                    let f = Focus::Person(who);
+                    c.button(
+                        [x, y + 99. + i as f32 * 30., 298., 28.],
+                        &format!("{} / {:?}", p.name, p.duty),
+                        Follow(f),
+                        g.follow == Some(f),
+                    );
+                }
+            } else if let Some(root) = city.service_at(id) {
                 let controls = g.lesson.is_none() && city.world.services.sites[&root].progress == 6;
                 let stand = controls
                     && city.sport_at(root).is_some()

@@ -138,8 +138,8 @@ pub(super) fn top(c: &mut Canvas<Button>, g: &Meadow) {
         0,
         &format!(
             "{} {}   {} {}",
-            d.people,
-            if d.people == 1 {
+            d.people as usize + w.world.camp.as_ref().map_or(0, |c| c.people.len()),
+            if d.people as usize + w.world.camp.as_ref().map_or(0, |c| c.people.len()) == 1 {
                 "resident"
             } else {
                 "residents"

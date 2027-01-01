@@ -1313,6 +1313,50 @@ pub fn people(g: &Meadow) -> Mesh {
     let mut mesh = crowd(g, None, g.layer);
     if g.layer == 0 {
         figures::coaches(g, &mut mesh);
+        if let Some(camp) = &g.city.world.camp {
+            let ground = |x: f32, z: f32| {
+                let p = point(camp.site) + V::new(x, 0., z);
+                p + V::Y * (g.relief.rise(p) + 0.04)
+            };
+            for i in 0..camp.pitched.min(camp.people.len() as u32) {
+                shelter::temporary(
+                    &mut mesh,
+                    ground((i as f32 - 0.5) * 2.1, -1.6),
+                    V::Z,
+                    false,
+                    3,
+                );
+            }
+            for i in 0..(camp.stores.wagons + camp.cargo.wagons).min(camp.people.len() as u32) {
+                figures::cart(
+                    &mut mesh,
+                    ground(2.3, i as f32),
+                    V::Z,
+                    0.,
+                    camp.cargo.food > 0,
+                    true,
+                );
+            }
+            for (index, (&id, p)) in camp.people.iter().enumerate() {
+                let pos = ground((index % 3) as f32 * 0.95 - 0.95, (index / 3) as f32 * 0.87);
+                let first = mesh.0.len();
+                figures::visitors::resident(
+                    &mut mesh,
+                    0.,
+                    p.ancestry,
+                    id as u32,
+                    g.camera.radius,
+                    false,
+                    None,
+                );
+                let scale = if p.adult() { 1. } else { 0.68 };
+                for v in &mut mesh.0[first..] {
+                    v[0] = pos.x + scale * v[0];
+                    v[1] = pos.y + scale * v[1];
+                    v[2] = pos.z + scale * v[2];
+                }
+            }
+        }
     }
     if g.layer == 0 {
         let (camp, cabins) = g.city.refuge_beds();
