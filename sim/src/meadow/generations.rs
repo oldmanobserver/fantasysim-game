@@ -233,3 +233,28 @@ fn projected_accounts_match_individual_days() {
         city.step();
     }
 }
+
+#[test]
+fn century_checkpoint_recovery() -> Result<(), String> {
+    let mut city = neighborhood(46, [36, 12, 16, 30, 24]);
+    for _ in 0..141 {
+        city.step();
+    }
+    let start = city.day();
+    assert!(city.total.people > 0);
+    let mut reference = city.clone();
+    for decade in 1..=10 {
+        for town in [&mut city, &mut reference] {
+            town.project(3600, None);
+        }
+        let bytes = city.encode()?;
+        assert!(city.restore(&bytes[..bytes.len() / 2]).is_err());
+        assert!(city.encode()? == bytes);
+        city.restore(&bytes)?;
+        assert_eq!(city.day(), start + decade * 3600);
+        assert!(city.encode()? == reference.encode()?);
+        assert!(city.valid_archive() && city.valid_finance());
+        assert!(city.world.finance.daily_balances().count() <= 30);
+    }
+    Ok(())
+}
