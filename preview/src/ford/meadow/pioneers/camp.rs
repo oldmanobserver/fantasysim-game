@@ -31,11 +31,33 @@ fn meet(c: &Camp, founder: Option<u64>) -> Lesson {
     };
     Lesson {
         title: "Meet the first settlers",
-        text: format!("{} is one of {} in this family. Adults share camp duties. Children learn during care. Each settler brings a tradition.", p.name, kin),
-        hint: if selected.is_some() { format!("{} practice. {} Follow this settler as duties change.",p.tradition.label(),practice(p.tradition)) }
-             else {"Keep time paused. Use Inspect on the camp and select a settler's name to follow them.".into()},
-        evidence: format!("{} / age {} / {}", if p.ancestry.count_ones()>2 {"Mixed ancestry"} else {heritage_label(p.ancestry)},p.age_days/360,skill),
-        done: selected.is_some(), visit: Some(10)
+        text: if selected.is_some() {
+            format!("{} belongs to a family of {}. Adults share work while children learn. Use Hint to see what this family's tradition means for the land.", p.name, kin)
+        } else {
+            format!("{} and the other families brought supplies for their first days. Select a name in the camp list to follow one settler into town.",p.name)
+        },
+        hint: if selected.is_some() {
+            format!(
+                "{} practice. {} Follow this settler as duties change.",
+                p.tradition.label(),
+                practice(p.tradition)
+            )
+        } else {
+            "Keep time paused. Use Inspect on the camp and select a settler's name to follow them."
+                .into()
+        },
+        evidence: format!(
+            "{} / age {} / {}",
+            if p.ancestry.count_ones() > 2 {
+                "Mixed ancestry"
+            } else {
+                heritage_label(p.ancestry)
+            },
+            p.age_days / 360,
+            skill
+        ),
+        done: selected.is_some(),
+        visit: Some(10),
     }
 }
 
@@ -89,7 +111,7 @@ pub(super) fn lesson(g: &Meadow, n: u8, founder: Option<u64>) -> Lesson {
             let unsafe_site=land.as_ref().is_some_and(|v|v.slope>50||v.flood>35);
             Lesson{
                 title: "Read the campsite",
-                text: "You chose this site at departure. Compare its water, soil and timber. High flood risk or a steep slope can block permanent shelter.".into(),
+                text: "Resume time so adults can unload. Compare water, soil and timber. Flooding or a steep slope can block permanent shelter.".into(),
                 hint: if unsafe_site {"Cabins need flood risk at most 35 and slope at most 50. Plan nearby homes. Resume to watch the crew unload."}else{"Resume at 1x. Watch adults unload. Leave neighboring land clear for water runs and later gathering."}.into(),
                 evidence: land.as_ref().map_or_else(||"Site survey unavailable".into(),|v| format!("Water {} / soil {} / timber {} / flood {} / slope {}",v.water,v.soil,v.timber,v.flood,v.slope)),
                 done: land.is_some() && c.hours>0 && a.kg()==0,visit: Some(13)

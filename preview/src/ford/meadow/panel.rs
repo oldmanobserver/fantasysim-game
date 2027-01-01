@@ -746,7 +746,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                     298.,
                     0,
                     &format!(
-                        "Food {}   Water {}   Fuel {}   Seed {}",
+                        "Unpacked / Food {}  Water {}  Fuel {}  Seed {}",
                         stock.food, stock.water, stock.fuel, stock.seed
                     ),
                     WHITE,

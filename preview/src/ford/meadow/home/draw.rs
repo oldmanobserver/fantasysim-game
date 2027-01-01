@@ -396,7 +396,7 @@ impl Meadow {
                                     424.,
                                     0,
                                     &format!(
-                                        "{} tents   {} horses   {} wagons   {} seed",
+                                        "Tents {}   Horses {}   Wagons {}   Seed {}",
                                         a.tents, a.horses, a.wagons, a.seed
                                     ),
                                     WHITE,
@@ -688,10 +688,10 @@ impl Meadow {
                             302.,
                             0,
                             &format!(
-                                "{}   /   {}   /   {:?}{}",
+                                "{}   /   {}   /   {}{}",
                                 p.name,
                                 p.age_days / 360,
-                                p.skill,
+                                format!("{:?}", p.skill).replace("AnimalCare", "Animal care"),
                                 if p.clothing { "" } else { "  /  Needs coat" }
                             ),
                             if p.adult() { WHITE } else { SOFT },
