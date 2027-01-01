@@ -52,6 +52,9 @@ impl City {
         }
     }
     fn exchange_net(&self) -> Option<Id> {
+        if self.region_independent() || self.world.camp.is_some() {
+            return None;
+        }
         let gate = self.world.trade.gate?;
         let net = self.freight_net[gate as usize];
         (net != SIZE

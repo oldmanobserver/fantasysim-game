@@ -89,6 +89,20 @@ impl City {
             if t.level(id) >= LIMIT {
                 continue;
             }
+            if stage == 0
+                && !self
+                    .world
+                    .economy
+                    .production
+                    .take_goods(id, economy::production::Good::Flax, 1)
+                && !self
+                    .world
+                    .economy
+                    .production
+                    .take_goods(id, economy::production::Good::Wool, 1)
+            {
+                continue;
+            }
             if stage != 0 {
                 let Some(src) = queues
                     .get_mut(&(net, stage - 1))
@@ -135,6 +149,20 @@ impl City {
                 continue;
             };
             let Some(&id) = list.last() else { continue };
+            let f = &mut self.world.finance;
+            let Some(shop) = f
+                .firms
+                .get_mut(&id)
+                .filter(|a| a.cash <= finance::LIMIT - 4)
+            else {
+                continue;
+            };
+            let Some(customer) = f.households.get_mut(&h).filter(|a| a.cash >= 4) else {
+                continue;
+            };
+            customer.cash -= 4;
+            shop.cash += 4;
+            shop.sales += 4;
             *t.stock.get_mut(&id).unwrap() -= 1;
             if t.level(id) == 0 {
                 list.pop();
@@ -390,6 +418,18 @@ impl City {
         }
         t.issued.clone_from(&t.worn);
         t.coats = fitted;
+    }
+    pub fn coat_history(&self, id: u64) -> String {
+        let Some(c) = self.world.textiles.coats.get(&id) else {
+            return "No fitted coat".into();
+        };
+        let origin = if id == c.first { "Fitted" } else { "Inherited" };
+        let mended = if c.through > c.issued {
+            " / mended"
+        } else {
+            ""
+        };
+        format!("{origin} coat{mended} / {} days left", self.coat_days(id))
     }
     pub fn coat_days(&self, id: u64) -> u64 {
         self.world.textiles.coats.get(&id).map_or(0, |c| {
