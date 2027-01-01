@@ -81,6 +81,7 @@ pub struct Production {
     training: BTreeMap<u64, u8>,
     pub finished: BTreeMap<Id, Good>,
     orders: BTreeMap<Id, u32>,
+    pub tailoring: BTreeMap<u64, Id>,
     mended: BTreeMap<Id, u64>,
     pub herds: BTreeMap<Id, Vec<Animal>>,
     pub deaths: u64,
@@ -208,6 +209,8 @@ impl Production {
                 false
             }
         });
+        self.tailoring
+            .retain(|_, client| sites.get(client) == Some(&Homes));
         self.orders.retain(|id, _| sites.get(id) == Some(&Homes));
         self.mended.retain(|id, _| sites.get(id) == Some(&Homes));
         self.finished.retain(|id, _| sites.contains_key(id));

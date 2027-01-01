@@ -3,10 +3,12 @@ use super::*;
 impl Production {
     pub(super) fn alterations(&mut self, c: &mut City, e: &Economy) {
         let tick = c.world.ticks;
-        let mut available = BTreeMap::<Id, Vec<Id>>::new();
-        let mut homes = BTreeSet::new();
+        self.tailoring.clear();
+        let mut available = BTreeMap::<Id, Vec<(Id, u64)>>::new();
+        let mut homes = BTreeMap::new();
         for (&who, r) in &e.residents {
-            if !homes.insert(r.home) {
+            let hands = homes.entry(r.home).or_insert(0usize);
+            if *hands >= self.benches(r.home, c.property(r.home).len()) {
                 continue;
             }
             if r.job.is_none()
@@ -21,10 +23,9 @@ impl Production {
                 && !c.on_duty(who)
             {
                 if let Some(net) = c.district(r.home) {
-                    available.entry(net).or_default().push(r.home);
+                    available.entry(net).or_default().push((r.home, who));
+                    *hands += 1;
                 }
-            } else {
-                homes.remove(&r.home);
             }
         }
         if available.is_empty() {
@@ -44,17 +45,22 @@ impl Production {
             let Some(providers) = c.district(id).and_then(|d| available.get_mut(&d)) else {
                 continue;
             };
-            let Some(index) = providers.iter().position(|&p| p != id) else {
+            let Some(index) = providers.iter().position(|&(p, _)| p != id) else {
                 continue;
             };
-            let provider = providers[index];
+            let (provider, who) = providers[index];
             if self.mend(&mut c.world.finance, id, provider) {
                 providers.swap_remove(index);
+                self.tailoring.insert(who, id);
                 let since = c.world.textiles.worn.get_mut(&id).unwrap();
                 *since = since.saturating_add(3 * 720).min(tick);
                 self.mended.insert(id, *since);
             }
         }
+    }
+    fn benches(&self, home: Id, area: usize) -> usize {
+        let demand = self.orders.get(&home).copied().unwrap_or_default();
+        (1 + demand as usize / 4).min((area / 3).max(1))
     }
     pub(super) fn mend(&mut self, f: &mut finance::Finance, client: Id, provider: Id) -> bool {
         if client == provider
@@ -88,6 +94,9 @@ fn alterations_need_a_paying_customer() {
         assert!(p.mend(f, 2, 3));
     }
     assert_eq!(p.orders[&3], 4);
+    assert_eq!(p.benches(3, 6), 2);
+    assert_eq!(p.benches(3, 3), 1);
+    assert_eq!(p.benches(2, 6), 1);
     assert_eq!(f.households[&3].cash, 4);
 }
 
