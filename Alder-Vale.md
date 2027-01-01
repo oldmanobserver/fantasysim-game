@@ -16,6 +16,10 @@ Open Treasury > Development to compare the last midnight settlement with current
 
 Choose a source to see the last amount earned and open its related report. Business counts refer to settled accounts with matching sites. Profit here is after wages, overhead and levies. It can differ from taxable earnings.
 
+### Expenses
+
+Use Treasury > Expenses for institution staffing, demand and base daily costs. All expenses shows the actual city totals after budgets, staffing and village pay. Clinics and schools are separate from the institution list. Inspect them for local capacity.
+
 ## Paying for a village
 
 Open **Treasury > Overview > Daily breakdown**. Public wages are the city's share of payroll. All wages includes private jobs too. The new breakdown starts at the next settlement for older accounts. Seven and thirty day estimates use the available recent history. A single match day can look much better than the rest of the week. Compare average income with recurring costs before expanding.

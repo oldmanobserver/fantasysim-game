@@ -249,6 +249,107 @@ pub(super) fn income(c: &mut Board, g: &Meadow) {
     }
     c.button([528., 542., 327., 37.], action, b, false);
 }
+pub(super) fn expenses(c: &mut Board, g: &Meadow) {
+    let city = &g.city;
+    let f = &city.world.finance;
+    let sites = &city.world.services.sites;
+    let page = (g.budget_page - 30) as usize;
+    card(c, 245., 350., 624., 244., "Civic expenses");
+    c.button(
+        [490., 355., 178., 28.],
+        "All expenses",
+        BudgetPage(6),
+        false,
+    );
+    if page > 0 {
+        c.button(
+            [675., 355., 86., 28.],
+            "Back",
+            BudgetPage(g.budget_page - 1),
+            false,
+        );
+    }
+    if sites.len() > 6 * (page + 1) && g.budget_page < u8::MAX {
+        c.button(
+            [768., 355., 89., 28.],
+            "Next",
+            BudgetPage(g.budget_page + 1),
+            false,
+        );
+    }
+    for (x, t) in [
+        (258., "Building / tile"),
+        (505., "Staff"),
+        (580., "Served / need"),
+        (710., "Base pay"),
+        (796., "Upkeep"),
+    ] {
+        line(c, x, 389., t, GOLD);
+    }
+    for (i, (id, s)) in sites.iter().skip(page * 6).take(6).enumerate() {
+        let y = 410. + i as f32 * 22.;
+        c.fitted(
+            258.,
+            y,
+            240.,
+            0,
+            &format!("{} #{}", s.kind.label(), id),
+            WHITE,
+        );
+        if s.progress < 6 {
+            line(c, 505., y, "Under construction", SOFT);
+            continue;
+        }
+        line(
+            c,
+            505.,
+            y,
+            &format!("{}/{}", s.staff, s.kind.required()),
+            WHITE,
+        );
+        c.fitted(
+            580.,
+            y,
+            119.,
+            0,
+            &format!("{} / {}", s.served, s.demand),
+            WHITE,
+        );
+        line(c, 710., y, &grouped(12 * i64::from(s.staff)), WHITE);
+        line(c, 796., y, &s.daily_upkeep().to_string(), WHITE);
+    }
+    if sites.is_empty() {
+        line(
+            c,
+            258.,
+            422.,
+            "No civic institutions. All expenses includes roads, clinics and schools.",
+            SOFT,
+        );
+    }
+    c.fitted(
+        258.,
+        546.,
+        598.,
+        0,
+        &format!(
+            "Base rates before budgets and village pay. Settled public payroll {}.",
+            grouped(f.breakdown.payroll)
+        ),
+        SOFT,
+    );
+    c.fitted(
+        258.,
+        568.,
+        598.,
+        0,
+        &format!(
+            "Clinics {} staffed / Schools {} staffed. Inspect a site for capacity.",
+            city.total.staffed[3], city.total.staffed[4]
+        ),
+        SOFT,
+    );
+}
 #[test]
 fn health_distinguishes_growth_and_crisis() {
     let mut f = finance::Finance::default();

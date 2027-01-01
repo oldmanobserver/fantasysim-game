@@ -319,6 +319,7 @@ fn treasury(c: &mut Board, g: &Meadow) {
             ("History", BudgetPage(4)),
             ("Game rules", BudgetPage(5)),
             ("Development", BudgetPage(7)),
+            ("Expenses", BudgetPage(30)),
             ("Economy", Tray(22)),
             ("Bank & property", Tray(10)),
             ("Housing", Tray(41)),
@@ -596,6 +597,7 @@ fn treasury(c: &mut Board, g: &Meadow) {
                 );
             }
         }
+        30..=255 => clarity::expenses(c, g),
         10..=18 => clarity::income(c, g),
         7 => clarity::development(c, city),
         4 => history(c, g),
@@ -1486,6 +1488,8 @@ mod tests {
             click(&mut g, BudgetPage(page));
             panel::draw(&mut g);
         }
+        click(&mut g, BudgetPage(30));
+        panel::draw(&mut g);
         click(&mut g, BudgetPage(7));
         panel::draw(&mut g);
         assert!(g.city.world == before);
