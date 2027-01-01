@@ -331,6 +331,8 @@ impl City {
                     "Unhitch"
                 } else if r.index == 0 && r.wait > 0 {
                     "Harness"
+                } else if r.at_bay() && r.passenger.is_some() {
+                    "Parked"
                 } else if r.at_bay() {
                     "Bay"
                 } else if !(self.regional_city(s).is_some_and(|c| r.accessible(c, i))

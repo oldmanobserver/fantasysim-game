@@ -65,6 +65,30 @@ impl City {
             },
         ))
     }
+    // The last occupied curb cell stays reserved until the coach leaves.
+    // Keep unloading gates free for teams and prefer an earlier lay-by on this approach.
+    fn park_near(&self, road: &mut Vec<Node>) -> Option<usize> {
+        let dest = road.last()?.0;
+        let town = self.regional_city(dest)?;
+        let busy = |n| {
+            self.rigs()
+                .iter()
+                .any(|r| (!r.returning || r.index + 1 == r.road.len()) && r.road.last() == Some(&n))
+        };
+        let walk = road
+            .iter()
+            .rev()
+            .take(6)
+            .take_while(|n| n.0 == dest)
+            .position(|&n| {
+                !busy(n)
+                    && !river_tile(n.1)
+                    && coaches::open(town, n.1)
+                    && adjacent(n.1).filter(|&k| coaches::open(town, k)).count() <= 2
+            })?;
+        road.truncate(road.len() - walk);
+        Some(walk)
+    }
     pub(super) fn excursion(&mut self, from: u16, to: u16) -> bool {
         let home = self.regional_city(from).unwrap();
         let Some((venue, door, outing)) = self.regional_city(to).unwrap().destination() else {
@@ -95,16 +119,19 @@ impl City {
                     .is_some_and(|a| a.cash > a.emergency_due)
         });
         let Some((&id, r)) = rider else { return false };
-        let Some(road) = self.route((from, r.at), (to, door)) else {
+        let Some(mut road) = self.route((from, r.at), (to, door)) else {
+            return false;
+        };
+        let Some(walk) = self.park_near(&mut road) else {
             return false;
         };
         // Book only an arrival before the last evening admission.
-        let minutes = 2 * road.len().saturating_sub(1).max(44);
+        let minutes = 2 * (road.len().saturating_sub(1).max(44) + 2 * walk);
         let arrival = self.regional_city(to).unwrap().minute() as usize + minutes;
         if !(1020..=1230).contains(&arrival) {
             return false;
         }
-        let wait = 45usize.saturating_sub(road.len()) as u16;
+        let wait = (45usize.saturating_sub(road.len()) + 2 * walk) as u16;
         let Some(driver) = home.coachman(r.at, &[id]) else {
             return false;
         };
@@ -219,6 +246,25 @@ impl City {
             _ => 20,
         });
     }
+}
+#[test]
+fn occupied_gate_reserves_a_second_curb() -> Result<(), String> {
+    let (mut c, from, to) = market::pair()?;
+    let mut road = c.journey_path(from, to).unwrap();
+    let Some(i) = road.iter().rposition(|&(s, i)| {
+        s == to && !river_tile(i) && adjacent(i).filter(|&k| coaches::open(&c, k)).count() <= 2
+    }) else {
+        panic!("need a curb")
+    };
+    road.truncate(i + 1);
+    let mut copy = road.clone();
+    assert_eq!(c.park_near(&mut copy), Some(0));
+    c.clear_markets();
+    c.province.as_mut().unwrap().state.traffic.fleet[0].road = road.clone();
+    assert_ne!(c.park_near(&mut copy), Some(0));
+    c.province.as_mut().unwrap().state.traffic.fleet[0].returning = true;
+    assert_eq!(c.park_near(&mut road), Some(0));
+    Ok(())
 }
 #[test]
 fn coach_returns_its_named_passenger() -> Result<(), String> {
