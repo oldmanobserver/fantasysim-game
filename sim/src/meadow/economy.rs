@@ -348,27 +348,29 @@ impl City {
         self.find_hop(net, from, end, freight)
     }
     fn find_hop(&self, net: &[Id], from: Id, end: Id, freight: bool) -> Option<Id> {
-        let mut queue = VecDeque::from([end]);
-        let mut seen = [0u64; (SIZE as usize).div_ceil(64)];
-        let mut visit = |id: Id| {
-            let word = &mut seen[usize::from(id) / 64];
-            let bit = 1u64 << (id % 64);
-            let fresh = (*word & bit) == 0;
-            *word |= bit;
-            fresh
-        };
-        visit(end);
-        while let Some(i) = queue.pop_front() {
-            for n in adjacent(i).chain(self.links(i, freight)) {
-                if n == from {
-                    return Some(i);
-                }
-                if net[n as usize] != SIZE && visit(n) {
-                    queue.push_back(n)
+        routes::queue(|queue| {
+            queue.push_back(end);
+            let mut seen = [0u64; (SIZE as usize).div_ceil(64)];
+            let mut visit = |id: Id| {
+                let word = &mut seen[usize::from(id) / 64];
+                let bit = 1u64 << (id % 64);
+                let fresh = (*word & bit) == 0;
+                *word |= bit;
+                fresh
+            };
+            visit(end);
+            while let Some(i) = queue.pop_front() {
+                for n in adjacent(i).chain(self.links(i, freight)) {
+                    if n == from {
+                        return Some(i);
+                    }
+                    if net[n as usize] != SIZE && visit(n) {
+                        queue.push_back(n)
+                    }
                 }
             }
-        }
-        None
+            None
+        })
     }
 
     // Pick a nearby inhabited doorway along a connected street. Limit the

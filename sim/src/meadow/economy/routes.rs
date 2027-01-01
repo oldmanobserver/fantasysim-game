@@ -11,6 +11,25 @@ struct Hops {
 }
 thread_local! {
     static CACHE:RefCell<Hops>=RefCell::new(Hops::default());
+    static PENDING:RefCell<VecDeque<Id>>=const{RefCell::new(VecDeque::new())};
+}
+// A successful early exit can leave nodes behind. Clear before every search.
+pub(super) fn queue<T>(search: impl FnOnce(&mut VecDeque<Id>) -> T) -> T {
+    PENDING.with_borrow_mut(|buffer| {
+        buffer.clear();
+        search(buffer)
+    })
+}
+#[test]
+fn queue_reuses_capacity_without_stale_frontier() {
+    let capacity = queue(|pending| {
+        pending.extend(0..100);
+        pending.capacity()
+    });
+    queue(|pending| {
+        assert!(pending.is_empty());
+        assert_eq!(pending.capacity(), capacity);
+    });
 }
 pub(super) fn cached(
     net: &Arc<Vec<Id>>,
@@ -25,7 +44,7 @@ pub(super) fn cached(
             cache.table.clear();
             cache.table.resize(SLOTS, (SIZE, SIZE, SIZE));
         }
-        let slot = (usize::from(from) * 257 ^ usize::from(end)) % SLOTS;
+        let slot = ((usize::from(from) * 257) ^ usize::from(end)) % SLOTS;
         let (a, b, hop) = cache.table[slot];
         if (a, b) == (from, end) {
             return Some(hop);
