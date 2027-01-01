@@ -85,6 +85,7 @@ impl Meadow {
         }
         rows.extend(city.traffic_lines());
         rows.extend(city.service_book(site));
+        rows.extend(city.freight_journal(site));
         for (home, id, at, cell) in city.regional_drivers() {
             if at != site && home != site {
                 continue;

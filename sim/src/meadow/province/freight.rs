@@ -287,9 +287,20 @@ impl City {
                     if let Some(next) = e.stock[&shop].checked_add(w.units) {
                         e.stock.insert(shop, next);
                         e.realm_in += u64::from(w.units);
+                        let custodian = rig
+                            .as_ref()
+                            .and_then(|r| Some((r.driver?, r.vehicle.as_ref()?.team.serial)));
                         if let Some(r) = rig {
                             r.returning = true;
                             r.wait = 3;
+                        }
+                        if let Some((driver, serial)) = custodian {
+                            registry
+                                .state
+                                .traffic
+                                .journal
+                                .push_front((w, now, shop, driver, serial));
+                            registry.state.traffic.journal.truncate(64);
                         }
                         registry.state.traffic.receipts.insert(w.to, (w, now, shop));
                         buyer.undo.clear();
@@ -305,6 +316,30 @@ impl City {
 }
 impl State {
     pub(super) fn valid_loads(&self, now: u64) -> bool {
+        let mut receipts = std::collections::BTreeSet::new();
+        if self.traffic.journal.len() > 64
+            || !self
+                .traffic
+                .journal
+                .iter()
+                .all(|&(w, t, shop, driver, serial)| {
+                    driver > 0
+                        && serial > 0
+                        && receipts.insert((w.from, w.to, w.start))
+                        && self.epochs.contains_key(&w.from)
+                        && self.epochs.contains_key(&w.to)
+                        && w.from != w.to
+                        && shop < SIZE
+                        && w.start < w.due
+                        && w.due <= t
+                        && t <= now
+                        && (1..=LOAD).contains(&w.units)
+                        && w.price
+                            == quote(self.size, w.from, w.to, w.start).price - 2 * (LOAD - w.units)
+                })
+        {
+            return false;
+        }
         let mut seen = std::collections::BTreeSet::new();
         self.traffic.valid(self)
             && self
@@ -333,6 +368,35 @@ impl State {
                     && self.traffic.valid_wagon(*w, self.size)
             })
     }
+}
+#[test]
+fn waybill_keeps_identity_across_loading_and_return() -> Result<(), String> {
+    let (mut c, from, to) = market::pair()?;
+    c.clear_markets();
+    let id = c.freight_journal(to)[0]
+        .split('/')
+        .next()
+        .unwrap()
+        .to_string();
+    for tick in 0..120 {
+        if matches!(tick, 0 | 12 | 42 | 103) {
+            c.enter_district(if tick % 3 == 0 { from } else { to })?;
+            c.restore(&c.encode()?)?;
+        }
+        c.step();
+        assert_eq!(
+            c.freight_journal(from)
+                .iter()
+                .filter(|l| l.starts_with(&id))
+                .count(),
+            1
+        );
+    }
+    assert!(c
+        .freight_journal(to)
+        .iter()
+        .any(|l| l.starts_with(&id) && l.ends_with("delivered")));
+    Ok(())
 }
 #[test]
 fn grain_moves_once_across_a_save() -> Result<(), String> {

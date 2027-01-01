@@ -11,6 +11,8 @@ pub(in crate::meadow::province) struct Traffic {
     #[serde(default)]
     pub(super) notes: BTreeMap<u16, (u16, i64, u64)>,
     #[serde(default)]
+    pub(super) journal: std::collections::VecDeque<(Wagon, u64, Id, u64, u64)>,
+    #[serde(default)]
     pub(super) receipts: BTreeMap<u16, (Wagon, u64, Id)>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -323,6 +325,68 @@ impl City {
         } else {
             "Driving"
         })
+    }
+    pub fn freight_journal(&self, site: u16) -> Vec<String> {
+        let Some(p) = self.province.as_ref() else {
+            return Vec::new();
+        };
+        let mut rows = vec![];
+        for &w in self
+            .wagons()
+            .iter()
+            .filter(|w| w.from == site || w.to == site)
+        {
+            let Some(r) = self.rigs().iter().find(|r| r.carrying(w)) else {
+                continue;
+            };
+            let custodian = self
+                .regional_city(w.from)
+                .unwrap()
+                .resident_name(r.driver.unwrap());
+            let late = self.region_tick().saturating_sub(w.due) * 2;
+            rows.push(format!(
+                "#{}-{}-{} / {} / {} / {} min late",
+                w.from + 1,
+                w.to + 1,
+                w.start,
+                custodian,
+                r.label(),
+                late
+            ));
+        }
+        let mut recent = std::collections::BTreeSet::new();
+        for &(w, tick, shop, driver, serial) in p
+            .state
+            .traffic
+            .journal
+            .iter()
+            .filter(|(w, ..)| w.from == site || w.to == site)
+        {
+            let status = if recent.insert((w.from, serial))
+                && self.rigs().iter().any(|r| {
+                    r.returning
+                        && r.road.last().unwrap().0 == w.to
+                        && !r.tools
+                        && r.passenger.is_none()
+                        && r.road[0].0 == w.from
+                        && r.driver == Some(driver)
+                        && r.vehicle.as_ref().is_some_and(|v| v.team.serial == serial)
+                }) {
+                "returning"
+            } else {
+                "delivered"
+            };
+            rows.push(format!(
+                "#{}-{}-{} / {} grain / lot {} / {} min / {status}",
+                w.from + 1,
+                w.to + 1,
+                w.start,
+                w.units,
+                shop,
+                (tick - w.start) * 2
+            ));
+        }
+        rows
     }
     pub fn service_book(&self, site: u16) -> Vec<String> {
         self.rigs()
