@@ -84,6 +84,17 @@ enum Fixture {
     Library,
 }
 
+// Link permanent berths in the roster to the *actual* generated bedroom.
+pub(in crate::ford::meadow) fn room_links(g: &Meadow, id: Id) -> Vec<usize> {
+    if !g.city.world.plots.contains_key(&id) || g.city.home_storeys(id) < 2 {
+        return Vec::new();
+    }
+    let s = plan(g, id);
+    (0..s.permanent.min(s.bed_approach.len()))
+        .map(|i| s.bed_level(i))
+        .collect()
+}
+
 pub(super) fn plan(g: &Meadow, id: Id) -> Plan {
     let plot = &g.city.world.plots[&id];
     let area = footprint(plot.width as f32, plot.depth as f32);

@@ -282,6 +282,11 @@ fn roster(c: &mut Canvas<Button>, g: &Meadow, id: Id) {
             false,
         );
     }
+    let links = if g.floor_site() == Some(id) {
+        view::interior::home::room_links(g, id)
+    } else {
+        Vec::new()
+    };
     let (mx, my) = g.cursor;
     if n == 0 {
         c.text(950., 148., 0, "Awaiting residents", SOFT);
@@ -290,7 +295,19 @@ fn roster(c: &mut Canvas<Button>, g: &Meadow, id: Id) {
         let r = &people[&pid];
         let top = 118. + 21. * index as f32;
         let hot = (944. ..1256.).contains(&mx) && (top..top + 20.).contains(&my);
-        let bounds = [944., top, 312., 20.];
+        let link = links.get(page * 6 + index).copied();
+        let edge = if let Some(k) = link {
+            c.button(
+                [1219., top, 37., 20.],
+                &format!("F{}", k + 1),
+                Floors(floors::Mode::Only(k)),
+                g.floor_mode(id) == floors::Mode::Only(k),
+            );
+            1216.
+        } else {
+            1256.
+        };
+        let bounds = [944., top, edge - 944., 20.];
         c.buttons.push((bounds, Journal(pid)));
         c.rect(
             bounds,
@@ -317,7 +334,7 @@ fn roster(c: &mut Canvas<Button>, g: &Meadow, id: Id) {
             let (place, mood) = city.sleep_report_at(pid, page * 6 + index);
             format!("{place}  {mood}%")
         };
-        let right = 1246. - super::super::ui::width(0, &detail).min(139.);
+        let right = edge - 10. - super::super::ui::width(0, &detail).min(139.);
         c.fitted(
             972.,
             top + 4.,
@@ -329,7 +346,7 @@ fn roster(c: &mut Canvas<Button>, g: &Meadow, id: Id) {
         c.fitted(
             right,
             top + 4.,
-            1246. - right + 1.,
+            edge - 9. - right,
             0,
             &detail,
             if hot { GOLD } else { SOFT },
@@ -373,8 +390,10 @@ fn roster(c: &mut Canvas<Button>, g: &Meadow, id: Id) {
             "Pick a name to read their journal"
         } else if g.guided() {
             "Names open journals in free play"
-        } else {
+        } else if links.is_empty() {
             "Select a name to read a journal"
+        } else {
+            "Name opens journal   F# shows bed"
         },
         GOLD,
     );

@@ -425,6 +425,9 @@ mod tests {
             if count == 1 {
                 continue;
             }
+            for k in interior::home::room_links(&g, id) {
+                assert!(k < count);
+            }
             assert!(g.buttons.iter().any(|(_, b)| *b == Button::Floors(Spread)));
             for n in 0..count {
                 g.act(Button::Floors(Only(n)));
