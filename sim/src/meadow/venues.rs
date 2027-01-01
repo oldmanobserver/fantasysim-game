@@ -901,16 +901,27 @@ impl City {
         active
     }
     pub fn venue_attendance(&self, id: Id) -> u32 {
-        let Some(place) = self.door(id) else { return 0 };
+        self.venue_guests(id).count() as u32
+    }
+    /// Only count people who have completed their approach to the door.
+    /// A ticket or a next waypoint does not constitute attendance.
+    pub fn venue_guests(&self, id: Id) -> impl Iterator<Item = u64> + '_ {
+        let place = self.door(id);
         let players = self.active_players();
         self.world
             .economy
             .residents
             .iter()
-            .filter(|(who, r)| {
-                !players.contains_key(who) && r.leisure && r.target == Some(id) && r.at == place
+            .filter_map(move |(&who, r)| {
+                (!players.contains_key(&who)
+                    && r.leisure
+                    && r.target == Some(id)
+                    && Some(r.at) == place
+                    && r.at == r.next
+                    && !r.blocked
+                    && !self.riding(who))
+                .then_some(who)
             })
-            .count() as u32
     }
     pub fn venue_lines(&self, id: Id) -> Vec<String> {
         if let Some(sport) = self.sport_at(id) {

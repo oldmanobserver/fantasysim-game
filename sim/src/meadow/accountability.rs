@@ -145,3 +145,27 @@ fn accountability_no_cross_map_alias() {
         .contains("Camp"));
     assert_eq!(town.location_record(u16::MAX, id), None);
 }
+
+#[test]
+fn accountability_real_guests_only() -> Result<(), String> {
+    let mut c = City::festival([36, 12, 16, 30, 24])?;
+    let venue = c
+        .venue_ids()
+        .into_iter()
+        .max_by_key(|&i| c.venue_attendance(i))
+        .unwrap();
+    let ids: BTreeSet<_> = c.venue_guests(venue).collect();
+    assert!(ids.len() >= 10);
+    assert_eq!(ids.len(), c.venue_attendance(venue) as usize);
+    for &id in &ids {
+        assert!(c.location_record(c.district_number(), id).is_some());
+        assert!(!c.active_players().contains_key(&id));
+    }
+    let save = c.encode()?;
+    let who = *ids.first().unwrap();
+    c.world.economy.residents.get_mut(&who).unwrap().blocked = true;
+    assert_eq!(c.venue_attendance(venue) as usize, ids.len() - 1);
+    c.restore(&save)?;
+    assert_eq!(ids, c.venue_guests(venue).collect());
+    Ok(())
+}
