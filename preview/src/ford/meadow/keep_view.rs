@@ -583,8 +583,7 @@ fn part(g: &Meadow, m: &mut Mesh, id: Id, p: V, piece: &CastlePart, has_upper: b
 
 // On F10, show the actual floor and open the walls along shared edges.
 // The stair opening is tied to the support below, even when the room changes.
-fn interior(g: &Meadow, m: &mut Mesh, id: Id, kind: CastleAction) {
-    let p = point(id);
+fn interior(g: &Meadow, m: &mut Mesh, id: Id, kind: CastleAction, p: V) {
     let parts = &g.city.world.castle.parts;
     room(m, p, Floor, false, None);
     let q = p + V::Y * 0.155;
@@ -592,7 +591,7 @@ fn interior(g: &Meadow, m: &mut Mesh, id: Id, kind: CastleAction) {
         if parts.get(&n).is_some_and(|v| v.built) {
             continue;
         }
-        let d = (point(n) - p) * 0.5;
+        let d = (point(n) - point(id)) * 0.5;
         let along = V::new(d.z, 0., -d.x);
         let edge = q + d * 0.94;
         let w = 0.12 + 1.88 * d.z.abs();
@@ -604,6 +603,9 @@ fn interior(g: &Meadow, m: &mut Mesh, id: Id, kind: CastleAction) {
             block(m, post, 0.16, 0.46, 0.16, BASE);
             block(m, post + V::Y * 0.46, 0.17, 0.05, 0.17, GOLD);
         }
+    }
+    if view::shelter::quarters(g, m, id, kind, q) {
+        return;
     }
     if parts.get(&(id % PLANE)).is_some_and(|s| s.kind == Stair) {
         rect(m, q, 1.22, 1.54, DARK);
@@ -844,6 +846,13 @@ fn charter(m: &mut Mesh, start: usize, p: V, style: u8, tower: bool, seed: u32) 
 }
 
 pub fn draw(g: &Meadow, m: &mut Mesh) {
+    let focused = if g.city.world.castle.estates.is_empty() {
+        None
+    } else {
+        view::interior_key(g)
+            .map(|(id, _)| id)
+            .filter(|id| g.city.world.castle.estates.contains_key(id))
+    };
     let parts = &g.city.world.castle.parts;
     for (&id, piece) in parts {
         if g.layer == 3
@@ -863,7 +872,9 @@ pub fn draw(g: &Meadow, m: &mut Mesh) {
             continue;
         }
         if g.layer == 3 && piece.built {
-            interior(g, m, id, piece.kind);
+            if focused.is_none() || focused != g.city.estate_at(id) {
+                interior(g, m, id, piece.kind, point(id));
+            }
             continue;
         }
         let mut p = point(id);
@@ -880,6 +891,15 @@ pub fn draw(g: &Meadow, m: &mut Mesh) {
             }
         }
         let start = m.0.len();
+        if g.layer == 0
+            && focused.is_some()
+            && piece.built
+            && matches!(piece.kind, Hall | Store | Floor | Stair)
+            && g.city.estate_at(id) == focused
+        {
+            interior(g, m, id, piece.kind, p);
+            continue;
+        }
         let style = if piece.built && g.layer == 0 {
             g.city
                 .estate_at(id)
@@ -1326,6 +1346,35 @@ mod tests {
             assert!(built.0.iter().any(|v| v[3..] == roofing(Some(kind))));
             assert!(built.0.iter().any(|v| v[3..] == GLASS));
             assert!(built.0.iter().any(|v| v[3..] == GOLD));
+        }
+    }
+
+    #[test]
+    fn each_fortress_opens_its_working_rooms_only_at_close_range() {
+        for kind in [CastleKind::Keep, CastleKind::Refuge, CastleKind::Citadel] {
+            let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+            let center = tile(48, 48).unwrap();
+            let frontage = center + SIDE * (kind.size() / 2 + 1);
+            g.city.edit(frontage - 3, frontage + 3, Road);
+            g.city.place_estate(center, kind).unwrap();
+            for part in g.city.world.castle.parts.values_mut() {
+                part.built = true;
+            }
+            g.camera.target = point(center);
+            g.camera.pitch = 0.85;
+            g.camera.radius = 10.;
+            let mut closed = Mesh::default();
+            draw(&g, &mut closed);
+            g.camera.radius = 4.;
+            assert_eq!(view::interior_key(&g).unwrap().0, center);
+            let mut open = Mesh::default();
+            draw(&g, &mut open);
+            assert!(open.0 != closed.0);
+            assert!(open.0.iter().flatten().all(|v| v.is_finite()));
+            g.camera.radius = 10.;
+            let mut restored = Mesh::default();
+            draw(&g, &mut restored);
+            assert!(restored.0 == closed.0);
         }
     }
 

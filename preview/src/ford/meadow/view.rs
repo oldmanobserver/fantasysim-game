@@ -30,6 +30,7 @@ fn noise(i: u32) -> f32 {
 pub(super) mod interior;
 pub(super) use interior::interior_key;
 pub(super) use interior::visit::Visit;
+pub(super) use interior::workplace::shelter;
 mod regions;
 mod social;
 pub(super) mod walking;
@@ -1289,51 +1290,22 @@ fn refuge_view(g: &Meadow, m: &mut Mesh, camp: usize, cabins: usize) {
         .lots
         .range(..PLANE)
         .filter(|(_, l)| l.kind.road())
-        .flat_map(|(&road, _)| adjacent(road))
-        .filter(|&i| {
+        .flat_map(|(&road, _)| adjacent(road).map(move |i| (i, road)))
+        .filter(|&(i, _)| {
             !g.city.world.lots.contains_key(&i) && g.city.can_zone(i, Homes) && used.insert(i)
         });
-    for cabin in [true, false] {
-        let units = if cabin {
-            cabins.div_ceil(3)
-        } else {
-            camp.div_ceil(3)
-        };
-        for _ in 0..units {
-            let Some(id) = sites.next() else { return };
+    for (cabin, beds) in [(true, cabins), (false, camp)] {
+        for first in (0..beds).step_by(3) {
+            let Some((id, road)) = sites.next() else {
+                return;
+            };
             let mut p = point(id);
-            p.y += g.relief.rise(p);
-            block(m, p - V::Y * 0.1, 1.71, 0.18, 1.64, ROCK);
-            let base = p + V::Y * 0.08;
-            if cabin {
-                block(m, base, 1.36, 0.84, 1.24, [0.55, 0.32, 0.16]);
-                roof(m, base + V::Y * 0.84, 1.55, 1.47, 0.48, SLATE);
-                block(m, base + V::new(0.31, 0., 0.63), 0.37, 0.66, 0.04, WOOD);
-                block(
-                    m,
-                    base + V::new(-0.31, 0.35, 0.63),
-                    0.32,
-                    0.28,
-                    0.04,
-                    PLASTER,
-                );
-            } else {
-                roof(m, base, 1.41, 1.32, 0.95, [0.89, 0.78, 0.55]);
-                block(m, base + V::Z * 0.67, 0.39, 0.58, 0.04, WOOD);
-            }
-            block(m, base + V::new(-0.72, 0., 0.68), 0.045, 1.44, 0.045, WOOD);
-            block(
-                m,
-                base + V::new(-0.48, 1.18, 0.68),
-                0.48,
-                0.25,
-                0.04,
-                [0.08, 0.53, 0.53],
-            );
+            let front = (point(road) - p) * 0.5;
+            p.y += g.relief.rise(p) + 0.08;
+            shelter::temporary(m, p, front, cabin, (beds - first).min(3));
         }
     }
 }
-
 #[test]
 fn refuge_view_uses_open_roadside_space() {
     let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();

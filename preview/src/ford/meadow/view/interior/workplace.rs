@@ -3,6 +3,7 @@
 use super::*;
 mod civic;
 mod fittings;
+pub(in crate::ford::meadow) mod shelter;
 pub(in crate::ford::meadow::view) mod sports;
 mod trade;
 use fittings::*;

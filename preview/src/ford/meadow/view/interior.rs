@@ -52,7 +52,19 @@ pub(in crate::ford::meadow) fn interior_key(g: &Meadow) -> Option<(Id, i32)> {
             continue;
         }
         let id = cell + layer * PLANE;
-        let root = if let Some(r) = g.city.service_at(id) {
+        let root = if layer == 0
+            && g.city
+                .world
+                .castle
+                .parts
+                .get(&id)
+                .is_some_and(|piece| piece.built)
+        {
+            let Some(root) = g.city.estate_at(id) else {
+                continue;
+            };
+            root
+        } else if let Some(r) = g.city.service_at(id) {
             if g.city.world.services.sites[&r].progress < 6 {
                 continue;
             }
