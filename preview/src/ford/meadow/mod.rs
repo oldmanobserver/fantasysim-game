@@ -2099,6 +2099,12 @@ impl Meadow {
                         self.message = note;
                     }
                 }
+                if self.city.day() != day
+                    && !self.guided()
+                    && (self.message.is_empty() || self.message.starts_with("Treasury /"))
+                {
+                    self.message = self.trends.milestone().unwrap_or_default();
+                }
                 self.favorite_updates();
                 self.world |= self.city.day() != day;
                 self.world |= before != self.city.world.legacy.wonder_count();

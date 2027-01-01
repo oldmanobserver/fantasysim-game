@@ -32,6 +32,10 @@ The advisor prioritizes tax resistance, unpaid expenses and short cash reserves.
 
 Choose 7, 30, 90 or 365 days and click the chart name to cycle measures. Detailed charts collect live midnights this session. The save holds up to 30 operating results. Trends extend recent averages and exclude new construction. Confidence is a guide to history length, growth and variability. The next settlement can differ.
 
+### Learning about money
+
+In F1 choose Treasury for twelve optional short lessons. Escape returns to the guide. The message area can highlight the first surplus, trading fees, rent, visitor income or other milestones seen during this session. Open Income opportunities for the amounts.
+
 ## Paying for a village
 
 Open **Treasury > Overview > Daily breakdown**. Public wages are the city's share of payroll. All wages includes private jobs too. The new breakdown starts at the next settlement for older accounts. Seven and thirty day estimates use the available recent history. A single match day can look much better than the rest of the week. Compare average income with recurring costs before expanding.

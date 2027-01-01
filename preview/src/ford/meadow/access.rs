@@ -16,6 +16,7 @@ pub(super) struct Menu {
     pub(super) immersive: bool,
     log_open: bool,
     sports_open: bool,
+    money: Option<usize>,
     practice: Option<Sport>,
     german: bool,
     pub(super) bells: bells::Bells,
@@ -26,6 +27,7 @@ pub(super) struct Menu {
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Action {
     Captions,
+    MoneyGuide(usize),
     Sports,
     Train(Sport),
     EndPractice,
@@ -59,6 +61,10 @@ impl Meadow {
         self.mark = true;
         self.stroke = None;
         match a {
+            MoneyGuide(n) => {
+                self.access.money = (n < 12).then_some(n);
+                self.access.focus = None;
+            }
             Sports => {
                 self.access.sports_open = !self.access.sports_open;
                 self.access.help = true;
@@ -102,6 +108,7 @@ impl Meadow {
                 self.access.focus = None;
             }
             Guide => {
+                self.access.money = None;
                 self.access.sports_open = false;
                 self.access.log_open = false;
                 self.access.advisor.open = false;
@@ -164,6 +171,7 @@ impl Meadow {
             }
             F10 => Lens,
             Escape if self.access.help && self.access.advisor.open => Advice(alerts::Command::Back),
+            Escape if self.access.help && self.access.money.is_some() => MoneyGuide(12),
             Escape if self.access.help && self.access.sports_open => Sports,
             Escape if self.access.help && self.access.log_open => Captions,
             Escape if self.access.help => Guide,
@@ -336,6 +344,93 @@ fn guide(c: &mut Canvas<Button>, g: &Meadow) {
     }
     c.panel([252., 115., 776., 551.], BG);
     c.rect([252., 115., 776., 3.], GOLD);
+    if let Some(selected) = m.money {
+        let topics = [
+            (
+                "Treasury",
+                "Subtract daily expenses from income. Construction is separate.",
+            ),
+            (
+                "Midnight",
+                "Compare current homes with the last settlement in Development.",
+            ),
+            (
+                "Early losses",
+                "Check cash and unpaid expenses before waiting for more settlements.",
+            ),
+            (
+                "Growth",
+                "New homes can bring workers, revenue and new service expenses.",
+            ),
+            (
+                "Licenses",
+                "Shops and industry need seven trading days, profits and cash reserves.",
+            ),
+            (
+                "Income",
+                "Select Income opportunities and choose a source for next steps.",
+            ),
+            (
+                "Payroll",
+                "Expenses lists base staffing costs. Actual wages reflect funding.",
+            ),
+            (
+                "Tourism",
+                "Connect staffed attractions and shops. Visitors need open trade.",
+            ),
+            (
+                "Sports",
+                "Inspect an arena after a match for the gate, sponsors and crowd.",
+            ),
+            (
+                "Trade",
+                "Review exports and regional sales. Exchanges need staff and orders.",
+            ),
+            (
+                "Rent",
+                "Inspect an eligible home, then open Leases. Rent uses family savings.",
+            ),
+            (
+                "Recovery",
+                "Check for a tax strike and overdue expenses. Review Bank & property.",
+            ),
+        ];
+        c.text(280., 145., 2, "Treasury lessons", GOLD);
+        for (i, (title, _)) in topics.iter().enumerate() {
+            c.button(
+                [
+                    280. + (i % 3) as f32 * 243.,
+                    193. + (i / 3) as f32 * 60.,
+                    231.,
+                    49.,
+                ],
+                title,
+                Access(MoneyGuide(i)),
+                selected == i,
+            );
+        }
+        c.fitted(281., 463., 713., 1, topics[selected].1, WHITE);
+        let f = &g.city.world.finance;
+        c.fitted(
+            281.,
+            510.,
+            713.,
+            0,
+            &format!(
+                "Your last settlement    Income {}    Expenses {}    Net {:+}",
+                f.revenue, f.spending, f.net
+            ),
+            GOLD,
+        );
+        c.button(
+            [280., 586., 310., 45.],
+            "Back to guide",
+            Access(MoneyGuide(12)),
+            false,
+        );
+        c.button([640., 586., 340., 45.], "Close guide", Access(Guide), false);
+        return;
+    }
     if m.sports_open {
         athletics::choices(c, g);
         return;
@@ -482,7 +577,13 @@ fn guide(c: &mut Canvas<Button>, g: &Meadow) {
         false,
     );
     c.button(
-        [592., 130., 191., 40.],
+        [592., 130., 96., 40.],
+        "Treasury",
+        Access(MoneyGuide(0)),
+        false,
+    );
+    c.button(
+        [694., 130., 90., 40.],
         if m.german {
             "Sportlektionen"
         } else {
@@ -633,6 +734,12 @@ fn silent_keyboard_opening() {
     let mut g = Meadow::new(&t);
     assert!(!g.access_key(KeyCode::KeyG));
     g.access_action(Guide);
+    for i in 0..12 {
+        g.access_action(MoneyGuide(i));
+        panel::draw(&mut g);
+        assert!(g.buttons.iter().any(|(_, b)| *b == Access(MoneyGuide(12))));
+    }
+    assert!(g.access_key(KeyCode::Escape));
     g.access_action(Captions);
     panel::draw(&mut g);
     assert!(g.buttons.iter().any(|(_, b)| *b == Access(Sound)));
