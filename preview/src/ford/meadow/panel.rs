@@ -1361,17 +1361,19 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     } else {
         hint
     };
-    let label = hint.chars().take(86).collect::<String>();
-    let w = (super::super::ui::width(0, &label) + 32.).min(920.);
-    let rect = [640. - w * 0.5, strip, w, 24.];
-    c.panel(rect, BG);
-    c.center(
-        640.,
-        strip + 4.,
-        0,
-        &label,
-        if g.tool == Erase { RED } else { SOFT },
-    );
+    if !buildings::shortcuts(&mut c, g) {
+        let label = hint.chars().take(86).collect::<String>();
+        let w = (super::super::ui::width(0, &label) + 32.).min(920.);
+        let rect = [640. - w * 0.5, strip, w, 24.];
+        c.panel(rect, BG);
+        c.center(
+            640.,
+            strip + 4.,
+            0,
+            &label,
+            if g.tool == Erase { RED } else { SOFT },
+        );
+    }
     people::notice(&mut c, g);
     floors::draw(&mut c, g);
     observation::tooltip(&mut c, g);

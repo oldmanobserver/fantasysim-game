@@ -65,12 +65,20 @@ impl Page {
 pub struct Journals {
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub favorites: std::collections::BTreeSet<u64>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    favorite_places: std::collections::BTreeSet<Id>,
     last_tick: u64,
     pages: BTreeMap<u64, Page>,
     shared: u64,
 }
 
 impl Journals {
+    pub(super) fn move_favorite_place(&mut self, old: Id, new: Id) {
+        if self.favorite_places.remove(&old) {
+            self.favorite_places.insert(new);
+        }
+    }
+
     pub(super) fn feast(&mut self, who: u64, site: Id, day: u64) {
         if let Some(p) = self.pages.get_mut(&who) {
             p.note(day, Event::Feast(site));
@@ -581,11 +589,55 @@ impl City {
         }
         self.world.journals = journal;
     }
+    fn favorite_root(&self, id: Id) -> Option<Id> {
+        if id >= SIZE {
+            return None;
+        }
+        let root = self.root(id);
+        if self.world.plots.contains_key(&root) {
+            return Some(root);
+        }
+        self.service_at(id).or_else(|| self.estate_at(id))
+    }
+
+    /// Favorites are local to the town and shared by every tile of a property.
+    pub fn is_favorite_place(&self, id: Id) -> bool {
+        let places = &self.world.journals.favorite_places;
+        !places.is_empty() && self.favorite_root(id).is_some_and(|r| places.contains(&r))
+    }
+
+    /// Return the new favorite state. Roads and unclaimed land cannot be starred.
+    pub fn toggle_favorite_place(&mut self, id: Id) -> bool {
+        let Some(root) = self.favorite_root(id) else {
+            return false;
+        };
+        let places = &mut self.world.journals.favorite_places;
+        if places.remove(&root) {
+            return false;
+        }
+        places.insert(root)
+    }
+
+    pub(super) fn prune_favorite_places(&mut self) {
+        let w = &mut self.world;
+        w.journals.favorite_places.retain(|id| {
+            w.plots.contains_key(id)
+                || w.services.sites.contains_key(id)
+                || w.castle.estates.contains_key(id)
+        });
+    }
+
     pub fn valid_journals(&self) -> bool {
         let j = &self.world.journals;
         let next = self.world.economy.next_id;
         // Demolition can leave yesterday's entry until the next live midnight.
         j.favorites.iter().all(|&id| id > 0 && id <= next)
+            && j.favorite_places.iter().all(|&id| {
+                id < SIZE
+                    && (self.world.plots.contains_key(&id)
+                        || self.world.services.sites.contains_key(&id)
+                        || self.world.castle.estates.contains_key(&id))
+            })
             && j.last_tick <= self.world.ticks
             && (j.last_tick == 0 && j.pages.is_empty() || j.last_tick % 720 == 480)
             && j.pages.len() <= SIZE as usize * 6
@@ -880,6 +932,38 @@ pub fn journals_check() -> Result<serde_json::Value, String> {
     Ok(
         serde_json::json!({"replay":true,"resident":a,"friend":b,"shared":snapshot.shared,"pages":snapshot.pages.len()}),
     )
+}
+
+#[test]
+fn favorite_place_round_trip_and_demolition() -> Result<(), String> {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let street = tile(44, 46).unwrap();
+    c.edit(street, street + 8, Road);
+    c.edit(street + SIDE, street + SIDE + 1, Homes);
+    for _ in 0..90 {
+        c.step();
+    }
+    let home = c.world.economy.residents.values().next().unwrap().home;
+    let empty = c.encode()?;
+    assert!(!c.toggle_favorite_place(street));
+    assert!(!c.toggle_favorite_place(SIZE));
+    assert!(c.toggle_favorite_place(home));
+    let saved = c.encode()?;
+    c.restore(&empty)?;
+    assert!(!c.is_favorite_place(home));
+    c.restore(&saved)?;
+    assert!(c.is_favorite_place(home));
+    let mut invalid = c.clone();
+    invalid.world.journals.favorite_places.insert(street);
+    assert!(c.restore(&invalid.encode()?).is_err());
+    assert!(c.is_favorite_place(home));
+    assert!(c.edit(home, home, Erase) > 0);
+    assert!(c.world.journals.favorite_places.is_empty());
+    assert!(c.undo(false));
+    assert!(c.is_favorite_place(home));
+    assert!(!c.toggle_favorite_place(home));
+    assert!(!c.is_favorite_place(home));
+    Ok(())
 }
 
 #[test]

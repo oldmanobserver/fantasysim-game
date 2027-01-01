@@ -236,6 +236,7 @@ impl City {
             self.world.lots.get_mut(&old).unwrap().progress = 0;
             self.world.lots.get_mut(&root).unwrap().progress = 1;
             self.world.civics.relocate(old, root);
+            self.world.journals.move_favorite_place(old, root);
             self.claim(root, plot);
         }
     }

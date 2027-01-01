@@ -83,7 +83,6 @@ enum Button {
     LessonFold,
     ContinueSchool,
     Buildings(buildings::Action),
-    Bookmark,
     Journal(u64),
     SleepPage(Id, usize),
     NextResident,
@@ -183,7 +182,6 @@ pub struct Meadow {
     lesson_fold: bool,
     exploration: u8,
     buildings: buildings::Directory,
-    marks: Vec<Id>,
     pending_budget: Option<finance::Action>,
     route_detail: bool,
     venue_focus: Option<Id>,
@@ -311,7 +309,6 @@ impl Meadow {
             lesson_fold: false,
             exploration: 0,
             buildings: Default::default(),
-            marks: vec![],
             pending_budget: None,
             route_detail: false,
             venue_focus: None,
@@ -961,15 +958,6 @@ impl Meadow {
                 self.message = "Double-click a property to focus. Home returns to ground.".into();
             }
             Button::Buildings(a) => self.building_action(a),
-            Button::Bookmark => {
-                if let Some(id) = self.selected {
-                    if self.marks.contains(&id) {
-                        self.marks.retain(|&m| m != id);
-                    } else {
-                        self.marks.push(id);
-                    }
-                }
-            }
             Button::BudgetPage(n) => {
                 self.budget_page = n;
                 self.pending_budget = None;

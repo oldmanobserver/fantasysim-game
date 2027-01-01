@@ -13,13 +13,7 @@ const CATEGORIES: [&str; 7] = [
     "Civic",
     "Castle",
 ];
-const LEVELS: [&str; 5] = [
-    "All levels",
-    "Surface",
-    "Underground",
-    "Canopy",
-    "Upper level",
-];
+const LEVELS: [&str; 5] = ["All levels", "Surface", "Underground", "Canopy", "Loft"];
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Action {
     Open,
@@ -29,6 +23,10 @@ pub(super) enum Action {
     Kind(bool),
     Level,
     Bookmarks,
+    Star(Id),
+    Similar(Id),
+    Step(bool),
+    Random,
     Page(usize),
     Pick(Id),
     Visit(Id),
@@ -47,6 +45,7 @@ pub(super) struct Directory {
     bookmarks: bool,
     page: usize,
     picked: Option<Id>,
+    click: Option<(Id, std::time::Instant)>,
 }
 pub(super) fn business(city: &City, id: Id) -> Option<String> {
     (city.world.lots.get(&id).is_some_and(|l| l.kind == Commerce) || city.sport_at(id).is_some())
@@ -71,7 +70,7 @@ fn results(g: &Meadow) -> Vec<Entry> {
         (d.category == 0 || r.category == d.category)
             && (d.kind.is_empty() || r.kind == d.kind)
             && (d.level == 0 || usize::from(r.floor) + 1 == d.level)
-            && (!d.bookmarks || g.marks.contains(&r.id))
+            && (!d.bookmarks || g.city.is_favorite_place(r.id))
             && (q.is_empty()
                 || format!(
                     "{} {} {} {} #{}",
@@ -159,6 +158,7 @@ impl Meadow {
         self.hud = true;
     }
     pub(super) fn building_action(&mut self, a: Action) {
+        let last = self.buildings.click.take();
         self.buildings.typing = false;
         match a {
             Open => {
@@ -190,6 +190,44 @@ impl Meadow {
             }
             Level => self.buildings.level = (self.buildings.level + 1) % LEVELS.len(),
             Bookmarks => self.buildings.bookmarks ^= true,
+            Star(id) => {
+                self.city.toggle_favorite_place(id);
+                return;
+            }
+            Similar(id) => {
+                if let Some(row) = entries(&self.city).into_iter().find(|r| r.id == id) {
+                    self.buildings = Directory {
+                        kind: row.kind,
+                        category: row.category,
+                        ..Default::default()
+                    };
+                    self.tray = 47;
+                }
+            }
+            Random | Step(_) => {
+                let rows = results(self);
+                let n = rows.len();
+                if n == 0 {
+                    self.tray = 47;
+                    return;
+                }
+                let i = rows.iter().position(|r| Some(r.id) == self.selected);
+                let j = match a {
+                    Step(true) => i.map_or(0, |v| (v + 1) % n),
+                    Step(false) => i.map_or(n - 1, |v| (v + n - 1) % n),
+                    _ => {
+                        std::time::SystemTime::now()
+                            .duration_since(std::time::UNIX_EPOCH)
+                            .unwrap_or_default()
+                            .subsec_nanos() as usize
+                            % n
+                    }
+                };
+                self.buildings.page = j / PAGE;
+                self.buildings.picked = Some(rows[j].id);
+                self.act(Button::Locate(rows[j].id));
+                return;
+            }
             Page(n) => {
                 self.buildings.page = n;
                 self.buildings.picked = None;
@@ -197,6 +235,11 @@ impl Meadow {
             }
             Pick(id) => {
                 self.buildings.picked = Some(id);
+                if last.is_some_and(|(prev, time)| prev == id && time.elapsed().as_millis() < 450) {
+                    self.act(Button::Locate(id));
+                } else {
+                    self.buildings.click = Some((id, std::time::Instant::now()));
+                }
                 return;
             }
             Visit(id) => {
@@ -264,7 +307,7 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
     );
     c.button(
         [1110., 115., 143., 31.],
-        "Bookmarks",
+        "Favorites",
         b(Bookmarks),
         d.bookmarks,
     );
@@ -279,17 +322,8 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
         b(Kind(true)),
         !d.kind.is_empty(),
     );
-    if let Some(id) = g.selected {
-        c.button(
-            [325., 155., 211., 31.],
-            if g.marks.contains(&id) {
-                "Unbookmark site"
-            } else {
-                "Bookmark site"
-            },
-            Button::Bookmark,
-            false,
-        );
+    if !rows.is_empty() {
+        c.button([325., 155., 150., 31.], "Random match", b(Random), false);
     }
     ribbon::frame(c, [25., 199., 301., 301.]);
     let pos = |id: Id| {
@@ -307,7 +341,14 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
     for r in &rows {
         let (x, y) = pos(r.id);
         let rect = [x - 2., y - 2., 5., 5.];
-        c.rect(rect, if g.marks.contains(&r.id) { GOLD } else { JADE });
+        c.rect(
+            rect,
+            if g.city.is_favorite_place(r.id) {
+                GOLD
+            } else {
+                JADE
+            },
+        );
         c.buttons.push((rect, Button::Locate(r.id)));
     }
     if let Some(r) = selected {
@@ -318,6 +359,7 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
     c.text(27., 510., 0, "Select a marker to locate", SOFT);
     c.text(27., 535., 0, "White   Selected", WHITE);
     c.text(27., 557., 0, "Green   Matches", JADE);
+    c.text(180., 557., 0, "Gold   Saved", GOLD);
     for (i, r) in visible.iter().enumerate() {
         let y = 199. + i as f32 * 39.;
         let on = selected.is_some_and(|e| e.id == r.id);
@@ -330,6 +372,19 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
     }
     if let Some(r) = selected {
         let id = r.id;
+        let saved = g.city.is_favorite_place(id);
+        c.button(
+            [734., 548., 120., 35.],
+            if saved { "Unfavorite" } else { "Favorite" },
+            b(Star(id)),
+            saved,
+        );
+        c.button(
+            [860., 548., 131., 35.],
+            "Find similar",
+            b(Similar(id)),
+            false,
+        );
         c.fitted(
             345.,
             518.,
@@ -370,6 +425,59 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
     }
 }
 
+pub(super) fn shortcuts(c: &mut Canvas<Button>, g: &Meadow) -> bool {
+    if g.tray != 0
+        || g.tool != Inspect
+        || g.observing()
+        || g.guided()
+        || !ribbon::standard(g)
+        || g.access.help
+        || g.in_district
+        || g.follow.is_some()
+    {
+        return false;
+    }
+    let Some(id) = g.selected else { return false };
+    let city = &g.city;
+    let Some(root) = city
+        .service_at(id)
+        .or_else(|| city.estate_at(id))
+        .or_else(|| {
+            let r = city.root(id);
+            city.world.plots.contains_key(&r).then_some(r)
+        })
+    else {
+        return false;
+    };
+    let b = Button::Buildings;
+    let saved = city.is_favorite_place(root);
+    c.button(
+        [346., 611., 147., 28.],
+        " < Prev match",
+        b(Step(false)),
+        false,
+    );
+    c.button(
+        [499., 611., 140., 28.],
+        "Find similar",
+        b(Similar(root)),
+        false,
+    );
+    c.button(
+        [645., 611., 135., 28.],
+        if saved { "Unfavorite" } else { "Favorite" },
+        b(Star(root)),
+        saved,
+    );
+    c.button(
+        [786., 611., 147., 28.],
+        "Next match >",
+        b(Step(true)),
+        false,
+    );
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -384,6 +492,36 @@ mod tests {
         g.cursor = (x + w / 2., y + h / 2.);
         assert!(g.button() == Some(b), "obstructed at {x},{y}");
         g.act(b);
+    }
+    #[test]
+    fn favorite_similar_and_resume() -> Result<(), String> {
+        let mut g = Meadow::from_city(City::house_walk([36, 12, 16, 30, 24])?);
+        g.capture("vale_venues");
+        let id = g.city.venue_ids()[0];
+        let b = Button::Buildings;
+        g.act(Button::Locate(id));
+        click(&mut g, b(Star(id)));
+        click(&mut g, b(Similar(id)));
+        let saved = g.city.encode()?;
+        g.city.restore(&saved)?;
+        let kind = g.city.venue_kind(id);
+        assert!(results(&g).iter().all(|r| r.kind == kind));
+        click(&mut g, b(Bookmarks));
+        assert_eq!(results(&g).len(), 1);
+        click(&mut g, b(Random));
+        click(&mut g, b(Step(true)));
+        click(&mut g, b(Step(false)));
+        assert_eq!(g.selected, Some(id));
+        click(&mut g, b(Open));
+        assert_eq!(g.buildings.kind, kind);
+        click(&mut g, b(Star(id)));
+        assert!(results(&g).is_empty());
+        click(&mut g, b(Clear));
+        let first = results(&g)[0].id;
+        click(&mut g, b(Pick(first)));
+        click(&mut g, b(Pick(first)));
+        assert_eq!(g.selected, Some(first));
+        Ok(())
     }
     #[test]
     fn search_and_visit() -> Result<(), String> {

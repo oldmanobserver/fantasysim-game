@@ -91,7 +91,11 @@ fn connected_development_move() {
         .production
         .deposit(id, economy::production::Good::Hay, 30, 1);
     assert_eq!(c.business_fleet(id), 4);
+    assert!(c.toggle_favorite_place(id + SIDE));
+    assert!(c.is_favorite_place(id));
     c.handover(id, Farms, q);
+    assert!(!c.is_favorite_place(id));
+    assert!(c.is_favorite_place(q.site));
     assert_eq!(c.business_fleet(id), 0);
     assert_eq!(c.business_fleet(q.site), 4);
     assert!(!c.world.finance.leases.contains_key(&id));

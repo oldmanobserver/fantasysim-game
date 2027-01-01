@@ -764,6 +764,7 @@ impl City {
     fn rebuild(&mut self) {
         self.connect();
         self.reconnect_reservations();
+        self.prune_favorite_places();
         self.utility_cleanup();
         self.sync_economy();
         self.estate_staff();

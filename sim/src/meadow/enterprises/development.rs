@@ -336,6 +336,7 @@ impl City {
         w.lots.get_mut(&new).unwrap().progress = 6;
         w.zoning.operators.insert(new, operator);
         w.banking.move_firm(old, new);
+        w.journals.move_favorite_place(old, new);
         rekey(&mut w.capital.projects, old, new);
         rekey(&mut w.finance.firms, old, new);
         rekey(&mut w.finance.leases, old, new);
