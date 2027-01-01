@@ -78,12 +78,18 @@ impl City {
             return;
         }
         let old = self.world.plots[&id];
-        let plot = if g == 6 && old.depth == 5 && old.width == 4 {
+        // A dense two-bay frontage grows up before bidding for an estate.
+        // Pay the normal improvement price and hire the normal crew, but
+        // leave neighbouring plots, resident identities and the gate intact.
+        let townhouse = self.townhouse_project(id, g);
+        let plot = if townhouse {
+            None
+        } else if g == 6 && old.depth == 5 && old.width == 4 {
             Some(old)
         } else {
             self.extension(id, g)
         };
-        if g >= 3 && plot.is_none() {
+        if g >= 3 && plot.is_none() && !townhouse {
             self.commission_site(id, g, cost);
             return;
         }
@@ -403,7 +409,7 @@ impl City {
             .filter(|i| m.contracts.contains_key(i));
         let mut lines = vec![];
         if let Some(id) = target {
-            lines.push(format!("Home {id} · {}", m.residence(id)));
+            lines.push(format!("Home {id} · {}", self.home_name(id)));
             if let Some((_, who, generation, firms)) = self.dynasty(id) {
                 lines.push(format!(
                     "{} · generation {}",

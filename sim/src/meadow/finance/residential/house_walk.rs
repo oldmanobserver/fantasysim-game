@@ -1,4 +1,4 @@
-//! A walk along five generations of homes. Only the opening survey, savings
+//! A walk from cottages to estates and townhouses. Only the opening survey, savings
 //! and handover date are curated. Afterwards this is a normal growing town.
 use super::*;
 
@@ -12,7 +12,7 @@ impl City {
             (Homes, 33, 45, 33, 45),
             (Homes, 33, 47, 51, 49),
             (Commerce, 52, 47, 55, 48),
-            (Farms, 52, 42, 55, 45),
+            (Farms, 59, 42, 62, 45),
             (Industry, 56, 47, 57, 48),
         ] {
             if c.edit(at(x, z), at(u, v), kind) == 0 {
@@ -29,6 +29,20 @@ impl City {
                 ..Default::default()
             },
         );
+        let row = [48, 50, 52].map(|x| at(x, 45));
+        for home in row {
+            c.edit_zone(
+                home - 2 * SIDE,
+                home + 1,
+                Homes,
+                ZoneRule {
+                    density: 3,
+                    ..Default::default()
+                },
+            );
+        }
+        c.place_service(at(54, 44), services::Kind::Library)?;
+        c.place_service(at(56, 43), services::Kind::Hospital)?;
         for _ in 0..720 {
             c.step();
         }
@@ -40,6 +54,7 @@ impl City {
             .map(|(x, _, _)| at(x, 47))
             .into_iter()
             .chain([family])
+            .chain(row)
         {
             let f = &mut c.world.finance;
             let a = f
@@ -53,6 +68,10 @@ impl City {
         let m = c.world.finance.housing.as_mut().unwrap();
         m.improvements.insert(family, 2);
         m.building_log.insert(family, vec![(day, 2)]);
+        for home in row {
+            m.improvements.insert(home, 2);
+            m.building_log.insert(home, vec![(day, 2)]);
+        }
         for (x, grade, cost) in donors {
             let source = at(x, 47);
             let market = c.world.finance.housing.as_mut().unwrap();
@@ -80,6 +99,22 @@ impl City {
         c.deliver_estates();
         if c.world.finance.housing.as_ref().unwrap().relocations != 3 {
             return Err("Incomplete estate handover".into());
+        }
+        // Settle the opening work through the same project and inspection
+        // paths as later townhouses. Do not wait years to reach review day.
+        for (home, grade, cost) in [(row[1], 2, 280), (row[2], 2, 280), (row[2], 3, 650)] {
+            c.expand_home(home, grade, cost);
+            let m = c.world.finance.housing.as_mut().unwrap();
+            *m.projects
+                .get_mut(&home)
+                .ok_or("Townhouse work unavailable")? = day;
+            c.review_blocks();
+        }
+        let homes = [33, 34, 36, 39, 43, 48, 50, 52].map(|x| at(x, 45));
+        for r in c.world.economy.residents.values_mut() {
+            if let Some(index) = homes.iter().position(|&home| home == r.home) {
+                r.ancestry = 1 << index;
+            }
         }
         for _ in 0..15 {
             c.step();
@@ -119,6 +154,42 @@ fn house_walk_families_occupy_five_connected_sizes_and_resume() -> Result<(), St
     assert!(c.family(tile(33, 45).unwrap()).0 <= 2);
     for x in [34, 36, 39, 43] {
         assert!(c.family(tile(x, 45).unwrap()).0 >= 3);
+    }
+    for (index, (x, levels)) in [
+        (33, 1),
+        (34, 2),
+        (36, 2),
+        (39, 3),
+        (43, 4),
+        (48, 2),
+        (50, 3),
+        (52, 4),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let id = tile(x, 45).unwrap();
+        assert_eq!(c.home_ancestry(id), 1 << index, "x={x}");
+        assert_eq!(c.home_storeys(id), levels, "x={x}");
+        for cell in c.property(id) {
+            assert_eq!(c.home_storeys(cell), levels);
+        }
+    }
+    for (x, z) in [(54, 44), (56, 43)] {
+        let site = &c.world.services.sites[&tile(x, z).unwrap()];
+        assert!(site.progress == 6 && site.staff > 0, "{site:?}");
+    }
+    for x in [52, 54, 56] {
+        let id = tile(x, 47).unwrap();
+        assert!(c.world.lots[&id].built());
+        assert!(
+            c.world
+                .economy
+                .residents
+                .values()
+                .any(|r| r.job == Some(id)),
+            "unfilled at x={x}"
+        );
     }
     assert!(!c.undo(false));
     let save = c.encode()?;

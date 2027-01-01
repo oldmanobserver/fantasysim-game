@@ -9,6 +9,7 @@ mod house_walk;
 mod neighborhoods;
 mod sites;
 mod tastes;
+mod vertical;
 #[derive(Default, Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HousingMarket {
@@ -409,7 +410,11 @@ impl City {
             };
             let premium =
                 market.rating(id) as i64 - 50 + if market.historic(id, day) { 25 } else { 0 };
-            let price = (a.value + 30 * rate + premium * 2 + 60 * i64::from(market.grade(id))
+            let price = (a.value
+                + 30 * rate
+                + premium * 2
+                + 60 * i64::from(market.grade(id))
+                + 45 * (self.home_storeys(id) as i64 - 1)
                 - 15 * i64::from(market.wear(id)))
             .max(1);
             quotes.push((a.cash / people.max(1), id, people, rate, price, appeal > 0));

@@ -240,7 +240,11 @@ impl City {
                     if t.owned { "Owner" } else { "Tenant" },
                     m.wear(id)
                 ));
-                rows.push(format!("Appeal {}/100   {}", m.rating(id), m.residence(id)));
+                rows.push(format!(
+                    "Appeal {}/100   {}",
+                    m.rating(id),
+                    self.home_name(id)
+                ));
                 let kin = self.estate_branches(id);
                 if !kin.is_empty() {
                     rows.push(format!("Nearby family homes {}", kin.len()));
@@ -258,13 +262,14 @@ impl City {
                 }
                 let p = self.world.plots[&id];
                 rows.push(format!(
-                    "{} x {} plots · upkeep {}/month",
+                    "{}×{} · {} floors · upkeep {}/month",
                     p.width,
                     p.depth,
+                    self.home_storeys(id),
                     4 * i64::from(m.grade(id).saturating_sub(2)).pow(2)
                 ));
                 if let Some(&(day, grade)) = m.building_log.get(&id).and_then(|v| v.last()) {
-                    rows.push(format!("Day {day} · {}", estate::NAMES[grade as usize]));
+                    rows.push(format!("Day {day} · {}", self.grade_name(id, grade)));
                 }
                 if let Some(&(day, old, new)) = m.deeds.get(&id).and_then(|d| d.history.last()) {
                     rows.push(format!("Day {day} · #{old} to #{new}"));
@@ -272,7 +277,7 @@ impl City {
                 if let Some(end) = m.projects.get(&id) {
                     rows.push(format!(
                         "Building {} · day {end}",
-                        estate::NAMES[usize::from(m.grade(id)) + 1]
+                        self.grade_name(id, m.grade(id) + 1)
                     ));
                 }
                 rows.push(format!(
