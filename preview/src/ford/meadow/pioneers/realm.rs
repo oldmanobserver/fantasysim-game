@@ -33,7 +33,7 @@ pub(super) fn lesson(g: &Meadow, n: u8, founder: Option<u64>) -> Lesson {
                     "Choose a settled district to inspect its stores and roads."
                 },
                 format!("{sites} districts settled / {people} people in the region"),
-                away.is_some() || sites > 1,
+                away.is_some(),
                 12,
             )
         }
@@ -53,7 +53,7 @@ pub(super) fn lesson(g: &Meadow, n: u8, founder: Option<u64>) -> Lesson {
                 },
                 receipt.unwrap_or_else(|| format!("{wagons} loads in transit / no receipts yet")),
                 done,
-                14,
+                12,
             )
         }
         33 => {
@@ -208,9 +208,10 @@ pub(super) fn lesson(g: &Meadow, n: u8, founder: Option<u64>) -> Lesson {
                 7,
             )
         }
+        40 => return legacy(g, founder),
         _ => unreachable!(),
     };
-    let _ = founder;
+
     Lesson {
         title: title(n),
         text: text.into(),
@@ -226,6 +227,69 @@ fn sites(c: &City) -> impl Iterator<Item = u16> + '_ {
     (0..side * side).filter(move |&k| c.regional_city(k).is_some())
 }
 
+fn legacy(g: &Meadow, founder: Option<u64>) -> Lesson {
+    let c = &g.city;
+    let camp = c.world.camp.as_ref();
+    let residents = &c.world.economy.residents;
+    let id = founder.or_else(|| match camp {
+        Some(k) => k
+            .home
+            .moved
+            .keys()
+            .next()
+            .or_else(|| k.people.keys().next())
+            .copied(),
+        None => residents.keys().next().copied(),
+    });
+    let active = id.and_then(|i| residents.get(&i).map(|p| (i, p.home)));
+    let record = id.and_then(|i| c.world.lineage.people.get(&i).map(|p| (i, p.home)));
+    let (districts, people) = c.region_totals();
+    let (text, hint, done) = if let Some((i, home)) = active {
+        (
+            format!(
+                "Revisit {} at {}. Compare the household's work and meals today with its first days here.",
+                c.resident_name(i),
+                c.street_address(home)
+            ),
+            "Use Inspect and select this home. Read the household journal, then open the chapter list to revisit any unfinished lessons.",
+            g.selected == Some(home),
+        )
+    } else if let Some((i, home)) = record {
+        (
+            format!(
+                "{} left a record at {}. The archive keeps this address even when a resident moves on.",
+                c.resident_name(i),
+                c.street_address(home)
+            ),
+            "Press H and open Households. Look for this home's deed. Return to the chapter list to revisit skipped lessons.",
+            true,
+        )
+    } else if let Some(p) = id.and_then(|i| camp?.people.get(&i)) {
+        (
+            format!("{} still lives at camp. Bring the family into town before revisiting their story.", p.name),
+            "Go back to Moving day. Check road access and space for the entire family, then let time run.",
+            false,
+        )
+    } else {
+        (
+            "Trace a settler from arrival to a home. No local record for that settler is available yet.".to_string(),
+            "Check the camp or the destination of a sponsored expedition. You can still revisit earlier chapters.",
+            false,
+        )
+    };
+    Lesson {
+        title: title(40),
+        text,
+        hint: hint.into(),
+        done,
+        evidence: format!(
+            "Day {} / {people} people / {districts} districts / {} honours",
+            c.day(),
+            c.world.legacy.honors().count()
+        ),
+        visit: Some(7),
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -357,5 +421,35 @@ mod tests {
             w.lineage.day(day, &w.economy);
         }
         assert!(lesson(&g, 39, None).done);
+    }
+
+    #[test]
+    fn legacy_revisits_the_chosen_home() {
+        let mut g = community();
+        let (&id, resident) = g.city.world.economy.residents.iter().next().unwrap();
+        let home = resident.home;
+        g.selected = None;
+        let before = lesson(&g, 40, Some(id));
+        assert!(!before.done);
+        assert!(before.text.contains(&g.city.resident_name(id)));
+        g.selected = Some(home);
+        assert!(lesson(&g, 40, Some(id)).done);
+        assert!(!lesson(&g, 40, Some(u64::MAX)).done);
+    }
+    #[test]
+    fn all_region_lessons_fit_and_leave_town_untouched() -> Result<(), String> {
+        for g in [town(), community()] {
+            let before = g.city.encode()?;
+            for chapter in 31..=40 {
+                let l = lesson(&g, chapter, None);
+                assert!(
+                    l.text.len() <= 170 && l.hint.len() <= 145 && l.evidence.len() <= 75,
+                    "{chapter}"
+                );
+                assert!(l.visit.is_some_and(|index| index < 16));
+            }
+            assert_eq!(before, g.city.encode()?);
+        }
+        Ok(())
     }
 }
