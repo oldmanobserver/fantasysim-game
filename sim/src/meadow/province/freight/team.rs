@@ -8,6 +8,28 @@ impl Rig {
     }
 }
 impl City {
+    /// The squad remains booked on its coach while playing, but its
+    /// members are physically at the grounds during the away fixture.
+    pub fn visiting_lineup(&self, host: u16, stadium: Id) -> Vec<(u16, u64)> {
+        if !self
+            .regional_city(host)
+            .is_some_and(|town| town.fixture_live(stadium))
+        {
+            return Vec::new();
+        }
+        self.rigs()
+            .iter()
+            .filter(|r| {
+                r.venue == Some(stadium)
+                    && r.current().0 == host
+                    && r.returning
+                    && r.wait > 0
+                    && !r.teammates.is_empty()
+                    && self.team_present(r.road[0].0, host, stadium)
+            })
+            .flat_map(|r| r.riders().map(move |id| (r.road[0].0, id)))
+            .collect()
+    }
     pub fn team_present(&self, home: u16, host: u16, stadium: Id) -> bool {
         self.rigs().iter().any(|r| {
             r.road[0].0 == home

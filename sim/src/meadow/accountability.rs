@@ -39,6 +39,7 @@ impl City {
         let here = self.district_number();
         let mut travelling = BTreeSet::new();
         let mut visiting = 0;
+        let mut away = 0;
         for (origin, id, map, _) in self
             .regional_drivers()
             .into_iter()
@@ -47,9 +48,16 @@ impl City {
         {
             if !travelling.insert((origin, id)) {
                 conflicts += 1;
-            }
-            if map == here && origin != here {
+            } else if map == here && origin != here {
                 visiting += 1;
+            } else if origin == here && map != here {
+                away += 1;
+            }
+            if !self
+                .regional_city(origin)
+                .is_some_and(|c| c.world.economy.residents.contains_key(&id))
+            {
+                conflicts += 1;
             }
         }
         let playing = self.active_players();
@@ -67,6 +75,10 @@ impl City {
                 travelling.iter().filter(|(home, _)| *home == here).count()
             ),
         ];
+        report.push(format!(
+            "{} present / {away} away",
+            (w.economy.residents.len() + camp).saturating_sub(away) + visiting
+        ));
         if let Some(c) = &w.camp {
             report.push(c.summary());
         }
@@ -108,6 +120,29 @@ impl City {
                 .into_iter()
                 .find(|&(m, p, _, _)| m == origin && p == id)
             {
+                if job == "Passenger" {
+                    if let Some((_, _, _, venue, reason)) = self
+                        .regional_visitors()
+                        .into_iter()
+                        .find(|&(o, i, _, _, _)| o == origin && i == id)
+                    {
+                        return Some(format!("{reason} / Map {map} at {venue} / from {origin}"));
+                    }
+                    if let Some(host) = self.regional_city(map) {
+                        for &site in host.world.services.sites.keys() {
+                            if let Some(slot) = self
+                                .visiting_lineup(map, site)
+                                .iter()
+                                .position(|&p| p == (origin, id))
+                            {
+                                return Some(format!(
+                                    "Away player {} / Map {map} at {site} / from {origin}",
+                                    slot + 1
+                                ));
+                            }
+                        }
+                    }
+                }
                 let job = self.stable_duty(origin, id).unwrap_or(job);
                 return Some(format!("{job} / Map {map} at {at} / from {origin}"));
             }
@@ -167,5 +202,28 @@ fn accountability_real_guests_only() -> Result<(), String> {
     assert_eq!(c.venue_attendance(venue) as usize, ids.len() - 1);
     c.restore(&save)?;
     assert_eq!(ids, c.venue_guests(venue).collect());
+    Ok(())
+}
+
+#[test]
+fn accountability_away_lineup_keeps_one_identity() -> Result<(), String> {
+    let mut c = City::league_visit([36, 12, 16, 30, 24], province::Extent::Kingdom)?;
+    let host = c.district_number();
+    let site = tile(56, 36).unwrap();
+    let team = c.visiting_lineup(host, site);
+    assert_eq!(team.len(), 7);
+    assert_eq!(team.iter().collect::<BTreeSet<_>>().len(), 7);
+    c.restore(&c.encode()?)?;
+    for &(origin, id) in &team {
+        assert_ne!(origin, host);
+        assert!(c
+            .location_record(origin, id)
+            .unwrap()
+            .starts_with("Away player"));
+    }
+    while c.minute() < 1262 {
+        c.step();
+    }
+    assert!(c.visiting_lineup(host, site).is_empty());
     Ok(())
 }
