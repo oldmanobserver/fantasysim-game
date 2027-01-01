@@ -36,6 +36,10 @@ Choose 7, 30, 90 or 365 days and click the chart name to cycle measures. Detaile
 
 In F1 choose Treasury for twelve optional short lessons. Escape returns to the guide. The message area can highlight the first surplus, trading fees, rent, visitor income or other milestones seen during this session. Open Income opportunities for the amounts.
 
+### Sharing a financial report
+
+F9 includes a treasury_v1 line in the game log with recent income, expenses and net, sector totals, staffing, current policies and license readiness. Detailed midnight statements and population cover up to 30 recorded days this session. No save is attached.
+
 ## Paying for a village
 
 Open **Treasury > Overview > Daily breakdown**. Public wages are the city's share of payroll. All wages includes private jobs too. The new breakdown starts at the next settlement for older accounts. Seven and thirty day estimates use the available recent history. A single match day can look much better than the rest of the week. Compare average income with recurring costs before expanding.

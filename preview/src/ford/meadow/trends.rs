@@ -26,6 +26,64 @@ pub(super) const LABELS: [&str; 12] = [
     "Population",
 ];
 impl Trends {
+    /// Only controlled labels and aggregates. Never serialize the city or user text.
+    pub fn report(&self, city: &City) -> serde_json::Value {
+        use serde_json::json;
+        let w = &city.world;
+        let f = &w.finance;
+        let mut sectors = [[0_i64; 5]; 3];
+        for (id, a) in &f.firms {
+            let i = match w.lots.get(id).map(|l| l.kind) {
+                Some(Farms) => 0,
+                Some(Commerce) => 1,
+                Some(Industry) => 2,
+                _ => continue,
+            };
+            let v = &mut sectors[i];
+            v[0] += 1;
+            v[1] += a.sales;
+            v[2] += a.trading_margin();
+            v[3] += i64::from(a.trading_margin() > 0);
+            v[4] += a.wages;
+        }
+        let mut services = std::collections::BTreeMap::new();
+        for s in w.services.sites.values().filter(|s| s.progress == 6) {
+            let v = services.entry(s.kind.label()).or_insert([0_u64; 5]);
+            v[0] += 1;
+            v[1] += u64::from(s.staff);
+            v[2] += 12 * u64::from(s.staff);
+            v[3] += u64::from(s.daily_upkeep());
+            v[4] += u64::from(s.served);
+        }
+        let recent: Vec<_> = f
+            .daily_balances()
+            .chain([f.net])
+            .rev()
+            .zip(f.receipts.iter().copied().chain([f.revenue]).rev())
+            .take(if f.booked_day() > 0 { 30 } else { 0 })
+            .map(|(net, income)| [income, income - net, net])
+            .collect();
+        let details: Vec<_> = self
+            .rows
+            .iter()
+            .rev()
+            .take(30)
+            .filter(|s| s.day <= f.booked_day())
+            .map(|s| json!([s.day, s.values[11], s.statement]))
+            .collect();
+        json!({
+         "version":env!("CARGO_PKG_VERSION"),"day":f.booked_day(),"mode":city.difficulty_name(),"unlimited":f.unlimited,
+         "cash":f.cash,"debt":f.debt,"arrears":f.arrears,"interest":f.interest,"construction":f.construction,
+         "tax":f.tax,"sector_rates":f.sector_rates,"strike":city.tax_strike(),"exports":f.exports,
+         "funding_requested_active":[f.funding,city.finance_budget()],"service_budgets":city.allocations(),
+         "live_settled_homes":[city.total.households as usize,f.households.len()],"hardship":f.hardship,
+         "statement":f.breakdown,"newest_income_expenses_net":recent,"session_day_people_statement":details,
+         "trend_7_30":[f.weekly_net(),f.monthly_net()],
+         "license_young_earnings_reserves_ready_off":city.license_readiness(),
+         "farm_shop_industry_count_sales_margin_profitable_wages":sectors,
+         "sites_staff_basePay_upkeep_served":services,"regional_supply_sold_mill":f.market.as_ref().map(|m|(m.supply,m.sold,m.mill))
+        })
+    }
     pub fn milestone(&mut self) -> Option<String> {
         let last = self.rows.back()?;
         let d = &last.statement;
@@ -98,6 +156,13 @@ fn bounded_session() {
         t.record(&city);
     }
     assert_eq!(t.rows.len(), 365);
+    let before = city.world.clone();
+    let report = t.report(&city);
+    assert!(before == city.world);
+    for key in ["newest_income_expenses_net", "session_day_people_statement"] {
+        assert_eq!(report[key].as_array().unwrap().len(), 30);
+    }
+    assert!(!report.to_string().contains("residents"));
     assert_eq!(
         t.rows.back().unwrap().statement,
         city.world.finance.breakdown

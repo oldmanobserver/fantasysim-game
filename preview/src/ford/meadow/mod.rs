@@ -1359,6 +1359,10 @@ impl Meadow {
     }
     pub(crate) fn log_snapshot(&self) {
         crate::diagnostics::snapshot(&self.city, self.paused, self.speed, true);
+        log_event(format_args!(
+            "treasury_v1 {}",
+            self.trends.report(&self.city)
+        ));
     }
     fn commit(&mut self, a: Id, b: Id) {
         if self.access.help || self.access.immersive {
