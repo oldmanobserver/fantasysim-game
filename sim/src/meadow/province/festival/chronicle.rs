@@ -491,3 +491,28 @@ fn local_fixture_cannot_award_remote_points() -> Result<(), String> {
     assert_eq!(c.league_results().len(), 1);
     Ok(())
 }
+
+#[test]
+fn repeated_migration_records_preserve_kin_without_storage_growth() {
+    let mut book = Chronicle::default();
+    let pass = |person| Passport {
+        world: 1,
+        map: 2,
+        person,
+    };
+    let links: Vec<_> = (3..=66).map(|i| (pass(i), [pass(1), pass(2)])).collect();
+    book.remember(&links);
+    for day in 0..64 {
+        book.note(day * 720, "Departure".into());
+    }
+    let capacities = (book.log.capacity(), book.kin.capacity());
+    for day in 64..36_000 {
+        book.remember(&links);
+        book.note(day * 720, "Arrival".into());
+    }
+    assert!(book.valid() && book.kin == links);
+    assert_eq!((book.log.capacity(), book.kin.capacity()), capacities);
+    assert_eq!(book.log.len(), 64);
+    assert_eq!(book.log.front().unwrap(), "Day 35937   Arrival");
+    assert_eq!(book.log.back().unwrap(), "Day 36000   Arrival");
+}
