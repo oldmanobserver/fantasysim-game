@@ -32,15 +32,20 @@ impl Province {
             })
             .collect();
         let batch = towns.len().div_ceil(threads).max(1);
-        std::thread::scope(|scope| {
+        workers::scope(threads > 1, |scope| {
             let mut groups = towns.chunks_mut(batch);
             let local = groups.next();
             for group in groups {
-                scope.spawn(move || {
+                let run = move || {
                     for c in group {
                         c.step();
                     }
-                });
+                };
+                if let Some(scope) = scope {
+                    scope.spawn(move |_| run());
+                } else {
+                    run();
+                }
             }
             if let Some(group) = local {
                 for c in group {

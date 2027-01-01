@@ -18,6 +18,17 @@ static POOL: LazyLock<Option<ThreadPool>> = LazyLock::new(|| {
         .ok()
 });
 
+pub(super) fn scope<'scope, T>(
+    parallel: bool,
+    f: impl FnOnce(Option<&rayon::Scope<'scope>>) -> T,
+) -> T {
+    if parallel {
+        if let Some(pool) = POOL.as_ref() {
+            return pool.in_place_scope(|scope| f(Some(scope)));
+        }
+    }
+    f(None)
+}
 pub(super) fn join<A: Send, B: Send>(
     left: impl FnOnce() -> A + Send,
     right: impl FnOnce() -> B + Send,

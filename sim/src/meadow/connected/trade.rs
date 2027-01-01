@@ -831,7 +831,8 @@ impl Realm {
         book.tick += 1;
         let daily = book.tick.is_multiple_of(DAY);
         let mut active_held = 0;
-        let changed = std::thread::scope(|scope| {
+        let parallel = self.towns.iter().flatten().any(|c| c.total.people >= 1000);
+        let changed = workers::scope(parallel, |scope| {
             for (slot, m) in self.towns.iter_mut().zip(&mut book.members) {
                 // Count one contracted shipment per customer and reserve space
                 // for inbound carts before either active or background production.
@@ -894,8 +895,8 @@ impl Realm {
                         r.produced += c.world.economy.produced - produced;
                         r.consumed += c.world.economy.consumed - consumed;
                     };
-                    if large {
-                        scope.spawn(run);
+                    if let Some(scope) = scope.filter(|_| large) {
+                        scope.spawn(move |_| run());
                     } else {
                         run();
                     }
