@@ -49,6 +49,21 @@ impl City {
         let Some(r) = self.world.economy.residents.get(&id) else {
             return "Away";
         };
+        if let Some(estate) = r
+            .target
+            .and_then(|root| self.world.castle.estates.get(&root))
+            .filter(|e| e.workers.contains(&id))
+        {
+            return if r.blocked {
+                "Waiting for a clear route"
+            } else if estate.kind == crate::meadow::CastleKind::Keep {
+                "On night patrol"
+            } else if r.at != r.next {
+                "Walking to the gate"
+            } else {
+                "Staffing the gate"
+            };
+        }
         let action = self.activity(id);
         if r.leisure && !r.blocked && r.at == r.next {
             if let Some(task) = self.counter_guest(id) {

@@ -396,6 +396,13 @@ impl City {
         if advance {
             self.sample_rest();
         }
+        let rounds: BTreeMap<_, _> = self
+            .world
+            .castle
+            .estates
+            .keys()
+            .filter_map(|&k| Some((k, self.estate_round(k)?)))
+            .collect();
         let mut e = std::mem::take(&mut self.world.economy);
         let mut sites = BTreeMap::new();
         let mut dwelling_count = 0;
@@ -995,6 +1002,20 @@ impl City {
             }
         }
 
+        for (&root, estate) in &self.world.castle.estates {
+            if estate.kind == CastleKind::Keep {
+                if let Some(&(who, goal)) = rounds.get(&root) {
+                    night_workers.insert(who);
+                    public_shifts.insert(who, (root, goal));
+                }
+            } else if (480..1020).contains(&self.minute()) {
+                if let Some(door) = self.estate_road(root) {
+                    for &who in &estate.workers {
+                        public_shifts.insert(who, (root, door));
+                    }
+                }
+            }
+        }
         let estate_staff = self.estate_workers();
         self.plan_sessions(&mut e, advance, &heads, &estate_staff);
         for (&id, r) in &mut e.residents {
@@ -1075,6 +1096,11 @@ impl City {
                 }
             }
 
+            if r.target
+                .is_some_and(|t| self.world.castle.estates.contains_key(&t))
+            {
+                r.target = Some(home);
+            }
             if let Some(g) = e.guests.get_mut(&id) {
                 if let Some(gate) = self.service_road(g.site) {
                     if let Some(next) = self.route_step(r.at, gate, false) {
@@ -1612,6 +1638,7 @@ impl City {
                 || r.basket > 12
                 || r.target.is_some_and(|t| {
                     !(self.world.plots.contains_key(&t)
+                        || !r.shopping && !r.leisure && self.world.castle.estates.contains_key(&t)
                         || r.leisure && self.sport_at(t).is_some()
                         || !r.shopping
                             && !r.leisure

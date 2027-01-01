@@ -437,8 +437,38 @@ impl City {
                 .then_some(id)
             })
     }
+    pub fn estate_round(&self, root: Id) -> Option<(u64, Id)> {
+        let estate = self.world.castle.estates.get(&root)?;
+        let who = *estate.workers.first()?;
+        let gate = self.estate_road(root)?;
+        if estate.kind != Keep
+            || !night_round(self.minute())
+            || self.on_duty(who)
+            || self.riding(who)
+        {
+            return None;
+        }
+        let goal = if self
+            .world
+            .economy
+            .residents
+            .get(&who)
+            .is_some_and(|r| r.target == Some(root))
+        {
+            estate.patrol.unwrap_or(gate)
+        } else {
+            gate
+        };
+        Some((who, goal))
+    }
     pub fn estate_watch(&self, road: Id) -> u16 {
         self.connected_estates(self.network[road as usize], Keep)
+            .filter(|&root| {
+                self.world.castle.estates[&root]
+                    .workers
+                    .iter()
+                    .any(|&id| !self.on_duty(id) && !self.riding(id))
+            })
             .count() as u16
             * 2
     }
@@ -792,4 +822,12 @@ fn staffed_castle_variants_keep_local_capacity_and_replay() {
         }
         assert_eq!(c.world, other.world);
     }
+}
+fn night_round(minute: u16) -> bool {
+    !(360..1200).contains(&minute)
+}
+#[test]
+fn watch_crosses_midnight_with_recovery_time() {
+    assert!(night_round(1200) && night_round(359) && night_round(0));
+    assert!(!night_round(360) && !night_round(1199));
 }
