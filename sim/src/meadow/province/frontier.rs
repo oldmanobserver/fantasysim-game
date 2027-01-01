@@ -111,7 +111,7 @@ fn player_settlements_start_alone_and_remain_independent() -> Result<(), String>
 /// A settlement can grow across the atlas without invalidating local tile ids.
 /// Ward accounts are local. Totals roll up across the settlement.
 impl State {
-    fn root(&self, site: u16) -> u16 {
+    pub(super) fn root(&self, site: u16) -> u16 {
         self.wards.get(&site).copied().unwrap_or(site)
     }
     fn adjacent(&self, a: u16, b: u16) -> bool {
@@ -249,5 +249,53 @@ fn survey_persists_across_foundings() -> Result<(), String> {
         assert_eq!(survey(&c), before);
     }
     assert_eq!(c.regional_resource(400), None);
+    Ok(())
+}
+
+pub(super) fn valid_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 22
+        && name.bytes().any(|b| b.is_ascii_alphanumeric())
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b" -'".contains(&b))
+}
+impl City {
+    pub fn rename_settlement(&mut self, site: u16, name: &str) -> bool {
+        let name = name.trim();
+        let Some(root) = self.settlement_root(site) else {
+            return false;
+        };
+        if !self.region_independent() || !valid_name(name) {
+            return false;
+        }
+        self.province
+            .as_mut()
+            .unwrap()
+            .state
+            .names
+            .insert(root, name.to_string());
+        true
+    }
+}
+#[test]
+fn ward_names_follow_their_town_and_clock() -> Result<(), String> {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.found_region(Extent::Village);
+    c.extend_town(13)?;
+    assert!(c.rename_settlement(13, "Brook's Bend"));
+    for _ in 0..734 {
+        c.step();
+    }
+    assert!(!c.rename_settlement(12, "    "));
+    assert!(!c.rename_settlement(0, "Unfounded"));
+    c.enter_district(0)?;
+    assert!(c.rename_settlement(0, "North Mill"));
+    assert_eq!(c.region_tick(), 734);
+    c.restore(&c.encode()?)?;
+    c.enter_district(12)?;
+    assert_eq!(c.region_tick(), 734);
+    assert_eq!(c.town_name(12).as_deref(), Some("Brook's Bend"));
+    assert_eq!(c.town_name(0).as_deref(), Some("North Mill"));
     Ok(())
 }

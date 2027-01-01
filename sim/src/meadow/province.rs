@@ -75,6 +75,8 @@ struct State {
     #[serde(default)]
     wards: BTreeMap<u16, u16>,
     #[serde(default)]
+    names: BTreeMap<u16, String>,
+    #[serde(default)]
     chronicle: festival::Chronicle,
 }
 #[derive(Clone)]
@@ -105,6 +107,7 @@ impl City {
                 wagons: Vec::new(),
                 traffic: Default::default(),
                 wards: BTreeMap::new(),
+                names: BTreeMap::new(),
                 chronicle: Default::default(),
             },
             others: BTreeMap::new(),
@@ -208,6 +211,11 @@ impl City {
         if now > u64::MAX / 2
             || !atlas.valid_loads(now)
             || !atlas.valid_wards()
+            || atlas.names.iter().any(|(k, name)| {
+                !atlas.epochs.contains_key(k)
+                    || atlas.wards.contains_key(k)
+                    || !frontier::valid_name(name)
+            })
             || !atlas.chronicle.valid()
             || others.values().any(|w| w.independent != town.independent)
             || atlas.epochs.len() != others.len() + 1
@@ -290,7 +298,10 @@ impl City {
             Landform::Vale => ["field", "wood", "brook", "vale"],
         };
         let hash = u32::from(site).wrapping_mul(0x9e3779b9) ^ self.world.seed;
-        let name = if site == self.capital_number() {
+        let state = &self.province.as_ref()?.state;
+        let name = if let Some(name) = state.names.get(&state.root(site)) {
+            name.clone()
+        } else if site == self.capital_number() {
             "Alder Vale".into()
         } else {
             format!(

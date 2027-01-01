@@ -8,6 +8,8 @@ pub(super) enum Op {
     Select(u16),
     Enter,
     Send,
+    Extend,
+    Rename,
 }
 impl Meadow {
     pub(super) fn region_map_action(&mut self, op: Op) {
@@ -15,7 +17,25 @@ impl Meadow {
             return;
         };
         self.hud = true;
+        if op != Op::Rename {
+            self.menu.town_name_draft = None;
+        }
         match op {
+            Op::Rename => {
+                let Some(k) = self.regional_selection else {
+                    return;
+                };
+                if !self.city.region_independent() || self.city.regional_city(k).is_none() {
+                    return;
+                }
+                if let Some(name) = self.menu.town_name_draft.as_ref() {
+                    if self.city.rename_settlement(k, name) {
+                        self.menu.town_name_draft = None;
+                    }
+                } else {
+                    self.menu.town_name_draft = Some(String::new());
+                }
+            }
             Op::Open => {
                 if self.in_district || self.realm.is_some() || self.guided() {
                     return;
@@ -31,20 +51,28 @@ impl Meadow {
             Op::Select(k) if k < size.side().pow(2) => self.regional_selection = Some(k),
             Op::Select(_) => {}
             Op::Send => {
+                if self.city.region_independent() {
+                    return;
+                }
                 if let Some(k) = self.regional_selection {
                     if let Err(e) = self.city.send_grain(k) {
                         self.message = e.into();
                     }
                 }
             }
-            Op::Enter => {
+            Op::Enter | Op::Extend => {
                 let Some(k) = self.regional_selection.take() else {
                     return;
                 };
                 if k == self.city.district_number() {
                     return;
                 }
-                if let Err(err) = self.city.enter_district(k) {
+                let result = if op == Op::Extend {
+                    self.city.extend_town(k)
+                } else {
+                    self.city.enter_district(k)
+                };
+                if let Err(err) = result {
                     self.message = err;
                     return;
                 }
@@ -66,6 +94,28 @@ impl Meadow {
             WindowEvent::KeyboardInput { event, .. }
                 if event.state.is_pressed() && !event.repeat =>
             {
+                if let Some(draft) = self.menu.town_name_draft.as_mut() {
+                    match event.physical_key {
+                        PhysicalKey::Code(KeyCode::Escape) => self.menu.town_name_draft = None,
+                        PhysicalKey::Code(KeyCode::Enter) => self.region_map_action(Op::Rename),
+                        PhysicalKey::Code(KeyCode::Backspace) => {
+                            draft.pop();
+                        }
+                        _ => {
+                            if let Some(text) = event.text.as_deref() {
+                                for ch in text
+                                    .chars()
+                                    .filter(|ch| ch.is_ascii_alphanumeric() || " -'".contains(*ch))
+                                {
+                                    if draft.len() < 22 {
+                                        draft.push(ch);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    return true;
+                }
                 match event.physical_key {
                     PhysicalKey::Code(KeyCode::Escape) => self.region_map_action(Op::Close),
                     PhysicalKey::Code(KeyCode::Enter) => self.region_map_action(Op::Enter),
@@ -217,16 +267,19 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
     }
     ribbon::frame(c, [678., 244., 546., 295.]);
     let survey = city.survey(k).unwrap();
-    c.text(l + 10., 265., 2, &survey.name, GOLD);
+    let name = city.town_name(k).unwrap_or_else(|| survey.name.clone());
+    let draft = g.menu.town_name_draft.as_ref().map(|s| format!("{s}_"));
+    c.text(l + 10., 265., 2, draft.as_deref().unwrap_or(&name), GOLD);
     c.text(
         l + 10.,
         307.,
         0,
         &format!(
-            "Column {}   Row {}     /     {}",
+            "Col {}  Row {}  /  {}  /  {}",
             k % n + 1,
             k / n + 1,
-            survey.terrain.label()
+            survey.terrain.label(),
+            city.regional_resource(k).unwrap_or("")
         ),
         SOFT,
     );
@@ -263,7 +316,32 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
             SOFT,
         );
     }
-    if other.is_some() && k != city.district_number() {
+    if city.region_independent() {
+        if let Some((wards, people, _)) = city.settlement_totals(k) {
+            let editing = g.menu.town_name_draft.is_some();
+            c.button(
+                [l + 10., 409., 155., 41.],
+                if editing { "Save name" } else { "Rename" },
+                Button::RegionMap(Op::Rename),
+                false,
+            );
+            let line = if editing {
+                "Type letters or digits. Esc cancels".to_string()
+            } else {
+                format!("Town  {wards} wards / {people} people")
+            };
+            c.text(l + 173., 422., 0, &line, GOLD);
+        } else if city.can_extend(k) {
+            c.button(
+                [l + 10., 409., 495., 41.],
+                "Extend current town",
+                Button::RegionMap(Op::Extend),
+                false,
+            );
+        } else {
+            c.text(l + 10., 422., 0, "Extend only into adjacent land.", GOLD);
+        }
+    } else if other.is_some() && k != city.district_number() {
         if let Some(w) = city
             .wagons()
             .iter()
@@ -348,4 +426,27 @@ fn region_pointer_opens_distinct_towns() {
     g.region_map_action(Op::Send);
     assert!(g.city.wagons().is_empty());
     assert!(g.message.contains("market"));
+}
+
+#[test]
+fn player_can_extend_rename_and_visit() {
+    let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
+    city.found_region(province::Extent::Village);
+    let mut g = Meadow::from_city(city);
+    g.size = (1280, 720);
+    for op in [Op::Open, Op::Select(13), Op::Extend, Op::Open, Op::Rename] {
+        g.region_map_action(op);
+    }
+    g.menu
+        .town_name_draft
+        .as_mut()
+        .unwrap()
+        .push_str("Pine Hill");
+    g.region_map_action(Op::Rename);
+    assert_eq!(g.city.town_name(12).as_deref(), Some("Pine Hill"));
+    panel::draw(&mut g);
+    g.region_map_action(Op::Select(12));
+    g.region_map_action(Op::Enter);
+    assert_eq!(g.city.district_number(), 12);
+    assert_eq!(g.city.settlement_totals(12).unwrap().0, 2);
 }

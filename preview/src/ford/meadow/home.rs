@@ -91,6 +91,7 @@ pub(super) struct Menu {
     landscape: Landform,
     all_peoples: bool,
     extent: province::Extent,
+    pub(super) town_name_draft: Option<String>,
     seed: u32,
 }
 fn slot_path(base: &Path, index: usize) -> PathBuf {
