@@ -361,6 +361,7 @@ struct Group {
     vertices: u32,
     instances: Buffer,
     records: Vec<Instance>,
+    uploaded: Vec<Instance>,
 }
 pub struct Foliage {
     groups: Vec<Group>,
@@ -396,6 +397,7 @@ impl Foliage {
                     vertices: m.0.len() as u32,
                     instances: instance_buffer(device, 64),
                     records: vec![],
+                    uploaded: vec![],
                 }
             })
             .collect();
@@ -480,10 +482,13 @@ impl Foliage {
             if *count == 0 {
                 continue;
             }
-            if g.instances.size() < u64::from(*count) * 48 {
-                g.instances = instance_buffer(device, g.records.len().next_power_of_two());
+            if changed(&g.records, &g.uploaded) {
+                if g.instances.size() < u64::from(*count) * 48 {
+                    g.instances = instance_buffer(device, g.records.len().next_power_of_two());
+                }
+                queue.write_buffer(&g.instances, 0, bytemuck::cast_slice(&g.records));
+                std::mem::swap(&mut g.records, &mut g.uploaded);
             }
-            queue.write_buffer(&g.instances, 0, bytemuck::cast_slice(&g.records));
             triangles += *count * (g.vertices / 3);
         }
         triangles
@@ -588,4 +593,19 @@ mod tests {
             assert!(far > 0 && far < model(k, true).0.len(), "species {k}");
         }
     }
+}
+
+fn changed(next: &[Instance], previous: &[Instance]) -> bool {
+    bytemuck::cast_slice::<_, u8>(next) != bytemuck::cast_slice::<_, u8>(previous)
+}
+#[test]
+fn detect_position_material_and_lod_changes() {
+    let a = [0.; 12];
+    for i in 0..12 {
+        let mut b = a;
+        b[i] = 0.1;
+        assert!(changed(&[a, b], &[b, a]));
+    }
+    assert!(!changed(&[a, a], &[a, a]));
+    assert!(changed(&[a], &[a, a]));
 }
