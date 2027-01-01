@@ -689,6 +689,28 @@ impl City {
         links.retain(|(_, pid)| people.contains_key(pid));
         links
     }
+    pub fn founding_story(&self, id: u64) -> Option<Vec<String>> {
+        let camp = self.world.camp.as_ref()?;
+        let ancestor = if camp.home.memories.contains_key(&id) {
+            id
+        } else {
+            self.family_line(id).0
+        };
+        let record = camp.home.memories.get(&ancestor)?;
+        let head = camp
+            .home
+            .moved
+            .get(&record.family)
+            .or_else(|| camp.home.moved.get(&ancestor))?;
+        Some(vec![
+            format!("{} / {}", camp.scenario.label(), head),
+            format!("{} / {:?}", record.tradition.label(), record.skill),
+            format!(
+                "{}h in camp / {} cold nights",
+                record.hours_in_camp, record.cold_nights
+            ),
+        ])
+    }
     pub fn journal_lines(&self, home: Option<Id>, index: usize) -> Vec<String> {
         let Some(id) = self.journal_id(home, index) else {
             return vec!["Waiting for new residents".into()];
@@ -696,6 +718,9 @@ impl City {
         let r = &self.world.economy.residents[&id];
         let mut lines = vec![self.resident_name(id)];
         lines.extend(self.life_lines(id, r));
+        if let Some(memory) = self.founding_story(id) {
+            lines.extend(memory);
+        }
         lines.push(format!("Home   {}", self.street_address(r.home)));
         let (spouse, parents, children) = self.close_kin(r.home, id);
         if let Some(i) = spouse {

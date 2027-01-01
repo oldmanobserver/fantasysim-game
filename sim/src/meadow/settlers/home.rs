@@ -13,6 +13,16 @@ pub struct Homestead {
     pub wear: u32,
     pub harvest: u32,
     pub moved: BTreeMap<u64, String>,
+    #[serde(default)]
+    pub memories: BTreeMap<u64, FoundingMemory>,
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FoundingMemory {
+    pub family: u64,
+    pub skill: Skill,
+    pub tradition: Tradition,
+    pub hours_in_camp: u32,
+    pub cold_nights: u32,
 }
 pub type FamilyMove = (Vec<(u64, Settler)>, u32);
 impl Camp {
@@ -103,6 +113,16 @@ impl Camp {
             .into_iter()
             .map(|id| {
                 let p = self.people.remove(&id).unwrap();
+                self.home.memories.insert(
+                    id,
+                    FoundingMemory {
+                        family: p.family,
+                        skill: p.skill,
+                        tradition: p.tradition,
+                        hours_in_camp: self.hours,
+                        cold_nights: self.winter.cold_nights,
+                    },
+                );
                 self.home.moved.insert(id, p.name.clone());
                 (id, p)
             })
@@ -142,9 +162,19 @@ fn migration_keeps_identity() {
         }
     }
     assert_eq!(city.resident_name(1), name);
+    let before = city.founding_story(1).unwrap();
+    assert!(before.iter().any(|line| line.contains("Wilderness")));
+    let mut other = City::new(city.world.seed, city.capacity);
+    other.restore(&city.encode().unwrap()).unwrap();
+    assert_eq!(other.founding_story(1), Some(before));
     assert!(!city.world.camp.as_ref().unwrap().people.contains_key(&1));
     assert!(!city.working_age(3));
     let data = city.encode().unwrap();
     city.restore(&data).unwrap();
     assert_eq!(city.resident_name(1), name);
+    let before = city.founding_story(1).unwrap();
+    assert!(before.iter().any(|line| line.contains("Wilderness")));
+    let mut other = City::new(city.world.seed, city.capacity);
+    other.restore(&city.encode().unwrap()).unwrap();
+    assert_eq!(other.founding_story(1), Some(before));
 }
