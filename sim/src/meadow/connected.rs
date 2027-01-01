@@ -343,6 +343,13 @@ impl Realm {
         Self::parse(&self.bytes(live)?, live)
     }
     fn parse(data: &[u8], base: &City) -> Result<Self, String> {
+        Self::parse_checkpoint(data, base, None)
+    }
+    fn parse_checkpoint(
+        data: &[u8],
+        base: &City,
+        prior: Option<Candidate>,
+    ) -> Result<Self, String> {
         let bad = "Invalid connected world";
         if data.len() < 21 || data.len() > MAX || &data[..8] != b"FO-CR001" {
             return Err(bad.into());
@@ -372,6 +379,18 @@ impl Realm {
         {
             return Err(bad.into());
         }
+        // Switching while paused normally changes only the book. The previous
+        // generation has just been decoded and checked under the same file
+        // lock. Transfer that validation only for identical payload bytes
+        // with identical boundaries. Recheck all book-to-city references.
+        let validated = prior.filter(|p| {
+            p.world.book.sizes == book.sizes
+                && p.raw
+                    .len()
+                    .checked_sub(4 + rest.len())
+                    .and_then(|start| p.raw.get(start..p.raw.len() - 4))
+                    == Some(rest)
+        });
         let mut slices = Vec::with_capacity(n);
         for (i, m) in book.members.iter().enumerate() {
             if m.id == 0
@@ -394,12 +413,16 @@ impl Realm {
         if !rest.is_empty() {
             return Err(bad.into());
         }
-        let towns = map_members(slices, data.len() > 2_000_000, |bytes| {
-            let mut city = City::new(base.world.seed, base.capacity);
-            city.civic = base.civic;
-            city.restore(bytes)?;
-            Ok(Some(city))
-        })?;
+        let towns = if let Some(p) = validated {
+            p.world.towns
+        } else {
+            map_members(slices, data.len() > 2_000_000, |bytes| {
+                let mut city = City::new(base.world.seed, base.capacity);
+                city.civic = base.civic;
+                city.restore(bytes)?;
+                Ok(Some(city))
+            })?
+        };
         for (m, c) in book.members.iter().zip(&towns) {
             let councils = &c.as_ref().unwrap().world.finance.councils;
             let mut ids = std::collections::BTreeSet::new();
@@ -540,7 +563,7 @@ impl Realm {
         self.book.generation = next;
         let result = (|| {
             let bytes = self.incremental(live, latest.as_ref())?;
-            drop(latest);
+
             let tmp = dir.join("realms.pending");
             // Validate the exact payload while the disk flushes it. Compare
             // every byte on disk before replacing either recovery checkpoint.
@@ -556,13 +579,13 @@ impl Realm {
                     let writer = std::thread::Builder::new()
                         .spawn_scoped(scope, store)
                         .map_err(io)?;
-                    let valid = Self::parse(&bytes, live).map(drop);
+                    let valid = Self::parse_checkpoint(&bytes, live, latest).map(drop);
                     writer.join().map_err(|_| "Checkpoint writer failed")??;
                     valid
                 })?;
             } else {
                 store()?;
-                Self::parse(&bytes, live)?;
+                Self::parse_checkpoint(&bytes, live, latest)?;
             }
             fs::rename(tmp, dest).map_err(io)
         })();
@@ -642,6 +665,34 @@ mod tests {
         live.world.finance.cash += 1;
         assert!(prior.reusable(1, &live).is_none());
         assert_eq!(w.incremental(&live, Some(&prior))?, w.bytes(&live)?);
+        Ok(())
+    }
+    #[test]
+    fn paused_switch_revalidates_book_and_detects_changed_payload() -> Result<(), String> {
+        let mut r = Realm::create(90);
+        r.add(trade::tests::village(), None)?;
+        r.add(trade::tests::village(), None)?;
+        let (mut r, live) = r.activate(0)?;
+        let raw = r.bytes(&live)?;
+        let prior = || -> Result<Candidate, String> {
+            Ok(Candidate {
+                path: PathBuf::new(),
+                world: Realm::parse(&raw, &live)?,
+                raw: raw.clone(),
+            })
+        };
+        r.visit(1);
+        let p = prior()?;
+        let ptr = p.world.towns.as_ptr();
+        let switched = Realm::parse_checkpoint(&r.bytes(&live)?, &live, Some(p))?;
+        assert_eq!(switched.book.active, 1);
+        assert_eq!(switched.towns.as_ptr(), ptr);
+        r.towns[1].as_mut().unwrap().world.economy.spares += 1;
+        let changed = r.bytes(&live)?;
+        let verified = Realm::parse_checkpoint(&changed, &live, Some(prior()?))?;
+        assert!(verified.town(&live, 1).world == r.town(&live, 1).world);
+        r.book.active = 99;
+        assert!(Realm::parse_checkpoint(&r.bytes(&live)?, &live, Some(prior()?)).is_err());
         Ok(())
     }
     #[test]
