@@ -706,9 +706,10 @@ impl City {
         for (&id, r) in &e.residents {
             let age = self.live_age(id);
             let adult = age.is_none_or(|a| a >= lives::span(r.ancestry).grown);
-            eligibility.push((adult, age.is_some_and(|a| a < 4 * lives::YEAR)));
+            let duty = self.on_duty(id);
+            eligibility.push((adult, age.is_some_and(|a| a < 4 * lives::YEAR), duty));
             let district = if adult
-                && !self.on_duty(id)
+                && !duty
                 && !protected
                     .as_ref()
                     .is_some_and(|workers| workers.contains(&id))
@@ -843,13 +844,13 @@ impl City {
             let Some(job) = r.job else {
                 continue;
             };
-            if matches!(sites[&job], Farms | Industry | Commerce)
-                && r.target == Some(job)
+            if r.target == Some(job)
                 && !r.blocked
                 && !r.shopping
                 && !r.leisure
                 && r.at == r.next
                 && entrance(self, job) == Some(r.at)
+                && matches!(sites[&job], Farms | Industry | Commerce)
                 && job_hours(job, sites[&job], e.short_shifts).contains(&self.minute())
             {
                 attending.insert(job);
@@ -1124,7 +1125,7 @@ impl City {
             self.invite_founders(&mut e);
         }
         debug_assert_eq!(e.residents.len(), eligibility.len());
-        for ((&id, r), (adult, toddler)) in e.residents.iter_mut().zip(eligibility) {
+        for ((&id, r), (adult, toddler, duty)) in e.residents.iter_mut().zip(eligibility) {
             if self.riding(id) {
                 continue;
             }
@@ -1132,19 +1133,17 @@ impl City {
             if advance {
                 r.at = r.next
             }
-            if e.life.shipment(id).is_none()
-                && !self.on_duty(id)
-                && e.production.delivery_step(self, id, r, advance)
-            {
+            let shipment = e.life.shipment(id);
+            if shipment.is_none() && !duty && e.production.delivery_step(self, id, r, advance) {
                 continue;
             }
             // Workshops send one parcel at shift end with a non-shopping worker.
             // Interrupted consignments return to the maker without creating another item.
-            if let Some((maker, dest)) = e.life.shipment(id) {
+            if let Some((maker, dest)) = shipment {
                 let connected = active.contains(&dest)
                     && r.job == Some(maker)
                     && network_for(self, dest) == network_for(self, home)
-                    && !self.on_duty(id)
+                    && !duty
                     && !r.shopping;
                 if connected && advance && entrance(self, dest) == Some(r.at) {
                     e.life.finish(id, true);
@@ -1161,7 +1160,7 @@ impl City {
                     r.target = Some(home);
                 }
             }
-            if self.on_duty(id) {
+            if duty {
                 r.target = None;
                 r.shopping = false;
                 r.leisure = false;
