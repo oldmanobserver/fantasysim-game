@@ -144,9 +144,8 @@ impl City {
         };
         let p = &c.world.economy.production;
         let hay = p
-            .lots
-            .values()
-            .any(|l| l.good == Good::Hay && p.available(l.place, Good::Hay) > 0);
+            .available_lots()
+            .any(|l| l.good == Good::Hay && l.units > 0);
         let now = self.region_tick();
         c.world
             .creator
@@ -193,11 +192,24 @@ impl City {
 
         let yard = &mut c.world.creator.depot;
         let p = &mut c.world.economy.production;
-        let hay = p
-            .lots
-            .values()
-            .find(|l| l.good == Good::Hay && p.available(l.place, Good::Hay) > 0)
-            .map(|l| l.place);
+        // Eligibility is based on free lots, but dispatch order uses the first
+        // historical lot at each site (including reserved or in-transit lots).
+        let mut stock = BTreeMap::<(Id, Good), u32>::new();
+        for l in p.available_lots().filter(|l| {
+            l.good == Good::Hay
+                || l.good == body
+                || l.good == Good::Tack
+                || (barge && l.good == Good::Boards)
+        }) {
+            *stock.entry((l.place, l.good)).or_default() += u32::from(l.units);
+        }
+        let site = |g| {
+            p.lots
+                .values()
+                .find(|l| l.good == g && stock.get(&(l.place, g)).is_some_and(|&n| n > 0))
+                .map(|l| l.place)
+        };
+        let hay = site(Good::Hay);
         if let Some(i) = yard.iter().position(|v| {
             v.body == body
                 && (if v.private { Some(v.owner) } else { None }) == private
@@ -216,17 +228,11 @@ impl City {
             return None;
         }
         let hay = hay?;
-        let site = |g| {
-            p.lots
-                .values()
-                .find(|l| l.good == g && p.available(l.place, g) > 0)
-                .map(|l| l.place)
-        };
         let place = site(body)?;
         let (builder, title) = p.body_lot(place, body)?;
         let tack = site(Good::Tack)?;
         let hull = if barge {
-            Some(site(Good::Boards).filter(|&i| p.available(i, Good::Boards) >= 12)?)
+            Some(site(Good::Boards).filter(|&i| stock[&(i, Good::Boards)] >= 12)?)
         } else {
             None
         };
