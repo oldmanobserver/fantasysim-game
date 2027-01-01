@@ -114,6 +114,40 @@ impl Meadow {
             self.menu.buttons.clear();
             return c.mesh;
         }
+        if m.page == ChooseStart {
+            c.rect([79., 111., 426., 498.], BG);
+            c.rect([82., 114., 420., 492.], GOLD);
+            c.panel([84., 116., 416., 488.], PINE);
+            c.center(292., 155., 3, "New Game", WHITE);
+            for (y, label, action, subtitle, detail) in [
+                (
+                    240.,
+                    "Tutorial Map",
+                    GuideStart,
+                    "Recommended for new players",
+                    "Meet your families and build your first town.",
+                ),
+                (
+                    380.,
+                    "Pick a Map",
+                    Pick,
+                    "Choose your own start",
+                    "Select terrain, a campsite and supplies.",
+                ),
+            ] {
+                c.button(
+                    [113., y, 358., 50.],
+                    label,
+                    action,
+                    f == Some(c.buttons.len()),
+                );
+                c.center(292., y + 59., 1, subtitle, GOLD);
+                c.center(292., y + 85., 0, detail, SOFT);
+            }
+            c.button([113., 530., 358., 42.], "Back", Back, f == Some(2));
+            self.menu.buttons = c.buttons;
+            return c.mesh;
+        }
         if m.page == Root && !m.playing {
             landing(&mut c, m);
             self.menu.buttons = c.buttons;
@@ -239,7 +273,7 @@ impl Meadow {
                 if resume {
                     "First Settlement   /   Open town guide"
                 } else {
-                    "First Settlement   /   40 chapters"
+                    "Tutorial Map"
                 },
                 if resume { ContinueSettlers } else { GuideStart },
                 f == Some(c.buttons.len()),
@@ -281,7 +315,8 @@ impl Meadow {
                 Confirm(RealmOp(_)) => "Connected Realms",
                 Root => "Alder Vale",
                 Visits => "Visit the World",
-                New => "New Game",
+                ChooseStart => "New Game",
+                New => "Pick a Map",
                 Load => "Load Game",
                 Save => "Save Game",
                 Settings(_) => "Settings",
@@ -292,49 +327,19 @@ impl Meadow {
                 Lessons | Closed => "",
             };
             if m.page == Root {
-                c.center(305., 72., 0, "F A N T A S Y    O B S E R V E R", GOLD);
-                crest(&mut c, 305., 150.);
-                c.center(305., 199., 3, title, WHITE);
-                let mut y = 282.;
-                let mut list = vec![];
-                if m.playing {
-                    list.push(("Return to Town", Resume));
-                    if self.can_save_town() && !self.in_district && self.studio.draft.is_none() {
-                        y -= 25.;
-                        list.push(("Save Game", Go(SaveGame)));
-                    }
-                } else if let Some(i) = m.latest() {
-                    list.push(("Continue", Read(i)));
-                    c.center(
-                        305.,
-                        247.,
-                        0,
-                        &format!(
-                            "Slot {}    {}",
-                            i + 1,
-                            m.slots.get(i).unwrap_or(&m.autosave).summary
-                        ),
-                        SOFT,
-                    );
-                } else {
-                    y += 30.;
+                crest(&mut c, 305., 128.);
+                c.center(305., 193., 3, "Town menu", WHITE);
+                let mut list = vec![("Return to Town", Resume)];
+                if self.can_save_town() && !self.in_district && self.studio.draft.is_none() {
+                    list.push(("Save Game", Go(SaveGame)));
                 }
-                list.extend([
-                    ("New Game", Go(NewGame)),
-                    ("Load Game", Go(LoadGame)),
-                    ("Settings", Go(Tab(0))),
-                    ("Quit", Quit),
-                ]);
-                let dense = list.len() == 8;
-                if dense {
-                    y = 244.;
+                list.push(("New Game", Go(NewGame)));
+                if m.latest().is_some() {
+                    list.push(("Load Game", Go(LoadGame)));
                 }
+                list.extend([("Settings", Go(Tab(0))), ("Quit", Quit)]);
                 for (i, (text, a)) in list.into_iter().enumerate() {
-                    row(&mut c, y, text, a, f.or(Some(0)));
-                    if i == 0 && !dense {
-                        y += 10.;
-                    }
-                    y += if dense { 48. } else { 49. };
+                    row(&mut c, 265. + i as f32 * 53., text, a, f);
                 }
                 c.center(
                     305.,
@@ -458,28 +463,10 @@ impl Meadow {
                             }
                             Err(e) => c.center(305., 400., 0, &e, GOLD),
                         }
-                        row(
-                            &mut c,
-                            453.,
-                            if m.pioneer_setup {
-                                "Begin guided journey"
-                            } else {
-                                "Set out"
-                            },
-                            Depart,
-                            f,
-                        );
+                        row(&mut c, 453., "Set out", Depart, f);
                         row(&mut c, 515., "Other starts", ExpeditionSetup, f);
                     }
                     New => {
-                        row(&mut c, 136., "First Settlement", GuideStart, f);
-                        c.center(
-                            305.,
-                            193.,
-                            0,
-                            "Meet the settlers   /   40 guided chapters",
-                            SOFT,
-                        );
                         row(&mut c, 219., "Founding expedition", ExpeditionSetup, f);
                         row(
                             &mut c,
@@ -490,14 +477,6 @@ impl Meadow {
                         );
                         row(&mut c, 343., "Free Play", Start(false), f);
                         c.center(305., 404., 0, "Terrain applies to Free Play only.", SOFT);
-                        row(&mut c, 437., "Tutorial chapters", Browse, f);
-                        c.center(
-                            305.,
-                            496.,
-                            0,
-                            "One connected journey or separate practice towns.",
-                            GOLD,
-                        );
                         row(
                             &mut c,
                             519.,
@@ -554,6 +533,7 @@ impl Meadow {
                                         | LivingStreet
                                         | Festival
                                         | Depart
+                                        | GuideStart
                                         | HouseWalk
                                         | Architecture
                                         | Neighbours
@@ -683,17 +663,7 @@ impl Meadow {
         if m.page == New && m.expedition_setup {
             c.panel([632., 91., 470., 545.], PINE);
             if m.roster {
-                c.text(
-                    656.,
-                    112.,
-                    1,
-                    if m.pioneer_setup {
-                        "Meet your settlers"
-                    } else {
-                        "Departure manifest"
-                    },
-                    GOLD,
-                );
+                c.text(656., 112., 1, "Departure manifest", GOLD);
                 c.button(
                     [656., 150., 174., 40.],
                     &format!(

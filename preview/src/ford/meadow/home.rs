@@ -21,6 +21,7 @@ enum Page {
     Atlas,
     Lessons,
     New,
+    ChooseStart,
     Save,
     Load,
     Settings(usize),
@@ -31,7 +32,7 @@ enum Action {
     RealmOp(atlas::Op),
     Go(PageLink),
     Resume,
-    Browse,
+    Pick,
     Launch(u8, bool),
     Skip(u8),
     Landscape,
@@ -114,7 +115,7 @@ pub(super) struct Menu {
     pub(super) root: PathBuf,
     progress: [tutorial::Progress; 11],
     expedition_setup: bool,
-    pioneer_setup: bool,
+
     origin: usize,
     tradition: usize,
     campsite: usize,
@@ -151,7 +152,7 @@ impl Menu {
     fn show(&mut self, page: Page) {
         self.page = page;
         self.buttons.clear();
-        self.focus = matches!(page, Root | Lessons | Visits).then_some(0);
+        self.focus = matches!(page, Root | Lessons | Visits | ChooseStart | New).then_some(0);
         self.note.clear();
         self.binding = None;
     }
@@ -207,6 +208,19 @@ impl Meadow {
         }
         Ok((town, party))
     }
+    fn tutorial_party(&self) -> Result<(City, settlers::Camp), String> {
+        let mut town = City::new_game(46, self.city.capacity);
+        town.civic = self.city.civic;
+        let party = settlers::Camp::assemble(
+            settlers::Scenario::Homesteaders,
+            &mut town,
+            tile(41, 48).unwrap(),
+            255,
+            2,
+            false,
+        )?;
+        Ok((town, party))
+    }
     fn blank(&self) -> City {
         let mut city = City::new_game(self.menu.seed, self.city.capacity);
         city.civic = self.city.civic;
@@ -257,7 +271,7 @@ impl Meadow {
     }
     pub(super) fn capture_new(&mut self) {
         self.title_scene();
-        self.enter(New);
+        self.enter(ChooseStart);
     }
     pub(super) fn capture_options(&mut self) {
         self.title_scene();
@@ -678,6 +692,8 @@ impl Meadow {
                 Atlas if std::mem::take(&mut self.menu.crisis_open) => self.enter(Atlas),
                 Atlas if std::mem::take(&mut self.menu.frontier_open) => self.enter(Atlas),
                 Atlas if self.menu.agreement.take().is_some() => self.enter(Atlas),
+                New if std::mem::take(&mut self.menu.expedition_setup) => self.enter(New),
+                New => self.enter(ChooseStart),
                 Root if self.menu.playing => self.enter(Closed),
                 Root => self.choose_home(Quit),
                 _ => self.enter(Root),
@@ -694,8 +710,8 @@ impl Meadow {
                 | observer_sim::meadow::connected::Policy::Release,
             )) => true,
             RealmOp(atlas::Op::Visit(_)) => self.menu.playing && self.realm.is_none(),
-            FieldTrip(_) | Depart | Start(_) | LivingStreet | Festival | Neighbours
-            | Architecture | HouseWalk | ExtendedTour | Read(_) => self.menu.playing,
+            FieldTrip(_) | Depart | GuideStart | Start(_) | LivingStreet | Festival
+            | Neighbours | Architecture | HouseWalk | ExtendedTour | Read(_) => self.menu.playing,
             Write(i) => self.menu.slots[i].occupied,
             Quit => true,
             _ => false,
@@ -715,6 +731,7 @@ impl Meadow {
                 action,
                 FieldTrip(_)
                     | Depart
+                    | GuideStart
                     | Start(_)
                     | LivingStreet
                     | Festival
@@ -734,7 +751,7 @@ impl Meadow {
         }
         match action {
             RealmOp(op) => self.realm_op(op),
-            Browse => self.open_chapters(),
+
             Launch(n, resume) => self.launch_chapter(n, resume),
             Skip(n) => {
                 let p = &mut self.menu.progress[n as usize - 1];
@@ -757,21 +774,7 @@ impl Meadow {
                 self.access.help = false;
                 self.enter(Closed);
             }
-            GuideStart => {
-                self.enter(New);
-                self.menu.expedition_setup = true;
-                self.menu.pioneer_setup = true;
-                self.menu.roster = true;
-                self.menu.origin = 1;
-                self.menu.tradition = 8;
-                self.menu.group = 0;
-                self.menu.campsite = 0;
-                self.menu.extra_seed = false;
-                self.menu.extra_tools = false;
-                self.menu.training.fill(0);
-            }
             ExpeditionSetup => {
-                self.menu.pioneer_setup = false;
                 self.menu.expedition_setup = !self.menu.expedition_setup;
             }
             Origin => {
@@ -808,12 +811,16 @@ impl Meadow {
                 }
                 Err(e) => self.menu.note = e,
             },
-            Depart => match self.prepare_party() {
+            GuideStart | Depart => match if action == GuideStart {
+                self.tutorial_party()
+            } else {
+                self.prepare_party()
+            } {
                 Ok((mut town, camp)) => {
                     let at = camp.site;
                     let manifest = camp.summary();
                     town.world.camp = Some(camp);
-                    if self.menu.pioneer_setup {
+                    if action == GuideStart {
                         town.world.pioneers = Some(PioneerRecord {
                             chapter: 1,
                             ..Default::default()
@@ -822,7 +829,11 @@ impl Meadow {
                     town.world.family_plots = true;
                     town.welcome_all_peoples();
                     town.start_residential_growth();
-                    town.found_region(self.menu.extent);
+                    town.found_region(if action == GuideStart {
+                        province::Extent::Kingdom
+                    } else {
+                        self.menu.extent
+                    });
                     self.install(town, false);
                     self.paused = true;
                     self.tool = Inspect;
@@ -837,9 +848,9 @@ impl Meadow {
                 Err(e) => self.menu.note = e,
             },
             Go(Catalogue) => self.enter(Visits),
-            Go(NewGame) => {
+            Go(NewGame) => self.enter(ChooseStart),
+            Pick => {
                 self.menu.expedition_setup = false;
-                self.menu.pioneer_setup = false;
                 self.enter(New)
             }
             Go(SaveGame) => self.slots(true),
@@ -1013,9 +1024,9 @@ impl Meadow {
                 if let Some(i) = self.menu.session.drag {
                     self.slide(i, x)
                 }
-                let focus = self
-                    .menu_hit()
-                    .or_else(|| matches!(self.menu.page, Root | Lessons).then_some(0));
+                let focus = self.menu_hit().or_else(|| {
+                    matches!(self.menu.page, Root | Lessons | ChooseStart | New).then_some(0)
+                });
                 if focus != self.menu.focus {
                     self.menu.focus = focus;
                     self.hud = true;

@@ -17,6 +17,7 @@ fn front_door_round_trip() {
     assert!(g.menu.latest().is_none());
     for page in [
         Root,
+        ChooseStart,
         Visits,
         New,
         Lessons,
@@ -760,10 +761,24 @@ fn guided_homesteaders_launch() {
     g.choose_home(Go(NewGame));
     g.home_draw();
     assert!(g.menu.buttons[0].1 == GuideStart);
-    assert!(g.menu.buttons.iter().any(|b| b.1 == Start(true)));
+    assert!(g
+        .menu
+        .buttons
+        .iter()
+        .map(|b| b.1)
+        .eq([GuideStart, Pick, Back]));
+    g.choose_home(Pick);
+    assert!(g.menu.page == New);
+    g.menu.landscape = Landform::Ridges;
+    g.menu.seed = 87;
+    g.menu.origin = 4;
+    g.menu.group = 1;
+    g.choose_home(Back);
+    assert!(g.menu.page == ChooseStart);
     g.choose_home(GuideStart);
-    assert!(g.menu.roster && g.menu.tradition == 8);
-    g.choose_home(Depart);
+    assert!(g.menu.page == Closed);
+    assert_eq!(g.city.world.landform, Landform::Vale);
+    assert_eq!(g.city.world.seed, 46);
     assert_eq!(g.city.world.pioneers.unwrap().chapter, 1);
     let camp = g.city.world.camp.as_ref().unwrap();
     assert!(g.paused && g.selected == Some(camp.site));
@@ -774,7 +789,6 @@ fn settled_start() -> Meadow {
     let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
     g.size = (1280, 720);
     g.choose_home(GuideStart);
-    g.choose_home(Depart);
     g
 }
 #[test]
@@ -827,9 +841,9 @@ fn capture_first_settlement() -> Result<(), Box<dyn std::error::Error>> {
     println!("{}", out.display());
     for name in ["new", "party", "camp", "selected", "story", "index"] {
         match name {
-            "new" => g.enter(New),
-            "party" => g.choose_home(GuideStart),
-            "camp" => g.choose_home(Depart),
+            "new" => g.enter(ChooseStart),
+            "party" => g.choose_home(Pick),
+            "camp" => g.choose_home(GuideStart),
             "selected" => g.act(Button::Follow(Focus::Person(
                 *g.city
                     .world
