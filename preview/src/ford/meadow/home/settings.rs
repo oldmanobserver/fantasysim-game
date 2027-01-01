@@ -509,7 +509,11 @@ impl Meadow {
             }
         }
         let interval = self.menu.prefs.data.autosave;
-        if play && interval != 0 && !self.menu.root.as_os_str().is_empty() {
+        if play
+            && self.menu.review.is_none()
+            && interval != 0
+            && !self.menu.root.as_os_str().is_empty()
+        {
             s.elapsed += dt;
             if s.elapsed >= 300. * interval as f32 {
                 s.elapsed = 0.;

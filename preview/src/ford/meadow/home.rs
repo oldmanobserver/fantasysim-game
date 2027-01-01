@@ -92,6 +92,7 @@ pub(super) struct Menu {
     page: Page,
     back: Page,
     playing: bool,
+    review: Option<(Action, u16, u64, u64)>,
     exit: bool,
     buttons: Vec<([f32; 4], Action)>,
     focus: Option<usize>,
@@ -361,6 +362,7 @@ impl Meadow {
         next.menu.session.elapsed = 0.;
         next.menu.preview = None;
         next.menu.playing = true;
+        next.menu.review = None;
         next.menu.show(Closed);
         next.size = self.size;
         next.cursor = self.cursor;
@@ -454,6 +456,12 @@ impl Meadow {
         );
         g.save_frame(&color, out, &format!("visit-{n}"))?;
         Ok(())
+    }
+    fn install_visit(&mut self, city: City, action: Action) {
+        let e = &city.world.economy;
+        let start = (action, city.district_number(), e.received, e.consumed);
+        self.install(city, false);
+        self.menu.review = Some(start);
     }
     fn choose_home(&mut self, action: Action) {
         self.hud = true;
@@ -556,7 +564,7 @@ impl Meadow {
             Campsite => self.menu.campsite = (self.menu.campsite + 1) % 3,
             FieldTrip(n) => match self.field_trip(n) {
                 Ok((city, at, tip)) => {
-                    self.install(city, false);
+                    self.install_visit(city, action);
                     self.paused = true;
                     self.tool = Inspect;
                     self.selected = Some(at);
@@ -613,7 +621,7 @@ impl Meadow {
             }
             Neighbours => match super::atlas::neighbour_visit(self.city.capacity) {
                 Ok(city) => {
-                    self.install(city, false);
+                    self.install_visit(city, action);
                     self.paused = true;
                     self.tool = Inspect;
                     self.atlas_action(super::atlas::Op::Toggle);
@@ -627,7 +635,7 @@ impl Meadow {
             Architecture | HouseWalk => match City::house_walk(self.city.capacity) {
                 Ok(mut city) => {
                     city.open_province(self.menu.extent);
-                    self.install(city, false);
+                    self.install_visit(city, action);
                     self.paused = true;
                     self.tool = Inspect;
                     self.tray = 0;
@@ -645,7 +653,7 @@ impl Meadow {
             },
             Festival => match City::league_visit(self.city.capacity, self.menu.extent) {
                 Ok(city) => {
-                    self.install(city, false);
+                    self.install_visit(city, action);
                     self.paused = true;
                     self.tool = Inspect;
                     self.frame_match();
@@ -658,7 +666,7 @@ impl Meadow {
             },
             LivingStreet => match City::living_street(self.city.capacity) {
                 Ok(city) => {
-                    self.install(city, false);
+                    self.install_visit(city, action);
                     self.paused = true;
                     self.frame_family_house();
                     self.tool = Inspect;
@@ -704,6 +712,13 @@ impl Meadow {
                         self.menu.note = e;
                     }
                 }
+            }
+            Write(i)
+                if self.menu.review.is_some()
+                    && slot_path(&self.menu.root, i).join("meadow.sav").exists() =>
+            {
+                self.slots(true);
+                self.menu.note = "Visit / Choose an empty slot to keep this town".into();
             }
             Write(i) => match self.save_town(&slot_path(&self.menu.root, i)) {
                 Ok(()) => {

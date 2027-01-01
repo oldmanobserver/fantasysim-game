@@ -650,3 +650,26 @@ fn catalogue_controls_and_clocks() {
         }
     }
 }
+#[test]
+fn visit_review_restart_and_cancel() {
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    g.choose_home(FieldTrip(2));
+    assert!(g.menu.review.is_some());
+    let start = g.city.encode().unwrap();
+    g.city.step();
+    let later = g.city.encode().unwrap();
+    assert_ne!(start, later);
+    g.enter(Root);
+    g.home_draw();
+    assert!(g.menu.buttons.iter().any(|b| b.1 == FieldTrip(2)));
+    g.choose_home(FieldTrip(2));
+    g.choose_home(Back);
+    assert_eq!(later, g.city.encode().unwrap());
+    g.choose_home(FieldTrip(2));
+    g.choose_home(Accept);
+    assert_eq!(start, g.city.encode().unwrap());
+    assert!(g.paused);
+    g.choose_home(Start(false));
+    g.choose_home(Accept);
+    assert!(g.menu.review.is_none());
+}

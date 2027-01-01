@@ -574,6 +574,33 @@ impl Meadow {
                 f == Some(c.buttons.len()),
             );
         }
+        if let (Root, Some((action, site, received, consumed))) = (m.page, m.review) {
+            c.panel([632., 430., 470., 205.], PINE);
+            c.text(656., 450., 1, "Since arrival", GOLD);
+            let line = if let Some(city) = self
+                .city
+                .regional_city(site)
+                .or_else(|| (self.city.district_number() == site).then_some(&self.city))
+            {
+                let e = &city.world.economy;
+                format!(
+                    "Map {} / Food received {} / Eaten {}",
+                    site + 1,
+                    e.received.saturating_sub(received),
+                    e.consumed.saturating_sub(consumed)
+                )
+            } else {
+                "Opening district unavailable".into()
+            };
+            c.fitted(656., 486., 418., 0, &line, WHITE);
+            c.text(656., 521., 0, "Autosave off / Save to an empty slot", SOFT);
+            c.button(
+                [656., 561., 418., 43.],
+                "Restart visit",
+                action,
+                f == Some(c.buttons.len()),
+            );
+        }
         if m.page == New && m.expedition_setup {
             c.panel([632., 91., 470., 545.], PINE);
             if m.roster {
