@@ -73,6 +73,8 @@ struct State {
     #[serde(default)]
     traffic: freight::Traffic,
     #[serde(default)]
+    wards: BTreeMap<u16, u16>,
+    #[serde(default)]
     chronicle: festival::Chronicle,
 }
 #[derive(Clone)]
@@ -102,6 +104,7 @@ impl City {
                 epochs: BTreeMap::from([(active, 0)]),
                 wagons: Vec::new(),
                 traffic: Default::default(),
+                wards: BTreeMap::new(),
                 chronicle: Default::default(),
             },
             others: BTreeMap::new(),
@@ -204,6 +207,8 @@ impl City {
             .ok_or("Missing district epoch")?;
         if now > u64::MAX / 2
             || !atlas.valid_loads(now)
+            || !atlas.valid_wards()
+            || others.values().any(|w| w.independent != town.independent)
             || atlas.epochs.len() != others.len() + 1
             || atlas.epochs.values().any(|n| n % 720 != 0)
             || atlas.active >= count

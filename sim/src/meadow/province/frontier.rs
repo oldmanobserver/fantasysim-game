@@ -25,7 +25,7 @@ impl City {
     }
     pub fn town_name(&self, site: u16) -> Option<String> {
         self.regional_city(site)?;
-        Some(self.survey(site)?.name)
+        Some(self.survey(self.settlement_root(site)?)?.name)
     }
     /// One entry per physical road crossing, west to east or north to south.
     pub fn regional_links(&self) -> Vec<(u16, Id, u16, Id)> {
@@ -93,5 +93,122 @@ fn player_settlements_start_alone_and_remain_independent() -> Result<(), String>
         .regional_city(copy.capital_number())
         .unwrap()
         .region_independent());
+    Ok(())
+}
+
+/// A settlement can grow across the atlas without invalidating local tile ids.
+/// Ward accounts are local. Totals roll up across the settlement.
+impl State {
+    fn root(&self, site: u16) -> u16 {
+        self.wards.get(&site).copied().unwrap_or(site)
+    }
+    fn adjacent(&self, a: u16, b: u16) -> bool {
+        let n = self.size.side();
+        (a % n).abs_diff(b % n) + (a / n).abs_diff(b / n) == 1
+    }
+    pub(super) fn valid_wards(&self) -> bool {
+        let mut reached = std::collections::BTreeSet::new();
+        let mut queue = Vec::new();
+        for (&member, &root) in &self.wards {
+            if !self.epochs.contains_key(&member)
+                || !self.epochs.contains_key(&root)
+                || self.wards.contains_key(&root)
+            {
+                return false;
+            }
+            if reached.insert(root) {
+                queue.push(root);
+            }
+        }
+        let roots = queue.len();
+        let n = self.size.side();
+        while let Some(i) = queue.pop() {
+            for next in [i.wrapping_sub(n), i + n, i.wrapping_sub(1), i + 1] {
+                if next < n * n
+                    && self.adjacent(i, next)
+                    && self.wards.get(&next) == Some(&self.root(i))
+                    && reached.insert(next)
+                {
+                    queue.push(next);
+                }
+            }
+        }
+        reached.len() == roots + self.wards.len()
+    }
+}
+impl City {
+    pub fn settlement_root(&self, site: u16) -> Option<u16> {
+        self.regional_city(site)?;
+        Some(self.province.as_ref()?.state.root(site))
+    }
+    pub fn can_extend(&self, site: u16) -> bool {
+        let Some(p) = &self.province else {
+            return false;
+        };
+        let s = &p.state;
+        self.world.independent
+            && site < s.size.side().pow(2)
+            && !s.epochs.contains_key(&site)
+            && s.epochs
+                .keys()
+                .any(|&i| s.adjacent(i, site) && s.root(i) == s.root(s.active))
+    }
+    pub fn extend_town(&mut self, site: u16) -> Result<(), String> {
+        if !self.can_extend(site) {
+            return Err("Select unclaimed land adjoining your town".into());
+        }
+        let root = self.settlement_root(self.district_number()).unwrap();
+        self.enter_district(site)?;
+        self.province
+            .as_mut()
+            .unwrap()
+            .state
+            .wards
+            .insert(site, root);
+        Ok(())
+    }
+    pub fn settlement_totals(&self, site: u16) -> Option<(usize, u64, i64)> {
+        let root = self.settlement_root(site)?;
+        let s = &self.province.as_ref()?.state;
+        let mut result = (0usize, 0u64, 0i64);
+        for &i in s.epochs.keys().filter(|&&i| s.root(i) == root) {
+            let c = self.regional_city(i)?;
+            result.0 += 1;
+            result.1 += u64::from(c.total.people);
+            result.2 = result.2.saturating_add(c.world.finance.cash);
+        }
+        Some(result)
+    }
+}
+#[test]
+fn adjacent_wards_grow_across_boundaries() -> Result<(), String> {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.found_region(Extent::Village);
+    let capital = c.district_number();
+    assert!(c.extend_town(0).is_err());
+    c.extend_town(capital + 1)?;
+    c.extend_town(capital + 2)?;
+    assert!(!c.can_extend(capital + 3)); // wrap at east edge
+    assert!(!c.can_extend(capital + 1)); // occupied
+    assert_eq!(c.town_name(capital), c.town_name(capital + 2));
+    let a = tile(44, 46).unwrap();
+    c.author(creator::Action::Village, a, a)?;
+    for _ in 0..800 {
+        c.step();
+    }
+    c.enter_district(0)?;
+    assert_eq!(c.settlement_totals(0).unwrap().0, 1);
+    let data = c.encode()?;
+    c.restore(&data)?;
+    let (wards, people, _) = c.settlement_totals(capital).unwrap();
+    assert_eq!((wards, people), (3, c.region_totals().1));
+    assert!(people > 0);
+    c.province
+        .as_mut()
+        .unwrap()
+        .state
+        .wards
+        .remove(&(capital + 1));
+    assert!(c.restore(&c.encode()?).is_err());
     Ok(())
 }
