@@ -224,6 +224,7 @@ pub struct Meadow {
     hover: Option<Id>,
     pan: bool,
     orbit: bool,
+    pick_pending: bool,
     control: bool,
     shift: bool,
     flight: flight::Flight,
@@ -349,6 +350,7 @@ impl Meadow {
             hover: None,
             pan: false,
             orbit: false,
+            pick_pending: false,
             shift: false,
             control: false,
             flight: Default::default(),
@@ -1633,6 +1635,9 @@ impl Meadow {
         }
     }
     pub fn event(&mut self, event: &WindowEvent) {
+        if !matches!(event, WindowEvent::CursorMoved { .. }) {
+            self.flush_pick();
+        }
         if let WindowEvent::KeyboardInput { event: key, .. } = event {
             if !key.state.is_pressed() {
                 if let PhysicalKey::Code(k) = key.physical_key {
@@ -1959,14 +1964,9 @@ impl Meadow {
                 self.hud |= matches!(self.tray, 3 | 7) && previous_button != self.button();
                 let (dx, dy) = (x - self.cursor.0, y - self.cursor.1);
                 self.drag_view(dx, dy);
-                let h = self.hit();
-                if let Some(id) = h {
-                    self.road_sample(id);
-                }
-                if h != self.hover {
-                    self.mark = true;
-                    self.hover = h;
-                    self.hud |= self.stroke.is_some() || matches!(self.tray, 3 | 7);
+                self.pick_pending = true;
+                if self.stroke.is_some() || !(self.pan || self.orbit) {
+                    self.flush_pick();
                 }
             }
             WindowEvent::MouseWheel { delta, .. } => {

@@ -46,3 +46,31 @@ fn snapshot_survives_another_step() {
     assert_eq!(tick + 1., m.time());
     assert_ne!(camera.radius, m.surface_camera().radius);
 }
+impl Meadow {
+    pub(super) fn flush_pick(&mut self) {
+        if !std::mem::take(&mut self.pick_pending) {
+            return;
+        }
+        let h = self.hit();
+        if let Some(id) = h {
+            self.road_sample(id);
+        }
+        if h != self.hover {
+            self.mark = true;
+            self.hover = h;
+            self.hud |= self.stroke.is_some() || matches!(self.tray, 3 | 7);
+        }
+    }
+}
+#[test]
+fn final_drag_pick_uses_last_camera() {
+    let mut m = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    m.pick_pending = true;
+    m.pan = true;
+    m.drag_view(12., 23.);
+    m.drag_view(20., 9.);
+    let hit = m.hit();
+    m.flush_pick();
+    assert!(!m.pick_pending);
+    assert_eq!(m.hover, hit);
+}
