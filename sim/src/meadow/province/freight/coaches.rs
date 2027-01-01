@@ -272,6 +272,9 @@ impl City {
         fleet.retain_mut(|r| {
             if r.wait > 0 {
                 r.wait -= 1;
+                if r.wait == 0 && r.returning && matches!(r.outing, passengers::Outing::School) {
+                    self.release_desk(r);
+                }
                 return true;
             }
             let (site, i) = r.next();

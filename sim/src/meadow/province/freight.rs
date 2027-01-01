@@ -7,6 +7,21 @@ mod coaches;
 mod market;
 mod passengers;
 mod specialty;
+impl City {
+    pub(in crate::meadow::province) fn team_coach(
+        &mut self,
+        _from: u16,
+        _to: u16,
+        _stadium: Id,
+    ) -> bool {
+        false
+    }
+}
+impl City {
+    pub fn regional_water_links(&self) -> Vec<(u16, u16)> {
+        Vec::new()
+    }
+}
 pub(super) use coaches::Traffic;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -166,7 +181,7 @@ impl City {
     pub(in crate::meadow) fn unload_wagons(&mut self) {
         self.review_region();
         self.advance_fleet();
-        if self.region_independent() && self.region_tick() % 720 == 240 {
+        if self.region_independent() && matches!(self.region_tick() % 720, 0 | 240) {
             self.book_outings();
         }
         if self.region_independent() && self.region_tick() % 720 == 12 {

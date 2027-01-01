@@ -7,6 +7,7 @@ pub(super) enum Outing {
     Tavern,
     Skyball,
     Festival,
+    School,
 }
 impl Outing {
     pub(super) fn label(self) -> &'static str {
@@ -15,6 +16,7 @@ impl Outing {
             Self::Tavern => "Tavern",
             Self::Skyball => "Skyball",
             Self::Festival => "Festival",
+            Self::School => "School",
         }
     }
 }
@@ -92,7 +94,9 @@ impl City {
             return false;
         };
         // Book only an arrival before the last evening admission.
-        if road.len() > 135 {
+        let minutes = 2 * road.len().saturating_sub(1).max(44);
+        let arrival = self.regional_city(to).unwrap().minute() as usize + minutes;
+        if !(1020..=1230).contains(&arrival) {
             return false;
         }
         let wait = 45usize.saturating_sub(road.len()) as u16;
@@ -128,7 +132,12 @@ impl City {
         }
         for (from, targets) in destinations {
             for (_, to) in targets {
-                if self.excursion(from, to) {
+                let school = self.region_tick().is_multiple_of(720);
+                if if school {
+                    self.exchange(from, to)
+                } else {
+                    self.excursion(from, to)
+                } {
                     break;
                 }
             }
@@ -138,6 +147,29 @@ impl City {
         let home = r.road[0].0;
         let dest = r.current().0;
         let id = r.passenger.unwrap();
+        let town = self.regional_city(dest).unwrap();
+        let minute = town.minute();
+        let study = matches!(r.outing, Outing::School);
+        let close = if study { 900 } else { 1260 };
+        let open = if study { 480 } else { 1020 };
+        let valid = r.venue.is_some_and(|i| match r.outing {
+            Outing::School => {
+                town.staffed(i) && town.world.lots.get(&i).is_some_and(|l| l.kind == School)
+            }
+            Outing::Skyball | Outing::Festival => town.visitor_event().is_some_and(|(j, _)| j == i),
+            _ => town
+                .world
+                .lots
+                .get(&i)
+                .is_some_and(|l| l.kind == Commerce && l.built()),
+        });
+        if !(open..close).contains(&minute) || !valid {
+            if study {
+                self.release_desk(r);
+            }
+            r.returning = true;
+            return;
+        }
         let mut p = self.province.take().unwrap();
         let c = if home == p.state.active {
             &mut *self
@@ -146,7 +178,7 @@ impl City {
         };
         let day = c.day();
         if let Some(rider) = c.world.economy.residents.get_mut(&id) {
-            if rider.leisure_day != day {
+            if !study && rider.leisure_day != day {
                 rider.leisure_day = day;
                 rider.leisure_visits = rider.leisure_visits.saturating_add(1);
             }
@@ -166,10 +198,11 @@ impl City {
         }
         self.province = Some(p);
         r.returning = true;
-        r.wait = match r.outing {
+        r.wait = ((close - minute) / 2).min(match r.outing {
+            Outing::School => 210,
             Outing::Skyball | Outing::Festival => 60,
             _ => 20,
-        };
+        });
     }
 }
 #[test]
@@ -178,26 +211,162 @@ fn coach_returns_its_named_passenger() -> Result<(), String> {
     let mut boarded = false;
     for _ in 0..220 {
         c.step();
-        if c.excursion(from, to) {
+        if c.regional_riders().iter().any(|x| x.0 == from) || c.excursion(from, to) {
             boarded = true;
             break;
         }
     }
     assert!(boarded);
-    let id = c.regional_riders()[0].1;
+    let id = c
+        .regional_riders()
+        .into_iter()
+        .find(|x| x.0 == from)
+        .unwrap()
+        .1;
     assert!(c.regional_city(from).unwrap().riding(id));
     c.restore(&c.encode()?)?;
     for _ in 0..160 {
-        if !c.regional_visitors().is_empty() {
+        if c.regional_visitors().iter().any(|v| v.2 == to) {
             break;
         }
-        c.advance_fleet();
+        c.step();
     }
-    assert_eq!(c.regional_visitors()[0].2, to);
+    assert!(c.regional_visitors().iter().any(|v| v.2 == to));
     for _ in 0..200 {
         c.advance_fleet();
     }
     assert!(!c.regional_city(from).unwrap().riding(id));
     assert!(c.regional_riders().is_empty());
+    Ok(())
+}
+impl City {
+    fn exchange(&mut self, from: u16, to: u16) -> bool {
+        let home = self.regional_city(from).unwrap();
+        let school = self.regional_city(to).unwrap();
+        let Some((&id, r)) = home.world.economy.residents.iter().find(|&(&id, r)| {
+            r.job.is_none()
+                && r.at == r.next
+                && home.door(r.home) == Some(r.at)
+                && !home.can_work(id, r.ancestry)
+                && home.live_age(id).is_some_and(|age| age >= 6 * lives::YEAR)
+                && !home.riding(id)
+                && !r.shopping
+                && r.basket == 0
+                && !home.recovering(id)
+                && !home.world.lots.iter().any(|(&i, l)| {
+                    l.kind == School
+                        && home.staffed(i)
+                        && home.district(i) == home.district(r.home)
+                        && home.world.civics.get(i).permits(r.ancestry)
+                })
+        }) else {
+            return false;
+        };
+        let Some(venue) = school.world.lots.iter().find_map(|(&i, l)| {
+            if l.kind != School
+                || !l.built()
+                || !school.staffed(i)
+                || !school.world.civics.get(i).permits(r.ancestry)
+            {
+                return None;
+            }
+            let e = &school.world.economy;
+            let used = e
+                .residents
+                .values()
+                .filter(|v| v.target == Some(i) && v.job != Some(i))
+                .count()
+                + usize::from(e.exchange_desks.get(&i).copied().unwrap_or(0));
+            (used < usize::from(school.classroom_desks(i))).then_some(i)
+        }) else {
+            return false;
+        };
+        let Some(door) = school.door(venue) else {
+            return false;
+        };
+        let Some(road) = self.route((from, r.at), (to, door)) else {
+            return false;
+        };
+        let arrival = school.minute() as usize + road.len() * 2;
+        if !(480..780).contains(&arrival) {
+            return false;
+        }
+        let mut p = self.province.take().unwrap();
+        let c = if from == p.state.active {
+            &mut *self
+        } else {
+            p.others.get_mut(&from).unwrap()
+        };
+        c.world.passengers.insert(id);
+        c.undo.clear();
+        c.redo.clear();
+        let dest = if to == p.state.active {
+            &mut *self
+        } else {
+            p.others.get_mut(&to).unwrap()
+        };
+        *dest.world.economy.exchange_desks.entry(venue).or_default() += 1;
+        dest.undo.clear();
+        dest.redo.clear();
+        p.state.traffic.fleet.push(Rig {
+            road,
+            index: 0,
+            passenger: Some(id),
+            tools: false,
+            outing: Outing::School,
+            venue: Some(venue),
+            returning: false,
+            wait: 1,
+        });
+        self.province = Some(p);
+        true
+    }
+    pub(super) fn release_desk(&mut self, r: &Rig) {
+        let Some(venue) = r.venue else { return };
+        let site = r.current().0;
+        let c = if site == self.district_number() {
+            &mut *self
+        } else {
+            self.province
+                .as_mut()
+                .unwrap()
+                .others
+                .get_mut(&site)
+                .unwrap()
+        };
+        let desks = &mut c.world.economy.exchange_desks;
+        if let Some(n) = desks.get_mut(&venue) {
+            *n = n.saturating_sub(1);
+            if *n == 0 {
+                desks.remove(&venue);
+            }
+        }
+        c.undo.clear();
+        c.redo.clear();
+    }
+}
+#[test]
+fn lessons_release_reserved_desks_at_dismissal() -> Result<(), String> {
+    let (mut city, from, to) = market::pair()?;
+    let i = tile(11, 45).unwrap();
+    city.world.economy.exchange_desks.insert(i, 1);
+    city.province
+        .as_mut()
+        .unwrap()
+        .state
+        .traffic
+        .fleet
+        .push(Rig {
+            road: vec![(from, 46 * SIDE + SIDE - 1), (to, 46 * SIDE)],
+            index: 1,
+            passenger: Some(1),
+            tools: false,
+            outing: Outing::School,
+            venue: Some(i),
+            returning: true,
+            wait: 1,
+        });
+    city.advance_fleet();
+    assert!(city.world.economy.exchange_desks.is_empty());
     Ok(())
 }

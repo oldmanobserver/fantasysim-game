@@ -27,6 +27,8 @@ pub struct Economy {
     pub short_shifts: bool,
     pub shift_harvest: u64,
     pub residents: BTreeMap<u64, Resident>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) exchange_desks: BTreeMap<Id, u8>,
     pub deliveries: BTreeMap<Id, Delivery>,
     pub stock: BTreeMap<Id, u32>,
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -937,7 +939,8 @@ impl City {
         if (470..900).contains(&self.minute()) {
             for &site in &active {
                 if sites[&site] == School {
-                    let seats = self.classroom_desks(site);
+                    let visitors = e.exchange_desks.get(&site).copied().unwrap_or(0);
+                    let seats = self.classroom_desks(site).saturating_sub(visitors);
                     if let Some(d) = network_for(self, site) {
                         classrooms.entry(d).or_default().push((site, seats));
                     }
