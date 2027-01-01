@@ -77,7 +77,7 @@ impl Meadow {
             (Road, 1, 5, 45, 5),
             (Homes, 1, 6, 12, 8),
             (Farms, 1, 1, 4, 4),
-            (Commerce, 18, 3, 19, 4),
+            (Commerce, 16, 3, 17, 4),
             (Industry, 36, 3, 37, 4),
             (Clinic, 40, 4, 40, 4),
             (School, 43, 4, 43, 4),
@@ -156,6 +156,10 @@ fn visits_round_trip() -> Result<(), String> {
     for (n, name) in NAMES.iter().enumerate() {
         let (mut c, at, _) = g.field_trip(n).map_err(|e| format!("{name} {e}"))?;
         assert!(at < PLANE);
+        if n == 2 {
+            assert_eq!(c.venue_kind(at), "Market");
+            assert!(c.world.economy.stock.get(&at).is_some_and(|&q| q > 0));
+        }
         if n == 7 {
             assert!(c.founders_day());
             assert!(c.world.economy.residents.keys().any(|&id| c

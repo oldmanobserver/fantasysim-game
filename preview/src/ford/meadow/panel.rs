@@ -951,12 +951,14 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                             stock,
                             if city.hungry(id) { " / Hungry" } else { "" }
                         ),
-                        Farms | Commerce | Industry => city.output_line(id),
+                        Commerce => format!("Food {stock} / {}", city.output_line(id)),
+                        Farms | Industry => city.output_line(id),
                         _ => String::new(),
                     };
                     let production = city.production_summary(id);
-                    let summary = if matches!(l.kind, Farms | Industry | Commerce)
-                        || production.starts_with("Home tailor")
+                    let summary = if !production.is_empty()
+                        && (matches!(l.kind, Farms | Industry | Commerce)
+                            || production.starts_with("Home tailor"))
                     {
                         format!("{info} / {production}")
                     } else {
