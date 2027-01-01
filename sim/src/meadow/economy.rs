@@ -415,25 +415,10 @@ impl City {
             .filter_map(|&k| Some((k, self.estate_round(k)?)))
             .collect();
         let mut e = std::mem::take(&mut self.world.economy);
-        let mut sites = BTreeMap::new();
-        let mut dwelling_count = 0;
-        // The plot roster is fixed through the resident passes. Large towns
-        // can share one direct lookup per address across workers and shoppers.
-        let mut fronts = if e.residents.len() >= 256 {
-            vec![SIZE; usize::from(SIZE)]
-        } else {
-            Vec::new()
-        };
-        for (&id, plot) in &self.world.plots {
-            if !fronts.is_empty() {
-                fronts[id as usize] = plot.front;
-            }
-            let l = self.world.lots[&id];
-            if l.built() {
-                dwelling_count += usize::from(l.kind == Homes);
-                sites.insert(id, l.kind);
-            }
-        }
+        let properties = self.property_index(e.residents.len() >= 256);
+        let sites = &properties.sites;
+        let fronts = &properties.fronts;
+        let dwelling_count = properties.dwellings;
         let built_arenas = self
             .world
             .services
@@ -454,15 +439,15 @@ impl City {
                 &mut self.world.finance,
                 &self.world.careers,
                 &e,
-                &sites,
+                sites,
                 &self.world.crises.recovery,
             );
-            self.world.textiles.cleanup(&sites);
-            self.world.rites.retain_sites(&sites);
-            self.world.enterprises.retain_sites(&sites);
-            self.world.society.retain_sites(&sites);
+            self.world.textiles.cleanup(sites);
+            self.world.rites.retain_sites(sites);
+            self.world.enterprises.retain_sites(sites);
+            self.world.society.retain_sites(sites);
             e.records.retire_missing(self);
-            e.production.retain(&sites);
+            e.production.retain(sites);
             e.learned_crafts
                 .retain(|who, _| e.residents.contains_key(who));
             e.stock.retain(|id, n| {
@@ -482,9 +467,9 @@ impl City {
                 }
             });
             self.world.society.retain_population(&e, &sites);
-            e.life.retain(&built_arenas, &sites, &e.residents);
+            e.life.retain(&built_arenas, sites, &e.residents);
             e.habits.retain(|id, h| {
-                h.retain_site(&sites);
+                h.retain_site(sites);
                 e.residents.contains_key(id)
             });
         }
@@ -563,7 +548,7 @@ impl City {
         e.next_id = first - 1;
         // Complete moves before either address is counted for a meal.
         if dwelling_count > heads.len() + slots.len() && self.world.society.has_births() {
-            for (&h, &kind) in &sites {
+            for (&h, &kind) in sites {
                 if kind == Homes && !heads.contains_key(&h) && !slots.contains_key(&h) {
                     if let Some(id) = self.first_lease(h, &mut e, &heads) {
                         heads.insert(h, id);
@@ -579,7 +564,7 @@ impl City {
         // As with fronts, keep direct address lookups only for large towns.
         // Household size and buyer are fixed after admissions for this pass.
         let mut households = vec![(0u64, 0u32); fronts.len()];
-        for (&id, &kind) in &sites {
+        for (&id, &kind) in sites {
             if kind == Homes {
                 let mut count = self.family(id).0;
                 if let std::collections::btree_map::Entry::Vacant(slot) = heads.entry(id) {
@@ -984,7 +969,7 @@ impl City {
             }
         }
         let received = e.received;
-        self.freight(&mut e, &sites, &active, &depots, advance, &needs);
+        self.freight(&mut e, sites, &active, &depots, advance, &needs);
         if meal {
             self.order_food(&mut e, &heads, &markets);
         }

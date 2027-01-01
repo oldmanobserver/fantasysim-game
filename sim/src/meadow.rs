@@ -8,6 +8,7 @@ mod lives;
 mod metro;
 pub mod needs;
 pub mod organic;
+mod properties;
 #[cfg(test)]
 mod prosperity;
 pub mod province;
@@ -339,6 +340,7 @@ static UNLINKED: LazyLock<Arc<Vec<Id>>> = LazyLock::new(|| Arc::new(vec![SIZE; S
 pub struct City {
     pub world: World,
     owners: Arc<Vec<Id>>,
+    properties: Option<Arc<properties::Index>>,
     pub network: Arc<Vec<Id>>,
     freight_net: Arc<Vec<Id>>,
     pub districts: BTreeMap<Id, District>,
@@ -418,6 +420,7 @@ impl City {
                 lots: BTreeMap::new(),
             },
             owners: Arc::clone(&VACANT),
+            properties: None,
             network: Arc::clone(&UNLINKED),
             freight_net: Arc::clone(&UNLINKED),
             districts: BTreeMap::new(),
