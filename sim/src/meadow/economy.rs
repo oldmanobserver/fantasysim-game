@@ -824,7 +824,14 @@ impl City {
                     let n = e.stock.entry(id).or_default();
                     let limit =
                         self.storage_limit(district) + self.world.enterprises.storage_bonus(id);
-                    if advance && *n < limit && attending.contains(&id) {
+                    // Tending and collection happen at different times. A crew can
+                    // prepare four collection intervals per visit interval, with at most a day banked.
+                    let tended = e.production.tended.entry(id).or_default();
+                    if advance && attending.contains(&id) {
+                        *tended = tended.saturating_add(4).min(720);
+                    }
+                    if advance && *n < limit && *tended > 0 {
+                        *tended -= 1;
                         let rate = if self.operator(id) == 1 || floor(id) == 1 {
                             100
                         } else {
@@ -836,8 +843,7 @@ impl City {
                         let rate =
                             (rate + rate * (extra + fields).min(10) / 10) * u64::from(crop) / 100;
                         let phase = (self.world.ticks % 100 * 37 + u64::from(id) * 13) % 100;
-                        // Eight working hours yield one day's crop. Short shifts reduce the harvest.
-                        let rate = e.production.crop_share(id, rate * 3);
+                        let rate = e.production.crop_share(id, rate);
                         let yield_units = rate / 100 + u64::from(phase < rate % 100);
                         let harvest = (yield_units as u32
                             * (1 + u32::from(self.world.ambitions.agriculture())))

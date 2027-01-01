@@ -82,6 +82,7 @@ pub struct LotStock {
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Production {
+    pub(super) tended: BTreeMap<Id, u16>,
     pub auctions: u64,
     pub output: u64,
     pub supplied: u64,
@@ -160,6 +161,7 @@ impl Production {
         let mut tags = BTreeSet::new();
         self.balanced()
             && self.tags < (1 << 48)
+            && self.tended.values().all(|&n| n <= 720)
             && self.shared_meals <= self.consumed
             && self.farms.iter().all(|(&site, f)| {
                 c.world
@@ -224,6 +226,7 @@ impl Production {
         self.mended.retain(|id, _| sites.get(id) == Some(&Homes));
         self.finished.retain(|id, _| sites.contains_key(id));
         self.soil.retain(|id, _| sites.get(id) == Some(&Farms));
+        self.tended.retain(|id, _| sites.get(id) == Some(&Farms));
         self.farms.retain(|id, _| sites.get(id) == Some(&Farms));
         self.sheds.retain(|id| sites.contains_key(id));
         self.lots.retain(|_, l| {
