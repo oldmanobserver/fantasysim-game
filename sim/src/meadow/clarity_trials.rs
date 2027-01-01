@@ -85,6 +85,13 @@ fn run(mut c: City, name: &str, through: u64) {
             gates += f.breakdown.events;
             events += i32::from(f.breakdown.events > 0);
         }
+        if target > through
+            && c.day() == through
+            && DAYS.iter().copied().find(|d| *d > through) == Some(target)
+            && !DAYS.contains(&through)
+        {
+            sample(&c, name, true);
+        }
         if target > through {
             c.project(target - c.day(), None);
         }
@@ -169,10 +176,12 @@ fn clarity_districts() {
 #[ignore = "two-level load fixture"]
 fn clarity_metro() {
     let mut city = metro(18).unwrap();
-    for _ in 0..480 {
+    while city.total.people < 5000 && city.day() < 5 {
         city.step();
     }
-    run(city, "stacked", 2);
+    assert!(city.total.people >= 5000);
+    let through = city.day() + 1;
+    run(city, "stacked", through);
 }
 #[test]
 #[ignore = "Comparable reported population and policy bands"]
