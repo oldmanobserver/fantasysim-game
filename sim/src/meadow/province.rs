@@ -409,3 +409,39 @@ mod tests {
         Ok(())
     }
 }
+
+/// Measure the extra wall time for the neighbours and border work, keeping the
+/// observed settlement and its schedule fixed. Timings are evidence, not gates.
+#[test]
+fn profile_linked_districts() -> Result<(), String> {
+    let seed = City::neighborhood_match([36, 12, 16, 30, 24])?;
+    for neighbours in [0u16, 1, 6] {
+        let mut c = seed.clone();
+        c.open_province(Extent::Kingdom);
+        let p = c.province.as_mut().unwrap();
+        for i in 0..neighbours {
+            p.state.epochs.insert(i, 0);
+            p.others.insert(i, seed.clone());
+        }
+        let mut samples = Vec::new();
+        for _ in 0..60 {
+            let start = std::time::Instant::now();
+            c.step();
+            samples.push(start.elapsed().as_nanos());
+        }
+        samples.sort_unstable();
+        for i in 0..neighbours {
+            let town = c.regional_city(i).unwrap();
+            assert_eq!(town.world.ticks, c.world.ticks);
+            assert!(town.world.economy.conserved());
+        }
+        assert!(c.world.economy.conserved());
+        eprintln!(
+            "neighbours={neighbours} population={} tick_ns median={} p95={}",
+            c.region_totals().1,
+            samples[29],
+            samples[56]
+        );
+    }
+    Ok(())
+}
