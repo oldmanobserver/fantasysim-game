@@ -406,6 +406,7 @@ impl City {
                     .count()
             ),
         ];
+        lines.extend(self.staffing_audit());
         if let Some(h) = selected.map(|h| self.root(h)) {
             for (&id, resident) in self
                 .world
