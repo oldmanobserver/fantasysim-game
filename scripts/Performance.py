@@ -24,7 +24,7 @@ def metro(samples):
     if len({(s['people'], s['save']['bytes']) for s in samples}) != 1:
         raise ValueError("Inconsistent starting state")
     result = {}
-    for speed in (0, 1, 12):
+    for speed in (0, 1, 4, 12):
         for key in ('frame_us', 'update_us', 'inspect_us'):
             values = sorted(v for s in samples for r in s['runs'] if r['speed'] == speed
                             for v in r[key]['samples'])
@@ -119,7 +119,7 @@ class Checks(unittest.TestCase):
         sample = dict(matched=True, midpoint_reload=True, people=10001,
                       save=dict(bytes=1, encode_us=2, restore_us=3),
                       runs=[dict(speed=s, **{k: dict(samples=list(range(24)))
-                            for k in ('frame_us','update_us','inspect_us')}) for s in (0,1,12)])
+                            for k in ('frame_us','update_us','inspect_us')}) for s in (0,1,4,12)])
         self.assertEqual(metro([sample]*3)['12x.frame_us.p95'],22)
         sample['runs'].pop()
         with self.assertRaises(ValueError):

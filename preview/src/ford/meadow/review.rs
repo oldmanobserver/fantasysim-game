@@ -332,7 +332,7 @@ impl Meadow {
         let color = g.texture(1920, 1080, false);
         let depth = g.texture(1920, 1080, true);
         let mut runs = vec![];
-        for speed in [0, 1, 12] {
+        for speed in [0, 1, 4, 12] {
             self.city = initial.clone();
             self.paused = speed == 0;
             self.speed = speed.max(1);
@@ -396,7 +396,7 @@ impl Meadow {
         }
         let mut runs = vec![];
         for populated in [false, true] {
-            for speed in [0, 1, 12] {
+            for speed in [0, 1, 4, 12] {
                 self.city = if populated {
                     town.clone()
                 } else {
