@@ -68,6 +68,7 @@ pub struct LotStock {
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Production {
+    training: BTreeMap<u64, u8>,
     pub finished: BTreeMap<Id, Good>,
     orders: BTreeMap<Id, u32>,
     mended: BTreeMap<Id, u64>,
@@ -267,6 +268,7 @@ impl Production {
     }
     pub(super) fn shift(&mut self, c: &mut City, e: &mut Economy) {
         let day = c.day();
+        self.training.retain(|id, _| e.residents.contains_key(id));
         self.arrivals(c);
         self.alterations(c, e);
         let capacity = c
@@ -424,7 +426,8 @@ impl Production {
             }
 
             if kind == Industry && !c.extraction(site) {
-                self.commission(site, day);
+                let grade = self.artisan_grade(people, &c.world.careers, site, day);
+                self.commission(site, day, grade);
             }
             if kind == Farms
                 && s.soil > 20
@@ -434,6 +437,7 @@ impl Production {
             {
                 self.deposit(site, Flax, 1, day);
             }
+
             // next shift
         }
     }
@@ -1161,13 +1165,16 @@ impl Production {
         self.finished.insert(site, good);
         true
     }
-    fn commission(&mut self, site: Id, day: u64) {
+    fn commission(&mut self, site: Id, day: u64, grade: u8) {
         for &recipe in RECIPES {
             let cap = match recipe.0 {
                 Iron | Wheel | Thread | Charcoal => 6,
                 _ => 2,
             };
-            if self.available(site, recipe.0) < cap && self.make(site, day, recipe) {
+            if Self::qualified(grade, recipe.0)
+                && self.available(site, recipe.0) < cap
+                && self.make(site, day, recipe)
+            {
                 break;
             }
         }
@@ -1185,4 +1192,55 @@ fn wagon_requires_all_parts() {
     assert!(p.make(1, 2, recipe));
     assert_eq!(p.available(1, Wagon), 1);
     assert_eq!(p.consumed, 10);
+}
+
+impl Production {
+    fn artisan_grade(
+        &mut self,
+        workers: &[u64],
+        careers: &careers::Careers,
+        site: Id,
+        day: u64,
+    ) -> u8 {
+        let Some(&master) = workers
+            .iter()
+            .max_by_key(|&&who| careers.premium(who, Industry))
+        else {
+            return 0;
+        };
+        let rank = careers.premium(master, Industry) as u8;
+        if rank > 0 && day.is_multiple_of(7) {
+            if let Some(&student) = workers.iter().find(|&&who| {
+                who != master
+                    && careers.premium(who, Industry) == 0
+                    && self.training.get(&who).copied().unwrap_or_default() < 8
+            }) {
+                if self.use_units(site, Boards, 1) {
+                    *self.training.entry(student).or_default() += 1;
+                    return 0;
+                }
+            }
+        }
+        rank.max(u8::from(
+            workers.iter().any(|w| self.training.get(w) == Some(&8)),
+        ))
+    }
+    fn qualified(rank: u8, g: Good) -> bool {
+        match g {
+            Coach => rank >= 2,
+            Wagon | Blade | Shield | Book | Tack => rank >= 1,
+            _ => true,
+        }
+    }
+}
+#[test]
+fn workshop_requires_present_mentor() {
+    assert!(!Production::qualified(0, Wagon));
+    assert!(Production::qualified(0, Chair));
+    assert!(!Production::qualified(1, Coach));
+    assert!(Production::qualified(2, Coach));
+    let mut p = Production::default();
+    p.training.insert(3, 8);
+    assert_eq!(p.artisan_grade(&[3], &careers::Careers::default(), 2, 1), 1);
+    assert_eq!(p.artisan_grade(&[], &careers::Careers::default(), 2, 1), 0);
 }
