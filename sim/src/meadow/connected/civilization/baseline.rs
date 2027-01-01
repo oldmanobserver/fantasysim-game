@@ -109,3 +109,47 @@ fn reference_worlds() -> Result<(), String> {
     let (r, c) = world(false, false, false)?;
     sample_town("six", c, Some(r))
 }
+
+// Independent towns isolate CPU cost. Linked traffic uses the six-town control.
+#[test]
+#[ignore = "release scale sweep including a half-million resident research load"]
+fn scale_ladder() -> Result<(), String> {
+    sample_town("founders", camp(0)?, None)?;
+    for rows in [1, 4, 19] {
+        let mut city = metro(rows)?;
+        for goal in match rows {
+            1 => &[100usize][..],
+            4 => &[1000][..],
+            _ => &[10000, 50000, 100000, 500000][..],
+        } {
+            while (city.total.people as usize) < *goal.min(&10000) && city.world.ticks < 1440 {
+                city.step();
+            }
+            let base = city.total.people as usize;
+            assert!(base > 0);
+            let count = goal.div_ceil(base);
+            let mut towns = vec![city.clone(); count];
+            let mut costs = Vec::new();
+            for _ in 0..60 {
+                let start = Instant::now();
+                for town in &mut towns {
+                    town.step();
+                }
+                costs.push(start.elapsed().as_micros());
+            }
+            for town in &towns {
+                assert!(town.world.economy.conserved());
+                assert_eq!(town.world.ticks, city.world.ticks + 60);
+            }
+            costs.sort_unstable();
+            println!(
+                "LADDER target={goal} towns={count} start={} p50_us={} p95_us={} max_us={}",
+                base * count,
+                costs[29],
+                costs[56],
+                costs[59]
+            );
+        }
+    }
+    Ok(())
+}
