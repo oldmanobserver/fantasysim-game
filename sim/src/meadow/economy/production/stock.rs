@@ -41,6 +41,15 @@ impl Production {
                 Milk | Fish | Meat | Game => 35,
                 Eggs | Fruit | Bread => 14,
                 Grain | Seed | Hay | Flour | Dried if exposed => 5,
+                Cheese => {
+                    if exposed {
+                        7
+                    } else {
+                        2
+                    }
+                }
+                // Ageing pantry stores suffer periodic pest damage even under cover.
+                Grain | Flour | Dried if age >= 30 && age.is_multiple_of(14) => 8,
                 _ => 0,
             };
             if age > 0 {
@@ -49,6 +58,11 @@ impl Production {
                     .saturating_sub(decay * (if storm && exposed { 2 } else { 1 }));
             }
             if l.quality == 0 {
+                if exposed {
+                    self.exposure_losses += u64::from(l.units);
+                } else {
+                    self.storage_losses += u64::from(l.units);
+                }
                 self.lost += u64::from(l.units);
                 false
             } else {

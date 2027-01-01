@@ -461,16 +461,25 @@ fn transfer_removes_a_real_horse() {
 }
 
 impl Production {
-    pub(super) fn preserve(&mut self, site: Id, day: u64) {
-        if self.available(site, Dried) < 32
-            && [Fish, Meat, Game, Fruit]
-                .into_iter()
-                .any(|g| self.use_units(site, g, 1))
-        {
-            self.deposit(site, Dried, 1, day);
+    pub(super) fn preserve(&mut self, site: Id, day: u64, rain: bool) {
+        if self.available(site, Dried) < 32 {
+            // During rain the drying racks cannot be used. A smoker needs fuel.
+            const RACK: &[&[(Good, u16)]] =
+                &[&[(Fish, 1)], &[(Meat, 1)], &[(Game, 1)], &[(Fruit, 1)]];
+            const SMOKE: &[&[(Good, u16)]] = &[
+                &[(Fish, 1), (Charcoal, 1)],
+                &[(Meat, 1), (Charcoal, 1)],
+                &[(Game, 1), (Charcoal, 1)],
+            ];
+            let choices = if rain { SMOKE } else { RACK };
+            for inputs in choices {
+                if self.make(site, day, (Dried, inputs)) {
+                    break;
+                }
+            }
         }
-        if self.available(site, Cheese) < 8 && self.use_units(site, Milk, 2) {
-            self.deposit(site, Cheese, 1, day);
+        if self.available(site, Cheese) < 8 {
+            self.make(site, day, (Cheese, &[(Milk, 2)]));
         }
     }
     pub fn feed_days(&self, site: Id) -> Option<u32> {
@@ -502,7 +511,7 @@ fn emergency_meals_debit_stock() {
     let mut e = Economy::default();
     e.stock.insert(2, 0);
     p.deposit(2, Game, 1, 1);
-    p.preserve(2, 1);
+    p.preserve(2, 1, false);
     p.share(2, 2, 1, &mut e);
     p.share(2, 2, 1, &mut e);
     assert_eq!(e.stock[&2], 1);
@@ -726,4 +735,22 @@ fn horse_training_requires_handler_water_and_rations() {
     assert_eq!(p.herds[&2][1].training, 0);
     p.husbandry(2, 3, true, 2);
     assert_eq!(p.herds[&2][1].training, 1);
+}
+
+#[test]
+fn wet_preservation_needs_fuel_and_carries_condition() {
+    let mut p = Production::default();
+    let fish = p.deposit(1, Fish, 1, 1);
+    p.lots.get_mut(&fish).unwrap().quality = 30;
+    p.preserve(1, 2, true);
+    assert_eq!(p.available(1, Fish), 1);
+    p.deposit(1, Charcoal, 1, 2);
+    p.preserve(1, 2, true);
+    assert_eq!(p.available(1, Charcoal), 0);
+    assert_eq!(p.lots.values().next().unwrap().quality, 30);
+    for day in 3..=9 {
+        p.weather(day, false, &BTreeMap::new());
+    }
+    assert_eq!(p.exposure_losses, 1);
+    assert_eq!(p.storage_losses, 0);
 }

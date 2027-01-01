@@ -117,6 +117,8 @@ pub struct Production {
     pub lots: BTreeMap<u64, LotStock>,
     pub consumed: u64,
     pub lost: u64,
+    pub exposure_losses: u64,
+    pub storage_losses: u64,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -787,7 +789,7 @@ impl Production {
                 }
             }
             if kind == Farms {
-                self.preserve(site, day);
+                self.preserve(site, day, matches!(c.weather(), "Heavy rain" | "Storm"));
                 if e.relief.missed > 0 {
                     for who in people {
                         let home = e.residents[who].home;
