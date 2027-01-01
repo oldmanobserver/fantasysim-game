@@ -684,3 +684,70 @@ mod linked_transport {
         Ok(())
     }
 }
+#[test]
+fn watching_a_different_map_cannot_change_the_economy() -> Result<(), String> {
+    let mut realm = Realm::create(93);
+    for i in 0..4 {
+        let mut c = tests::town();
+        if i == 0 {
+            let home = c.world.economy.residents.values().next().unwrap().home;
+            c.edit(home, home, Erase);
+        }
+        c.world.economy.spares = 100;
+        realm.add(c, None)?;
+        realm.book.members[i].frontier.migration = true;
+    }
+    for i in 0..4 {
+        let j = (i + 1) % 4;
+        let k = Key {
+            from: i as u64 + 1,
+            to: j as u64 + 1,
+            cargo: Cargo::Tools,
+        };
+        for member in [i, j] {
+            realm.book.active = member;
+            realm.book.adjust(k, 0, 10)?;
+        }
+    }
+    let (mut realm, mut live) = realm.activate(0)?;
+    let (mut watched, mut city) = realm.stage(&live)?.activate(3)?;
+    for tick in 1..=DAY + 20 {
+        realm.step(&mut live);
+        watched.step(&mut city);
+        if tick % 120 == 1 {
+            let next = (watched.book.active + 1) % 4;
+            (watched, city) = watched.stage(&city)?.activate(next)?;
+        }
+        if tick == 1 {
+            assert_eq!(realm.book.journeys.len(), 1);
+            assert!(realm.book.lines.iter().all(|line| line.load.is_some()));
+        }
+        if tick % 120 == 1 || tick == DAY + 20 {
+            for j in 0..4 {
+                assert!(
+                    realm.town(&live, j).world == watched.town(&city, j).world,
+                    "town {j} diverged at {tick}"
+                );
+            }
+            // The report read cursor depends on the observer. Everything
+            // else, including people, diplomacy, journeys and cargo, must match.
+            let normalized = |mut b: Book| {
+                b.active = 0;
+                // Only the replay passes through disk and has frame offsets.
+                b.sizes.clear();
+                for m in &mut b.members {
+                    m.away = Report::default();
+                    m.report = Report::default();
+                }
+                serde_json::to_vec(&b).unwrap()
+            };
+            assert!(
+                normalized(realm.book.clone()) == normalized(watched.book.clone()),
+                "book diverged at {tick}"
+            );
+        }
+    }
+    assert!(realm.book.journeys.is_empty());
+    assert!(realm.book.members.iter().any(|m| m.frontier.arrived > 0));
+    Ok(())
+}
