@@ -384,7 +384,7 @@ pub(super) const LESSONS: &[&[Step]] = &[
         (
             Choose(Tray(6)),
             "Read the latest statement",
-            "Check income, spending and the daily balance.",
+            "Check daily income, expenses and profit.",
         ),
         (
             Choose(PreviewBudget(finance::Action::TaxUp)),
@@ -419,7 +419,7 @@ pub(super) const LESSONS: &[&[Step]] = &[
         (
             Choose(Graduate),
             "Balancing the Books",
-            "Check the daily balance before committing to more services.",
+            "Check daily profit or loss before adding services.",
         ),
     ],
     &[

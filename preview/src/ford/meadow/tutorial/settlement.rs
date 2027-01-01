@@ -140,12 +140,12 @@ pub(super) const OPENING: &[(Task, &str, &str)] = &[
     (
         Wait,
         "Watch your first day end",
-        "Services need staff. At midnight the town records income and bills.",
+        "Services need staff. At midnight the town records income and expenses.",
     ),
     (
         Choose(Tray(6)),
         "Read your first statement",
-        "Compare income and bills. Click Treasury to close the report.",
+        "Compare income and expenses. Click Treasury to close the report.",
     ),
     (
         Choose(Graduate),

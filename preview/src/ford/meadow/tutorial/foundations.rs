@@ -336,7 +336,7 @@ pub(super) const FOUR: &[(Task, &str, &str)] = &[
     (
         Choose(Tray(6)),
         "Open Treasury",
-        "Our first cart arrived. Compare public works with daily bills.",
+        "Our first cart arrived. Review public works and daily expenses.",
     ),
     (
         Choose(Graduate),

@@ -8,9 +8,9 @@ pub(super) const TOPICS: [(&str, &str, &str, &str); COUNT] = [
         "Pruefe Ausfaelle vor Importen fuer 2 crowns pro Mahlzeit.",
     ),
     (
-        "Unpaid bills",
+        "Unpaid expenses",
         "Schulden",
-        "Review your bills and income before building more.",
+        "Review income and expenses before building more.",
         "Pruefe offene Rechnungen vor dem naechsten Bau.",
     ),
     (

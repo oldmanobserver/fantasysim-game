@@ -639,7 +639,7 @@ pub(super) fn review(c: &mut Canvas<Button>, g: &Meadow) {
                 "Dringende Hinweise zuerst. Wiederkehrende Probleme werden erneut gemeldet.",
             ),
             1 => tr(
-                "Only missed meals, unpaid bills and danger.",
+                "Only missed meals, unpaid expenses and danger.",
                 "Nur Hunger, Schulden und Gefahr.",
             ),
             _ => tr(

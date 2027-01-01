@@ -523,7 +523,7 @@ impl City {
                     f.tax.saturating_sub(5)
                 };
                 if f.tax >= 25 {
-                    "High levies cut cottage income and delay new firms."
+                    "High levies cut cottage income and delay new businesses."
                 } else if f.tax > 15 {
                     "High levies cut cottage income at settlement."
                 } else {
@@ -551,7 +551,7 @@ impl City {
                 f.cash += n;
                 f.outside -= n;
                 f.clear();
-                "Funds drawn. Outstanding bills settled first."
+                "Funds drawn. Overdue expenses settled first."
             }
             Repay => {
                 if f.debt == f.bonds {
@@ -591,7 +591,7 @@ impl City {
             Unlimited => {
                 f.unlimited = !f.unlimited;
                 self.world.objectives.assisted = true;
-                "Unlimited mode covers bills and public works."
+                "Unlimited mode covers expenses and public works."
             }
         };
         self.census();
@@ -1214,7 +1214,7 @@ impl City {
         let mut lines = vec![
             format!("{}   /   {} crowns", f.condition(), f.cash),
             format!("Day {}  Net {:+} per day", f.through, f.net),
-            format!("Income {}   Bills {}", f.revenue, f.spending),
+            format!("Income {}   Expenses {}", f.revenue, f.spending),
             format!("Levy {}%   Services {}%", f.tax, self.finance_budget()),
             format!("Works {}   Duties {}", f.construction, f.customs),
             format!("Loans {}   Bonds {}", f.debt - f.bonds, f.bonds),
@@ -1228,7 +1228,7 @@ impl City {
                 f.interest
             ),
             format!("Unpaid {}   {}", f.arrears, outlook),
-            format!("Wages {}   Base basket {}", f.wages, f.price),
+            format!("City wages {}   Base basket {}", f.wages, f.price),
             format!(
                 "Exports {}   Bank {}",
                 if self.world.society.embargo() {
@@ -1241,7 +1241,7 @@ impl City {
                 if f.bank { "local" } else { "outside" }
             ),
             format!("Homes {}   At risk {}", f.households.len(), f.hardship),
-            format!("Firms {}   Booked Day {}", f.firms.len(), f.through),
+            format!("Businesses {}   Settled day {}", f.firms.len(), f.through),
         ];
         if let Some(id) = selected.filter(|&i| i < SIZE).map(|i| self.root(i)) {
             let home = f.households.get(&id);
@@ -1264,7 +1264,7 @@ impl City {
             }
         }
         if lines.len() == 12 {
-            lines.push("Inspect a home or firm after day 1.".into())
+            lines.push("Inspect a home or business after day 1.".into())
         }
         lines.push(format!("{}d trend / 30 days  {trend:+}", f.through.min(30)));
         lines.push(format!(

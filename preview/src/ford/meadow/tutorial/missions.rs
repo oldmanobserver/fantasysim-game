@@ -160,7 +160,7 @@ impl Meadow {
                 })
                 .unwrap_or_default(),
             9 => format!(
-                "Daily balance  {} to {}    /    Treasury  {} to {}",
+                "Profit / loss  {} to {}    /    Treasury  {} to {}",
                 self.training.before[3], f.net, self.training.before[2], f.cash
             ),
             10 => format!("Tax  {}%    /    {}", f.tax, c.politics_lines()[0]),
@@ -211,7 +211,7 @@ pub(super) fn options(g: &Meadow, c: &mut Canvas<Button>, n: u8) {
             .prompt()
             .unwrap_or_else(|| "No current petition".into()),
         _ => format!(
-            "Tax {}%    /    Funding {}%    /    Daily balance {}",
+            "Tax {}%    /    Funding {}%    /    Profit / loss {}",
             f.tax, f.funding, f.net
         ),
     };

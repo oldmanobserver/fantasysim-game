@@ -415,6 +415,18 @@ pub(super) fn advice(city: &City) -> (Vec<String>, &'static str, Button) {
     if f.hardship > 0 {
         return (tips, "View economy", Tray(22));
     }
+    if f.net < 0 && f.weekly_net() > 0 && f.daily_balances().count() >= 6 {
+        return (
+            vec![
+                format!("Last settlement   {:+}", f.net),
+                format!("Last seven days   {:+}", f.weekly_net()),
+                "Compare a full week before cuts.".into(),
+                city.skyball_status(),
+            ],
+            "View history",
+            BudgetPage(4),
+        );
+    }
     if f.net > 0 {
         return (
             vec![

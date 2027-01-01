@@ -307,7 +307,7 @@ const TIPS: [(&str, &str); 7] = [
         "Essen geliefert. O zeigt Ziele.",
     ),
     (
-        "B opens the treasury. Clear late bills before expanding.",
+        "B opens Treasury. Pay overdue expenses before expanding.",
         "B zeigt die Kasse. Erst offene Rechnungen zahlen.",
     ),
 ];
