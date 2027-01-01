@@ -1,6 +1,9 @@
 //! A town-owned guide. No build commands or simulation rewards.
 use super::*;
 mod camp;
+mod guide;
+use super::super::ui::{width, Canvas, BG, GOLD, SOFT, WHITE};
+pub(super) use guide::{draw, Action};
 mod realm;
 mod street;
 
@@ -63,7 +66,7 @@ impl Meadow {
     }
     pub(super) fn survey_credit(&mut self) {
         if let Some(mut p) = self.city.world.pioneers {
-            if !p.hidden && p.chapter == 31 && lesson(self, p).done {
+            if !p.hidden && matches!(p.chapter, 29 | 31) && lesson(self, p).done {
                 advance(&mut p, true);
                 self.city.world.pioneers = Some(p);
             }

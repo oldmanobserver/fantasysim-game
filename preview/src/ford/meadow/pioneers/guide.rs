@@ -1,0 +1,242 @@
+use super::*;
+#[derive(Clone, Copy, PartialEq)]
+pub(in crate::ford::meadow) enum Action {
+    Fold,
+    Hint,
+    Jump(u8),
+    Index(u8),
+    Advance(bool),
+    Find,
+}
+use Action::*;
+use Button::Pioneer;
+impl Meadow {
+    pub(in crate::ford::meadow) fn pioneer_action(&mut self, a: Action) {
+        let Some(mut p) = self.city.world.pioneers else {
+            return;
+        };
+        let n = p.chapter.clamp(1, 40);
+        self.hud = true;
+        self.guide_index = None;
+        match a {
+            Fold => p.folded = !p.folded,
+            Hint => self.guide_hint = !self.guide_hint,
+            Index(i) => {
+                self.guide_index = Some(i.min(7));
+                self.paused = true;
+            }
+            Jump(i) => {
+                p.chapter = i.clamp(1, 40);
+                self.guide_hint = false;
+                p.folded = false;
+            }
+            Advance(credit) => {
+                if credit && !lesson(self, p).done {
+                    return;
+                }
+                advance(&mut p, credit);
+                self.guide_hint = false;
+                if n == 40 {
+                    self.guide_index = Some(7);
+                    self.paused = true;
+                    p.folded = false;
+                }
+            }
+            Find => {
+                if let Some(id) = p.founder {
+                    if let Some(r) = self.city.world.economy.residents.get(&id) {
+                        self.act(Button::Locate(r.home));
+                    } else if let Some(c) = &self.city.world.camp {
+                        self.act(Button::Locate(c.site));
+                    }
+                }
+            }
+        }
+        self.city.world.pioneers = Some(p);
+    }
+}
+fn index(c: &mut Canvas<Button>, p: PioneerRecord, i: u8) {
+    let area = [366., 62., 548., 388.];
+    c.buttons.push((area, Button::Ignore));
+    c.panel(area, BG);
+    c.fitted(
+        383.,
+        77.,
+        510.,
+        1,
+        &format!(
+            "{} of 40 complete   /   {} skipped",
+            p.completed.count_ones(),
+            p.skipped.count_ones()
+        ),
+        GOLD,
+    );
+    for (j, name) in [
+        "Arrival",
+        "Survival",
+        "Streets",
+        "Families",
+        "Town life",
+        "Economy",
+        "Region",
+        "Legacy",
+    ]
+    .iter()
+    .enumerate()
+    {
+        c.button(
+            [
+                382. + (j % 4) as f32 * 130.,
+                110. + (j / 4) as f32 * 37.,
+                125.,
+                34.,
+            ],
+            name,
+            Pioneer(Index(j as u8)),
+            i == j as u8,
+        );
+    }
+    for j in 0..5 {
+        let n = i * 5 + j + 1;
+        let bit = 1u64 << (n - 1);
+        let state = if p.completed & bit != 0 {
+            "Done"
+        } else if p.skipped & bit != 0 {
+            "Skipped"
+        } else {
+            "Open"
+        };
+        let t = match n {
+            1..=10 => [
+                "Meet the first settlers",
+                "What did they bring?",
+                "Read the campsite",
+                "Water, fuel and supper",
+                "The first night",
+                "From tents to cabins",
+                "Wild food and seed",
+                "Feed the animals",
+                "Make and mend",
+                "Prepare for winter",
+            ][(n - 1) as usize],
+            11..=30 => street::title(n),
+            _ => realm::title(n),
+        };
+        c.button(
+            [382., 190. + j as f32 * 41., 516., 38.],
+            &format!("{n}   {t}   /   {state}"),
+            Pioneer(Jump(n)),
+            n == p.chapter,
+        );
+    }
+    c.button(
+        [382., 401., 516., 35.],
+        "Return to town",
+        Pioneer(Jump(p.chapter)),
+        false,
+    );
+}
+pub(in crate::ford::meadow) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
+    let Some(p) = g.city.world.pioneers else {
+        return;
+    };
+    if p.hidden
+        || g.access.help
+        || g.access.immersive
+        || g.observing()
+        || matches!(g.tray, 6 | 8 | 9 | 11 | 15 | 30 | 36 | 44..=47)
+    {
+        return;
+    }
+    let n = p.chapter.clamp(1, 40);
+    if let Some(i) = g.guide_index {
+        return index(c, p, i);
+    }
+    if p.folded {
+        c.button(
+            [530., 54., 220., 33.],
+            &format!("Guide   {n} / 40"),
+            Pioneer(Fold),
+            false,
+        );
+        return;
+    }
+    let l = lesson(g, p);
+    let body = if g.guide_hint { &l.hint } else { &l.text };
+    let mut lines = vec![String::new()];
+    for word in body.split_whitespace() {
+        let last = lines.last_mut().unwrap();
+        if width(0, last) + width(0, word) + 6. > 526. {
+            lines.push(word.to_owned());
+        } else {
+            if !last.is_empty() {
+                last.push(' ')
+            }
+            last.push_str(word);
+        }
+    }
+    let y = 126. + lines.len() as f32 * 19.;
+    let area = [360., 53., 560., y - 10.];
+    c.buttons.push((area, Button::Ignore));
+    c.panel(area, BG);
+    c.fitted(375., 65., 406., 1, &format!("{n}/40   {}", l.title), GOLD);
+    c.button([799., 59., 108., 29.], "Fold", Pioneer(Fold), false);
+    for (i, line) in lines.iter().enumerate() {
+        c.fitted(375., 94. + 19. * i as f32, 526., 0, line, WHITE)
+    }
+    c.fitted(
+        375.,
+        y - 25.,
+        526.,
+        0,
+        &l.evidence,
+        if l.done { GOLD } else { SOFT },
+    );
+    for (x, w, s, a) in [
+        (374., 72., "Back", Jump(n.saturating_sub(1))),
+        (450., 118., "Chapters", Index((n - 1) / 5)),
+        (
+            572.,
+            84.,
+            if g.guide_hint { "Lesson" } else { "Hint" },
+            Hint,
+        ),
+        (
+            802.,
+            104.,
+            if !l.done {
+                "Skip"
+            } else if n == 40 {
+                "Finish"
+            } else {
+                "Next"
+            },
+            Advance(l.done),
+        ),
+    ] {
+        c.button([x, y, w, 34.], s, Pioneer(a), a == Advance(true));
+    }
+    if p.founder.is_some() {
+        c.button([660., y, 138., 34.], "Founder", Pioneer(Find), false);
+    }
+}
+#[test]
+fn every_chapter_and_stage_can_be_opened() {
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    g.size = (1280, 720);
+    g.city.world.pioneers = Some(PioneerRecord {
+        chapter: 1,
+        ..Default::default()
+    });
+    for n in 1..=40 {
+        g.act(Pioneer(Index((n - 1) / 5)));
+        panel::draw(&mut g);
+        assert!(g.buttons.iter().any(|b| b.1 == Pioneer(Jump(n))));
+        g.act(Pioneer(Jump(n)));
+        panel::draw(&mut g);
+        assert!(g.buttons.iter().any(|b| b.1 == Pioneer(Hint)));
+        g.act(Pioneer(Hint));
+        panel::draw(&mut g);
+    }
+    assert_eq!(g.city.world.pioneers.unwrap().completed, 0);
+}

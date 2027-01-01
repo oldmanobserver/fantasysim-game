@@ -70,6 +70,7 @@ enum Button {
     CameraNext,
     CivicAnswer(u8),
     Journey(u8),
+    Pioneer(pioneers::Action),
     NextGuide,
     FreeGuide,
     Mentor(tutorial::Coach),
@@ -169,6 +170,8 @@ pub struct Meadow {
     visual_detail: [u8; 12],
     watching: Option<observer_sim::meadow::connected::Key>,
     realm: Option<Box<observer_sim::meadow::connected::Realm>>,
+    guide_index: Option<u8>,
+    guide_hint: bool,
     menu: home::Menu,
     regional_selection: Option<u16>,
     charter: observer_sim::meadow::province::Charter,
@@ -295,6 +298,8 @@ impl Meadow {
             visual_detail: [2; 12],
             watching: None,
             realm: None,
+            guide_index: None,
+            guide_hint: false,
             menu: Default::default(),
             regional_selection: None,
             charter: Default::default(),
@@ -669,6 +674,9 @@ impl Meadow {
         Ok(())
     }
     fn act(&mut self, b: Button) {
+        if let Button::Pioneer(a) = b {
+            return self.pioneer_action(a);
+        }
         if matches!(
             b,
             Button::Load
@@ -1252,6 +1260,9 @@ impl Meadow {
                     self.load_scores(&directory());
                 }
                 self.tray = if self.tray == i { 0 } else { i };
+                if self.tray == 6 {
+                    self.survey_credit();
+                }
                 if !matches!(i, 6 | 9 | 10 | 12 | 13 | 14 | 16..=36 | 39..=42 | 201..=206) {
                     self.selected = None;
                 }
@@ -1402,6 +1413,7 @@ impl Meadow {
             Button::CameraNext
             | Button::CivicAnswer(_)
             | Button::Journey(_)
+            | Button::Pioneer(_)
             | Button::NextGuide
             | Button::FreeGuide
             | Button::Mentor(_)
