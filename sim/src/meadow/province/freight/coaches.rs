@@ -224,7 +224,9 @@ impl City {
             .take(5)
             .map(|r| {
                 let (s, i) = r.next();
-                let status = if r.index == 0 && r.wait > 0 {
+                let status = if r.vehicle.as_ref().is_some_and(|v| v.remaining == 0) {
+                    "Axle - need parts"
+                } else if r.index == 0 && r.wait > 0 {
                     "Harness"
                 } else if r.at_bay() {
                     "Bay"
@@ -348,7 +350,8 @@ impl City {
                 }
                 let (town, j) = r.next();
 
-                let to = if site == town
+                let to = if r.vehicle.as_ref().is_none_or(|v| v.remaining > 0)
+                    && site == town
                     && !queued
                     && (open(self, j)
                         || matches!(r.outing, passengers::Outing::Barge) && river_tile(j))
@@ -595,6 +598,34 @@ impl City {
             {
                 return true;
             }
+            if r.next() != r.current() {
+                if let Some(v) = &mut r.vehicle {
+                    if v.remaining == 0 {
+                        let owner = r.road[0].0;
+                        let c = if owner == self.district_number() {
+                            &mut *self
+                        } else {
+                            self.province
+                                .as_mut()
+                                .unwrap()
+                                .others
+                                .get_mut(&owner)
+                                .unwrap()
+                        };
+                        if c.world.economy.spares > 0 {
+                            c.world.economy.spares -= 1;
+                            c.undo.clear();
+                            c.redo.clear();
+                            v.remaining = 4096;
+                            // Replacement parts travel from the home yard before fitting.
+                            r.wait =
+                                12u16.saturating_add(u16::try_from(r.index).unwrap_or(u16::MAX));
+                        }
+                        return true;
+                    }
+                    v.remaining -= 1;
+                }
+            }
             let heavy = r.passenger.is_none() && !r.returning;
             let town = self.regional_city(site).unwrap();
             let dirt = town.world.lots.get(&i).is_some_and(|l| l.kind == Road);
@@ -737,4 +768,34 @@ fn night_and_grade_slow_a_loaded_team_on_dirt() {
     assert_eq!(rest_time(false, true, 100, 40, 8), 0);
     assert_eq!(rest_time(true, false, 600, 40, 8), 0);
     assert_eq!(rest_time(true, false, 600, 40, 192), 5);
+}
+
+#[test]
+fn broken_axle_keeps_its_load_and_driver_through_reload() -> Result<(), String> {
+    let (mut c, from, to) = market::pair()?;
+    c.clear_markets();
+    let r = &mut c.province.as_mut().unwrap().state.traffic.fleet[0];
+    r.wait = 0;
+    r.vehicle.as_mut().unwrap().remaining = 1;
+    c.enter_district(from)?;
+    c.world.economy.spares = 0;
+    c.advance_fleet();
+    c.advance_fleet();
+    assert_eq!(c.rigs()[0].index, 1);
+    let driver = c.regional_drivers();
+    c.restore(&c.encode()?)?;
+    assert_eq!(driver, c.regional_drivers());
+    assert_eq!(c.wagons().len(), 1);
+    c.world.economy.spares = 1;
+    c.advance_fleet();
+    assert_eq!(c.world.economy.spares, 0);
+    assert!(c.rigs()[0].wait >= 12);
+    for _ in 0..130 {
+        c.step();
+    }
+    assert_eq!(
+        c.regional_city(to).unwrap().world.economy.realm_in,
+        u64::from(LOAD)
+    );
+    Ok(())
 }
