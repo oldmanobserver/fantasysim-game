@@ -274,7 +274,13 @@ impl City {
                     return None;
                 }
                 let (town, j) = r.next();
+                let queued = r.requests_bay()
+                    && self
+                        .rigs()
+                        .iter()
+                        .any(|other| other.at_bay() && other.current() == r.next());
                 let to = if site == town
+                    && !queued
                     && (open(self, j)
                         || matches!(r.outing, passengers::Outing::Barge) && river_tile(j))
                 {
@@ -379,13 +385,46 @@ impl Traffic {
         w == expected
     }
 }
+impl Rig {
+    fn at_bay(&self) -> bool {
+        self.index + 1 == self.road.len() && (!self.returning || self.wait > 0)
+    }
+    fn requests_bay(&self) -> bool {
+        !self.returning && self.index + 2 == self.road.len() && self.wait == 0
+    }
+}
+#[test]
+fn two_wagons_cannot_unload_at_one_bay_together() -> Result<(), String> {
+    let (mut c, _, _) = market::pair()?;
+    c.clear_markets();
+    let fleet = &mut c.province.as_mut().unwrap().state.traffic.fleet;
+    let a = &mut fleet[0];
+    a.index = a.road.len() - 2;
+    a.wait = 0;
+    let mut b = a.clone();
+    b.driver = None;
+    fleet.push(b);
+    c.advance_fleet();
+    assert!(c.rigs()[0].at_bay());
+    assert!(c.rigs()[1].requests_bay());
+    assert_eq!(c.local_vehicles_at(0.5)[1].0, c.local_vehicles_at(0.5)[1].1);
+    Ok(())
+}
 impl City {
     pub(super) fn advance_fleet(&mut self) {
         if self.rigs().is_empty() {
             return;
         }
         let mut fleet = std::mem::take(&mut self.province.as_mut().unwrap().state.traffic.fleet);
+        let mut bays: std::collections::BTreeSet<_> = fleet
+            .iter()
+            .filter(|r| r.at_bay())
+            .map(Rig::current)
+            .collect();
         fleet.retain_mut(|r| {
+            if r.requests_bay() && !bays.insert(r.next()) {
+                return true;
+            }
             if let Some(id) = r.driver {
                 if !self
                     .regional_city(r.road[0].0)
