@@ -15,6 +15,8 @@ pub struct Homestead {
     pub fenced: bool,
     pub planted: u32,
     pub harvest_day: u32,
+    #[serde(default)]
+    pub garden_practice: Option<Tradition>,
     pub dried: u32,
     pub wear: u32,
     pub harvest: u32,
@@ -128,7 +130,10 @@ impl Camp {
         }
         if h.fenced && h.planted == 0 && self.stores.seed > 0 && day % 360 < 210 && land.soil > 0 {
             h.planted = self.stores.seed.saturating_sub(1).clamp(1, 6);
-            h.harvest_day = day + self.people[&id].tradition.garden(&land);
+            let method = self.people[&id].tradition;
+            let duration = method.garden(&land, &mut self.stores, self.people.len() as u32 * 3);
+            h.garden_practice = (duration < 45).then_some(method);
+            h.harvest_day = day + duration;
             self.stores.seed -= h.planted;
             return Some(Duty::Sow);
         }

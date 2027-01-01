@@ -47,7 +47,12 @@ impl Tradition {
             Self::Pastoral | Self::Dryland => [2, 0, 1],
         }
     }
-    pub(super) fn garden(self, land: &crate::meadow::survey::Survey) -> u32 {
+    pub(super) fn garden(
+        self,
+        land: &crate::meadow::survey::Survey,
+        stock: &mut Stores,
+        water_reserve: u32,
+    ) -> u32 {
         let optimal = match self {
             Self::RiverFarm => land.water >= 35 && land.flood < 10,
             Self::StoneTerrace => land.stone >= 30,
@@ -58,11 +63,34 @@ impl Tradition {
             Self::Pastoral => land.pasture >= 30,
             Self::Wetland => land.water >= 45,
         };
-        if optimal {
-            40
-        } else {
-            45
+        if !optimal {
+            return 45;
         }
+        // Only use surplus beyond the drinking reserve. Otherwise hand sow a plain plot.
+        let (water, timber, fodder, tools) = match self {
+            Self::RiverFarm => (4, 0, 0, false),    // flooded furrows
+            Self::StoneTerrace => (0, 0, 0, true),  // hand tools to place the retaining stones
+            Self::ForestGarden => (0, 1, 0, false), // vine supports
+            Self::FishTrap => (0, 1, 0, true),      // small drainage channels
+            Self::KitchenGarden => (2, 0, 0, false),
+            Self::Dryland => (0, 0, 1, false),  // straw mulch
+            Self::Pastoral => (0, 2, 0, false), // stock barriers
+            Self::Wetland => (0, 2, 0, true),   // raised beds
+        };
+        if stock.water.saturating_sub(water_reserve) < water
+            || stock.timber < timber
+            || stock
+                .fodder
+                .saturating_sub(stock.horses.saturating_add(stock.livestock))
+                < fodder
+            || (tools && stock.tools == 0)
+        {
+            return 45;
+        }
+        stock.water -= water;
+        stock.timber -= timber;
+        stock.fodder -= fodder;
+        40
     }
 }
 #[test]
@@ -121,5 +149,33 @@ fn caregiver_teaches_practice_without_changing_ancestry() {
         assert_eq!(c.people[&who].ancestry, base.people[&who].ancestry);
         assert_eq!(c.people[&who].skill, base.people[&who].skill);
         assert_eq!(c.people[&who].age_days, base.people[&who].age_days);
+    }
+}
+
+#[test]
+fn all_practices_fall_back_without_materials() {
+    let (city, c) = tests::camp(Scenario::Wilderness);
+    let mut land = crate::meadow::survey::scout(&city, c.site, c.site, 1).unwrap();
+    land.flood = 0;
+    land.stone = 55;
+    land.forest_years = 20;
+    land.pasture = 55;
+    land.soil = 48;
+    land.fish = 5;
+    for bit in 0..8 {
+        let method = Tradition::inherited(1 << bit, 0);
+        land.water = if method == Tradition::Dryland { 10 } else { 50 };
+        let mut stock = Stores {
+            water: 18,
+            ..Default::default()
+        };
+        assert_eq!(method.garden(&land, &mut stock, 18), 45);
+        assert_eq!(stock.water, 18);
+        stock.water = 22;
+        stock.timber = 2;
+        stock.tools = 1;
+        stock.fodder = 2;
+        assert_eq!(method.garden(&land, &mut stock, 18), 40);
+        assert!(stock.water >= 18);
     }
 }
