@@ -5,6 +5,7 @@ mod development;
 mod dynasty;
 mod estate;
 mod exchange;
+mod house_walk;
 mod neighborhoods;
 mod sites;
 mod tastes;
