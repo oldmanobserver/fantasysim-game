@@ -145,6 +145,7 @@ pub struct Gpu {
     pub grayscale: bool,
     layers: [Vec<Batch>; 5],
     bounds: [Vec<Option<visibility::Bounds>>; 5],
+    buildings: visibility::Buildings,
     pub plants: crate::foliage::Foliage,
     pub plan: bool,
     pub prepare_ms: f64,
@@ -412,6 +413,7 @@ impl Gpu {
             grayscale: false,
             layers: Default::default(),
             bounds: Default::default(),
+            buildings: Default::default(),
             hud: None,
             studio: None,
             gallery: 0,
@@ -468,7 +470,13 @@ impl Gpu {
         self.studio = Some(upload(&self.device, &m.0));
     }
     pub fn layer(&mut self, index: usize, m: &scene::Mesh) {
+        if index == 0 && !self.vale {
+            self.buildings = Default::default();
+        }
         if self.vale && index == 0 {
+            if self.buildings.reuse(bytemuck::cast_slice(&m.0)) {
+                return;
+            }
             self.queue.write_texture(
                 self.lamplight.as_image_copy(),
                 &glow_map(&m.0),
@@ -517,6 +525,7 @@ impl Gpu {
         self.vale = false;
         self.layers = Default::default();
         self.bounds = Default::default();
+        self.buildings = Default::default();
         self.studio = row.map(|r| upload(&self.device, &crate::cottage::build(r, mark).0));
         self.gallery = 0;
     }
@@ -572,6 +581,7 @@ impl Gpu {
         self.vale = false;
         self.layers = Default::default();
         self.bounds = Default::default();
+        self.buildings = Default::default();
         self.studio = Some(upload(&self.device, &mesh.0));
     }
     pub fn district_config(&self) -> (u32, [usize; 4]) {

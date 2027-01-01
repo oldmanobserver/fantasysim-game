@@ -63,3 +63,26 @@ fn never_hide_open_cellars_or_mixed_batches() {
     assert!(Bounds::new(&[under, [0.; 6]]).unwrap().exposed(0.));
     assert!(Bounds::new(&[[0., -3., 0., 8190., 0., 0.]]).is_none());
 }
+
+#[derive(Default)]
+pub(super) struct Buildings(Option<Box<[u8]>>);
+impl Buildings {
+    pub fn reuse(&mut self, bytes: &[u8]) -> bool {
+        if self.0.as_deref() == Some(bytes) {
+            return true;
+        }
+        // Bound CPU copies even if the player zooms out over a metropolis.
+        self.0 = (bytes.len() <= 16 * 1024 * 1024).then(|| bytes.into());
+        false
+    }
+}
+#[test]
+fn changing_even_one_material_invalidates_the_layer() {
+    let mut b = Buildings::default();
+    assert!(!b.reuse(&[]));
+    assert!(!b.reuse(&[1, 2]));
+    assert!(b.reuse(&[1, 2]));
+    assert!(!b.reuse(&[1, 3]));
+    assert!(!b.reuse(&[1]));
+    assert!(!b.reuse(&[]));
+}
