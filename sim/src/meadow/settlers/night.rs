@@ -103,6 +103,7 @@ impl Camp {
         }
     }
     pub fn advance_hour(&mut self, city: &City) {
+        self.field.routes.clear();
         self.return_horse();
         let hour = (self.hours + 8) % 24;
         if self.winter.abandoned || self.people.is_empty() {

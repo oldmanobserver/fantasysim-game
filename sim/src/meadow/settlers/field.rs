@@ -5,6 +5,8 @@ use std::collections::{BTreeSet, VecDeque};
 #[derive(Default, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Field {
     taken: BTreeMap<Id, [u32; 4]>,
+    #[serde(default)]
+    pub routes: BTreeMap<u64, Vec<Id>>,
     pub gear: bool,
     pub spoiled: u32,
     pub journeys: u32,
@@ -25,6 +27,7 @@ impl Camp {
         }
         let mut queue = VecDeque::from([(self.site, 0)]);
         let mut seen = BTreeSet::from([self.site]);
+        let mut previous = BTreeMap::new();
         while let Some((site, depth)) = queue.pop_front() {
             if city.world.lots.contains_key(&site) || river_tile(site) {
                 continue;
@@ -38,6 +41,7 @@ impl Camp {
             if depth < 12 {
                 for next in adjacent(site) {
                     if next < PLANE && seen.insert(next) {
+                        previous.insert(next, site);
                         queue.push_back((next, depth + 1));
                     }
                 }
@@ -57,6 +61,14 @@ impl Camp {
             if remaining == 0 {
                 continue;
             }
+            let mut path = vec![site];
+            let mut at = site;
+            while let Some(&next) = previous.get(&at) {
+                path.push(next);
+                at = next;
+            }
+            path.reverse();
+            self.field.routes.insert(id, path);
             self.field.last = Some(site);
             self.field.journeys += 1;
             let roll =
@@ -127,6 +139,17 @@ fn field_access() {
     for _ in 0..168 {
         c.advance_hour(&city);
     }
+    c.stores.food = 0;
+    c.field.taken.insert(c.site, [100; 4]);
+    c.gather(&city, 1, 8);
+    let path = &c.field.routes[&1];
+    assert!(
+        path.len() > 1
+            && path[0] == c.site
+            && path
+                .windows(2)
+                .all(|ab| adjacent(ab[0]).any(|i| i == ab[1]))
+    );
     assert!(c.field.harvested > 0 && c.field.taken.len() > 1);
     assert!(c.field.gear && c.field.spoiled > 0);
     c.stores.food = 0;

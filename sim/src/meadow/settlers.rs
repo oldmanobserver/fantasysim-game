@@ -441,6 +441,16 @@ impl Camp {
             self.winter.animals_lost,
             self.winter.cold_nights,
         ];
+        if self.field.routes.values().any(|path| {
+            path.first() != Some(&self.site)
+                || path.len() > 13
+                || path.iter().any(|&i| !land(i))
+                || path
+                    .windows(2)
+                    .any(|w| !super::adjacent(w[0]).any(|v| v == w[1]))
+        }) {
+            return false;
+        }
         if !land(self.site)
             || !self.field.last.is_none_or(land)
             || self.hours > u32::MAX / 2
