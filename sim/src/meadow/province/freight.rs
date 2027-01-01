@@ -7,19 +7,7 @@ mod coaches;
 mod market;
 mod passengers;
 mod specialty;
-impl City {
-    pub fn team_present(&self, _home: u16, _host: u16, _stadium: Id) -> bool {
-        false
-    }
-    pub(in crate::meadow::province) fn team_coach(
-        &mut self,
-        _from: u16,
-        _to: u16,
-        _stadium: Id,
-    ) -> bool {
-        false
-    }
-}
+mod team;
 mod water;
 pub(super) use coaches::Traffic;
 
@@ -165,6 +153,7 @@ impl City {
         if !road.is_empty() {
             p.state.traffic.fleet.push(Rig {
                 index: 0,
+                teammates: Vec::new(),
                 passenger: None,
                 venue: None,
                 outing: if road.windows(2).any(|w| water::seam(w[0], w[1])) {

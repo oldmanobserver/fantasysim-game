@@ -31,7 +31,7 @@ impl City {
             .iter()
             .filter_map(|r| {
                 let (site, _) = r.current();
-                (r.returning && r.wait > 0).then_some((
+                (r.teammates.is_empty() && r.returning && r.wait > 0).then_some((
                     r.road[0].0,
                     r.passenger?,
                     site,
@@ -114,6 +114,7 @@ impl City {
         p.state.traffic.fleet.push(Rig {
             road,
             index: 0,
+            teammates: Vec::new(),
             passenger: Some(id),
             tools: false,
             venue: Some(venue),
@@ -313,6 +314,7 @@ impl City {
         p.state.traffic.fleet.push(Rig {
             road,
             index: 0,
+            teammates: Vec::new(),
             passenger: Some(id),
             tools: false,
             outing: Outing::School,
@@ -361,6 +363,7 @@ fn lessons_release_reserved_desks_at_dismissal() -> Result<(), String> {
         .push(Rig {
             road: vec![(from, 46 * SIDE + SIDE - 1), (to, 46 * SIDE)],
             index: 1,
+            teammates: Vec::new(),
             passenger: Some(1),
             tools: false,
             outing: Outing::School,

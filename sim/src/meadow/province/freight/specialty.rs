@@ -96,6 +96,7 @@ impl City {
         p.state.traffic.fleet.push(Rig {
             road,
             index: 0,
+            teammates: Vec::new(),
             passenger: None,
             venue: None,
             outing: Default::default(),

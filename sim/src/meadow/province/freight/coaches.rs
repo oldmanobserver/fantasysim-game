@@ -14,6 +14,8 @@ pub(in crate::meadow::province) struct Traffic {
 pub(super) struct Rig {
     pub(super) road: Vec<Node>,
     pub(super) index: usize,
+    #[serde(default)]
+    pub(super) teammates: Vec<u64>,
     pub(super) passenger: Option<u64>,
     #[serde(default)]
     pub(super) outing: passengers::Outing,
@@ -60,7 +62,10 @@ impl Rig {
 impl Traffic {
     pub(super) fn valid(&self, s: &State) -> bool {
         self.fleet.iter().all(|r| {
-            r.index < r.road.len()
+            (r.teammates.is_empty()
+                || (r.teammates.len() == 6
+                    && r.riders().collect::<std::collections::BTreeSet<_>>().len() == 7))
+                && r.index < r.road.len()
                 && r.road.len() >= 2
                 && r.road
                     .iter()
@@ -181,9 +186,9 @@ impl City {
     pub fn regional_riders(&self) -> Vec<(u16, u64, u16, Id)> {
         self.rigs()
             .iter()
-            .filter_map(|r| {
+            .flat_map(|r| {
                 let (site, cell) = r.current();
-                Some((r.road[0].0, r.passenger?, site, cell))
+                r.riders().map(move |id| (r.road[0].0, id, site, cell))
             })
             .collect()
     }
@@ -249,6 +254,7 @@ fn border_routes_require_unbroken_roads() -> Result<(), String> {
     c.province.as_mut().unwrap().state.traffic.fleet.push(Rig {
         road: path,
         index: 2,
+        teammates: Vec::new(),
         passenger: Some(1),
         venue: None,
         outing: Default::default(),
@@ -303,7 +309,7 @@ impl City {
             if r.returning {
                 r.index = r.index.saturating_sub(1);
                 if r.index == 0 {
-                    if let Some(id) = r.passenger {
+                    for id in r.riders() {
                         let c = if site == self.district_number() {
                             &mut *self
                         } else {
@@ -325,7 +331,12 @@ impl City {
                 r.index += 1;
             }
             if r.passenger.is_some() && r.index + 1 == r.road.len() {
-                self.spend_at_stop(r);
+                if r.teammates.is_empty() {
+                    self.spend_at_stop(r);
+                } else {
+                    r.returning = true;
+                    r.wait = 391u16.saturating_sub((self.region_tick() % 720) as u16);
+                }
             }
             if r.tools && r.index + 1 == r.road.len() {
                 let c = if site == self.district_number() {
@@ -368,6 +379,7 @@ fn cart_waits_at_closed_border_and_returns() -> Result<(), String> {
     c.province.as_mut().unwrap().state.traffic.fleet.push(Rig {
         road: vec![(a, SIDE - 1), (b, 0)],
         index: 0,
+        teammates: Vec::new(),
         passenger: None,
         venue: None,
         outing: Default::default(),
