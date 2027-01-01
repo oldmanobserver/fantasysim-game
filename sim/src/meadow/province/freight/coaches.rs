@@ -341,12 +341,10 @@ impl City {
             "Waiting for repairs"
         } else if r.wait > 0 {
             "Resting the team"
+        } else if matches!(r.outing, passengers::Outing::Barge) && river_tile(r.current().1) {
+            "Piloting barge"
         } else {
-            if matches!(r.outing, passengers::Outing::Barge) && river_tile(r.current().1) {
-                "Piloting barge"
-            } else {
-                "Driving"
-            }
+            "Driving"
         })
     }
     pub fn freight_journal(&self, site: u16) -> Vec<String> {
@@ -842,11 +840,15 @@ impl Traffic {
         if !(1..=LOAD).contains(&w.units) {
             return false;
         }
-        if let Some(r) = self.fleet.iter().find(|r| r.carrying(w)) {
-            // Forecast at dispatch may differ from current roads and queueing.
-            let earliest = w.start + 5 + r.road.len() as u64;
-            if !(earliest
-                ..=earliest + u64::from(SIZE / SIDE + SIDE) + 7 * (r.road.len() as u64 / 8))
+        if self.fleet.iter().any(|r| r.carrying(w)) {
+            // A detour changes the working route but never rewrites a promised arrival.
+            let nodes = u64::from(w.booked_nodes);
+            if nodes < 2 || nodes > u64::from(PLANE) * u64::from(size.side()).pow(2) {
+                return false;
+            }
+            expected.booked_nodes = w.booked_nodes;
+            let earliest = w.start + 5 + nodes;
+            if !(earliest..=earliest + u64::from(SIZE / SIDE + SIDE) + 7 * (nodes / 8))
                 .contains(&w.due)
             {
                 return false;
@@ -1124,6 +1126,7 @@ impl City {
             }
             let (site, i) = r.next();
             if !self.regional_city(site).is_some_and(|c| r.can_enter(c, i)) {
+                self.bypass_closed_road(r);
                 return true;
             }
             if !self.dock_transfer(r) {

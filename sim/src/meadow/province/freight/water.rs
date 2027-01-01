@@ -272,3 +272,89 @@ impl City {
         ready
     }
 }
+
+impl City {
+    // Replace only the interrupted dry section. The same crew, title and
+    // waybill keep custody, including on the return to the original yard.
+    pub(super) fn bypass_closed_road(&self, rig: &mut Rig) {
+        if rig.helper().is_some()
+            || rig.driver.is_none()
+            || rig.passenger.is_some()
+            || rig.tools
+            || rig.sale.is_some()
+            || matches!(rig.outing, passengers::Outing::Aid)
+            || rig.current() == rig.next()
+            || river_tile(rig.current().1)
+            || river_tile(rig.next().1)
+        {
+            return;
+        }
+        let pos = rig.index;
+        let section = if rig.returning {
+            &rig.road[..pos]
+        } else {
+            &rig.road[pos + 1..]
+        };
+        let dry = |node: &Node| !river_tile(node.1);
+        let target = if rig.returning {
+            section.iter().rev().copied().take_while(dry).last()
+        } else {
+            section.iter().copied().take_while(dry).last()
+        };
+        let Some(target) = target else { return };
+        let Some(mut route) = self.route(rig.current(), target) else {
+            return;
+        };
+        if route.len() < 2 || route.iter().any(|n| river_tile(n.1)) {
+            return;
+        }
+        if rig.returning {
+            let end = section.iter().rposition(|&n| n == target).unwrap();
+            route.reverse();
+            rig.index = end + route.len() - 1;
+            rig.road.splice(end..=pos, route);
+        } else {
+            let end = pos + 1 + section.iter().position(|&n| n == target).unwrap();
+            rig.road.splice(pos..=end, route);
+        }
+    }
+}
+
+#[test]
+fn detour_keeps_the_booked_delivery_and_driver() -> Result<(), String> {
+    let (mut c, from, to) = market::pair()?;
+    c.enter_district(from)?;
+    let w = c.send_grain(to)?;
+    let crew = c.rigs()[0].driver;
+    let cut = tile(116, 46).unwrap();
+    let pos = c.rigs()[0]
+        .road
+        .iter()
+        .position(|&n| n == (from, cut))
+        .unwrap();
+    c.edit(tile(115, 45).unwrap(), tile(117, 45).unwrap(), Road);
+    c.edit(cut, cut, Erase);
+    for _ in 0..150 {
+        c.advance_fleet();
+        if !c.rigs()[0].road.contains(&(from, cut)) {
+            break;
+        }
+    }
+    assert!(!c.rigs()[0].road.contains(&(from, cut)));
+    assert_eq!(c.rigs()[0].index, pos - 1);
+    c.restore(&c.encode()?)?;
+    assert_eq!(c.rigs()[0].driver, crew);
+    assert_eq!(c.wagons(), &[w]);
+    for _ in 0..150 {
+        if c.wagons().is_empty() {
+            break;
+        }
+        c.step();
+    }
+    assert!(c.wagons().is_empty());
+    assert_eq!(
+        c.regional_city(to).unwrap().world.economy.realm_in,
+        u64::from(w.units)
+    );
+    Ok(())
+}

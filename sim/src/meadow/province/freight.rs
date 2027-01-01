@@ -30,6 +30,7 @@ pub struct Wagon {
     pub due: u64,
     pub price: u32,
     pub units: u32,
+    booked_nodes: u32,
 }
 impl Wagon {
     pub fn progress(self, now: u64) -> f32 {
@@ -69,6 +70,7 @@ fn quote(size: Extent, a: u16, b: u16, now: u64) -> Wagon {
         start: now,
         due: now + 6 + 4 * u64::from(edges),
         units: LOAD,
+        booked_nodes: 0,
         price: LOAD * 2 + u32::from(edges),
     }
 }
@@ -165,6 +167,7 @@ impl City {
                 let at = seller.world.economy.residents[&id].at;
                 u64::from((at % SIDE).abs_diff(gate % SIDE) + (at / SIDE).abs_diff(gate / SIDE))
             });
+            w.booked_nodes = road.len() as u32;
             w.due = w.start + walk + 5 + road.len() as u64;
             for (step, &(site, i)) in road.iter().enumerate().skip(9).step_by(8) {
                 let town = self.regional_city(site).unwrap();
