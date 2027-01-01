@@ -68,6 +68,7 @@ pub struct LotStock {
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Production {
+    pub sales: u64,
     sheds: BTreeSet<Id>,
     patches: BTreeMap<Id, BTreeMap<Good, Patch>>,
     next: u64,
@@ -223,6 +224,7 @@ impl Production {
     }
     pub(super) fn shift(&mut self, c: &mut City, e: &mut Economy) {
         let day = c.day();
+        self.arrivals(c);
         let capacity = c
             .world
             .plots
@@ -291,6 +293,9 @@ impl Production {
 
             if g == Timber {
                 self.sawmill(site, day);
+            }
+            if kind == Industry && !c.extraction(site) {
+                self.order(c, site, people[0], &[Ore, Clay, Good::Stone]);
             }
             // next shift
         }
@@ -406,4 +411,102 @@ fn sawyer_repairs_from_windfall() {
     assert_eq!(p.available(4, Axe), 0);
     p.sawmill(4, 13);
     assert_eq!(p.available(4, Axe), 1);
+}
+
+impl Production {
+    fn sell(
+        &mut self,
+        f: &mut finance::Finance,
+        key: u64,
+        buyer: Id,
+        driver: u64,
+        haul: i64,
+    ) -> bool {
+        let Some(lot) = self.lots.get(&key) else {
+            return false;
+        };
+        let from = lot.place;
+        if from == buyer || lot.reserved.is_some() || lot.carrier.is_some() {
+            return false;
+        }
+        let price =
+            i64::from(lot.units) * (1 + i64::from(self.available(from, lot.good) < 4)) + haul;
+        let Some(seller) = f.firms.get(&from) else {
+            return false;
+        };
+        if seller.cash > finance::LIMIT - price {
+            return false;
+        }
+        let Some(b) = f.firms.get_mut(&buyer).filter(|b| b.cash >= price) else {
+            return false;
+        };
+        b.cash -= price;
+        f.firms.get_mut(&from).unwrap().cash += price;
+        let l = self.lots.get_mut(&key).unwrap();
+        l.carrier = Some(driver);
+        l.owner = buyer;
+        self.sales += price as u64;
+        true
+    }
+    fn arrivals(&mut self, c: &City) {
+        for l in self.lots.values_mut().filter(|l| l.carrier.is_some()) {
+            if !c.world.plots.contains_key(&l.owner) {
+                l.owner = l.place;
+                l.carrier = None;
+                continue;
+            }
+            if c.freight_district(l.place)
+                .is_some_and(|n| Some(n) == c.freight_district(l.owner))
+            {
+                l.place = l.owner;
+                l.carrier = None;
+            }
+        }
+    }
+    fn order(&mut self, c: &mut City, site: Id, driver: u64, wants: &[Good]) {
+        let Some(net) = c.freight_district(site) else {
+            return;
+        };
+        for &good in wants {
+            if self.available(site, good) >= 2 {
+                continue;
+            }
+            let offer = self
+                .lots
+                .iter()
+                .filter(|(_, l)| {
+                    l.good == good
+                        && l.place != site
+                        && l.carrier.is_none()
+                        && l.reserved.is_none()
+                        && c.freight_district(l.place) == Some(net)
+                })
+                .map(|(&key, l)| {
+                    let dist = (l.place % SIDE).abs_diff(site % SIDE)
+                        + (l.place / SIDE).abs_diff(site / SIDE);
+                    (i64::from(dist / 12), key)
+                })
+                .min();
+            if let Some((haul, key)) = offer {
+                if self.sell(&mut c.world.finance, key, site, driver, haul) {
+                    return;
+                }
+            }
+        }
+    }
+}
+#[test]
+fn paid_lot_waits_in_custody() {
+    let mut c = City::new(4, [1; 5]);
+    let f = &mut c.world.finance;
+    f.firms.insert(1, Default::default());
+    f.firms.insert(2, Default::default());
+    let mut p = Production::default();
+    let key = p.deposit(1, Boards, 2, 1);
+    assert!(!p.sell(f, key, 2, 1, 1));
+    f.firms.get_mut(&2).unwrap().cash = 10;
+    assert!(p.sell(f, key, 2, 1, 1));
+    assert!(!p.sell(f, key, 2, 1, 1));
+    assert_eq!(f.firms[&1].cash + f.firms[&2].cash, 10);
+    assert_eq!(p.available(1, Boards) + p.available(2, Boards), 0);
 }
