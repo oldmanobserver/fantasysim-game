@@ -497,7 +497,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                 291.,
                 302.,
                 0,
-                "Staff and supplies affect daily service",
+                &g.building_register(selected.expect("capacity requires a selection")),
                 SOFT,
             );
         } else if d.people > 0 {

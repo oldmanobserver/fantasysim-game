@@ -43,6 +43,39 @@ impl Mode {
 }
 
 impl Meadow {
+    pub(super) fn building_register(&self, cell: Id) -> String {
+        let city = &self.city;
+        let id = city
+            .service_at(cell)
+            .or_else(|| city.estate_at(cell))
+            .unwrap_or_else(|| city.root(cell));
+        let (w, d) = if let Some(s) = city.world.services.sites.get(&id) {
+            let size = s.kind.size();
+            (size, size)
+        } else if let Some(e) = city.world.castle.estates.get(&id) {
+            let size = e.kind.size();
+            (size, size)
+        } else if let Some(p) = city.world.plots.get(&id) {
+            (Id::from(p.width), Id::from(p.depth))
+        } else {
+            (1, 1)
+        };
+        let n = interior::storeys(self, id);
+        let cellar = if city.home_cellar(id) {
+            " + cellar"
+        } else {
+            ""
+        };
+        let entry = city
+            .service_road(id)
+            .or_else(|| city.estate_road(id))
+            .or_else(|| city.door(id))
+            .map_or_else(
+                || "No access".to_string(),
+                |gate| format!("Entry {},{}", gate % SIDE + 1, gate / SIDE % SIDE + 1),
+            );
+        format!("{w} x {d} plot  /  {n}F{cellar}  /  {entry}")
+    }
     pub(super) fn floor_site(&self) -> Option<Id> {
         let (site, _) = interior::candidate(self)?;
         (interior::storeys(self, site) > 1).then_some(site)
@@ -363,6 +396,8 @@ mod tests {
             panel::draw(&mut g);
             assert!(g.buttons.iter().any(|(_, b)| *b == Button::WalkStop(1)));
             let count = interior::storeys(&g, id);
+            assert!(g.building_register(id).contains(&format!("{count}F")));
+            assert!(g.building_register(id).contains("plot"));
             if count == 1 {
                 continue;
             }
