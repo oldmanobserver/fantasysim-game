@@ -13,34 +13,27 @@ const THREAD: [Color; 8] = [
     [0.138, 0.316, 0.228],
 ];
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default)]
 pub(super) struct Weave {
     pub(super) roots: u8,
-    owners: [u8; 6],
+    owners: Vec<u8>,
 }
 
 impl Weave {
     pub(super) fn at(g: &Meadow, id: Id) -> Self {
         let mut result = Self::default();
-        // The same stable ordering assigns sleeping places in visit::household.
-        for (slot, r) in g
-            .city
-            .world
-            .economy
-            .residents
-            .values()
-            .filter(|r| r.home == id)
-            .enumerate()
-        {
-            result.roots |= r.ancestry;
-            if let Some(owner) = result.owners.get_mut(slot) {
-                *owner = r.ancestry;
-            }
+        for key in g.city.sleeping_order(id) {
+            let ancestry = g.city.world.economy.residents[&key].ancestry;
+            result.roots |= ancestry;
+            result.owners.push(ancestry);
         }
         result
     }
     pub(super) fn dye(&self, slot: Option<usize>, base: Color) -> Color {
-        let mask = slot.map_or(self.roots, |i| self.owners[i]);
+        let mask = slot
+            .and_then(|i| self.owners.get(i))
+            .copied()
+            .unwrap_or(self.roots);
         if mask == 0 {
             return base;
         }

@@ -21,6 +21,7 @@ pub(super) struct Floors {
     selected: Option<(Id, Mode)>,
     walking: Cell<Option<(Id, u64, Mode)>>,
     rendered: Option<(Id, Mode)>,
+    bedding: Option<(Id, u64, bool)>,
 }
 
 impl Mode {
@@ -78,6 +79,23 @@ impl Meadow {
         self.floors.walking.set(Some((site, id, level)));
     }
     pub(super) fn sync_floors(&mut self) {
+        // Only the exposed room needs bedding updates, including cottages
+        // with no floor picker. Avoid scanning the household on every frame.
+        let focused = interior::interior_key(self).map(|(id, _)| id);
+        let tick = self.city.world.ticks;
+        if self.floors.bedding.map(|(id, t, _)| (id, t)) != focused.map(|id| (id, tick)) {
+            let next = focused.map(|id| {
+                let beds = self.city.household_room(id);
+                let open = beds > 0
+                    && self.city.family(id).0 > beds
+                    && interior::home::bedding_open(self, id);
+                (id, tick, open)
+            });
+            if self.floors.bedding.map(|(_, _, open)| open) != next.map(|(_, _, open)| open) {
+                self.world = true;
+            }
+            self.floors.bedding = next;
+        }
         let site = self.floor_site();
         if self.visit.is_none() {
             self.floors.walking.set(None);

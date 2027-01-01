@@ -1,6 +1,8 @@
 //! The frontage and the interior use the same physical footprint. World-space
 //! furniture never inherits the shell's stretch or the camera's zoom.
 mod accents;
+mod bedding;
+pub(in crate::ford::meadow) use bedding::bedding_open;
 mod detail;
 mod undercroft;
 pub(super) use undercroft::cellar;
@@ -45,11 +47,14 @@ pub(super) struct Plan {
     address: Residence,
     textile: weave::Weave,
     pair: Option<[usize; 2]>,
+    permanent: usize,
+    unfolded: bool,
     pub door: V,
     pub half: V,
     pub obstacles: Vec<[f32; 4]>,
     pub beds: Vec<V>,
     pub bed_approach: Vec<V>,
+    table_places: usize,
     pub table: V,
     pub table2: V,
     pub hearth: V,
@@ -80,31 +85,20 @@ enum Fixture {
 pub(super) fn plan(g: &Meadow, id: Id) -> Plan {
     let plot = &g.city.world.plots[&id];
     let area = footprint(plot.width as f32, plot.depth as f32);
-    // Current legal occupancy is capped at six. Preserve room for the actual
-    // household, including guests up to the physical limit.
-    let count = g
-        .city
-        .family(id)
-        .0
-        .max(g.city.household_room(id))
-        .clamp(1, 6);
-    let mut s = Residence::at(g, id).apply(Plan::new(area.half, count as usize));
+    let (permanent, temporary) = g.city.sleeping_spaces(id);
+    let address = Residence::at(g, id);
+    let count = (permanent as usize).max(address.occupants.min((permanent + temporary) as usize));
+    let mut s = address.apply(Plan::new(area.half, count));
+    s.permanent = permanent as usize;
     let levels = g.city.home_storeys(id).clamp(1, 4);
     if levels > 1 {
         s.cellar = g.city.home_cellar(id);
         s.add_gallery();
     }
     if let Some([a, b]) = g.city.home_partners(id) {
-        let members = g
-            .city
-            .world
-            .economy
-            .residents
-            .iter()
-            .filter_map(|(&key, r)| (r.home == id).then_some(key))
-            .take(6);
-        let first = members.clone().position(|key| key == a);
-        let second = members.clone().position(|key| key == b);
+        let members = g.city.sleeping_order(id);
+        let first = members.iter().position(|&key| key == a);
+        let second = members.iter().position(|&key| key == b);
         if let (Some(i), Some(j)) = (first, second) {
             s.join_beds(i, j);
         }
@@ -112,6 +106,7 @@ pub(super) fn plan(g: &Meadow, id: Id) -> Plan {
     if levels > 1 {
         s.arrange_storeys(levels);
     }
+    s.prepare_bedding(g, id);
     s
 }
 
@@ -151,9 +146,9 @@ impl Plan {
         if self.address.lodging
             || self.half.x <= 1.
             || self.half.z <= 1.
-            || self.beds.len() < 4
+            || self.permanent < 4
             || a == b
-            || a.max(b) >= self.beds.len()
+            || a.max(b) >= self.permanent
         {
             return;
         }
@@ -166,11 +161,15 @@ impl Plan {
         self.pair = Some([a, b]);
     }
     pub(super) fn seats(&self) -> impl Iterator<Item = V> {
-        let long = self.half.x > 1. && self.half.z > 1.;
         let start = self.table;
         let step = self.table2 - start;
-        (0..if long { 6 } else { 2 })
-            .map(move |i| start + step * (i % 3) as f32 + V::Z * (i / 3) as f32 * 0.64)
+        let columns = if self.table_places == 2 {
+            2
+        } else {
+            self.table_places / 2
+        };
+        (0..self.table_places)
+            .map(move |i| start + step * (i % columns) as f32 + V::Z * (i / columns) as f32 * 0.64)
     }
     fn fixture(&mut self, kind: Fixture, x: f32, z: f32, w: f32, d: f32) {
         self.fixtures.push((kind, V::new(x, 0., z), w, d));
@@ -192,6 +191,8 @@ impl Plan {
         let mut s = Self {
             textile: weave::Weave::default(),
             pair: None,
+            permanent: count,
+            unfolded: true,
             stairs: None,
             storeys: 1,
             cellar: false,
@@ -204,6 +205,7 @@ impl Plan {
             obstacles: vec![],
             beds: vec![],
             bed_approach: vec![],
+            table_places: 2,
             table: spot(meal, lane),
             table2: spot(meal + if wide { 0.31 } else { 0.245 }, lane),
             hearth: spot(-w + 0.222, lane),
@@ -220,7 +222,7 @@ impl Plan {
         };
         // Bed slots are ordered left to right, then the upper sleeping berths.
         // On a narrow frontage use built-in bunks with one shared foot aisle.
-        let columns = count.min(if wide { 6 } else { 3 });
+        let columns = count.min(s.columns());
         for i in 0..count {
             let column = i % columns;
             let x = if wide {
@@ -253,10 +255,22 @@ impl Plan {
             }
         }
         if deep && wide {
-            s.table = spot(w - 0.93, d - 0.85);
+            // Extend the dining board only across the open kitchen bay.
+            // Keep the main runner clear for late arrivals and the cook.
+            let extra =
+                (((w - 1.38) / 0.28).floor() as usize).min(count.saturating_sub(6).div_ceil(2));
+            let extension = 0.28 * extra as f32;
+            s.table_places = 2 * (3 + extra);
+            s.table = spot(w - 0.93 - extension, d - 0.85);
             s.table2 = s.table + V::X * 0.28;
             s.chair = s.table;
-            s.fixture(Fixture::Board, w - 0.65, d - 0.53, 0.79, 0.32);
+            s.fixture(
+                Fixture::Board,
+                w - 0.65 - extension * 0.5,
+                d - 0.53,
+                0.79 + extension,
+                0.32,
+            );
         } else {
             s.fixture(
                 Fixture::Board,
@@ -473,19 +487,25 @@ fn beds(m: &mut Mesh, s: &Plan, cloth: Color, level: usize) {
         if s.stairs.is_none() && p.y > 0.2 && index >= s.address.occupants && !s.address.lodging {
             continue;
         }
-        let dye = [cloth, JADE, SLATE, BRICK, JADE, cloth][index];
-        detail::berth(m, s.address, p, index, s.textile.dye(Some(index), dye));
-        if s.stairs.is_none() && p.y > 0.2 {
+        let palette = [cloth, JADE, SLATE, BRICK, JADE, cloth];
+        let dye = s.textile.dye(Some(index), palette[index % palette.len()]);
+        let base = s.bed_approach[index].y;
+        if index >= s.permanent {
+            bedding::pallet(m, feet, base, s.unfolded, dye);
+            continue;
+        }
+        detail::berth(m, s.address, p, index, dye);
+        if p.y > base + 0.2 {
             for a in [-1., 1.] {
                 for b in [-1., 1.] {
-                    let at = V::new(p.x + a * 0.175, 0., p.z + b * 0.342);
+                    let at = V::new(p.x + a * 0.175, base, p.z + b * 0.342);
                     block(m, at, 0.032, 0.675, 0.032, WOOD);
                 }
             }
             for row in 1..=4 {
                 block(
                     m,
-                    V::new(p.x, 0.115 * row as f32, p.z + 0.353),
+                    V::new(p.x, base + 0.115 * row as f32, p.z + 0.353),
                     0.37,
                     0.024,
                     0.024,

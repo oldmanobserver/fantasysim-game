@@ -239,7 +239,17 @@ fn assign(
             } else {
                 "Waiting"
             };
+            let activity = if dining && !plan.seats().any(|p| p == at) {
+                "Waiting"
+            } else {
+                activity
+            };
             taken.insert(person.id, Place::standing(at, face, activity));
+        } else if let Some(at) = waiting_place(plan, floor, &taken) {
+            taken.insert(
+                person.id,
+                Place::standing(at, (wanted - at).normalize_or_zero(), "Waiting"),
+            );
         }
     }
     for place in taken.values_mut() {
@@ -256,8 +266,29 @@ fn assign(
     }
     taken
 }
-fn sitting_order(occupants: &mut [Occupant], minute: u16, previous: bool) {
-    // Two table places. Stagger sittings during long family meals.
+// The kitchen cannot seat every large family in one sitting. Keep anyone
+// waiting visible on a free patch of floor, including on the upper landings.
+fn waiting_place(plan: &home::Plan, floor: &Floor, taken: &BTreeMap<u64, Place>) -> Option<V> {
+    let free = |p: V| taken.values().all(|other| other.at.distance(p) >= 0.235);
+    let (w, d) = (plan.half.x, plan.half.z);
+    for row in 0..(2. * d / 0.27) as usize {
+        let z = d - 0.37 - 0.27 * row as f32;
+        for col in 0..(2. * w / 0.27) as usize {
+            let x = (w - 0.22 - 0.27 * (col / 2) as f32) * if col % 2 == 0 { 1. } else { -1. };
+            let p = V::new(x, 0., z);
+            if x.abs() > 0.23 && floor.free(p) && free(p) {
+                return Some(p);
+            }
+        }
+    }
+    plan.bed_approach
+        .iter()
+        .copied()
+        .find(|&p| p.y > 0. && free(p))
+}
+
+fn sitting_order(occupants: &mut [Occupant], minute: u16, previous: bool, seats: usize) {
+    // Rotate a whole sitting at a time so large households can all eat.
     let label = |p: &Occupant| if previous { p.previous } else { p.action };
     occupants.sort_by_key(|p| match label(p) {
         s if s.starts_with("Eating") => 0,
@@ -268,8 +299,8 @@ fn sitting_order(occupants: &mut [Occupant], minute: u16, previous: bool) {
         .iter()
         .take_while(|p| label(p).starts_with("Eating"))
         .count();
-    if diners > 2 {
-        occupants[..diners].rotate_left(usize::from(minute / 12) * 2 % diners);
+    if diners > seats {
+        occupants[..diners].rotate_left(usize::from(minute / 12) * seats % diners);
     }
 }
 
@@ -411,13 +442,14 @@ impl Household {
         let floor = Floor::new(plan.half, &plan.obstacles);
         let door = g.city.door(site)?;
         let mut residents = Vec::new();
-        let mut index = 0;
+        let order = g.city.sleeping_order(site);
         let minute = (g.city.minute() + 1438) % 1440;
         for (&id, r) in &g.city.world.economy.residents {
-            let bed = (r.home == site).then(|| {
-                index += 1;
-                index - 1
-            });
+            let bed = if r.home == site {
+                order.iter().position(|&key| key == id)
+            } else {
+                None
+            };
             let watched = g.visit.filter(|v| v.person == id && v.site == site);
             if watched.is_none()
                 && (r.at != door
@@ -457,11 +489,11 @@ impl Household {
             }
         };
         let (first, last) = (sitting(current), sitting(minute));
-        sitting_order(&mut residents, first, false);
+        sitting_order(&mut residents, first, false, plan.seats().count());
         let now = assign(&plan, &floor, &residents, false);
         let before = if residents.iter().any(|x| x.action != x.previous) || first / 12 != last / 12
         {
-            sitting_order(&mut preceding, last, true);
+            sitting_order(&mut preceding, last, true, plan.seats().count());
             assign(&plan, &floor, &preceding, true)
         } else {
             BTreeMap::new()
@@ -720,6 +752,56 @@ mod tests {
     }
 
     #[test]
+    fn expanded_households_keep_every_sleeper_and_rotate_whole_sittings() {
+        for (side, levels, n) in [(2., 4, 23), (3., 3, 15), (4., 4, 30), (5., 4, 38)] {
+            let mut plan = home::Plan::new(home::footprint(side, side).half, n);
+            plan.add_gallery();
+            plan.arrange_storeys(levels);
+            let floor = Floor::new(plan.half, &plan.obstacles);
+            let seats = plan.seats().count();
+            let mut seated = std::collections::BTreeSet::new();
+            let mut people = (0..n)
+                .map(|i| Occupant {
+                    id: i as u64,
+                    bed: Some(i),
+                    action: "Eating supper",
+                    previous: "Sleeping",
+                })
+                .collect::<Vec<_>>();
+            let beds = assign(&plan, &floor, &people, true);
+            assert_eq!(beds.len(), n);
+            for (i, place) in beds.values().enumerate() {
+                assert!(place.sleep());
+                assert!(beds
+                    .values()
+                    .take(i)
+                    .all(|other| place.at.distance(other.at) > 0.35));
+                assert!(walk_between(&floor, plan.stairs, plan.table, place.access, 0.6).is_some());
+            }
+            for round in 0..n.div_ceil(seats) {
+                people.sort_by_key(|p| p.id);
+                sitting_order(&mut people, round as u16 * 12, false, seats);
+                let meal = assign(&plan, &floor, &people, false);
+                assert_eq!(meal.len(), n, "{side}x{side}");
+                assert_eq!(meal.values().filter(|p| p.seated).count(), seats);
+                for (&key, place) in &meal {
+                    if place.seated {
+                        seated.insert(key);
+                    } else {
+                        assert_eq!(place.activity, "Waiting");
+                    }
+                    assert!(
+                        walk_between(&floor, plan.stairs, place.access, beds[&key].access, 0.5)
+                            .is_some(),
+                        "{side} {place_at:?}",
+                        place_at = place.at
+                    );
+                }
+            }
+            assert_eq!(seated.len(), n);
+        }
+    }
+    #[test]
     fn family_diners_rotate_through_both_stools() {
         let mut seated = std::collections::BTreeSet::new();
         let plan = home::Plan::new(home::footprint(1., 2.).half, 6);
@@ -733,7 +815,7 @@ mod tests {
                     previous: "Reading",
                 })
                 .collect();
-            sitting_order(&mut people, minute, false);
+            sitting_order(&mut people, minute, false, plan.seats().count());
             let places = assign(&plan, &floor, &people, false);
             let at_table = places.iter().filter(|(_, p)| p.seated).collect::<Vec<_>>();
             assert_eq!(at_table.len(), 2);

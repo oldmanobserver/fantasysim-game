@@ -250,15 +250,12 @@ pub(super) fn fixture(m: &mut Mesh, kind: &Fixture, p: V, w: f32, d: f32, cloth:
 
 pub(super) fn berth(m: &mut Mesh, address: Residence, p: V, slot: usize, dye: Color) {
     if slot >= address.occupants && !address.lodging {
-        // Reserve the same rectangle for a spare pull-out bed with folded
-        // linen and storage. No resident is assigned to the stowed berth.
-        block(m, p - V::Z * 0.19, 0.361, 0.149, 0.311, WOOD);
-        block(m, p + V::new(0., 0.149, -0.19), 0.376, 0.031, 0.325, OAK);
-        block(m, p + V::new(0., 0.108, -0.032), 0.057, 0.048, 0.015, BRASS);
+        // Leave unclaimed permanent frames visible with clean folded linen.
+        bed(m, p, LINEN);
         for row in 0..3 {
             block(
                 m,
-                p + V::new(0., 0.18 + row as f32 * 0.036, -0.18),
+                p + V::new(0., 0.228 + row as f32 * 0.036, 0.16),
                 0.279,
                 0.035,
                 0.211,

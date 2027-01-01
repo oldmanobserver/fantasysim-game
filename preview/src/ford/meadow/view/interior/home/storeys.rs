@@ -7,18 +7,7 @@ impl Plan {
     pub(in crate::ford::meadow::view::interior) fn arrange_storeys(&mut self, levels: usize) {
         debug_assert!(self.stairs.is_some() && (2..=4).contains(&levels));
         self.storeys = levels;
-        let mut next = usize::from(self.pair.is_some());
-        for (i, (bed, aisle)) in self.beds.iter_mut().zip(&mut self.bed_approach).enumerate() {
-            let level = if self.pair.is_some_and(|pair| pair.contains(&i)) {
-                1
-            } else {
-                let result = 1 + next % (levels - 1);
-                next += 1;
-                result
-            };
-            aisle.y = level as f32 * Stairs::RISE;
-            bed.y = aisle.y + 0.255;
-        }
+        self.distribute_beds();
     }
 
     pub(in crate::ford::meadow::view::interior) fn bed_level(&self, i: usize) -> usize {
@@ -170,7 +159,11 @@ pub(super) fn upper(
                 shade,
             );
         }
-        if w >= 2. {
+        if w >= 2.
+            && !s.beds.iter().enumerate().any(|(i, bed)| {
+                s.bed_level(i) == level && (bed.x - side * (w - 1.685)).abs() < 0.38
+            })
+        {
             let p = V::new(side * (w - 1.685), 0., 0.319 - d);
             table(m, p, 0.32, 0.281, 0.202);
             let q = p + V::Y * 0.202;
