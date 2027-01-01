@@ -85,6 +85,9 @@ impl City {
         let Some(driver) = home.coachman(depot, &team) else {
             return false;
         };
+        let Some(vehicle) = self.checkout(from, true, false) else {
+            return false;
+        };
         let mut p = self.province.take().unwrap();
         let c = if from == p.state.active {
             &mut *self
@@ -96,6 +99,7 @@ impl City {
         c.undo.clear();
         c.redo.clear();
         p.state.traffic.fleet.push(Rig {
+            vehicle: Some(vehicle),
             wait: 151usize.saturating_sub(road.len()) as u16,
             road,
             index: 0,

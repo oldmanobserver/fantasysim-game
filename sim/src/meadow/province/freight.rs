@@ -4,6 +4,8 @@ use super::*;
 use coaches::{Node, Rig};
 pub const LOAD: u32 = 8;
 mod coaches;
+mod depot;
+pub(in crate::meadow) use depot::Conveyance;
 mod colonies;
 pub(super) use colonies::Column;
 mod horses;
@@ -144,6 +146,18 @@ impl City {
         } else {
             None
         };
+        let vehicle = if road.is_empty() {
+            None
+        } else {
+            Some(
+                self.checkout(
+                    from,
+                    false,
+                    road.windows(2).any(|w| water::seam(w[0], w[1])),
+                )
+                .ok_or("Need a wagon, tack, a trained horse and boat for river routes")?,
+            )
+        };
         let mut p = self.province.take().unwrap();
         let payment = i64::from(w.price);
         for site in [from, dest] {
@@ -166,6 +180,7 @@ impl City {
         }
         if !road.is_empty() {
             p.state.traffic.fleet.push(Rig {
+                vehicle,
                 index: 0,
                 teammates: Vec::new(),
                 passenger: None,

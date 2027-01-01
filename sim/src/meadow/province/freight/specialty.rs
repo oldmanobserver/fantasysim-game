@@ -80,6 +80,9 @@ impl City {
         let Some(driver) = seller.coachman(road[0].1, &[]) else {
             return false;
         };
+        let Some(vehicle) = self.checkout(from, false, false) else {
+            return false;
+        };
         let mut p = self.province.take().unwrap();
         for site in [from, to] {
             let c = if p.state.active == site {
@@ -98,6 +101,7 @@ impl City {
             c.redo.clear();
         }
         p.state.traffic.fleet.push(Rig {
+            vehicle: Some(vehicle),
             road,
             index: 0,
             teammates: Vec::new(),

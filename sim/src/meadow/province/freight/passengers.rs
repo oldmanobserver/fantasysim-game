@@ -105,6 +105,9 @@ impl City {
         let Some(driver) = home.coachman(r.at, &[id]) else {
             return false;
         };
+        let Some(vehicle) = self.checkout(from, true, false) else {
+            return false;
+        };
         let mut p = self.province.take().unwrap();
         let c = if from == p.state.active {
             &mut *self
@@ -115,6 +118,7 @@ impl City {
         c.undo.clear();
         c.redo.clear();
         p.state.traffic.fleet.push(Rig {
+            vehicle: Some(vehicle),
             road,
             index: 0,
             teammates: Vec::new(),
@@ -302,6 +306,9 @@ impl City {
         let Some(driver) = home.coachman(r.at, &[id]) else {
             return false;
         };
+        let Some(vehicle) = self.checkout(from, true, false) else {
+            return false;
+        };
         let mut p = self.province.take().unwrap();
         let c = if from == p.state.active {
             &mut *self
@@ -320,6 +327,7 @@ impl City {
         dest.undo.clear();
         dest.redo.clear();
         p.state.traffic.fleet.push(Rig {
+            vehicle: Some(vehicle),
             road,
             index: 0,
             teammates: Vec::new(),
@@ -371,6 +379,7 @@ fn lessons_release_reserved_desks_at_dismissal() -> Result<(), String> {
         .traffic
         .fleet
         .push(Rig {
+            vehicle: None,
             road: vec![(from, 46 * SIDE + SIDE - 1), (to, 46 * SIDE)],
             index: 1,
             teammates: Vec::new(),

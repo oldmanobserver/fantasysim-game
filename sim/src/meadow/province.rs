@@ -3,6 +3,7 @@
 use super::*;
 mod festival;
 mod freight;
+pub(in crate::meadow) use freight::Conveyance;
 mod frontier;
 mod schedule;
 pub use freight::{Wagon, LOAD};

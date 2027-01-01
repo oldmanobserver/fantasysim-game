@@ -1,0 +1,112 @@
+//! Dispatch draws on finite authored stock or an actual vehicle lot and a trained horse.
+use super::*;
+use economy::production::{Animal, Good, Species};
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(in crate::meadow) struct Conveyance {
+    pub(super) body: Good,
+    pub(super) builder: Id,
+    pub(super) owner: Id,
+    pub(super) team: Animal,
+    pub(super) remaining: u32,
+    pub(super) barge: bool,
+}
+impl Conveyance {
+    pub(super) fn sound(&self) -> bool {
+        self.team.ready()
+            && self.team.origin < SIZE
+            && self.owner < SIZE
+            && self.builder < SIZE
+            && matches!(self.body, Good::Coach | Good::Wagon)
+            && (!self.barge || self.body == Good::Wagon)
+            && self.remaining <= 4096
+    }
+}
+impl City {
+    // Only the scenario editor and existing league towns include a starting depot.
+    pub(in crate::meadow) fn author_depot(&mut self, at: Id) {
+        for (body, barge) in [
+            (Good::Coach, false),
+            (Good::Coach, false),
+            (Good::Wagon, false),
+            (Good::Wagon, true),
+        ] {
+            self.world.creator.depot.push(Conveyance {
+                body,
+                builder: at,
+                owner: at,
+                team: Animal {
+                    species: Species::Horse,
+                    origin: at,
+                    age: 1000,
+                    health: 100,
+                    female: false,
+                    training: 60,
+                    nursing: 0,
+                },
+                remaining: 4096,
+                barge,
+            });
+        }
+    }
+    pub(super) fn checkout(&mut self, from: u16, coach: bool, barge: bool) -> Option<Conveyance> {
+        let c = if self.district_number() == from {
+            self
+        } else {
+            self.province.as_mut()?.others.get_mut(&from)?
+        };
+        let body = if coach { Good::Coach } else { Good::Wagon };
+        let yard = &mut c.world.creator.depot;
+        if let Some(i) = yard
+            .iter()
+            .position(|v| v.body == body && v.barge == barge && v.sound())
+        {
+            return Some(yard.remove(i));
+        }
+        let p = &mut c.world.economy.production;
+        let site = |g| {
+            p.lots
+                .values()
+                .find(|l| l.good == g && p.available(l.place, g) > 0)
+                .map(|l| l.place)
+        };
+        let place = site(body)?;
+        let tack = site(Good::Tack)?;
+        let hull = if barge {
+            Some(site(Good::Boards).filter(|&i| p.available(i, Good::Boards) >= 12)?)
+        } else {
+            None
+        };
+        let farm = p.farms.keys().find(|&&f| p.spare_horses(f) > 0).copied()?;
+        let mut trial = p.clone();
+        let team = trial.take_horse(farm)?;
+        if !trial.take_goods(place, body, 1)
+            || !trial.take_goods(tack, Good::Tack, 1)
+            || hull.is_some_and(|h| !trial.take_goods(h, Good::Boards, 12))
+        {
+            return None;
+        }
+        *p = trial;
+        Some(Conveyance {
+            body,
+            owner: place,
+            builder: place,
+            team,
+            remaining: 4096,
+            barge,
+        })
+    }
+}
+#[test]
+fn a_vehicle_cannot_be_checked_out_twice() -> Result<(), String> {
+    let (mut city, from, _) = market::pair()?;
+    let first = city.checkout(from, false, false).unwrap();
+    assert!(city.checkout(from, false, false).is_none());
+    city.restore(&city.encode()?)?;
+    assert!(city.checkout(from, false, false).is_none());
+    city.enter_district(from)?;
+    city.world.creator.depot.push(first.clone());
+    assert_eq!(city.checkout(from, false, false), Some(first));
+    Ok(())
+}

@@ -85,6 +85,16 @@ impl City {
             .production
             .take_horse(source)
             .ok_or("No horse available")?;
+        let Some(vehicle) = self.checkout(self.district_number(), false, false) else {
+            self.world
+                .economy
+                .production
+                .herds
+                .get_mut(&source)
+                .unwrap()
+                .push(animal);
+            return Err("No available wagon team");
+        };
         self.world.passengers.insert(handler);
         let p = self.province.as_mut().unwrap();
         let buyer = p.others.get_mut(&to).unwrap();
@@ -97,6 +107,7 @@ impl City {
         buyer.undo.clear();
         buyer.redo.clear();
         p.state.traffic.fleet.push(Rig {
+            vehicle: Some(vehicle),
             road,
             index: 0,
             teammates: Vec::new(),
@@ -168,6 +179,7 @@ fn full_barn_holds_horse_until_a_space_opens() -> Result<(), String> {
         nursing: 0,
     };
     let mut r = Rig {
+        vehicle: None,
         road: vec![(from, SIDE - 1), (to, 0)],
         index: 1,
         teammates: Vec::new(),

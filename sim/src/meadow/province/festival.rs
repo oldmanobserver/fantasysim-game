@@ -75,6 +75,7 @@ impl City {
     }
     fn match_site(capacity: [u32; 5], professional: bool) -> Result<Self, String> {
         let mut city = Self::new(46, capacity);
+        city.author_depot(tile(56, 36).unwrap());
         city.welcome_all_peoples();
         let at = |x, z| tile(x, z).unwrap();
         for (kind, x, z, end_x, end_z) in [

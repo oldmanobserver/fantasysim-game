@@ -42,6 +42,8 @@ struct Interval {
 #[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Creator {
+    #[serde(default)]
+    pub(super) depot: Vec<province::Conveyance>,
     roads: Vec<(Id, Id, Use)>,
     banks: Option<[Id; 2]>,
     edits: VecDeque<(u64, Action, Id, Id)>,
@@ -61,6 +63,7 @@ pub struct Creator {
 impl Default for Creator {
     fn default() -> Self {
         Self {
+            depot: Vec::new(),
             roads: vec![],
             banks: None,
             edits: VecDeque::new(),
@@ -344,6 +347,9 @@ impl City {
         self.checkpoint();
         if matches!(action, Village | Ferry | Stamp) {
             self.world = candidate.world;
+            if action == Village {
+                self.author_depot(a);
+            }
             self.rebuild();
         } else {
             self.world.creator = candidate.world.creator;

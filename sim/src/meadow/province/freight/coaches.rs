@@ -12,6 +12,7 @@ pub(in crate::meadow::province) struct Traffic {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Rig {
+    pub(super) vehicle: Option<Conveyance>,
     pub(super) road: Vec<Node>,
     pub(super) index: usize,
     #[serde(default)]
@@ -108,6 +109,7 @@ impl Traffic {
         let mut tickets = std::collections::BTreeSet::new();
         self.fleet.iter().all(|r| {
             !r.road.is_empty()
+                && r.vehicle.as_ref().is_some_and(Conveyance::sound)
                 && r.driver.is_some()
                 && r.riders()
                     .chain(r.driver)
@@ -409,6 +411,7 @@ fn border_routes_require_unbroken_roads() -> Result<(), String> {
     let path = c.journey_path(a, b).unwrap();
     assert_eq!(path, vec![(a, SIDE - 2), (a, SIDE - 1), (b, 0)]);
     c.province.as_mut().unwrap().state.traffic.fleet.push(Rig {
+        vehicle: None,
         road: path,
         index: 2,
         teammates: Vec::new(),
@@ -578,6 +581,19 @@ impl City {
             if r.returning {
                 r.index = r.index.saturating_sub(1);
                 if r.index == 0 {
+                    if let Some(v) = r.vehicle.take() {
+                        let c = if site == self.district_number() {
+                            &mut *self
+                        } else {
+                            self.province
+                                .as_mut()
+                                .unwrap()
+                                .others
+                                .get_mut(&site)
+                                .unwrap()
+                        };
+                        c.world.creator.depot.push(v);
+                    }
                     for id in r.riders().chain(r.driver) {
                         let c = if site == self.district_number() {
                             &mut *self
@@ -653,6 +669,7 @@ fn cart_waits_at_closed_border_and_returns() -> Result<(), String> {
     );
     c.enter_district(b)?;
     c.province.as_mut().unwrap().state.traffic.fleet.push(Rig {
+        vehicle: None,
         road: vec![(a, SIDE - 1), (b, 0)],
         index: 0,
         teammates: Vec::new(),
