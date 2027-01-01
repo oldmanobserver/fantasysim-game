@@ -1,6 +1,8 @@
 //! The frontage and the interior use the same physical footprint. World-space
 //! furniture never inherits the shell's stretch or the camera's zoom.
+mod detail;
 use super::*;
+use detail::Residence;
 
 #[derive(Clone, Copy)]
 pub(in crate::ford::meadow) struct Footprint {
@@ -30,6 +32,7 @@ pub(in crate::ford::meadow) fn footprint(w: f32, d: f32) -> Footprint {
 }
 
 pub(super) struct Plan {
+    address: Residence,
     pub door: V,
     pub half: V,
     pub obstacles: Vec<[f32; 4]>,
@@ -53,6 +56,9 @@ enum Fixture {
     Stool,
     Pantry,
     Chest,
+    Desk,
+    Cupboard,
+    Keys,
 }
 
 pub(super) fn plan(g: &Meadow, id: Id) -> Plan {
@@ -66,7 +72,7 @@ pub(super) fn plan(g: &Meadow, id: Id) -> Plan {
         .0
         .max(g.city.household_room(id))
         .clamp(1, 6);
-    Plan::new(area.half, count as usize)
+    Residence::at(g, id).apply(Plan::new(area.half, count as usize))
 }
 
 impl Plan {
@@ -87,6 +93,10 @@ impl Plan {
         let lane = d - 0.53;
         let meal = if wide { w - 0.64 } else { 0.328 };
         let mut s = Self {
+            address: Residence {
+                occupants: count,
+                ..Residence::default()
+            },
             door: spot(0., d),
             half,
             obstacles: vec![],
@@ -248,7 +258,7 @@ fn furniture(m: &mut Mesh, s: &Plan, seed: u32, cloth: Color) {
     for (index, &feet) in s.beds.iter().enumerate() {
         let p = feet - V::new(0., 0.255, 0.293);
         let dye = if index % 2 == 0 { cloth } else { JADE };
-        bed(m, p, dye);
+        detail::berth(m, s.address, p, index, dye);
         if p.y > 0.2 {
             for a in [-1., 1.] {
                 for b in [-1., 1.] {
@@ -270,6 +280,9 @@ fn furniture(m: &mut Mesh, s: &Plan, seed: u32, cloth: Color) {
     }
     for &(ref kind, p, w, d) in &s.fixtures {
         match kind {
+            Fixture::Desk | Fixture::Cupboard | Fixture::Keys => {
+                detail::fixture(m, kind, p, w, d, cloth)
+            }
             Fixture::Fire => {
                 block(m, p, w, 0.248, d, BRICK);
                 block(m, p - V::Z * (d * 0.5), w * 0.71, 0.174, 0.012, INK);
@@ -352,6 +365,7 @@ pub(super) fn furnish(m: &mut Mesh, room: Room, view: V, seed: u32, s: &Plan) {
         2 => (OAK, [0.757, 0.711, 0.404], JADE),
         _ => (OAK, PLASTER, [BRICK, SLATE, JADE][seed as usize % 3]),
     };
+    let cloth = s.address.cloth(cloth);
     block(m, -V::Y * 0.141, 2. * w, 0.136, 2. * d, ROCK);
     let boards = (d * 17.).ceil() as u32;
     let step = 2. * d / boards as f32;
@@ -387,6 +401,7 @@ pub(super) fn furnish(m: &mut Mesh, room: Room, view: V, seed: u32, s: &Plan) {
     }
     walls(m, s, view, plaster);
     furniture(m, s, seed, cloth);
+    detail::finish(m, s, cloth);
     room.finish(m, start);
 }
 
