@@ -221,6 +221,23 @@ impl Production {
     }
     pub(super) fn shift(&mut self, c: &mut City, e: &mut Economy) {
         let day = c.day();
+        let capacity = c
+            .world
+            .plots
+            .iter()
+            .map(|(&id, plot)| {
+                (
+                    id,
+                    u32::from(plot.width) * u32::from(plot.depth) * 4
+                        + c.world.enterprises.storage_bonus(id),
+                )
+            })
+            .collect();
+        self.weather(
+            day,
+            matches!(c.weather(), "Heavy rain" | "Storm"),
+            &capacity,
+        );
         let mut crews = BTreeMap::<Id, Vec<u64>>::new();
         for (&id, r) in &e.residents {
             let Some(job) = r.job else { continue };
@@ -268,6 +285,7 @@ impl Production {
             if self.available(site, g) < 12 {
                 self.harvest(site, g, u16::from(limit), day, hands);
             }
+
             // next shift
         }
     }
@@ -280,4 +298,43 @@ fn rest_helps_forest_not_ore() {
         assert_eq!(p.gather(2, 4, rate, 1), 0);
         assert_eq!(p.gather(21, 4, rate, 4), left);
     }
+}
+
+impl Production {
+    fn weather(&mut self, day: u64, storm: bool, capacity: &BTreeMap<Id, u32>) {
+        let mut remaining = capacity.clone();
+        self.lots.retain(|_, l| {
+            let room = remaining.entry(l.place).or_default();
+            let exposed = *room < u32::from(l.units);
+            *room = room.saturating_sub(u32::from(l.units));
+            let age = day.saturating_sub(l.day);
+            let decay = match l.good {
+                Milk | Fish | Meat | Game => 35,
+                Eggs | Fruit | Bread => 14,
+                Grain | Seed | Hay | Flour | Dried if exposed => 5,
+                _ => 0,
+            };
+            if age > 0 && l.carrier.is_none() {
+                l.quality = l
+                    .quality
+                    .saturating_sub(decay * (if storm && exposed { 2 } else { 1 }));
+            }
+            if l.quality == 0 {
+                self.lost += u64::from(l.units);
+                false
+            } else {
+                true
+            }
+        });
+    }
+}
+#[test]
+fn rain_spares_stored_grain() {
+    let mut p = Production::default();
+    p.deposit(3, Grain, 2, 1);
+    p.deposit(3, Grain, 3, 1);
+    for day in 2..=11 {
+        p.weather(day, true, &BTreeMap::from([(3, 2)]));
+    }
+    assert_eq!((p.available(3, Grain), p.lost), (2, 3));
 }
