@@ -84,6 +84,7 @@ pub struct LotStock {
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Production {
+    waiting: BTreeSet<Id>,
     credit: BTreeMap<Id, (Id, i64, u64)>,
     pub written_off: u64,
     trading_day: u64,
@@ -271,6 +272,7 @@ impl Production {
             }
         });
         self.receipts.retain(|site, _| sites.contains_key(site));
+        self.waiting.retain(|id| sites.contains_key(id));
         self.finished.retain(|id, _| sites.contains_key(id));
         self.soil.retain(|id, _| sites.get(id) == Some(&Farms));
         self.tended.retain(|id, _| sites.get(id) == Some(&Farms));
@@ -295,6 +297,9 @@ impl Production {
 impl City {
     pub fn production_summary(&self, id: Id) -> String {
         let p = &self.world.economy.production;
+        if p.waiting.contains(&id) {
+            return "Builder needs boards, clay or stone".into();
+        }
         if let Some(&(seller, due, date)) = p.credit.get(&id) {
             return format!("Owes {} to lot {} · due D{}", due, seller, date);
         }
@@ -755,5 +760,86 @@ fn protected_and_exhausted_patches_cannot_supply_orders() {
     let mut p: Production = serde_json::from_slice(&serde_json::to_vec(&p).unwrap()).unwrap();
     assert!(p.harvest(2, Ore, 10, 400, 1).is_none());
     assert_eq!(p.available(1, Timber), 1);
+    assert!(p.balanced());
+}
+
+impl Production {
+    pub(in crate::meadow) fn build_with(
+        &mut self,
+        at: Id,
+        day: u64,
+        need: u16,
+        ground: &[(Id, u16, u16)],
+    ) -> bool {
+        let mut trial = self.clone();
+        let mut left = need;
+        for g in [Boards, Good::Stone, Clay] {
+            let units = trial.available(at, g).min(u32::from(left)) as u16;
+            if units > 0 && trial.take_goods(at, g, units) {
+                left -= units;
+            }
+        }
+        // The paid crew can work the actual foundation for clay or stone.
+        for &(cell, stone, clay) in ground {
+            for (good, max) in [(Good::Stone, stone), (Clay, clay)] {
+                if left == 0 {
+                    break;
+                }
+                if let Some(key) = trial.harvest(cell, good, max, day, left) {
+                    let n = trial.lots.remove(&key).unwrap().units;
+                    trial.consumed += u64::from(n);
+                    left -= n;
+                }
+            }
+            if left == 0 {
+                break;
+            }
+        }
+        if left > 0 {
+            self.waiting.insert(at);
+            return false;
+        }
+        trial.waiting.remove(&at);
+        *self = trial;
+        true
+    }
+    pub(in crate::meadow) fn relocate(&mut self, old: Id, new: Id) {
+        fn move_entry<T>(m: &mut BTreeMap<Id, T>, old: Id, new: Id) {
+            if let Some(v) = m.remove(&old) {
+                m.insert(new, v);
+            }
+        }
+        for l in self.lots.values_mut() {
+            if l.owner == old {
+                l.owner = new;
+            }
+            if l.place == old {
+                l.place = new;
+            }
+        }
+        for (seller, _, _) in self.credit.values_mut() {
+            if *seller == old {
+                *seller = new;
+            }
+        }
+        move_entry(&mut self.credit, old, new);
+        move_entry(&mut self.herds, old, new);
+        move_entry(&mut self.farms, old, new);
+        move_entry(&mut self.receipts, old, new);
+        move_entry(&mut self.finished, old, new);
+        move_entry(&mut self.lessons, old, new);
+        self.tended.remove(&old);
+    }
+}
+#[test]
+fn exhausted_ground_waits_for_delivered_materials() {
+    let mut p = Production::default();
+    assert!(p.build_with(1, 1, 2, &[(1, 1, 1)]));
+    assert!(!p.build_with(1, 2, 1, &[(1, 1, 1)]));
+    p.deposit(1, Boards, 2, 2);
+    assert!(p.build_with(1, 3, 1, &[(1, 1, 1)]));
+    p.relocate(1, 2);
+    assert_eq!(p.available(2, Boards), 1);
+    assert_eq!(p.lots.values().next().unwrap().origin, 1);
     assert!(p.balanced());
 }

@@ -263,6 +263,33 @@ impl City {
                 if o.site != q.site || o.plot != q.plot || o.land != q.land {
                     continue;
                 }
+                let day = self.day();
+                let materials: Vec<_> = cells
+                    .iter()
+                    .filter_map(|&cell| {
+                        let s = survey::scout(self, q.site, cell, day as u32)?;
+                        Some((cell, u16::from(s.stone), u16::from(s.clay)))
+                    })
+                    .collect();
+                let need = (cells.len() as u16).div_ceil(4);
+                if !self
+                    .world
+                    .economy
+                    .production
+                    .build_with(id, day, need, &materials)
+                {
+                    self.world
+                        .enterprises
+                        .books
+                        .get_mut(&id)
+                        .unwrap()
+                        .building
+                        .order = Some(Order {
+                        due: self.world.ticks / 720 + 1,
+                        ..q
+                    });
+                    continue;
+                }
                 self.handover(id, kind, q);
                 let id = q.site;
                 let f = &mut self.world.finance;
@@ -323,6 +350,7 @@ impl City {
         rekey(&mut w.zoning.stock, old, new);
         rekey(&mut w.zoning.imports, old, new);
         let e = &mut w.economy;
+        e.production.relocate(old, new);
         rekey(&mut e.stock, old, new);
         if kind == Farms {
             e.stock.insert(old, 0);
