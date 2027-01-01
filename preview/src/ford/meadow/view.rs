@@ -1346,6 +1346,37 @@ pub(super) fn expedition_position(g: &Meadow, id: u64) -> Option<(V, bool)> {
     pos.y += g.relief.rise(pos) + 0.04;
     Some((pos, walking))
 }
+// The founding party is small and is inspected as a group. Keep faces and
+// clothing through the street view, then use the distant model per person.
+fn settler_detail(range: f32) -> f32 {
+    if range <= 26. {
+        0.
+    } else {
+        range
+    }
+}
+#[test]
+fn settler_zoom_preserves_identity() {
+    for bit in 0..8 {
+        let draw = |range| {
+            let mut mesh = Mesh::default();
+            figures::visitors::resident(
+                &mut mesh,
+                0.,
+                1 << bit,
+                17,
+                settler_detail(range),
+                false,
+                None,
+            );
+            mesh.0
+        };
+        let close = draw(8.9);
+        assert_eq!(close.len(), draw(9.1).len());
+        assert!(close == draw(14.));
+        assert!(draw(32.).len() < close.len());
+    }
+}
 type Players = std::collections::BTreeMap<u64, (Id, usize)>;
 fn people(g: &Meadow, players: &Players) -> Mesh {
     let mut mesh = crowd(g, None, g.layer, players);
@@ -1399,7 +1430,7 @@ fn people(g: &Meadow, players: &Players) -> Mesh {
                     g.time() * 5.,
                     p.ancestry,
                     id as u32,
-                    g.camera.radius,
+                    settler_detail(figures::distance(g, pos)),
                     walking,
                     None,
                 );
