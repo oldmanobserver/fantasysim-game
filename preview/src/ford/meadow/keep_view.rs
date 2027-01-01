@@ -1084,100 +1084,6 @@ pub fn preview(g: &Meadow, m: &mut Mesh) {
     }
 }
 
-fn soldier(m: &mut Mesh, p: V, tint: C) {
-    for x in [-0.068, 0.068] {
-        block(m, p + V::X * x, 0.078, 0.18, 0.08, DARK);
-    }
-    m.ring((p + V::Y * 0.125).to_array(), 0.14, 0.092, 0.23, 7, tint);
-    m.ring(
-        (p + V::Y * 0.355).to_array(),
-        0.062,
-        0.088,
-        0.102,
-        6,
-        [0.85, 0.52, 0.29],
-    );
-    m.ring((p + V::Y * 0.448).to_array(), 0.126, 0.048, 0.11, 6, BASE);
-    // Articulated spear grip and shield arm, with a closed cheek guard
-    // underneath the crested helm.
-    for s in [-1., 1.] {
-        let shoulder = p + V::new(s * 0.091, 0.311, 0.);
-        let elbow = p + V::new(s * 0.138, 0.222, -0.016);
-        let hand = p + if s > 0. {
-            V::new(0.167, 0.296, 0.)
-        } else {
-            V::new(-0.108, 0.258, 0.082)
-        };
-        rod(m, shoulder, elbow, 0.044, 0.031, tint);
-        rod(m, elbow, hand, 0.031, 0.027, BASE);
-        m.ring(shoulder.to_array(), 0.059, 0.038, 0.046, 8, TRIM);
-        m.ring(
-            (hand - V::Y * 0.02).to_array(),
-            0.034,
-            0.033,
-            0.048,
-            7,
-            WOOD,
-        );
-        block(
-            m,
-            p + V::new(0.063 * s, 0.382, 0.046),
-            0.031,
-            0.077,
-            0.061,
-            BASE,
-        );
-        block(
-            m,
-            p + V::new(0.029 * s, 0.418, 0.081),
-            0.018,
-            0.013,
-            0.009,
-            DARK,
-        );
-        block(
-            m,
-            p + V::new(0.068 * s, 0., 0.039),
-            0.087,
-            0.067,
-            0.129,
-            WOOD,
-        );
-    }
-    m.ring((p + V::Y * 0.448).to_array(), 0.132, 0.132, 0.018, 10, GOLD);
-    m.ring((p + V::Y * 0.545).to_array(), 0.049, 0.027, 0.065, 7, GOLD);
-    rod(
-        m,
-        p + V::Y * 0.607,
-        p + V::new(0., 0.634, -0.098),
-        0.027,
-        0.049,
-        tint,
-    );
-    rod(
-        m,
-        p + V::new(0., 0.634, -0.098),
-        p + V::new(0., 0.514, -0.184),
-        0.049,
-        0.013,
-        tint,
-    );
-    m.ring((p + V::Y * 0.195).to_array(), 0.132, 0.124, 0.031, 8, WOOD);
-    block(
-        m,
-        p + V::new(-0.108, 0.154, 0.088),
-        0.185,
-        0.224,
-        0.058,
-        GOLD,
-    );
-    block(m, p + V::new(-0.108, 0.16, 0.091), 0.17, 0.21, 0.06, tint);
-    block(m, p + V::new(-0.108, 0.2, 0.136), 0.052, 0.12, 0.036, GOLD);
-    let q = p + V::X * 0.167;
-    block(m, q, 0.035, 0.71, 0.035, WOOD);
-    m.ring((q + V::Y * 0.71).to_array(), 0.058, 0., 0.15, 5, TRIM);
-}
-
 fn cave_fox(m: &mut Mesh, p: V) {
     let coat = [0.83, 0.246, 0.044];
     for x in [-0.16, 0.16] {
@@ -1239,31 +1145,17 @@ pub fn actors(g: &Meadow, m: &mut Mesh) {
                 "Stranded" => GOLD,
                 _ => SKY,
             };
-            for x in [-0.41, 0., 0.41] {
-                soldier(m, p + V::new(x, 0., x * 0.56), c);
-            }
+            flag(m, p, c);
             m.ring((p + V::Y * 0.92).to_array(), 0.025, 0.19, 0.29, 5, c);
             m.ring((p + V::Y * 1.21).to_array(), 0.19, 0., 0.28, 5, c);
         }
     }
     let d = &g.city.world.defense;
-    // Stable slots preserve formation when several guards converge on one cell.
-    for (slot, (at, next)) in g.city.guard_positions().into_iter().enumerate() {
-        if !visible(&at) {
-            continue;
-        }
-        let x = (slot % 4) as f32 * 0.39 - 0.585;
-        let z = (slot / 4) as f32 * 0.4 - 0.71;
-        let p = point(at).lerp(point(next), g.clock) + V::new(x, 0.045, z);
-        soldier(m, p, BLUE);
-    }
     if let Some(id) = d.rally.filter(visible) {
         let p = point(id) + V::Y * 0.045;
         flag(m, p - V::X * 0.8, BLUE);
         if d.engaged() && d.threats {
-            for x in [-0.47, 0., 0.47] {
-                soldier(m, p + V::new(x, 0., 0.61), VERMILION);
-            }
+            flag(m, p + V::X * 0.8, VERMILION);
         }
     }
     if let Some(id) = d.shelter.filter(visible) {

@@ -810,6 +810,21 @@ fn clothing_and_stride_stay_grounded() {
 }
 
 /// Props follow the existing two-link arm rather than floating above a head.
+pub(super) fn carrying_hand(phase: f32, dwarf: bool, walking: bool) -> V {
+    let width = if dwarf { 0.255 } else { 0.192 };
+    let shoulder = if dwarf { 1.13 } else { 1.434 } + 0.025 * (phase * TAU * 2.).cos();
+    let swing = if walking {
+        -(TAU * phase).cos() * 0.41
+    } else {
+        0.
+    };
+    V::new(
+        swing.sin() * 0.275 + (swing + 0.38).sin() * 0.27,
+        shoulder - 0.065 - swing.cos() * 0.275 - (swing + 0.38).cos() * 0.27,
+        -width * 1.1 - 0.0275,
+    )
+}
+
 pub(super) fn carry(
     m: &mut Mesh,
     phase: f32,
@@ -823,18 +838,7 @@ pub(super) fn carry(
     if meals == 0 && !lantern {
         return;
     }
-    let width = if dwarf { 0.255 } else { 0.192 };
-    let shoulder = if dwarf { 1.13 } else { 1.434 } + 0.025 * (phase * TAU * 2.).cos();
-    let swing = if walking {
-        -(TAU * phase).cos() * 0.41
-    } else {
-        0.
-    };
-    let hand = V::new(
-        swing.sin() * 0.275 + (swing + 0.38).sin() * 0.27,
-        shoulder - 0.065 - swing.cos() * 0.275 - (swing + 0.38).cos() * 0.27,
-        -width * 1.1 - 0.0275,
-    );
+    let hand = carrying_hand(phase, dwarf, walking);
     let base = hand + V::new(0., -0.36, -0.127);
     let r = if meals > 0 { 0.164 } else { 0.089 };
     for side in [-1., 1.] {

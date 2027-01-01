@@ -90,10 +90,24 @@ fn notices(city: &City) -> Vec<Card> {
     if w.defense.active {
         out.push(Card::new(
             Key::Attack,
-            Urgent,
-            "Attack under way",
-            "Review your defensive response.",
-            Button::Breach(breach::Command::Page(breach::Tab::Frontiers)),
+            if w.defense.engaged() && w.defense.threats {
+                Urgent
+            } else {
+                Decision
+            },
+            if !w.defense.engaged() {
+                "Response finished"
+            } else if w.defense.threats {
+                "Attack under way"
+            } else {
+                "Defense drill"
+            },
+            if w.defense.engaged() {
+                "Review your defensive response."
+            } else {
+                "Stand down to release residents."
+            },
+            Button::Breach(breach::Command::Page(breach::Tab::Defense)),
         ));
     }
     if let Some((title, day)) = city.hearing_deadline() {

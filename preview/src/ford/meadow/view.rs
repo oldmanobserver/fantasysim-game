@@ -1682,7 +1682,6 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
             || (hidden_mine && floor(r.next) == 1)
             || g.city.riding(id)
             || Some(id) == indoors
-            || g.city.is_guard(id)
         {
             continue;
         }
@@ -1698,7 +1697,8 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         if large && outside(pos) && g.follow != Some(Focus::Person(id)) {
             continue;
         }
-        let idle = !climbing && r.target.is_none() && !g.city.evacuating(id);
+        let idle =
+            !climbing && r.target.is_none() && !g.city.evacuating(id) && !g.city.is_guard(id);
         let seed = id as u32;
         let range = eye.distance(pos + V::Y * height(layer));
         let followed = g.follow == Some(Focus::Person(id));
@@ -1967,7 +1967,20 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         if let Some(pose) = indoor {
             pose.prop(&mut m);
         }
-        if range < 17. && indoor.is_none() {
+        if g.city.is_guard(id) {
+            // A blue shield identifies the responder without replacing their resident model.
+            let shield =
+                figures::carrying_hand(phase, compact, walking) - V::Z * 0.09 - V::Y * 0.22;
+            block(&mut m, shield, 0.41, 0.48, 0.06, [0.08, 0.26, 0.65]);
+            block(
+                &mut m,
+                shield - V::Z * 0.035,
+                0.08,
+                0.48,
+                0.016,
+                [1., 0.72, 0.21],
+            );
+        } else if range < 17. && indoor.is_none() {
             if r.basket == 0 && g.city.carrying_goods(id) {
                 social::package(&mut m, compact);
             }

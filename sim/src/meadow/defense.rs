@@ -99,14 +99,6 @@ impl City {
     pub fn is_guard(&self, id: u64) -> bool {
         self.world.defense.team.contains(&id)
     }
-    pub fn guard_positions(&self) -> Vec<(Id, Id)> {
-        self.world
-            .defense
-            .team
-            .iter()
-            .filter_map(|id| self.world.economy.residents.get(id).map(|r| (r.at, r.next)))
-            .collect()
-    }
     pub fn threats_enabled(&self) -> bool {
         self.world.defense.threats
     }
@@ -222,11 +214,14 @@ impl City {
                     return Err("Connect the refuge to the rally point".into());
                 }
                 let district = self.network[r as usize];
+                let players = self.active_players();
                 let mut roster: Vec<_> = e
                     .residents
                     .iter()
                     .filter(|(i, p)| {
                         self.working_age(**i)
+                            && !players.contains_key(i)
+                            && !self.riding(**i)
                             && !self.recovering(**i)
                             && !staff.contains(i)
                             && self.district(p.home) == Some(district)
@@ -301,7 +296,12 @@ impl City {
                         d.evacuation = true;
                     }
                     Reinforce => {
-                        let Some(&i) = d.civilians.iter().next() else {
+                        let players = self.active_players();
+                        let Some(&i) = d.civilians.iter().find(|&&who| {
+                            !self.riding(who)
+                                && !self.recovering(who)
+                                && !players.contains_key(&who)
+                        }) else {
                             return Err("No reserves available".into());
                         };
                         if d.team.len() >= 12 {
@@ -566,4 +566,56 @@ impl City {
             && d.delivered <= 12 + d.rounds * 6
             && d.used <= 12 + d.rounds * 6 + d.delivered
     }
+}
+
+#[test]
+fn drill_cannot_muster_absent_residents() {
+    use DefenseAction::*;
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let road = tile(40, 45).unwrap();
+    c.edit(road, road + 20, Road);
+    c.edit(road + SIDE, road + SIDE + 12, Homes);
+    for _ in 0..48 {
+        c.step();
+    }
+    c.defense_action(road, Rally).unwrap();
+    c.defense_action(road + 20, Shelter).unwrap();
+    c.world
+        .passengers
+        .extend(c.world.economy.residents.keys().copied());
+    assert!(c.defense_action(0, Start).is_err());
+    c.world.passengers.clear();
+    c.defense_action(0, Start).unwrap();
+    let guards = c.world.defense.guards;
+    c.world
+        .passengers
+        .extend(c.world.defense.civilians.iter().copied());
+    assert!(c.defense_action(0, Reinforce).is_err());
+    assert_eq!(guards, c.world.defense.guards);
+    c.world.passengers.clear();
+    c.defense_action(0, Reinforce).unwrap();
+    assert_eq!(guards + 1, c.world.defense.guards);
+}
+
+#[test]
+fn drill_round_trip() -> Result<(), String> {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let road = tile(48, 48).unwrap();
+    c.edit(road, road + 9, Road);
+    c.place_estate(road - 2 * SIDE, CastleKind::Keep)?;
+    c.edit(road + 4 + SIDE, road + 9 + SIDE, Homes);
+    for _ in 0..385 {
+        c.step();
+    }
+    c.defense_action(road, DefenseAction::Rally)?;
+    c.defense_action(road + 9, DefenseAction::Shelter)?;
+    c.defense_action(0, DefenseAction::Start)?;
+    for tick in 1..=48 {
+        c.step();
+        let bytes = c.encode()?;
+        c.restore(&bytes)
+            .map_err(|err| format!("drill step {tick} / {err}"))?;
+        assert_eq!(bytes, c.encode()?);
+    }
+    Ok(())
 }

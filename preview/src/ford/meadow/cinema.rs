@@ -45,7 +45,7 @@ fn available(g: &Meadow, id: u64) -> bool {
         .economy
         .residents
         .get(&id)
-        .is_some_and(|r| r.at < SIZE && r.next < SIZE && !g.city.is_guard(id))
+        .is_some_and(|r| r.at < SIZE && r.next < SIZE && !g.city.riding(id))
 }
 impl Meadow {
     fn subject(&self, pool: &[u64]) -> Option<u64> {

@@ -494,6 +494,53 @@ impl Meadow {
             self.time(),
         );
         g.save_frame(&color, out, &format!("visit-{n}"))?;
+        if n == 1 {
+            // Distinguish mobilized residents from the keep's scheduled watch.
+            let road = tile(48, 48).ok_or("missing drill street")?;
+            self.city.defense_action(road, DefenseAction::Rally)?;
+            self.city.defense_action(road + 9, DefenseAction::Shelter)?;
+            self.city.defense_action(0, DefenseAction::Start)?;
+            for _ in 0..12 {
+                self.city.step();
+            }
+            self.city.restore(&self.city.encode()?)?;
+            let id = *self
+                .city
+                .world
+                .economy
+                .residents
+                .keys()
+                .find(|&&id| self.city.is_guard(id))
+                .ok_or("missing responder after reload")?;
+            self.tool = Inspect;
+            self.camera.target = point(self.city.world.economy.residents[&id].at);
+            self.camera.radius = 4.;
+            self.select_walker(id);
+            self.render(g, 1280, 720);
+            if self
+                .observation
+                .walkers
+                .borrow()
+                .iter()
+                .filter(|w| w.id == id)
+                .count()
+                != 1
+            {
+                return Err("expected one visible responder after reload".into());
+            }
+            g.draw(
+                &color,
+                &depth,
+                &self.surface_camera(),
+                self.hour(),
+                self.time(),
+            );
+            g.save_frame(&color, out, "local-response")?;
+            self.city.defense_action(0, DefenseAction::Release)?;
+            if self.city.is_guard(id) || self.observation.selected != Some(id) {
+                return Err("lost resident on stand down".into());
+            }
+        }
         Ok(())
     }
     fn install_visit(&mut self, city: City, action: Action) {

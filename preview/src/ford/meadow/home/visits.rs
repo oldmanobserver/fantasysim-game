@@ -290,3 +290,45 @@ fn visits_round_trip() -> Result<(), String> {
     }
     Ok(())
 }
+
+#[test]
+fn responders_remain_selectable_residents_across_reload() -> Result<(), String> {
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    let (mut city, _, _) = g.field_trip(1)?;
+    let road = tile(48, 48).unwrap();
+    city.defense_action(road, DefenseAction::Rally)?;
+    city.defense_action(road + 9, DefenseAction::Shelter)?;
+    city.defense_action(0, DefenseAction::Start)?;
+    city.step();
+    let id = *city
+        .world
+        .economy
+        .residents
+        .keys()
+        .find(|&&id| city.is_guard(id))
+        .ok_or("missing guard")?;
+    city.restore(&city.encode()?)?;
+    g = Meadow::from_city(city);
+    g.camera.target = point(road);
+    g.camera.radius = 8.;
+    for _ in 0..12 {
+        assert!(g.city.is_guard(id));
+        view::world_people(&mut g);
+        assert_eq!(
+            g.observation
+                .walkers
+                .borrow()
+                .iter()
+                .filter(|w| w.id == id)
+                .count(),
+            1
+        );
+        g.city.step();
+    }
+    g.select_walker(id);
+    assert_eq!(g.observation.selected, Some(id));
+    g.city.defense_action(0, DefenseAction::Release)?;
+    assert!(!g.city.is_guard(id));
+    assert!(g.city.world.economy.residents.contains_key(&id));
+    Ok(())
+}

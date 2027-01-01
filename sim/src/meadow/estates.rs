@@ -410,6 +410,25 @@ impl City {
             } else if self.world.ticks.is_multiple_of(8) {
                 e.visits = e.visits.saturating_add(1);
             }
+            if e.kind == Keep {
+                // Patrol waypoints just advanced. Plan the next leg against the
+                // saved waypoint without moving the guard a second time.
+                if let Some((who, goal)) = self.estate_round(id) {
+                    if let Some(r) = self
+                        .world
+                        .economy
+                        .residents
+                        .get(&who)
+                        .filter(|r| r.target == Some(id))
+                    {
+                        let at = r.at;
+                        let next = self.route_step(at, goal, false);
+                        let worker = self.world.economy.residents.get_mut(&who).unwrap();
+                        worker.next = next.unwrap_or(at);
+                        worker.blocked = next.is_none();
+                    }
+                }
+            }
         }
     }
     // Only the strongest connected castle of a given specialty contributes.
