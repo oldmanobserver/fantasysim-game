@@ -73,6 +73,7 @@ pub struct Production {
     pub auctions: u64,
     pub output: u64,
     pub supplied: u64,
+    pub shared_meals: u64,
     training: BTreeMap<u64, u8>,
     pub finished: BTreeMap<Id, Good>,
     orders: BTreeMap<Id, u32>,
@@ -141,6 +142,7 @@ impl Production {
     }
     pub(super) fn valid(&self, c: &City) -> bool {
         self.balanced()
+            && self.shared_meals <= self.consumed
             && self.output < u64::MAX / 2
             && self.next < u64::MAX / 2
             && self.lots.iter().all(|(&key, l)| {
@@ -462,7 +464,12 @@ impl Production {
             if kind == Farms {
                 self.preserve(site, day);
                 if e.relief.missed > 0 {
-                    self.share(site, e);
+                    for who in people {
+                        let home = e.residents[who].home;
+                        if let Some(&need) = e.relief.last_shortage.get(&home) {
+                            self.share(site, home, need, e);
+                        }
+                    }
                 }
             }
 
@@ -1056,16 +1063,16 @@ impl Production {
         self.available(site, Hay)
             .checked_div(self.herds.get(&site)?.len() as u32)
     }
-    fn share(&mut self, site: Id, e: &mut Economy) {
-        let Some(n) = e.stock.get_mut(&site).filter(|n| **n < 12) else {
+    fn share(&mut self, site: Id, home: Id, need: u32, e: &mut Economy) {
+        let Some(n) = e.stock.get_mut(&home).filter(|n| **n < need) else {
             return;
         };
-        let need = 12 - *n;
+        let need = need - *n;
         for g in [Dried, Cheese, Eggs, Bread] {
             let n_food = self.available(site, g).min(need);
             if n_food > 0 && self.use_units(site, g, n_food as u16) {
                 *n += n_food;
-                e.produced += u64::from(n_food);
+                self.shared_meals += u64::from(n_food);
                 break;
             }
         }
@@ -1078,10 +1085,12 @@ fn emergency_meals_debit_stock() {
     e.stock.insert(2, 0);
     p.deposit(2, Game, 1, 1);
     p.preserve(2, 1);
-    p.share(2, &mut e);
-    p.share(2, &mut e);
+    p.share(2, 2, 1, &mut e);
+    p.share(2, 2, 1, &mut e);
     assert_eq!(e.stock[&2], 1);
     assert_eq!(p.available(2, Game) + p.available(2, Dried), 0);
+    e.production = p;
+    assert_eq!(e.produced, 0);
     assert!(e.conserved());
 }
 

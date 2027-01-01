@@ -267,6 +267,7 @@ impl Economy {
             .sum::<u128>();
         self.starter as u128
             + self.produced as u128
+            + u128::from(self.production.shared_meals)
             + self.relief.imported as u128
             + self.realm_in as u128
             == self.realm_out as u128
