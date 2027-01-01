@@ -1954,14 +1954,14 @@ impl Meadow {
                 self.hud |=
                     self.access.large || self.selected.is_some() || matches!(self.tray, 3 | 7);
                 self.hud |= self.observation.hover.is_some();
-                let previous_button = self.button();
+                // Hover-sensitive trays have already requested their next HUD build.
                 let (x, y) = self.cursor;
                 let sc = self.scale();
                 self.cursor = (
                     640. + (position.x as f32 - self.size.0 as f32 / 2.) / sc,
                     360. + (position.y as f32 - self.size.1 as f32 / 2.) / sc,
                 );
-                self.hud |= matches!(self.tray, 3 | 7) && previous_button != self.button();
+
                 let (dx, dy) = (x - self.cursor.0, y - self.cursor.1);
                 self.drag_view(dx, dy);
                 self.pick_pending = true;
