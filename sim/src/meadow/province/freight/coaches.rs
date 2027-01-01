@@ -16,6 +16,10 @@ pub(super) struct Rig {
     pub(super) index: usize,
     pub(super) passenger: Option<u64>,
     #[serde(default)]
+    pub(super) outing: passengers::Outing,
+    #[serde(default)]
+    pub(super) venue: Option<Id>,
+    #[serde(default)]
     pub(super) tools: bool,
     pub(super) returning: bool,
     pub(super) wait: u16,
@@ -151,7 +155,11 @@ impl City {
             .map(|r| {
                 format!(
                     "{} {} > {}  {}/{}",
-                    r.label(),
+                    if r.passenger.is_some() {
+                        r.outing.label()
+                    } else {
+                        r.label()
+                    },
                     r.road[0].0,
                     r.road.last().unwrap().0,
                     r.index + 1,
@@ -225,6 +233,8 @@ fn border_routes_require_unbroken_roads() -> Result<(), String> {
         road: path,
         index: 2,
         passenger: Some(1),
+        venue: None,
+        outing: Default::default(),
         tools: false,
         returning: true,
         wait: 5,
@@ -270,10 +280,30 @@ impl City {
             }
             if r.returning {
                 r.index = r.index.saturating_sub(1);
+                if r.index == 0 {
+                    if let Some(id) = r.passenger {
+                        let c = if site == self.district_number() {
+                            &mut *self
+                        } else {
+                            self.province
+                                .as_mut()
+                                .unwrap()
+                                .others
+                                .get_mut(&site)
+                                .unwrap()
+                        };
+                        c.world.passengers.remove(&id);
+                        c.undo.clear();
+                        c.redo.clear();
+                    }
+                }
                 return r.index > 0;
             }
             if r.index + 1 < r.road.len() {
                 r.index += 1;
+            }
+            if r.passenger.is_some() && r.index + 1 == r.road.len() {
+                self.spend_at_stop(r);
             }
             if r.tools && r.index + 1 == r.road.len() {
                 let c = if site == self.district_number() {
@@ -317,6 +347,8 @@ fn cart_waits_at_closed_border_and_returns() -> Result<(), String> {
         road: vec![(a, SIDE - 1), (b, 0)],
         index: 0,
         passenger: None,
+        venue: None,
+        outing: Default::default(),
         tools: false,
         returning: false,
         wait: 0,

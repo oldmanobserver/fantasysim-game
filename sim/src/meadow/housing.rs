@@ -890,6 +890,7 @@ impl City {
                 && p.ages.contains_key(&id)
                 && r.basket == 0
                 && (r.job.is_none() || crowded)
+                && !self.riding(id)
                 && !self.on_duty(id)
                 && self.institution_job(id).is_none()
                 && !staff.contains(&id)

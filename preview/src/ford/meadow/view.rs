@@ -1554,6 +1554,7 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
             || r.next >= SIZE
             || floor(r.at) != layer
             || (hidden_mine && floor(r.next) == 1)
+            || g.city.riding(id)
             || Some(id) == indoors
             || g.city.is_guard(id)
         {

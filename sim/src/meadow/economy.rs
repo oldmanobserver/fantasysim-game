@@ -125,7 +125,9 @@ impl City {
     }
     pub fn activity(&self, id: u64) -> &'static str {
         let r = &self.world.economy.residents[&id];
-        if self.recovering(id) {
+        if self.riding(id) {
+            "Visiting another town"
+        } else if self.recovering(id) {
             "Recovering"
         } else if self.on_duty(id) {
             "On duty"
@@ -967,6 +969,9 @@ impl City {
         let estate_staff = self.estate_workers();
         self.plan_sessions(&mut e, advance, &heads, &estate_staff);
         for (&id, r) in &mut e.residents {
+            if self.riding(id) {
+                continue;
+            }
             let home = r.home;
             if advance {
                 r.at = r.next

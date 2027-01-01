@@ -5,6 +5,7 @@ use coaches::{Node, Rig};
 pub const LOAD: u32 = 8;
 mod coaches;
 mod market;
+mod passengers;
 mod specialty;
 pub(super) use coaches::Traffic;
 
@@ -151,6 +152,8 @@ impl City {
                 road,
                 index: 0,
                 passenger: None,
+                venue: None,
+                outing: Default::default(),
                 tools: false,
                 returning: false,
                 wait: 6,
@@ -163,6 +166,9 @@ impl City {
     pub(in crate::meadow) fn unload_wagons(&mut self) {
         self.review_region();
         self.advance_fleet();
+        if self.region_independent() && self.region_tick() % 720 == 240 {
+            self.book_outings();
+        }
         if self.region_independent() && self.region_tick() % 720 == 12 {
             self.produce_specialties();
         }

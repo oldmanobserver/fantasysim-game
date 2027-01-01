@@ -276,6 +276,8 @@ pub struct World {
     pub alliances: alliances::Alliances,
     #[serde(default)]
     pub independent: bool,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub(super) passengers: std::collections::BTreeSet<u64>,
     pub neighbors: neighbors::Neighbors,
     pub rites: rites::Rites,
     pub mana: mana::Mana,
@@ -352,6 +354,7 @@ impl City {
                 frontier: Default::default(),
                 alliances: Default::default(),
                 independent: false,
+                passengers: Default::default(),
                 neighbors: Default::default(),
                 rites: Default::default(),
                 mana: Default::default(),

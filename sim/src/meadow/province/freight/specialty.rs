@@ -97,6 +97,8 @@ impl City {
             road,
             index: 0,
             passenger: None,
+            venue: None,
+            outing: Default::default(),
             tools: true,
             returning: false,
             wait: 4,
