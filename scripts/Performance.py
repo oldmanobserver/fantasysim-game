@@ -110,7 +110,7 @@ def connected(data, name):
 def visits(data):
     values = {name+'.frame_us.p95':int(n) for name,n in
               re.findall(r'VISIT (\w+) people=\d+ p95_us=(\d+)',data)}
-    if set(values) != {'storehouse','coach','stadium','festival','homes','neighbors'}:
+    if {key.split(".")[0] for key in values} != {'storehouse','coach','stadium','festival','homes','neighbors'}:
         raise ValueError('Incomplete visit timings')
     return values
 
@@ -250,6 +250,11 @@ class Checks(unittest.TestCase):
     def test_connected(self):
         with self.assertRaises(ValueError):
             connected("save_ms=200", "markets")
+
+    def test_six_visits(self):
+        labels = 'storehouse coach stadium festival homes neighbors'.split()
+        data = '\n'.join(f'VISIT {label} people=42 p95_us=1234' for label in labels)
+        self.assertEqual(visits(data)['festival.frame_us.p95'],1234)
 
     def test_visits(self):
         with self.assertRaises(ValueError):
