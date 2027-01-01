@@ -8,6 +8,7 @@ mod habits;
 mod ledger;
 pub mod production;
 mod routes;
+mod stalls;
 fn is_zero(v: &u64) -> bool {
     *v == 0
 }
@@ -1702,53 +1703,25 @@ impl City {
             *inbound.entry(d.market).or_default() += d.cargo;
         }
         let mut gaps = needs.clone();
-        for &shop in markets.values().flatten() {
-            if let Some(row) = gaps.get_mut(&self.district(shop).unwrap()) {
-                let available = e.stock.get(&shop).copied().unwrap_or(0)
-                    + inbound.get(&shop).copied().unwrap_or_default();
-                for n in row {
-                    *n = n.saturating_sub(available);
-                }
-            }
-        }
+        let mut stalls = stalls::index(self, markets, e, &inbound, &mut gaps);
         for &farm in active {
             if sites[&farm] != Farms || e.deliveries.contains_key(&farm) || e.stock[&farm] < 12 {
                 continue;
             }
             let Some(list) = self
                 .freight_district(farm)
-                .and_then(|key| markets.get(&key))
+                .and_then(|key| stalls.get_mut(&key))
             else {
                 continue;
             };
-            let level = |m: &Id| {
-                e.stock.get(m).copied().unwrap_or_default()
-                    + inbound.get(m).copied().unwrap_or_default()
-            };
-            let Some(&market) = list
-                .iter()
-                .filter(|m| level(m) < 72 + self.world.enterprises.storage_bonus(**m))
-                .min_by_key(|m| {
-                    let gap = gaps
-                        .get(&self.district(**m).unwrap())
-                        .copied()
-                        .unwrap_or_default();
-                    // Break ties between equally supplied stalls by estimated trip
-                    // length. District need and balanced reserves still come first.
-                    let a = self.world.plots[&farm].front;
-                    let b = self.world.plots[m].front;
-                    let distance = (a % SIDE).abs_diff(b % SIDE)
-                        + (a % PLANE / SIDE).abs_diff(b % PLANE / SIDE)
-                        + 4 * floor(a).abs_diff(floor(b));
-                    (std::cmp::Reverse(gap), level(m), distance)
-                })
-            else {
+            let Some(stall) = stalls::choose(list, self.world.plots[&farm].front, &gaps) else {
                 continue;
             };
+            let market = stall.id;
             let at = self.door(farm).unwrap();
             let cargo = e.stock[&farm].min(36);
-            *inbound.entry(market).or_default() += cargo;
-            if let Some(row) = gaps.get_mut(&self.district(market).unwrap()) {
+            stall.level += cargo;
+            if let Some(row) = gaps.get_mut(&stall.district) {
                 for n in row {
                     *n = n.saturating_sub(cargo);
                 }
