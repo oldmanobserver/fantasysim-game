@@ -1,0 +1,128 @@
+use super::*;
+use observer_sim::meadow::settlers::{Camp, Scenario};
+pub(super) const NAMES: [&str; 8] = [
+    "First Winter",
+    "Night Watch",
+    "The Storehouse",
+    "Harvest and Foaling",
+    "Workshop Row",
+    "The Coach Yard",
+    "Two Foundings",
+    "Founders' Day",
+];
+impl Meadow {
+    pub(super) fn field_trip(&self, n: usize) -> Result<(City, Id, &'static str), String> {
+        let mut c = City::new(46, self.city.capacity);
+        let at = |x, z| tile(x, z).unwrap();
+        if n == 5 {
+            let city = super::super::atlas::neighbour_visit(c.capacity)?;
+            let i = city.local_vehicles().first().map_or(at(50, 50), |v| v.0);
+            return Ok((
+                city,
+                i,
+                "Select Follow coach and resume to ride across the border",
+            ));
+        }
+        if n == 0 || n == 6 {
+            c = City::new_game(46, c.capacity);
+            let site = at(38, 48);
+            if n == 6 {
+                c.found_region(province::Extent::Village);
+            }
+            c.world.camp = Some(Camp::new(Scenario::Wilderness, &mut c, site, 1)?);
+            if n == 6 {
+                for _ in 0..120 {
+                    c.step();
+                }
+                c.sponsor_colony(c.district_number() + 1)?;
+                return Ok((
+                    c,
+                    site,
+                    "Three settlers are travelling east. Resume and inspect their new map.",
+                ));
+            }
+            for _ in 0..270 * 720 {
+                c.step();
+            }
+            return Ok((
+                c,
+                site,
+                "First frost / Inspect stores, fuel and seed. Follow the family into spring.",
+            ));
+        }
+        if n == 1 {
+            let road = at(48, 48);
+            let keep = road - 2 * SIDE;
+            c.edit(road, road + 9, Road);
+            c.place_estate(keep, observer_sim::meadow::CastleKind::Keep)?;
+            c.edit(road + 4 + SIDE, road + 9 + SIDE, Homes);
+            for _ in 0..385 {
+                c.step();
+            }
+            c.watch_worker(keep).ok_or("No watch worker")?;
+            return Ok((
+                c,
+                keep,
+                "Follow the guard through the night shift and home at dawn.",
+            ));
+        }
+        if n == 7 || n == 3 {
+            let site = at(38, 48);
+            c.world.camp = Some(Camp::new(Scenario::Homesteaders, &mut c, site, 255)?);
+            for _ in 0..240 {
+                c.step();
+            }
+        }
+        for (kind, x, z, x2, z2) in [
+            (Road, 1, 5, 45, 5),
+            (Homes, 1, 6, 12, 8),
+            (Farms, 1, 1, 4, 4),
+            (Commerce, 18, 3, 19, 4),
+            (Industry, 36, 3, 37, 4),
+            (Clinic, 40, 4, 40, 4),
+            (School, 43, 4, 43, 4),
+        ] {
+            c.edit(at(x, z), at(x2, z2), kind);
+        }
+        for _ in 0..(if n == 7 { 1 } else { 4 }) * 720 {
+            c.step();
+        }
+        let (kind, tip) = match n {
+            2 => (
+                Commerce,
+                "Inspect market stock. Follow deliveries back to local suppliers.",
+            ),
+            3 => (
+                Farms,
+                "Inspect pasture, draft horses and the winter feed reserve.",
+            ),
+            4 => (
+                Industry,
+                "Inspect workshop output and the residents who make it.",
+            ),
+            _ => (
+                Homes,
+                "Select a founder and read the family journal after the move into town.",
+            ),
+        };
+        let root = c
+            .world
+            .lots
+            .iter()
+            .find(|(_, l)| l.kind == kind && l.built())
+            .map(|(&id, _)| id)
+            .ok_or("No occupied parcel for this visit")?;
+        Ok((c, root, tip))
+    }
+}
+#[test]
+fn visits_round_trip() -> Result<(), String> {
+    let g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    for (n, name) in NAMES.iter().enumerate() {
+        let (mut c, at, _) = g.field_trip(n).map_err(|e| format!("{name} {e}"))?;
+        assert!(at < PLANE);
+        c.restore(&c.encode()?).map_err(|e| format!("{name} {e}"))?;
+        c.step();
+    }
+    Ok(())
+}

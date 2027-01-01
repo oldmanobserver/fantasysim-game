@@ -8,6 +8,7 @@ mod preferences;
 mod settings;
 #[cfg(test)]
 mod tests;
+mod visits;
 use options::Prefs;
 use Page::*;
 
@@ -44,6 +45,7 @@ enum Action {
     Tradition,
     Campsite,
     Depart,
+    FieldTrip(usize),
     Architecture,
     Neighbours,
     ExtendedTour,
@@ -445,8 +447,8 @@ impl Meadow {
                 | observer_sim::meadow::connected::Policy::Release,
             )) => true,
             RealmOp(atlas::Op::Visit(_)) => self.menu.playing && self.realm.is_none(),
-            Depart | Start(_) | LivingStreet | Festival | Neighbours | Architecture | HouseWalk
-            | ExtendedTour | Read(_) => self.menu.playing,
+            FieldTrip(_) | Depart | Start(_) | LivingStreet | Festival | Neighbours
+            | Architecture | HouseWalk | ExtendedTour | Read(_) => self.menu.playing,
             Write(i) => self.menu.slots[i].occupied,
             Quit => true,
             _ => false,
@@ -464,7 +466,8 @@ impl Meadow {
         if self.realm.is_some()
             && matches!(
                 action,
-                Depart
+                FieldTrip(_)
+                    | Depart
                     | Start(_)
                     | LivingStreet
                     | Festival
@@ -501,6 +504,24 @@ impl Meadow {
             }
             Tradition => self.menu.tradition = (self.menu.tradition + 1) % 9,
             Campsite => self.menu.campsite = (self.menu.campsite + 1) % 3,
+            FieldTrip(n) => match self.field_trip(n) {
+                Ok((city, at, tip)) => {
+                    self.install(city, false);
+                    self.paused = true;
+                    self.tool = Inspect;
+                    self.selected = Some(at);
+                    self.camera.target = point(at);
+                    self.camera.radius = if n == 0 || n == 6 { 18. } else { 28. };
+                    self.zoom = self.camera.radius;
+                    self.message = tip.into();
+                    if n == 5 || n == 6 {
+                        self.atlas_action(super::atlas::Op::Toggle);
+                        self.atlas_action(super::atlas::Op::Region);
+                    }
+                    self.refresh();
+                }
+                Err(e) => self.menu.note = e,
+            },
             Depart => match self.prepare_party() {
                 Ok((mut town, camp)) => {
                     let at = camp.site;

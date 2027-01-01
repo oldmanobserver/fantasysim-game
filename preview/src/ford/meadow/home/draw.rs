@@ -523,7 +523,25 @@ impl Meadow {
                 f == Some(c.buttons.len()),
             );
         }
-        if m.page == New {
+        if m.page == New && m.expedition_setup {
+            c.panel([632., 91., 470., 545.], PINE);
+            c.text(656., 112., 1, "Visit a working settlement", GOLD);
+            for (i, name) in visits::NAMES.iter().enumerate() {
+                c.button(
+                    [656., 151. + i as f32 * 57., 418., 44.],
+                    name,
+                    FieldTrip(i),
+                    f == Some(c.buttons.len()),
+                );
+            }
+            c.text(
+                656.,
+                608.,
+                0,
+                "Visits open paused. Resume to follow.",
+                WHITE,
+            );
+        } else if m.page == New {
             c.panel([632., 91., 470., 153.], PINE);
             c.text(656., 112., 1, "Free Play arrivals", GOLD);
             c.panel([632., 261., 470., 153.], PINE);
