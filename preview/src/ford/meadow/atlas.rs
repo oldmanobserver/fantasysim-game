@@ -4,6 +4,7 @@ use super::*;
 pub(super) struct Guide {
     open: bool,
     region: bool,
+    freight: bool,
     pub(super) rider: Option<(u16, u64, bool)>,
     index: usize,
 }
@@ -11,6 +12,7 @@ pub(super) struct Guide {
 pub(super) enum Op {
     Toggle,
     Ride,
+    Freight,
     Region,
     Prev,
     Next,
@@ -70,10 +72,38 @@ fn audit(city: &City, id: Id) -> Vec<String> {
     rows
 }
 impl Meadow {
+    fn atlas_rows(&self) -> Vec<String> {
+        let city = &self.city;
+        if !self.atlas.freight {
+            return city.region_report();
+        }
+        let site = city.district_number();
+        let mut rows = vec![format!("Map {} / local transport", site + 1)];
+        rows.extend(city.fleet_summary(site));
+        if let Some(crew) = city.crew_report(site) {
+            rows.extend(crew);
+        }
+        rows.extend(city.traffic_lines());
+        for (home, id, at, cell) in city.regional_drivers() {
+            if at != site && home != site {
+                continue;
+            }
+            if let Some(source) = city.regional_city(home) {
+                rows.push(format!(
+                    "{} / map {} / {}",
+                    source.resident_name(id),
+                    at + 1,
+                    journals::address(cell)
+                ));
+                rows.extend(source.resident_history(id).into_iter().take(2));
+            }
+        }
+        rows
+    }
     pub(super) fn atlas_action(&mut self, op: Op) {
         let ids = sites(&self.city);
         let n = if self.atlas.region {
-            self.city.region_report().len().div_ceil(9).max(1)
+            self.atlas_rows().len().div_ceil(9).max(1)
         } else {
             ids.len().max(1)
         };
@@ -85,11 +115,17 @@ impl Meadow {
                     self.ride_camera();
                 }
             }
+            Op::Freight => {
+                self.atlas.freight = !self.atlas.freight;
+                self.atlas.index = 0;
+            }
             Op::Region => {
+                self.atlas.freight = false;
                 self.atlas.region = !self.atlas.region;
                 self.atlas.index = 0;
             }
             Op::Toggle => {
+                self.atlas.freight = false;
                 self.atlas.region = false;
                 self.atlas.open = !self.atlas.open;
                 if let Some(i) = ids.iter().position(|&id| Some(id) == self.selected) {
@@ -136,11 +172,7 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
     }
     let ids = sites(&g.city);
     let region = g.atlas.region;
-    let report = if region {
-        g.city.region_report()
-    } else {
-        vec![]
-    };
+    let report = if region { g.atlas_rows() } else { vec![] };
     let count = if region {
         report.len().div_ceil(9)
     } else {
@@ -154,7 +186,11 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
         102.,
         1,
         if region {
-            "Regional history"
+            if g.atlas.freight {
+                "Drivers and loads"
+            } else {
+                "Regional history"
+            }
         } else {
             "Visit Architecture"
         },
@@ -187,6 +223,14 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
         &format!("{} / {}", (i + 1).min(count), count),
         GOLD,
     );
+    if region {
+        c.button(
+            [579., 404., 90., 35.],
+            if g.atlas.freight { "History" } else { "Fleet" },
+            Button::Atlas(Op::Freight),
+            g.atlas.freight,
+        );
+    }
     if region && !g.city.regional_riders().is_empty() {
         c.button(
             [675., 404., 205., 35.],
@@ -446,5 +490,24 @@ fn visit_has_a_live_departure() -> Result<(), String> {
     let mut city = neighbour_visit([36, 12, 16, 30, 24])?;
     city.restore(&city.encode()?)?;
     assert!(!city.regional_riders().is_empty());
+    Ok(())
+}
+#[test]
+fn inspect_fleet_without_travel() -> Result<(), String> {
+    let city = neighbour_visit([36, 12, 16, 30, 24])?;
+    let mut g = Meadow::from_city(city);
+    let before = g.city.encode()?;
+    let pos = g.camera.target;
+    g.atlas_action(Op::Toggle);
+    g.atlas_action(Op::Region);
+    let history = g.atlas_rows();
+    g.atlas_action(Op::Freight);
+    let rows = g.atlas_rows();
+    assert!(rows.iter().any(|s| s.contains("Yard")));
+    assert!(rows.iter().any(|s| s.contains("horse from")));
+    g.atlas_action(Op::Freight);
+    assert_eq!(history, g.atlas_rows());
+    assert_eq!(pos, g.camera.target);
+    assert_eq!(before, g.city.encode()?);
     Ok(())
 }
