@@ -343,7 +343,10 @@ impl Meadow {
                         let message = match a {
                             RealmOp(op) => op.prompt(),
                             _ if self.realm.is_some()
-                                && matches!(a, Quit | Read(_) | Start(_) | ExtendedTour) =>
+                                && matches!(
+                                    a,
+                                    Quit | Read(_) | Start(_) | LivingStreet | ExtendedTour
+                                ) =>
                             {
                                 "Save all maps and leave?".into()
                             }
@@ -435,6 +438,17 @@ impl Meadow {
                 [656., 351., 418., 43.],
                 "World Atlas",
                 RealmOp(atlas::Op::Open),
+                f == Some(c.buttons.len()),
+            );
+        }
+        if m.page == New {
+            c.panel([632., 431., 470., 153.], PINE);
+            c.text(656., 452., 1, "Living Street", GOLD);
+            c.text(656., 485., 0, "Follow families across four levels.", WHITE);
+            c.button(
+                [656., 521., 418., 43.],
+                "Visit the neighborhood",
+                LivingStreet,
                 f == Some(c.buttons.len()),
             );
         }

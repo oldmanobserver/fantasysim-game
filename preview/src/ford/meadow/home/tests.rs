@@ -475,3 +475,20 @@ fn journey_save_from_menu_reopens_the_same_town() {
     assert_eq!(before, game.city.encode().unwrap());
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn living_street_requires_confirmation_and_opens_paused() {
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    g.menu.playing = true;
+    g.enter(New);
+    g.home_draw();
+    assert!(g.menu.buttons.iter().any(|(_, a)| *a == LivingStreet));
+    g.choose_home(LivingStreet);
+    assert!(g.menu.page == Confirm(LivingStreet));
+    g.choose_home(Accept);
+    assert!(
+        g.paused && g.menu.page == Closed && g.city.total.people > 0,
+        "{}",
+        g.menu.note
+    );
+}

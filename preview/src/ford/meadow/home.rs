@@ -34,6 +34,7 @@ enum Action {
     Skip(u8),
     Landscape,
     Start(bool),
+    LivingStreet,
     ExtendedTour,
     Read(usize),
     Write(usize),
@@ -372,7 +373,7 @@ impl Meadow {
                 | observer_sim::meadow::connected::Policy::Release,
             )) => true,
             RealmOp(atlas::Op::Visit(_)) => self.menu.playing && self.realm.is_none(),
-            Start(_) | ExtendedTour | Read(_) => self.menu.playing,
+            Start(_) | LivingStreet | ExtendedTour | Read(_) => self.menu.playing,
             Write(i) => self.menu.slots[i].occupied,
             Quit => true,
             _ => false,
@@ -387,7 +388,12 @@ impl Meadow {
         } else {
             action
         };
-        if self.realm.is_some() && matches!(action, Start(_) | ExtendedTour | Read(_) | Quit) {
+        if self.realm.is_some()
+            && matches!(
+                action,
+                Start(_) | LivingStreet | ExtendedTour | Read(_) | Quit
+            )
+        {
             if let Err(e) = self.save_realm() {
                 self.enter(Atlas);
                 self.menu.note = e;
@@ -418,6 +424,20 @@ impl Meadow {
                     Landform::Lowlands => Landform::Vale,
                 }
             }
+            LivingStreet => match City::living_street(self.city.capacity) {
+                Ok(city) => {
+                    self.install(city, false);
+                    self.paused = true;
+                    self.camera.target = point(tile(48, 48).unwrap());
+                    self.camera.radius = 16.;
+                    self.zoom = 16.;
+                    self.tool = Inspect;
+                    self.message =
+                        "Living Street   /   Resume time and double-click a resident".into();
+                    self.refresh();
+                }
+                Err(error) => self.menu.note = error,
+            },
             ExtendedTour => {
                 self.install(self.blank(), true);
             }

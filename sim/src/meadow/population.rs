@@ -505,3 +505,97 @@ fn life_stages_and_inherited_clocks() -> Result<(), String> {
     c.restore(&c.encode()?)?;
     Ok(())
 }
+#[test]
+fn pupils_walk_to_a_staffed_school_and_return() {
+    let mut city = trial::neighborhood(46, [36, 12, 16, 30, 24]);
+    for _ in 0..75 {
+        city.step();
+    }
+    let school = city
+        .world
+        .economy
+        .residents
+        .values()
+        .filter_map(|r| r.job)
+        .find(|j| city.world.lots[j].kind == School)
+        .unwrap();
+    let district = city.network[city.door(school).unwrap() as usize];
+    let (&id, r) = city
+        .world
+        .economy
+        .residents
+        .iter()
+        .rev()
+        .find(|(&id, r)| {
+            city.network[city.door(r.home).unwrap() as usize] == district
+                && city
+                    .world
+                    .economy
+                    .residents
+                    .range(..id)
+                    .any(|(_, a)| a.home == r.home)
+                && !r.shopping
+        })
+        .unwrap();
+    let home = r.home;
+    city.world.society.population.ages.insert(id, 10 * YEAR);
+    for _ in 0..65 {
+        city.step();
+    }
+    assert_eq!(city.activity(id), "Studying");
+    let bytes = city.encode().unwrap();
+    let mut loaded = City::new(46, city.capacity);
+    loaded.restore(&bytes).unwrap();
+    assert_eq!(loaded.activity(id), "Studying");
+    for _ in 0..120 {
+        city.step();
+        loaded.step();
+    }
+    assert_ne!(city.world.economy.residents[&id].target, Some(school));
+    assert_eq!(city.world.economy.residents[&id].home, home);
+    assert_eq!(city.encode().unwrap(), loaded.encode().unwrap());
+}
+
+impl City {
+    /// Separate, opt-in observation scene. Retire the construction history so
+    /// undo cannot reset the household to the adults-only founding roster.
+    pub fn living_street(capacity: [u32; 5]) -> Result<Self, String> {
+        let mut town = layered_town(46, capacity)?;
+        let mut homes = std::collections::BTreeSet::new();
+        let mut pupils = 0;
+        for (&id, r) in &town.world.economy.residents {
+            if !homes.insert(r.home) && pupils < 3 && !r.shopping && !r.leisure {
+                town.world
+                    .society
+                    .population
+                    .ages
+                    .insert(id, (8 + pupils * 2) * YEAR);
+                pupils += 1;
+            }
+        }
+        for _ in 0..55 {
+            town.step();
+        }
+        let mut scene = Self::new(46, capacity);
+        scene.restore(&town.encode()?)?;
+        Ok(scene)
+    }
+}
+#[test]
+fn living_street_has_a_school_and_families() -> Result<(), String> {
+    let town = City::living_street([36, 12, 16, 30, 24])?;
+    let kids = town
+        .world
+        .economy
+        .residents
+        .keys()
+        .filter(|&&i| town.activity(i) == "Studying")
+        .count();
+    assert!(kids > 0);
+    let mut layers = [0; 4];
+    for r in town.world.economy.residents.values() {
+        layers[floor(r.home) as usize] += 1;
+    }
+    assert!(!layers.contains(&0));
+    Ok(())
+}

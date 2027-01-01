@@ -169,6 +169,15 @@ impl City {
             } else {
                 "To a neighbor"
             }
+        } else if r.job.is_none()
+            && r.target
+                .is_some_and(|t| self.world.lots.get(&t).is_some_and(|l| l.kind == School))
+        {
+            if r.at == r.next && r.target.and_then(|t| self.door(t)) == Some(r.at) {
+                "Studying"
+            } else {
+                "To school"
+            }
         } else if r.target.is_some() {
             if r.at == r.next {
                 match r
@@ -876,6 +885,20 @@ impl City {
                 *booked.entry(t).or_default() += 1;
             }
         }
+        // Hold a physical place through the outward journey and lesson.
+        // Public coverage (school places per district) remains a separate measure.
+        let mut classrooms = BTreeMap::<Id, Vec<(Id, u8)>>::new();
+        if (470..900).contains(&self.minute()) {
+            for &site in &active {
+                if sites[&site] == School {
+                    let seats = if self.classrooms(site) { 8 } else { 4 };
+                    if let Some(d) = network_for(self, site) {
+                        classrooms.entry(d).or_default().push((site, seats));
+                    }
+                }
+            }
+        }
+
         let estate_staff = self.estate_workers();
         for (&id, r) in &mut e.residents {
             let home = r.home;
@@ -919,6 +942,41 @@ impl City {
                 r.target = Some(home);
                 r.shopping = true;
                 r.leisure = false;
+            }
+            // Keep household supply trips and duty ahead of lessons.
+            if !classrooms.is_empty()
+                && r.job.is_none()
+                && !r.shopping
+                && !r.leisure
+                && heads[&home] != id
+                && !self.can_work(id, r.ancestry)
+                && self
+                    .live_age(id)
+                    .is_some_and(|days| days >= 6 * lives::YEAR)
+                && !self.recovering(id)
+            {
+                if let Some(options) = network_for(self, home).and_then(|d| classrooms.get_mut(&d))
+                {
+                    if let Some((school, seats)) = options
+                        .iter_mut()
+                        .filter(|(s, n)| *n > 0 && self.world.civics.get(*s).permits(r.ancestry))
+                        .min_by_key(|(s, _)| {
+                            (
+                                s.abs_diff(home) / PLANE,
+                                (s % SIDE).abs_diff(home % SIDE)
+                                    + (s % PLANE / SIDE).abs_diff(home % PLANE / SIDE),
+                            )
+                        })
+                    {
+                        *seats -= 1;
+                        r.target = Some(*school);
+                        let next = entrance(self, *school)
+                            .and_then(|door| self.route_step(r.at, door, false));
+                        r.blocked = next.is_none();
+                        r.next = next.unwrap_or(r.at);
+                        continue;
+                    }
+                }
             }
             let visiting = r.target.filter(|&t| {
                 t != home && !r.shopping && !r.leisure && sites.get(&t) == Some(&Homes)

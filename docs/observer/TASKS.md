@@ -1,5 +1,11 @@
 # Fantasy Observer | Session tracker
 
+## Living Street | Phases 1–4
+
+Choose New Game > Visit the neighborhood. The four-layer town starts paused. Inspect a family and follow a child at the canopy school. School assignments require a district route, access and a staffed place. Primary shoppers remain available. The scene uses the layered town, not a replica of the owner's save. The ordinary start remains empty.
+
+Fixed resident scale and fitted ground-level homes to plots. 2 proportion checks, 8 interior checks, 4 movement and shared-room checks, household clock test, school round-trip, four-layer scene and 11 home/menu checks passed. Timetables and visible indoor paths use the live clock. Domestic actions do not charge the household a second time. Freeform renovation, persistent indoor queues, multi-storey stairs and a full town scale conversion remain open.
+
 ## Buildings and daily life | Phase 0
 
 [Plan and acceptance checks](Buildings.md). Run scripts/LivingCatalog.ps1 from the root. Checked 35 institutions, 9 trading identities, 8 housing grades and 21 business stages. Baseline locked workspace passed 690 tests with 37 ignored. Existing 3,400-person stress figures are historical. Fresh hardware baselines, the original riverside save and full placement survey remain open. Working in the game only.
