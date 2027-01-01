@@ -293,6 +293,7 @@ impl Meadow {
                         );
                         row(&mut c, 343., "Free Play", Start(false), f);
                         c.center(305., 404., 0, "Terrain applies to Free Play only.", SOFT);
+                        row(&mut c, 535., "Visit Match Day", Festival, f);
                         row(&mut c, 437., "Tutorial chapters", Browse, f);
                         c.center(
                             305.,
@@ -345,7 +346,11 @@ impl Meadow {
                             _ if self.realm.is_some()
                                 && matches!(
                                     a,
-                                    Quit | Read(_) | Start(_) | LivingStreet | ExtendedTour
+                                    Quit | Read(_)
+                                        | Start(_)
+                                        | LivingStreet
+                                        | Festival
+                                        | ExtendedTour
                                 ) =>
                             {
                                 "Save all maps and leave?".into()

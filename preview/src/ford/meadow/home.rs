@@ -37,6 +37,7 @@ enum Action {
     MapSize,
     Start(bool),
     LivingStreet,
+    Festival,
     ExtendedTour,
     Read(usize),
     Write(usize),
@@ -282,6 +283,18 @@ impl Meadow {
         }
         self.zoom = self.camera.radius;
     }
+    pub(super) fn frame_match(&mut self) {
+        if let Some(id) = self.city.next_arena(None) {
+            let r = self.city.world.services.sites[&id].kind.size() as f32;
+            self.camera = Camera {
+                target: point(id) + (V::X + V::Z) * (r - 1.) + V::Y * 0.6,
+                yaw: 0.12,
+                pitch: 0.97,
+                radius: r * 3.4,
+            };
+            self.zoom = self.camera.radius;
+        }
+    }
     fn install(&mut self, city: City, guided: bool) {
         self.replace_town(city, guided);
     }
@@ -397,7 +410,7 @@ impl Meadow {
                 | observer_sim::meadow::connected::Policy::Release,
             )) => true,
             RealmOp(atlas::Op::Visit(_)) => self.menu.playing && self.realm.is_none(),
-            Start(_) | LivingStreet | ExtendedTour | Read(_) => self.menu.playing,
+            Start(_) | LivingStreet | Festival | ExtendedTour | Read(_) => self.menu.playing,
             Write(i) => self.menu.slots[i].occupied,
             Quit => true,
             _ => false,
@@ -415,7 +428,7 @@ impl Meadow {
         if self.realm.is_some()
             && matches!(
                 action,
-                Start(_) | LivingStreet | ExtendedTour | Read(_) | Quit
+                Start(_) | LivingStreet | Festival | ExtendedTour | Read(_) | Quit
             )
         {
             if let Err(e) = self.save_realm() {
@@ -450,6 +463,19 @@ impl Meadow {
                     Landform::Lowlands => Landform::Vale,
                 }
             }
+            Festival => match City::festival(self.city.capacity) {
+                Ok(mut city) => {
+                    city.open_province(self.menu.extent);
+                    self.install(city, false);
+                    self.paused = true;
+                    self.tool = Inspect;
+                    self.frame_match();
+                    self.message =
+                        "Match Day   /   Tavern across the road   /   Resume to watch".into();
+                    self.refresh();
+                }
+                Err(error) => self.menu.note = error,
+            },
             LivingStreet => match City::living_street(self.city.capacity) {
                 Ok(city) => {
                     self.install(city, false);

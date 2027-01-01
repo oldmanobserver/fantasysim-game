@@ -205,6 +205,9 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
         "school",
         "day_log",
         "profiles",
+        "arena_floor",
+        "tavern_floor",
+        "regional_map",
     ] {
         match name {
             "card" => {}
@@ -224,8 +227,12 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
                 g.frame_family_house();
                 g.refresh();
             }
-            "bakery_floor" | "underground" | "canopy" | "terrace" | "school" => {
-                g = Meadow::from_city(City::living_street([36, 12, 16, 30, 24])?);
+            "tavern_floor" | "bakery_floor" | "underground" | "canopy" | "terrace" | "school" => {
+                g = Meadow::from_city(if name == "tavern_floor" {
+                    City::festival([36, 12, 16, 30, 24])?
+                } else {
+                    City::living_street([36, 12, 16, 30, 24])?
+                });
                 g.paused = true;
                 let (&site, plot) = g
                     .city
@@ -236,6 +243,11 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
                         let k = g.city.world.lots[id].kind;
                         g.city.world.lots[id].built()
                             && match name {
+                                "tavern_floor" => {
+                                    k == Commerce
+                                        && g.city.venue_kind(**id) == "Tavern"
+                                        && g.city.venue_attendance(**id) > 0
+                                }
                                 "bakery_floor" => {
                                     floor(**id) == 0
                                         && k == Commerce
@@ -292,6 +304,18 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 assert!((3..=8).contains(&g.observation.events.len()));
                 g.refresh();
+            }
+            "arena_floor" | "regional_map" => {
+                g = Meadow::from_city(City::festival([36, 12, 16, 30, 24])?);
+                g.city.open_province(province::Extent::Kingdom);
+                g.paused = true;
+                g.size = (1280, 720);
+                g.tool = Inspect;
+                g.frame_match();
+                g.refresh();
+                if name == "regional_map" {
+                    g.region_map_action(region_map::Op::Open);
+                }
             }
             "profiles" => {}
             "directory" => {
@@ -357,6 +381,8 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
             name,
             "family_floor"
                 | "family_supper"
+                | "arena_floor"
+                | "tavern_floor"
                 | "bakery_floor"
                 | "underground"
                 | "canopy"
