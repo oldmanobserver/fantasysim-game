@@ -573,8 +573,10 @@ impl Production {
             }
             if kind == Farms
                 && s.soil > 20
-                && day % 360 < 270
-                && day.is_multiple_of(7)
+                && (day - 1) % seasons::YEAR < 270
+                && (self.farms[&site].garden > 0
+                    || self.farms[&site].fields > self.soil[&site].planted)
+                && (c.weather() != "Drought" || self.use_units(site, Water, 1))
                 && self.available(site, Flax) < 12
             {
                 self.deposit(site, Flax, 1, day);
@@ -599,6 +601,13 @@ fn staffed_town_produces_and_reloads() {
         c.step();
     }
     assert!(!c.world.economy.production.farms.is_empty());
+    assert!(c
+        .world
+        .economy
+        .production
+        .lots
+        .values()
+        .any(|l| l.good == Flax));
     let save = serde_json::to_string(&c.world.economy).unwrap();
     assert_eq!(c.world.economy, serde_json::from_str(&save).unwrap());
     assert!(c.validate_economy());
