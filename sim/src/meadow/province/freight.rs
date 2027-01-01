@@ -126,6 +126,14 @@ impl City {
                 .or_else(|| self.river_route(origin, dest))
                 .ok_or("Join markets by road or riverbank")?;
             w.due = w.start + 5 + road.len() as u64;
+            for (step, &(site, i)) in road.iter().enumerate().skip(9).step_by(8) {
+                let town = self.regional_city(site).unwrap();
+                if let Some(s) = survey::scout(town, i, i, town.day() as u32) {
+                    let dirt = town.world.lots.get(&i).is_some_and(|l| l.kind == Road);
+                    let minute = ((usize::from(town.minute()) + 2 * (step + 6)) % 1440) as u16;
+                    w.due += u64::from(coaches::rest_time(dirt, true, minute, s.slope, step - 1));
+                }
+            }
         }
         Ok((w, road))
     }

@@ -209,20 +209,10 @@ impl City {
             return vec![];
         };
         let width = f32::from(SIDE) * f32::from(size.side());
-        let mut lanes = std::collections::BTreeSet::new();
-        let mut bays: std::collections::BTreeSet<_> = self
-            .rigs()
-            .iter()
-            .filter(|r| r.at_bay())
-            .map(Rig::current)
-            .collect();
         self.rigs()
             .iter()
             .filter_map(|r| {
                 let (site, i) = r.current();
-                // Interpolation uses the same first-arrival order as the next simulation tick.
-                let queued = (r.current() != r.next() && !lanes.insert(r.leg()))
-                    || (r.requests_bay() && !bays.insert(r.next()));
                 let (x, z, _) = size.global(site, i)?;
                 Some(((x as f32 + 0.5) / width, (z as f32 + 0.5) / width))
             })
@@ -243,7 +233,7 @@ impl City {
                 {
                     "Blocked"
                 } else if r.wait > 0 {
-                    "Loading"
+                    "Rest"
                 } else if r.returning {
                     "Return"
                 } else {
@@ -462,7 +452,12 @@ impl Traffic {
     pub(super) fn valid_wagon(&self, w: Wagon, size: Extent) -> bool {
         let mut expected = quote(size, w.from, w.to, w.start);
         if let Some(r) = self.fleet.iter().find(|r| r.carrying(w)) {
-            expected.due = w.start + 5 + r.road.len() as u64;
+            // Forecast at dispatch may differ from current roads and queueing.
+            let earliest = w.start + 5 + r.road.len() as u64;
+            if !(earliest..=earliest + 7 * (r.road.len() as u64 / 8)).contains(&w.due) {
+                return false;
+            }
+            expected.due = w.due;
         }
         w == expected
     }
@@ -600,6 +595,14 @@ impl City {
             {
                 return true;
             }
+            let heavy = r.passenger.is_none() && !r.returning;
+            let town = self.regional_city(site).unwrap();
+            let dirt = town.world.lots.get(&i).is_some_and(|l| l.kind == Road);
+            if r.index > 0 && r.index.is_multiple_of(8) && !river_tile(i) && r.next() != r.current()
+            {
+                let slope = survey::scout(town, i, i, town.day() as u32).map_or(0, |s| s.slope);
+                r.wait = rest_time(dirt, heavy, town.minute(), slope, r.index);
+            }
             if r.returning {
                 r.index = r.index.saturating_sub(1);
                 if r.index == 0 {
@@ -720,4 +723,18 @@ fn cart_waits_at_closed_border_and_returns() -> Result<(), String> {
     c.advance_fleet();
     assert!(c.rigs().is_empty());
     Ok(())
+}
+
+pub(super) fn rest_time(dirt: bool, heavy: bool, minute: u16, slope: u8, step: usize) -> u16 {
+    let dark = !(300..1320).contains(&minute);
+    u16::from(dirt && dark)
+        + u16::from(heavy && dirt && slope >= 35)
+        + u16::from(step.is_multiple_of(192)) * 5
+}
+#[test]
+fn night_and_grade_slow_a_loaded_team_on_dirt() {
+    assert_eq!(rest_time(true, true, 100, 40, 8), 2);
+    assert_eq!(rest_time(false, true, 100, 40, 8), 0);
+    assert_eq!(rest_time(true, false, 600, 40, 8), 0);
+    assert_eq!(rest_time(true, false, 600, 40, 192), 5);
 }
