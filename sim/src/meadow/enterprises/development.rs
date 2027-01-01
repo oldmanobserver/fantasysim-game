@@ -386,6 +386,7 @@ impl City {
         roll.books.insert(new, firm);
         roll.opened += 1;
         roll.vacated += 1;
+        self.move_vehicle_titles(old, new);
     }
 }
 

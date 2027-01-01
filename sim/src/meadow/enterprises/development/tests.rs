@@ -84,16 +84,43 @@ fn connected_development_move() {
     w.finance.firms.entry(id).or_default().cash = 234;
     w.banking.grant_test_firm(17, id);
     w.banking.startup_note(id, 1);
+    c.author_depot(id);
+    c.lease_rate(Some(id), 2);
+    c.world
+        .economy
+        .production
+        .deposit(id, economy::production::Good::Hay, 30, 1);
+    assert_eq!(c.business_fleet(id), 4);
     c.handover(id, Farms, q);
+    assert_eq!(c.business_fleet(id), 0);
+    assert_eq!(c.business_fleet(q.site), 4);
+    assert!(!c.world.finance.leases.contains_key(&id));
+    assert!(c.world.finance.leases.contains_key(&q.site));
+    assert_eq!(
+        c.world
+            .economy
+            .production
+            .available(q.site, economy::production::Good::Hay),
+        30
+    );
     assert_eq!(c.world.economy.stock[&q.site], 49);
     assert_eq!(c.world.economy.stock[&id], 0);
-    assert_eq!(c.world.finance.firms[&q.site].cash, 234);
+    assert_eq!(c.world.finance.firms[&q.site].cash, 232);
     assert_eq!(c.world.finance.firms[&id].cash, 0);
     assert_eq!(c.world.banking.portfolio(17).collect::<Vec<_>>(), [q.site]);
     assert!(!c.world.banking.can_borrow(q.site));
     assert!(c.world.banking.can_borrow(id));
     assert!(!c.world.enterprises.open(id));
     assert!(c.world.valid_plots(&c.civic));
+    c.world.banking.bequeath(q.site, 18);
+    assert_eq!(c.world.banking.portfolio(17).count(), 0);
+    assert_eq!(c.world.banking.portfolio(18).next(), Some(q.site));
+    assert_eq!(c.world.banking.firm_debt(q.site), 112);
+    assert_eq!(c.business_fleet(q.site), 4);
+    assert!(c
+        .banking_lines(Some(q.site))
+        .iter()
+        .any(|s| s.contains("4 vehicles")));
 }
 
 #[test]

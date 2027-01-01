@@ -343,6 +343,35 @@ impl City {
         r.wait = r.wait.max(6);
         true
     }
+    pub(in crate::meadow) fn move_vehicle_titles(&mut self, old: Id, new: Id) {
+        let town = self.district_number();
+        let away = self
+            .province
+            .iter_mut()
+            .flat_map(|p| p.state.traffic.fleet.iter_mut())
+            .filter(|r| r.road.first().is_some_and(|n| n.0 == town))
+            .filter_map(|r| r.vehicle.as_mut());
+        for v in self.world.creator.depot.iter_mut().chain(away) {
+            if v.owner == old && !v.private {
+                v.owner = new;
+            }
+        }
+    }
+    pub(in crate::meadow) fn business_fleet(&self, site: Id) -> usize {
+        let town = self.district_number();
+        let away = self
+            .rigs()
+            .iter()
+            .filter(|r| r.road.first().is_some_and(|n| n.0 == town))
+            .filter_map(|r| r.vehicle.as_ref());
+        self.world
+            .creator
+            .depot
+            .iter()
+            .chain(away)
+            .filter(|v| !v.private && v.owner == site)
+            .count()
+    }
     pub fn fleet_summary(&self, site: u16) -> Option<String> {
         let c = self.regional_city(site)?;
         let stock = &c.world.creator.depot;

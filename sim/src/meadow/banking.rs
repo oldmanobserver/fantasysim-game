@@ -438,6 +438,30 @@ impl City {
                         Some(Some(h)) => format!("Owner   Home {h}"),
                         None => "Owner   Private syndicate".into(),
                     });
+                    if let Some(Some(home)) = b.equity.get(&i) {
+                        if let Some(owner) = self.world.lineage.owner(*home) {
+                            lines.push(format!("Deed {}", lineage::Lineage::label(owner)));
+                        }
+                        let p = &self.world.economy.production;
+                        let animals = p.herds.get(&i).map_or(0, Vec::len);
+                        let inbound = p
+                            .lots
+                            .values()
+                            .filter(|l| l.owner == i && l.place != i)
+                            .count();
+                        lines.push(format!(
+                            "{} vehicles / {animals} animals",
+                            self.business_fleet(i)
+                        ));
+                        lines.push(format!(
+                            "{inbound} inbound / {}",
+                            if f.leases.contains_key(&i) {
+                                "Leased"
+                            } else {
+                                "No lease"
+                            }
+                        ));
+                    }
                     if b.city_owned(i) {
                         lines.push(self.bidder(price).map_or_else(
                             || format!("No bid at {price}"),
