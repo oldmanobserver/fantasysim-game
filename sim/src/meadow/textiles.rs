@@ -15,7 +15,7 @@ pub struct Textiles {
     #[serde(default)]
     realm_in: u64,
     made: [u64; 3],
-    worn: BTreeMap<Id, u64>,
+    pub(super) worn: BTreeMap<Id, u64>,
     served: u64,
     lost: u64,
     last: [Option<(Id, Id)>; 3],

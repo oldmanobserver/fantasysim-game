@@ -68,6 +68,8 @@ pub struct LotStock {
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Production {
+    orders: BTreeMap<Id, u32>,
+    mended: BTreeMap<Id, u64>,
     pub herds: BTreeMap<Id, Vec<Animal>>,
     pub deaths: u64,
     pub soil: BTreeMap<Id, Soil>,
@@ -150,6 +152,8 @@ impl Production {
                 false
             }
         });
+        self.orders.retain(|id, _| sites.get(id) == Some(&Homes));
+        self.mended.retain(|id, _| sites.get(id) == Some(&Homes));
         self.soil.retain(|id, _| sites.get(id) == Some(&Farms));
         self.farms.retain(|id, _| sites.get(id) == Some(&Farms));
         self.sheds.retain(|id| sites.contains_key(id));
@@ -166,6 +170,9 @@ impl Production {
 impl City {
     pub fn production_summary(&self, id: Id) -> String {
         let p = &self.world.economy.production;
+        if let Some(n) = p.orders.get(&id) {
+            return format!("Home tailor · {} orders", n);
+        }
         if let Some(f) = p.farms.get(&id) {
             return if let Some(days) = p.feed_days(id) {
                 format!(
@@ -256,6 +263,7 @@ impl Production {
     pub(super) fn shift(&mut self, c: &mut City, e: &mut Economy) {
         let day = c.day();
         self.arrivals(c);
+        self.alterations(c, e);
         let capacity = c
             .world
             .plots
@@ -404,6 +412,7 @@ impl Production {
                     self.share(site, e);
                 }
             }
+
             // next shift
         }
     }
@@ -995,4 +1004,95 @@ fn emergency_meals_debit_stock() {
     assert_eq!(e.stock[&2], 1);
     assert_eq!(p.available(2, Game) + p.available(2, Dried), 0);
     assert!(e.conserved());
+}
+
+impl Production {
+    fn alterations(&mut self, c: &mut City, e: &Economy) {
+        let tick = c.world.ticks;
+        let mut available = BTreeMap::<Id, Vec<Id>>::new();
+        let mut homes = BTreeSet::new();
+        for (&who, r) in &e.residents {
+            if !homes.insert(r.home) {
+                continue;
+            }
+            if r.job.is_none()
+                && !r.shopping
+                && !r.leisure
+                && !r.blocked
+                && r.at == r.next
+                && c.door(r.home) == Some(r.at)
+                && c.can_work(who, r.ancestry)
+                && !c.recovering(who)
+                && !c.riding(who)
+                && !c.on_duty(who)
+            {
+                if let Some(net) = c.district(r.home) {
+                    available.entry(net).or_default().push(r.home);
+                }
+            } else {
+                homes.remove(&r.home);
+            }
+        }
+        if available.is_empty() {
+            return;
+        }
+        let customers: Vec<_> = c
+            .world
+            .textiles
+            .worn
+            .iter()
+            .filter_map(|(&id, &since)| {
+                (tick.saturating_sub(since) >= 12 * 720 && self.mended.get(&id) != Some(&since))
+                    .then_some(id)
+            })
+            .collect();
+        for id in customers {
+            let Some(providers) = c.district(id).and_then(|d| available.get_mut(&d)) else {
+                continue;
+            };
+            let Some(index) = providers.iter().position(|&p| p != id) else {
+                continue;
+            };
+            let provider = providers[index];
+            if self.mend(&mut c.world.finance, id, provider) {
+                providers.swap_remove(index);
+                let since = c.world.textiles.worn.get_mut(&id).unwrap();
+                *since = since.saturating_add(3 * 720).min(tick);
+                self.mended.insert(id, *since);
+            }
+        }
+    }
+    fn mend(&mut self, f: &mut finance::Finance, client: Id, provider: Id) -> bool {
+        if client == provider
+            || !f
+                .households
+                .get(&provider)
+                .is_some_and(|a| a.cash < finance::LIMIT)
+        {
+            return false;
+        }
+        let Some(a) = f.households.get_mut(&client).filter(|a| a.cash >= 1) else {
+            return false;
+        };
+        a.cash -= 1;
+        f.households.get_mut(&provider).unwrap().cash += 1;
+        let count = self.orders.entry(provider).or_default();
+        *count = count.saturating_add(1);
+        true
+    }
+}
+#[test]
+fn alterations_need_a_paying_customer() {
+    let mut c = City::new(2, [1; 5]);
+    let f = &mut c.world.finance;
+    f.households.insert(2, Default::default());
+    f.households.insert(3, Default::default());
+    let mut p = Production::default();
+    assert!(!p.mend(f, 2, 3));
+    f.households.get_mut(&2).unwrap().cash = 4;
+    for _ in 0..4 {
+        assert!(p.mend(f, 2, 3));
+    }
+    assert_eq!(p.orders[&3], 4);
+    assert_eq!(f.households[&3].cash, 4);
 }
