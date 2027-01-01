@@ -1068,6 +1068,12 @@ impl City {
             if advance {
                 r.at = r.next
             }
+            if e.life.shipment(id).is_none()
+                && !self.on_duty(id)
+                && e.production.delivery_step(self, id, r, advance)
+            {
+                continue;
+            }
             // Workshops send one parcel at shift end with a non-shopping worker.
             // Interrupted consignments return to the maker without creating another item.
             if let Some((maker, dest)) = e.life.shipment(id) {

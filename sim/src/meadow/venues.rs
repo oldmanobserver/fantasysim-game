@@ -985,10 +985,15 @@ impl City {
     }
     pub fn carrying_goods(&self, id: u64) -> bool {
         let e = &self.world.economy;
-        e.life.parcels.contains_key(&id) || e.residents.get(&id).is_some_and(|r| r.basket > 0)
+        e.production.carrying(id)
+            || e.life.parcels.contains_key(&id)
+            || e.residents.get(&id).is_some_and(|r| r.basket > 0)
     }
     pub fn carrying_line(&self, id: u64) -> Option<String> {
         let e = &self.world.economy;
+        if let Some(line) = e.production.order_line(id) {
+            return Some(line);
+        }
         let r = e.residents.get(&id)?;
         if r.basket > 0 {
             Some(format!("Taking {} portions home", r.basket))
