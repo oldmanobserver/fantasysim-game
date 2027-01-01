@@ -243,11 +243,17 @@ fn century_checkpoint_recovery() -> Result<(), String> {
     let start = city.day();
     assert!(city.total.people > 0);
     let mut reference = city.clone();
+    let mut previous_titles = 0;
     for decade in 1..=10 {
         for town in [&mut city, &mut reference] {
             town.project(3600, None);
         }
         let bytes = city.encode()?;
+        let w = &city.world;
+        let titles = w.lineage.titles.values().map(Vec::len).sum::<usize>();
+        assert!(titles >= previous_titles);
+        previous_titles = titles;
+        eprintln!("projected_year={} bytes={} people={} deeds={} lineage_bytes={} journals_bytes={} finance_bytes={}",decade*10,bytes.len(),w.lineage.people.len(),titles,serde_json::to_vec(&w.lineage).unwrap().len(),serde_json::to_vec(&w.journals).unwrap().len(),serde_json::to_vec(&w.finance).unwrap().len());
         assert!(city.restore(&bytes[..bytes.len() / 2]).is_err());
         assert!(city.encode()? == bytes);
         city.restore(&bytes)?;
