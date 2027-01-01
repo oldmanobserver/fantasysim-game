@@ -87,11 +87,31 @@ def visits(data):
     return values
 
 
+def regressions(old, current, percent, floor_us):
+    # Ignore sub-millisecond noise separately from percentage drift.
+    if not old or not math.isfinite(percent) or not math.isfinite(floor_us) or min(percent,floor_us)<0:
+        raise ValueError("Use a nonempty baseline and finite, nonnegative tolerances")
+    issues = []
+    for key, before in old.items():
+        if key not in current:
+            issues.append(f'{key} missing')
+            continue
+        after = current[key]
+        if not all(math.isfinite(x) and x >= 0 for x in (before, after)):
+            raise ValueError(f'Invalid time for {key}')
+        if after-before > max(floor_us,before*percent/100):
+            issues.append(f'{key}  {before:g} -> {after:g} us')
+    return issues
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--repeat', type=int, default=3)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument("--extended", action="store_true")
+    parser.add_argument("--baseline", type=Path, help="Comparable metrics.json on the same host")
+    parser.add_argument("--percent", type=float, default=15)
+    parser.add_argument("--floor-us", type=float, default=500)
     args = parser.parse_args()
     if args.repeat < 1:
         parser.error("Use at least one run")
@@ -112,6 +132,12 @@ def main():
         result.update(visits(stress('observer-preview',['busy_visits'],args.out/'visits.log')))
     (args.out/'metrics.json').write_text(json.dumps(result, indent=2), encoding='utf8')
 
+    if args.baseline:
+        issues = regressions(json.loads(args.baseline.read_text(encoding='utf8')),result,
+                             args.percent,args.floor_us)
+        if issues:
+            raise SystemExit("\n".join(issues))
+
 
 class Checks(unittest.TestCase):
     def test_ladder(self):
@@ -125,6 +151,13 @@ class Checks(unittest.TestCase):
     def test_visits(self):
         with self.assertRaises(ValueError):
             visits("VISIT coach people=13 p95_us=2300")
+
+    def test_budget(self):
+        old = dict(frame=10000, ui=1)
+        self.assertFalse(regressions(old,dict(frame=11500, ui=101),15,500))
+        self.assertEqual(len(regressions(old,dict(frame=11501),15,500)),2)
+        with self.assertRaises(ValueError):
+            regressions(old,dict(frame=float('nan')),15,500)
 
     def test_replay(self):
         with self.assertRaises(ValueError):
