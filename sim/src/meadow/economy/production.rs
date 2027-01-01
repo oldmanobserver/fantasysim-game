@@ -244,7 +244,8 @@ impl Production {
                     && l.quality <= 100
                     && l.day <= c.day()
                     && l.origin < SIZE
-                    && c.world.plots.contains_key(&l.place)
+                    && (c.world.plots.contains_key(&l.place) || self.picked.contains(&key))
+                    && l.carrier.is_none_or(|id| self.hauls.get(&id) == Some(&key))
                     && c.world.plots.contains_key(&l.owner)
                     && (l.carrier.is_some() == (l.place != l.owner))
                     && !(l.carrier.is_some() && l.reserved.is_some())
@@ -278,13 +279,10 @@ impl Production {
         self.tended.retain(|id, _| sites.get(id) == Some(&Farms));
         self.farms.retain(|id, _| sites.get(id) == Some(&Farms));
         self.sheds.retain(|id| sites.contains_key(id));
-        self.lots.retain(|_, l| {
-            if sites.contains_key(&l.owner) {
-                if !sites.contains_key(&l.place) {
-                    // A paid load has already left its seller.
-                    l.place = l.owner;
-                    l.carrier = None;
-                }
+        self.lots.retain(|key, l| {
+            if sites.contains_key(&l.owner)
+                && (sites.contains_key(&l.place) || self.picked.contains(key))
+            {
                 true
             } else {
                 self.lost += u64::from(l.units);
@@ -469,7 +467,34 @@ impl Production {
                 crews.entry(job).or_default().push(id);
             }
         }
+        // Missing couriers cannot deliver. Reassign uncollected paid goods
+        // to an available worker at the receiving firm, or leave the order waiting.
+        self.lots.retain(|k, l| {
+            if self.picked.contains(k) && l.carrier.is_some_and(|id| !e.residents.contains_key(&id))
+            {
+                self.lost += u64::from(l.units);
+                false
+            } else {
+                true
+            }
+        });
         self.clean_hauls();
+        for (&key, l) in &mut self.lots {
+            let Some(who) = l.carrier else { continue };
+            if e.residents.contains_key(&who) {
+                continue;
+            }
+            if let Some(&replacement) = crews
+                .get(&l.owner)
+                .into_iter()
+                .flatten()
+                .find(|id| !self.hauls.contains_key(*id))
+            {
+                self.hauls.remove(&who);
+                self.hauls.insert(replacement, key);
+                l.carrier = Some(replacement);
+            }
+        }
         self.shop_day(c, &crews, e, &capacity);
         let untended: Vec<_> = self
             .herds
@@ -743,8 +768,15 @@ fn purchased_load_survives_seller_demolition() {
     let l = p.lots.get_mut(&key).unwrap();
     l.owner = 4;
     l.carrier = Some(7);
+    p.hauls.insert(7, key);
+    let mut waiting = p.clone();
+    waiting.retain(&BTreeMap::from([(4, Commerce)]));
+    assert_eq!(waiting.lost, 1);
+    assert!(waiting.hauls.is_empty());
+    p.picked.insert(key);
     p.retain(&BTreeMap::from([(4, Commerce)]));
-    assert_eq!(p.available(4, Wagon), 1);
+    assert_eq!(p.available(4, Wagon), 0);
+    assert!(p.carrying(7));
     assert_eq!(p.lots[&key].origin, 2);
     p.retain(&BTreeMap::new());
     assert_eq!(p.lost, 1);
