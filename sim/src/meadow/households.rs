@@ -187,6 +187,8 @@ impl City {
             };
             if first_review && crowded > 0 {
                 self.adapt_bedding(home);
+            } else if first_review && day.is_multiple_of(7) {
+                self.prepare_annex(home);
             }
         }
     }

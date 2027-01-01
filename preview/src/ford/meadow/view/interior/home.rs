@@ -48,6 +48,7 @@ pub(super) struct Plan {
     textile: weave::Weave,
     pair: Option<[usize; 2]>,
     permanent: usize,
+    nursery: Vec<usize>,
     unfolded: bool,
     pub door: V,
     pub half: V,
@@ -106,6 +107,12 @@ pub(super) fn plan(g: &Meadow, id: Id) -> Plan {
     if levels > 1 {
         s.arrange_storeys(levels);
     }
+    let members = g.city.sleeping_order(id);
+    s.nursery = g
+        .city
+        .nursery_members(id)
+        .filter_map(|key| members.iter().position(|&other| other == key))
+        .collect();
     s.prepare_bedding(g, id);
     s
 }
@@ -192,6 +199,7 @@ impl Plan {
             textile: weave::Weave::default(),
             pair: None,
             permanent: count,
+            nursery: Vec::new(),
             unfolded: true,
             stairs: None,
             storeys: 1,
@@ -495,6 +503,21 @@ fn beds(m: &mut Mesh, s: &Plan, cloth: Color, level: usize) {
             continue;
         }
         detail::berth(m, s.address, p, index, dye);
+        if s.nursery.contains(&index) {
+            for side in [-0.171, 0.171] {
+                for z in -3..=3 {
+                    block(
+                        m,
+                        p + V::new(side, 0.19, z as f32 * 0.078),
+                        0.014,
+                        0.158,
+                        0.014,
+                        OAK,
+                    );
+                }
+                block(m, p + V::new(side, 0.348, 0.), 0.023, 0.024, 0.52, JADE);
+            }
+        }
         if p.y > base + 0.2 {
             for a in [-1., 1.] {
                 for b in [-1., 1.] {

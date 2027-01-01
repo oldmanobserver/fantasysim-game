@@ -127,7 +127,13 @@ impl City {
             return if loss > 0 {
                 "Recovering after crowding".into()
             } else if self.extra_beds(home) > 0 {
-                format!("Added {} permanent bed(s)", self.extra_beds(home))
+                if self.nursery_members(home).next().is_some() {
+                    "Nursery fitted".into()
+                } else if self.family(home).0 < self.room(home) {
+                    "Guest bed available".into()
+                } else {
+                    format!("Added {} permanent bed(s)", self.extra_beds(home))
+                }
             } else {
                 "Everyone has a bed".into()
             };
@@ -162,12 +168,40 @@ impl City {
         self.extra_beds(home) < spare.div_ceil(2)
             && self.world.plots.get(&home).is_some_and(|p| p.width >= 2)
     }
+    pub fn nursery_members(&self, home: Id) -> impl Iterator<Item = u64> + '_ {
+        self.world
+            .economy
+            .residents
+            .iter()
+            .filter_map(move |(&key, r)| {
+                (r.home == home && self.live_age(key).is_some_and(|age| age < 4 * lives::YEAR))
+                    .then_some(key)
+            })
+    }
+    // A prosperous family may convert one spare alcove before the next
+    // arrival. The converted place cannot also hold a temporary mat.
+    pub(super) fn prepare_annex(&mut self, home: Id) {
+        if self.extra_beds(home) > 0
+            || self.home_storeys(home) < 2
+            || !self.can_furnish(home)
+            || self.family(home).0 < self.room(home)
+        {
+            return;
+        }
+        let nursery = self.nursery_members(home).next().is_some();
+        if nursery || self.home_storeys(home) >= 3 {
+            self.furnish_bed(home, if nursery { 0 } else { BED_PRICE * 4 });
+        }
+    }
     pub(super) fn adapt_bedding(&mut self, home: Id) {
         let nights = self.crowding(home).0;
         if nights < 7 || !nights.is_multiple_of(7) || !self.can_furnish(home) {
             return;
         }
-        let goal = self.bed_budget(home);
+        self.furnish_bed(home, 0)
+    }
+    fn furnish_bed(&mut self, home: Id, reserve: i64) {
+        let goal = self.bed_budget(home) + reserve;
         let f = &mut self.world.finance;
         if let Some(a) = f.households.get_mut(&home).filter(|a| a.cash >= goal) {
             a.cash -= BED_PRICE;
@@ -177,6 +211,21 @@ impl City {
     }
 }
 
+#[test]
+fn urban_annex_respects_available_floor_and_savings() -> Result<(), String> {
+    let mut c = City::house_walk([36, 12, 16, 30, 24])?;
+    let home = tile(43, 45).unwrap();
+    let limit = c.household_limit(home);
+    let before = c.sleeping_spaces(home);
+    let cash = c.world.finance.households[&home].cash;
+    c.furnish_bed(home, cash.max(0));
+    assert_eq!(c.sleeping_spaces(home), before);
+    c.furnish_bed(home, 0);
+    assert_eq!(c.sleeping_spaces(home), (before.0 + 1, before.1 - 1));
+    assert_eq!(c.world.finance.households[&home].cash, cash - BED_PRICE);
+    assert_eq!(c.household_limit(home), limit);
+    Ok(())
+}
 #[test]
 fn grace_proportional_loss_and_recovery() {
     let mut mild = Crowding::default();
