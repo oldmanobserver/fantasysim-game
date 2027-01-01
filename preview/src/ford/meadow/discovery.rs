@@ -82,7 +82,9 @@ impl State {
         }
         let day = c.day();
         let payroll = w.finance.booked_day();
-        let dawn = initial || self.day != day || self.payroll != payroll;
+        let new_statement = initial || self.payroll != payroll;
+        let dawn = new_statement || self.day != day;
+        self.payroll = payroll;
         // Check short trips once per game tick. More expensive checks run hourly or daily.
         if !initial && !dawn && self.tick == w.ticks {
             return;
@@ -92,7 +94,7 @@ impl State {
         if self.wants(Horse) && c.horse_sale_in_progress() {
             self.offer(
                 Horse,
-                "A paid horse is travelling with its handler. Check pasture space.".into(),
+                "A handler is delivering a purchased horse. Check pasture space.".into(),
             );
         }
         if self.wants(Election) && c.last_election_day().is_some() {
@@ -129,7 +131,7 @@ impl State {
                     "A grain delivery reached this district. Trace its source in Map.".into(),
                 );
             }
-            if self.wants(Neighbor) {
+            if self.wants(Neighbor) && c.region_totals().0 > 1 {
                 let side = c.region_size().map_or(0, |r| r.side());
                 if let Some(site) = (0..side * side).find(|&k| {
                     k != town.1
@@ -184,8 +186,7 @@ impl State {
                     );
                 }
             }
-            if self.wants(Wages) && (initial || self.payroll != payroll) {
-                self.payroll = payroll;
+            if self.wants(Wages) && new_statement {
                 if let Some(&id) = self
                     .paid
                     .iter()
@@ -279,7 +280,7 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
         || g.access.immersive
         || g.observing()
         || g.guide_index.is_some()
-        || g.tray != 0
+        || !matches!(g.tray, 0..=5)
         || g.in_district
         || g.reviewing_visit()
         || g.regional_selection.is_some()
@@ -311,6 +312,36 @@ mod tests {
     use super::*;
     fn empty() -> Meadow {
         Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]))
+    }
+    #[test]
+    fn field_link_opens_help_and_dismisses_only_the_current_offer() {
+        let mut g = empty();
+        g.size = (1280, 720);
+        g.discovery.observe(&g.city);
+        g.discovery.offer(Crowding, "Home needs space".into());
+        panel::draw(&mut g);
+        let learn = Button::Discovery(Action::Learn);
+        assert!(g.buttons.iter().any(|b| b.1 == learn));
+        g.act(learn);
+        assert!(g.access.help);
+        assert_eq!(g.city.world.discoveries, Crowding.bit());
+        assert!(g.discovery.current().is_none());
+    }
+    #[test]
+    fn season_is_based_on_live_occupied_day() {
+        let mut g = empty();
+        let at = tile(44, 46).unwrap();
+        g.city.author(creator::Action::Village, at, at).unwrap();
+        for _ in 0..180 {
+            g.city.step();
+        }
+        let mut d = State::default();
+        g.city.world.archive.projected = 254;
+        d.observe(&g.city);
+        assert!(d.wants(Winter));
+        g.city.world.archive.projected += 1;
+        d.observe(&g.city);
+        assert!(matches!(d.current(), Some(Tip(Winter, _))));
     }
     #[test]
     fn quiet_on_load_offer_once_after_a_real_hire() {
