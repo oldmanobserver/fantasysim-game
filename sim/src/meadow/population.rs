@@ -250,6 +250,9 @@ impl City {
                         && !self.on_duty(id)
                 })
                 .collect();
+            if !deceased.is_empty() && deceased.len() < members.len() {
+                self.world.society.mourn(home, day);
+            }
             for id in deceased {
                 let w = &mut self.world;
                 let r = w.economy.residents.remove(&id).unwrap();

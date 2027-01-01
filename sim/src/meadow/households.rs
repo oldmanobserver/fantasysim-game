@@ -15,6 +15,8 @@ pub(super) struct Needs {
     care_gaps: u8,
     #[serde(default)]
     yesterday_gaps: u8,
+    #[serde(default)]
+    bereaved: Option<u64>,
     due: u32,
     eaten: u32,
     missed: u32,
@@ -33,6 +35,9 @@ impl Needs {
     }
 }
 impl Society {
+    pub(in crate::meadow) fn mourn(&mut self, home: Id, day: u64) {
+        self.needs.entry(home).or_default().bereaved = Some(day);
+    }
     // Frames stay with a property. The effects of lost sleep follow the people.
     pub(in crate::meadow) fn move_sleep_history(&mut self, a: Id, b: Id) {
         let mut old = self.needs.remove(&a).unwrap_or_default();
@@ -227,6 +232,10 @@ impl City {
                     0
                 })
                 .min(100)
+                .saturating_sub(
+                    n.bereaved
+                        .map_or(0, |d| 14u64.saturating_sub(day.saturating_sub(d)) as u32),
+                )
                 .saturating_sub(n.crowding.penalty())
                 .saturating_sub(u32::from(n.yesterday_gaps).min(4) * 2);
             n.strain = if n.joy < 45 {
@@ -251,6 +260,7 @@ impl City {
                     .is_some_and(|l| l.kind == Homes && l.built())
                 && n.day <= self.day()
                 && n.joy <= 100
+                && n.bereaved.is_none_or(|d| d <= self.day())
                 && n.crowding.valid(n.day)
                 && n.furnished <= u32::from(u16::MAX)
                 && n.eaten <= n.due
@@ -315,7 +325,15 @@ impl City {
                 "Mean joy {avg}%   Strained {}",
                 s.needs.values().filter(|n| n.strain > 0).count()
             ),
-            "Click a home or see lowest joy".into(),
+            if n.bereaved
+                .is_some_and(|d| self.day().saturating_sub(d) < 14)
+            {
+                "Mourning a family member".into()
+            } else if self.room(*id) < self.family(*id).0 || self.crowding(*id).1 > 0 {
+                self.sleeping_plan(*id)
+            } else {
+                "Click a home or see lowest joy".into()
+            },
             format!("Day {}  Home {}   Joy {}%", n.day, id, n.joy),
             if n.yesterday_gaps > 0 {
                 format!("Missed {} / care gaps {}", n.missed, n.yesterday_gaps)
@@ -485,4 +503,28 @@ fn caregiver_relieves_the_household() {
     }
     c.observe_care();
     assert_eq!(c.world.society.needs[&home].care_gaps, 1);
+}
+#[test]
+fn family_grief_recovers_without_affecting_the_neighbours() {
+    let mut city = trial::neighborhood(46, [36, 12, 16, 30, 24]);
+    for _ in 0..75 {
+        city.step();
+    }
+    let h = city
+        .world
+        .economy
+        .residents
+        .first_key_value()
+        .unwrap()
+        .1
+        .home;
+    let mut control = city.clone();
+    city.world.society.mourn(h, 1);
+    for day in 1..=15 {
+        city.review_needs(day);
+        control.review_needs(day);
+        let before = control.world.society.needs[&h].joy;
+        let now = city.world.society.needs[&h].joy;
+        assert_eq!(now, before.saturating_sub(15 - day as u32));
+    }
 }

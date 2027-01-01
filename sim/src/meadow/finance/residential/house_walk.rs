@@ -14,7 +14,13 @@ impl City {
         let before = self.family(home).0;
         let roots = self.home_ancestry(home);
         for i in before..size {
-            let age = if i == before { 10 } else { 32 };
+            let age = if i == before && extra > 1 {
+                2
+            } else if i == before {
+                10
+            } else {
+                32
+            };
             let id = self.settle(home, age * 360);
             self.world.economy.residents.get_mut(&id).unwrap().ancestry = roots;
         }
@@ -256,6 +262,15 @@ fn house_walk_families_occupy_five_connected_sizes_and_resume() -> Result<(), St
             "x={x}"
         );
     }
+    let fresh = tile(59, 47).unwrap();
+    let crowded = tile(61, 47).unwrap();
+    assert!(c.nursery_members(fresh).next().is_some());
+    assert_eq!(c.crowding(fresh).1, 0);
+    assert!(c.crowding(crowded).1 > 0);
+    assert!(c
+        .sleeping_order(crowded)
+        .iter()
+        .any(|&p| c.sleep_report(p).0 == "Mat"));
     assert!(!c.undo(false));
     let save = c.encode()?;
     let mut copy = City::new(46, c.capacity);
