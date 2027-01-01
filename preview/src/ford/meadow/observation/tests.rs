@@ -190,9 +190,40 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
         "sleep",
         "directory",
         "tour",
+        "family_floor",
+        "profiles",
     ] {
         match name {
             "card" => {}
+            "family_floor" => {
+                g = Meadow::from_city(City::living_street([36, 12, 16, 30, 24])?);
+                g.paused = true;
+                let (&site, plot) = g
+                    .city
+                    .world
+                    .plots
+                    .iter()
+                    .filter(|(id, p)| {
+                        floor(**id) == 0
+                            && g.city.world.lots[id].kind == Homes
+                            && g.city.world.lots[id].built()
+                            && p.width >= 2
+                            && p.depth >= 2
+                    })
+                    .max_by_key(|(id, _)| g.city.family(**id).0)
+                    .expect("family house");
+                let front = (point(plot.front) - point(site)) * 0.5;
+                let cells = plot.cells(site);
+                g.camera = Camera {
+                    target: (point(cells[0]) + point(*cells.last().unwrap())) * 0.5 + V::Y * 0.42,
+                    yaw: front.x.atan2(front.z),
+                    pitch: 0.93,
+                    radius: 4.45,
+                };
+                g.zoom = g.camera.radius;
+                g.refresh();
+            }
+            "profiles" => {}
             "directory" => {
                 g.finish_observing(true);
                 g.act(Button::Directory(0));
@@ -236,7 +267,26 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
             g.tick(0.05);
         }
         g.render(&mut gpu, w, h);
-        gpu.draw(&color, &depth, &g.surface_camera(), 12., g.time());
+        let mut camera = g.surface_camera();
+        if name == "profiles" {
+            let mut stage = Mesh::default();
+            view::figures::calibration(&mut stage, V::ZERO, 0.);
+            gpu.board(&stage);
+            for layer in 0..5 {
+                gpu.layer(layer, &Mesh::default());
+            }
+            gpu.overlay(&[]);
+            gpu.weather("Clear");
+            camera = Camera {
+                target: V::Y * 0.38,
+                yaw: 0.,
+                pitch: 0.19,
+                radius: 3.6,
+            };
+        } else if name == "family_floor" {
+            gpu.overlay(&[]);
+        }
+        gpu.draw(&color, &depth, &camera, 12., g.time());
         let buf = gpu.device.create_buffer(&BufferDescriptor {
             label: None,
             size: (w * h * 4) as u64,
