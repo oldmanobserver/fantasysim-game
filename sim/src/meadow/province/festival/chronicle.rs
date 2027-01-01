@@ -7,6 +7,7 @@ type Kin = (Passport, [Passport; 2]);
 pub(in crate::meadow::province) struct Chronicle {
     kin: Vec<Kin>,
     log: std::collections::VecDeque<String>,
+    bookings: Vec<(u16, u16, Id)>,
     moves: u64,
     rescued: u64,
     grants: i64,
@@ -15,7 +16,10 @@ pub(in crate::meadow::province) struct Chronicle {
 }
 impl Chronicle {
     pub(in crate::meadow::province) fn valid(&self) -> bool {
-        self.log.len() <= 64
+        self.bookings
+            .iter()
+            .all(|&(h, v, i)| h != v && h < u16::MAX && v < u16::MAX && i < PLANE)
+            && self.log.len() <= 64
             && self.log.iter().all(|s| s.len() <= 120)
             && self.moves < u64::MAX / 2
             && self.rescued <= self.moves
@@ -77,7 +81,13 @@ impl Chronicle {
 impl City {
     pub(in crate::meadow) fn review_region(&mut self) {
         let now = self.region_tick();
-        if now % 720 != 390 || self.province.as_ref().is_none_or(|p| p.others.is_empty()) {
+        if !matches!(now % 720, 120 | 299 | 390)
+            || self.province.as_ref().is_none_or(|p| p.others.is_empty())
+        {
+            return;
+        }
+        if now % 720 == 299 {
+            self.regional_kickoff(now);
             return;
         }
         let mut pairs = std::collections::BTreeSet::new();
@@ -88,10 +98,15 @@ impl City {
             .into_iter()
             .filter(|&(a, b)| self.journey_path(a, b).is_some())
             .collect();
-        let finals = self.league_results(&routes, now / 5040);
+        if now % 720 == 120 {
+            self.invite_teams(&routes, now / 5040);
+            return;
+        }
+        let finals = self.league_results();
         let mut p = self.province.take().unwrap();
         let active = p.state.active;
         let book = &mut p.state.chronicle;
+        book.bookings.clear();
         book.descendants(active, self);
         for (&site, city) in &p.others {
             book.descendants(site, city);
@@ -183,41 +198,6 @@ fn migrant_keeps_identity_and_population() -> Result<(), String> {
         .map
         == 7));
     Ok(())
-}
-impl City {
-    fn league_results(&self, routes: &[(u16, u16)], week: u64) -> Vec<(u16, u16, [u8; 2])> {
-        let mut results = Vec::new();
-        let mut booked = std::collections::BTreeSet::new();
-        for i in 0..routes.len() {
-            let (a, b) = routes[(i + week as usize) % routes.len()];
-            let (home, away) = if week.is_multiple_of(2) {
-                (a, b)
-            } else {
-                (b, a)
-            };
-            let (Some(h), Some(v)) = (self.settlement_root(home), self.settlement_root(away))
-            else {
-                continue;
-            };
-            if h == v || booked.contains(&h) || booked.contains(&v) {
-                continue;
-            }
-            let host = self.regional_city(home).unwrap();
-            let guest = self.regional_city(away).unwrap();
-            if guest.total.people < 7 {
-                continue;
-            }
-            if let Some(score) = host.world.services.sites.iter().find_map(|(&i, s)| {
-                (s.kind == services::Kind::Stadium)
-                    .then(|| host.final_skyball(i))
-                    .flatten()
-            }) {
-                results.push((h, v, score));
-                booked.extend([h, v]);
-            }
-        }
-        results
-    }
 }
 impl Chronicle {
     fn record_game(&mut self, home: u16, away: u16, score: [u8; 2]) {
@@ -396,4 +376,118 @@ fn history_round_trip() {
     let lines = c.region_report();
     assert_eq!(lines.len(), 68);
     assert!(lines[4].starts_with("Day 80 "));
+}
+impl City {
+    fn regional_kickoff(&mut self, now: u64) {
+        let arrived: Vec<_> = self
+            .province
+            .as_ref()
+            .unwrap()
+            .state
+            .chronicle
+            .bookings
+            .iter()
+            .copied()
+            .filter(|&(h, v, i)| self.team_present(v, h, i))
+            .collect();
+        let mut p = self.province.take().unwrap();
+        for &(home, away, stadium) in &arrived {
+            let town = if home == p.state.active {
+                &mut *self
+            } else if let Some(c) = p.others.get_mut(&home) {
+                c
+            } else {
+                continue;
+            };
+            if town.arena_open(stadium) {
+                town.world.away_club = Some((town.day(), stadium, away));
+                p.state
+                    .chronicle
+                    .note(now, format!("Kickoff   #{} hosts #{}", home + 1, away + 1));
+            }
+        }
+        self.province = Some(p);
+    }
+    fn invite_teams(&mut self, routes: &[(u16, u16)], week: u64) {
+        let mut booked = std::collections::BTreeSet::new();
+        let mut fixtures = vec![];
+        for i in 0..routes.len() {
+            let (a, b) = routes[(i + week as usize) % routes.len()];
+            let mut options = [(a, b), (b, a)];
+            if !week.is_multiple_of(2) {
+                options.reverse();
+            }
+            for (home, away) in options {
+                let (Some(h), Some(v)) = (self.settlement_root(home), self.settlement_root(away))
+                else {
+                    continue;
+                };
+                if h == v || booked.contains(&h) || booked.contains(&v) {
+                    continue;
+                }
+                let host = self.regional_city(home).unwrap();
+                if !host.match_day() {
+                    continue;
+                }
+                let Some(stadium) = host.world.services.sites.iter().find_map(|(&i, s)| {
+                    (s.kind == services::Kind::Stadium && host.arena_open(i)).then_some(i)
+                }) else {
+                    continue;
+                };
+                if self.team_coach(away, home, stadium) {
+                    booked.extend([h, v]);
+                    fixtures.push((home, away, stadium));
+                    break;
+                }
+            }
+        }
+        self.province.as_mut().unwrap().state.chronicle.bookings = fixtures;
+    }
+    fn league_results(&self) -> Vec<(u16, u16, [u8; 2])> {
+        self.province
+            .as_ref()
+            .unwrap()
+            .state
+            .chronicle
+            .bookings
+            .iter()
+            .filter_map(|&(h, v, i)| {
+                let host = self.regional_city(h)?;
+                if host.world.away_club != Some((host.day(), i, v)) {
+                    return None;
+                }
+                Some((
+                    self.settlement_root(h)?,
+                    self.settlement_root(v)?,
+                    host.final_skyball(i)?,
+                ))
+            })
+            .collect()
+    }
+}
+#[test]
+fn local_fixture_cannot_award_remote_points() -> Result<(), String> {
+    let mut c = City::festival([36, 12, 16, 30, 24])?;
+    while c.minute() < 1260 {
+        c.step();
+    }
+    c.open_province(Extent::Village);
+    let h = c.district_number();
+    let v = h + 1;
+    c.enter_district(v)?;
+    c.enter_district(h)?;
+    let id = tile(56, 36).unwrap();
+    c.province
+        .as_mut()
+        .unwrap()
+        .state
+        .chronicle
+        .bookings
+        .push((h, v, id));
+    assert!(c.league_results().is_empty());
+    c.world.away_club = Some((c.day(), id, v));
+    assert_eq!(c.league_results().len(), 1);
+    c.enter_district(v)?;
+    assert_eq!(c.league_results().len(), 1);
+    Ok(())
 }

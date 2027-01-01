@@ -221,7 +221,7 @@ impl StreetLife {
                         && !city.world.alliances.excluded(i)
                         && !city.world.neighbors.states[i].isolated
                 };
-                l.guest = if l.completed > 0 {
+                l.guest = if !city.region_independent() && l.completed > 0 {
                     l.league
                         .opponent(route(0), route(1))
                         .map(|name| usize::from(name == "Copperdeep"))
@@ -253,7 +253,15 @@ impl StreetLife {
                         4
                     };
                     // Visiting clubs occupy the second half of the start list.
-                    let local = if l.guest.is_some() { lanes / 2 } else { lanes };
+                    let visiting = city
+                        .world
+                        .away_club
+                        .is_some_and(|(d, i, _)| d == day && i == arena);
+                    let local = if l.guest.is_some() || visiting {
+                        lanes / 2
+                    } else {
+                        lanes
+                    };
                     for (slot, who) in entrants[..local].iter_mut().zip(eligible.by_ref()) {
                         *slot = who;
                     }
@@ -811,7 +819,20 @@ impl City {
                         "Interrupted"
                     };
                     let region = b.guest.map_or("Local", |i| alliances::NAMES[i]);
-                    lines.push(format!("Day {}   {state}   {region}", b.cup_day));
+                    if let Some((_, _, away)) = self
+                        .world
+                        .away_club
+                        .filter(|&(d, i, _)| d == b.cup_day && i == id)
+                    {
+                        lines.push(format!(
+                            "Day {}   {state}   vs {}",
+                            b.cup_day,
+                            self.town_name(away)
+                                .unwrap_or_else(|| format!("District {}", u32::from(away) + 1))
+                        ));
+                    } else {
+                        lines.push(format!("Day {}   {state}   {region}", b.cup_day));
+                    }
                     if sport == Sport::Skyball {
                         lines.push(format!(
                             "Kites {} - {} Drakes   {}",
