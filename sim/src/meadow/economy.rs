@@ -7,6 +7,7 @@ mod gatherings;
 mod habits;
 mod ledger;
 pub mod production;
+mod routes;
 fn is_zero(v: &u64) -> bool {
     *v == 0
 }
@@ -335,6 +336,17 @@ impl City {
         if from == end {
             return Some(end);
         }
+        // Lift power and stair access can change independently of network labels.
+        if if freight {
+            self.world.strata.lifts.is_empty()
+        } else {
+            self.world.strata.stairs.is_empty()
+        } {
+            return routes::cached(net, from, end, || self.find_hop(net, from, end, freight));
+        }
+        self.find_hop(net, from, end, freight)
+    }
+    fn find_hop(&self, net: &[Id], from: Id, end: Id, freight: bool) -> Option<Id> {
         let mut queue = VecDeque::from([end]);
         let mut seen = [0u64; (SIZE as usize).div_ceil(64)];
         let mut visit = |id: Id| {
