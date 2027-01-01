@@ -168,7 +168,7 @@ try {
         if (!$portable) {
             Write-Host 'Checking release performance'
             $perf = Join-Path $out 'performance'
-            & python scripts/Performance.py --extended --out $perf
+            & python scripts/Performance.py --extended --milestone --out $perf
             if ($LASTEXITCODE) {throw 'Release performance verification failed'}
             $report.milestoneMetrics = Get-Content (Join-Path $perf 'metrics.json') -Raw | ConvertFrom-Json
         }

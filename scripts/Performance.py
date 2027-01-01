@@ -127,6 +127,17 @@ def report(result, issues, revision, digest, repeats, people, comparison):
     return '\n'.join(lines+[f'| {key} | {value:,.2f} |' for key,value in sorted(result.items())])+'\n'
 
 
+def gate(path, result, percent=15, floor_us=500):
+    # Pin the first full successful sample. Never move the reference on a slower build.
+    regressions(result, result, percent, floor_us)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.exists():
+        with path.open('x', encoding='utf8') as f:
+            json.dump(result, f, indent=2)
+        return [], False
+    return regressions(json.loads(path.read_text(encoding='utf8')), result, percent, floor_us), True
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--repeat', type=int, default=3)
@@ -135,7 +146,10 @@ def main():
     parser.add_argument("--baseline", type=Path, help="Comparable metrics.json on the same host")
     parser.add_argument("--percent", type=float, default=15)
     parser.add_argument("--floor-us", type=float, default=500)
+    parser.add_argument('--milestone', action='store_true')
     args = parser.parse_args()
+    if args.milestone and (not args.extended or args.baseline or args.repeat < 3):
+        parser.error("Milestone requires the complete suite with at least three repetitions")
     if args.repeat < 1:
         parser.error("Use at least one run")
     args.out.mkdir(parents=True, exist_ok=False)
@@ -159,11 +173,15 @@ def main():
     if args.baseline:
         issues = regressions(json.loads(args.baseline.read_text(encoding='utf8')),result,
                              args.percent,args.floor_us)
+    compared = bool(args.baseline)
+    if args.milestone:
+        issues, compared = gate(ROOT/'target/performance-reference'/platform.node()/'metrics.json',
+                                result, args.percent, args.floor_us)
     revision = run('git','rev-parse','--short','HEAD').strip()
     if run('git','status','--porcelain').strip():
         revision += ' + local changes'
     text = report(result, issues, revision, hashlib.sha256(exe.read_bytes()).hexdigest(),
-                  args.repeat, runs[0]['people'], bool(args.baseline))
+                  args.repeat, runs[0]['people'], compared)
     (args.out/'Performance.md').write_text(text, encoding='utf8')
     if issues:
         raise SystemExit("\n".join(issues))
@@ -181,6 +199,15 @@ class Checks(unittest.TestCase):
     def test_visits(self):
         with self.assertRaises(ValueError):
             visits("VISIT coach people=13 p95_us=2300")
+
+    def test_gate(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/'metrics.json'
+            self.assertEqual(gate(path, {'frame':1000}), ([],False))
+            self.assertTrue(gate(path, {'frame':2000})[0])
+            self.assertEqual(gate(path, {'frame':1000}), ([],True))
+            self.assertEqual(json.loads(path.read_text()), {'frame':1000})
 
     def test_budget(self):
         old = dict(frame=10000, ui=1)
