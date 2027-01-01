@@ -236,6 +236,34 @@ impl Landform {
         }
     }
 }
+/// Guidance travels with the same town, including an optional chosen founder.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PioneerRecord {
+    pub chapter: u8,
+    pub completed: u64,
+    pub skipped: u64,
+    pub founder: Option<u64>,
+    pub folded: bool,
+    pub hidden: bool,
+}
+
+#[test]
+fn founder_guide_roundtrip() {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let record = PioneerRecord {
+        chapter: 40,
+        completed: 1 << 39,
+        founder: Some(7),
+        ..Default::default()
+    };
+    c.world.pioneers = Some(record);
+    let bytes = c.encode().unwrap();
+    c.world.pioneers = None;
+    c.restore(&bytes).unwrap();
+    assert_eq!(c.world.pioneers, Some(record));
+}
+
 /// Optional guided-play progress travels atomically with its town and backup.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -260,6 +288,8 @@ pub struct World {
     capital: investment::Capital,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub journey: Option<JourneyRecord>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pioneers: Option<PioneerRecord>,
     #[serde(default)]
     pub landform: Landform,
     /// Preserve the original land budget for established towns and scenarios.
@@ -362,6 +392,7 @@ impl City {
                 camp: None,
                 capital: Default::default(),
                 journey: None,
+                pioneers: None,
                 civics: Default::default(),
                 heritage: Default::default(),
                 legacy_overlap: Some(Default::default()),
