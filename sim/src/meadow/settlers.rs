@@ -7,9 +7,11 @@ mod home;
 mod tradition;
 pub use tradition::Tradition;
 mod night;
+mod winter;
 pub use field::Field;
 pub use home::Homestead;
 pub use night::Duty;
+pub use winter::Winter;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Scenario {
@@ -200,6 +202,7 @@ pub struct Camp {
     pub cared: bool,
     pub field: Field,
     pub home: Homestead,
+    pub winter: Winter,
 }
 impl Camp {
     fn party(
@@ -232,6 +235,7 @@ impl Camp {
             cared: false,
             field: Field::default(),
             home: Homestead::default(),
+            winter: Winter::default(),
         })
     }
     pub fn new(
@@ -283,7 +287,8 @@ impl Camp {
                 )
             })
             .collect();
-        let party = Self::party(scenario, site, people, scenario.cargo()?)?;
+        let mut party = Self::party(scenario, site, people, scenario.cargo()?)?;
+        party.winter.late_days = (city.day().saturating_sub(1) % 360) as u32;
         city.world.economy.next_id = *party.people.last_key_value().unwrap().0;
         Ok(party)
     }
@@ -335,7 +340,7 @@ impl Camp {
             self.scenario.label(),
             self.people.len(),
             self.cargo.kg(),
-            self.stores.food
+            self.stores.food + self.cargo.food
         )
     }
 }

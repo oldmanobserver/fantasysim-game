@@ -26,6 +26,11 @@ pub enum Duty {
     Sow,
     Reap,
     Dry,
+    Share,
+    Mend,
+    CutHay,
+    SplitLogs,
+    AwaitRescue,
 }
 impl Camp {
     fn work(&mut self, city: &City, day: u32, id: u64) -> Duty {
@@ -45,6 +50,9 @@ impl Camp {
         if self.stores.fuel < 4 && survey.is_some_and(|v| v.timber > 0 || v.forage > 0) {
             self.stores.fuel += 2;
             return Duty::Fuel;
+        }
+        if let Some(duty) = self.prepare(city, day, id) {
+            return duty;
         }
         if self.cooked < humans && self.stores.food > 0 && self.stores.fuel > 0 {
             self.stores.fuel -= 1;
@@ -75,13 +83,13 @@ impl Camp {
     fn water_need(&self) -> u32 {
         self.people.len() as u32 * 2 + self.stores.horses * 20
     }
-    fn dawn(&mut self) {
+    fn dawn(&mut self, city: &City, day: u32) {
         let water = self.water_need();
         self.dry = water.saturating_sub(self.stores.water);
         self.stores.water = self.stores.water.saturating_sub(water);
         self.hungry = (self.people.len() as u32).saturating_sub(self.cooked);
         self.cooked = 0;
-        self.stores.fodder = self.stores.fodder.saturating_sub(self.stores.horses);
+        self.finish_day(city, day);
         self.cared = false;
         self.age_stores();
         self.tethered = false;
@@ -91,13 +99,20 @@ impl Camp {
     }
     pub fn advance_hour(&mut self, city: &City) {
         let hour = (self.hours + 8) % 24;
-        let day = 1 + self.hours / 24;
+        if self.winter.abandoned || self.people.is_empty() {
+            return;
+        }
+        let day = self.calendar_day();
         let adults: Vec<_> = self
             .people
             .iter()
             .filter_map(|(&id, p)| p.adult().then_some(id))
             .collect();
-        let night = !(6..21).contains(&hour);
+        let night = if (day - 1) % 360 >= 270 {
+            !(8..18).contains(&hour)
+        } else {
+            !(6..21).contains(&hour)
+        };
         for p in self.people.values_mut() {
             p.duty = if night { Duty::Sleep } else { Duty::Rest };
         }
@@ -126,7 +141,7 @@ impl Camp {
         }
         self.hours += 1;
         if hour == 5 {
-            self.dawn();
+            self.dawn(city, day);
         }
     }
 }

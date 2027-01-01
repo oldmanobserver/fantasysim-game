@@ -1,0 +1,127 @@
+use super::*;
+use crate::meadow::{seasons::climate, survey::scout};
+#[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Winter {
+    pub late_days: u32,
+    pub rationed: u32,
+    pub short_days: u32,
+    pub abandoned: bool,
+    pub animals_lost: u32,
+    unfed: u32,
+    pub cold_nights: u32,
+}
+impl Camp {
+    pub fn calendar_day(&self) -> u32 {
+        self.winter.late_days + 1 + self.hours / 24
+    }
+    pub fn food_days(&self) -> u32 {
+        (self.home.dried + self.stores.food + self.cargo.food + self.cooked)
+            / self.people.len().max(1) as u32
+    }
+    pub fn outlook(&self) -> String {
+        let days = 270u32.saturating_sub((self.calendar_day() - 1) % 360);
+        if self.winter.abandoned {
+            return "Camp abandoned / party awaiting rescue".into();
+        }
+        format!(
+            "{} days of food / {} to frost / {} seed / {} fodder / {} cold nights",
+            self.food_days(),
+            days,
+            self.stores.seed,
+            self.stores.fodder,
+            self.winter.cold_nights
+        )
+    }
+    pub(super) fn prepare(&mut self, city: &City, day: u32, id: u64) -> Option<Duty> {
+        if self.cooked < self.people.len() as u32 && self.stores.food == 0 && self.home.dried > 0 {
+            let portions = self.home.dried.min(self.people.len() as u32 - self.cooked);
+            self.home.dried -= portions;
+            self.cooked += portions;
+            return Some(Duty::Share);
+        }
+        if self.stores.cloth > 0 && !self.people[&id].clothing {
+            self.stores.cloth -= 1;
+            self.people.get_mut(&id).unwrap().clothing = true;
+            return Some(Duty::Mend);
+        }
+        if self.hours < 22 {
+            return None;
+        }
+        let stock = self.stores.horses + self.stores.livestock.div_ceil(4);
+        let reserve = if (day - 1) % 360 >= 180 { 95 } else { 4 };
+        if self.stores.fodder < stock * reserve
+            && (day - 1) % 360 < 270
+            && scout(city, self.site, self.site, day).is_some_and(|s| s.pasture > 10)
+        {
+            self.stores.fodder += 2;
+            return Some(Duty::CutHay);
+        }
+        if self.stores.fuel < 10 && self.stores.timber > 5 && (day - 1) % 360 >= 220 {
+            self.stores.timber -= 1;
+            self.stores.fuel += 4;
+            return Some(Duty::SplitLogs);
+        }
+        None
+    }
+    pub(super) fn finish_day(&mut self, city: &City, day: u32) {
+        let stock = self.stores.horses + self.stores.livestock.div_ceil(4);
+        if self.stores.fodder < stock {
+            self.winter.unfed += 1;
+            if self.winter.unfed >= 4 {
+                if self.stores.livestock > 0 {
+                    self.stores.livestock -= 1;
+                } else {
+                    self.stores.horses -= 1;
+                }
+                self.winter.animals_lost += 1;
+                self.winter.unfed = 0;
+            }
+        } else {
+            self.winter.unfed = 0;
+        }
+        self.stores.fodder = self.stores.fodder.saturating_sub(stock);
+        let (season, weather, _) = climate(day.into(), city.world.seed);
+        let mut cold = false;
+        if season == "Winter" {
+            let heat = if weather == "Hard frost" { 4 } else { 2 };
+            cold = self.stores.fuel < heat
+                || self.cabins() * 3 < self.people.len() as u32
+                || self.people.values().any(|p| !p.clothing);
+            self.stores.fuel = self.stores.fuel.saturating_sub(heat);
+            self.winter.cold_nights += u32::from(cold);
+        }
+        if self.hungry > 0 || self.dry > 0 || cold {
+            if self.hungry > 0 {
+                self.winter.rationed += 1;
+            }
+            self.winter.short_days += 1;
+            if self.winter.short_days >= 7 {
+                self.winter.abandoned = true;
+                for p in self.people.values_mut() {
+                    p.duty = Duty::AwaitRescue;
+                }
+            }
+        } else {
+            self.winter.short_days = 0;
+        }
+    }
+}
+#[test]
+fn spring_and_failed_late_landing() {
+    let (city, mut c) = tests::camp(Scenario::Wilderness);
+    for _ in 0..(360 * 24) {
+        c.advance_hour(&city);
+    }
+    assert!(!c.winter.abandoned, "{}", c.outlook());
+    assert!(c.stores.seed > 0 && c.cabins() == 2);
+    let (_, mut late) = tests::camp(Scenario::Refugees);
+    late.winter.late_days = 275;
+    late.stores.seed = 0;
+    late.cargo.seed = 0;
+    late.cargo.cloth = 0;
+    for _ in 0..(9 * 24) {
+        late.advance_hour(&city);
+    }
+    assert!(late.winter.abandoned && late.winter.cold_nights >= 7);
+    assert_eq!(late.people.len(), 6);
+}
