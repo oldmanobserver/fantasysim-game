@@ -12,6 +12,7 @@ impl City {
         self.rigs().iter().any(|r| {
             r.road[0].0 == home
                 && r.current().0 == host
+                && r.index + 1 == r.road.len()
                 && r.venue == Some(stadium)
                 && r.returning
                 && r.wait > 0

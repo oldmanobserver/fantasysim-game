@@ -106,6 +106,7 @@ impl City {
                 .into_iter()
                 .find(|&(m, p, _, _)| m == origin && p == id)
             {
+                let job = self.stable_duty(origin, id).unwrap_or(job);
                 return Some(format!("{job} / Map {map} at {at} / from {origin}"));
             }
         }

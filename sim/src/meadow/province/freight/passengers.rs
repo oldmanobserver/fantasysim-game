@@ -31,13 +31,8 @@ impl City {
             .iter()
             .filter_map(|r| {
                 let (site, _) = r.current();
-                (r.teammates.is_empty() && r.returning && r.wait > 0).then_some((
-                    r.road[0].0,
-                    r.passenger?,
-                    site,
-                    r.venue?,
-                    r.outing.label(),
-                ))
+                (r.teammates.is_empty() && r.returning && r.wait > 0 && r.index + 1 == r.road.len())
+                    .then_some((r.road[0].0, r.passenger?, site, r.venue?, r.outing.label()))
             })
             .collect()
     }

@@ -222,6 +222,25 @@ impl City {
             })
             .collect()
     }
+    pub fn stable_duty(&self, home: u16, id: u64) -> Option<&'static str> {
+        let r = self
+            .rigs()
+            .iter()
+            .find(|r| r.road[0].0 == home && r.driver == Some(id))?;
+        Some(if r.index == 0 && r.returning {
+            "Unhitching and watering"
+        } else if r.at_bay() {
+            "Tending team at stop"
+        } else if r.index == 0 && r.wait > 0 {
+            "Harnessing team"
+        } else if r.vehicle.as_ref().is_some_and(|v| v.remaining == 0) {
+            "Waiting for repairs"
+        } else if r.wait > 0 {
+            "Resting the team"
+        } else {
+            "Driving"
+        })
+    }
     pub fn crew_report(&self, site: u16) -> Option<[String; 2]> {
         let r = self
             .rigs()
@@ -248,6 +267,8 @@ impl City {
                 let (s, i) = r.next();
                 let status = if r.vehicle.as_ref().is_some_and(|v| v.remaining == 0) {
                     "Axle - need parts"
+                } else if r.returning && r.index == 0 {
+                    "Unhitch"
                 } else if r.index == 0 && r.wait > 0 {
                     "Harness"
                 } else if r.at_bay() {
@@ -635,7 +656,11 @@ impl City {
             }
             if r.wait > 0 {
                 r.wait -= 1;
-                if r.wait == 0 && r.returning && matches!(r.outing, passengers::Outing::School) {
+                if r.wait == 0
+                    && r.returning
+                    && r.index + 1 == r.road.len()
+                    && matches!(r.outing, passengers::Outing::School)
+                {
                     self.release_desk(r);
                 }
                 return true;
@@ -683,6 +708,11 @@ impl City {
                 r.wait = rest_time(dirt, heavy, town.minute(), slope, r.index);
             }
             if r.returning {
+                if r.index == 1 && r.vehicle.is_some() {
+                    r.index = 0;
+                    r.wait = 6;
+                    return true;
+                }
                 r.index = r.index.saturating_sub(1);
                 if r.index == 0 {
                     if let Some(mut v) = r.vehicle.take() {
@@ -845,5 +875,27 @@ fn broken_axle_keeps_its_load_and_driver_through_reload() -> Result<(), String> 
         c.regional_city(to).unwrap().world.economy.realm_in,
         u64::from(LOAD)
     );
+    Ok(())
+}
+
+#[test]
+fn driver_remains_assigned_until_the_team_is_unhitched() -> Result<(), String> {
+    let (mut c, from, _) = market::pair()?;
+    c.clear_markets();
+    let id = c.regional_drivers()[0].1;
+    assert_eq!(c.stable_duty(from, id), Some("Harnessing team"));
+    for _ in 0..150 {
+        c.step();
+        if c.stable_duty(from, id) == Some("Unhitching and watering") {
+            break;
+        }
+    }
+    assert_eq!(c.stable_duty(from, id), Some("Unhitching and watering"));
+    assert!(c.regional_city(from).unwrap().riding(id));
+    c.restore(&c.encode()?)?;
+    for _ in 0..7 {
+        c.step();
+    }
+    assert!(!c.regional_city(from).unwrap().riding(id));
     Ok(())
 }
