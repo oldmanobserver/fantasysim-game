@@ -159,8 +159,8 @@ pub(super) fn bedding(m: &mut Mesh, p: V, slot: usize, dye: Color) {
 
 // Two existing use positions share one frame, quilt and headboard. Keep the
 // mattress height and pillow positions identical to the individual berths.
-pub(super) fn double_bed(m: &mut Mesh, s: &Plan, cloth: Color) {
-    let p = (s.beds[1] + s.beds[3]) * 0.5 - V::new(0., 0.255, 0.293);
+pub(super) fn double_bed(m: &mut Mesh, s: &Plan, cloth: Color, [outer, inner]: [usize; 2]) {
+    let p = (s.beds[outer] + s.beds[inner]) * 0.5 - V::new(0., 0.255, 0.293);
     table(m, p, 0.787, 0.724, 0.132);
     block(m, p + V::new(0., 0.092, -0.36), 0.808, 0.242, 0.037, WOOD);
     block(m, p + V::new(0., 0.328, -0.36), 0.811, 0.032, 0.042, OAK);
@@ -176,7 +176,7 @@ pub(super) fn double_bed(m: &mut Mesh, s: &Plan, cloth: Color) {
             [1., 0.912, 0.783],
         );
         // Two family threads share the quilt, but each pillow keeps its trim.
-        let slot = if sign > 0. { 1 } else { 3 };
+        let slot = if sign > 0. { outer } else { inner };
         let trim = s.textile.dye(Some(slot), cloth);
         block(
             m,

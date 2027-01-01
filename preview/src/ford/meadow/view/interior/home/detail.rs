@@ -205,9 +205,13 @@ pub(super) fn finish(m: &mut Mesh, s: &Plan, dye: Color) {
         return;
     }
     let (w, d) = (s.half.x, s.half.z);
-    let x = if w > 1. { w - 0.48 } else { 0.464 };
-    let length = if w > 1. { 0.689 } else { 0.427 };
-    rect(m, V::new(x, 0.248, d - 0.195), length, 0.142, dye);
+    if let Some((_, p, length, _)) = s
+        .fixtures
+        .iter()
+        .find(|(k, ..)| matches!(k, Fixture::Board))
+    {
+        rect(m, *p + V::Y * 0.248, *length - 0.036, 0.142, dye);
+    }
     if a.grade < 3 || w < 1. || d < 1. {
         return;
     }

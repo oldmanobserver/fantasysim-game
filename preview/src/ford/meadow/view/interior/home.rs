@@ -37,6 +37,7 @@ pub(in crate::ford::meadow) fn footprint(w: f32, d: f32) -> Footprint {
 pub(super) struct Plan {
     address: Residence,
     textile: weave::Weave,
+    pair: Option<[usize; 2]>,
     pub door: V,
     pub half: V,
     pub obstacles: Vec<[f32; 4]>,
@@ -77,10 +78,44 @@ pub(super) fn plan(g: &Meadow, id: Id) -> Plan {
         .0
         .max(g.city.household_room(id))
         .clamp(1, 6);
-    Residence::at(g, id).apply(Plan::new(area.half, count as usize))
+    let mut s = Residence::at(g, id).apply(Plan::new(area.half, count as usize));
+    if let Some([a, b]) = g.city.home_partners(id) {
+        let members = g
+            .city
+            .world
+            .economy
+            .residents
+            .iter()
+            .filter_map(|(&key, r)| (r.home == id).then_some(key))
+            .take(6);
+        let first = members.clone().position(|key| key == a);
+        let second = members.clone().position(|key| key == b);
+        if let (Some(i), Some(j)) = (first, second) {
+            s.join_beds(i, j);
+        }
+    }
+    s
 }
 
 impl Plan {
+    fn join_beds(&mut self, a: usize, b: usize) {
+        if self.address.lodging
+            || self.half.x <= 1.
+            || self.half.z <= 1.
+            || self.beds.len() < 4
+            || a == b
+            || a.max(b) >= self.beds.len()
+        {
+            return;
+        }
+        // Keep each person's index stable. Move both the berth and its approach.
+        self.beds.swap(a, 1);
+        self.bed_approach.swap(a, 1);
+        let at = if a == 3 { 1 } else { 3 };
+        self.beds.swap(b, at);
+        self.bed_approach.swap(b, at);
+        self.pair = Some([a, b]);
+    }
     pub(super) fn seats(&self) -> impl Iterator<Item = V> {
         let long = self.half.x > 1. && self.half.z > 1.;
         let start = self.table;
@@ -106,6 +141,7 @@ impl Plan {
         let meal = if wide { w - 0.64 } else { 0.328 };
         let mut s = Self {
             textile: weave::Weave::default(),
+            pair: None,
             address: Residence {
                 occupants: count,
                 ..Residence::default()
@@ -276,16 +312,11 @@ fn furniture(m: &mut Mesh, s: &Plan, seed: u32, cloth: Color) {
     for at in s.seats() {
         table(m, at, 0.155, 0.15, 0.16);
     }
-    let paired = s.half.x > 1.
-        && s.half.z > 1.
-        && s.beds.len() >= 4
-        && s.address.occupants >= 2
-        && !s.address.lodging;
-    if paired {
-        accents::double_bed(m, s, cloth);
+    if let Some(pair) = s.pair {
+        accents::double_bed(m, s, cloth, pair);
     }
     for (index, &feet) in s.beds.iter().enumerate() {
-        if paired && matches!(index, 1 | 3) {
+        if s.pair.is_some_and(|pair| pair.contains(&index)) {
             continue;
         }
         let p = feet - V::new(0., 0.255, 0.293);
@@ -451,6 +482,25 @@ pub(super) fn furnish(m: &mut Mesh, room: Room, view: V, seed: u32, s: &Plan) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_actual_partners_share_a_frame_and_keep_access() {
+        for a in 0..6 {
+            for b in 0..6 {
+                if a == b {
+                    continue;
+                }
+                let mut s = Plan::new(footprint(2., 3.).half, 6);
+                assert!(s.pair.is_none());
+                let positions = s.beds.clone();
+                s.join_beds(a, b);
+                assert_eq!([s.beds[a], s.beds[b]], [positions[1], positions[3]]);
+                for (i, p) in s.beds.iter().enumerate() {
+                    assert_eq!(p.x, s.bed_approach[i].x);
+                    assert!(!s.beds[..i].contains(p));
+                }
+            }
+        }
+    }
     #[test]
     fn usable_rooms_fit_plot_and_have_clear_approaches() {
         for width in 1..=4 {
