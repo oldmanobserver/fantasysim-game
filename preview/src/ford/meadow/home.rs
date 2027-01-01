@@ -443,7 +443,13 @@ impl Meadow {
         let color = g.texture(1280, 720, false);
         let depth = g.texture(1280, 720, true);
         self.render(g, 1280, 720);
-        g.draw(&color, &depth, &self.surface_camera(), 8., self.time());
+        g.draw(
+            &color,
+            &depth,
+            &self.surface_camera(),
+            self.hour(),
+            self.time(),
+        );
         g.save_frame(&color, out, &format!("visit-{n}"))?;
         Ok(())
     }
