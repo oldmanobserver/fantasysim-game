@@ -4,7 +4,7 @@
 
 Game 627de29 through e5c9afb plus capture harness and docs. Sibling content 5caf9e4 unchanged. New Game → Tutorial Map now opens the recorded, constrained road walkthrough. The camp guide is optional under F1 → Practice list and uses Windows speech. Updated preview/src/ford/meadow/{home,mod.rs,pioneers/guide.rs,view.rs} and Alder-Vale.md. Camp detail stays consistent through street zoom. Distant figures still simplify.
 
-Strict workspace lint and formatting passed. 470 preview tests passed, 17 ignored. Separately ran the ignored capture_first_settlement and checked dirt.png and drag.png at 1280×720. Release --visit-check produced 18 images and exited zero. See target/{fullRoad.log,lintRoad.log,buildRoad.log,visitsRoad,guidegpu.log}. Release target/release/fantasy-observer.exe SHA-256 4C8DC83D0906A17D5E03545CF5B62BFE00ABCEF5ED24E595C85C6E97EBFBE2DC. Check speaker output and 4K camera transitions in live play. The running previous build was preserved as fantasy-observer-before-road-627de29.exe.
+Strict workspace lint and formatting passed. 470 preview tests passed, 17 ignored. Separately ran the ignored capture_first_settlement and checked dirt.png and drag.png at 1280×720. Release --visit-check produced 18 images and exited zero. See target/{fullRoad.log,lintRoad.log,buildRoad.log,visitsRoad,guidegpu.log}. Release target/release/fantasy-observer.exe SHA-256 4C8DC83D0906A17D5E03545CF5B62BFE00ABCEF5ED24E595C85C6E97EBFBE2DC. Check speaker output and 4K camera transitions in live play.
 
 ## Title, teaching, Field Guide and save recovery | 1 January 2027
 
