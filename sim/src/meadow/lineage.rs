@@ -479,6 +479,42 @@ mod tests {
         assert!(!l.valid(1000 * YEAR));
     }
     #[test]
+    fn thousand_year_household_archive_survives_repeated_restores() {
+        let mut e = family();
+        for id in 2..=64 {
+            let mut resident = e.residents[&1].clone();
+            resident.home = PLANE + id as Id;
+            resident.ancestry = 1 << (id % 8);
+            e.residents.insert(id, resident);
+        }
+        e.next_id = 64;
+        let mut restored = Lineage::default();
+        let mut control = Lineage::default();
+        for day in 1..=1000 * YEAR {
+            restored.day(day, &e);
+            control.day(day, &e);
+            if day % (100 * YEAR) == 0 {
+                let bytes = serde_json::to_vec(&restored).unwrap();
+                restored = serde_json::from_slice(&bytes).unwrap();
+                assert!(restored.valid(day) && restored == control);
+                eprintln!(
+                    "year={} people={} terms={} archive_bytes={}",
+                    day / YEAR,
+                    restored.people.len(),
+                    restored.terms.len(),
+                    bytes.len()
+                );
+            }
+        }
+        assert_eq!(restored.titles.len(), 64);
+        for (&id, resident) in &e.residents {
+            let current = restored.owner(resident.home).unwrap();
+            let ancestors = restored.ancestors(current, 0, 100);
+            assert_eq!(ancestors.len(), 33);
+            assert_eq!(ancestors.last(), Some(&id));
+        }
+    }
+    #[test]
     fn vacant_title_keeps_the_original_deed_and_cancels_the_wedding() {
         let mut e = family();
         let mut l = Lineage::default();
