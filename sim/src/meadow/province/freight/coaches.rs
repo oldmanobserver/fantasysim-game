@@ -492,12 +492,15 @@ impl City {
             .collect()
     }
     pub(super) fn coachman(&self, depot: Id, excluded: &[u64]) -> Option<u64> {
+        let players = self.active_players();
         self.world
             .economy
             .residents
             .iter()
             .filter(|&(&id, r)| {
                 !excluded.contains(&id)
+                    && !players.contains_key(&id)
+                    && self.castle_job(id).is_none()
                     && self.can_work(id, r.ancestry)
                     && !self.riding(id)
                     && !self.recovering(id)
@@ -509,6 +512,8 @@ impl City {
                     && !self.carrying_goods(id)
                     && self.institution_job(id).is_none()
                     && self.district(r.home) == Some(self.network[depot as usize])
+                    && r.at < SIZE
+                    && self.network[r.at as usize] == self.network[depot as usize]
             })
             .min_by_key(|&(&id, r)| {
                 (
@@ -809,7 +814,10 @@ impl Traffic {
         if let Some(r) = self.fleet.iter().find(|r| r.carrying(w)) {
             // Forecast at dispatch may differ from current roads and queueing.
             let earliest = w.start + 5 + r.road.len() as u64;
-            if !(earliest..=earliest + 7 * (r.road.len() as u64 / 8)).contains(&w.due) {
+            if !(earliest
+                ..=earliest + u64::from(SIZE / SIDE + SIDE) + 7 * (r.road.len() as u64 / 8))
+                .contains(&w.due)
+            {
                 return false;
             }
             expected.due = w.due;
@@ -1061,7 +1069,7 @@ impl City {
                     let person = c.world.economy.residents.get_mut(&id).unwrap();
                     person.at = next;
                     person.next = next;
-                    r.wait = r.wait.saturating_sub(1).max(1);
+                    // The driver cannot harness a team while still walking to the yard.
                 }
                 return true;
             }
@@ -1332,5 +1340,31 @@ fn driver_remains_assigned_until_the_team_is_unhitched() -> Result<(), String> {
         c.step();
     }
     assert!(!c.regional_city(from).unwrap().riding(id));
+    Ok(())
+}
+
+#[test]
+fn driver_must_reach_the_stable_before_harnessing() -> Result<(), String> {
+    let (mut c, from, _) = market::pair()?;
+    c.clear_markets();
+    let rig = &c.rigs()[0];
+    let id = rig.driver.unwrap();
+    let wait = rig.wait;
+    let gate = rig.road[0].1;
+    let town = c.province.as_mut().unwrap().others.get_mut(&from).unwrap();
+    let start = adjacent(gate).find(|&i| open(town, i)).unwrap();
+    let r = town.world.economy.residents.get_mut(&id).unwrap();
+    r.at = start;
+    r.next = start;
+    c.advance_fleet();
+    assert!(c.walking_drivers().is_empty());
+    assert_eq!(c.rigs()[0].wait, wait);
+    c.restore(&c.encode()?)?;
+    for _ in 0..wait {
+        c.advance_fleet();
+    }
+    assert_eq!(c.rigs()[0].index, 0);
+    c.advance_fleet();
+    assert_eq!(c.rigs()[0].index, 1);
     Ok(())
 }
