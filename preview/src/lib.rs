@@ -16,6 +16,7 @@ mod report;
 mod route;
 mod scene;
 mod survey;
+mod telemetry;
 mod village;
 use scene::Camera;
 use std::{path::PathBuf, sync::Arc};
@@ -131,6 +132,7 @@ fn run_game(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::E
     let mut stats = true;
     let start = std::time::Instant::now();
     let mut animation_origin = 0.;
+    let mut timing = telemetry::Frames::open();
     let mut last_frame = start;
     let mut presented = None::<(Camera, f32, f32)>;
     let mut last_stats = start;
@@ -162,6 +164,9 @@ fn run_game(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::E
                 if size.width > 0 && size.height > 0 {
                     if meadow.step_due(last_frame).is_some_and(|due| due <= now) {
                         meadow.tick((now - last_frame).as_secs_f32().min(0.5));
+                        if let Some(t) = &mut timing {
+                            t.update(now);
+                        }
                         last_frame = now;
                     }
                     if let Some(due) = meadow.step_due(last_frame) {
@@ -175,6 +180,13 @@ fn run_game(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::E
         let Event::WindowEvent { event, .. } = event else {
             return;
         };
+        if let Some(t) = &mut timing {
+            if game.active && !legacy && feedback.is_none() {
+                t.event(&event);
+            } else {
+                t.reset();
+            }
+        }
         placement.track(&window, &event);
         if matches!(event, WindowEvent::RedrawRequested) {
             platform.update();
@@ -399,12 +411,17 @@ fn run_game(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::E
                     let now = std::time::Instant::now();
                     let dt = (now - last_frame).as_secs_f32().min(0.5);
                     last_frame = now;
+                    let mut render = now;
                     let (camera, hour, time) = if legacy {
                         game.tick(dt);
                         game.render(&mut gpu, s.width, s.height);
                         (game.camera, game.hour(), game.time())
                     } else {
                         meadow.tick(dt);
+                        if let Some(t) = &mut timing {
+                            t.update(now);
+                            render = std::time::Instant::now();
+                        }
                         meadow.render(&mut gpu, s.width, s.height);
                         meadow.frame_state()
                     };
@@ -414,7 +431,18 @@ fn run_game(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::E
                     match surface.get_current_texture() {
                         Ok(frame) => {
                             gpu.draw(&frame.texture, &depth, &camera, hour, time);
+                            let submit = timing.as_ref().map(|_| std::time::Instant::now());
                             frame.present();
+                            if !legacy {
+                                if let (Some(t), Some(submit)) = (&mut timing, submit) {
+                                    t.present(
+                                        render,
+                                        submit,
+                                        std::time::Instant::now(),
+                                        meadow.frame_scene([s.width, s.height], window.has_focus()),
+                                    );
+                                }
+                            }
                             presented = (!legacy).then_some((camera, hour, time));
                         }
                         Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {

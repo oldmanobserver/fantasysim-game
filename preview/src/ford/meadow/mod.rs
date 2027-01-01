@@ -2067,6 +2067,15 @@ impl Meadow {
             line,
         );
     }
+    pub(crate) fn frame_scene(&self, size: [u32; 2], focused: bool) -> crate::telemetry::Scene {
+        crate::telemetry::Scene {
+            people: self.city.total.people as usize,
+            speed: if self.running() { self.speed } else { 0 },
+            size,
+            focused,
+            menu: self.menu_open(),
+        }
+    }
     pub fn tick(&mut self, dt: f32) {
         self.poll_city_visit(false);
         self.preferences_tick(dt);
