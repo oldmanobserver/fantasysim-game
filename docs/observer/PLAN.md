@@ -1,5 +1,7 @@
 # Fantasy Observer | Desktop development plan
 
+See [Proportions and neighbouring towns](Regions.md) for milestones A through D, phases 26–52.
+
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
 ## Player experience | December 30
