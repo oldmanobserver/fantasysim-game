@@ -178,6 +178,36 @@ pub(super) fn lesson(g: &Meadow, n: u8, founder: Option<u64>) -> Lesson {
                 1,
             )
         }
+
+        39 => {
+            let family = &c.world.lineage;
+            let inherited = family.titles.values().any(|history| {
+                history.windows(2).any(|pair| {
+                    family
+                        .people
+                        .get(&pair[0])
+                        .is_some_and(|p| p.heir == Some(pair[1]))
+                })
+            });
+            (
+                "Trace a deed from one generation to the next. The history records an heir before the handover. Look for a transfer after 30 years of ownership.",
+                if family.titles.is_empty() {
+                    "House a family and resume time to start its record. Press H and open Households to inspect the deed."
+                } else if inherited {
+                    "Press H and choose Households. Compare the founder with the current owner and check the date of transfer."
+                } else {
+                    "Save before a time jump. Press H, choose Households and check the deed. Ledger mode advances records while street time stands still."
+                },
+                format!(
+                    "{} deeds / {} people recorded / {}",
+                    family.titles.len(),
+                    family.people.len(),
+                    if inherited { "inheritance recorded" } else { "no inherited deed yet" }
+                ),
+                inherited,
+                7,
+            )
+        }
         _ => unreachable!(),
     };
     let _ = founder;
@@ -304,5 +334,28 @@ mod tests {
         assert!(!lesson(&g, 38, None).done);
         g.city.world.economy.relief.reserve = 1;
         assert!(lesson(&g, 38, None).done);
+    }
+
+    #[test]
+    fn a_named_heir_is_not_yet_a_transfer() {
+        let mut g = community();
+        let start = g.city.day();
+        for day in start + 1..=start + 360 * 3 {
+            let w = &mut g.city.world;
+            w.lineage.day(day, &w.economy);
+        }
+        assert!(g
+            .city
+            .world
+            .lineage
+            .people
+            .values()
+            .any(|p| p.heir.is_some()));
+        assert!(!lesson(&g, 39, None).done);
+        for day in start + 360 * 3 + 1..=start + 360 * 30 {
+            let w = &mut g.city.world;
+            w.lineage.day(day, &w.economy);
+        }
+        assert!(lesson(&g, 39, None).done);
     }
 }
