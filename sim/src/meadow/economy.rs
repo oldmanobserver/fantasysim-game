@@ -511,11 +511,15 @@ impl City {
                 break;
             }
             let rule = self.zone_rule(h);
-            if !self
-                .world
-                .society
-                .resettle(h, rule, first, &mut roots, &mut self.world.careers)
-            {
+            let spaces = self.household_limit(h);
+            if !self.world.society.resettle(
+                h,
+                rule,
+                spaces,
+                first,
+                &mut roots,
+                &mut self.world.careers,
+            ) {
                 continue;
             }
             if let Some(&root) = roots.get(&first) {

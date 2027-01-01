@@ -128,6 +128,7 @@ impl Society {
         &mut self,
         home: Id,
         rule: ZoneRule,
+        spaces: u32,
         first: u64,
         roots: &mut BTreeMap<u64, u8>,
         training: &mut careers::Careers,
@@ -141,7 +142,7 @@ impl Society {
             .waiting
             .iter()
             .enumerate()
-            .filter(|(_, g)| rule.mode != 2 || matches(g))
+            .filter(|(_, g)| g.members.len() <= spaces as usize && (rule.mode != 2 || matches(g)))
             .min_by_key(|(_, g)| {
                 (
                     rule.mode == 1 && !matches(g),
@@ -196,18 +197,58 @@ impl Society {
     }
 }
 impl City {
+    /// Permanent berths and remaining emergency spaces, before a household
+    /// purchases additional bedding. The ground floor of a multi-storey
+    /// home is reserved for cooking and shared living. Cellars never count.
+    pub fn sleeping_layout(&self, id: Id) -> (u32, u32) {
+        if id >= SIZE {
+            return (0, 0);
+        }
+        let h = self.root(id);
+        let Some(plot) = self
+            .world
+            .plots
+            .get(&h)
+            .filter(|_| self.world.lots.get(&h).is_some_and(|l| l.kind == Homes))
+        else {
+            return (0, 0);
+        };
+        let floors = self.home_storeys(h).saturating_sub(1).max(1) as u32;
+        let mut bays = plot.sleeping_bays(self.world.family_plots);
+        let grade = self
+            .world
+            .finance
+            .housing
+            .as_ref()
+            .map_or(0, |m| m.grade(h));
+        // Renovations fit bunks in compact rooms and reclaim the alcove
+        // left by the kitchen when the bedrooms move upstairs.
+        if plot.width == 1 {
+            // Three bunk columns fit across a narrow frontage. Each can
+            // support a second sleeper, including temporary bedding.
+            let bunks = 2 * (1 + u32::from(plot.depth.min(2)));
+            bays += u32::from(grade).min(bunks.saturating_sub(bays));
+            return (bays, bays.div_ceil(4).min(bunks - bays));
+        } else if plot.width == 2 {
+            bays += u32::from(grade).min(2 * u32::from(plot.width + 1) - bays);
+        }
+        let beds = bays * floors;
+        (beds, beds.div_ceil(4))
+    }
+    pub fn sleeping_spaces(&self, id: Id) -> (u32, u32) {
+        let (beds, reserve) = self.sleeping_layout(id);
+        if reserve == 0 {
+            return (beds, reserve);
+        }
+        let converted = self.extra_beds(self.root(id)).min(reserve);
+        (beds + converted, reserve - converted)
+    }
+    pub fn household_limit(&self, id: Id) -> u32 {
+        let (beds, reserve) = self.sleeping_layout(id);
+        beds + reserve
+    }
     pub(in crate::meadow) fn room(&self, h: Id) -> u32 {
-        self.world.plots.get(&h).map_or(0, |p| {
-            (1 + u32::from(p.depth)
-                + u32::from(p.width)
-                + self
-                    .world
-                    .finance
-                    .housing
-                    .as_ref()
-                    .map_or(0, |m| u32::from(m.grade(h))))
-            .min(p.sleep_limit(self.world.family_plots))
-        })
+        self.sleeping_spaces(h).0
     }
     pub(in crate::meadow) fn appeal(&self, h: Id) -> u32 {
         let Some(d) = self.district(h).and_then(|id| self.districts.get(&id)) else {
@@ -442,7 +483,7 @@ impl City {
                     && (0..=60).contains(&g.bills)
                     && g.cash
                         .is_none_or(|n| (0..=1_000_000_000_000_000).contains(&n))
-                    && (1..=6).contains(&g.members.len())
+                    && (1..=usize::from(SIZE)).contains(&g.members.len())
                     && g.members.len() == g.roots.len()
                     && g.training.len() == g.members.len()
                     && g.training
@@ -647,7 +688,7 @@ impl Party {
     pub fn valid(&self) -> bool {
         let g = &self.group;
         let n = g.members.len();
-        (1..=6).contains(&n)
+        (1..=usize::from(SIZE)).contains(&n)
             && n == self.identities.len()
             && self
                 .identities
@@ -1189,6 +1230,36 @@ fn auto_family_frontage_and_compact_capacity_survive_reload() -> Result<(), Stri
         assert_eq!(loaded.world.family_plots, fresh);
         assert_eq!(loaded.encode()?, bytes);
     }
+    Ok(())
+}
+#[test]
+fn sleeping_spaces_follow_built_bedrooms_and_round_trip() -> Result<(), String> {
+    let mut c = City::house_walk([36, 12, 16, 30, 24])?;
+    let estate = tile(43, 45).unwrap();
+    let cottage = tile(33, 45).unwrap();
+    assert_eq!(c.sleeping_layout(cottage), (3, 1));
+    assert_eq!(c.sleeping_layout(estate), (30, 8));
+    assert_eq!(c.sleeping_layout(estate + 1), c.sleeping_layout(estate));
+    assert_eq!(c.household_limit(tile(43, 46).unwrap()), 0);
+    let n = c.family(estate).0;
+    for _ in n..10 {
+        c.settle(estate, 28 * YEAR);
+    }
+    c.world
+        .society
+        .grown_family(estate, n.max(10) - c.world.society.arrival(estate));
+    c.rebuild();
+    for _ in 0..720 {
+        c.step();
+    }
+    let save = c.encode()?;
+    c.restore(&save)?;
+    assert_eq!(c.family(estate).0, n.max(10));
+    assert_eq!(c.encode()?, save);
+    c.world
+        .society
+        .grown_family(estate, c.household_limit(estate) + 1);
+    assert!(!c.valid_population());
     Ok(())
 }
 #[test]

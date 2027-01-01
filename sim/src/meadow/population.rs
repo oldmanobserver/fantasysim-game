@@ -130,7 +130,7 @@ impl City {
     pub(in crate::meadow) fn can_work(&self, id: u64, roots: u8) -> bool {
         self.live_age(id).is_none_or(|a| a >= span(roots).grown)
     }
-    fn settle(&mut self, home: Id, age: u32) -> u64 {
+    pub(in crate::meadow) fn settle(&mut self, home: Id, age: u32) -> u64 {
         let ancestry = self.arriving_roots(
             home,
             self.world.economy.next_id + 1,
@@ -285,7 +285,7 @@ impl City {
                     .iter()
                     .any(|id| self.world.economy.residents[id].job.is_some());
             let opportunity = family_window(day, home, family.last_birth, retry);
-            if members.len() + (s.arrival(home) as usize) < 6
+            if size < self.household_limit(home)
                 && day >= 32
                 && opportunity
                 && s.needs.get(&home).is_some_and(Needs::willing)
@@ -349,7 +349,8 @@ impl City {
             && self.valid_housing()
             && self.valid_families()
             && p.sizes.iter().all(|(&h, &n)| {
-                (1..=6).contains(&n)
+                n > 0
+                    && n.saturating_add(self.world.society.arrival(h)) <= self.household_limit(h)
                     && self
                         .world
                         .lots

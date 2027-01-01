@@ -32,11 +32,15 @@ pub struct Plot {
     pub(super) reverse: bool,
 }
 impl Plot {
-    pub(super) fn sleep_limit(self, family_plots: bool) -> u32 {
-        if family_plots && self.width == 1 {
-            (1 + u32::from(self.depth)).min(4)
+    /// Rear bedroom bays. Older narrow sites have built-in bunks. Family
+    /// frontages keep a wider foot aisle. Deep plots can fit a second bunk.
+    pub(super) fn sleeping_bays(self, family_plots: bool) -> u32 {
+        let width = u32::from(self.width);
+        let depth = u32::from(self.depth);
+        if width == 1 {
+            1 + depth.min(3) + u32::from(!family_plots)
         } else {
-            6
+            2 * width + u32::from(width == 2 && depth >= 3)
         }
     }
     pub fn cells(self, id: Id) -> Vec<Id> {

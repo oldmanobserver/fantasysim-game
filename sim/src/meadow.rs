@@ -474,9 +474,10 @@ impl City {
             self.world.society.base_size(
                 id,
                 self.world.plots.get(&id).map_or(1 + n % 6, |plot| {
-                    (1 + n % 6)
-                        .min(1 + u32::from(plot.depth) + u32::from(plot.width))
-                        .min(plot.sleep_limit(self.world.family_plots))
+                    let spaces = plot.sleeping_bays(self.world.family_plots);
+                    // Keep the original starter-family distribution on small
+                    // sites. Larger founding homes may use every sleeping bay.
+                    (1 + n % spaces.max(6)).min(spaces)
                 }),
             ) + self.world.society.arrival(id),
             self.world

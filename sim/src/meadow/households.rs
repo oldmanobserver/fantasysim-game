@@ -1,10 +1,16 @@
 //! Daily household experience, measured only while street time advances.
 use super::*;
+#[path = "households/crowding.rs"]
+mod crowding;
 
 #[derive(Default, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Needs {
     pub(super) day: u64,
+    #[serde(default)]
+    crowding: crowding::Crowding,
+    #[serde(default)]
+    furnished: u32,
     due: u32,
     eaten: u32,
     missed: u32,
@@ -34,6 +40,13 @@ impl Society {
     }
 }
 impl City {
+    pub fn extra_beds(&self, home: Id) -> u32 {
+        self.world
+            .society
+            .needs
+            .get(&home)
+            .map_or(0, |n| n.furnished)
+    }
     pub(super) fn review_needs(&mut self, day: u64) {
         let mut visits = BTreeMap::<Id, u64>::new();
         for r in self.world.economy.residents.values() {
@@ -83,7 +96,9 @@ impl City {
                 .households
                 .get(&home)
                 .is_some_and(|a| a.cash >= 30);
-            let mut crowded = self.family(home).0.saturating_sub(self.room(home));
+            let permanent = self.room(home);
+            let missing = self.family(home).0.saturating_sub(permanent);
+            let mut crowded = missing;
             if crowded > 0 {
                 if let Some(left) = self.district(home).and_then(|net| beds.get_mut(&net)) {
                     let used = left.take(roots[&home], crowded);
@@ -132,7 +147,10 @@ impl City {
                 + 10 * u32::from(clinic)
                 + 10 * u32::from(school)
                 + 10 * u32::from(n.leisure);
-            n.joy = (n.joy.saturating_sub(crowded * 5 + injury)
+            let first_review = n.crowding.fresh(day);
+            n.crowding
+                .review(day, crowded, permanent, missing - crowded);
+            n.joy = (n.joy.saturating_sub(injury)
                 + affinity
                 + self.world.heritage.morale
                 + food * nutrition / 100
@@ -152,12 +170,16 @@ impl City {
                 )
                 + self.world.rites.joy(home)
                 + 5 * u32::from(self.world.textiles.clothed(home, self.world.ticks)))
-            .min(100);
+            .min(100)
+            .saturating_sub(n.crowding.penalty());
             n.strain = if n.joy < 45 {
                 n.strain.saturating_add(1)
             } else {
                 0
             };
+            if first_review && crowded > 0 {
+                self.adapt_bedding(home);
+            }
         }
     }
     pub(super) fn valid_needs(&self) -> bool {
@@ -170,10 +192,12 @@ impl City {
                     .is_some_and(|l| l.kind == Homes && l.built())
                 && n.day <= self.day()
                 && n.joy <= 100
+                && n.crowding.valid(n.day)
+                && n.furnished <= u32::from(u16::MAX)
                 && n.eaten <= n.due
-                && n.due <= 48
-                && n.missed <= 48
-                && n.visits <= 6 * u64::from(u32::MAX)
+                && n.due <= 8 * self.household_limit(id)
+                && n.missed <= 8 * self.household_limit(id)
+                && n.visits <= u64::from(self.household_limit(id)) * u64::from(u32::MAX)
                 && u64::from(n.strain) <= n.day
         })
     }
@@ -263,7 +287,7 @@ impl City {
                 } else {
                     "Hosting a guest"
                 }
-            } else if n.willing() && self.family(*id).0 < 6 {
+            } else if n.willing() && self.family(*id).0 < self.room(*id) {
                 "Willing to host"
             } else {
                 "Unable to host"
@@ -313,7 +337,7 @@ mod tests {
             .society
             .needs
             .keys()
-            .find(|&&id| c.family(id).0 < 6)
+            .find(|&&id| c.family(id).0 < c.room(id))
             .unwrap();
         c.world.society.note_meal(h, 4, 4);
         c.review_needs(c.day());

@@ -129,6 +129,7 @@ impl Frontier {
                 let lot = c.world.lots[&id];
                 let rule = c.zone_rule(id);
                 if lot.kind != Homes
+                    || c.household_limit(id) < people as u32
                     || lot.built()
                     || c.disaster_work(id).is_some()
                     || (rule.mode == 2 && rule.mask & roots == 0)

@@ -269,6 +269,14 @@ impl City {
             }
         }
     }
+    // An unexpected visitor may take a mat. Do not place a second guest
+    // with a family already struggling to make permanent sleeping space.
+    fn can_welcome_guest(&self, home: Id) -> bool {
+        let residents = self.family(home).0;
+        residents < self.household_limit(home)
+            && residents <= self.room(home)
+            && self.crowding(home).0 == 0
+    }
     fn applications(&mut self, day: u64) {
         let w = &self.world;
         let s = &w.society;
@@ -282,7 +290,7 @@ impl City {
             .iter()
             .filter(|(id, a)| {
                 !s.arrivals.contains_key(id)
-                    && self.family(**id).0 < 6
+                    && self.can_welcome_guest(**id)
                     && (a.cash >= 30 || (s.grants && w.finance.available() >= 40))
                     && s.needs.get(id).is_some_and(Needs::willing)
                     && self.district(**id).is_some()
@@ -356,7 +364,7 @@ impl City {
                 .households
                 .get(&home)
                 .is_none_or(|a| a.cash < 30 && !grant)
-            || self.family(home).0 >= 6
+            || !self.can_welcome_guest(home)
             || self
                 .world
                 .society
