@@ -14,12 +14,14 @@ if ($ownProcess) {
     $game=Get-Process -Id $GameProcessId
     if ($game.ProcessName -ne 'fantasy-observer') {throw 'Select the running game'}
 }
+$csvOptions=@{}
+if ($PSVersionTable.PSVersion.Major -lt 6) { $csvOptions.NoTypeInformation=$true }
 $timer=[Diagnostics.Stopwatch]::StartNew()
 while (!$game.HasExited -and ($ownProcess -or $timer.Elapsed.TotalSeconds -lt $Seconds)) {
     $game.Refresh()
     if ($game.HasExited) { break }
     [pscustomobject]@{elapsed_ms=$timer.ElapsedMilliseconds; private_bytes=$game.PrivateMemorySize64; working_bytes=$game.WorkingSet64; peak_bytes=$game.PeakWorkingSet64} |
-        Export-Csv -Path "$dir/memory.csv" -NoTypeInformation -Append
+        Export-Csv -Path "$dir/memory.csv" @csvOptions -Append
     Start-Sleep -Milliseconds 500
 }
 if ($ownProcess) {
