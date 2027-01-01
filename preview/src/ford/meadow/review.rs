@@ -378,8 +378,39 @@ impl Meadow {
             }
             runs.push(json!({"speed":speed,"inspect_us":distribution(input),"update_us":distribution(simulation),"frame_us":distribution(frames)}));
         }
+        let mut soak = Vec::new();
+        if let Ok(count) = std::env::var("OBSERVER_SOAK_DAYS") {
+            let days = count.parse::<u32>().map_err(|_| "Invalid day count")?;
+            self.paused = false;
+            self.speed = 12;
+            for _ in 0..days {
+                let start = self.city.world.ticks;
+                for _ in 0..240 {
+                    self.tick(0.25);
+                    self.render(g, 1920, 1080);
+                    g.draw(
+                        &color,
+                        &depth,
+                        &self.surface_camera(),
+                        self.hour(),
+                        self.time(),
+                    );
+                    g.device.poll(wgpu::Maintain::Wait);
+                }
+                if self.city.world.ticks != start + 720 {
+                    return Err("Soak checkpoint missed a day".into());
+                }
+                let bytes = self.city.encode()?;
+                let mut restored = self.city.clone();
+                restored.restore(&bytes)?;
+                if restored.encode()? != bytes {
+                    return Err("Soak restore diverged".into());
+                }
+                soak.push(json!({"tick":self.city.world.ticks,"people":self.city.total.people,"bytes":bytes.len()}));
+            }
+        }
         Ok(
-            json!({"save":Self::save_benchmark(&initial)?,"people":initial.total.people,"cash":initial.world.finance.cash,"unlimited":false,"runs":runs,"midpoint_reload":true,"matched":true}),
+            json!({"soak":soak,"save":Self::save_benchmark(&initial)?,"people":initial.total.people,"cash":initial.world.finance.cash,"unlimited":false,"runs":runs,"midpoint_reload":true,"matched":true}),
         )
     }
     // Measure offscreen input through synchronized GPU completion, excluding OS presentation.
