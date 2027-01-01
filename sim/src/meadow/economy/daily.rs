@@ -2,6 +2,48 @@
 //! Movement, duty, illness and purchases always outrank a domestic task.
 use super::*;
 
+// Opening and closing duties follow the same rota that dispatched the
+// worker. Probe either side of the minute so night shifts span midnight.
+fn service_task(kind: services::Kind, slot: usize, minute: u16, served: u32) -> &'static str {
+    use services::Kind::*;
+    if !kind.shift(slot, minute) {
+        return "Off shift";
+    }
+    let opening = !kind.shift(slot, (minute + 1440 - 36) % 1440);
+    let closing = !kind.shift(slot, (minute + 24) % 1440);
+    if !opening && !closing && served > 0 {
+        return kind.task();
+    }
+    let (prepare, finish) = match kind {
+        TownHall | Merchants => ("Sorting petitions", "Filing decisions"),
+        Bank | Vault | Mint => ("Checking the vault", "Closing the ledgers"),
+        Granary => ("Checking grain bins", "Inspecting the storehouse"),
+        Hospital => ("Reviewing patient notes", "Handing over the ward"),
+        University | Academy | Engineering => {
+            ("Preparing the lecture room", "Reviewing study notes")
+        }
+        Guild | Exchange => ("Sorting commissions", "Updating the order book"),
+        Temple | Cathedral => ("Preparing the sanctuary", "Closing the sanctuary"),
+        Library | Archive => ("Preparing reading desks", "Checking the stacks"),
+        Forge | GreatForge | Masons | Runes => ("Inspecting workstations", "Putting tools away"),
+        Grove | SacredGrove | Druids | LifeTree => ("Inspecting garden paths", "Tidying the grove"),
+        Watch => ("Checking patrol routes", "Writing the watch report"),
+        Fire => ("Checking water supplies", "Reviewing the duty log"),
+        Kitchen => ("Preparing the kitchen", "Washing serving bowls"),
+        Shelter => ("Preparing sleeping places", "Checking the sleeping bays"),
+        Ancestors => ("Preparing the gallery", "Tending the lamps"),
+        Moonwell => ("Preparing observation notes", "Recording observations"),
+        Arena | RaceTrack | RuneField | Archery | Pavilion => {
+            ("Checking the grounds", "Closing the grounds")
+        }
+    };
+    if closing {
+        finish
+    } else {
+        prepare
+    }
+}
+
 impl City {
     pub fn daily_action(&self, id: u64) -> &'static str {
         let Some(r) = self.world.economy.residents.get(&id) else {
@@ -14,76 +56,176 @@ impl City {
             }
             return self.daily_action_at(id, self.minute());
         }
-        if let Some(site) = r.job.filter(|&j| {
-            r.target == Some(j)
-                && !r.shopping
-                && !r.leisure
-                && !r.blocked
-                && r.at == r.next
-                && self.door(j) == Some(r.at)
-        }) {
-            if !self.on_duty(id) && !self.recovering(id) && r.basket == 0 {
-                if let Some(hours) = self
-                    .working_hours(id)
-                    .filter(|h| h.contains(&self.minute()))
-                {
-                    let elapsed = self.minute() - hours.start;
-                    let ending = hours.end - self.minute() <= 24;
-                    let role = self.world.lots[&site].kind;
-                    if ending {
-                        return match role {
-                            School => "Marking lessons",
-                            Clinic => "Preparing handover",
-                            Farms => "Putting tools away",
-                            Commerce => "Counting receipts",
-                            _ => "Cleaning tools",
-                        };
-                    }
-                    return match role {
-                        Farms if self.crop_percent() == 0 => "Maintaining tools",
-                        Farms => match self.site_label(site) {
-                            "Mushroom farm" => "Tending mushroom beds",
-                            "Orchard" => "Tending fruit trees",
-                            _ if elapsed < 48 => "Checking fields",
-                            _ => "Working the fields",
-                        },
-                        Industry => match self.site_label(site) {
-                            "Ore mine" => "Mining ore",
-                            "Quarry" => "Cutting stone",
-                            "Resin grove" => "Collecting resin",
-                            "Woodcraft studio" => "Shaping wood",
-                            "Forge" => "Working the forge",
-                            _ if elapsed < 36 => "Preparing a workbench",
-                            _ => "Crafting goods",
-                        },
-                        School if elapsed < 30 => "Preparing lessons",
-                        School => "Teaching",
-                        Clinic => match self.clinic_wing(site) {
-                            Some(services::Wing::Ward) => "Making ward rounds",
-                            Some(services::Wing::Trauma) => "Checking trauma supplies",
-                            None => "Preparing remedies",
-                        },
-                        Commerce => match self.venue_kind(site) {
-                            "Bakery" => match elapsed % 144 {
-                                0..=39 => "Kneading dough",
-                                40..=71 => "Preparing trays",
-                                72..=119 => "Baking bread",
-                                _ => "Cooling loaves",
-                            },
-                            "Brewery" => "Tending the vats",
-                            "Banquet hall" => "Setting tables",
-                            "Tea house" => "Brewing tea",
-                            "Restaurant" if elapsed < 60 => "Preparing meals",
-                            "Market" if elapsed < 36 => "Stocking stalls",
-                            "Market" => "Tending a stall",
-                            _ => action,
-                        },
-                        _ => action,
-                    };
-                }
+        // A consignment, recovery or a civic assignment must not become
+        // ordinary work just because the traveler is still at a doorway.
+        if r.blocked
+            || r.shopping
+            || r.leisure
+            || r.at != r.next
+            || self.carrying_goods(id)
+            || self.on_duty(id)
+            || self.recovering(id)
+        {
+            return action;
+        }
+        let Some(site) = r.target else {
+            return action;
+        };
+        let minute = self.minute();
+        if let Some(service) = self.world.services.sites.get(&site) {
+            if service.kind.is_sport() || self.service_road(site) != Some(r.at) {
+                return action;
+            }
+            if service.progress != 6 || service.staffing == 2 {
+                return "Service closed";
+            }
+            let Some(slot) = service.crew().iter().position(|&who| who == id) else {
+                return "Waiting at the entrance";
+            };
+            return service_task(service.kind, slot, minute, service.served);
+        }
+        if r.job != Some(site) || self.door(site) != Some(r.at) {
+            return action;
+        }
+        if !self.world.society.open(site) || !self.world.enterprises.open(site) {
+            return "Workplace closed";
+        }
+        let Some(hours) = self.working_hours(id) else {
+            return action;
+        };
+        if !hours.contains(&minute) {
+            return if minute < hours.start {
+                "Waiting for shift"
+            } else {
+                "Leaving work"
+            };
+        }
+        let elapsed = minute - hours.start;
+        let role = self.world.lots[&site].kind;
+        if hours.end - minute <= 24 {
+            return match role {
+                School => "Marking lessons",
+                Clinic => "Preparing handover",
+                Farms => "Putting tools away",
+                Commerce => "Counting receipts",
+                _ => "Cleaning tools",
+            };
+        }
+        match role {
+            Farms => self.farm_task(site, elapsed),
+            Industry if self.world.zoning.stock.get(&site).is_some_and(|&n| n >= 96) => {
+                "Checking full stores"
+            }
+            Industry => match self.site_label(site) {
+                "Ore mine" if elapsed < 36 => "Inspecting mine supports",
+                "Ore mine" => "Mining ore",
+                "Quarry" if elapsed < 36 => "Marking the stone face",
+                "Quarry" => "Cutting stone",
+                "Resin grove" if elapsed < 36 => "Checking tapping vessels",
+                "Resin grove" => "Collecting resin",
+                "Woodcraft studio" if elapsed < 36 => "Laying out carving tools",
+                "Woodcraft studio" => "Shaping wood",
+                "Forge" if elapsed < 36 => "Preparing the hearth",
+                "Forge" => "Working the forge",
+                _ if elapsed < 36 => "Preparing a workbench",
+                _ => "Crafting goods",
+            },
+            School if elapsed < 30 => "Preparing lessons",
+            School => "Teaching",
+            Clinic if elapsed < 36 => "Checking the patient list",
+            Clinic => match self.clinic_wing(site) {
+                Some(services::Wing::Ward) => "Making ward rounds",
+                Some(services::Wing::Trauma) => "Checking trauma supplies",
+                None => "Preparing remedies",
+            },
+            Commerce => self.venue_task(site, elapsed),
+            _ => action,
+        }
+    }
+
+    fn farm_task(&self, site: Id, elapsed: u16) -> &'static str {
+        let e = &self.world.economy;
+        if let Some(d) = e.deliveries.get(&site) {
+            if d.blocked {
+                return "Checking a blocked delivery";
+            }
+            if !d.picked {
+                return "Preparing a cart load";
             }
         }
-        action
+        if self.crop_percent() == 0 {
+            return "Maintaining tools";
+        }
+        let label = self.site_label(site);
+        if elapsed < 48 {
+            return match label {
+                "Mushroom farm" => "Checking bed moisture",
+                "Orchard" => "Inspecting the orchard",
+                _ => "Checking fields",
+            };
+        }
+        if self.district(site).is_some_and(|district| {
+            e.stock.get(&site).copied().unwrap_or_default()
+                >= self.storage_limit(district) + self.world.enterprises.storage_bonus(site)
+        }) {
+            return "Inspecting full stores";
+        }
+        if label == "Mushroom farm" {
+            return "Tending mushroom beds";
+        }
+        match self.weather() {
+            "Drought" => "Checking irrigation",
+            "Heavy rain" | "Storm" => "Clearing drainage",
+            "Hard frost" | "Snow" if label == "Orchard" => "Pruning fruit trees",
+            "Hard frost" | "Snow" => "Protecting crops",
+            "Harvest" if label == "Orchard" => "Picking fruit",
+            "Harvest" => "Tending the harvest",
+            _ if label == "Orchard" => "Tending fruit trees",
+            _ => "Working the fields",
+        }
+    }
+
+    fn venue_task(&self, site: Id, elapsed: u16) -> &'static str {
+        let e = &self.world.economy;
+        let stocked = e.stock.get(&site).is_some_and(|&n| n > 0);
+        match self.venue_kind(site) {
+            "Bakery" => match elapsed % 144 {
+                0..=39 => "Kneading dough",
+                40..=71 => "Preparing trays",
+                72..=119 => "Baking bread",
+                _ => "Cooling loaves",
+            },
+            "Brewery" if elapsed < 36 => "Inspecting brewing vessels",
+            "Brewery" => "Tending the vats",
+            "Banquet hall" if elapsed < 60 => "Setting tables",
+            "Banquet hall" if self.venue_attendance(site) > 0 => "Hosting a banquet",
+            "Banquet hall" => "Preparing the hall",
+            "Tea house" if elapsed < 30 => "Preparing the tea service",
+            "Tea house" => "Brewing tea",
+            "Restaurant" if !stocked => "Checking the pantry",
+            "Restaurant" if elapsed < 60 => "Preparing meals",
+            "Restaurant" if self.venue_attendance(site) > 0 => "Serving meals",
+            "Restaurant" => "Preparing the dining room",
+            "Pub" if elapsed < 36 => "Cleaning the bar",
+            "Tavern" if elapsed < 36 => "Preparing the common room",
+            "Pub" | "Tavern" => "Tending bar",
+            "Inn" if elapsed < 48 => "Preparing guest rooms",
+            "Inn" if self.venue_attendance(site) > 0 => "Welcoming guests",
+            "Inn" => "Tending reception",
+            "Market" if !stocked => {
+                let incoming = e
+                    .deliveries
+                    .values()
+                    .any(|d| d.market == site && d.picked && !d.blocked);
+                if incoming {
+                    "Awaiting a delivery"
+                } else {
+                    "Checking empty stalls"
+                }
+            }
+            "Market" if elapsed < 36 => "Stocking stalls",
+            _ => "Tending a stall",
+        }
     }
 
     // Pair dependent children with available adults in resident order. A
@@ -357,4 +499,90 @@ fn supervised_toddler_stays_home_and_gets_a_real_helper() -> Result<(), String> 
         assert!(!child.shopping && !child.leisure);
     }
     Ok(())
+}
+
+#[test]
+fn civic_routines_follow_shifts_including_midnight() {
+    use services::Kind::*;
+    for kind in services::ALL.into_iter().chain(services::SIGNATURES) {
+        for slot in 0..usize::from(kind.required()) {
+            let start = (0..1440u16)
+                .find(|&m| kind.shift(slot, m) && !kind.shift(slot, (m + 1439) % 1440))
+                .unwrap();
+            let end = (0..1440u16)
+                .find(|&m| !kind.shift(slot, m) && kind.shift(slot, (m + 1439) % 1440))
+                .unwrap();
+            assert_eq!(
+                service_task(kind, slot, (start + 90) % 1440, 1),
+                kind.task()
+            );
+            assert_ne!(service_task(kind, slot, start, 1), "Off shift");
+            assert_ne!(
+                service_task(kind, slot, (end + 1438) % 1440, 1),
+                kind.task()
+            );
+            assert_eq!(service_task(kind, slot, end, 1), "Off shift");
+        }
+    }
+    assert_eq!(service_task(Shelter, 0, 0, 1), Shelter.task());
+    assert_eq!(service_task(Hospital, 1, 900, 1), Hospital.task());
+    assert_eq!(service_task(Hospital, 0, 900, 1), "Off shift");
+    assert_ne!(service_task(Kitchen, 0, 510, 0), Kitchen.task());
+}
+
+#[test]
+fn venue_and_farm_routines_read_real_cart_and_counter_state() {
+    let mut city = City::new(46, [36, 12, 16, 30, 24]);
+    let venue = |kind: &str| (0..SIDE).find(|&id| venues::kind(id) == kind).unwrap();
+    let market = venue("Market");
+    let farm = tile(20, 47).unwrap();
+    assert_eq!(city.venue_task(market, 0), "Checking empty stalls");
+    city.world.economy.deliveries.insert(
+        farm,
+        Delivery {
+            farm,
+            market,
+            at: 0,
+            next: 0,
+            cargo: 6,
+            picked: false,
+            blocked: false,
+        },
+    );
+    assert_eq!(city.farm_task(farm, 100), "Preparing a cart load");
+    city.world.economy.deliveries.get_mut(&farm).unwrap().picked = true;
+    assert_eq!(city.venue_task(market, 45), "Awaiting a delivery");
+    city.world
+        .economy
+        .deliveries
+        .get_mut(&farm)
+        .unwrap()
+        .blocked = true;
+    assert_eq!(city.venue_task(market, 45), "Checking empty stalls");
+    assert_eq!(city.farm_task(farm, 100), "Checking a blocked delivery");
+    city.world.economy.stock.insert(market, 4);
+    assert_eq!(city.venue_task(market, 0), "Stocking stalls");
+    assert_eq!(city.venue_task(market, 45), "Tending a stall");
+    let before = city.world.economy.clone();
+    for kind in [
+        "Pub",
+        "Inn",
+        "Tavern",
+        "Bakery",
+        "Brewery",
+        "Tea house",
+        "Banquet hall",
+    ] {
+        let site = venue(kind);
+        assert_ne!(
+            city.venue_task(site, 0),
+            city.venue_task(site, 100),
+            "{kind}"
+        );
+    }
+    let bake = venue("Bakery");
+    assert_eq!(city.venue_task(bake, 0), "Kneading dough");
+    assert_eq!(city.venue_task(bake, 80), "Baking bread");
+    assert_eq!(city.venue_task(bake, 126), "Cooling loaves");
+    assert!(before == city.world.economy);
 }
