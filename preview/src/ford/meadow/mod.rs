@@ -2,6 +2,7 @@ use crate::diagnostics::event as log_event;
 mod alerts;
 mod atlas;
 mod buildings;
+mod desktop;
 mod district;
 mod flight;
 mod heights_view;

@@ -155,24 +155,25 @@ fn run_game(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::E
         }
         if matches!(event, Event::AboutToWait) && game.active && !legacy {
             let now = std::time::Instant::now();
-            if now >= next_frame {
+            let size = window.inner_size();
+            let drawing = now >= next_frame;
+            let mut wake = next_frame;
+            if size.width > 0 && size.height > 0 {
+                if meadow.pump(&mut last_frame, now, drawing) {
+                    if let Some(t) = &mut timing {
+                        t.update(now);
+                    }
+                }
+                if let Some(due) = meadow.step_due(last_frame) {
+                    wake = wake.min(due);
+                }
+            } else {
+                last_frame = now;
+            }
+            if drawing {
                 window.request_redraw();
                 el.set_control_flow(winit::event_loop::ControlFlow::Wait)
             } else {
-                let size = window.inner_size();
-                let mut wake = next_frame;
-                if size.width > 0 && size.height > 0 {
-                    if meadow.step_due(last_frame).is_some_and(|due| due <= now) {
-                        meadow.tick((now - last_frame).as_secs_f32().min(0.5));
-                        if let Some(t) = &mut timing {
-                            t.update(now);
-                        }
-                        last_frame = now;
-                    }
-                    if let Some(due) = meadow.step_due(last_frame) {
-                        wake = wake.min(due);
-                    }
-                }
                 el.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(wake))
             }
             return;
@@ -390,7 +391,14 @@ fn run_game(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::E
                             std::time::Duration::from_secs_f64(1. / cap as f64)
                         };
                     if game.active && !legacy {
-                        el.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(next_frame));
+                        let wake = if s.width > 0 && s.height > 0 {
+                            meadow
+                                .step_due(last_frame)
+                                .map_or(next_frame, |at| at.min(next_frame))
+                        } else {
+                            next_frame
+                        };
+                        el.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(wake));
                     }
                     if !legacy && s.width > 0 && s.height > 0 {
                         let mode = if sync {
@@ -409,19 +417,15 @@ fn run_game(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::E
                         return;
                     }
                     let now = std::time::Instant::now();
-                    let dt = (now - last_frame).as_secs_f32().min(0.5);
-                    last_frame = now;
-                    let mut render = now;
                     let (camera, hour, time) = if legacy {
+                        let dt = (now - last_frame).as_secs_f32().min(0.5);
+                        last_frame = now;
                         game.tick(dt);
                         game.render(&mut gpu, s.width, s.height);
                         (game.camera, game.hour(), game.time())
                     } else {
-                        meadow.tick(dt);
-                        if let Some(t) = &mut timing {
-                            t.update(now);
-                            render = std::time::Instant::now();
-                        }
+                        // A system redraw can occur independently of either
+                        // clock. Only present the most recent complete state.
                         meadow.render(&mut gpu, s.width, s.height);
                         meadow.frame_state()
                     };
@@ -436,7 +440,7 @@ fn run_game(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::E
                             if !legacy {
                                 if let (Some(t), Some(submit)) = (&mut timing, submit) {
                                     t.present(
-                                        render,
+                                        now,
                                         submit,
                                         std::time::Instant::now(),
                                         meadow.frame_scene([s.width, s.height], window.has_focus()),
