@@ -37,6 +37,27 @@ pub enum Duty {
     FitBench,
 }
 impl Camp {
+    // A water run fits one work hour. Prefer clean, accessible water.
+    // High flood risk implies turbid water, which costs fuel to boil.
+    fn fetch_water(&mut self, city: &City, day: u32, id: u64) -> bool {
+        let Some((source, land)) = std::iter::once(self.site)
+            .chain(crate::meadow::adjacent(self.site))
+            .filter(|&at| at == self.site || !city.world.lots.contains_key(&at))
+            .filter_map(|at| scout(city, self.site, at, day).map(|land| (at, land)))
+            .filter(|(_, s)| s.water > 0 && s.slope <= 55 && (s.flood < 35 || self.stores.fuel > 0))
+            .max_by_key(|(at, s)| (s.flood < 35, s.water, *at == self.site))
+        else {
+            return false;
+        };
+        if source != self.site {
+            self.record_trip(id, source, &BTreeMap::from([(source, self.site)]));
+        }
+        if land.flood >= 35 {
+            self.stores.fuel -= 1;
+        }
+        self.stores.water += 10;
+        true
+    }
     fn work(&mut self, city: &City, day: u32, id: u64) -> Duty {
         if self.unload() {
             return Duty::Unload;
@@ -46,9 +67,7 @@ impl Camp {
         }
         let humans = self.people.len() as u32;
         let water = self.water_need();
-        let survey = scout(city, self.site, self.site, day);
-        if self.stores.water < water * 2 && survey.is_some_and(|v| v.water > 0) {
-            self.stores.water += 10;
+        if self.stores.water < water * 2 && self.fetch_water(city, day, id) {
             return Duty::Water;
         }
         if let Some(task) = self.light_fire(city, id, day) {
@@ -238,4 +257,25 @@ fn first_night() {
         refugees.advance_hour(&city);
     }
     assert_eq!(refugees.exposed(), 3);
+}
+
+#[test]
+fn water_trip_avoids_occupied_ground() {
+    let (mut city, mut c) = tests::camp(Scenario::Wilderness);
+    for site in crate::meadow::adjacent(c.site) {
+        city.world.lots.insert(
+            site,
+            crate::meadow::Lot {
+                kind: crate::meadow::Use::Homes,
+                progress: 6,
+            },
+        );
+    }
+    c.stores.fuel = 2;
+    assert!(c.fetch_water(&city, 1, 1));
+    assert!(c.field.routes.is_empty());
+    let mut restored: Camp = serde_json::from_slice(&serde_json::to_vec(&c).unwrap()).unwrap();
+    city.world.lots.clear();
+    assert!(restored.fetch_water(&city, 1, 1));
+    assert_eq!(restored.stores.water, 20);
 }
