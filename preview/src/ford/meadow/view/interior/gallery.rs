@@ -51,6 +51,11 @@ impl Stairs {
             );
         }
         for side in [-1., 1.] {
+            // Attach ceiling supports to the room below so they don't hang
+            // from the underside of an isolated upper floor.
+            let joist = V::new(0., y - 0.101, z + side * 0.242);
+            block(m, joist, 2. * self.half.x, 0.055, 0.068, WOOD);
+            rect(m, joist, -2. * self.half.x, 0.068, WOOD);
             let a = V::new(-0.029, 0.071, z + side * 0.189);
             let b = V::new(-0.976, y, z + side * 0.189);
             for i in 0..=5 {
@@ -104,6 +109,12 @@ impl Stairs {
         }
         for sign in [-1., 1.] {
             let p = V::new(-0.5, 0., z + sign * 0.224);
+
+            for x in [-1., 0.] {
+                let q = V::new(x, 0., p.z);
+                block(m, q, 0.039, 0.219, 0.039, WOOD);
+                block(m, q + V::Y * 0.219, 0.048, 0.016, 0.048, BRASS);
+            }
             for i in -4..=4 {
                 block(m, p + V::X * (i as f32 * 0.122), 0.021, 0.181, 0.023, WOOD);
             }

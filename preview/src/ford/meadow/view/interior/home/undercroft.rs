@@ -135,6 +135,16 @@ pub(in crate::ford::meadow::view::interior) fn cellar(
                 let p = origin
                     + V::Y * (row as f32 * 0.132)
                     + tangent * ((i as f32 + 0.5) * width - half);
+                // Leave two complete masonry bays open high in opposite
+                // walls. Iron bars admit air without taking any aisle space.
+                if row == 4 && side && i == n / 2 {
+                    for j in -2..=2 {
+                        let bar = p + tangent * (j as f32 * width / 5.);
+                        block(m, bar, 0.026, 0.132, 0.013, SLATE);
+                    }
+                    block(m, p - V::Y * 0.012, 0.122, 0.015, width, ROCK);
+                    continue;
+                }
                 block(
                     m,
                     p,
