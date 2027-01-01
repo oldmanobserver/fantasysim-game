@@ -244,6 +244,9 @@ impl City {
             state: atlas,
             others: districts,
         }));
+        if !next.crew_matches() {
+            return Err("Regional vehicle manifest does not match residents".into());
+        }
         *self = next;
         Ok(())
     }

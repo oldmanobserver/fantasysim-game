@@ -105,10 +105,19 @@ fn freight_body_retains_capacity_on_return() -> Result<(), String> {
 }
 impl Traffic {
     pub(super) fn valid(&self, s: &State) -> bool {
+        let mut tickets = std::collections::BTreeSet::new();
         self.fleet.iter().all(|r| {
-            (r.teammates.is_empty()
-                || (r.teammates.len() == 6
-                    && r.riders().collect::<std::collections::BTreeSet<_>>().len() == 7))
+            !r.road.is_empty()
+                && r.driver.is_some()
+                && r.riders()
+                    .chain(r.driver)
+                    .all(|id| tickets.insert((r.road[0].0, id)))
+                && r.sale.as_ref().is_none_or(|s| {
+                    s.animal.ready() && !r.returning && !r.tools && r.passenger.is_none()
+                })
+                && (r.teammates.is_empty()
+                    || (r.teammates.len() == 6
+                        && r.riders().collect::<std::collections::BTreeSet<_>>().len() == 7))
                 && r.index < r.road.len()
                 && r.road.len() >= 2
                 && r.road
@@ -258,6 +267,37 @@ impl City {
             })
             .min_by_key(|&(&id, r)| (r.job.is_some(), r.at.abs_diff(depot), id))
             .map(|(&id, _)| id)
+    }
+    pub(in crate::meadow::province) fn crew_matches(&self) -> bool {
+        if self.region_independent()
+            && self
+                .wagons()
+                .iter()
+                .any(|&w| self.rigs().iter().filter(|r| r.carrying(w)).count() != 1)
+        {
+            return false;
+        }
+        let mut aboard = BTreeMap::<u16, std::collections::BTreeSet<u64>>::new();
+        for r in self.rigs() {
+            aboard
+                .entry(r.road[0].0)
+                .or_default()
+                .extend(r.riders().chain(r.driver));
+        }
+        self.province
+            .as_ref()
+            .unwrap()
+            .state
+            .epochs
+            .keys()
+            .all(|&site| {
+                let c = self.regional_city(site).unwrap();
+                let seen = aboard.remove(&site).unwrap_or_default();
+                c.world.passengers == seen
+                    && seen
+                        .iter()
+                        .all(|id| c.world.economy.residents.contains_key(id))
+            })
     }
     pub fn regional_drivers(&self) -> Vec<(u16, u64, u16, Id)> {
         self.rigs()
@@ -416,6 +456,22 @@ impl Rig {
     fn requests_bay(&self) -> bool {
         !self.returning && self.index + 2 == self.road.len() && self.wait == 0
     }
+}
+#[test]
+fn duplicate_and_missing_drivers_fail_safe() -> Result<(), String> {
+    let (mut c, from, _) = market::pair()?;
+    c.clear_markets();
+    let good = c.encode()?;
+    let mut loader = c.clone();
+    let p = c.province.as_mut().unwrap();
+    p.state.traffic.fleet.push(p.state.traffic.fleet[0].clone());
+    assert!(loader.restore(&c.encode()?).is_err());
+    let p = c.province.as_mut().unwrap();
+    p.state.traffic.fleet.pop();
+    p.others.get_mut(&from).unwrap().world.passengers.clear();
+    assert!(loader.restore(&c.encode()?).is_err());
+    assert_eq!(loader.encode()?, good);
+    Ok(())
 }
 #[test]
 fn driver_pay_comes_from_actual_departure_town() -> Result<(), String> {
