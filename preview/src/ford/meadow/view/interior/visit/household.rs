@@ -231,10 +231,7 @@ fn assign(
             } else {
                 (wanted - at).normalize_or_zero()
             };
-            let activity = if at == wanted
-                || action.starts_with("Eating")
-                || matches!(action, "Talking" | "Reading")
-            {
+            let activity = if at == wanted || action.starts_with("Eating") || action == "Talking" {
                 action
             } else {
                 "Waiting"
@@ -292,8 +289,11 @@ fn sitting_order(occupants: &mut [Occupant], minute: u16, previous: bool, seats:
     let label = |p: &Occupant| if previous { p.previous } else { p.action };
     occupants.sort_by_key(|p| match label(p) {
         s if s.starts_with("Eating") => 0,
-        "Reading" => 1,
-        _ => 2,
+        "Cooking" => 1,
+        "Washing" => 2,
+        "Fetching supplies" => 3,
+        "Reading" => 4,
+        _ => 5,
     });
     let diners = occupants
         .iter()
@@ -301,6 +301,20 @@ fn sitting_order(occupants: &mut [Occupant], minute: u16, previous: bool, seats:
         .count();
     if diners > seats {
         occupants[..diners].rotate_left(usize::from(minute / 12) * seats % diners);
+    }
+    // Equipment turns use the town clock. Reloading a game or leaving a
+    // room never resets the order, and absent workers release their slot.
+    for queue in occupants[diners..].chunk_by_mut(|a, b| label(a) == label(b)) {
+        if queue.len() > 1
+            && matches!(
+                label(&queue[0]),
+                "Washing" | "Cooking" | "Fetching supplies" | "Reading"
+            )
+        {
+            queue.sort_unstable_by_key(|p| p.id);
+            let next = usize::from(minute / 6) % queue.len();
+            queue.rotate_left(next);
+        }
     }
 }
 
@@ -481,18 +495,10 @@ impl Household {
         }
         let current = g.city.minute();
         let mut preceding = residents.clone();
-        let sitting = |clock| {
-            if plan.seats().count() >= residents.len() {
-                0
-            } else {
-                clock
-            }
-        };
-        let (first, last) = (sitting(current), sitting(minute));
+        let (first, last) = (current, minute);
         sitting_order(&mut residents, first, false, plan.seats().count());
         let now = assign(&plan, &floor, &residents, false);
-        let before = if residents.iter().any(|x| x.action != x.previous) || first / 12 != last / 12
-        {
+        let before = if residents.iter().any(|x| x.action != x.previous) || first / 6 != last / 6 {
             sitting_order(&mut preceding, last, true, plan.seats().count());
             assign(&plan, &floor, &preceding, true)
         } else {
@@ -660,6 +666,32 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn equipment_turns_are_exclusive_and_interruptible() {
+        let plan = home::Plan::new(V::new(1.38, 0., 1.49), 4);
+        let floor = Floor::new(plan.half, &plan.obstacles);
+        let mut people = [1, 2, 3].map(|id| Occupant {
+            id,
+            bed: None,
+            action: "Washing",
+            previous: "Washing",
+        });
+        for turn in 0..3 {
+            sitting_order(&mut people, turn * 6, false, 6);
+            let slots = assign(&plan, &floor, &people, false);
+            assert_eq!(slots[&(u64::from(turn) + 1)].at, plan.wash);
+            assert_eq!(
+                slots.values().filter(|p| p.activity == "Washing").count(),
+                1
+            );
+        }
+        let mut present = [people[1], people[2]];
+        sitting_order(&mut present, 12, false, 6);
+        let slots = assign(&plan, &floor, &present, false);
+        assert_eq!(slots[&1].at, plan.wash);
+        assert!(!slots.contains_key(&3));
     }
 
     #[test]
