@@ -689,7 +689,7 @@ fn street_and_home_body_proportions() {
 
 pub(super) fn resident(g: &Meadow, m: &mut Mesh, layer: Id) -> Option<u64> {
     if g.visit.is_some() {
-        return visit::companion(g, m, layer);
+        return None;
     }
     let (id, _) = interior_key(g)?;
     if floor(id) != layer {

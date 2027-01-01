@@ -1518,7 +1518,8 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
     let workers = g.city.estate_workers();
     let mut groups = std::collections::BTreeMap::new();
     let mut seats = std::collections::BTreeMap::new();
-    let indoors = if poses.is_none() {
+    let household = interior::visit::Household::new(g, layer);
+    let indoors = if poses.is_none() && household.is_none() {
         interior::resident(g, &mut m, layer)
     } else {
         None
@@ -1551,6 +1552,11 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         let seed = id as u32;
         let range = eye.distance(pos + V::Y * height(layer));
         let followed = g.follow == Some(Focus::Person(id));
+        // A cutaway uses the same crowd rig and selection pass for every occupant.
+        if !followed && household.as_ref().is_some_and(|h| h.contains(id)) {
+            crowd.push((id, r, pos, V::ZERO, range, None));
+            continue;
+        }
         // People who are home can gather by their own front door. Never
         // synthesize passersby or display a second copy of a staffed role.
         if idle
@@ -1709,7 +1715,10 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
             }
         }
         // Finish the approach to a door before switching to the idle pose.
-        let indoor = interior::visit::pose(g, id, &mut pos, &mut facing);
+        let indoor = household
+            .as_ref()
+            .and_then(|h| h.pose(g, id, &mut pos, &mut facing))
+            .or_else(|| interior::visit::pose(g, id, &mut pos, &mut facing));
         let walking = indoor.map_or_else(
             || {
                 r.at != r.next
@@ -1750,7 +1759,6 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         let elf = r.ancestry & 4 != 0;
         let start = m.0.len();
         let growth = g.city.life_scale(id);
-        let growth = growth * indoor.map_or(1., |pose| pose.scale);
         let (width, scale) = interior::body_scale(r.ancestry, seed, growth);
         g.observation
             .walkers

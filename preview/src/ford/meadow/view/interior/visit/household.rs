@@ -1,0 +1,390 @@
+//! Resolve the actual occupants of one exposed property together. A place is
+//! claimed once in stable resident order. Refocusing the camera cannot reshuffle
+//! the family and there are no reservations to leak into another day or save.
+use super::*;
+use route::Floor;
+use std::collections::BTreeMap;
+
+#[derive(Clone, Copy)]
+struct Place {
+    access: V,
+    at: V,
+    facing: V,
+    activity: &'static str,
+}
+impl Place {
+    fn standing(at: V, facing: V, activity: &'static str) -> Self {
+        Self {
+            access: at,
+            at,
+            facing,
+            activity,
+        }
+    }
+    fn sleep(self) -> bool {
+        self.at != self.access
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Occupant {
+    id: u64,
+    bed: Option<usize>,
+    action: &'static str,
+    previous: &'static str,
+}
+
+fn assign(
+    plan: &home::Plan,
+    floor: &Floor,
+    people: &[Occupant],
+    previous: bool,
+) -> BTreeMap<u64, Place> {
+    let mut taken = BTreeMap::<u64, Place>::new();
+    for person in people {
+        let action = if previous {
+            person.previous
+        } else {
+            person.action
+        };
+        let Some(slot) = person
+            .bed
+            .filter(|_| matches!(action, "Sleeping" | "Recovering"))
+        else {
+            continue;
+        };
+        if let Some((&at, &access)) = plan.beds.get(slot).zip(plan.bed_approach.get(slot)) {
+            taken.insert(
+                person.id,
+                Place {
+                    access,
+                    at,
+                    facing: V::Z,
+                    activity: action,
+                },
+            );
+        }
+    }
+    for person in people {
+        if taken.contains_key(&person.id) {
+            continue;
+        }
+        let action = if previous {
+            person.previous
+        } else {
+            person.action
+        };
+        let (wanted, look) = match action {
+            "Cooking" => (plan.hearth, V::Z),
+            "Washing" => (plan.wash, V::Z),
+            "Eating breakfast" | "Eating lunch" | "Eating supper" => (plan.table, V::Z),
+            "Reading" => (plan.chair, V::X),
+            "Tidying up" => (plan.idle, V::X),
+            "Visiting neighbors" | "Talking" => (plan.companion, -V::X),
+            _ => (plan.idle, V::X),
+        };
+        let available =
+            |&p: &V| floor.free(p) && taken.values().all(|other| other.at.distance(p) >= 0.225);
+        let alternate = if wanted == plan.table {
+            plan.table2
+        } else {
+            plan.idle
+        };
+        if let Some(at) = [
+            wanted,
+            alternate,
+            plan.companion,
+            plan.idle,
+            plan.chair,
+            plan.table2,
+            plan.table,
+            plan.hearth,
+            plan.wash,
+            plan.door - V::Z * 0.15,
+        ]
+        .into_iter()
+        .chain(plan.bed_approach.iter().copied())
+        .find(available)
+        {
+            let face = if at == wanted {
+                look
+            } else if at == plan.table2 || at == plan.table {
+                V::Z
+            } else {
+                (wanted - at).normalize_or_zero()
+            };
+            let activity = if at == wanted || action.starts_with("Eating") || action == "Talking" {
+                action
+            } else {
+                "Waiting"
+            };
+            taken.insert(person.id, Place::standing(at, face, activity));
+        }
+    }
+    taken
+}
+
+pub(in crate::ford::meadow::view) struct Household {
+    center: V,
+    front: V,
+    side: V,
+    entry: V,
+    floor: Floor,
+    now: BTreeMap<u64, Place>,
+    before: BTreeMap<u64, Place>,
+}
+impl Household {
+    pub(in crate::ford::meadow::view) fn new(g: &Meadow, layer: Id) -> Option<Self> {
+        let (site, _) = interior_key(g)?;
+        if floor(site) != layer || g.city.world.lots.get(&site)?.kind != Homes {
+            return None;
+        }
+        let (_, center, front, side) = layout(g, site)?;
+        let plan = home::plan(g, site);
+        let floor = Floor::new(plan.half, &plan.obstacles);
+        let door = g.city.door(site)?;
+        let mut residents = Vec::new();
+        let mut index = 0;
+        let minute = (g.city.minute() + 1438) % 1440;
+        for (&id, r) in &g.city.world.economy.residents {
+            let bed = (r.home == site).then(|| {
+                index += 1;
+                index - 1
+            });
+            let watched = g.visit.filter(|v| v.person == id && v.site == site);
+            if watched.is_none()
+                && (r.at != door
+                    || r.next != door
+                    || r.blocked
+                    || g.city.evacuating(id)
+                    || r.target.unwrap_or(r.home) != site
+                    || g.city.is_guard(id)
+                    || g.city.institution_job(id).is_some()
+                    || !matches!(
+                        g.city.activity(id),
+                        "At home" | "Sleeping" | "Visiting neighbors" | "Recovering"
+                    ))
+            {
+                continue;
+            }
+            let action = watched.map_or_else(|| g.city.daily_action(id), |v| v.action);
+            let previous = if bed.is_some() && matches!(g.city.activity(id), "At home" | "Sleeping")
+            {
+                g.city.daily_action_at(id, minute)
+            } else {
+                action
+            };
+            residents.push(Occupant {
+                id,
+                bed,
+                action,
+                previous,
+            });
+        }
+        let now = assign(&plan, &floor, &residents, false);
+        let before = if residents.iter().any(|x| x.action != x.previous) {
+            assign(&plan, &floor, &residents, true)
+        } else {
+            BTreeMap::new()
+        };
+        Some(Self {
+            center,
+            front,
+            side,
+            entry: plan.door - V::Z * 0.15,
+            floor,
+            now,
+            before,
+        })
+    }
+    pub(in crate::ford::meadow::view) fn contains(&self, id: u64) -> bool {
+        self.now.contains_key(&id)
+    }
+    fn rotate(&self, p: V) -> V {
+        self.side * p.x + self.front * p.z + V::Y * p.y
+    }
+    pub(in crate::ford::meadow::view) fn pose(
+        &self,
+        g: &Meadow,
+        id: u64,
+        feet: &mut V,
+        dir: &mut V,
+    ) -> Option<Pose> {
+        let &target = self.now.get(&id)?;
+        let visitor = g.visit.filter(|v| v.person == id);
+        let progress = visitor.map_or(1., |v| v.progress);
+        let leaving = visitor.is_some_and(|v| v.leaving);
+        let approach = (progress / 0.46).clamp(0., 1.);
+        if approach < 1. {
+            *dir = if leaving { self.front } else { -self.front };
+            approach_step(
+                feet,
+                self.center + self.rotate(self.entry),
+                self.front,
+                approach,
+            );
+            return Some(Pose {
+                moving: true,
+                ..Pose::default()
+            });
+        }
+        let (prior, t) = if progress < 1. {
+            (
+                Place::standing(self.entry, -V::Z, "Entering"),
+                (progress - 0.46) / 0.54,
+            )
+        } else {
+            (
+                self.before.get(&id).copied().unwrap_or(target),
+                g.clock.clamp(0., 1.),
+            )
+        };
+        let mut at = target.at;
+        let mut look = target.facing;
+        let mut sleep = if target.sleep() { 1. } else { 0. };
+        let mut moving = false;
+        let mut action = target.activity;
+        if prior.at != target.at && t < 1. {
+            let start = if prior.sleep() { 0.2 } else { 0. };
+            let finish = if target.sleep() { 0.8 } else { 1. };
+            if t < start {
+                sleep = 1. - smooth(t / start);
+                at = prior.access.lerp(prior.at, sleep);
+                look = prior.facing;
+            } else if t >= finish {
+                sleep = smooth((t - finish) / (1. - finish));
+                at = target.access.lerp(target.at, sleep);
+            } else {
+                sleep = 0.;
+                let fraction = (t - start) / (finish - start);
+                if let Some((position, direction)) =
+                    self.floor.walk(prior.access, target.access, fraction)
+                {
+                    at = position;
+                    moving = true;
+                    look = if leaving { -direction } else { direction };
+                } else {
+                    at = prior.access;
+                    action = "Waiting";
+                }
+            }
+        }
+        *feet = self.center + self.rotate(at);
+        *dir = self.rotate(look);
+        Some(gesture(
+            Homes,
+            action,
+            g.time() + noise(id as u32),
+            moving,
+            sleep,
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_bed_and_station_reachable_for_all_home_sizes() {
+        for w in 1..=4 {
+            for d in 1..=5 {
+                for n in 1..=6 {
+                    let plan = home::Plan::new(home::footprint(w as f32, d as f32).half, n);
+                    let floor = Floor::new(plan.half, &plan.obstacles);
+                    let entry = plan.door - V::Z * 0.15;
+                    for target in plan.bed_approach.iter().copied().chain([
+                        plan.hearth,
+                        plan.wash,
+                        plan.idle,
+                        plan.table,
+                        plan.table2,
+                        plan.chair,
+                        plan.companion,
+                    ]) {
+                        assert!(
+                            floor.walk(entry, target, 0.5).is_some(),
+                            "blocked {w}×{d}, {n}, {target:?}"
+                        );
+                    }
+                    let mut people: Vec<_> = (0..n)
+                        .map(|i| Occupant {
+                            id: i as u64,
+                            bed: Some(i),
+                            action: "Sleeping",
+                            previous: "Eating supper",
+                        })
+                        .collect();
+                    let beds = assign(&plan, &floor, &people, false);
+                    assert_eq!(beds.len(), n);
+                    let dinner = assign(&plan, &floor, &people, true);
+                    assert_eq!(dinner.len(), n, "{w}×{d}, {n}");
+                    for (&id, p) in &dinner {
+                        assert!(dinner
+                            .iter()
+                            .all(|(&other, q)| id == other || p.at.distance(q.at) >= 0.225));
+                        assert!(floor.walk(p.access, beds[&id].access, 0.5).is_some());
+                    }
+                    people.remove(0);
+                    let later = assign(&plan, &floor, &people, false);
+                    assert!(later.iter().all(|(id, p)| p.at == beds[id].at));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn household_shares_one_room_without_duplicate_walkers() {
+        let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+        let road = tile(42, 44).unwrap();
+        g.city.edit(road, road + 16, Road);
+        g.city.edit(road + SIDE, road + 3 * SIDE + 16, Homes);
+        for _ in 0..80 {
+            g.city.step();
+        }
+        let residents = &mut g.city.world.economy.residents;
+        let (&first, subject) = residents.iter().next().unwrap();
+        let site = subject.home;
+        let door = g.city.world.plots[&site].front;
+        let ids: Vec<_> = residents.keys().take(3).copied().collect();
+        assert!(ids.len() >= 2);
+        for id in &ids {
+            let r = residents.get_mut(id).unwrap();
+            r.home = site;
+            r.at = door;
+            r.next = door;
+            r.target = None;
+            r.blocked = false;
+            r.leisure = false;
+            r.shopping = false;
+            r.basket = 0;
+        }
+        g.city.world.ticks = 480;
+        g.paused = true;
+        g.start_observing(first);
+        g.update_visit(first, 0.);
+        let occupied = Household::new(&g, 0).unwrap();
+        for id in &ids {
+            assert!(occupied.now[id].sleep());
+        }
+        world_people(&mut g);
+        for id in &ids {
+            assert_eq!(
+                g.observation
+                    .walkers
+                    .borrow()
+                    .iter()
+                    .filter(|w| w.id == *id)
+                    .count(),
+                1
+            );
+        }
+        let second = ids[1];
+        g.start_observing(second);
+        g.update_visit(second, 0.);
+        let switched = Household::new(&g, 0).unwrap();
+        assert!(ids
+            .iter()
+            .all(|id| occupied.now[id].at == switched.now[id].at));
+    }
+}
