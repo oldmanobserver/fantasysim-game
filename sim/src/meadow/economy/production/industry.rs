@@ -104,8 +104,11 @@ fn alterations_need_a_paying_customer() {
 
 type Recipe = (Good, &'static [(Good, u16)]);
 const RECIPES: &[Recipe] = &[
-    (Coach, &[(Wagon, 1), (Cloth, 2), (Chair, 1)]),
-    (Wagon, &[(Wheel, 4), (Iron, 2), (Boards, 4)]),
+    (Coach, &[(Wagon, 1), (Cloth, 2), (Chair, 1), (Leather, 1)]),
+    (
+        Wagon,
+        &[(Wheel, 4), (Iron, 2), (Boards, 4), (Axle, 2), (Nail, 1)],
+    ),
     (Cart, &[(Wheel, 2), (Boards, 2)]),
     (Tent, &[(Boards, 1), (Cloth, 1)]),
     (Kit, &[(Good::Stone, 1), (Boards, 1)]),
@@ -186,6 +189,18 @@ impl Production {
         true
     }
     pub(super) fn commission(&mut self, site: Id, day: u64, grade: u8) {
+        // A wheel set waiting for its running gear has priority over spare wheels.
+        if grade > 0 && self.available(site, Wheel) >= 4 && self.available(site, Wagon) == 0 {
+            for g in [Axle, Nail] {
+                if self.available(site, g) < if g == Axle { 2 } else { 1 } {
+                    if let Some(&recipe) = RECIPES.iter().find(|r| r.0 == g) {
+                        if self.make(site, day, recipe) {
+                            return;
+                        }
+                    }
+                }
+            }
+        }
         for &recipe in RECIPES {
             let cap = match recipe.0 {
                 Iron | Wheel | Thread | Charcoal => 6,
@@ -209,9 +224,14 @@ fn wagon_requires_all_parts() {
     assert!(!p.make(1, 1, recipe));
     assert_eq!(p.available(1, Boards), 4);
     p.deposit(1, Iron, 2, 1);
+    p.deposit(1, Nail, 1, 2);
+    p.deposit(1, Axle, 1, 2);
+    assert!(!p.make(1, 2, recipe));
+    assert_eq!(p.consumed, 0);
+    p.deposit(1, Axle, 1, 2);
     assert!(p.make(1, 2, recipe));
     assert_eq!(p.available(1, Wagon), 1);
-    assert_eq!(p.consumed, 10);
+    assert_eq!(p.consumed, 13);
 }
 
 impl Production {
@@ -384,6 +404,18 @@ impl Production {
                 }
             }
         }
+        // Return paid goods still in the failed supplier's yard before the estate auction.
+        let pending: Vec<_> = self
+            .lots
+            .iter()
+            .filter_map(|(&key, l)| {
+                (l.carrier.is_some() && c.world.enterprises.for_sale(l.place, c.world.ticks))
+                    .then_some(key)
+            })
+            .collect();
+        for key in pending {
+            self.refund_uncollected(&mut c.world.finance, key);
+        }
         let mut listed = BTreeSet::new();
         let auctions: Vec<_> = self
             .lots
@@ -485,4 +517,69 @@ fn production_batch_traces_ingredients_after_consumption() {
     let p: Production = serde_json::from_slice(&serde_json::to_vec(&p).unwrap()).unwrap();
     assert_eq!(p.latest_batch(1).unwrap(), "D3 Chair / 1 Boards #12");
     assert!(p.available(1, Boards) == 0 && p.balanced());
+}
+
+impl Production {
+    fn refund_uncollected(&mut self, f: &mut finance::Finance, key: u64) -> bool {
+        let Some(l) = self.lots.get_mut(&key) else {
+            return false;
+        };
+        let Some(driver) = l.carrier else {
+            return false;
+        };
+        if self.picked.contains(&key)
+            || self.credit.contains_key(&l.owner)
+            || l.price <= 0
+            || !f
+                .firms
+                .get(&l.owner)
+                .is_some_and(|a| a.cash <= finance::LIMIT - l.price)
+            || !f.firms.get(&l.place).is_some_and(|a| a.cash >= l.price)
+        {
+            return false;
+        }
+        f.firms.get_mut(&l.place).unwrap().cash -= l.price;
+        f.firms.get_mut(&l.owner).unwrap().cash += l.price;
+        self.refunded += l.price as u64;
+        self.hauls.remove(&driver);
+        l.owner = l.place;
+        l.price = 0;
+        l.carrier = None;
+        true
+    }
+}
+#[test]
+fn axle_supplier_can_only_refund_before_collection() {
+    let mut c = City::new(1, [1; 5]);
+    let f = &mut c.world.finance;
+    f.firms.insert(1, Default::default());
+    f.firms.entry(2).or_default().cash = 30;
+    let mut p = Production::default();
+    let k = p.deposit(1, Axle, 2, 1);
+    assert!(p.sell(f, k, 2, 3, 1));
+    p.picked.insert(k);
+    assert!(!p.refund_uncollected(f, k));
+    p.picked.remove(&k);
+    assert!(p.refund_uncollected(f, k));
+    assert!(!p.refund_uncollected(f, k));
+    assert_eq!((f.firms[&1].cash, f.firms[&2].cash), (0, 30));
+    assert_eq!(p.available(1, Axle), 2);
+    assert!(p.hauls.is_empty());
+}
+#[test]
+fn coachworks_completes_running_gear_before_upholstery() {
+    let mut p = Production::default();
+    for (good, n) in [(Wheel, 4), (Iron, 5), (Boards, 8), (Cloth, 2), (Chair, 1)] {
+        p.deposit(1, good, n, 1);
+    }
+    for day in 1..=4 {
+        p.commission(1, day, 2);
+    }
+    assert_eq!(p.available(1, Wagon), 1);
+    assert!(!p.make(1, 5, RECIPES[0]));
+    p.deposit(1, Leather, 1, 5);
+    p.commission(1, 5, 2);
+    assert_eq!(p.available(1, Coach), 1);
+    assert_eq!(p.available(1, Wagon), 0);
+    assert!(p.balanced());
 }

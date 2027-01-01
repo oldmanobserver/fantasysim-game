@@ -96,6 +96,7 @@ pub struct Production {
     picked: BTreeSet<u64>,
     pub(super) tended: BTreeMap<Id, u16>,
     pub auctions: u64,
+    pub refunded: u64,
     pub output: u64,
     pub supplied: u64,
     pub shared_meals: u64,
@@ -768,6 +769,8 @@ impl Production {
                     &[
                         Good::Stone,
                         Ore,
+                        Axle,
+                        Nail,
                         Clay,
                         Wool,
                         Flax,
