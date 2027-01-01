@@ -272,22 +272,51 @@ pub(super) fn animate(g: &Meadow, m: &mut Mesh, visible: impl Fn(V) -> Option<f3
             (-0.37, 0.58, 2.73),
             (0.65, 0.55, 1.32),
         ];
-        for (i, (u, v, angle)) in offsets.into_iter().enumerate() {
+        use observer_sim::meadow::economy::production::Species;
+        let Some(herd) = g.city.world.economy.production.herds.get(&id) else {
+            continue;
+        };
+        for (i, ((u, v, angle), a)) in offsets.into_iter().zip(herd).enumerate() {
             if range > 25. && i > 1 {
                 break;
             }
             let p = center + along * u + out * v + V::Y * 0.012;
-            let seed = noise(id as u32 + i as u32 * 230);
+            let seed = noise(a.serial as u32);
             let phase = g.time() * (0.51 + 0.27 * seed) + seed * TAU;
             let yaw = (-out.z).atan2(-out.x) + angle + seed * 0.26;
-            if range < 16. {
-                animal(m, p, yaw, i >= 2, phase);
+            let first = m.0.len();
+            let sheep = a.species == Species::Sheep;
+            if matches!(a.species, Species::Horse | Species::Fowl) {
+                let horse = a.species == Species::Horse;
+                if horse {
+                    figures::draft_horse(m, phase, false, false);
+                } else {
+                    let body = V::Y * 0.095;
+                    let head = V::new(0.06, 0.15 + phase.sin() * 0.02, 0.);
+                    oval(m, body, V::new(0.085, 0.064, 0.05), MILK);
+                    oval(m, head, V::splat(0.033), CHESTNUT);
+                    rod(m, head, head + V::X * 0.06, 0.022, 0.005, ROSE);
+                    for side in [-0.024, 0.024] {
+                        let foot = V::Z * side;
+                        rod(m, foot, body + foot, 0.009, 0.009, CHESTNUT);
+                    }
+                }
+                let (s, c) = yaw.sin_cos();
+                for v in &mut m.0[first..] {
+                    let (x, z) = (v[0] - if horse { 0.68 } else { 0. }, v[2]);
+                    v[0] = p.x + c * x - s * z;
+                    v[1] += p.y;
+                    v[2] = p.z + s * x + c * z;
+                    smooth::turn(v, s, c, 1., 1.);
+                }
+            } else if range < 16. {
+                animal(m, p, yaw, sheep, phase);
             } else {
                 // Keep the silhouette and grazing motion at planning height.
                 let (s, c) = yaw.sin_cos();
                 let axis = V::new(c, 0., s);
                 let side = V::new(-s, 0., c);
-                let coat = if i >= 2 { MILK } else { CHESTNUT };
+                let coat = if sheep { MILK } else { CHESTNUT };
                 let belly = p + V::Y * 0.28;
                 rod(
                     m,
@@ -304,12 +333,20 @@ pub(super) fn animate(g: &Meadow, m: &mut Mesh, visible: impl Fn(V) -> Option<f3
                     neck + axis * 0.19 + V::Y * (phase.sin() * 0.08),
                     0.16,
                     0.14,
-                    if i >= 2 { INK } else { MILK },
+                    if sheep { INK } else { MILK },
                 );
                 for d in [-1., 1.] {
                     for sign in [-1., 1.] {
                         let foot = p + axis * (0.17 * d) + side * (0.075 * sign);
                         rod(m, foot, foot + V::Y * 0.24, 0.04, 0.055, INK);
+                    }
+                }
+            }
+            let growth = 0.5 + 0.5 * (a.age as f32 / a.species.maturity_days() as f32).min(1.);
+            if growth < 1. {
+                for v in &mut m.0[first..] {
+                    for j in 0..3 {
+                        v[j] = p[j] + (v[j] - p[j]) * growth;
                     }
                 }
             }
@@ -338,6 +375,30 @@ fn pastures_need_a_developed_farm() {
     g.capture("vale_pasture");
     g.hidden = occluders(&g);
     let mut herd = Mesh::default();
+    g.city.world.economy.production.herds.clear();
+    animate(&g, &mut herd, |_| Some(5.));
+    assert!(herd.0.is_empty());
+    let site = fields(&g).next().unwrap().id;
+    g.city.world.economy.production.farms.insert(
+        site,
+        observer_sim::meadow::economy::production::Holding {
+            fields: 1,
+            garden: 1,
+            barn: 1,
+            pasture: 4,
+            orchard: 1,
+            paths: 1,
+        },
+    );
+    for species in ["Horse", "Sheep", "Cattle", "Fowl"] {
+        let animal=serde_json::from_value(serde_json::json!({"serial":0,"species":species,"origin":site,"age":800,"health":100,"female":true,"training":0,"nursing":0})).unwrap();
+        g.city
+            .world
+            .economy
+            .production
+            .receive_animal(site, animal)
+            .unwrap();
+    }
     animate(&g, &mut herd, |_| None);
     assert!(herd.0.is_empty());
     animate(&g, &mut herd, |_| Some(25.));

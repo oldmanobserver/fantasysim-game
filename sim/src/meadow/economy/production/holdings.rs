@@ -214,6 +214,15 @@ pub struct Animal {
     pub training: u16,
     pub nursing: u16,
 }
+impl Species {
+    pub fn maturity_days(self) -> u32 {
+        match self {
+            Self::Fowl => 150,
+            Self::Sheep => 360,
+            Self::Cattle | Self::Horse => 720,
+        }
+    }
+}
 impl Animal {
     pub(super) fn new(species: Species, origin: Id, age: u32, female: bool) -> Self {
         Self {
@@ -298,7 +307,7 @@ impl Production {
         let mut births = vec![];
         let sires: Vec<_> = herd
             .iter()
-            .filter(|a| !a.female && a.age >= 720 && a.health > 80)
+            .filter(|a| !a.female && a.age >= a.species.maturity_days() && a.health > 80)
             .map(|a| a.species)
             .collect();
         let count = herd.len();
@@ -312,7 +321,7 @@ impl Production {
             if day.is_multiple_of(7) && self.available(site, Manure) < 12 {
                 self.deposit(site, Manure, 1, day);
             }
-            if a.age < 720 || a.health < 70 {
+            if a.age < a.species.maturity_days() || a.health < 70 {
                 continue;
             }
             a.nursing = a.nursing.saturating_sub(1);
@@ -321,7 +330,9 @@ impl Production {
                 && sires.contains(&a.species)
                 && count + births.len() < capacity
             {
-                a.nursing = 120;
+                if a.species != Species::Fowl {
+                    a.nursing = 120;
+                }
                 births.push(Animal::new(
                     a.species,
                     site,
@@ -671,4 +682,17 @@ fn drought_uses_water_by_planted_area_and_workers() {
     assert_eq!((p.available(1, Water), p.soil[&1].water), (0, 2));
     p.tend(1, 103, 3, "Drought");
     assert_eq!(p.soil[&1].water, 2);
+}
+
+#[test]
+fn hens_lay_only_after_maturity_and_feeding() {
+    let mut p = Production::default();
+    p.farms.insert(1, Holding::new(16, 4));
+    p.receive_animal(1, Animal::new(Species::Fowl, 1, 148, true))
+        .unwrap();
+    p.deposit(1, Hay, 2, 1);
+    for day in 1..=3 {
+        p.husbandry(1, day, true, 1);
+        assert_eq!(p.available(1, Eggs), if day == 1 { 0 } else { 1 });
+    }
 }

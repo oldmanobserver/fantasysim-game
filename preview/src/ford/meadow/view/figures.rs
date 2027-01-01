@@ -1326,7 +1326,7 @@ fn freight_keeps_puller_at_the_handles() {
     }
 }
 
-fn draft_horse(m: &mut Mesh, t: f32, moving: bool, harnessed: bool) {
+pub(super) fn draft_horse(m: &mut Mesh, t: f32, moving: bool, harnessed: bool) {
     let hide = [0.43, 0.154, 0.055];
     let mane = [0.078, 0.037, 0.019];
     let stride = if !moving { 0. } else { (t * TAU * 2.).sin() };
