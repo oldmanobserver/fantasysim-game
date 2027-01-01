@@ -152,10 +152,15 @@ impl City {
             let mut seen = BTreeSet::from([to]);
             let mut queue = VecDeque::from([to]);
             let mut bids = Vec::new();
+            let mut cheapest = None;
             while let Some(from) = queue.pop_front() {
                 if from != to && self.surplus(from) > 0 {
-                    if let Ok((w, _)) = self.quote_from(from, to, self.region_size().unwrap()) {
-                        bids.push((w.price * 1000 / w.units, w.due, from));
+                    if let Ok((w, path)) = self.quote_from(from, to, self.region_size().unwrap()) {
+                        let bid = (w.price * 1000 / w.units, w.due, from);
+                        if cheapest.as_ref().is_none_or(|(best, _)| bid < *best) {
+                            cheapest = Some((bid, (w, path)));
+                        }
+                        bids.push(bid);
                     }
                 }
                 for &site in &graph[&from] {
@@ -168,7 +173,16 @@ impl City {
             for (_, _, seller) in bids {
                 // Each successful bid consumes real stock, available credit and a team.
                 // A partial shipment leaves the unmet balance open to other towns.
-                if let Ok(order) = self.fill_order(seller, to, need.min(u64::from(LOAD)) as u32) {
+                // Nothing has changed since quoting the first seller.
+                // Later bids must see updated cash, credit and road traffic.
+                let demand = need.min(u64::from(LOAD)) as u32;
+                let result = if let Some((bid, offer)) = cheapest.take() {
+                    debug_assert_eq!(seller, bid.2);
+                    self.settle_offer(offer, demand)
+                } else {
+                    self.fill_order(seller, to, demand)
+                };
+                if let Ok(order) = result {
                     need -= u64::from(order.units);
                     if need == 0 {
                         break;

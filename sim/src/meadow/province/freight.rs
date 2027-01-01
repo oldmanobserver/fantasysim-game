@@ -191,7 +191,15 @@ impl City {
         if demand == 0 {
             return Err("Order already filled");
         }
-        let (mut w, road) = self.quote_from(from, dest, self.region_size().ok_or("No region")?)?;
+        let offer = self.quote_from(from, dest, self.region_size().ok_or("No region")?)?;
+        self.settle_offer(offer, demand)
+    }
+    fn settle_offer(
+        &mut self,
+        (mut w, road): (Wagon, Vec<Node>),
+        demand: u32,
+    ) -> Result<Wagon, &'static str> {
+        let (from, dest) = (w.from, w.to);
         if w.units > demand {
             w.price -= 2 * (w.units - demand);
             w.units = demand;
