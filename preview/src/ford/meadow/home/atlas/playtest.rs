@@ -26,6 +26,11 @@ fn market_six() -> Result<(), Box<dyn std::error::Error>> {
     metro_benchmark(true, (1920, 1080))
 }
 #[test]
+#[ignore = "1440p GPU and six-city market checkpoint benchmark"]
+fn market_qhd() -> Result<(), Box<dyn std::error::Error>> {
+    metro_benchmark(true, (2560, 1440))
+}
+#[test]
 #[ignore = "4K GPU and six-city market checkpoint benchmark"]
 fn market_uhd() -> Result<(), Box<dyn std::error::Error>> {
     metro_benchmark(true, (3840, 2160))

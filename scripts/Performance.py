@@ -99,7 +99,7 @@ def main():
     if args.extended:
         result.update(ladder(stress('observer-sim', ['reference_worlds', 'scale_ladder'],
                                     args.out/'scale.log')))
-        for scene in ['six_metros', 'market_six']:
+        for scene in ['six_metros', 'market_six', 'market_qhd', 'market_uhd']:
             result.update(connected(stress('observer-preview', [scene], args.out/(scene+'.log')), scene))
     (args.out/'metrics.json').write_text(json.dumps(result, indent=2), encoding='utf8')
 
