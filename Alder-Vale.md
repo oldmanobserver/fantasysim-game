@@ -15,17 +15,17 @@ Click a developed property with **Inspect** or locate it from **Buildings** (Ctr
 
 ## Try the region
 
-- **New Game → Visit Neighbours** opens paused with a real passenger booked between two settlements. Select **Follow coach**, then resume. The overhead view crosses the border, follows the stop and returns to the passenger’s home routine. Esc leaves the ride.
-- **New Game → Visit Architecture** opens the property guide on House Walk. Use the arrows to compare plots, buildings and fitted capacity. **Visit** focuses the selected property. Press the backquote key to reopen the guide during ordinary play. **Region** shows local resources, connections, family links, relief, league results and recent events. Follow coach appears during passenger trips.
-- **New Game → Visit Match Day** starts at 19:00 with an away team from the adjacent district. Inspect the professional stadium and the neighbourhood arena. Resume past 21:00 to see the result under **Region**.
-- **New Game → Free Play** starts alone. Use the map button to open another settlement or select adjacent empty land and choose **Extend current town**. Rename a settlement on the map. Fly across an extended ward boundary with W, A, S or D at surface level. Each ward keeps its own construction budget. To enable road traffic, connect both towns’ streets to matching cells on opposite sides of their shared border. For river freight, connect a riverbank road in each of two adjoining north–south districts.
+- **F1 → All examples → Neighbours** opens paused with a real passenger booked between two settlements. Select **Follow coach**, then resume. The overhead view crosses the border, follows the stop and returns to the passenger’s home routine. Esc leaves the ride.
+- **F1 → All examples → Architecture** opens the property guide on House Walk. Use the arrows to compare plots, buildings and fitted capacity. **Visit** focuses the selected property. Press the backquote key to reopen the guide during ordinary play. **Region** shows local resources, connections, family links, relief, league results and recent events. Follow coach appears during passenger trips.
+- **F1 → All examples → Match Day** starts at 19:00 with an away team from the adjacent district. Inspect the professional stadium and the neighbourhood arena. Resume past 21:00 to see the result under **Region**.
+- **New Game → Pick a Map → Start empty town** starts alone. Use the map button to open another settlement or select adjacent empty land and choose **Extend current town**. Rename a settlement on the map. Fly across an extended ward boundary with W, A, S or D at surface level. Each ward keeps its own construction budget. To enable road traffic, connect both towns’ streets to matching cells on opposite sides of their shared border. For river freight, connect a riverbank road in each of two adjoining north–south districts.
 - Inspect an eligible completed street home or shop, open **Manage property** and look for **+ Flat** or **+ Shop**. Each upper property uses the loft layer. House Walk includes a flat over a shop and a pair of businesses sharing a site.
 
 Read the [regional roadmap](docs/observer/Regions.md) for limits and the [scale measurements](docs/observer/ScaleAudit.md) for proportions.
 
 ## Follow a household on Living Street
 
-Choose **New Game → House Walk** and use the arrows at the bottom to visit eleven occupied homes, the library, hospital, brewery and workshop. The homes represent all eight ancestries. Compare the one-storey cottage with the four-storey Halfling estate and the narrow Goblin townhouse. The three largest plots use the ordinary survey and handover process with savings, improvement levels and handover dates prepared for the visit.
+Choose **F1 → All examples → House Walk** and use the arrows at the bottom to visit eleven occupied homes, the library, hospital, brewery and workshop. The homes represent all eight ancestries. Compare the one-storey cottage with the four-storey Halfling estate and the narrow Goblin townhouse. The three largest plots use the ordinary survey and handover process with savings, improvement levels and handover dates prepared for the visit.
 
 Double-click a multi-storey building to inspect it. Choose a number to uncover that floor and everything below it. **Isolate** shows only the chosen level. **Spread** separates the floors so you can compare them. **Exterior** restores the shell. Use **Page Up** and **Page Down** to change levels. Where available, **Cellar** lifts the underground room into view. These controls leave the terrain and simulation alone.
 
@@ -47,9 +47,9 @@ Every seventh crowded night an eligible household can spend 45 crowns to convert
 
 Inspect a workplace or public site for its physical places. A seat, guest bed or workbench measures simultaneous space. Daily service can cover multiple rounds. The hospital has ten ward beds and three exam tables, with a base daily capacity of 116 before staffing and local adjustments. Tavern dining totals include the patio.
 
-Choose **New Game → Visit Match Day** to watch seven-a-side professional Skyball at 19:00. Each side has a keeper, two defenders, two midfielders and two forwards. Zoom in along the street for the locker rooms, food stalls and horse and carriage parking. Pan left to the neighborhood arena for three-a-side Skyball and the tavern across the road. The club supplies stand-ins for vacant places. Resume the game to watch the fixture finish at 21:00.
+Choose **F1 → All examples → Match Day** to watch seven-a-side professional Skyball at 19:00. Each side has a keeper, two defenders, two midfielders and two forwards. Zoom in along the street for the locker rooms, food stalls and horse and carriage parking. Pan left to the neighborhood arena for three-a-side Skyball and the tavern across the road. The club supplies stand-ins for vacant places. Resume the game to watch the fixture finish at 21:00.
 
-Choose **New Game → Living Street**. A separate four-level town opens paused on a family home. Resume and keep the house in view until supper at about 18:24, or follow a resident to work and back. A toddler naps after lunch. Older children can go to school if a classroom is staffed, reachable, open to them and has a place available.
+Choose **F1 → All examples → Living Street**. A separate four-level town opens paused on a family home. Resume and keep the house in view until supper at about 18:24, or follow a resident to work and back. A toddler naps after lunch. Older children can go to school if a classroom is staffed, reachable, open to them and has a place available.
 
 Double-click a resident or choose one in **People**. Use **F4** to cycle through close follow, first person and overhead. In close follow or first person, **L** toggles the eight most recent activity changes observed during this follow session. **V** hides or restores the interface. **Esc** leaves follow. Changing the camera does not make time pass or award food, wages or work.
 
@@ -57,7 +57,7 @@ Double-click a resident or choose one in **People**. Use **F4** to cycle through
 
 New Free Play games prefer two tiles of frontage and three of depth for automatic surface housing. Paint a continuous residential block along a connected road. Leave at least two tiles of depth for a separate sleeping area. Narrow strips still support compact homes. A new single-tile home has two ordinary places. Larger family plans can seat six. Existing towns retain their original placement and occupancy policy. New furniture and actions apply when inspecting those homes too.
 
-On **New Game**, change **Free Play arrivals** to **All eight peoples** before starting Free Play to add Gnomes, Halflings, Draconians, Orcs and Goblins to the original Humans, Dwarves and Elves. The visit already includes all eight. Use the housing brush to prefer or restrict applicants. A family can inherit more than one ancestry. Its building can keep the local architecture when the family changes. A district preference does not block ordinary public travel.
+On **New Game → Pick a Map**, change **3 peoples** to **All eight peoples** before starting Free Play to add Gnomes, Halflings, Draconians, Orcs and Goblins to the original Humans, Dwarves and Elves. The visit already includes all eight. Use the housing brush to prefer or restrict applicants. A family can inherit more than one ancestry. Its building can keep the local architecture when the family changes. A district preference does not block ordinary public travel.
 
 ### What to look for
 
@@ -145,9 +145,21 @@ Open a resident's journal to see their favourite sport, role and wins. Clubs dra
 
 Each ground starts with a local event. Open exports and establish a route to Haven or a freight gate for Copperdeep. Isolation, disputes and embargoes can prevent visits. If no route is open, clubs play locally and keep their league points. A visiting club takes the second team or the last two individual slots. Three qualifying visits lead to a final against the strongest available challenger. A win earns three points and a draw earns one. Qualifying points break a drawn final, with the visitor winning a level tie. The venue keeps the last champion as a new season begins.
 
+## Finding your way
+
+On first launch choose New Game, Settings or Quit. Continue and Load Game appear when the game finds a playable town. Find the World Atlas under New Game → Pick a Map.
+
+Press **F1** in a town to pause and open the Field Guide. Select a subject and choose **Show me** to look around your own town. **Practice** opens a separate checkpoint. **All examples** includes First Winter, The Coach Yard, Two Foundings and Founders' Day. Use **Town tips** to switch occasional suggestions on or off. For testing, F12 on the title screen opens the visit catalogue directly.
+
+### Older maps found
+
+At startup the game checks the six local slots and the autosave, including backup files. A playable backup keeps its slot available. **Keep files** or Escape leaves older maps in place. The notice will return next launch. An unavailable autosave blocks automatic saving for local towns. Use a free manual slot instead.
+
+**Remove older maps** moves all recognized incompatible saves shown in the notice to individual **old-map-** recovery folders inside their slot directories. This frees their slots. Unknown or unreadable files stay in place. The notice does not manage linked World Atlas saves.
+
 ## First Settlement
 
-Choose **New Settlement → First Settlement → Begin guided journey**. The default expedition has two Homesteader families with mixed ancestry. Review names, ages and work before setting out. The buttons let you change the expedition, people, skills, cargo and campsite. Wilderness, Homesteaders, Merchants, Religious settlement and Refugees bring different supplies. A sponsored colony requires an actual sponsor in a developed region.
+Choose **New Game → Tutorial Map**. The default expedition has two Homesteader families with mixed ancestry. Select a settler in the camp list to begin. For a custom start, use **New Game → Pick a Map → Choose settlers**. Wilderness, Homesteaders, Merchants, Religious settlement and Refugees bring different supplies. A sponsored colony requires an actual sponsor in a developed region.
 
 Start paused. Select a name in the camp list on the right, then choose **Next**. **Hint** explains how that settler's tradition relates to the land. The camp shows packed weight and unpacked stores separately. Resume time to watch adults unload and set up shelters. Keep an eye on supplies before advancing several days.
 
@@ -170,7 +182,7 @@ Start paused. Select a name in the camp list on the right, then choose **Next**.
 
 ## Quick Start and town planning
 
-Start **New Settlement → Quick Start / Town Planning** for the road walkthrough. Follow the gold target. Cyan marks the currently inspected property. Some choices are locked during guided steps. After graduation the same town stays open, paused, with normal controls available.
+Start **F1 → Practice list → Town planning** for the road walkthrough. Follow the gold target. Cyan marks the currently inspected property. Some choices are locked during guided steps. After graduation the same town stays open, paused, with normal controls available.
 
 **Explore your settlement** starts after the clinic. Time runs briefly, then pauses for six required camera exercises. Drag with the right mouse button or press W, A, S or D. Zoom in and out with the wheel or the plus and minus keys. Turn with Q or E or drag sideways with the middle mouse button. Move, rotate and zoom in either direction at any time. Perform the requested movement once to unlock Continue. Moving back keeps your credit. Click Continue or press Enter when ready after each pan, zoom and rotation exercise. Press G or click Reset. Double-click the highlighted cottage or press Enter to focus on it. Choose **Continue to school** to return to the street. Find Camera controls in the F1 Guide during free play.
 
@@ -196,7 +208,7 @@ All 16 planning chapters use the town you began in Quick Start. Select **Chapter
 
 Use **Show me how** for a target outline in later lessons. **City needs** shows current staffing and demand. Inspect a site during construction when prompted. **Exit** returns you to free play with the town paused. Keep roads connected and allow workers to reach their jobs.
 
-**Tutorial chapters** also offers eleven independent practice scenarios. These use separate towns and checkpoints for experiments. The Planning entry starts a fresh town. To continue your existing journey, load its save and use F1.
+**Practice towns** also offers eleven independent practice scenarios. These use separate towns and checkpoints for experiments. The Planning entry starts a fresh town. To continue your existing journey, load its save and use F1.
 
 ## Free play
 
@@ -215,7 +227,7 @@ For a disruption test, try a temporary road closure in a separate save. Watch de
 
 ## Exploring the new build
 
-Choose **New Settlement**. Quick Start keeps the original valley. First Settlement offers terrain choices on the expedition screen. For Free Play, click Terrain to cycle through Alder Vale, High ridges and Low meadows. Each town remembers its contours. The protected river, resources and construction rules remain common to all three. The terrain control changes the shape of the land within the valley.
+Choose **New Game → Pick a Map**. Tutorial Map uses a preset site. For Free Play, click Terrain to cycle through Alder Vale, High ridges and Low meadows. Each town remembers its contours. The protected river, resources and construction rules remain common to all three. The terrain control changes the shape of the land within the valley.
 
 Use **Inspect** on clear surface land to check the local height and distance along the row to the river. Choose road or Choose zone selects a tool. Draw on the map to commit the work. A road alone does not guarantee a home will be built. Check demand and let time run. On a developed street look for copper and slate steps on dwarf rooflines and paired green leaves on elf ridges. The roof reflects the builders, even if a new family moves in.
 
@@ -606,9 +618,9 @@ Choose **Offer aid pact** to arrange daily support with the parent town. A counc
 
 **Disconnect** exports a standalone town. The buildings and residents remain. Village funds merge into the town treasury and the Connected Realms administration ends. Save the connected world before experimenting with removal or restoration.
 
-## Tutorial chapters
+## Practice towns
 
-Choose **Tutorial chapters** from the main menu, New Game or the F1 guide. All eleven chapters are unlocked from the start. If you already have a town open, it waits in memory while you practice. Return through **Back > Return to Town**. Save your regular town before quitting the application.
+In a town choose **F1 → Practice list**. All eleven chapters are unlocked from the start. If you already have a town open, it waits in memory while you practice. Return through **Back > Return to Town**. Save your regular town before quitting the application.
 
 | Chapter | What to try |
 | --- | --- |
@@ -628,7 +640,7 @@ Follow the gold outlines. Enter activates the highlighted button. As guidance fa
 
 **Continue learning** picks up an active chapter first. The chapter list shows difficulty and estimated time. Each recap offers an optional challenge. Click an answer or press 1, 2 or 3. In chapters 1, 2 and 5, finish the map task after answering. Completing the challenge earns **Mastered**. You can finish without answering and revisit the challenge later. Continuing to the next chapter picks up its saved progress.
 
- **Save and exit** returns to the list. **Skip** or Esc marks the chapter skipped while keeping your place. **Resume** reopens the last saved step. For a timed step, press Resume in the top bar to continue the clock. **Replay** starts that chapter over and asks before replacing an unfinished attempt. A completed chapter keeps its completion credit during replay. Each practice town has its own checkpoint outside the six town slots. The separate **New Settlement → Quick Start / Town Planning** walkthrough still lets you keep playing the town you build.
+ **Save and exit** returns to the list. **Skip** or Esc marks the chapter skipped while keeping your place. **Resume** reopens the last saved step. For a timed step, press Resume in the top bar to continue the clock. **Replay** starts that chapter over and asks before replacing an unfinished attempt. A completed chapter keeps its completion credit during replay. Each practice town has its own checkpoint outside the six town slots. The separate **F1 → Practice list → Town planning** walkthrough still lets you keep playing the town you build.
 
 ## Optional advisor
 
@@ -888,7 +900,7 @@ Start fresh with the normal 20,000 crowns. The save folder is Meadow-v16 and the
 
 ## Home and local saves
 
-Choose **New Settlement** for a guided First Settlement or empty Free Play. Both start paused. The village behind the title is a preview. **Continue** opens the latest verified local town. Use the mouse or arrow keys and Enter. Esc goes back.
+Choose **New Game** for **Tutorial Map** or **Pick a Map**. Both start paused. The village behind the title is a preview. **Continue** opens the latest verified local town. Use the mouse or arrow keys and Enter. Esc goes back.
 
 In town, click **Menu** or press **Home** to hold the simulation, change settings or return to play. **Quit** and closing the Alder Vale window ask for confirmation. Save before quitting or switching towns. Autosave is off by default. In Settings > Gameplay, choose 5, 10 or 15 minutes of active town play. Load autosave has its own entry alongside the six manual slots.
 

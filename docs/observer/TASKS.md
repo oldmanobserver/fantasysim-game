@@ -1,5 +1,13 @@
 # Fantasy Observer | Session tracker
 
+## Title, teaching, Field Guide and save recovery | 1 January 2027
+
+Game a5a71f0 through d417285 plus this documentation. Sibling content 5caf9e4 unchanged. See Alder-Vale.md, preview/src/ford/meadow/{home,access,pioneers,discovery}, sim/src/meadow.rs and sim/src/meadow/exchange/obsolete.rs. Launch target/release/fantasy-observer.exe → New Game → Tutorial Map. Press F1 for practice and examples. World Atlas is under Pick a Map.
+
+Phase checks followed by locked workspace tests (1,165 passed, 58 ignored, zero failures), formatting and strict workspace Clippy. Ran the ignored capture_first_settlement separately and checked title, older maps, new game, map picker, camp and Field Guide at 1280×720. Release --visit-check exited zero with 18 images. Evidence in target/{fullMenus.log,lintMenus.log,guidegpu.log,buildMenus.log,visitsMenus}. Release SHA-256 94AF4211F75C232777F06D76BEFC9E6662E2C6694C0409CDE1C3C5181C633478.
+
+Before rollout, check copies of actual prior builds' saves. Tests used generated old records. Keep preserves unavailable local saves and blocks local autosave when its slot is unavailable. Removal requires a recognized incompatible slot and archives files in place. Atlas registries and unverifiable files are excluded. Further review should include large text and other resolutions.
+
 ## First Settlement | 1 January 2027
 
 [AR through AY acceptance review](FirstSettlement.md). Game 8d28c42 to 7ca4ba2 plus documentation, sibling content 5caf9e4 unchanged. Launch target/release/fantasy-observer.exe and choose New Settlement → First Settlement. Updated preview menus, inspectors, voice, guided lessons and tests, sim town save data and election query, and Alder-Vale.md.
