@@ -288,6 +288,7 @@ fn treasury(c: &mut Board, g: &Meadow) {
     if g.lesson.is_some() && g.training.number != 0 {
         actions(
             c,
+            g,
             "Practice",
             &[
                 ("Economy", Tray(22)),

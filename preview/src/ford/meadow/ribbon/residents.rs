@@ -188,7 +188,7 @@ fn portrait(c: &mut Canvas<Button>, id: u64, heritage: u8, elder: bool) {
 pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
     let city = &g.city;
     let Some(who) = city.journal_id(g.selected, g.resident_index) else {
-        actions(c, "Residents", &[("Council", Tray(9))]);
+        actions(c, g, "Residents", &[("Council", Tray(9))]);
         ledger(
             c,
             "Resident journal",

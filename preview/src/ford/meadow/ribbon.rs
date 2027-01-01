@@ -265,6 +265,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ledger(c, "Foreign relations", &city.diplomacy_lines());
         actions(
             c,
+            g,
             "Diplomacy",
             &[
                 ("Neighbors", Tray(30)),
@@ -301,7 +302,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             ("Families", Tray(17)),
             ("Council", Tray(9)),
         ]);
-        actions(c, "Advisors", &list);
+        actions(c, g, "Advisors", &list);
     }
     if g.tray == 13 || (16..=21).contains(&g.tray) {
         let (title, lines) = match g.tray {
@@ -316,6 +317,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ledger(c, title, &lines);
         actions(
             c,
+            g,
             "Town life",
             &[
                 ("Households", Tray(13)),
@@ -337,6 +339,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ledger(c, "Economic cycles", &city.cycle_lines());
         actions(
             c,
+            g,
             "Recovery",
             &[
                 ("Bridge fund 200", BridgeAid),
@@ -350,6 +353,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ledger(c, "Public budgets", &city.budget_lines());
         actions(
             c,
+            g,
             "Departments",
             &[
                 ("Roads", Department(D::Roads)),
@@ -366,6 +370,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ledger(c, "Enterprises", &city.enterprise_lines(g.selected));
         actions(
             c,
+            g,
             "Businesses",
             &[
                 (
@@ -394,6 +399,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ledger(c, "Copperdeep quotes", &city.exchange_lines());
         actions(
             c,
+            g,
             "Trade orders",
             &[
                 ("Set gate", SetGate),
@@ -408,6 +414,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ledger(c, "Production", &city.textile_lines(g.selected));
         actions(
             c,
+            g,
             "Economy",
             &[
                 ("Seasons", Tray(33)),
@@ -424,6 +431,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ledger(c, "Local competition", &city.competition_lines(g.selected));
         actions(
             c,
+            g,
             "Market rules",
             &[
                 ("Production", Tray(22)),
@@ -438,6 +446,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ledger(c, "Council hearings", &city.event_lines());
         actions(
             c,
+            g,
             "Decisions",
             &[
                 ("Choose A", Goal(ambitions::Action::EventA)),
@@ -454,6 +463,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ledger(c, "Mana economy", &city.mana_lines());
         actions(
             c,
+            g,
             "Magic",
             &[
                 ("Cycle casting", Casting),
@@ -473,6 +483,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ledger(c, "Temple & tradition", &city.rites_lines());
         actions(
             c,
+            g,
             "Festivals",
             &[
                 ("Festival on/off", Festival),
@@ -486,6 +497,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ledger(c, "Copperdeep border", &city.frontier_lines());
         actions(
             c,
+            g,
             "Frontier",
             &[
                 ("Buy land   420", March(A::Buy)),
@@ -504,6 +516,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ledger(c, "Local alliances", &city.alliance_lines());
         actions(
             c,
+            g,
             "Charters",
             &[
                 ("Frontier", Tray(32)),
@@ -547,6 +560,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ledger(c, "Nearby realms", &city.neighbor_lines());
         actions(
             c,
+            g,
             "Neighbors",
             &[
                 (
@@ -591,6 +605,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ledger(c, "Seasons & crops", &city.season_lines());
         actions(
             c,
+            g,
             "Seasons",
             &[
                 ("Farm aid on/off", FarmAid),
@@ -603,6 +618,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ledger(c, "Emergencies", &city.crisis_lines());
         actions(
             c,
+            g,
             "Crises",
             &[
                 ("Next hazard", Respond(crises::Action::Next)),
@@ -624,6 +640,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ledger(c, "Factions & votes", &city.politics_lines());
         actions(
             c,
+            g,
             "Politics",
             &[
                 ("Concessions 60", Concessions),
@@ -639,6 +656,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
     if g.tray == 36 {
         actions(
             c,
+            g,
             "Living goals",
             &[
                 ("City goals", Tray(8)),
@@ -655,6 +673,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ledger(c, "Associations", &a.lines());
         actions(
             c,
+            g,
             "Civic life",
             &[
                 (
@@ -680,6 +699,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ledger(c, "Peoples", &city.culture_lines(g.selected));
         actions(
             c,
+            g,
             "Community",
             &[
                 ("Associations", Tray(43)),
@@ -703,6 +723,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ledger(c, "Council & households", &city.society_lines(g.selected));
         actions(
             c,
+            g,
             "Civic policies",
             &[
                 ("Peoples", Tray(27)),
@@ -807,7 +828,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             8 => commands.push(("Next tradition", Legacy(A::Tradition))),
             _ => {}
         }
-        actions(c, "City goals", &commands)
+        actions(c, g, "City goals", &commands)
     }
     if g.tray == 7 {
         frame(c, [14., 63., 269., 557.]);
@@ -857,6 +878,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ledger(c, "Credit & property", &city.banking_lines(g.selected));
         actions(
             c,
+            g,
             "Banking",
             &[
                 ("Switch lender", Bank(Lender)),
@@ -880,6 +902,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ledger(c, title, &city.estate_history(g.selected));
         actions(
             c,
+            g,
             "Estate maps",
             &[
                 ("House history", Tray(201)),
@@ -899,6 +922,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         );
         actions(
             c,
+            g,
             "Families",
             &[
                 ("House history", Tray(201)),
@@ -917,6 +941,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             .is_some_and(|m| m.development);
         actions(
             c,
+            g,
             "Property",
             &[
                 (
@@ -940,6 +965,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ledger(c, "Home market", &city.residential_lines(g.selected));
         actions(
             c,
+            g,
             "Housing",
             &[
                 (
@@ -969,6 +995,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
         ledger(c, "Municipal leases", &city.lease_lines(g.selected));
         actions(
             c,
+            g,
             "Ground rent",
             &[
                 ("Surface", Unit(0)),
@@ -1380,7 +1407,13 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
     frame(c, [start - 7., 644., width + 14., 65.]);
     for (i, (s, b, pic)) in tools.into_iter().enumerate() {
         let x = start + i as f32 * 78.;
-        let on = matches!(b,Tray(i) if g.tray==i) || matches!(b,Tool(t) if g.tray==0 && g.tool==t);
+        let section = match g.tray {
+            36 => 8,
+            15 => 9,
+            13 | 16..=21 => 5,
+            other => other,
+        };
+        let on = matches!(b,Tray(i) if section==i) || matches!(b,Tool(t) if g.tray==0 && g.tool==t);
         let bounds = [x, 648., 76., 56.];
         c.buttons.push((bounds, b));
         c.panel(bounds, if on { [0.115, 0.071, 0.027] } else { BG });
@@ -1398,7 +1431,8 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
 }
 fn ledger(c: &mut Canvas<Button>, title: &str, lines: &[String]) {
     frame(c, [906., 64., 360., 526.]);
-    c.text(922., 81., 2, title, GOLD);
+    c.rect([906., 75., 3., 30.], GOLD);
+    c.fitted(922., 81., 329., 2, title, GOLD);
     for (i, line) in lines.iter().take(18).enumerate() {
         let y = 117. + i as f32 * 25.;
         if i.is_multiple_of(2) {
@@ -1407,12 +1441,33 @@ fn ledger(c: &mut Canvas<Button>, title: &str, lines: &[String]) {
         c.fitted(922., y, 329., 0, line, if i == 0 { GOLD } else { WHITE });
     }
 }
-fn actions(c: &mut Canvas<Button>, title: &str, list: &[(&str, Button)]) {
+fn selected_page(tray: u8, goals: u8, button: Button) -> bool {
+    match button {
+        Tray(i) => tray == i,
+        GoalsPage(i) => tray == 8 && goals == i,
+        _ => false,
+    }
+}
+
+#[test]
+fn selection_follows_page_without_highlighting_commands() {
+    assert!(selected_page(8, 0, GoalsPage(0)));
+    assert!(!selected_page(8, 1, GoalsPage(0)));
+    assert!(!selected_page(18, 0, GoalsPage(0)));
+    assert!(selected_page(18, 0, Tray(18)));
+    assert!(!selected_page(8, 0, Goal(ambitions::Action::Accept)));
+}
+fn actions(c: &mut Canvas<Button>, g: &Meadow, title: &str, list: &[(&str, Button)]) {
     let spacing = if list.len() > 13 { 36. } else { 39. };
     frame(c, [14., 64., 201., 55. + list.len() as f32 * spacing]);
     c.text(27., 79., 2, title, GOLD);
     for (i, (s, b)) in list.iter().enumerate() {
-        c.button([23., 107. + spacing * i as f32, 183., 34.], s, *b, false)
+        c.button(
+            [23., 107. + spacing * i as f32, 183., 34.],
+            s,
+            *b,
+            selected_page(g.tray, g.goals, *b),
+        )
     }
 }
 impl Meadow {
