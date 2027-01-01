@@ -567,11 +567,10 @@ impl Meadow {
                         );
                     }
                     let feed = cargo.horses + cargo.livestock.div_ceil(4);
-                    let feed_text = if feed == 0 {
-                        "No livestock".into()
-                    } else {
-                        format!("{} days fodder", cargo.fodder / feed)
-                    };
+                    let feed_text = cargo.fodder.checked_div(feed).map_or_else(
+                        || "No livestock".into(),
+                        |days| format!("{days} days fodder"),
+                    );
                     c.fitted(
                         656.,
                         420.,
