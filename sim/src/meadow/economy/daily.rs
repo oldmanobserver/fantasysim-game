@@ -14,6 +14,75 @@ impl City {
             }
             return self.daily_action_at(id, self.minute());
         }
+        if let Some(site) = r.job.filter(|&j| {
+            r.target == Some(j)
+                && !r.shopping
+                && !r.leisure
+                && !r.blocked
+                && r.at == r.next
+                && self.door(j) == Some(r.at)
+        }) {
+            if !self.on_duty(id) && !self.recovering(id) && r.basket == 0 {
+                if let Some(hours) = self
+                    .working_hours(id)
+                    .filter(|h| h.contains(&self.minute()))
+                {
+                    let elapsed = self.minute() - hours.start;
+                    let ending = hours.end - self.minute() <= 24;
+                    let role = self.world.lots[&site].kind;
+                    if ending {
+                        return match role {
+                            School => "Marking lessons",
+                            Clinic => "Preparing handover",
+                            Farms => "Putting tools away",
+                            Commerce => "Counting receipts",
+                            _ => "Cleaning tools",
+                        };
+                    }
+                    return match role {
+                        Farms if self.crop_percent() == 0 => "Maintaining tools",
+                        Farms => match self.site_label(site) {
+                            "Mushroom farm" => "Tending mushroom beds",
+                            "Orchard" => "Tending fruit trees",
+                            _ if elapsed < 48 => "Checking fields",
+                            _ => "Working the fields",
+                        },
+                        Industry => match self.site_label(site) {
+                            "Ore mine" => "Mining ore",
+                            "Quarry" => "Cutting stone",
+                            "Resin grove" => "Collecting resin",
+                            "Woodcraft studio" => "Shaping wood",
+                            "Forge" => "Working the forge",
+                            _ if elapsed < 36 => "Preparing a workbench",
+                            _ => "Crafting goods",
+                        },
+                        School if elapsed < 30 => "Preparing lessons",
+                        School => "Teaching",
+                        Clinic => match self.clinic_wing(site) {
+                            Some(services::Wing::Ward) => "Making ward rounds",
+                            Some(services::Wing::Trauma) => "Checking trauma supplies",
+                            None => "Preparing remedies",
+                        },
+                        Commerce => match self.venue_kind(site) {
+                            "Bakery" => match elapsed % 144 {
+                                0..=39 => "Kneading dough",
+                                40..=71 => "Preparing trays",
+                                72..=119 => "Baking bread",
+                                _ => "Cooling loaves",
+                            },
+                            "Brewery" => "Tending the vats",
+                            "Banquet hall" => "Setting tables",
+                            "Tea house" => "Brewing tea",
+                            "Restaurant" if elapsed < 60 => "Preparing meals",
+                            "Market" if elapsed < 36 => "Stocking stalls",
+                            "Market" => "Tending a stall",
+                            _ => action,
+                        },
+                        _ => action,
+                    };
+                }
+            }
+        }
         action
     }
 
@@ -154,4 +223,28 @@ mod tests {
         c.world.economy.stock.insert(home, 0);
         assert_ne!(c.daily_action_at(person, 750), "Eating lunch");
     }
+}
+
+#[test]
+fn a_day_on_living_street_is_observation_independent() -> Result<(), String> {
+    let mut town = City::living_street([36, 12, 16, 30, 24])?;
+    let mut control = City::living_street(town.capacity)?;
+    let mut seen = std::collections::BTreeSet::new();
+    for tick in 0..720 {
+        for &id in town.world.economy.residents.keys() {
+            seen.insert(town.daily_action(id));
+        }
+        town.step();
+        control.step();
+        if tick % 120 == 0 {
+            let save = town.encode()?;
+            assert_eq!(save, control.encode()?);
+            town.restore(&save)?;
+        }
+    }
+    println!("Living Street activities {seen:?}");
+    assert!(seen.contains("Studying") && seen.contains("Sleeping"));
+    assert!(seen.contains("Teaching") && seen.contains("Washing"));
+    assert_eq!(town.encode()?, control.encode()?);
+    Ok(())
 }
