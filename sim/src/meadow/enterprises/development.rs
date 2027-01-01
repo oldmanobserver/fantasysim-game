@@ -338,6 +338,7 @@ impl City {
         w.banking.move_firm(old, new);
         rekey(&mut w.capital.projects, old, new);
         rekey(&mut w.finance.firms, old, new);
+        rekey(&mut w.finance.leases, old, new);
         w.finance.firms.insert(old, Default::default());
         for a in w.finance.households.values_mut() {
             for seller in a.suppliers.iter_mut().flatten() {

@@ -6,6 +6,10 @@ pub(in crate::meadow) struct Lease {
     rate: i64,
     #[serde(default)]
     deposit: i64,
+    #[serde(default)]
+    arrears: i64,
+    #[serde(default)]
+    defaulted: bool,
     paid: i64,
     total: i64,
     waived: i64,
@@ -14,6 +18,11 @@ pub(in crate::meadow) struct Lease {
 // reaching the surface have a surface key, even after a stair detour.
 fn accessible(plot: &Plot, network: &[Id]) -> bool {
     network[plot.front as usize] < PLANE
+}
+impl Lease {
+    pub(in crate::meadow) fn defaulted(&self) -> bool {
+        self.defaulted
+    }
 }
 impl Finance {
     pub(super) fn collect_rent(
@@ -24,6 +33,7 @@ impl Finance {
     ) -> i64 {
         let mut collected = 0;
         for (&id, contract) in &mut self.leases {
+            let commercial = self.firms.contains_key(&id);
             let Some(home) = self
                 .households
                 .get_mut(&id)
@@ -31,18 +41,36 @@ impl Finance {
             else {
                 continue;
             };
-            let due = contract.rate * days;
-            let paid = if accessible(&plots[&id], network) {
-                due.min(home.cash.max(0))
-            } else {
+            let due = if contract.defaulted {
                 0
+            } else {
+                contract.rate * days
             };
+            if !accessible(&plots[&id], network) {
+                contract.paid = 0;
+                contract.waived += due;
+                continue;
+            }
+            let paid = (due + contract.arrears).min(home.cash.max(0));
             home.cash -= paid;
             contract.paid = paid;
             contract.total += paid;
-            contract.waived += due - paid;
             collected += paid;
+            if commercial {
+                contract.arrears += due - paid;
+                if !contract.defaulted && contract.arrears >= 3 * contract.rate {
+                    // Deposit cash was posted on signing. Applying it is a
+                    // change in liability, never a second treasury receipt.
+                    contract.defaulted = true;
+                    contract.arrears -= contract.deposit;
+                    contract.total += contract.deposit;
+                    contract.deposit = 0;
+                }
+            } else {
+                contract.waived += due - paid;
+            }
         }
+        self.leases.retain(|_, l| !l.defaulted || l.arrears > 0);
         collected
     }
 }
@@ -60,11 +88,20 @@ impl City {
         f.leases.iter().all(|(&id, l)| {
             self.lease_home(id)
                 && (1..=3).contains(&l.rate)
-                && l.deposit == if f.firms.contains_key(&id) { l.rate } else { 0 }
+                && l.deposit
+                    == if f.firms.contains_key(&id) && !l.defaulted {
+                        l.rate
+                    } else {
+                        0
+                    }
+                && (0..=LIMIT).contains(&l.arrears)
+                && (!l.defaulted || l.arrears > 0)
+                && (l.arrears == 0 || f.firms.contains_key(&id))
                 && (0..=LIMIT).contains(&l.total)
                 && (0..=LIMIT).contains(&l.waived)
                 && (0..=l.total).contains(&l.paid)
-                && l.total + l.waived <= f.through.saturating_mul(3).min(LIMIT as u64) as i64
+                && l.total + l.waived + l.arrears
+                    <= f.through.saturating_mul(3).min(LIMIT as u64) as i64
         })
     }
     pub fn lease_rate(&mut self, selected: Option<Id>, rate: i64) -> &'static str {
@@ -91,6 +128,9 @@ impl City {
         // Shops post a refundable one-day bond with the municipality. Repricing
         // moves only the difference. A failed refund leaves the lease intact.
         let f = &self.world.finance;
+        if f.leases.get(&id).is_some_and(|l| l.arrears > 0) {
+            return "Settle overdue rent before changing the lease.";
+        }
         let posted = f.leases.get(&id).map_or(0, |l| l.deposit);
         let deposit = if f.firms.contains_key(&id) { rate } else { 0 };
         let change = deposit - posted;
@@ -166,6 +206,13 @@ impl City {
             if let Some(l) = f.leases.get(&id) {
                 lines.push(format!("    Rent {} / day    Last paid {}", l.rate, l.paid));
                 lines.push(format!("    Paid {}    Waived {}", l.total, l.waived));
+                if l.arrears > 0 {
+                    lines.push(format!(
+                        "    {} / {} due",
+                        if l.defaulted { "Default" } else { "Late" },
+                        l.arrears
+                    ));
+                }
                 if l.deposit > 0 {
                     let crew = self
                         .world
@@ -196,8 +243,8 @@ impl City {
             [
                 "Only the marked unit changes.",
                 "Food and tax come first.",
-                "No surface path or cash?",
-                "Unpaid rent is waived daily.",
+                "Lost access waives rent.",
+                "Firms default at 3 days due.",
             ]
             .map(String::from),
         );
@@ -326,5 +373,36 @@ fn workshop_pays_its_own_municipal_lease() -> Result<(), String> {
         .lease_lines(Some(shop))
         .iter()
         .any(|s| s.contains("Rent 2")));
+    Ok(())
+}
+#[test]
+fn shop_bond_offsets_arrears_once_then_receivers_settle() -> Result<(), String> {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let a = tile(44, 46).unwrap();
+    c.author(creator::Action::Village, a, a)?;
+    while c.day() < 3 {
+        c.step();
+    }
+    let id = *c
+        .world
+        .finance
+        .firms
+        .keys()
+        .find(|&&id| c.world.lots[&id].kind == Commerce && c.world.finance.firms[&id].cash > 3)
+        .unwrap();
+    c.lease_rate(Some(id), 2);
+    let f = &mut c.world.finance;
+    f.firms.get_mut(&id).unwrap().cash = 0;
+    let plots = &c.world.plots;
+    assert_eq!(f.collect_rent(plots, &c.network, 3), 0);
+    assert!(f.leases[&id].defaulted());
+    assert_eq!(f.leases[&id].arrears, 4);
+    assert_eq!(f.collect_rent(plots, &c.network, 2), 0);
+    assert_eq!(f.leases[&id].arrears, 4);
+    f.firms.get_mut(&id).unwrap().cash = 7;
+    assert_eq!(f.collect_rent(plots, &c.network, 1), 4);
+    assert!(!f.leases.contains_key(&id));
+    assert_eq!(f.collect_rent(plots, &c.network, 1), 0);
+    assert_eq!(f.firms[&id].cash, 3);
     Ok(())
 }

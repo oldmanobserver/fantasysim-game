@@ -505,7 +505,9 @@ impl City {
                     f.outside -= investment;
                     account.cash += investment;
                 }
-                if account.cash >= 4 * PAYROLL || w.banking.city_owned(id) {
+                if (account.cash >= 4 * PAYROLL || w.banking.city_owned(id))
+                    && !f.leases.get(&id).is_some_and(|l| l.defaulted())
+                {
                     book.building.vacant = false;
                     book.bankrupt = None;
                     roll.rescues += 1;
@@ -521,7 +523,7 @@ impl City {
                     || !w.society.open(id)
                     || w.capital.projects.contains_key(&id));
             book.short = if short { book.short + 1 } else { 0 };
-            if book.short == 3 {
+            if book.short == 3 || f.leases.get(&id).is_some_and(|l| l.defaulted()) {
                 book.interrupted = 0;
                 book.training = 0;
                 book.bankrupt = Some(now);
