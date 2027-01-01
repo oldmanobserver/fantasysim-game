@@ -166,6 +166,23 @@ impl Production {
 impl City {
     pub fn production_summary(&self, id: Id) -> String {
         let p = &self.world.economy.production;
+        if let Some(f) = p.farms.get(&id) {
+            return if let Some(days) = p.feed_days(id) {
+                format!(
+                    "{} grazing · {} draft · {}d feed",
+                    f.pasture,
+                    p.spare_horses(id),
+                    days
+                )
+            } else {
+                format!(
+                    "{} fields · {} seed · {} dried",
+                    f.fields,
+                    p.available(id, Seed),
+                    p.available(id, Dried)
+                )
+            };
+        }
         p.lots
             .values()
             .find(|l| l.place == id)
@@ -318,7 +335,7 @@ impl Production {
                     .world
                     .camp
                     .as_ref()
-                    .is_some_and(|camp| camp.stores.horses + camp.stores.livestock > 0)
+                    .is_some_and(|camp| camp.stores.horses > 0 || camp.stores.livestock > 0)
                     && s.pasture > 0
                 {
                     area / 2
@@ -380,6 +397,12 @@ impl Production {
                     }
                 }
                 self.train(site, hands);
+            }
+            if kind == Farms {
+                self.preserve(site, day);
+                if e.relief.missed > 0 {
+                    self.share(site, e);
+                }
             }
             // next shift
         }
@@ -761,7 +784,7 @@ impl Animal {
     }
 }
 impl Production {
-    fn space(&self, site: Id) -> usize {
+    pub fn space(&self, site: Id) -> usize {
         self.farms
             .get(&site)
             .map_or(0, |f| usize::from(f.pasture.min(8 * f.barn)))
@@ -926,4 +949,50 @@ fn transfer_removes_a_real_horse() {
     p.receive_animal(2, horse).unwrap();
     p.herds.get_mut(&2).unwrap()[0].nursing = 5;
     assert_eq!(p.spare_horses(2), 0);
+}
+
+impl Production {
+    fn preserve(&mut self, site: Id, day: u64) {
+        if self.available(site, Dried) < 32
+            && [Fish, Meat, Game, Fruit]
+                .into_iter()
+                .any(|g| self.use_units(site, g, 1))
+        {
+            self.deposit(site, Dried, 1, day);
+        }
+        if self.available(site, Cheese) < 8 && self.use_units(site, Milk, 2) {
+            self.deposit(site, Cheese, 1, day);
+        }
+    }
+    pub fn feed_days(&self, site: Id) -> Option<u32> {
+        self.available(site, Hay)
+            .checked_div(self.herds.get(&site)?.len() as u32)
+    }
+    fn share(&mut self, site: Id, e: &mut Economy) {
+        let Some(n) = e.stock.get_mut(&site).filter(|n| **n < 12) else {
+            return;
+        };
+        let need = 12 - *n;
+        for g in [Dried, Cheese, Eggs, Bread] {
+            let n_food = self.available(site, g).min(need);
+            if n_food > 0 && self.use_units(site, g, n_food as u16) {
+                *n += n_food;
+                e.produced += u64::from(n_food);
+                break;
+            }
+        }
+    }
+}
+#[test]
+fn emergency_meals_debit_stock() {
+    let mut p = Production::default();
+    let mut e = Economy::default();
+    e.stock.insert(2, 0);
+    p.deposit(2, Game, 1, 1);
+    p.preserve(2, 1);
+    p.share(2, &mut e);
+    p.share(2, &mut e);
+    assert_eq!(e.stock[&2], 1);
+    assert_eq!(p.available(2, Game) + p.available(2, Dried), 0);
+    assert!(e.conserved());
 }
