@@ -305,6 +305,21 @@ impl Meadow {
     }
 
     /// Repeatable 1080p input-to-GPU completion, excluding OS presentation.
+    fn save_benchmark(city: &City) -> Result<Value, String> {
+        let start = Instant::now();
+        let bytes = city.encode()?;
+        let encode_us = start.elapsed().as_micros() as u64;
+        let mut copy = city.clone();
+        let start = Instant::now();
+        copy.restore(&bytes)?;
+        let restore_us = start.elapsed().as_micros() as u64;
+        if copy.world != city.world || copy.encode()? != bytes {
+            return Err("Benchmark save changed on restore".into());
+        }
+        Ok(
+            json!({"bytes":bytes.len(),"encode_us":encode_us,"restore_us":restore_us,"people":city.total.people}),
+        )
+    }
     pub fn metro_check(&mut self, g: &mut Gpu) -> Result<Value, String> {
         self.city = observer_sim::meadow::metro(19)?;
         for _ in 0..1440 {
@@ -360,7 +375,7 @@ impl Meadow {
             runs.push(json!({"speed":speed,"inspect_us":distribution(input),"update_us":distribution(simulation),"frame_us":distribution(frames)}));
         }
         Ok(
-            json!({"people":initial.total.people,"cash":initial.world.finance.cash,"unlimited":false,"runs":runs,"matched":true}),
+            json!({"save":Self::save_benchmark(&initial)?,"people":initial.total.people,"cash":initial.world.finance.cash,"unlimited":false,"runs":runs,"matched":true}),
         )
     }
     // Measure offscreen input through synchronized GPU completion, excluding OS presentation.
@@ -495,3 +510,21 @@ fn crossing_matches_headless_at_every_speed() {
 
 #[cfg(test)]
 mod living;
+
+#[test]
+fn save_benchmark_reports_actual_bytes_without_mutation() -> Result<(), String> {
+    let mut town = City::new(46, [36, 12, 16, 30, 24]);
+    let x = tile(48, 48).unwrap();
+    town.edit(x, x + 8, Road);
+    town.edit(x + SIDE, x + SIDE + 8, Homes);
+    for _ in 0..120 {
+        town.step();
+    }
+    let save = town.encode()?;
+    let metrics = Meadow::save_benchmark(&town)?;
+    assert_eq!(metrics["bytes"], save.len());
+    assert_eq!(metrics["people"], town.total.people);
+    assert!(town.total.people > 0);
+    assert_eq!(save, town.encode()?);
+    Ok(())
+}
