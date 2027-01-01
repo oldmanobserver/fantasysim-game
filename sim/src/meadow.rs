@@ -14,6 +14,8 @@ pub mod province;
 pub mod settlers;
 pub mod sports;
 pub mod survey;
+#[cfg(test)]
+mod tick_probe;
 pub mod venues;
 mod visitors;
 mod wilds;
@@ -1004,6 +1006,10 @@ impl City {
         (480 + (self.world.ticks % 720) as u16 * 2) % 1440
     }
     pub fn step(&mut self) -> bool {
+        self.step_marked(|_| {})
+    }
+    // The no-op callback is erased for ordinary gameplay.
+    fn step_marked(&mut self, mut mark: impl FnMut(&'static str)) -> bool {
         if let Some(p) = self.province.as_mut() {
             if !p.others.is_empty() {
                 self.undo.clear();
@@ -1011,6 +1017,7 @@ impl City {
                 p.advance();
             }
         }
+        mark("neighbours");
         self.world.ticks += 1;
         if self.world.ticks.is_multiple_of(30) {
             if let Some(mut camp) = self.world.camp.take() {
@@ -1034,6 +1041,7 @@ impl City {
             self.connect();
             self.census();
         }
+        mark("street");
         let plans = self.family_plans();
         let reserved: std::collections::BTreeSet<_> =
             plans.iter().flat_map(|s| s.cells.iter().copied()).collect();
@@ -1126,7 +1134,9 @@ impl City {
         for id in changes {
             self.world.lots.get_mut(&id).unwrap().progress += 1
         }
+        mark("development");
         self.advance_economy();
+        mark("economy");
         if self.world.ticks.is_multiple_of(MEAL_INTERVAL) && self.world.economy.relief.missed > 0 {
             self.world.objectives.missed = true;
         }
@@ -1139,7 +1149,9 @@ impl City {
         self.defense_step();
         let relic_changed = self.wilds_step();
         let changing = self.service_step();
+        mark("services");
         self.census();
+        mark("census");
         self.service_staff();
         self.record_day();
         // Midnight payroll and new household accounts can change available posts
@@ -1152,6 +1164,7 @@ impl City {
         if self.province.is_some() {
             self.unload_wagons();
         }
+        mark("history");
         result
     }
     pub fn encode(&self) -> Result<Vec<u8>, String> {
