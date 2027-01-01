@@ -1,6 +1,8 @@
 //! Controlled fiscal trials. Street growth runs first. Ledger checkpoints then
 //! hold the layout fixed. Hiring can adjust crews. Births and fixtures stay paused.
 use super::*;
+#[path = "clarity_trials.rs"]
+mod clarity_trials;
 
 #[test]
 fn prosperity_projection_chunks() {
