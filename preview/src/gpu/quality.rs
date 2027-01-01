@@ -210,3 +210,43 @@ fn settings_offscreen() -> Result<(), Box<dyn std::error::Error>> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "GPU pixel comparison with culling disabled"]
+fn visibility_offscreen() -> Result<(), Box<dyn std::error::Error>> {
+    let terrain: Terrain = serde_json::from_str(
+        r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#,
+    )?;
+    let mut gpu = pollster::block_on(Gpu::new(
+        &Instance::default(),
+        None,
+        serde_json::from_str(
+            r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#,
+        )?,
+    ))?;
+    let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/visibility-review");
+    std::fs::create_dir_all(&out)?;
+    for (name, w, h) in [
+        ("vale_home", 1920, 1080),
+        ("copper_exit", 2560, 1440),
+        ("vale_faces", 3840, 2160),
+    ] {
+        let mut vale = crate::ford::meadow::Meadow::new(&terrain);
+        vale.capture(name);
+        gpu.quality(100, [2; 12]);
+        vale.render(&mut gpu, w, h);
+        let color = gpu.texture(w, h, false);
+        let depth = gpu.texture(w, h, true);
+        let camera = vale.surface_camera();
+        gpu.draw(&color, &depth, &camera, 12., 1.);
+        let actual = gpu.save_frame(&color, &out, name)?;
+        let bounds = std::mem::take(&mut gpu.bounds);
+        gpu.bounds = std::array::from_fn(|i| bounds[i].iter().map(|_| None).collect());
+        gpu.draw(&color, &depth, &camera, 12., 1.);
+        let expected = gpu.save_frame(&color, &out, &format!("{name}_all"))?;
+        gpu.bounds = bounds;
+        let changed = actual.iter().zip(&expected).filter(|(a, b)| a != b).count();
+        assert_eq!(changed, 0, "{name} at {w}x{h}");
+    }
+    Ok(())
+}
