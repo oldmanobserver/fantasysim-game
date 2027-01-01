@@ -264,3 +264,37 @@ fn century_checkpoint_recovery() -> Result<(), String> {
     }
     Ok(())
 }
+
+#[test]
+fn household_histories_match_after_a_century_and_the_next_succession() -> Result<(), String> {
+    let mut town = neighborhood(46, [36, 12, 16, 30, 24]);
+    for _ in 0..141 {
+        town.step();
+    }
+    town.project(100 * 360, None);
+    let bytes = town.encode()?;
+    let mut restored = neighborhood(46, [36, 12, 16, 30, 24]);
+    restored.restore(&bytes)?;
+    assert!(!town.world.lineage.titles.is_empty());
+    for years in [0, 31] {
+        town.project(360 * years, None);
+        restored.project(360 * years, None);
+        assert!(restored.encode()? == town.encode()?);
+        let original = &town.world.lineage;
+        let copy = &restored.world.lineage;
+        for (&home, deeds) in &original.titles {
+            assert_eq!(
+                copy.summary(home, restored.day()),
+                original.summary(home, town.day())
+            );
+            assert_eq!(copy.founder(home), deeds.first().copied());
+            let Some(owner) = original.owner(home) else {
+                continue;
+            };
+            assert_eq!(copy.owner(home), Some(owner));
+            let history: Vec<_> = deeds.iter().rev().skip(1).copied().collect();
+            assert_eq!(copy.ancestors(owner, 0, deeds.len()), history);
+        }
+    }
+    Ok(())
+}
