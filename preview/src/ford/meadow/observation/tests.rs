@@ -199,6 +199,10 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
         "family_floor",
         "family_supper",
         "bakery_floor",
+        "underground",
+        "canopy",
+        "terrace",
+        "school",
         "day_log",
         "profiles",
     ] {
@@ -220,7 +224,7 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
                 g.frame_family_house();
                 g.refresh();
             }
-            "bakery_floor" => {
+            "bakery_floor" | "underground" | "canopy" | "terrace" | "school" => {
                 g = Meadow::from_city(City::living_street([36, 12, 16, 30, 24])?);
                 g.paused = true;
                 let (&site, plot) = g
@@ -228,22 +232,45 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
                     .world
                     .plots
                     .iter()
-                    .find(|(id, _)| {
-                        floor(**id) == 0
-                            && g.city.world.lots[id].kind == Commerce
-                            && g.city.venue_kind(**id) == "Bakery"
+                    .filter(|(id, _)| {
+                        let k = g.city.world.lots[id].kind;
+                        g.city.world.lots[id].built()
+                            && match name {
+                                "bakery_floor" => {
+                                    floor(**id) == 0
+                                        && k == Commerce
+                                        && g.city.venue_kind(**id) == "Bakery"
+                                }
+                                "school" => k == School,
+                                _ => {
+                                    k == Homes
+                                        && floor(**id)
+                                            == match name {
+                                                "underground" => 1,
+                                                "canopy" => 2,
+                                                _ => 3,
+                                            }
+                                }
+                            }
                     })
-                    .expect("street bakery");
+                    .max_by_key(|(_, p)| p.width * p.depth)
+                    .unwrap_or_else(|| panic!("Missing {name}"));
+                g.flight.y = height(floor(site));
+                g.flight.goal = g.flight.y;
                 let front = point(plot.front) - point(site);
                 let cells = plot.cells(site);
                 g.camera = Camera {
-                    target: (point(cells[0]) + point(*cells.last().unwrap())) * 0.5 + V::Y * 0.42,
+                    target: g.room_center(
+                        site,
+                        (point(cells[0]) + point(*cells.last().unwrap())) * 0.5,
+                    ) + V::Y * 0.42,
                     yaw: front.x.atan2(front.z),
                     pitch: 0.91,
-                    radius: 3.3,
+                    radius: if name == "bakery_floor" { 3.3 } else { 5.1 },
                 };
                 g.zoom = g.camera.radius;
                 g.refresh();
+                assert_eq!(view::interior_key(&g).map(|p| p.0), Some(site), "{name}");
             }
             "day_log" => {
                 let home = g.city.showcase_home().unwrap();
@@ -326,7 +353,16 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
                 pitch: 0.19,
                 radius: 3.6,
             };
-        } else if matches!(name, "family_floor" | "family_supper" | "bakery_floor") {
+        } else if matches!(
+            name,
+            "family_floor"
+                | "family_supper"
+                | "bakery_floor"
+                | "underground"
+                | "canopy"
+                | "terrace"
+                | "school"
+        ) {
             gpu.overlay(&[]);
         }
         gpu.draw(&color, &depth, &camera, 12., g.time());

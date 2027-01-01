@@ -69,6 +69,22 @@ impl Meadow {
         };
         self.hud = true;
     }
+    /// A deep garden can extend well beyond the rear wall. Aim at the
+    /// actual dwelling, including on elevated and underground plots.
+    pub(super) fn room_center(&self, root: Id, lot_center: V) -> V {
+        let Some(plot) = self.city.world.plots.get(&root).filter(|_| {
+            self.city
+                .world
+                .lots
+                .get(&root)
+                .is_some_and(|l| l.kind == Homes)
+        }) else {
+            return lot_center;
+        };
+        let front = (point(plot.front) - point(root)) * 0.5;
+        let space = view::interior::home::footprint(plot.width as f32, plot.depth as f32);
+        lot_center + front * (plot.depth as f32 - 1. + space.center)
+    }
     pub(super) fn focus_property(&mut self, id: Id, visit: bool) {
         self.release_focus();
         let layer = floor(id);
@@ -87,19 +103,8 @@ impl Meadow {
         } else {
             cells.iter().map(|&i| point(i)).sum::<V>() / cells.len() as f32
         };
-        if let Some(plot) = self.city.world.plots.get(&root).filter(|plot| {
-            !visit
-                && layer == 0
-                && plot.depth >= 2
-                && self
-                    .city
-                    .world
-                    .lots
-                    .get(&root)
-                    .is_some_and(|l| l.kind == Homes)
-        }) {
-            center +=
-                (point(plot.front) - point(root)).normalize_or_zero() * (plot.depth as f32 - 1.68);
+        if !visit {
+            center = self.room_center(root, center);
         }
         self.flight.destination = Some(center + V::Y * 0.53);
         self.flight.goal = height(layer);

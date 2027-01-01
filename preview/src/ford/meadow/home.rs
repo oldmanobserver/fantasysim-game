@@ -266,7 +266,10 @@ impl Meadow {
             let front = (point(plot.front) - point(site)) * 0.5;
             let cells = plot.cells(site);
             self.camera = Camera {
-                target: (point(cells[0]) + point(*cells.last().unwrap())) * 0.5 + V::Y * 0.42,
+                target: self.room_center(
+                    site,
+                    (point(cells[0]) + point(*cells.last().unwrap())) * 0.5,
+                ) + V::Y * 0.42,
                 yaw: front.x.atan2(front.z),
                 pitch: 0.93,
                 radius: 5.25,
