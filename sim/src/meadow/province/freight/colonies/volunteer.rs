@@ -96,9 +96,6 @@ impl City {
         }
         if let Some(v) = &mut vehicle {
             trial.fit_canopy(v);
-            v.remaining = v
-                .remaining
-                .saturating_sub(u32::from(steps) * u32::from(SIDE));
         }
         let duration = u64::from(steps) * if vehicle.is_some() { 5 } else { 8 };
         let days = duration.div_ceil(720) as u32;
@@ -124,6 +121,7 @@ impl City {
             start: now,
             due: now + duration,
             vehicle,
+            trail: None,
             grant,
             party,
             passport: Some(migrant.identities[0]),

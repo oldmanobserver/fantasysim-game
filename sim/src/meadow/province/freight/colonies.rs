@@ -1,5 +1,6 @@
 //! A second founding travels with the original family and its finite cargo.
 use super::*;
+mod trail;
 mod volunteer;
 use settlers::{Camp, Scenario, Stores};
 #[derive(Clone, Serialize, Deserialize)]
@@ -14,6 +15,8 @@ pub(in crate::meadow::province) struct Column {
     savings: i64,
     returning: bool,
     vehicle: Option<Conveyance>,
+    #[serde(default)]
+    trail: Option<trail::Trail>,
 }
 impl Column {
     pub(in crate::meadow::province) fn headcount(&self) -> u64 {
@@ -83,7 +86,7 @@ impl City {
                 && !p.state.epochs.contains_key(&to)
                 && x.start <= self.region_tick()
                 && x.due > self.region_tick()
-                && x.due.saturating_sub(x.start) <= u64::from(p.state.size.side()) * 16
+                && x.route_valid(p.state.size, to, self.region_tick())
                 && (0..finance::LIMIT).contains(&x.grant)
                 && (0..finance::LIMIT).contains(&x.savings)
                 && x.passport
@@ -193,6 +196,7 @@ impl City {
                 savings: 0,
                 returning: false,
                 vehicle: None,
+                trail: None,
                 party,
             },
         ))
@@ -246,13 +250,15 @@ impl City {
         {
             return Err("Select unsettled land".into());
         }
-        let column = if self.town_sponsor() {
+        let route = self.trail_to(to)?;
+        let mut column = if self.town_sponsor() {
             self.mature_party(to, light, plan)?
         } else {
             let (home, column) = self.pack(to, light, plan)?;
             self.world.camp = Some(home);
             column
         };
+        column.start_trail(route);
         self.world.finance.cash -= column.grant;
         self.world.finance.outside += column.grant;
         self.province
@@ -267,7 +273,14 @@ impl City {
     }
     pub fn expedition_report(&self, to: u16) -> Option<String> {
         let x = self.province.as_ref()?.state.columns.get(&to)?;
-        let status = if x.returning { "Returning" } else { "Outbound" };
+        let (here, paused) = x.place();
+        let status = if paused {
+            "Resting"
+        } else if x.returning {
+            "Returning"
+        } else {
+            "Outbound"
+        };
         let cargo = x.party.cargo;
         let mode = if x.vehicle.is_some() || cargo.wagons > 0 {
             "wagon"
@@ -276,7 +289,7 @@ impl City {
         };
         Some(format!(
             "{status} #{}/{mode} / {} people / {} food / {} kg",
-            x.from + 1,
+            here + 1,
             x.headcount(),
             cargo.food,
             cargo.kg()
@@ -301,7 +314,7 @@ impl City {
             .columns
             .get_mut(&to)
             .unwrap();
-        let ticks = now.saturating_sub(column.start).max(1);
+        let ticks = column.travelled(now);
         let rations = column.headcount() as u32 * ticks.div_ceil(720) as u32;
         column.party.cargo.food = column
             .party
@@ -354,6 +367,7 @@ impl City {
         self.redo.clear();
     }
     pub(super) fn land_colonies(&mut self) {
+        self.advance_trails();
         let active = self.district_number();
         let now = self.region_tick();
         let Some(p) = &mut self.province else {
