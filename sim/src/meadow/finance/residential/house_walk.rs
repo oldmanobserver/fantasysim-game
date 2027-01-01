@@ -166,6 +166,10 @@ impl City {
                 c.step();
             }
         }
+        // Two independent doors above Market Street. Leave a complete
+        // construction cycle before opening the walk.
+        c.add_suite(at(52, 47), Homes)?;
+        c.add_suite(at(54, 47), Commerce)?;
         for _ in 0..15 {
             c.step();
         }

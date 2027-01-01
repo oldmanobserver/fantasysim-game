@@ -13,7 +13,7 @@ pub(super) struct Menu {
 }
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Action {
-    Suite,
+    Suite(Use),
     Extract,
     Mode(u8),
     Race(u8),
@@ -112,14 +112,19 @@ impl Meadow {
         // Open is stored as the original default rule so it still inherits district rules.
         let selected = if r.mode == 0 { all } else { r.mask };
         match a {
-            Suite => {
+            Suite(kind) => {
                 if let Some(id) = target {
-                    match self.city.add_suite(id, Homes) {
+                    match self.city.add_suite(id, kind) {
                         Err(e) => self.message = e,
                         Ok(upper) => {
                             self.act(Button::Level(3));
                             self.selected = Some(upper);
-                            self.message = "Apartment zoned. A new household can move in.".into();
+                            self.message = if kind == Homes {
+                                "Apartment zoned. A new household can move in."
+                            } else {
+                                "Shop zoned with a freight lift."
+                            }
+                            .into();
                         }
                     }
                 }
@@ -510,16 +515,22 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             g.zone.pending.is_some(),
         );
         let lease = id < PLANE
-            && residential
+            && matches!(g.city.world.lots[&id].kind, Homes | Commerce)
             && g.city.world.lots[&id].built()
             && !g.city.world.lots.contains_key(&(id + 3 * PLANE));
         if lease {
-            c.button([158., 526., 128., 30.], "Add flat", Zone(Suite), false);
+            c.button([120., 526., 80., 30.], "+ Flat", Zone(Suite(Homes)), false);
+            c.button(
+                [204., 526., 82., 30.],
+                "+ Shop",
+                Zone(Suite(Commerce)),
+                false,
+            );
         }
         c.button(
-            [26., 526., if lease { 128. } else { 260. }, 30.],
+            [26., 526., if lease { 90. } else { 260. }, 30.],
             if lease {
-                "Set district"
+                "District"
             } else {
                 "Set district community"
             },
@@ -999,7 +1010,7 @@ fn urban_flat_click() {
     let mut g = Meadow::from_city(city);
     g.act(Tool(Inspect));
     g.commit(300 + SIDE, 300 + SIDE);
-    click(&mut g, Zone(Suite));
+    click(&mut g, Zone(Suite(Homes)));
     assert_eq!(g.layer, 3);
     assert_eq!(g.selected, Some(300 + SIDE + 3 * PLANE));
 }

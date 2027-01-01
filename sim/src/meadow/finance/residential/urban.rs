@@ -8,6 +8,24 @@ impl City {
             return None;
         }
         let root = self.root(id);
+        if self
+            .world
+            .lots
+            .get(&root)
+            .is_some_and(|l| l.kind == Commerce)
+        {
+            return if floor(root) == 3 {
+                Some("Upstairs business")
+            } else if floor(root) == 0 {
+                match self.world.lots.get(&(root + 3 * PLANE)).map(|l| l.kind) {
+                    Some(Commerce) => Some("Shopping arcade"),
+                    Some(Homes) => Some("Shop with apartment"),
+                    _ => None,
+                }
+            } else {
+                None
+            };
+        }
         if !self.world.lots.get(&root).is_some_and(|l| l.kind == Homes) {
             return None;
         }
@@ -57,14 +75,14 @@ impl City {
     }
     pub fn add_suite(&mut self, id: Id, kind: Use) -> Result<Id, String> {
         if id >= PLANE
-            || kind != Homes
+            || !matches!(kind, Homes | Commerce)
             || !self
                 .world
                 .lots
                 .get(&self.root(id))
-                .is_some_and(|l| l.built() && l.kind == Homes)
+                .is_some_and(|l| l.built() && matches!(l.kind, Homes | Commerce))
         {
-            return Err("Select a finished street home".into());
+            return Err("Select a finished home or shop".into());
         }
         let root = self.root(id);
         let front = self.door(root).ok_or("Connect the street first")? + 3 * PLANE;
@@ -76,7 +94,7 @@ impl City {
             reverse: false,
         });
         p.width = p.width.min(2);
-        p.depth = p.depth.min(3);
+        p.depth = p.depth.min(if kind == Commerce { 2 } else { 3 });
         p.front = front;
         let cells = p.cells(upper);
         if cells.is_empty()
@@ -97,13 +115,17 @@ impl City {
             if !self.links(front, false).contains(&(front % PLANE)) {
                 return Err("Open the upstairs landing first".to_owned());
             }
+            // Suppliers use a freight lift, independent of the public stairs.
+            if kind == Commerce && !self.world.strata.lifts.contains(&front) {
+                self.build_layer(front, front, Build::Lift)?;
+            }
             let a = cells[0];
             let b = cells[cells.len() - 1];
             if cells.iter().any(|&i| !self.ready(i)) {
                 self.build_layer(a, b, Build::Loft)?;
             }
             let rule = ZoneRule {
-                density: 3,
+                density: if kind == Commerce { 2 } else { 3 },
                 habitat: 0,
                 ..self.zone_rule(root)
             };
@@ -132,6 +154,24 @@ impl City {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn urban_arcade_and_live_work() -> Result<(), String> {
+        let c = City::house_walk([36, 12, 16, 30, 24])?;
+        for (x, kind) in [(52, Homes), (54, Commerce)] {
+            let base = tile(x, 47).unwrap();
+            let upper = base + 3 * PLANE;
+            assert_eq!(c.world.lots[&base].kind, Commerce);
+            assert_eq!(c.world.lots[&upper].kind, kind);
+            assert!(c.world.lots[&upper].built());
+            assert_eq!(c.district(base), c.district(upper));
+            if kind == Commerce {
+                assert!(c.world.strata.lifts.contains(&c.door(upper).unwrap()));
+            } else {
+                assert!(c.family(upper).0 > 0);
+            }
+        }
+        Ok(())
+    }
     #[test]
     fn independent_duplex() -> Result<(), String> {
         let mut c = City::new(46, [36, 12, 16, 30, 24]);
