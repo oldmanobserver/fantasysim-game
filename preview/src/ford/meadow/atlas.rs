@@ -37,7 +37,7 @@ fn sites(city: &City) -> Vec<Id> {
 }
 fn ledger(city: &City, id: Id) -> Vec<String> {
     let p = &city.world.economy.production;
-    let mut rows = vec![format!("{} / Lot #{id}", journals::address(id))];
+    let mut rows = vec![format!("{} / Lot #{id}", city.street_address(id))];
     let summary = city.production_summary(id);
     if !summary.is_empty() {
         rows.push(summary);
@@ -50,14 +50,14 @@ fn ledger(city: &City, id: Id) -> Vec<String> {
     rows.extend(city.supplier_history(id));
     for a in p.herds.get(&id).into_iter().flatten() {
         rows.push(format!(
-            "{:?} #{} / {}d / health {} / born #{} / training {}",
+            "{:?} #{} / {}d / health {} / origin #{} / training {}",
             a.species, a.serial, a.age, a.health, a.origin, a.training
         ));
     }
     for (key, l) in &p.lots {
         if l.place == id || l.owner == id || l.origin == id {
             rows.push(format!(
-                "#{key} {} {:?} / made #{} D{} / owns #{} / at #{} / Q{}",
+                "#{key} {} {:?} / source #{} D{} / owner #{} / at #{} / Q{}",
                 l.units, l.good, l.origin, l.day, l.owner, l.place, l.quality
             ));
         }
@@ -82,7 +82,7 @@ fn audit(city: &City, id: Id) -> Vec<String> {
     };
     let m = province::DISTRICT_METRES as f32 / SIDE as f32;
     let mut rows = vec![
-        format!("{}   /   {}", name, journals::address(id)),
+        format!("{}   /   {}", name, city.street_address(id)),
         format!(
             "Site   {x} x {z} cells     {:.1} x {:.1} m",
             x as f32 * m,
@@ -203,7 +203,8 @@ impl Meadow {
                     "{} / map {} / {}",
                     source.resident_name(id),
                     at + 1,
-                    journals::address(cell)
+                    city.regional_city(at)
+                        .map_or_else(|| journals::address(cell), |town| town.street_address(cell))
                 ));
                 rows.extend(source.resident_history(id).into_iter().take(2));
             }
@@ -441,6 +442,9 @@ fn audit_visits() {
         let ids = sites(&city);
         assert!(ids.len() > 3);
         for id in ids {
+            let street = city.street_address(id);
+            assert!(ledger(&city, id)[0].starts_with(&street));
+            assert!(audit(&city, id)[0].ends_with(&street));
             assert!(audit(&city, id)[1].ends_with(" m"));
         }
     }
