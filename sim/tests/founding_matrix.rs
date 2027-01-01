@@ -1,7 +1,7 @@
 use observer_sim::meadow::{
     province::Extent,
     settlers::{Camp, Scenario},
-    tile, City, PEOPLES,
+    tile, City, Landform, PEOPLES,
 };
 
 #[test]
@@ -30,10 +30,56 @@ fn five_origins_and_eight_peoples_play_through_first_winter() -> Result<(), Stri
             }
         }
         println!("{} reached spring {:?}", start.label(), spring);
-        assert!(!spring.is_empty() || start == Scenario::Refugees);
+        assert_eq!(
+            spring.len(),
+            PEOPLES.len(),
+            "A viable meadow must support every founding ancestry"
+        );
     }
     Ok(())
 }
+#[test]
+fn all_mixed_pairs_keep_their_traditions_across_three_terrains() -> Result<(), String> {
+    for left in 0..8 {
+        for right in left + 1..8 {
+            for (i, (terrain, x, z)) in [
+                (Landform::Vale, 41, 48),
+                (Landform::Lowlands, 62, 62),
+                (Landform::Ridges, 88, 36),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let mut city = City::new_game(112 + i as u32, [36, 12, 16, 30, 24]);
+                city.world.landform = terrain;
+                let ancestry = (1 << left) | (1 << right);
+                let mut camp = Camp::assemble(
+                    Scenario::Wilderness,
+                    &mut city,
+                    tile(x, z).unwrap(),
+                    ancestry,
+                    (i + 1) as u8,
+                    i == 2,
+                )?;
+                assert_ne!(camp.people[&1].tradition, camp.people[&2].tradition);
+                for _ in 0..24 * 3 {
+                    camp.advance_hour(&city);
+                }
+                let mut resumed: Camp =
+                    serde_json::from_slice(&serde_json::to_vec(&camp).unwrap()).unwrap();
+                for _ in 0..24 * 4 {
+                    camp.advance_hour(&city);
+                    resumed.advance_hour(&city);
+                }
+                assert_eq!(camp, resumed);
+                assert_eq!(camp.people.len(), 3 * (i + 1));
+                assert!(camp.people.values().all(|p| p.ancestry == ancestry));
+            }
+        }
+    }
+    Ok(())
+}
+
 #[test]
 fn eight_sponsored_starts_survive_a_border_reload() -> Result<(), String> {
     for i in 0..PEOPLES.len() {
