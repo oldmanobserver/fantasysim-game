@@ -220,6 +220,24 @@ impl City {
             })
             .collect()
     }
+    pub fn crew_report(&self, site: u16) -> Option<[String; 2]> {
+        let r = self
+            .rigs()
+            .iter()
+            .find(|r| r.road[0].0 == site || r.current().0 == site)?;
+        let v = r.vehicle.as_ref()?;
+        let driver = self.regional_city(r.road[0].0)?.resident_name(r.driver?);
+        let wear = v.remaining * 100 / 4096;
+        Some([
+            format!("{driver} / {:?} / {wear}% / yard {}", v.body, v.owner),
+            format!(
+                "Built at {} / horse from {} / wage {}",
+                v.builder,
+                v.team.origin,
+                1 + (r.road.len() - 1) / 30
+            ),
+        ])
+    }
     pub fn traffic_lines(&self) -> Vec<String> {
         self.rigs()
             .iter()
@@ -251,8 +269,8 @@ impl City {
                     } else {
                         r.manifest()
                     },
-                    r.road[0].0,
-                    r.road.last().unwrap().0,
+                    r.road[0].0 + 1,
+                    r.road.last().unwrap().0 + 1,
                     r.index + 1,
                     r.road.len()
                 )

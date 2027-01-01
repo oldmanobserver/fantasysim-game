@@ -315,7 +315,10 @@ impl Meadow {
             self.city
                 .local_vehicles_at(self.clock)
                 .into_iter()
-                .find(|v| v.4 == Some(id) && v.5 == home)
+                .zip(self.city.local_drivers())
+                .find_map(|(v, driver)| {
+                    ((v.4 == Some(id) || driver == Some(id)) && v.5 == home).then_some(v)
+                })
                 .map_or_else(
                     || point(cell),
                     |(a, b, t, _, _, _)| point(a) * (1. - t) + point(b) * t,

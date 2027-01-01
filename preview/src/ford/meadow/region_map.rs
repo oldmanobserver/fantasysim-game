@@ -302,8 +302,17 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
     );
     let journeys = city.traffic_lines();
     if city.region_independent() && !journeys.is_empty() {
-        for (j, line) in journeys.iter().take(5).enumerate() {
+        let info = city.crew_report(k);
+        for (j, line) in journeys
+            .iter()
+            .take(if info.is_some() { 3 } else { 5 })
+            .enumerate()
+        {
             c.text(l, 89. + j as f32 * 23., 0, line, WHITE);
+        }
+        if let Some([driver, team]) = info {
+            c.text(l, 160., 0, &driver, GOLD);
+            c.text(l, 183., 0, &team, SOFT);
         }
     } else {
         c.text(
@@ -606,4 +615,37 @@ fn player_can_extend_rename_and_visit() {
     g.region_map_action(Op::Enter);
     assert_eq!(g.city.district_number(), 12);
     assert_eq!(g.city.settlement_totals(12).unwrap().0, 2);
+}
+
+#[test]
+fn sponsor_options_dispatch_and_recall_from_the_region_map() -> Result<(), String> {
+    use observer_sim::meadow::settlers::{Camp, Scenario};
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.found_region(province::Extent::Village);
+    c.world.camp = Some(Camp::new(
+        Scenario::Wilderness,
+        &mut c,
+        tile(38, 48).unwrap(),
+        1,
+    )?);
+    for _ in 0..120 {
+        c.step();
+    }
+    let mut g = Meadow::from_city(c);
+    g.size = (1280, 720);
+    let k = g.city.district_number() + 1;
+    g.region_map_action(Op::Open);
+    g.region_map_action(Op::Select(k));
+    panel::draw(&mut g);
+    g.region_map_action(Op::Sponsor(true));
+    assert!(g.city.expedition_outbound(k));
+    g.city.step();
+    g.region_map_action(Op::Open);
+    g.region_map_action(Op::Select(k));
+    panel::draw(&mut g);
+    g.region_map_action(Op::Recall);
+    assert!(!g.city.expedition_outbound(k));
+    g.city.step();
+    assert_eq!(g.city.region_totals(), (1, 6));
+    Ok(())
 }
