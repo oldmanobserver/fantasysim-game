@@ -8,6 +8,8 @@ pub struct Homestead {
     /// Local stone, earth and reeds used for walls, in section equivalents.
     #[serde(default)]
     pub infill: [u32; 3],
+    #[serde(default)]
+    pub tool_stones: u32,
     pub offcuts: u32,
     pub labour_hours: u32,
     pub fenced: bool,
@@ -42,6 +44,23 @@ impl Camp {
             return None;
         }
         let h = &mut self.home;
+        // A carpenter can lash a knapped stone to a windfall handle. Retain
+        // the last roof timber if a shelter is already nearing completion.
+        if self.stores.tools == 0
+            && self.people[&id].skill == Skill::Carpentry
+            && self.stores.timber > 0
+            && self.stores.cloth > 0
+            && h.beams % 12 < 8
+            && land.stone >= 2
+            && h.infill[0].saturating_add(h.tool_stones) < u32::from(land.stone) / 2
+        {
+            h.tool_stones += 1;
+            self.stores.cloth -= 1;
+            self.stores.timber -= 1;
+            self.stores.tools += 1;
+            h.labour_hours += 1;
+            return Some(Duty::Repair);
+        }
         if h.wear >= 12 && self.stores.timber > 0 {
             self.stores.timber -= 1;
             h.wear = 0;
@@ -56,7 +75,7 @@ impl Camp {
                 Tradition::Wetland | Tradition::FishTrap | Tradition::ForestGarden => 2,
             };
             let supply = [
-                u32::from(land.stone) / 2,
+                (u32::from(land.stone) / 2).saturating_sub(h.tool_stones),
                 if land.flood == 0 {
                     u32::from(land.clay + land.soil) / 3
                 } else {
@@ -248,4 +267,28 @@ fn last_family_unloads_first() {
     while c.unload() {}
     assert!(c.move_in(4, rule).is_some());
     assert_eq!(c.stores.horses, 2);
+}
+
+#[test]
+fn hand_tool_recovery_needs_lashing_stone_handle_and_work() {
+    let (city, mut c) = tests::camp(Scenario::Wilderness);
+    c.stores.food = 12;
+    c.stores.timber = 1;
+    c.build(&city, 1, 2);
+    assert_eq!(c.stores.tools, 0);
+    c.stores.timber = 1;
+    c.stores.cloth = 1;
+    let hours = c.home.labour_hours;
+    let mut restored: Camp = serde_json::from_slice(&serde_json::to_vec(&c).unwrap()).unwrap();
+    assert_eq!(restored.build(&city, 1, 2), Some(Duty::Repair));
+    assert_eq!(
+        (
+            restored.stores.timber,
+            restored.stores.cloth,
+            restored.stores.tools
+        ),
+        (0, 0, 1)
+    );
+    assert_eq!(restored.home.labour_hours, hours + 1);
+    assert_ne!(restored.build(&city, 1, 2), Some(Duty::Repair));
 }
