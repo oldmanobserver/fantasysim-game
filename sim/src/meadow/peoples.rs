@@ -107,6 +107,34 @@ mod tests {
         Ok(())
     }
     #[test]
+    #[ignore = "Three live years of Living Street, monthly saves and resident checks"]
+    fn living_street_three_years() -> Result<(), String> {
+        let mut city = City::living_street([36, 12, 16, 30, 24])?;
+        for month in 1..=36 {
+            for _ in 0..30 * 720 {
+                city.step();
+            }
+            let bytes = city.encode()?;
+            let mut copy = City::new(46, city.capacity);
+            copy.restore(&bytes)
+                .map_err(|e| format!("month {month} {e}"))?;
+            assert!(copy.encode()? == bytes, "month {month} round trip");
+            for &id in copy.world.economy.residents.keys() {
+                assert!(!copy.daily_action(id).is_empty());
+                assert!(copy.life_scale(id) > 0.);
+                assert!(copy.resident_profile(id).is_some());
+            }
+            println!(
+                "Month {month}  {} residents  {} bytes",
+                copy.world.economy.residents.len(),
+                bytes.len()
+            );
+            assert!(!copy.world.economy.residents.is_empty());
+            city = copy;
+        }
+        Ok(())
+    }
+    #[test]
     fn free_play_uses_the_selected_arrival_pool() -> Result<(), String> {
         for expanded in [false, true] {
             let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
