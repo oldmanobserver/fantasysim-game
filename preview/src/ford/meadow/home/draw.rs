@@ -81,7 +81,7 @@ impl Meadow {
                 69.,
                 1,
                 &format!(
-                    "{} of 11 complete",
+                    "{} of 11 practice",
                     m.progress.iter().filter(|p| p.completed).count()
                 ),
                 GOLD,
@@ -175,16 +175,22 @@ impl Meadow {
             c.rect([178., 606., 924., 1.], GOLD);
             c.button(
                 [182., 614., 277., 39.],
-                "Journey  /  16 chapters",
+                "Planning  /  16 chapters",
                 ExtendedTour,
                 f == Some(c.buttons.len()),
             );
-            c.text(
-                475.,
-                626.,
-                0,
-                "Town Planning starts with a road and grows one town.",
-                WHITE,
+            let resume = m.playing
+                && !self.guided()
+                && (self.city.world.camp.is_some() || self.city.world.pioneers.is_some());
+            c.button(
+                [475., 614., 605., 39.],
+                if resume {
+                    "First Settlement   /   Open town guide"
+                } else {
+                    "First Settlement   /   40 chapters"
+                },
+                if resume { ContinueSettlers } else { GuideStart },
+                f == Some(c.buttons.len()),
             );
             if m.note.is_empty() {
                 c.text(

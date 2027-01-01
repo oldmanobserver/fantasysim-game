@@ -748,3 +748,71 @@ fn guided_homesteaders_launch() {
     assert_eq!(camp.scenario, settlers::Scenario::Homesteaders);
     assert_eq!(camp.people.len(), 6);
 }
+fn settled_start() -> Meadow {
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    g.size = (1280, 720);
+    g.choose_home(GuideStart);
+    g.choose_home(Depart);
+    g
+}
+#[test]
+fn settler_guide_uses_actual_camp_buttons_and_saved_identity() {
+    use pioneers::Action::*;
+    let mut g = settled_start();
+    panel::draw(&mut g);
+    let id = *g
+        .city
+        .world
+        .camp
+        .as_ref()
+        .unwrap()
+        .people
+        .keys()
+        .next()
+        .unwrap();
+    for action in [
+        Button::Follow(Focus::Person(id)),
+        Button::Pioneer(Advance(true)),
+    ] {
+        assert!(g.buttons.iter().any(|b| b.1 == action));
+        g.act(action);
+        panel::draw(&mut g);
+    }
+    let data = g.city.encode().unwrap();
+    g.city.world.pioneers = None;
+    g.city.restore(&data).unwrap();
+    let p = g.city.world.pioneers.unwrap();
+    assert_eq!((p.founder, p.completed, p.chapter), (Some(id), 1, 2));
+    g.open_chapters();
+    g.home_draw();
+    assert!(g.menu.buttons.iter().any(|b| b.1 == ContinueSettlers));
+    g.choose_home(ContinueSettlers);
+    assert!(g.paused && !g.menu_open() && g.guide_index == Some(0));
+}
+#[test]
+#[ignore = "Requires GPU"]
+fn capture_first_settlement() -> Result<(), Box<dyn std::error::Error>> {
+    let terrain: Terrain = serde_json::from_str(
+        r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#,
+    )?;
+    let mut gpu = pollster::block_on(Gpu::new(&wgpu::Instance::default(), None, terrain))?;
+    let color = gpu.texture(1280, 720, false);
+    let depth = gpu.texture(1280, 720, true);
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    g.size = (1280, 720);
+    let out = std::env::temp_dir().join("vale-guide-frames");
+    fs::create_dir_all(&out)?;
+    println!("{}", out.display());
+    for name in ["new", "party", "camp", "index"] {
+        match name {
+            "new" => g.enter(New),
+            "party" => g.choose_home(GuideStart),
+            "camp" => g.choose_home(Depart),
+            _ => g.act(Button::Pioneer(pioneers::Action::Index(0))),
+        }
+        g.render(&mut gpu, 1280, 720);
+        gpu.draw(&color, &depth, &g.surface_camera(), g.hour(), g.time());
+        gpu.save_frame(&color, &out, name)?;
+    }
+    Ok(())
+}

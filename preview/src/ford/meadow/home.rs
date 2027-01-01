@@ -42,6 +42,7 @@ enum Action {
     Festival,
     HouseWalk,
     GuideStart,
+    ContinueSettlers,
     ExpeditionSetup,
     Origin,
     Tradition,
@@ -670,6 +671,19 @@ impl Meadow {
                     self.menu.note = "Could not save chapter status.".into();
                 }
             }
+            ContinueSettlers => {
+                let p = self.city.world.pioneers.get_or_insert(PioneerRecord {
+                    chapter: 1,
+                    ..Default::default()
+                });
+                p.hidden = false;
+                p.folded = false;
+                self.guide_index = Some((p.chapter.clamp(1, 40) - 1) / 5);
+                self.paused = true;
+                self.tray = 0;
+                self.access.help = false;
+                self.enter(Closed);
+            }
             GuideStart => {
                 self.enter(New);
                 self.menu.expedition_setup = true;
@@ -743,6 +757,7 @@ impl Meadow {
                     self.camera.target = point(at);
                     self.camera.radius = 18.;
                     self.zoom = 18.;
+                    self.tray = 0;
                     self.message = manifest;
                     self.refresh();
                 }
