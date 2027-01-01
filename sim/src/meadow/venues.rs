@@ -844,6 +844,16 @@ impl City {
         )
     }
     pub fn club_line(&self, who: u64) -> String {
+        if let Some(&(site, slot)) = self.active_players().get(&who) {
+            if self.world.services.sites[&site].kind == services::Kind::Stadium {
+                let side = if slot.is_multiple_of(2) {
+                    "Kites"
+                } else {
+                    "Drakes"
+                };
+                return format!("Skyball / {side} / Locker {}", slot / 2 + 1);
+            }
+        }
         let s = Sport::favorite(who);
         let [starts, wins] = self
             .world
@@ -915,6 +925,13 @@ impl City {
                 .then_some(id)
             })
             .min_by_key(|id| (site % SIDE).abs_diff(id % SIDE) + (site / SIDE).abs_diff(id / SIDE))
+    }
+    pub fn concessions_open(&self, id: Id) -> bool {
+        let e = &self.world.economy;
+        self.fixture_live(id)
+            && self
+                .concession_supplier(id, &e.residents, &e.stock)
+                .is_some()
     }
     pub fn venue_attendance(&self, id: Id) -> u32 {
         self.venue_guests(id).count() as u32
@@ -1394,6 +1411,11 @@ mod tests {
         let players = c.active_players();
         for (i, who) in lineup.iter().enumerate() {
             assert_eq!(players.get(who), Some(&(id, i)));
+            if count == 14 {
+                assert!(c
+                    .club_line(*who)
+                    .ends_with(&format!("Locker {}", i / 2 + 1)));
+            }
         }
         assert_eq!(
             players.values().filter(|(site, _)| *site == id).count(),
@@ -1415,6 +1437,43 @@ mod tests {
         Ok(())
     }
 
+    #[test]
+    fn concessions_depend_on_crew_stock_and_a_working_gate() -> Result<(), String> {
+        for mut c in [
+            City::neighborhood_match([36, 12, 16, 30, 24])?,
+            City::festival([36, 12, 16, 30, 24])?,
+        ] {
+            let venue = c.next_arena(None).unwrap();
+            while c.minute() < 1160 {
+                c.step();
+            }
+            let road = c.service_road(venue).unwrap();
+            let stock = c.world.economy.stock.clone();
+            let shops: Vec<_> = stock
+                .keys()
+                .copied()
+                .filter(|i| c.world.lots[i].kind == Commerce)
+                .collect();
+            for &s in &shops {
+                c.world.economy.stock.insert(s, 12);
+            }
+            assert!(!c.concessions_open(venue));
+            for &s in &shops {
+                c.world.economy.stock.insert(s, 23);
+            }
+            assert!(c.concessions_open(venue), "no concessions at {venue}");
+            c.world.economy.stock = stock;
+            c.edit(road, road, Erase);
+            for _ in 0..4 {
+                c.step();
+            }
+            assert!(!c.concessions_open(venue));
+            assert_eq!(c.venue_attendance(venue), 0);
+            assert!(!c.active_players().values().any(|&(site, _)| site == venue));
+            c.restore(&c.encode()?)?;
+        }
+        Ok(())
+    }
     #[test]
     fn spectators_eat_from_the_connected_stall() -> Result<(), String> {
         let mut c = City::neighborhood_match([36, 12, 16, 30, 24])?;

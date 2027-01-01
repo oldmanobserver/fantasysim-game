@@ -1135,10 +1135,16 @@ pub(super) fn coaches(g: &Meadow, m: &mut Mesh) {
             orient_cart(m, first, water, dir);
             continue;
         }
-        let p = world::travel(g, a, b, t, true) + V::Y * 0.02;
-        let dir = (roads::center(&g.city, b) - roads::center(&g.city, a))
-            .try_normalize()
-            .unwrap_or(V::X);
+        let bay = passenger
+            .and_then(|rider| g.city.coach_ground(home, rider))
+            .and_then(|ground| interior::workplace::sports::coach_bay(g, ground));
+        let (p, dir) = bay.unwrap_or_else(|| {
+            let p = world::travel(g, a, b, t, true) + V::Y * 0.02;
+            let dir = (roads::center(&g.city, b) - roads::center(&g.city, a))
+                .try_normalize()
+                .unwrap_or(V::X);
+            (p, dir)
+        });
         if let Some((id, race)) = crew {
             let first = m.0.len();
             driver_model(m, id, race, false);

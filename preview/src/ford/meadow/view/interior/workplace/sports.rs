@@ -8,6 +8,7 @@ pub(in crate::ford::meadow::view) fn stadium_shell(m: &mut Mesh) {
     stadium::draw(m);
 }
 mod plaza;
+pub(in crate::ford::meadow::view) use audience::coach_bay;
 pub(in crate::ford::meadow) use audience::Audience;
 
 pub(in crate::ford::meadow::view) fn frame(m: &mut Mesh, start: usize, k: Kind) {
@@ -17,15 +18,15 @@ pub(in crate::ford::meadow::view) fn frame(m: &mut Mesh, start: usize, k: Kind) 
     }
 }
 
-pub(in crate::ford::meadow::view) fn finish(m: &mut Mesh, k: Kind, expanded: bool, staffed: bool) {
+pub(in crate::ford::meadow::view) fn finish(m: &mut Mesh, k: Kind, expanded: bool) {
     let start = m.0.len();
     if k == Kind::Stadium {
-        forecourt::draw(m, staffed);
+        forecourt::draw(m);
         return;
     }
     equipment(m, k, expanded);
     frame(m, start, k);
-    plaza::draw(m, k, expanded, staffed);
+    plaza::draw(m, k, expanded);
 }
 
 use Kind::{Archery, Arena, Pavilion, RaceTrack, RuneField};

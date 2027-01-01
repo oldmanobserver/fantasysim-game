@@ -24,6 +24,15 @@ struct Frame {
     right: V,
     kind: Kind,
 }
+pub(in crate::ford::meadow::view) fn coach_bay(g: &Meadow, site: Id) -> Option<(V, V)> {
+    let frame = Frame::new(g, site)?;
+    let bay = if frame.kind == Kind::Stadium {
+        V::new(3.714, 0.094, 8.438)
+    } else {
+        V::new(1.01, 0.096, frame.kind.size() as f32 - 0.346)
+    };
+    Some((frame.world(bay), frame.right))
+}
 impl Frame {
     fn new(g: &Meadow, id: Id) -> Option<Self> {
         let site = g.city.world.services.sites.get(&id)?;
@@ -79,7 +88,7 @@ impl Frame {
 struct Pass {
     site: Id,
     seat: u32,
-    arrival: Option<(u64, Id)>,
+    arrival: Option<(u64, Id, f32)>,
 }
 
 #[derive(Default)]
@@ -109,19 +118,37 @@ impl Audience {
         self.tick = now;
         self.frames.clear();
         let mut mesh = m;
+        let players = g.city.active_players();
         for (&id, site) in &g.city.world.services.sites {
             if !site.kind.is_sport() || site.progress < 6 || floor(id) != 0 {
                 continue;
             }
             if let Some(frame) = Frame::new(g, id) {
-                if let Some(mesh) = mesh.as_deref_mut().filter(|_| g.city.fixture_live(id)) {
-                    frame.live(g, id, mesh);
+                if let Some(mesh) = mesh.as_deref_mut() {
+                    let first = mesh.0.len();
+                    let open = g.city.concessions_open(id);
+                    if frame.kind == Kind::Stadium {
+                        forecourt::market(mesh, open);
+                        for &(ground, slot) in players.values() {
+                            if ground == id {
+                                forecourt::locker(mesh, slot);
+                            }
+                        }
+                    } else {
+                        plaza::counter_stock(mesh, frame.kind.size() as f32, open);
+                    }
+                    for v in &mut mesh.0[first..] {
+                        let p = frame.world(V::new(v[0], v[1], v[2]));
+                        v[..3].copy_from_slice(&p.to_array());
+                    }
+                    if g.city.fixture_live(id) {
+                        frame.live(g, id, mesh);
+                    }
                 }
                 self.frames.insert(id, frame);
             }
         }
         // Retain occupied tickets when a visitor with a lower ID arrives.
-        let players = g.city.active_players();
         self.passes.retain(|id, p| {
             if players.contains_key(id) {
                 return false;
@@ -132,7 +159,9 @@ impl Audience {
             self.frames.contains_key(&p.site)
                 && ticket(site.kind, p.seat, site.grandstand).is_some()
                 && g.city.world.economy.residents.get(id).is_some_and(|r| {
-                    r.leisure
+                    !r.blocked
+                        && !g.city.riding(*id)
+                        && r.leisure
                         && r.target == Some(p.site)
                         && r.at == r.next
                         && Some(r.at) == site.road
@@ -145,6 +174,16 @@ impl Audience {
         site: Id,
         id: u64,
     ) -> Option<(V, V, bool)> {
+        let resident = g.city.world.economy.residents.get(&id)?;
+        if resident.blocked
+            || g.city.riding(id)
+            || !resident.leisure
+            || resident.target != Some(site)
+            || resident.at != resident.next
+            || Some(resident.at) != g.city.door(site)
+        {
+            return None;
+        }
         let frame = *self.frames.get(&site)?;
         let expanded = g.city.world.services.sites.get(&site)?.grandstand;
         let k = frame.kind;
@@ -155,8 +194,20 @@ impl Audience {
                 .find(|&n| !self.passes.values().any(|p| p.site == site && p.seat == n))?;
             ticket(k, seat, expanded)?;
             let arrival = g.approach.get(&id).and_then(|&(from, to)| {
-                (from != to && from < PLANE && Some(to) == g.city.door(site))
-                    .then_some((self.tick, from))
+                (from != to && from < PLANE && Some(to) == g.city.door(site)).then(|| {
+                    // Pace real arrivals through this gate in ticket order. A later
+                    // frame may still have people waiting from the previous tick.
+                    let delay = self
+                        .passes
+                        .values()
+                        .filter(|p| p.site == site)
+                        .filter_map(|p| p.arrival)
+                        .map(|(tick, _, delay)| {
+                            delay + 0.16 - self.tick.saturating_sub(tick) as f32
+                        })
+                        .fold(0.0, f32::max);
+                    (self.tick, from, delay)
+                })
             });
             let p = Pass {
                 site,
@@ -167,14 +218,13 @@ impl Audience {
             p
         };
         let target = court(k, ticket(k, pass.seat, expanded)?);
-        if let Some((tick, from)) = pass.arrival {
+        if let Some((tick, from, delay)) = pass.arrival {
             let elapsed = self.tick.saturating_sub(tick) as f32 + g.clock;
-            if elapsed < if k == Kind::Stadium { 25. } else { 10. } {
+            if elapsed - delay < if k == Kind::Stadium { 25. } else { 10. } {
                 let at = g.city.door(site)?;
                 let mut street = walking::sample(&g.city, id as u32, Some(from), at, at, 0.).0;
                 street.y = point(at).y + g.relief.rise(street) + 0.016;
                 let path = path(k, pass.seat, frame.local(street), target);
-                let delay = (pass.seat % 4) as f32 * 0.084;
                 if let Some((p, dir)) = sample(&path, (elapsed - delay).max(0.) * 2.24) {
                     return Some((
                         frame.world(p),
@@ -273,7 +323,7 @@ mod tests {
             let radius = k.size() as f32;
             for expanded in [false, true] {
                 let mut mesh = Mesh::default();
-                finish(&mut mesh, k, expanded, true);
+                finish(&mut mesh, k, expanded);
                 for v in &mesh.0 {
                     assert!(
                         v[0].abs().max(v[2].abs()) <= radius && v.iter().all(|c| c.is_finite()),
@@ -424,5 +474,37 @@ fn match_day_places_the_actual_crowd_on_the_raised_arena() -> Result<(), String>
     }
     assert!(seated > 0);
     assert_eq!(g.city.venue_attendance(arena), seated);
+    let ids: Vec<_> = audience
+        .passes
+        .iter()
+        .filter(|(_, p)| p.site == arena)
+        .map(|(&id, _)| id)
+        .take(6)
+        .collect();
+    drop(walkers);
+    drop(audience);
+    let gate = g.city.door(arena).unwrap();
+    let from = adjacent(gate)
+        .find(|i| g.city.world.lots.get(i).is_some_and(|l| l.kind.road()))
+        .unwrap();
+    let mut line = Audience::default();
+    line.prepare(&g, None);
+    assert!(ids.len() > 4);
+    let mut last = -1.;
+    for id in ids {
+        g.approach.insert(id, (from, gate));
+        assert!(line.place(&g, arena, id).unwrap().2);
+        let delay = line.passes[&id].arrival.unwrap().2;
+        assert!(delay > last);
+        last = delay;
+    }
+    g.city.edit(gate, gate, Erase);
+    for _ in 0..4 {
+        g.city.step();
+    }
+    line.prepare(&g, None);
+    assert!(line.passes.is_empty());
+    g.audience.borrow_mut().prepare(&g, None);
+    assert!(!g.audience.borrow().passes.values().any(|p| p.site == arena));
     Ok(())
 }

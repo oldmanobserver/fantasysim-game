@@ -8,7 +8,7 @@ const PAVING: Color = [0.48, 0.402, 0.319];
 const HALL: f32 = 7.7;
 const LOCKERS: [f32; 7] = [-1.71, -1.22, -0.73, 0.56, 0.97, 1.38, 1.79];
 
-pub(super) fn draw(m: &mut Mesh, open: bool) {
+pub(super) fn draw(m: &mut Mesh) {
     // A continuous paved crosswalk behind the stands. All colored edging
     // is flush with the floor, even where players cross the public paths.
     rect(m, V::new(0., 0.082, 7.88), 19.84, 4.10, PAVING);
@@ -37,7 +37,6 @@ pub(super) fn draw(m: &mut Mesh, open: bool) {
             sign * 1.943,
             team,
             if sign < 0. { Goods::Bread } else { Goods::Mugs },
-            open,
         );
         stall(
             m,
@@ -48,9 +47,8 @@ pub(super) fn draw(m: &mut Mesh, open: bool) {
             } else {
                 Goods::Stew
             },
-            open,
         );
-        yard(m, sign, team, open);
+        yard(m, sign, team);
     }
 }
 
@@ -94,6 +92,22 @@ fn shirt(m: &mut Mesh, p: V, team: Color, index: usize) {
     }
 }
 
+pub(super) fn locker(m: &mut Mesh, slot: usize) {
+    let n = slot / 2;
+    let Some(&dx) = LOCKERS.get(n) else { return };
+    let (x, team) = if slot.is_multiple_of(2) {
+        (-HALL, SCARLET)
+    } else {
+        (HALL, AZURE)
+    };
+    let q = V::new(x + dx, 0.122, 6.178);
+    for s in [-1., 1.] {
+        let boot = q + V::new(s * 0.063, 0.091, 0.168);
+        block(m, boot, 0.074, 0.084, 0.123, COPPER);
+        block(m, boot + V::Y * 0.084, 0.077, 0.029, 0.085, team);
+    }
+    shirt(m, q + V::new(0., 0.344, 0.163), team, n);
+}
 fn locker_room(m: &mut Mesh, x: f32, team: Color) {
     let center = V::new(x, 0.091, 7.84);
     let at = |dx, z| V::new(x + dx, 0.122, z);
@@ -156,19 +170,14 @@ fn locker_room(m: &mut Mesh, x: f32, team: Color) {
             );
         }
     }
-    for (n, dx) in LOCKERS.into_iter().enumerate() {
+    for dx in LOCKERS {
         let q = at(dx, 6.178);
         block(m, q, 0.393, 0.805, 0.244, WOOD);
         block(m, q + V::new(0., 0.088, 0.124), 0.361, 0.643, 0.015, INK);
         for y in [0.062, 0.249, 0.718] {
             block(m, q + V::new(0., y, 0.147), 0.385, 0.029, 0.128, OAK);
         }
-        for s in [-1., 1.] {
-            let boot = q + V::new(s * 0.063, 0.091, 0.168);
-            block(m, boot, 0.074, 0.084, 0.123, COPPER);
-            block(m, boot + V::Y * 0.084, 0.077, 0.029, 0.085, team);
-        }
-        shirt(m, q + V::new(0., 0.344, 0.163), team, n);
+
         block(m, q + V::new(0., 0.752, 0.124), 0.173, 0.034, 0.019, BRASS);
     }
 
@@ -260,7 +269,7 @@ enum Goods {
     Stew,
 }
 
-fn stall(m: &mut Mesh, x: f32, team: Color, goods: Goods, open: bool) {
+fn stall(m: &mut Mesh, x: f32, team: Color, goods: Goods) {
     let p = V::new(x, 0.087, 6.398);
     let color = match goods {
         Goods::Bread => [0.813, 0.451, 0.068],
@@ -327,6 +336,32 @@ fn stall(m: &mut Mesh, x: f32, team: Color, goods: Goods, open: bool) {
             cloth,
         );
     }
+}
+pub(super) fn market(m: &mut Mesh, open: bool) {
+    for (sign, team) in [(-1., SCARLET), (1., AZURE)] {
+        stock(
+            m,
+            sign * 1.943,
+            team,
+            if sign < 0. { Goods::Bread } else { Goods::Mugs },
+            open,
+        );
+        stock(
+            m,
+            sign * 3.976,
+            team,
+            if sign < 0. {
+                Goods::Colors
+            } else {
+                Goods::Stew
+            },
+            open,
+        );
+    }
+}
+fn stock(m: &mut Mesh, x: f32, team: Color, goods: Goods, open: bool) {
+    let p = V::new(x, 0.087, 6.398);
+    let counter = p + V::new(0., 0.027, 0.426);
     if !open {
         block(m, p + V::new(0., 0.309, 0.319), 1.632, 0.526, 0.049, WOOD);
         block(m, p + V::new(0., 0.529, 0.35), 1.61, 0.054, 0.028, BRASS);
@@ -392,7 +427,7 @@ fn stall(m: &mut Mesh, x: f32, team: Color, goods: Goods, open: bool) {
     }
 }
 
-fn yard(m: &mut Mesh, sign: f32, team: Color, open: bool) {
+fn yard(m: &mut Mesh, sign: f32, team: Color) {
     for z in [8.438, 9.397] {
         let bay = V::new(sign * 3.714, 0.087, z);
         rect(m, bay, 2.071, 0.844, ROCK);
@@ -404,17 +439,6 @@ fn yard(m: &mut Mesh, sign: f32, team: Color, open: bool) {
                 0.028,
                 IVORY,
             );
-        }
-        // Use the same coach, horses and wheel scale as other local grounds.
-        if open {
-            let start = m.0.len();
-            plaza::carriage(m, 1.5);
-            for v in &mut m.0[start..] {
-                v[0] = bay.x + sign * (v[0] - 1.067);
-                v[1] += 0.009;
-                v[2] = z + sign * (v[2] - 1.154);
-            }
-            plaza::steed(m, V::new(sign * 1.687, 0.091, z));
         }
     }
     for x in [1.151, 2.25] {
@@ -444,7 +468,8 @@ mod tests {
         let mut counts = vec![];
         for open in [false, true] {
             let mut m = Mesh::default();
-            draw(&mut m, open);
+            draw(&mut m);
+            market(&mut m, open);
             assert!(!m.0.is_empty() && m.0.len().is_multiple_of(3));
             for v in &m.0 {
                 let [x, y, z, _, _, _] = *v;

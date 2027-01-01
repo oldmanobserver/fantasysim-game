@@ -30,6 +30,24 @@ impl City {
             .flat_map(|r| r.riders().map(move |id| (r.road[0].0, id)))
             .collect()
     }
+    /// A parked passenger coach retains the same driver, home and delivery bay.
+    pub fn coach_ground(&self, home: u16, rider: u64) -> Option<Id> {
+        let host = self.district_number();
+        self.rigs().iter().find_map(|r| {
+            let ground = r.venue?;
+            (r.passenger == Some(rider)
+                && r.road[0].0 == home
+                && r.current().0 == host
+                && r.returning
+                && r.wait > 0
+                && r.index + 1 == r.road.len()
+                && r.vehicle.is_some()
+                && r.driver.is_some()
+                && self.sport_at(ground).is_some()
+                && self.service_road(ground) == Some(r.current().1))
+            .then_some(ground)
+        })
+    }
     pub fn team_present(&self, home: u16, host: u16, stadium: Id) -> bool {
         self.rigs().iter().any(|r| {
             r.road[0].0 == home
@@ -160,16 +178,20 @@ fn seven_players_share_one_return_coach() -> Result<(), String> {
     assert!(host.team_coach(from, to, stadium));
     assert_eq!(host.regional_riders().len(), 7);
     assert_eq!(host.rigs().len(), 1);
+    let rider = host.rigs()[0].passenger.unwrap();
+    assert_eq!(host.coach_ground(from, rider), None);
     let balance = host.world.finance.cash;
     for _ in 0..179 {
         host.advance_fleet();
     }
     assert!(host.team_present(from, to, stadium));
+    assert_eq!(host.coach_ground(from, rider), Some(stadium));
     assert_eq!(host.world.finance.cash, balance);
     for _ in 0..600 {
         host.advance_fleet();
     }
     assert!(!host.team_present(from, to, stadium));
+    assert_eq!(host.coach_ground(from, rider), None);
     assert!(host
         .regional_city(from)
         .unwrap()
