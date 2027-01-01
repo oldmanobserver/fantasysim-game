@@ -142,6 +142,7 @@ impl Meadow {
                         Ok(()) => {
                             self.history.start = None;
                             self.history.relic = 0;
+                            self.trends.rows.clear();
                             self.history.restore_point = None;
                             self.history.earlier = 0;
                             self.selected = None;
@@ -216,6 +217,7 @@ impl Meadow {
                         format!("Pinned day {} in the history slot.", self.city.day())
                     }
                     Ok(recovered) => {
+                        self.trends.rows.clear();
                         self.history.restore_point = None;
                         self.history.start = None;
                         self.selected = None;
@@ -270,6 +272,7 @@ impl Meadow {
                 let d = self.city.day();
                 self.city.step();
                 if self.city.day() != d {
+                    self.trends.record(&self.city);
                     h.remaining -= 1;
                     hit = h
                         .wedding

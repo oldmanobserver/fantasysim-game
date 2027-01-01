@@ -33,6 +33,7 @@ mod roads;
 mod score;
 mod street_view;
 mod studio;
+mod trends;
 mod tutorial;
 mod view;
 mod zoning;
@@ -65,6 +66,7 @@ enum Button {
     Locate(Id),
     BudgetPage(u8),
     HistoryDays(usize),
+    HistoryMetric,
     InspectGoal(usize),
     PinGoal,
     ExploreBack,
@@ -162,6 +164,7 @@ pub struct Meadow {
     tray: u8,
     budget_page: u8,
     history_days: usize,
+    trends: trends::Trends,
     goal_index: usize,
     pinned: Option<usize>,
     lesson_fold: bool,
@@ -282,6 +285,7 @@ impl Meadow {
             tray: 1,
             budget_page: 0,
             history_days: 30,
+            trends: Default::default(),
             goal_index: 5,
             pinned: None,
             lesson_fold: false,
@@ -931,6 +935,9 @@ impl Meadow {
                 self.budget_page = n;
                 self.pending_budget = None;
             }
+            Button::HistoryMetric => {
+                self.trends.metric = (self.trends.metric + 1) % trends::LABELS.len()
+            }
             Button::HistoryDays(n) => self.history_days = n,
             Button::InspectGoal(n) => self.goal_index = n,
             Button::PinGoal => {
@@ -1309,6 +1316,9 @@ impl Meadow {
             Button::Undo | Button::Redo => {
                 let redo = b == Button::Redo;
                 let applied = self.city.undo(redo);
+                if applied {
+                    self.trends.rows.clear();
+                }
                 log_event(format_args!(
                     "redo={redo} applied={applied} tick={}",
                     self.city.world.ticks
@@ -2068,6 +2078,9 @@ impl Meadow {
                     self.city.step()
                 };
                 self.vegetation |= trees != self.city.world.strata.trees.len();
+                if self.city.day() != day {
+                    self.trends.record(&self.city);
+                }
                 self.access.bells.compare(sound_before, &self.city);
                 if self.city.world.ticks.is_multiple_of(60) {
                     crate::diagnostics::snapshot(&self.city, self.paused, self.speed, false);

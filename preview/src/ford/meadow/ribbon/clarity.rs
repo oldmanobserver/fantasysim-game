@@ -411,6 +411,141 @@ pub(super) fn advice(city: &City) -> (Vec<String>, &'static str, Button) {
     }
     (tips, "Explore income", BudgetPage(10))
 }
+pub(super) fn chart(c: &mut Board, g: &Meadow) {
+    let f = &g.city.world.finance;
+    let n = g.history_days;
+    let m = g.trends.metric;
+    let label = trends::LABELS[m];
+    c.button(
+        [245., 351., 208., 33.],
+        &format!("{label}   >"),
+        HistoryMetric,
+        false,
+    );
+    for (i, v) in [7, 30, 90, 365].into_iter().enumerate() {
+        c.button(
+            [461. + 102. * i as f32, 351., 98., 33.],
+            &format!("{v} days"),
+            HistoryDays(v),
+            n == v,
+        );
+    }
+    let mut data = vec![];
+    if g.trends
+        .rows
+        .back()
+        .is_some_and(|s| s.day == f.booked_day())
+    {
+        data.extend(g.trends.rows.iter().rev().take(n).map(|s| s.values[m]));
+    }
+    let past: Vec<_> = f
+        .daily_balances()
+        .chain([f.net])
+        .rev()
+        .take(if f.booked_day() > 0 { n } else { 0 })
+        .collect();
+    if m < 3 {
+        for (&net, inc) in past
+            .iter()
+            .zip(f.receipts.iter().copied().chain([f.revenue]).rev())
+            .skip(data.len())
+        {
+            data.push([inc, inc - net, net][m]);
+        }
+    }
+    let max = data.iter().copied().max().unwrap_or(0).max(0);
+    let min = data.iter().copied().min().unwrap_or(0).min(0);
+    let scale = 85. / (max - min).max(1) as f32;
+    let base = 415. + max as f32 * scale;
+    let w = 600. / data.len().max(1) as f32;
+    c.rect([253., base, 600., 1.], SOFT);
+    for (i, &val) in data.iter().enumerate() {
+        let h = val as f32 * scale;
+        c.rect(
+            [
+                853. - (i + 1) as f32 * w,
+                base - h.max(0.),
+                w * 0.88,
+                h.abs().max(1.),
+            ],
+            if val < 0 {
+                CORAL
+            } else if m == 1 {
+                GOLD
+            } else {
+                JADE
+            },
+        );
+    }
+    let count = data.len();
+    if count == 0 {
+        line(
+            c,
+            258.,
+            440.,
+            "No samples yet. Detailed charts start at the next live midnight.",
+            SOFT,
+        );
+    } else {
+        c.fitted(
+            252.,
+            389.,
+            606.,
+            0,
+            &format!(
+                "{count} recorded / Latest {} at right    Low {}    High {}",
+                grouped(data[0]),
+                grouped(*data.iter().min().unwrap()),
+                grouped(*data.iter().max().unwrap())
+            ),
+            WHITE,
+        );
+    }
+    let total = past.iter().sum::<i64>();
+    let days = past.len();
+    let confidence = if days < 7 || health(f, g.city.total.households) == "Developing" {
+        "Low"
+    } else if days >= 28
+        && past
+            .iter()
+            .all(|v| v.signum() == f.net.signum() && (v - f.net).abs() <= f.net.abs() / 4)
+    {
+        "High"
+    } else {
+        "Moderate"
+    };
+    c.fitted(
+        252.,
+        510.,
+        606.,
+        0,
+        &format!(
+            "Operating result / {days} recent days   {total:+}    Average {:+}/day",
+            total / days.max(1) as i64
+        ),
+        WHITE,
+    );
+    c.fitted(
+        252.,
+        534.,
+        606.,
+        0,
+        &format!(
+            "Trend only   7 days {:+}    30 days {:+}    Confidence {confidence}",
+            f.weekly_net(),
+            f.monthly_net()
+        ),
+        GOLD,
+    );
+    c.fitted(
+        252.,
+        558.,
+        606.,
+        0,
+        "Select the chart name to cycle. Detailed history is session only.",
+        SOFT,
+    );
+}
 #[test]
 fn health_distinguishes_growth_and_crisis() {
     let mut f = finance::Finance::default();

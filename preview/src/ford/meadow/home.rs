@@ -130,6 +130,7 @@ impl Meadow {
     }
     pub(super) fn title_scene(&mut self) {
         self.menu.seed = self.city.world.seed;
+        self.trends.rows.clear();
         self.city = self.blank();
         let start = tile(44, 46).unwrap();
         if self
@@ -440,6 +441,7 @@ impl Meadow {
                     Ok(msg) => {
                         self.install(city, false);
                         self.message = msg;
+                        self.trends.rows.clear();
                         self.restore_journey();
                     }
                     Err(e) => {

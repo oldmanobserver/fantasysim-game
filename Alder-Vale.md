@@ -28,6 +28,10 @@ Civic cards identify public benefits, economic support and visitor attractions. 
 
 The advisor prioritizes tax resistance, unpaid expenses and short cash reserves. During rapid growth, check Development before changing taxes. A positive settlement can still accompany a negative weekly trend.
 
+### Financial history
+
+Choose 7, 30, 90 or 365 days and click the chart name to cycle measures. Detailed charts collect live midnights this session. The save holds up to 30 operating results. Trends extend recent averages and exclude new construction. Confidence is a guide to history length, growth and variability. The next settlement can differ.
+
 ## Paying for a village
 
 Open **Treasury > Overview > Daily breakdown**. Public wages are the city's share of payroll. All wages includes private jobs too. The new breakdown starts at the next settlement for older accounts. Seven and thirty day estimates use the available recent history. A single match day can look much better than the rest of the week. Compare average income with recurring costs before expanding.

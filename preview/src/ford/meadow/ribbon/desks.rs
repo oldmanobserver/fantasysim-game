@@ -552,8 +552,8 @@ fn treasury(c: &mut Board, g: &Meadow) {
                         ("Debt Interest", f.interest),
                         ("Miscellaneous", f.spending - d.costs() - f.interest),
                         ("Daily Profit / Loss", f.net),
-                        ("7-day estimate", f.weekly_net()),
-                        ("30-day estimate", f.monthly_net()),
+                        ("7-day trend", f.weekly_net()),
+                        ("30-day trend", f.monthly_net()),
                     ],
                 ),
             ]
@@ -621,7 +621,7 @@ fn treasury(c: &mut Board, g: &Meadow) {
                 &if f.booked_day() <= 1 {
                     "First report. Check the trend after midnight.".into()
                 } else {
-                    format!("30-day estimate    {} crowns", grouped(f.monthly_net()))
+                    format!("30-day trend    {} crowns", grouped(f.monthly_net()))
                 },
                 WHITE,
             );
@@ -828,60 +828,9 @@ fn treasury(c: &mut Board, g: &Meadow) {
 }
 
 fn history(c: &mut Board, g: &Meadow) {
-    let f = &g.city.world.finance;
-    let n = g.history_days;
-    card(c, 245., 355., 624., 220., "Daily income and expenses");
-    for (i, v) in [7, 30].into_iter().enumerate() {
-        c.button(
-            [638. + 108. * i as f32, 363., 99., 30.],
-            &format!("{v} days"),
-            HistoryDays(v),
-            v == n,
-        );
-    }
-    let rows: Vec<_> = f
-        .receipts
-        .iter()
-        .copied()
-        .chain([f.revenue])
-        .rev()
-        .zip(f.daily_balances().chain([f.net]).rev())
-        .take(n)
-        .map(|(inc, net)| (inc, inc - net))
-        .collect();
-    let scale = 99.
-        / rows
-            .iter()
-            .map(|&(a, b)| a.max(b))
-            .max()
-            .unwrap_or(1)
-            .max(1) as f32;
-    let w = 590. / n as f32;
-    c.rect([260., 517., 590., 1.], SOFT);
-    for (i, &(a, b)) in rows.iter().enumerate() {
-        for (off, val, ink) in [(0., a, JADE), (0.42, b, CORAL)] {
-            let h = val as f32 * scale;
-            c.rect(
-                [
-                    850. - w * (i as f32 + 1. - off),
-                    517. - h,
-                    w * 0.39,
-                    h.max(1.),
-                ],
-                ink,
-            );
-        }
-    }
-    line(c, 260., 536., "Income", JADE);
-    line(c, 351., 536., "Expenses", CORAL);
-    line(
-        c,
-        456.,
-        536.,
-        &format!("{} days recorded    /    latest at right", rows.len()),
-        WHITE,
-    );
+    clarity::chart(c, g);
 }
+
 fn goals(c: &mut Board, g: &Meadow) {
     let city = &g.city;
     let a = &city.world.ambitions;
@@ -1496,6 +1445,11 @@ mod tests {
         panel::draw(&mut g);
         click(&mut g, BudgetPage(7));
         panel::draw(&mut g);
+        click(&mut g, BudgetPage(4));
+        for n in [7, 30, 90, 365] {
+            click(&mut g, HistoryDays(n));
+            click(&mut g, HistoryMetric);
+        }
         assert!(g.city.world == before);
     }
     #[test]
