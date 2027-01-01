@@ -4,6 +4,8 @@ use super::*;
 #[serde(default, deny_unknown_fields)]
 pub(in crate::meadow::province) struct Chronicle {
     moves: u64,
+    rescued: u64,
+    grants: i64,
     table: BTreeMap<u16, [u32; 2]>,
     last: Option<(u16, u16, [u8; 2])>,
 }
@@ -13,6 +15,33 @@ impl Chronicle {
     }
     fn migrate(&mut self, from: u16, a: &mut City, b: &mut City, bonus: u32) {
         if !a.world.society.permits_migration() || !b.world.society.permits_migration() {
+            return;
+        }
+        if let Some((n, _, _, _)) = a.world.society.refugee_request() {
+            let cost = 4 + 7 * n as i64;
+            let f = &b.world.finance;
+            if !b.world.society.camps_open()
+                || f.arrears > 0
+                || f.cash < cost
+                || b.total.people == 0
+            {
+                return;
+            }
+            if let Some(party) = a
+                .world
+                .society
+                .depart(1 + u64::from(a.world.seed), u64::from(from))
+            {
+                b.receive(party);
+                self.rescued += n as u64;
+                let grant = (a.world.finance.cash.max(0) / 10).min(cost);
+                a.world.finance.cash -= grant;
+                a.world.finance.outside += grant;
+                b.world.finance.cash += grant;
+                b.world.finance.outside -= grant;
+                self.grants += grant;
+                self.moves += n as u64;
+            }
             return;
         }
         let Some((score, _)) = b.lodging() else {
@@ -53,7 +82,15 @@ impl City {
         }
         let mut used = std::collections::BTreeSet::new();
         for (a, b) in routes {
-            let (from, to) = if (now / 720 + u64::from(a)).is_multiple_of(2) {
+            let distress = |i| {
+                let c = if i == active { &*self } else { &p.others[&i] };
+                c.world.society.refugee_request().is_some()
+            };
+            let (from, to) = if distress(a) {
+                (a, b)
+            } else if distress(b) {
+                (b, a)
+            } else if (now / 720 + u64::from(a)).is_multiple_of(2) {
                 (a, b)
             } else {
                 (b, a)
@@ -164,5 +201,31 @@ fn finals_only() -> Result<(), String> {
     );
     assert_eq!(book.table[&4][0], 1);
     assert!((2..=3).contains(&(book.table[&4][1] + book.table[&5][1])));
+    Ok(())
+}
+
+#[test]
+fn relief_requires_funding_and_acceptance() -> Result<(), String> {
+    let mut a = City::new(46, [36, 12, 16, 30, 24]);
+    let id = tile(44, 46).unwrap();
+    a.author(creator::Action::Village, id, id)?;
+    for _ in 0..2880 {
+        a.step();
+    }
+    let mut b = a.clone();
+    let home = *a.world.finance.households.keys().next().unwrap();
+    a.quake(home, false, false);
+    let n = a.world.society.refugee_request().unwrap().0;
+    let cash = a.world.finance.cash + b.world.finance.cash;
+    let mut book = Chronicle::default();
+    b.world.society.toggle_camp();
+    book.migrate(7, &mut a, &mut b, 0);
+    assert_eq!(book.moves, 0);
+    b.world.society.toggle_camp();
+    book.migrate(7, &mut a, &mut b, 0);
+    assert_eq!(book.rescued, n as u64);
+    assert_eq!(cash, a.world.finance.cash + b.world.finance.cash);
+    assert!(b.world.society.waiting_families() > 0);
+    b.restore(&b.encode()?)?;
     Ok(())
 }
