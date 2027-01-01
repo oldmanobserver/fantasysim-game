@@ -144,7 +144,7 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
     c.text(922., 81., 2, &name, GOLD);
     c.text(922., 112., 0, &identity, WHITE);
     c.panel([919., 143., 327., 61.], PANEL);
-    c.text(928., 151., 1, city.activity(who), MINT);
+    c.text(928., 151., 1, city.daily_action(who), MINT);
     let cargo = city
         .carrying_line(who)
         .unwrap_or_else(|| format!("Outings   {}", r.leisure_visits));

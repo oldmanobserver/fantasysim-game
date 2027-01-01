@@ -1,6 +1,7 @@
 //! One member per household shops, carrying purchases home. Reservations stay
 //! in farm stock until pickup. Demolition writes off stock explicitly.
 use super::*;
+mod daily;
 fn is_zero(v: &u64) -> bool {
     *v == 0
 }

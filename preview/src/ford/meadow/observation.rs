@@ -413,7 +413,7 @@ pub(super) fn tooltip(c: &mut Canvas<Button>, g: &Meadow) {
     for (i, line) in [
         g.city.resident_name(id),
         g.city.workplace_label(id),
-        g.city.activity(id).into(),
+        g.city.daily_action(id).into(),
     ]
     .iter()
     .enumerate()
@@ -452,7 +452,7 @@ pub(super) fn card(c: &mut Canvas<Button>, g: &Meadow) -> bool {
         city.resident_name(id),
         identity,
         city.workplace_label(id),
-        city.activity(id).to_string(),
+        city.daily_action(id).to_string(),
         destination,
         format!("Home  {}", city.street_address(r.home)),
     ]
@@ -545,7 +545,7 @@ pub(super) fn compact(c: &mut Canvas<Button>, g: &Meadow) {
         661.,
         290.,
         0,
-        g.visit.map_or_else(|| g.city.activity(id), |v| v.action),
+        g.visit.map_or_else(|| g.city.daily_action(id), |v| v.action),
         WHITE,
     );
     c.text(
