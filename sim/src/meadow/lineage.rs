@@ -237,12 +237,26 @@ impl Lineage {
             let next = self.anchors.keys().find_map(|&home| self.owner(home));
             self.appoint(day, next);
         }
+        // Both registries are ordered. Walk them together during growth instead
+        // of looking up every existing resident in the family archive. For a
+        // depleted town, skip deep historical gaps with direct lookups.
+        let mut known = self.people.keys().copied().peekable();
+        let sparse = self.people.len() > e.residents.len().saturating_mul(8);
+        let mut arrivals = Vec::new();
         for (&id, r) in &e.residents {
-            if self.people.contains_key(&id) {
-                continue;
+            let recorded = if sparse {
+                self.people.contains_key(&id)
+            } else {
+                while known.next_if(|&key| key < id).is_some() {}
+                known.peek() == Some(&id)
+            };
+            if !recorded {
+                arrivals.push((id, r.home));
             }
-            self.create(day, r.home, Some(id));
-            if let std::collections::btree_map::Entry::Vacant(slot) = self.anchors.entry(r.home) {
+        }
+        for (id, home) in arrivals {
+            self.create(day, home, Some(id));
+            if let std::collections::btree_map::Entry::Vacant(slot) = self.anchors.entry(home) {
                 slot.insert(id);
                 self.grant(day, id);
             }
