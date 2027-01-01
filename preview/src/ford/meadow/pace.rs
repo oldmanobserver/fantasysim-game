@@ -77,7 +77,7 @@ fn final_drag_pick_uses_last_camera() {
 impl Meadow {
     // A newly resumed clock cannot charge time spent in the paused UI.
     pub(crate) fn running(&self) -> bool {
-        !self.paused && !self.menu_open() && self.regional_selection.is_none()
+        !self.paused && !self.access.help && !self.menu_open() && self.regional_selection.is_none()
     }
 }
 #[test]

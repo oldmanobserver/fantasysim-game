@@ -1,0 +1,213 @@
+//! Topic pages map to real lessons, practice towns and visits.
+use super::*;
+#[derive(Clone, Copy, PartialEq)]
+pub(in crate::ford::meadow) enum Op {
+    Select(usize),
+    Controls,
+    Show,
+    Practice,
+    Visit(usize),
+    Tips,
+}
+use Op::*;
+struct Topic {
+    name: &'static str,
+    chapter: u8,
+    practice: u8,
+    visit: usize,
+    learn: &'static str,
+    try_it: &'static str,
+}
+const fn topic(
+    name: &'static str,
+    chapter: u8,
+    practice: u8,
+    visit: usize,
+    learn: &'static str,
+    try_it: &'static str,
+) -> Topic {
+    Topic {
+        name,
+        chapter,
+        practice,
+        visit,
+        learn,
+        try_it,
+    }
+}
+const BOOK:[Topic;14]=[
+topic("Getting started",1,1,13,"Your families arrive with their belongings packed. You choose where the town grows. Settlers unload, build shelter and feed one another.","Use Space to pause. Select the camp with Inspect and choose a name. Resume and watch their duties change."),
+topic("Settlers and families",17,3,10,"A household moves together when it finds room. Relatives can share a home while keeping their own careers, traditions and memories.","Inspect a home, choose a resident and read their journal. Compare their daily routine with a relative's."),
+topic("Food and survival",4,9,0,"A camp needs water and fuel as well as food. Unpacked stores can be low even when a wagon is full. Hunger and exposure can interrupt work.","Check the packed load before the first supper. In town, trace a hungry family's route to a stocked market."),
+topic("Housing and property",19,2,9,"Beds indicate how many people can live comfortably. Crowding over time can hurt morale. A family may need income, space and a suitable plot to move.","Compare occupants with beds. Check the room upstairs, then inspect nearby plots and road access."),
+topic("Agriculture and animals",8,4,3,"Seed can feed a hungry camp today or provide a later harvest. Livestock need fodder even when the fields stop growing.","Compare the herd with stored feed. Protect land for grazing and leave seed for the next planting."),
+topic("Businesses and jobs",18,3,7,"A workplace has to pay its staff. An open post, a funded job and someone arriving for a shift are different things.","Follow a worker to the premises. Check staffing, wages and whether the household can afford its next purchase."),
+topic("Manufacturing",26,4,4,"A workshop depends on people, tools and raw materials. A missing input can idle production even with a full workforce.","Inspect a workshop. Follow a missing item back to its supplier and check stock before adding another workshop."),
+topic("Transportation",28,4,5,"Passenger coaches and freight wagons need a usable route, a driver and animals fit for work. An idle vehicle alone cannot make a delivery.","Check the horse and driver, then follow a trip. Look for an interrupted road or a shortage of feed if service stops."),
+topic("Public services",22,5,1,"A school or clinic must be built, staffed and within reach. The same residents you follow at home can serve the public during a shift.","Inspect the service, check staff on duty and follow a visitor. Compare the route from a distant house."),
+topic("Recreation and sports",24,5,8,"A venue comes to life on its event schedule. Spectators travel from home and concessions need supplies and staff.","Find an arena before a match. Watch arrivals, inspect the crowd and follow someone home after the final whistle."),
+topic("Government and finance",29,10,15,"Public services create ongoing expenses. Taxes help fund them. Borrowing adds payments that continue after construction ends.","Read the daily balance and outstanding debt in Treasury. Compare them with the cost of another staffed service."),
+topic("Trade and diplomacy",32,6,14,"A trade partner needs a surplus and a working route. A promised shipment and goods received are separate events.","Check both towns. Find the supplier, inspect the border roads and watch for a receipt at the destination."),
+topic("Neighboring settlements",35,11,6,"Extending your district keeps a single town. A charter sends people and supplies to start a separate settlement.","Open Map. Compare the charter requirements with your reserves. Track the party until it reaches the new site."),
+topic("History and generations",39,8,7,"A deed records ownership over time. An heir can be named long before the property changes hands.","Open History and inspect a household. Compare its deed with the family journal and any memories of camp."),
+];
+const NAMES: [&str; 16] = [
+    "First Winter",
+    "Night Watch",
+    "The Storehouse",
+    "Harvest and Foaling",
+    "Workshop Row",
+    "The Coach Yard",
+    "Two Foundings",
+    "Founders' Day",
+    "Match Day",
+    "House Walk",
+    "Living Street",
+    "Architecture",
+    "Neighbours",
+    "The Homestead",
+    "Merchant's Journey",
+    "The Great City",
+];
+fn btn(o: Op) -> Button {
+    Access(Field(o))
+}
+impl Meadow {
+    pub(super) fn field_act(&mut self, o: Op) {
+        self.access.focus = None;
+        let t = &BOOK[self.access.topic];
+        match o {
+            Select(i) => {
+                self.access.topic = i.min(BOOK.len() - 1);
+                self.access.controls = false;
+            }
+            Controls => self.access.controls = !self.access.controls,
+            Show => {
+                let ch = match self.access.topic {
+                    0 if self.city.world.camp.is_none() => 11,
+                    2 if self.city.world.camp.is_none() => 30,
+                    4 if self.city.world.camp.is_none() => 14,
+                    _ => t.chapter,
+                };
+                self.show_topic(ch);
+            }
+            Tips => self.toggle_discovery(),
+            Practice if self.menu.example_return.is_none() => {
+                self.open_chapters();
+                self.launch_chapter(t.practice, true);
+            }
+            Visit(i) if i < NAMES.len() => self.example(i),
+            _ => {}
+        }
+    }
+}
+fn paragraph(c: &mut Canvas<Button>, s: &str, y: f32, color: [f32; 3]) {
+    let mut line = String::new();
+    let mut yy = y;
+    for word in s.split_whitespace() {
+        if super::super::super::ui::width(0, &line) + super::super::super::ui::width(0, word) + 6.
+            > 505.
+        {
+            c.text(558., yy, 0, &line, color);
+            yy += 21.;
+            line.clear();
+        }
+        if !line.is_empty() {
+            line.push(' ')
+        }
+        line.push_str(word);
+    }
+    c.text(558., yy, 0, &line, color);
+}
+pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
+    let i = g.access.topic;
+    let t = &BOOK[i];
+    let pine = [0.012, 0.048, 0.053];
+    c.rect([157., 42., 966., 636.], GOLD);
+    c.panel([159., 44., 962., 632.], pine);
+    c.text(188., 68., 3, "Field Guide", WHITE);
+    c.button(
+        [768., 61., 201., 38.],
+        if g.discovery_enabled() {
+            "Town tips   On"
+        } else {
+            "Town tips   Off"
+        },
+        btn(Tips),
+        false,
+    );
+    c.button([977., 61., 118., 38.], "Close   F1", Access(Guide), false);
+    c.rect([188., 114., 906., 1.], GOLD);
+    for (j, page) in BOOK.iter().enumerate() {
+        c.button(
+            [188., 133. + j as f32 * 37., 321., 34.],
+            page.name,
+            btn(Select(j)),
+            i == j,
+        );
+    }
+    c.panel([529., 133., 565., 453.], BG);
+    c.fitted(558., 155., 505., 2, t.name, GOLD);
+    paragraph(c, t.learn, 195., WHITE);
+    c.text(558., 285., 1, "Try this in your town", GOLD);
+    paragraph(c, t.try_it, 314., SOFT);
+    c.button([558., 401., 505., 42.], "Show me", btn(Show), true);
+    if g.menu.example_return.is_none() {
+        c.button(
+            [558., 452., 505., 42.],
+            &format!(
+                "Practice   /   {}",
+                tutorial::TITLES[t.practice as usize - 1].0
+            ),
+            btn(Practice),
+            false,
+        );
+        c.button(
+            [558., 503., 505., 42.],
+            &format!("Visit example   /   {}", NAMES[t.visit]),
+            btn(Visit(t.visit)),
+            false,
+        );
+        c.text(
+            558.,
+            555.,
+            0,
+            "Practice and visits keep your town separate.",
+            SOFT,
+        );
+    } else {
+        c.text(558., 469., 0, "Press Esc to return to your own town.", SOFT);
+    }
+    c.button([529., 605., 162., 42.], "Controls", btn(Controls), false);
+    c.button([699., 605., 168., 42.], "Sports", Access(Sports), false);
+    c.button(
+        [875., 605., 219., 42.],
+        "Practice library",
+        Access(Lessons),
+        false,
+    );
+    c.buttons[1..].rotate_left(2);
+}
+
+#[test]
+fn field_pages_are_reachable_and_read_only() {
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    g.size = (1280, 720);
+    let before = g.city.encode().unwrap();
+    for (i, t) in BOOK.iter().enumerate() {
+        g.open_field_topic(i);
+        panel::draw(&mut g);
+        for b in [
+            btn(Select(i)),
+            btn(Show),
+            btn(Practice),
+            btn(Visit(t.visit)),
+            Access(Guide),
+        ] {
+            let (r, _) = g.buttons.iter().find(|(_, a)| *a == b).unwrap();
+            g.cursor = (r[0] + r[2] * 0.5, r[1] + r[3] * 0.5);
+            assert!(g.button() == Some(b));
+        }
+    }
+    assert_eq!(before, g.city.encode().unwrap());
+}

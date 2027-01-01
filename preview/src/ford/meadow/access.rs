@@ -4,6 +4,7 @@ use super::*;
 #[path = "advice.rs"]
 mod alerts;
 mod athletics;
+mod field;
 use observer_sim::meadow::sports::Sport;
 use Action::*;
 use Button::Access;
@@ -11,6 +12,8 @@ use Button::Access;
 #[derive(Default)]
 pub(super) struct Menu {
     pub(super) help: bool,
+    topic: usize,
+    controls: bool,
     pub(super) gray: bool,
     pub(super) large: bool,
     pub(super) immersive: bool,
@@ -26,6 +29,7 @@ pub(super) struct Menu {
 }
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Action {
+    Field(field::Op),
     Captions,
     MoneyGuide(usize),
     Sports,
@@ -56,11 +60,21 @@ impl Meadow {
     pub(super) fn capture_advisor(&mut self) {
         self.access_action(Advice(alerts::Command::Open));
     }
+    pub(super) fn open_field_topic(&mut self, n: usize) {
+        if !self.access.help {
+            self.access_action(Guide)
+        }
+        self.access.topic = n.min(13);
+        self.access.controls = false;
+        self.access.focus = None;
+        self.hud = true;
+    }
     pub(super) fn access_action(&mut self, a: Action) {
         self.hud = true;
         self.mark = true;
         self.stroke = None;
         match a {
+            Field(o) => self.field_act(o),
             MoneyGuide(n) => {
                 self.access.money = (n < 12).then_some(n);
                 self.access.focus = None;
@@ -108,6 +122,7 @@ impl Meadow {
                 self.access.focus = None;
             }
             Guide => {
+                self.access.controls = false;
                 self.access.money = None;
                 self.access.sports_open = false;
                 self.access.log_open = false;
@@ -188,6 +203,7 @@ impl Meadow {
             Escape if self.access.help && self.access.money.is_some() => MoneyGuide(12),
             Escape if self.access.help && self.access.sports_open => Sports,
             Escape if self.access.help && self.access.log_open => Captions,
+            Escape if self.access.help && self.access.controls => Field(field::Op::Controls),
             Escape if self.access.help => Guide,
             Escape if self.access.immersive => Hide,
             Escape if self.access.focus.is_some() => {
@@ -355,6 +371,9 @@ fn guide(c: &mut Canvas<Button>, g: &Meadow) {
     if m.advisor.open {
         alerts::review(c, g);
         return;
+    }
+    if !m.controls && !m.sports_open && !m.log_open && m.money.is_none() {
+        return field::draw(c, g);
     }
     c.panel([252., 115., 776., 551.], BG);
     c.rect([252., 115., 776., 3.], GOLD);
@@ -774,6 +793,10 @@ fn silent_keyboard_opening() {
             assert!(mesh.iter().all(|p| (p[4] - p[5]).abs() < 0.00001))
         }
     }
+    assert!(g.access.focus == Some(Access(Field(field::Op::Select(0)))));
+    g.access_action(Field(field::Op::Controls));
+    panel::draw(&mut g);
+    g.access_key(KeyCode::Tab);
     assert!(g.access.focus == Some(Access(Starter)));
     g.shift = true;
     assert!(g.access_key(KeyCode::Tab));
