@@ -185,14 +185,6 @@ pub(super) fn resolve(
     history: Option<&mut Memory>,
     now: f32,
 ) {
-    for (i, a) in walkers.iter().enumerate() {
-        traffic.insert(Body {
-            p: flat(a.position),
-            velocity: a.velocity,
-            radius: RADIUS,
-            walker: Some(i),
-        });
-    }
     let dt = history
         .as_ref()
         .map_or(1., |h| (now - h.time).clamp(0., 1.));
@@ -206,10 +198,20 @@ pub(super) fn resolve(
         };
         clear_fronts(city, street, p)
     };
+    // Route targets can be several tiles ahead during congestion. Broad-phase
+    // queries must use this frame's reachable feet, including the speed limit.
+    for (i, a) in walkers.iter().enumerate() {
+        traffic.insert(Body {
+            p: constrain(i, flat(a.position)),
+            velocity: a.velocity,
+            radius: RADIUS,
+            walker: Some(i),
+        });
+    }
     let mut points = Vec::with_capacity(walkers.len());
     let mut pairs = Vec::new();
     for (i, a) in walkers.iter().enumerate() {
-        let origin = flat(a.position);
+        let origin = constrain(i, flat(a.position));
         let mut steer = V::ZERO;
         for &b in traffic.nearby(origin).chain(street.fixtures.nearby(origin)) {
             if b.walker == Some(i) || origin.distance_squared(b.p) > 4. {
@@ -231,11 +233,15 @@ pub(super) fn resolve(
         if let Some((last, _)) = history.as_ref().and_then(|h| h.offsets.get(&a.id)) {
             steer = last.lerp(steer, 1. - (-12. * dt).exp());
         }
-        points.push(constrain(i, origin + steer));
+        points.push(constrain(i, flat(a.position) + steer));
     }
     // Project contacts apart together. Reapply street limits after each
     // pass so a passing wagon never pushes a pedestrian into a staircase.
-    for _ in 0..12 {
+    // At a narrow doorway a fixture projection can undo the preceding pair
+    // correction. Resolve pedestrian pairs last and transfer an obstructed
+    // walker's unused displacement to the other person.
+    pairs.sort_by_key(|(_, body)| body.walker.is_some());
+    for _ in 0..16 {
         let mut touched = false;
         for &(i, b) in &pairs {
             let d = points[i] - b.walker.map_or(b.p, |j| points[j]);
@@ -243,8 +249,17 @@ pub(super) fn resolve(
             if d.length_squared() >= gap * gap - 0.00001 {
                 continue;
             }
-            let normal = d.try_normalize().unwrap_or(V::X);
-            let push = normal * (gap - d.length());
+            let old = b.walker.and_then(|j| {
+                let offsets = &history.as_ref()?.offsets;
+                Some(offsets.get(&walkers[i].id)?.1 - offsets.get(&walkers[j].id)?.1)
+            });
+            // Never let walkers step through each other in a single frame.
+            let normal = old
+                .filter(|v| v.dot(d) < 0.)
+                .unwrap_or(d)
+                .try_normalize()
+                .unwrap_or(V::X);
+            let push = normal * (gap - d.dot(normal));
             let share = match b.walker {
                 None => 1.,
                 Some(j) => match (
@@ -256,9 +271,15 @@ pub(super) fn resolve(
                     _ => 0.5,
                 },
             };
-            points[i] = constrain(i, points[i] + push * share);
+            let start = points[i];
+            points[i] = constrain(i, start + push * share);
             if let Some(j) = b.walker {
-                points[j] = constrain(j, points[j] - push * (1. - share));
+                let missing = push - (points[i] - start);
+                points[j] = constrain(j, points[j] - missing);
+                let need = gap - (points[i] - points[j]).dot(normal);
+                if need > 0. {
+                    points[i] = constrain(i, points[i] + normal * need);
+                }
             }
             touched = true;
         }

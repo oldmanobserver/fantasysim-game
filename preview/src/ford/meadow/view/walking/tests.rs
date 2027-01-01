@@ -107,6 +107,36 @@ fn steer_around_moving_cart_and_parked_obstacles() {
 }
 
 #[test]
+fn route_ahead_of_visible_feet_still_yields_at_contact() {
+    let g = town();
+    let center = flat(point(tile(50, 48).unwrap()));
+    let mut memory = Memory::default();
+    let mut walkers = [
+        Pedestrian {
+            id: 1,
+            position: center + V::X * 4.,
+            velocity: V::X,
+        },
+        Pedestrian {
+            id: 2,
+            position: center,
+            velocity: V::ZERO,
+        },
+    ];
+    memory.offsets.insert(1, (V::ZERO, center - V::X * 0.31));
+    memory.offsets.insert(2, (V::ZERO, center));
+    resolve(
+        &g.city,
+        &Street::default(),
+        Grid::default(),
+        &mut walkers,
+        Some(&mut memory),
+        0.05,
+    );
+    assert!(walkers[0].position.distance(walkers[1].position) > 0.299);
+    assert!(walkers[0].position.x < walkers[1].position.x);
+}
+#[test]
 fn live_street_motion() {
     let mut g = town();
     g.paused = false;
