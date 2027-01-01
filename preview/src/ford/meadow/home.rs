@@ -136,7 +136,7 @@ impl Menu {
     fn show(&mut self, page: Page) {
         self.page = page;
         self.buttons.clear();
-        self.focus = matches!(page, Root | Lessons).then_some(0);
+        self.focus = matches!(page, Root | Lessons | Visits).then_some(0);
         self.note.clear();
         self.binding = None;
     }

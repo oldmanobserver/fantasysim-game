@@ -1,5 +1,20 @@
 use super::*;
 use observer_sim::meadow::settlers::{Camp, Scenario};
+pub(super) const HINTS: [&str; 13] = [
+    "08:00   Check food and frost reserves",
+    "20:50   Follow a guard on patrol",
+    "08:00   Trace a market delivery",
+    "16:00   Inspect the herd and hay",
+    "08:00   Find a workshop supplier",
+    "16:00   Ride with a coach driver",
+    "12:00   Follow a family moving east",
+    "16:26   Read a tavern guest's journal",
+    "19:00   Watch both Skyball grounds",
+    "08:30   Compare 15 housing stops",
+    "13:50   Follow pupils and families",
+    "08:30   Explore building styles",
+    "16:00   Inspect trade between towns",
+];
 pub(super) const NAMES: [&str; 8] = [
     "First Winter",
     "Night Watch",

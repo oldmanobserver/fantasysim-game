@@ -626,3 +626,27 @@ fn founding_expeditions_launch() {
         assert_eq!(g.city.world.camp.as_ref().unwrap().hours, 1);
     }
 }
+#[test]
+fn catalogue_controls_and_clocks() {
+    for size in [(1280, 720), (3840, 2160)] {
+        let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+        g.size = size;
+        g.enter(Visits);
+        g.home_draw();
+        assert_eq!(g.menu.buttons.len(), 14);
+        for (i, ([x, y, w, h], a)) in g.menu.buttons.clone().into_iter().take(13).enumerate() {
+            g.cursor = (x + w / 2., y + h / 2.);
+            assert_eq!(g.menu_hit(), Some(i));
+            if size.0 == 1280 {
+                let mut town = Meadow::from_city(City::new(46, g.city.capacity));
+                town.choose_home(a);
+                assert!(town.menu.playing && town.paused);
+                let t = town.city.minute();
+                assert!(
+                    visits::HINTS[i].starts_with(&format!("{:02}:{:02}", t / 60, t % 60)),
+                    "visit {i} at {t}"
+                );
+            }
+        }
+    }
+}

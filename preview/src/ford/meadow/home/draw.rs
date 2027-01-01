@@ -279,7 +279,14 @@ impl Meadow {
                 match m.page {
                     Visits => {
                         for (i, name) in visits::NAMES.iter().enumerate() {
-                            row(&mut c, 137. + i as f32 * 54., name, FieldTrip(i), f);
+                            let y = 126. + i as f32 * 56.;
+                            c.button(
+                                [101., y, 408., 32.],
+                                name,
+                                FieldTrip(i),
+                                f == Some(c.buttons.len()),
+                            );
+                            c.center(305., y + 36., 0, visits::HINTS[i], SOFT);
                         }
                         c.panel([632., 91., 470., 545.], PINE);
                         c.text(656., 112., 1, "Explore a neighbourhood", GOLD);
@@ -294,12 +301,20 @@ impl Meadow {
                         .enumerate()
                         {
                             c.button(
-                                [656., 151. + i as f32 * 76., 418., 46.],
+                                [656., 151. + i as f32 * 86., 418., 43.],
                                 label,
                                 action,
                                 f == Some(c.buttons.len()),
                             );
+                            c.center(865., 202. + i as f32 * 86., 0, visits::HINTS[8 + i], SOFT);
                         }
+                        c.center(
+                            865.,
+                            596.,
+                            0,
+                            "Visits open paused. Esc opens the menu.",
+                            GOLD,
+                        );
                     }
                     New if m.expedition_setup => {
                         use observer_sim::meadow::{settlers::Scenario, survey, PEOPLES};
