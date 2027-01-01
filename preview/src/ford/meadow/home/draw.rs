@@ -629,10 +629,18 @@ impl Meadow {
                     let cargo = party.cargo;
                     let adults = party.people.values().filter(|p| p.adult()).count();
                     for (i, p) in party.people.values().enumerate() {
+                        if p.adult() {
+                            c.button(
+                                [966., 200. + i as f32 * 23., 108., 21.],
+                                "Skill >",
+                                Train(i),
+                                f == Some(c.buttons.len()),
+                            );
+                        }
                         c.fitted(
                             656.,
                             202. + i as f32 * 23.,
-                            418.,
+                            302.,
                             0,
                             &format!(
                                 "{}   /   {}   /   {:?}{}",
@@ -687,13 +695,15 @@ impl Meadow {
                         },
                         WHITE,
                     );
-                    c.fitted(
-                        656.,
-                        495.,
-                        418.,
-                        0,
-                        "Extra seed costs one day of food.",
-                        SOFT,
+                    c.button(
+                        [656., 490., 418., 25.],
+                        &format!(
+                            "Tools {}   /   {} one day of food >",
+                            cargo.tools,
+                            if m.extra_tools { "Restore" } else { "Trade" }
+                        ),
+                        PackTools,
+                        f == Some(c.buttons.len()),
                     );
                     c.fitted(
                         656.,

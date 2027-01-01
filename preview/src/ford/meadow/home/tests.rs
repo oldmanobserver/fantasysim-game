@@ -605,6 +605,30 @@ fn choose_households_and_supplies() {
     assert_eq!(camp.cargo.seed, 15);
 }
 #[test]
+fn manifest_edits_follow_people_into_the_world() {
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    g.size = (1280, 720);
+    g.enter(New);
+    g.choose_home(ExpeditionSetup);
+    g.choose_home(Roster);
+    g.home_draw();
+    assert!(g.menu.buttons.iter().any(|(_, a)| *a == Train(0)));
+    assert!(!g.menu.buttons.iter().any(|(_, a)| *a == Train(2)));
+    let (_, old) = g.prepare_party().unwrap();
+    g.choose_home(Train(0));
+    g.choose_home(PackTools);
+    let (mut city, camp) = g.prepare_party().unwrap();
+    assert_eq!(old.cargo.kg(), camp.cargo.kg());
+    assert_eq!(old.cargo.food, camp.cargo.food + 6);
+    assert_eq!(old.cargo.tools + 2, camp.cargo.tools);
+    assert_ne!(old.people[&1].skill, camp.people[&1].skill);
+    assert_eq!(old.people[&3], camp.people[&3]);
+    city.world.camp = Some(camp.clone());
+    city.restore(&city.encode().unwrap()).unwrap();
+    assert_eq!(city.world.camp, Some(camp));
+}
+
+#[test]
 fn founding_expeditions_launch() {
     for start in 0..5 {
         let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));

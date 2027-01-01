@@ -48,6 +48,8 @@ enum Action {
     Roster,
     Families,
     Packing,
+    Train(usize),
+    PackTools,
     Depart,
     FieldTrip(usize),
     Architecture,
@@ -110,6 +112,8 @@ pub(super) struct Menu {
     roster: bool,
     group: usize,
     extra_seed: bool,
+    training: [u8; 9],
+    extra_tools: bool,
     landscape: Landform,
     all_peoples: bool,
     extent: province::Extent,
@@ -163,7 +167,7 @@ impl Meadow {
         } else {
             1 << self.menu.tradition
         };
-        let party = Camp::assemble(
+        let mut party = Camp::assemble(
             Scenario::ALL[self.menu.origin],
             &mut town,
             site,
@@ -171,6 +175,23 @@ impl Meadow {
             [2, 3, 1][self.menu.group],
             self.menu.extra_seed,
         )?;
+        use observer_sim::meadow::settlers::Skill::*;
+        let trades = [Foraging, Carpentry, Gardening, AnimalCare];
+        for (i, p) in party.people.values_mut().enumerate() {
+            if let Some(j) = trades.iter().position(|skill| *skill == p.skill) {
+                p.skill = trades[(j + usize::from(self.menu.training[i])) % trades.len()];
+            }
+        }
+        if self.menu.extra_tools {
+            // Replace three 1kg portions with one 3kg tool per family.
+            let qty = party.people.len() as u32 / 3;
+            party.cargo.food = party
+                .cargo
+                .food
+                .checked_sub(qty * 3)
+                .ok_or("Too few rations for tool exchange")?;
+            party.cargo.tools += qty;
+        }
         Ok((town, party))
     }
     fn blank(&self) -> City {
@@ -561,6 +582,8 @@ impl Meadow {
             Roster => self.menu.roster = !self.menu.roster,
             Families => self.menu.group = (self.menu.group + 1) % 3,
             Packing => self.menu.extra_seed = !self.menu.extra_seed,
+            Train(i) => self.menu.training[i] = (self.menu.training[i] + 1) % 4,
+            PackTools => self.menu.extra_tools = !self.menu.extra_tools,
             Campsite => self.menu.campsite = (self.menu.campsite + 1) % 3,
             FieldTrip(n) => match self.field_trip(n) {
                 Ok((city, at, tip)) => {
