@@ -1208,11 +1208,6 @@ fn cave_fox(m: &mut Mesh, p: V) {
 pub fn actors(g: &Meadow, m: &mut Mesh) {
     let visible = |id: &Id| floor(*id) == g.layer;
     for (&root, estate) in &g.city.world.castle.estates {
-        if let Some(id) = estate.patrol.filter(visible) {
-            let goal = estate.next.filter(visible).unwrap_or(id);
-            let p = point(id).lerp(point(goal), g.clock) + V::new(0.28, 0.05, -0.34);
-            soldier(m, p, VERMILION);
-        }
         if g.layer == 3 && estate.kind == CastleKind::Citadel {
             let outward = (point(estate.gate) - point(root)).normalize();
             let across = V::new(outward.z, 0., -outward.x);
@@ -1224,35 +1219,6 @@ pub fn actors(g: &Meadow, m: &mut Mesh) {
                     + V::Y * (0.17 + 0.33 * f32::from(i / 2));
                 block(m, b, 0.38, 0.31, 0.38, WOOD);
                 block(m, b, 0.41, 0.32, 0.062, GOLD);
-            }
-        }
-        if g.layer != 0 || estate.staff == 0 {
-            continue;
-        }
-        let outward = (point(estate.gate) - point(root)).normalize();
-        let across = V::new(outward.z, 0., -outward.x);
-        let q = point(estate.gate) + V::Y * 0.04;
-        let duty = (g.time() * 1.3 + f32::from(root)).sin();
-        match estate.kind {
-            CastleKind::Keep => {}
-            CastleKind::Refuge => {
-                let host = q + across * 0.27 + outward * (duty * 0.63);
-                m.ring(host.to_array(), 0.16, 0.08, 0.38, 8, JADE);
-                m.ring((host + V::Y * 0.38).to_array(), 0.075, 0.07, 0.14, 8, TRIM);
-                block(
-                    m,
-                    host + V::Y * 0.24 - across * 0.16,
-                    0.11,
-                    0.13,
-                    0.11,
-                    GLOW,
-                );
-            }
-            CastleKind::Citadel => {
-                soldier(m, q + across * 0.27 + outward * (duty * 0.73), VIOLET);
-                if estate.staff >= 2 {
-                    soldier(m, q - across * 0.27 - outward * (duty * 0.73), BLUE);
-                }
             }
         }
     }

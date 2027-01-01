@@ -671,6 +671,8 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                 .filter(|party| party.site == id && !party.people.is_empty())
             {
                 let stock = camp.stores;
+                c.fitted(x, y + 254., 298., 0, &camp.trade_summary(), WHITE);
+                c.fitted(x, y + 271., 298., 0, &camp.outlook(), GOLD);
                 c.fitted(
                     x,
                     y + 36.,
@@ -711,7 +713,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                 for (i, (&who, p)) in camp.people.iter().take(6).enumerate() {
                     let f = Focus::Person(who);
                     c.button(
-                        [x, y + 99. + i as f32 * 30., 298., 28.],
+                        [x, y + 97. + i as f32 * 26., 298., 25.],
                         &format!("{} / {:?}", p.name, p.duty),
                         Follow(f),
                         g.follow == Some(f),
@@ -773,7 +775,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                         if i == 0 { GOLD } else { WHITE },
                     );
                 }
-                if city.world.castle.estates[&root].patrol.is_some() {
+                if city.watch_worker(root).is_some() {
                     let focus = Focus::Patrol(root);
                     let active = g.follow == Some(focus);
                     c.button(
@@ -781,7 +783,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                         if active {
                             "Stop following"
                         } else {
-                            "Follow patrol"
+                            "Follow guard"
                         },
                         Follow(focus),
                         active,
@@ -909,7 +911,15 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                         Farms | Commerce | Industry => city.output_line(id),
                         _ => String::new(),
                     };
-                    c.text(x, y + 90., 0, &info, GOLD);
+                    let production = city.production_summary(id);
+                    let summary = if matches!(l.kind, Farms | Industry | Commerce)
+                        || production.starts_with("Home tailor")
+                    {
+                        format!("{info} / {production}")
+                    } else {
+                        info
+                    };
+                    c.fitted(x, y + 90., 300., 0, &summary, GOLD);
                     let focus = g.follow.and_then(|f| {
                         if let Focus::Person(pid) = f {
                             e.residents.get_key_value(&pid)

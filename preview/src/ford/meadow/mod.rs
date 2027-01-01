@@ -2205,11 +2205,9 @@ impl Meadow {
             let pair = match f {
                 Focus::Patrol(root) => self
                     .city
-                    .world
-                    .castle
-                    .estates
-                    .get(&root)
-                    .and_then(|e| e.patrol.zip(e.next)),
+                    .watch_worker(root)
+                    .and_then(|id| e.residents.get(&id))
+                    .map(|r| (r.at, r.next)),
                 Focus::Party => self.city.party_at().map(|i| (i, i)),
                 Focus::Person(id) => e.residents.get(&id).map(|r| (r.at, r.next)).or_else(|| {
                     self.city

@@ -1318,6 +1318,15 @@ pub fn people(g: &Meadow) -> Mesh {
                 let p = point(camp.site) + V::new(x, 0., z);
                 p + V::Y * (g.relief.rise(p) + 0.04)
             };
+            for i in 0..camp.cabins().min(camp.people.len() as u32) {
+                shelter::temporary(
+                    &mut mesh,
+                    ground((i as f32 - 0.5) * 2.1, 2.5),
+                    -V::Z,
+                    true,
+                    3,
+                );
+            }
             for i in 0..camp.pitched.min(camp.people.len() as u32) {
                 shelter::temporary(
                     &mut mesh,
