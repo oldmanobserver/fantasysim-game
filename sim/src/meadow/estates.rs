@@ -437,6 +437,12 @@ impl City {
                 .then_some(id)
             })
     }
+    pub fn watch_worker(&self, root: Id) -> Option<u64> {
+        let e = self.world.castle.estates.get(&root)?;
+        (e.kind == Keep)
+            .then(|| e.workers.first().copied())
+            .flatten()
+    }
     pub fn estate_round(&self, root: Id) -> Option<(u64, Id)> {
         let estate = self.world.castle.estates.get(&root)?;
         let who = *estate.workers.first()?;

@@ -708,7 +708,19 @@ impl City {
         if children > 0 {
             lines.push(format!("Children at home   {children}"))
         }
-        lines.push(format!("Now   {}", self.activity(id)));
+        lines.push(format!("Now   {}", self.daily_action(id)));
+        if r.blocked {
+            lines.push("Waiting for a reachable route".into());
+        }
+        if let Some(root) = r.target.filter(|t| self.world.plots.contains_key(t)) {
+            lines.push(format!("Going to {}", self.street_address(root)));
+        }
+        if let Some(a) = self.world.finance.households.get(&r.home) {
+            lines.push(format!("Household wages {} / cash {}", a.wages, a.cash));
+        }
+        if self.castle_job(id) == Some(CastleKind::Keep) {
+            lines.push("Keep watch   20:00 - 06:00".into());
+        }
         if let Some(whereabouts) = self.location_record(self.district_number(), id) {
             lines.push(whereabouts);
         }
@@ -899,4 +911,18 @@ fn extended_name_pools_cover_inheritance_and_preserve_legacy_names() {
             );
         }
     }
+}
+#[test]
+fn journal_follows_actual_activity_for_a_week() -> Result<(), String> {
+    let mut c = City::living_street([36, 12, 16, 30, 24])?;
+    for _ in 0..7 {
+        let id = c.journal_id(None, 0).ok_or("missing resident")?;
+        let lines = c.journal_lines(None, 0);
+        assert!(lines.contains(&format!("Now   {}", c.daily_action(id))));
+        assert!(lines.contains(&c.location_record(c.district_number(), id).unwrap()));
+        for _ in 0..720 {
+            c.step();
+        }
+    }
+    Ok(())
 }
