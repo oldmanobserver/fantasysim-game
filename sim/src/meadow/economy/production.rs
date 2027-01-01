@@ -68,6 +68,8 @@ pub struct LotStock {
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Production {
+    pub herds: BTreeMap<Id, Vec<Animal>>,
+    pub deaths: u64,
     pub soil: BTreeMap<Id, Soil>,
     pub farms: BTreeMap<Id, Holding>,
     pub sales: u64,
@@ -140,6 +142,14 @@ impl Production {
             })
     }
     pub(super) fn retain(&mut self, sites: &BTreeMap<Id, Use>) {
+        self.herds.retain(|id, v| {
+            if sites.get(id) == Some(&Farms) {
+                true
+            } else {
+                self.deaths += v.len() as u64;
+                false
+            }
+        });
         self.soil.retain(|id, _| sites.get(id) == Some(&Farms));
         self.farms.retain(|id, _| sites.get(id) == Some(&Farms));
         self.sheds.retain(|id| sites.contains_key(id));
@@ -332,6 +342,28 @@ impl Production {
                     }
                 }
                 self.tend(site, day, hands, c.weather());
+            }
+            if kind == Farms {
+                if let Some(camp) = c.world.camp.as_mut() {
+                    let n = camp.stores.livestock;
+                    if n > 0 {
+                        let species = match n % 6 {
+                            0 | 5 => Species::Fowl,
+                            3 | 4 => Species::Cattle,
+                            _ => Species::Sheep,
+                        };
+                        if self
+                            .receive_animal(
+                                site,
+                                Animal::new(species, camp.site, 720, n.is_multiple_of(2)),
+                            )
+                            .is_ok()
+                        {
+                            camp.stores.livestock -= 1;
+                        }
+                    }
+                }
+                self.husbandry(site, day, s.water > 0, hands);
             }
             // next shift
         }
@@ -680,4 +712,140 @@ fn seed_and_irrigation_limit_crop() {
         }
         assert_eq!(p.soil[&4].harvested > 0, success);
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Species {
+    Cattle,
+    Sheep,
+    Fowl,
+    Horse,
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Animal {
+    pub species: Species,
+    pub origin: Id,
+    pub age: u32,
+    pub health: u8,
+    pub female: bool,
+    pub training: u16,
+    pub nursing: u16,
+}
+impl Animal {
+    fn new(species: Species, origin: Id, age: u32, female: bool) -> Self {
+        Self {
+            species,
+            origin,
+            age,
+            health: 100,
+            female,
+            training: 0,
+            nursing: 0,
+        }
+    }
+}
+impl Production {
+    fn space(&self, site: Id) -> usize {
+        self.farms
+            .get(&site)
+            .map_or(0, |f| usize::from(f.pasture.min(8 * f.barn)))
+    }
+    pub fn receive_animal(&mut self, farm: Id, animal: Animal) -> Result<(), Animal> {
+        if self.herds.get(&farm).map_or(0, Vec::len) >= self.space(farm) {
+            return Err(animal);
+        }
+        self.herds.entry(farm).or_default().push(animal);
+        Ok(())
+    }
+    pub fn butcher(&mut self, farm: Id, index: usize, day: u64) -> bool {
+        let Some(a) = self.herds.get_mut(&farm).filter(|v| v.len() > index) else {
+            return false;
+        };
+        let small = a.remove(index).species == Species::Fowl;
+        self.deposit(farm, Meat, if small { 1 } else { 6 }, day);
+        if !small {
+            self.deposit(farm, Hide, 1, day);
+            self.deposit(farm, Tallow, 1, day);
+        }
+        true
+    }
+    fn husbandry(&mut self, site: Id, day: u64, water: bool, workers: u16) {
+        let capacity = self.space(site);
+        let Some(mut herd) = self.herds.remove(&site) else {
+            return;
+        };
+        let mut births = vec![];
+        let sires: Vec<_> = herd
+            .iter()
+            .filter(|a| !a.female && a.age >= 720 && a.health > 80)
+            .map(|a| a.species)
+            .collect();
+        let count = herd.len();
+        for (i, a) in herd.iter_mut().enumerate() {
+            a.age = a.age.saturating_add(1);
+            if i >= usize::from(workers) * 8 || !water || !self.use_units(site, Hay, 1) {
+                a.health = a.health.saturating_sub(4);
+                continue;
+            }
+            a.health = a.health.saturating_add(1).min(100);
+            if day.is_multiple_of(7) && self.available(site, Manure) < 12 {
+                self.deposit(site, Manure, 1, day);
+            }
+            if a.age < 720 || a.health < 70 {
+                continue;
+            }
+            a.nursing = a.nursing.saturating_sub(1);
+            if day % 360 == 40
+                && a.female
+                && sires.contains(&a.species)
+                && count + births.len() < capacity
+            {
+                a.nursing = 120;
+                births.push(Animal::new(
+                    a.species,
+                    site,
+                    0,
+                    (day + u64::from(site) + i as u64).is_multiple_of(2),
+                ));
+            }
+            let output = match a.species {
+                Species::Cattle if a.nursing > 0 => Some(Milk),
+                Species::Fowl if a.female => Some(Eggs),
+                Species::Sheep if day % 180 == 60 => Some(Wool),
+                _ => None,
+            };
+            if let Some(g) = output {
+                if self.available(site, g) < 12 {
+                    self.deposit(site, g, 1, day);
+                }
+            }
+        }
+        herd.retain(|a| {
+            if a.health == 0 {
+                self.deaths += 1;
+                false
+            } else {
+                true
+            }
+        });
+        herd.extend(births);
+        self.herds.insert(site, herd);
+    }
+}
+#[test]
+fn cow_cannot_be_both_meat_and_milk() {
+    let mut p = Production::default();
+    p.farms.insert(3, Holding::new(16, 6));
+    for female in [true, false] {
+        p.receive_animal(3, Animal::new(Species::Cattle, 3, 720, female))
+            .unwrap();
+    }
+    p.deposit(3, Hay, 6, 1);
+    p.husbandry(3, 40, true, 1);
+    assert_eq!(p.herds[&3].len(), 3);
+    assert_eq!(p.available(3, Milk), 1);
+    assert!(p.butcher(3, 0, 41));
+    p.husbandry(3, 41, true, 1);
+    assert_eq!(p.available(3, Milk), 1);
+    assert_eq!(p.available(3, Meat), 6);
 }
