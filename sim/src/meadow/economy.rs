@@ -5,6 +5,7 @@ mod counter;
 mod daily;
 mod gatherings;
 mod habits;
+pub mod production;
 fn is_zero(v: &u64) -> bool {
     *v == 0
 }
@@ -13,6 +14,8 @@ use std::collections::BTreeSet;
 #[derive(Default, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Economy {
+    #[serde(default)]
+    pub production: production::Production,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub all_peoples: bool,
     #[serde(default)]
@@ -440,6 +443,7 @@ impl City {
             self.world.rites.retain_sites(&sites);
             self.world.enterprises.retain_sites(&sites);
             self.world.society.retain_sites(&sites);
+            e.production.retain(&sites);
             e.stock.retain(|id, n| {
                 if sites.contains_key(id) {
                     true
@@ -1610,6 +1614,7 @@ impl City {
             || e.realm_out > u64::MAX / 4
             || e.shift_harvest > e.produced
             || !e.relief.valid(self.world.ticks)
+            || !e.production.valid(self)
             || !e.conserved()
             || e.next_id > u64::MAX / 2
             || e.received > e.produced
