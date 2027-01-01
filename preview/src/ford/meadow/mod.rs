@@ -2092,6 +2092,9 @@ impl Meadow {
         }
     }
     fn narration_line(&self) -> Option<usize> {
+        if self.arriving() && !self.menu_open() {
+            return Some(bells::READ);
+        }
         if self.settler_voice_visible()
             && self.guide_read.is_some()
             && !self.menu_open()

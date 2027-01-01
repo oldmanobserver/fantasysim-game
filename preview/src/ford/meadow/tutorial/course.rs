@@ -154,6 +154,7 @@ impl Progress {
 }
 #[derive(Default)]
 pub(crate) struct Training {
+    pub(super) arrival: bool,
     pub(super) opening: bool,
     pub(super) journey: u8,
     pub(super) completed: u16,

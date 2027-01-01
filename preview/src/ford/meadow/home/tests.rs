@@ -772,6 +772,21 @@ fn guided_road_launch_from_new_game() {
     g.choose_home(start);
     assert!(g.paused && g.guided() && g.settlement() && !g.menu_open());
     assert!(g.city.world.pioneers.is_none());
+    assert_eq!(g.narration_line(), Some(bells::READ));
+    let founders: Vec<_> = g
+        .city
+        .world
+        .camp
+        .as_ref()
+        .unwrap()
+        .people
+        .keys()
+        .copied()
+        .collect();
+    assert_eq!(founders.len(), 6);
+    g.lesson_action(Button::Tool(Road));
+    assert!(g.arriving());
+    g.lesson_action(Button::NextGuide);
     assert_eq!(g.tray, 1);
     let first = g.narration_line().unwrap();
     assert_ne!(first, bells::READ);
@@ -781,6 +796,23 @@ fn guided_road_launch_from_new_game() {
     g.lesson_action(Button::Tool(Road));
     assert_eq!(g.lesson, Some(1));
     assert_ne!(g.narration_line(), Some(first));
+    for _ in 1..6 {
+        g.exercise_step();
+    }
+    for _ in 0..80 {
+        g.tick(1.);
+        if g.paused {
+            break;
+        }
+    }
+    assert_eq!(g.lesson, Some(7));
+    let camp = g.city.world.camp.as_ref().unwrap();
+    assert!(camp.home.moved.len() >= 3);
+    for id in founders {
+        assert!(camp.people.contains_key(&id) ^ g.city.world.economy.residents.contains_key(&id));
+    }
+    let data = g.city.encode().unwrap();
+    g.city.restore(&data).unwrap();
 }
 #[test]
 fn guided_homesteaders_launch() {
@@ -872,7 +904,7 @@ fn capture_first_settlement() -> Result<(), Box<dyn std::error::Error>> {
     println!("{}", out.display());
     for name in [
         "landing", "old", "new", "party", "camp", "selected", "story", "index", "field",
-        "examples", "dirt", "drag",
+        "examples", "arrival", "dirt", "drag",
     ] {
         match name {
             "landing" => g.title_scene(),
@@ -893,7 +925,7 @@ fn capture_first_settlement() -> Result<(), Box<dyn std::error::Error>> {
             }
             "field" => g.open_field_topic(0),
             "examples" => g.open_field_topic(12),
-            "dirt" => {
+            "arrival" => {
                 g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
                 g.size = (1280, 720);
                 g.title_scene();
@@ -902,6 +934,7 @@ fn capture_first_settlement() -> Result<(), Box<dyn std::error::Error>> {
                 g.choose_home(g.menu.buttons[0].1);
                 assert!(g.settlement() && !g.menu_open());
             }
+            "dirt" => g.lesson_action(Button::NextGuide),
             "drag" => g.lesson_action(Button::Tool(Road)),
             "party" => g.choose_home(Pick),
             "camp" => g.choose_home(GuideStart),

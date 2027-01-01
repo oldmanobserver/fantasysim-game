@@ -979,7 +979,26 @@ impl Meadow {
                 Err(error) => self.menu.note = error,
             },
             ExtendedTour => {
-                self.install(self.blank(), true);
+                let mut town = City::new_game(46, self.city.capacity);
+                town.civic = self.city.civic;
+                let at = tile(48, 43).unwrap();
+                let party = match settlers::Camp::assemble(
+                    settlers::Scenario::Homesteaders,
+                    &mut town,
+                    at,
+                    1,
+                    2,
+                    false,
+                ) {
+                    Ok(c) => c,
+                    Err(e) => {
+                        self.menu.note = e;
+                        return;
+                    }
+                };
+                town.world.camp = Some(party);
+                self.install(town, true);
+                self.begin_arrival(at);
             }
             Start(guided) => {
                 let mut town = self.blank();

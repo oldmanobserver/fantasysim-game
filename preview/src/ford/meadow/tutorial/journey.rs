@@ -519,6 +519,13 @@ impl Meadow {
         })
     }
     pub(super) fn guided_step(&self, i: usize) -> Step {
+        if self.arriving() {
+            return (
+                Choose(NextGuide),
+                "The settlers have arrived",
+                super::ARRIVAL,
+            );
+        }
         let step = self.steps()[i];
         if self.training.journey == 8 && i == 0 && self.city.planning_totals(None).hungry == 0 {
             return (

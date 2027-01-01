@@ -17,6 +17,8 @@ mod journey_voice;
 mod missions;
 mod narration;
 mod settlement;
+const ARRIVAL: &str =
+    "Two families have arrived in Alder Vale. Help them build a street for their first homes.";
 type Step = (Task, &'static str, &'static str);
 pub(super) const MAIN_VOICE: usize = REPORT_START + REPORT_AUDIO.len();
 pub(super) use course::{Progress, Training, TITLES};
@@ -398,6 +400,18 @@ impl Meadow {
             }
         };
     }
+    pub(super) fn arriving(&self) -> bool {
+        self.training.arrival && self.settlement()
+    }
+    pub(super) fn begin_arrival(&mut self, site: Id) {
+        self.training.arrival = true;
+        self.tray = 0;
+        self.camera.target = point(site);
+        self.camera.radius = 12.;
+        self.zoom = 12.;
+        self.access.bells.read_lesson(ARRIVAL.into());
+        self.refresh();
+    }
     pub fn start_tutorial(&mut self) {
         self.start_extended_tour();
         self.training.opening = true;
@@ -408,6 +422,7 @@ impl Meadow {
     }
     pub(super) fn start_extended_tour(&mut self) {
         self.training.journey = 0;
+        self.training.arrival = false;
         self.training.opening = false;
         self.training.view = None;
         self.training.practice_road_built = false;
@@ -667,6 +682,22 @@ impl Meadow {
         if self.training.journey != 0 && b == LessonFold {
             self.lesson_fold = !self.lesson_fold;
             self.hud = true;
+            return;
+        }
+        if self.arriving() {
+            match b {
+                NextGuide => {
+                    self.training.arrival = false;
+                    self.lesson_camera();
+                    self.act(Tray(1));
+                    self.refresh();
+                }
+                LeaveLesson => {
+                    self.training.arrival = false;
+                    self.lesson_end();
+                }
+                _ => (),
+            }
             return;
         }
         if self.guide_action(b) {
@@ -1223,6 +1254,22 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
         if matches!(target, Some(Journal(_))) {
             presentation::resident_choices(&mut rings);
         }
+    }
+    if g.arriving() {
+        c.panel([324., 60., 632., 148.], BG);
+        c.center(640., 74., 2, title, GOLD);
+        c.center(
+            640.,
+            108.,
+            0,
+            "Two families are camping here. Their first homes will need a street.",
+            WHITE,
+        );
+        let rect = [462., 148., 356., 42.];
+        c.button(rect, "Build the first road   /   Enter", NextGuide, true);
+        outline(c, rect, pulse);
+        c.button([850., 153., 88., 32.], "Skip", LeaveLesson, false);
+        return;
     }
     if main && target == Some(Graduate) {
         presentation::summary(g, c);
