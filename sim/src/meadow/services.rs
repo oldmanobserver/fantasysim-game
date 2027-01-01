@@ -381,10 +381,21 @@ impl Site {
 }
 
 fn street(city: &City, id: Id, kind: Kind) -> Option<Id> {
-    kind.cells(id)?
+    let mut roads = kind
+        .cells(id)?
         .into_iter()
         .flat_map(adjacent)
-        .find(|&i| city.network[i as usize] != SIZE)
+        .filter(|&i| city.network[i as usize] != SIZE);
+    if kind != Stadium {
+        return roads.next();
+    }
+    // Prefer the main concourse over a corner beside the changing rooms.
+    let span = kind.size() - 1;
+    roads.min_by_key(|&i| {
+        let dx = (2 * (i % SIDE)).abs_diff(2 * (id % SIDE) + span);
+        let dz = (2 * (i % PLANE / SIDE)).abs_diff(2 * (id % PLANE / SIDE) + span);
+        dx + dz
+    })
 }
 impl City {
     pub fn service_at(&self, i: Id) -> Option<Id> {
@@ -1306,6 +1317,7 @@ fn professional_stadium_reserves_all_rows_and_caps_a_full_crew() -> Result<(), S
     let cells = c.service_preview(site, Stadium)?;
     assert_eq!(cells.len(), 100);
     c.place_service(site, Stadium)?;
+    assert_eq!(c.service_road(site), Some(at(56, 46)));
     for p in cells {
         assert_eq!(c.service_at(p), Some(site));
         assert_eq!(c.service_at(p + PLANE), None);

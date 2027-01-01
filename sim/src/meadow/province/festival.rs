@@ -30,6 +30,7 @@ impl City {
         city.place_service(arena, services::Kind::Arena)?;
         let stadium = at(56, 36);
         if professional {
+            city.world.landform = Landform::Lowlands;
             city.edit(at(66, 46), at(85, 46), Road);
             city.place_service(stadium, services::Kind::Stadium)?;
             for (kind, x, z, u, v) in [
