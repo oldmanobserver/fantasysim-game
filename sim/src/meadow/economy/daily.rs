@@ -485,6 +485,8 @@ mod tests {
                 r.next = door;
                 r.target = None;
                 r.blocked = false;
+                r.shopping = false;
+                r.leisure = false;
                 ids.push(id);
             }
         }
