@@ -559,6 +559,7 @@ fn models_fit_reserved_land() {
         .into_iter()
         .chain(services::SIGNATURES)
         .chain(services::SPORTS)
+        .chain([services::Kind::Stadium])
     {
         for progress in [0, 5, 6] {
             let mut m = Mesh::default();

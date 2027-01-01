@@ -738,7 +738,7 @@ mod tests {
 
     #[test]
     fn full_and_cutaway_home_meshes_are_finite() {
-        for style in 0..=3 {
+        for style in 0..=7 {
             let room = Room::new(V::ZERO, V::ONE, Homes, style);
             for size in 1..=5 {
                 let fp = footprint(size as f32, size as f32);

@@ -424,3 +424,57 @@ fn all_private_stages_keep_an_open_pedestrian_lane() {
     }
     assert_eq!(seen.len(), 9);
 }
+#[test]
+fn catalogue_trade_equipment_for_each_upgrade_and_style() {
+    for (kind, venues) in [
+        (
+            Commerce,
+            &[
+                "Market",
+                "Pub",
+                "Restaurant",
+                "Bakery",
+                "Inn",
+                "Tavern",
+                "Tea house",
+                "Brewery",
+                "Banquet hall",
+            ][..],
+        ),
+        (Industry, &["Workshop"][..]),
+        (Farms, &["Farm"][..]),
+    ] {
+        for &venue in venues {
+            for style in 0..8 {
+                for grade in 0..=6 {
+                    for (building, worn, secondary) in [
+                        (false, false, false),
+                        (false, true, false),
+                        (true, false, false),
+                        (false, false, true),
+                    ] {
+                        let mut m = Mesh::default();
+                        Trade {
+                            kind,
+                            venue,
+                            style,
+                            grade,
+                            building,
+                            worn,
+                            secondary,
+                            cloth: LINEN,
+                        }
+                        .draw(&mut m);
+                        assert!(!m.0.is_empty() && m.0.len().is_multiple_of(3));
+                        assert!(
+                            m.0.iter().all(|v| v.iter().all(|n| n.is_finite())
+                                && v[0].abs() < 1.
+                                && v[2].abs() < 1.),
+                            "{kind:?} {venue} {style} {grade}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}

@@ -2,6 +2,8 @@
 //! thresholds and raised foundations, including the canopy bridges below the floor.
 use super::*;
 use services::Kind;
+#[cfg(test)]
+mod catalogue;
 mod gallery;
 pub(in crate::ford::meadow) mod home;
 pub(super) mod visit;
