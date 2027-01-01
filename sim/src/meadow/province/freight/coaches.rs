@@ -666,21 +666,27 @@ impl City {
         self.local_vehicles_at(0.)
     }
     pub fn local_vehicles_at(&self, blend: f32) -> Vec<Vehicle> {
+        let active = self.district_number();
         let mut lanes = std::collections::BTreeSet::new();
         let mut bays: std::collections::BTreeSet<_> = self
             .rigs()
             .iter()
-            .filter(|r| r.at_bay())
+            .filter(|r| r.at_bay() && r.current().0 == active)
             .map(Rig::current)
             .collect();
         self.rigs()
             .iter()
             .filter_map(|r| {
                 let (site, i) = r.current();
+                // A cross-border arrival can claim a local unloading bay
+                // before a visible vehicle. Fully remote legs affect neither.
+                if site != active && r.next().0 != active {
+                    return None;
+                }
                 // Interpolation uses the same first-arrival order as the next simulation tick.
                 let queued = (r.current() != r.next() && !lanes.insert(r.leg()))
                     || (r.requests_bay() && !bays.insert(r.next()));
-                if site != self.district_number() {
+                if site != active {
                     return None;
                 }
                 let (town, j) = r.next();
