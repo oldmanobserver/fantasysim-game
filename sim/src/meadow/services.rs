@@ -604,6 +604,7 @@ impl City {
                 if self.working_age(id)
                     && p.job.is_none()
                     && !self.on_duty(id)
+                    && !self.riding(id)
                     && !guards.contains(&id)
                 {
                     pool.entry(net).or_default().push(id)

@@ -227,3 +227,28 @@ fn accountability_away_lineup_keeps_one_identity() -> Result<(), String> {
     assert!(c.visiting_lineup(host, site).is_empty());
     Ok(())
 }
+
+#[test]
+fn accountability_civic_relief_while_away() -> Result<(), String> {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let library = tile(48, 46).unwrap();
+    let road = library + 2 * SIDE;
+    c.edit(road, road + 12, Road);
+    c.edit(road + SIDE, road + SIDE + 12, Homes);
+    c.place_service(library, services::Kind::Library)?;
+    for _ in 0..65 {
+        c.step();
+    }
+    let first = c.world.services.sites[&library].crew().to_vec();
+    assert!(!first.is_empty());
+    c.world.passengers.extend(first.iter().copied());
+    c.service_staff();
+    assert!(c.world.services.sites[&library]
+        .crew()
+        .iter()
+        .all(|who| !first.contains(who)));
+    c.world.passengers.clear();
+    c.service_staff();
+    assert_eq!(first, c.world.services.sites[&library].crew());
+    Ok(())
+}

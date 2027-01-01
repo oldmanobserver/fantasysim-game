@@ -307,7 +307,7 @@ impl City {
         }
         let mut pool = BTreeMap::<Id, Vec<u64>>::new();
         for (&rid, r) in &self.world.economy.residents {
-            if !self.working_age(rid) || self.on_duty(rid) || r.job.is_some() {
+            if !self.working_age(rid) || self.on_duty(rid) || self.riding(rid) || r.job.is_some() {
                 continue;
             }
             if let Some(d) = self.district(r.home) {
