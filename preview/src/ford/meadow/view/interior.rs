@@ -2,6 +2,7 @@
 //! thresholds and raised foundations, including the canopy bridges below the floor.
 use super::*;
 use services::Kind;
+pub(in crate::ford::meadow) mod home;
 pub(super) mod visit;
 use std::f32::consts::FRAC_PI_4;
 
@@ -113,35 +114,28 @@ fn rooms(g: &Meadow, p: V, id: Id) -> Vec<Room> {
     if style == 0 && !kind.special() && matches!(layer, 1 | 2) {
         style = layer as u8;
     }
-    let z = if kind == Homes && d >= 2. {
-        -0.43 - noise(u32::from(id) + 37) * 0.49
-    } else if d >= 2. {
-        -0.69
-    } else {
-        -0.14
-    };
+    if kind == Homes {
+        let dims = home::footprint(w, d);
+        let base = match layer {
+            0 => 0.15,
+            2 => 0.082,
+            _ => 0.09,
+        };
+        let material = if layer == 0 {
+            g.city.home_design(id)
+        } else {
+            style
+        };
+        return vec![Room::new(
+            p + V::new(0., base, dims.center),
+            V::ONE,
+            kind,
+            material,
+        )];
+    }
+    let z = if d >= 2. { -0.69 } else { -0.14 };
     let q = p + V::Z * z;
     let simple = |base: V, f: f32| Room::new(base + V::Y * 0.15, V::new(f, 1., f), kind, style);
-    if visit::room_for(g) == Some(id) && kind == Homes && matches!(layer, 1 | 3) {
-        return vec![Room::new(p + V::Y * 0.09, V::ONE, kind, layer as u8)];
-    }
-    if kind == Homes && matches!(layer, 1 | 3) {
-        return vec![];
-    } // Carved galleries already have open interiors.
-    if kind == Homes && layer == 2 {
-        let pod = |at| Room::new(at + V::Y * 0.082, V::new(0.60, 0.86, 0.60), kind, 2);
-        if !dedicated(g, id) {
-            return vec![pod(p)];
-        }
-        let center = p + V::Z * (1. - d);
-        if w < 2. || d < 2. {
-            return vec![pod(center)];
-        }
-        return vec![
-            pod(center + V::new(1. - w, 0.08, 1. - d)),
-            pod(center + V::new(w - 1., 0.34, 1. - d)),
-        ];
-    }
     if kind.special() {
         return vec![if style == 0 {
             simple(q - V::Z * 0.35, 1.28)
@@ -223,6 +217,10 @@ pub(super) fn reveal(g: &Meadow, m: &mut Mesh, start: usize, p: V, id: Id, front
     };
     // Mesh uses unindexed triangles. Keep complete triangles only, so removing
     // an attic doesn't stretch a stray vertex to the next fence or tree.
+    let footprint = home::footprint(
+        g.city.world.plots[&id].width as f32,
+        g.city.world.plots[&id].depth as f32,
+    );
     let mut write = start;
     for i in (start..m.0.len()).step_by(3) {
         let position = |v: [f32; 6]| V::new(v[0], v[1], v[2]);
@@ -242,8 +240,10 @@ pub(super) fn reveal(g: &Meadow, m: &mut Mesh, start: usize, p: V, id: Id, front
                 // the roof. Replace both intact after the cut.
                 return true;
             }
-            if floor(id) == 2 && room.kind == Homes {
-                return offset.x.hypot(offset.z) < if offset.y > 0.54 { 2.27 } else { 1.23 };
+            if room.kind == Homes {
+                let margin = if offset.y > 0.48 { 0.71 } else { 0.096 };
+                return offset.x.abs() < footprint.half.x + margin
+                    && offset.z.abs() < footprint.half.z + margin;
             }
             let margin = if room.kind.special() { 1.04 } else { 1.14 };
             offset.x.abs() < margin && offset.z.abs() < margin
@@ -265,6 +265,16 @@ pub(super) fn reveal(g: &Meadow, m: &mut Mesh, start: usize, p: V, id: Id, front
                 public_sites::arbor(m, at, 1.69, u32::from(id) + u32::from(s > 0.));
             }
         }
+    }
+    if focus.kind == Homes {
+        home::furnish(
+            m,
+            focus,
+            eye(octant, front, sign),
+            id.into(),
+            &home::plan(g, id),
+        );
+        return;
     }
     for (index, room) in rooms.into_iter().enumerate() {
         furnish(
@@ -699,11 +709,7 @@ pub(super) fn resident(g: &Meadow, m: &mut Mesh, layer: Id) -> Option<u64> {
     } else {
         1.
     };
-    let room = if kind == Homes && layer == 1 {
-        Room::new(p + V::new(-0.143, 0.073, 0.), V::ONE, Homes, 1)
-    } else {
-        rooms(g, p, id).into_iter().next()?
-    };
+    let room = rooms(g, p, id).into_iter().next()?;
     let (&person, r) = g.city.world.economy.residents.iter().find(|&(&key, r)| {
         r.at == r.next
             && r.at == plot.front
@@ -720,7 +726,10 @@ pub(super) fn resident(g: &Meadow, m: &mut Mesh, layer: Id) -> Option<u64> {
             }
     })?;
     let (pos, look) = match kind {
-        Homes => ((0., 0.08), V::X),
+        Homes => {
+            let plan = home::plan(g, id);
+            ((plan.idle.x, plan.idle.z), V::X)
+        }
         Commerce | Farms => ((0., -0.013), V::Z),
         School => ((0., -0.221), V::Z),
         Clinic => ((0., 0.157), -V::X),

@@ -1,0 +1,451 @@
+//! The frontage and the interior use the same physical footprint. World-space
+//! furniture never inherits the shell's stretch or the camera's zoom.
+use super::*;
+
+#[derive(Clone, Copy)]
+pub(in crate::ford::meadow) struct Footprint {
+    pub half: V,
+    pub center: f32,
+}
+
+pub(in crate::ford::meadow) fn footprint(w: f32, d: f32) -> Footprint {
+    let x = if w < 2. {
+        0.8
+    } else if w < 3. {
+        1.38
+    } else {
+        1.64
+    };
+    let z = if d < 2. {
+        0.76
+    } else if d < 3. {
+        1.27
+    } else {
+        1.49
+    };
+    Footprint {
+        half: V::new(x, 0., z),
+        center: if d < 2. { -0.14 } else { 0.22 - z },
+    }
+}
+
+pub(super) struct Plan {
+    pub door: V,
+    pub half: V,
+    pub obstacles: Vec<[f32; 4]>,
+    pub beds: Vec<V>,
+    pub bed_approach: Vec<V>,
+    pub table: V,
+    pub table2: V,
+    pub hearth: V,
+    pub wash: V,
+    pub chair: V,
+    pub companion: V,
+    pub idle: V,
+    partitions: Vec<[f32; 4]>,
+    fixtures: Vec<(Fixture, V, f32, f32)>,
+}
+
+enum Fixture {
+    Fire,
+    Basin,
+    Board,
+    Stool,
+    Pantry,
+    Chest,
+}
+
+pub(super) fn plan(g: &Meadow, id: Id) -> Plan {
+    let plot = &g.city.world.plots[&id];
+    let area = footprint(plot.width as f32, plot.depth as f32);
+    // Current legal occupancy is capped at six. Preserve room for the actual
+    // household, including guests up to the physical limit.
+    let count = g
+        .city
+        .family(id)
+        .0
+        .max(g.city.household_room(id))
+        .clamp(1, 6);
+    Plan::new(area.half, count as usize)
+}
+
+impl Plan {
+    fn fixture(&mut self, kind: Fixture, x: f32, z: f32, w: f32, d: f32) {
+        self.fixtures.push((kind, V::new(x, 0., z), w, d));
+        self.obstacles
+            .push([x - w * 0.5, z - d * 0.5, x + w * 0.5, z + d * 0.5]);
+    }
+    fn partition(&mut self, rect: [f32; 4]) {
+        self.partitions.push(rect);
+        self.obstacles.push(rect);
+    }
+    pub(super) fn new(half: V, count: usize) -> Self {
+        let (w, d) = (half.x, half.z);
+        let spot = |x, z| V::new(x, 0., z);
+        let wide = w > 1.;
+        let deep = d > 1.;
+        let lane = d - 0.53;
+        let meal = if wide { w - 0.64 } else { 0.328 };
+        let mut s = Self {
+            door: spot(0., d),
+            half,
+            obstacles: vec![],
+            beds: vec![],
+            bed_approach: vec![],
+            table: spot(meal, lane),
+            table2: spot(meal + if wide { 0.31 } else { 0.245 }, lane),
+            hearth: spot(-w + 0.222, lane),
+            wash: spot(if wide { -w + 0.716 } else { -0.313 }, lane),
+            chair: spot(meal, lane),
+            companion: spot(-0.305, if deep { 0.34 } else { lane }),
+            idle: spot(0., if deep { 0.52 } else { lane }),
+            partitions: vec![],
+            fixtures: vec![],
+        };
+        // Bed slots are ordered left to right, then the upper sleeping berths.
+        // On a narrow frontage use built-in bunks with one shared foot aisle.
+        let columns = count.min(if wide { 6 } else { 3 });
+        for i in 0..count {
+            let column = i % columns;
+            let x = if wide {
+                let sx = if column % 2 == 0 { -1. } else { 1. };
+                sx * (w - 0.30 - (column / 2) as f32 * 0.419)
+            } else {
+                (column as f32 - (columns - 1) as f32 * 0.5) * 0.448
+            };
+            let y = (i / columns) as f32 * 0.374;
+            s.beds.push(V::new(x, y + 0.255, -d + 0.728));
+            s.bed_approach.push(spot(x, -d + 0.992));
+            if i < columns {
+                s.obstacles
+                    .push([x - 0.197, -d + 0.04, x + 0.197, -d + 0.811]);
+            }
+        }
+        if deep {
+            let split = -d + 1.235;
+            let mut opening = |from: f32, to: f32| {
+                let mid = (from + to) * 0.5;
+                s.partition([from, split - 0.025, mid - 0.2, split + 0.025]);
+                s.partition([mid + 0.2, split - 0.025, to, split + 0.025]);
+            };
+            if wide {
+                opening(-w + 0.055, -0.023);
+                opening(0.023, w - 0.055);
+                s.partition([-0.023, -d + 0.055, 0.023, split + 0.024]);
+            } else {
+                opening(-w + 0.055, w - 0.055);
+            }
+        }
+        s.fixture(
+            Fixture::Board,
+            if wide { w - 0.48 } else { 0.464 },
+            d - 0.196,
+            if wide { 0.735 } else { 0.46 },
+            0.247,
+        );
+        s.fixture(
+            Fixture::Fire,
+            s.hearth.x,
+            d - 0.192,
+            if wide { 0.31 } else { 0.27 },
+            0.25,
+        );
+        s.fixture(
+            Fixture::Basin,
+            s.wash.x,
+            d - 0.18,
+            if wide { 0.29 } else { 0.212 },
+            0.211,
+        );
+        if deep && wide {
+            s.fixture(Fixture::Pantry, -w + 0.325, -d + 1.384, 0.47, 0.167);
+            s.fixture(Fixture::Chest, w - 0.296, -d + 1.406, 0.392, 0.211);
+            s.fixture(Fixture::Stool, w - 0.954, d - 0.192, 0.17, 0.16);
+            s.chair = spot(w - 0.954, lane);
+        }
+        s
+    }
+}
+
+fn walls(m: &mut Mesh, plan: &Plan, view: V, plaster: Color) {
+    let (w, d) = (plan.half.x, plan.half.z);
+    for axis in [V::X, -V::X, V::Z, -V::Z] {
+        let side = axis.x != 0.;
+        let edge = if side { d } else { w };
+        let base = axis * (if side { w } else { d } - 0.03);
+        let tangent = V::new(axis.z, 0., -axis.x);
+        let mut beam = |lo: f32, hi: f32, y: f32, height: f32, depth: f32, color| {
+            let p = base + tangent * ((lo + hi) * 0.5) + V::Y * y;
+            let len = hi - lo;
+            block(
+                m,
+                p,
+                if side { depth } else { len },
+                height,
+                if side { len } else { depth },
+                color,
+            );
+        };
+        let front = axis == V::Z;
+        let raised = axis.dot(view) <= 0.1;
+        if !raised {
+            if front {
+                beam(-edge, -0.19, 0., 0.061, 0.059, WOOD);
+                beam(0.19, edge, 0., 0.061, 0.059, WOOD);
+            } else {
+                beam(-edge, edge, 0., 0.061, 0.059, WOOD);
+            }
+            continue;
+        }
+        beam(-edge, edge, 0.747, 0.064, 0.082, OAK);
+        if !front {
+            beam(-0.19, 0.19, 0., 0.754, 0.05, plaster);
+        }
+        let offset = edge * if side { 0.46 } else { 0.63 };
+        for sign in [-1., 1.] {
+            let mid = offset * sign;
+            let (lo, hi) = if sign < 0. {
+                (-edge, -0.19)
+            } else {
+                (0.19, edge)
+            };
+            beam(lo, mid - 0.148, 0., 0.75, 0.05, plaster);
+            beam(mid + 0.148, hi, 0., 0.75, 0.05, plaster);
+            beam(mid - 0.148, mid + 0.148, 0., 0.306, 0.05, plaster);
+            beam(mid - 0.148, mid + 0.148, 0.668, 0.082, 0.05, plaster);
+            beam(mid - 0.178, mid + 0.178, 0.294, 0.033, 0.097, OAK);
+            beam(mid - 0.156, mid + 0.156, 0.487, 0.02, 0.032, WOOD);
+            beam(mid - 0.011, mid + 0.011, 0.302, 0.368, 0.038, WOOD);
+            for x in [mid - 0.15, mid + 0.15] {
+                beam(x - 0.014, x + 0.014, 0.306, 0.374, 0.065, WOOD);
+            }
+            let post = (edge - 0.04) * sign;
+            beam(post - 0.035, post + 0.035, 0., 0.809, 0.079, WOOD);
+            if front {
+                let jamb = sign * 0.209;
+                beam(jamb - 0.02, jamb + 0.02, 0., 0.746, 0.088, OAK);
+            }
+        }
+    }
+    for &[x, z, r, b] in &plan.partitions {
+        let p = V::new((x + r) * 0.5, 0., (z + b) * 0.5);
+        // In free inspection leave a readable sill. At eye level these are
+        // solid privacy walls, with the same openings used by the walker.
+        let h = if view == V::ZERO { 0.766 } else { 0.122 };
+        block(m, p, r - x, h, b - z, plaster);
+        block(m, p + V::Y * h, r - x + 0.014, 0.026, b - z + 0.014, WOOD);
+        for sign in [-1., 1.] {
+            let end = p + V::new((r - x - 0.05) * 0.5 * sign, 0., (b - z - 0.05) * 0.5 * sign);
+            block(m, end, 0.059, h + 0.03, 0.059, OAK);
+        }
+    }
+    if view == V::ZERO {
+        block(m, V::Y * 0.812, 2. * w, 0.04, 2. * d, WOOD);
+    }
+}
+
+fn furniture(m: &mut Mesh, s: &Plan, seed: u32, cloth: Color) {
+    for (index, &feet) in s.beds.iter().enumerate() {
+        let p = feet - V::new(0., 0.255, 0.293);
+        let dye = if index % 2 == 0 { cloth } else { JADE };
+        bed(m, p, dye);
+        if p.y > 0.2 {
+            for a in [-1., 1.] {
+                for b in [-1., 1.] {
+                    let at = V::new(p.x + a * 0.175, 0., p.z + b * 0.342);
+                    block(m, at, 0.032, 0.675, 0.032, WOOD);
+                }
+            }
+            for row in 1..=4 {
+                block(
+                    m,
+                    V::new(p.x, 0.115 * row as f32, p.z + 0.353),
+                    0.37,
+                    0.024,
+                    0.024,
+                    OAK,
+                );
+            }
+        }
+    }
+    for &(ref kind, p, w, d) in &s.fixtures {
+        match kind {
+            Fixture::Fire => {
+                block(m, p, w, 0.248, d, BRICK);
+                block(m, p - V::Z * (d * 0.5), w * 0.71, 0.174, 0.012, INK);
+                block(m, p + V::Y * 0.247, w + 0.014, 0.028, d + 0.014, ROCK);
+                for dx in [-0.047, 0., 0.047] {
+                    let at = p + V::new(dx, 0.032, -d * 0.5 - 0.014);
+                    m.ring(
+                        at.to_array(),
+                        0.039,
+                        0.002,
+                        if dx == 0. { 0.118 } else { 0.077 },
+                        6,
+                        [1., 0.33, 0.038],
+                    );
+                }
+                m.ring((p + V::Y * 0.274).to_array(), 0.064, 0.08, 0.084, 10, INK);
+                m.ring((p + V::Y * 0.358).to_array(), 0.082, 0.021, 0.029, 10, ROCK);
+            }
+            Fixture::Basin => {
+                table(m, p, w, d, 0.224);
+                m.ring(
+                    (p + V::Y * 0.224).to_array(),
+                    0.061,
+                    0.097,
+                    0.071,
+                    12,
+                    LINEN,
+                );
+                m.ring(
+                    (p + V::Y * 0.296).to_array(),
+                    0.084,
+                    0.084,
+                    0.002,
+                    12,
+                    [0.155, 0.52, 0.703],
+                );
+            }
+            Fixture::Board => {
+                table(m, p, w, d, 0.247);
+                for x in [-0.117, 0.117] {
+                    let plate = p + V::new(x, 0.247, -0.038);
+                    m.ring(plate.to_array(), 0.053, 0.073, 0.025, 12, LINEN);
+                    m.ring(
+                        (plate + V::Y * 0.025).to_array(),
+                        0.047,
+                        0.032,
+                        0.022,
+                        10,
+                        BRASS,
+                    );
+                }
+                bottle(m, p + V::new(0., 0.248, 0.051), JADE);
+                if w > 0.65 {
+                    book(m, p + V::new(0.255, 0.247, 0.016));
+                }
+            }
+            Fixture::Stool => table(m, p, w, d, 0.137),
+            Fixture::Pantry => shelf(m, p - V::Z * 0.032, seed, false),
+            Fixture::Chest => {
+                block(m, p, w, 0.183, d, WOOD);
+                block(m, p + V::Y * 0.183, w + 0.016, 0.033, d + 0.016, OAK);
+                block(
+                    m,
+                    p + V::new(0., 0.141, d * 0.5),
+                    0.053,
+                    0.068,
+                    0.023,
+                    BRASS,
+                );
+            }
+        }
+    }
+}
+
+pub(super) fn furnish(m: &mut Mesh, room: Room, view: V, seed: u32, s: &Plan) {
+    let start = m.0.len();
+    let (w, d) = (s.half.x, s.half.z);
+    let (floor, plaster, cloth) = match room.style {
+        1 => (ROCK, [0.49, 0.409, 0.386], BRICK),
+        2 => (OAK, [0.757, 0.711, 0.404], JADE),
+        _ => (OAK, PLASTER, [BRICK, SLATE, JADE][seed as usize % 3]),
+    };
+    block(m, -V::Y * 0.141, 2. * w, 0.136, 2. * d, ROCK);
+    let boards = (d * 17.).ceil() as u32;
+    let step = 2. * d / boards as f32;
+    for i in 0..boards {
+        let tint = 0.78 + 0.33 * noise(seed + i);
+        block(
+            m,
+            V::new(0., -0.012, -d + step * (i as f32 + 0.5)),
+            2. * w,
+            0.012,
+            step - 0.001,
+            floor.map(|x| x * tint),
+        );
+    }
+    let length = (2. * d - 1.39).max(0.37);
+    let center = V::new(0., 0.004, d - 0.075 - length * 0.5);
+    rect(m, center, 0.46, length, cloth);
+    for sign in [-1., 1.] {
+        rect(
+            m,
+            center + V::new(sign * 0.201, 0.001, 0.),
+            0.012,
+            length - 0.04,
+            BRASS,
+        );
+        rect(
+            m,
+            center + V::new(0., 0.001, sign * (length * 0.5 - 0.025)),
+            0.403,
+            0.012,
+            BRASS,
+        );
+    }
+    walls(m, s, view, plaster);
+    furniture(m, s, seed, cloth);
+    room.finish(m, start);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn usable_rooms_fit_plot_and_have_clear_approaches() {
+        for width in 1..=4 {
+            for depth in 1..=5 {
+                let fp = footprint(width as f32, depth as f32);
+                assert!(fp.half.x < width as f32);
+                assert!(fp.half.z + fp.center < 0.8);
+                assert!(fp.center - fp.half.z > 1. - 2. * depth as f32);
+                for count in 1..=6 {
+                    let s = Plan::new(fp.half, count);
+                    assert_eq!(s.beds.len(), count);
+                    for p in s.bed_approach.iter().copied().chain([
+                        s.table,
+                        s.table2,
+                        s.wash,
+                        s.hearth,
+                        s.chair,
+                        s.idle,
+                        s.companion,
+                        s.door,
+                    ]) {
+                        for &[x, z, r, b] in &s.obstacles {
+                            let dist = (p.x - p.x.clamp(x, r)).hypot(p.z - p.z.clamp(z, b));
+                            assert!(dist>0.101,"{width}x{depth} {count} residents at {p:?}, blocked by {x} {z} {r} {b}");
+                        }
+                    }
+                    for (i, &bed) in s.beds.iter().enumerate() {
+                        assert!(bed.x.abs() + 0.196 < s.half.x - 0.055);
+                        assert!(bed.y + 0.178 < 0.812);
+                        for &other in &s.beds[..i] {
+                            assert!(
+                                (other.x - bed.x).abs() > 0.39 || (other.y - bed.y).abs() > 0.35
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+    #[test]
+    fn full_and_cutaway_home_meshes_are_finite() {
+        for style in 0..=3 {
+            let room = Room::new(V::ZERO, V::ONE, Homes, style);
+            for size in 1..=3 {
+                let fp = footprint(size as f32, size as f32);
+                let s = Plan::new(fp.half, 6);
+                for octant in 0..=8 {
+                    let mut m = Mesh::default();
+                    furnish(&mut m, room, eye(octant, V::Z, 1.), 221, &s);
+                    assert!(m.0.len() > 500 && m.0.len().is_multiple_of(3));
+                    assert!(m.0.iter().flatten().all(|x| x.is_finite()));
+                }
+            }
+        }
+    }
+}

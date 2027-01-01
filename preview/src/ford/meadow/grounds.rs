@@ -467,8 +467,9 @@ pub(super) fn draw(
         garden(m, p + V::new(gate, 0., -1.55), 1.53, 0.77, false);
         return;
     }
-    let z = if k == Homes && d >= 2. {
-        -0.43 - noise(id as u32 + 37) * 0.49
+    let dwelling = view::interior::home::footprint(w, d);
+    let z = if k == Homes {
+        dwelling.center
     } else if d >= 2. {
         -0.69
     } else {
@@ -517,18 +518,20 @@ pub(super) fn draw(
             garden(m, p + V::new(0.56, 0., 0.47), 0.54, 0.56, true)
         }
         Homes => {
-            let scale = if w > 1. {
-                0.96
-            } else if state.grade > 0 {
-                0.86
-            } else {
-                0.68 + noise(id as u32) * 0.094
-            };
             let start = m.0.len();
             residence(m, q, k, id, repaired, state);
+            // Widen the bays and extend the walls without widening a door or
+            // stretching the front steps into the street on deep properties.
             for v in &mut m.0[start..] {
-                v[0] = q.x + (v[0] - q.x) * scale;
-                v[2] = q.z + (v[2] - q.z) * scale;
+                let x = v[0] - q.x;
+                let z = v[2] - q.z;
+                let side = ((x.abs() - 0.23) / 0.5).clamp(0., 1.);
+                let overhang = (z.abs() - 0.625).max(0.);
+                v[0] += x.signum() * side * (dwelling.half.x - 0.73);
+                v[2] = q.z
+                    + z.signum()
+                        * (z.abs().min(0.625) * dwelling.half.z / 0.625
+                            + overhang * if d < 2. && z < 0. { 0.28 } else { 0.85 });
             }
         }
         _ => house(
@@ -640,9 +643,9 @@ pub(super) fn draw(
                     roof(m, arbour + V::Y * 1.02, 1.22, 1.22, 0.61, silk);
                 }
             }
-            if state.grade >= 3 && w >= 2. {
+            if state.grade >= 3 && w >= 3. {
                 for side in [-1., 1.] {
-                    let wing = q + V::new(side * 1.27, 0., -0.18);
+                    let wing = q + V::new(side * (dwelling.half.x + 0.54), 0., -0.18);
                     let h =
                         1.2 + if hash(state.house) % 2 == 1 && side > 0. {
                             0.61
@@ -717,7 +720,7 @@ pub(super) fn draw(
                         }
                     }
                     // Extend the main roof into the court, leaving the fountain clear.
-                    let hall = p - V::Z * 2.12;
+                    let hall = p - V::Z * 3.13;
                     let height = 2.06 + 0.34 * f32::from(state.grade - 5);
                     let span = if state.grade == 5 { 2.06 } else { 3.1 };
                     block(m, hall, span, height, 1.64, PLASTER);
@@ -807,14 +810,7 @@ pub(super) fn draw(
             // aligns with the existing fanlight and the path from the gate.
             let key = hash(id as u32 + 172);
             if !(key >> 9).is_multiple_of(3) {
-                let scale = if w > 1. {
-                    0.96
-                } else if state.grade > 0 {
-                    0.86
-                } else {
-                    0.68 + noise(id as u32) * 0.094
-                };
-                let porch = q + V::Z * (0.67 * scale + 0.206);
+                let porch = q + V::Z * (dwelling.half.z + 0.206);
                 let ink = if key & 8 != 0 {
                     WOOD
                 } else {
@@ -838,18 +834,23 @@ pub(super) fn draw(
                     if key & 8 == 0 { SLATE } else { BRICK },
                 );
             }
-            fruit(m, p + V::new(-0.43, 0., rear + 0.61));
-            garden(m, p + V::new(0.41, 0., rear + 0.71), 0.68, 0.94, false);
             if d > 2. {
-                let seat = p + V::new(-0.42, 0., -2.81);
-                block(m, seat, 0.58, 0.14, 0.24, WOOD);
-                block(m, seat - V::Z * 0.11, 0.58, 0.32, 0.055, WOOD);
-                if id.is_multiple_of(3) {
-                    fruit(m, p + V::new(0.42, 0., -2.18))
-                } else if id.is_multiple_of(2) {
-                    garden(m, p + V::new(0.43, 0., -2.55), 0.58, 1.43, false)
+                fruit(m, p + V::new(-0.43, 0., rear + 0.61));
+                garden(m, p + V::new(0.41, 0., rear + 0.71), 0.68, 0.94, false);
+                if w >= 2. && state.grade < 5 {
+                    let seat = p + V::new(-0.42, 0., -3.25);
+                    block(m, seat, 0.58, 0.14, 0.24, WOOD);
+                    block(m, seat - V::Z * 0.11, 0.58, 0.32, 0.055, WOOD);
+                    if id.is_multiple_of(3) {
+                        fruit(m, p + V::new(0.42, 0., -3.26))
+                    } else if id.is_multiple_of(2) {
+                        garden(m, p + V::new(0.43, 0., -3.42), 0.58, 0.84, false)
+                    }
                 }
             }
+        }
+        if d <= 1. {
+            return;
         }
         for i in 0..7 {
             let seed = id as u32 * 7 + i;
