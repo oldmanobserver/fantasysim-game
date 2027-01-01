@@ -1,5 +1,13 @@
 # Fantasy Observer | Session tracker
 
+## First Settlement | 1 January 2027
+
+[AR through AY acceptance review](FirstSettlement.md). Game 8d28c42 to 7ca4ba2 plus documentation, sibling content 5caf9e4 unchanged. Launch target/release/fantasy-observer.exe and choose New Settlement → First Settlement. Updated preview menus, inspectors, voice, guided lessons and tests, sim town save data and election query, and Alder-Vale.md.
+
+Formatting and strict workspace lint passed. Final locked workspace run had 1,150 passing, 58 ignored and zero failures. Separately ran capture_first_settlement with GPU and inspected opening frames at 1280×720. The release visit check exited zero with 18 PNGs. Local evidence in target/fullFirstTown.log, target/lintFirstTown.log, target/guidegpu.log, target/buildFirstTown.log and target/visitsFirstTown. Release SHA-256 14BF8063437743F06550A6F030B9AD87A434C8015C54DA58DE8C7A0697B4D259.
+
+Next run a full player-led town from departure to legacy. Review waiting periods, failure recovery, family continuity across districts and generations, Windows voice quality, keyboard use and high DPI. Keep the partial entries open. AQ performance endurance remains separate.
+
 ## Performance protection and regional scale | 1 January 2027
 
 [AN through AP verification, timings and remaining interactive checks](PerformanceProtection.md). Game 676f298 to efeae4a, sibling content 5caf9e4 unchanged. Changed scripts, preview rendering, scheduling and profiling, and sim connected-town processing and fixtures. Ran workspace tests, strict lint, release build, milestone checks, memory sampling, GPU reference and visit tests. Evidence in target/PerformanceAP, target/soakAP and target/visitsAP. Next compare live input and movement at 1× and 12× on the owner's desktop. Player acceptance and AQ remain open.
