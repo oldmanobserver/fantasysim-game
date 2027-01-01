@@ -18,6 +18,8 @@ pub struct Textiles {
     pub(super) worn: BTreeMap<Id, u64>,
     #[serde(default)]
     coats: BTreeMap<u64, Coat>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    wardrobe: Vec<Coat>,
     #[serde(default)]
     issued: BTreeMap<Id, u64>,
     served: u64,
@@ -34,6 +36,8 @@ impl Textiles {
                 false
             }
         });
+        self.wardrobe
+            .retain(|coat| sites.get(&coat.home) == Some(&Homes));
         self.worn.retain(|h, _| sites.get(h) == Some(&Homes));
     }
     pub(super) fn clothed(&self, h: Id, tick: u64) -> bool {
@@ -196,17 +200,23 @@ impl City {
     pub(super) fn valid_textiles(&self) -> bool {
         let t = &self.world.textiles;
         let stock: u128 = t.stock.values().map(|n| u128::from(*n)).sum();
-        t.coats.iter().all(|(&who, c)| {
-            who > 0
-                && c.first > 0
-                && c.issued <= c.through
-                && c.through <= self.world.ticks
-                && c.home < SIZE
-                && c.roots != 0
-        }) && t
-            .issued
+        let mut identities = BTreeSet::new();
+        t.coats
             .iter()
-            .all(|(&h, &tick)| h < SIZE && tick <= self.world.ticks)
+            .map(|(&id, c)| (id, c))
+            .chain(t.wardrobe.iter().map(|c| (c.first, c)))
+            .all(|(who, c)| {
+                identities.insert((c.first, c.issued))
+                    && who > 0
+                    && c.first > 0
+                    && c.issued <= c.through
+                    && c.through <= self.world.ticks
+                    && c.home < SIZE
+                    && c.roots != 0
+            })
+            && t.issued
+                .iter()
+                .all(|(&h, &tick)| h < SIZE && tick <= self.world.ticks)
             && t.exchange.valid(self.world.ticks)
             && u128::from(t.realm_in) + u128::from(t.made[0]) + u128::from(t.exchange.bought)
                 == stock
@@ -292,7 +302,12 @@ impl City {
                     .iter()
                     .filter(|&&who| t.coats[&who].first != who)
                     .count();
-                lines.push(format!("{} wearing / {} handed on", coats.len(), passed));
+                let spare = t.wardrobe.iter().filter(|c| c.home == id).count();
+                lines.push(format!(
+                    "{} wearing / {} handed on / {spare} stored",
+                    coats.len(),
+                    passed
+                ));
                 if t.clothed(id, self.world.ticks) {
                     "Clothed"
                 } else {
@@ -382,6 +397,14 @@ impl City {
         let now = self.world.ticks;
         let residents = &self.world.economy.residents;
         let mut loose = BTreeMap::<(Id, bool, u8), Vec<Coat>>::new();
+        for coat in std::mem::take(&mut t.wardrobe) {
+            if now.saturating_sub(coat.through) < 14 * 720 {
+                loose
+                    .entry((coat.home, coat.child, coat.roots))
+                    .or_default()
+                    .push(coat);
+            }
+        }
         let mut fitted = BTreeMap::new();
         for (who, mut coat) in std::mem::take(&mut t.coats) {
             if let Some(&since) = t.worn.get(&coat.home) {
@@ -434,6 +457,9 @@ impl City {
                 }
             }
         }
+        // A garment still in good condition can wait for the next
+        // suitably sized relative, even when nobody fits it today.
+        t.wardrobe = loose.into_values().flatten().collect();
         t.issued.clone_from(&t.worn);
         t.coats = fitted;
     }
@@ -480,7 +506,13 @@ fn family_order_survives_repair_and_passes_to_one_heir() {
     c.fit_coats(&mut t);
     assert!(!t.coats.contains_key(&heir));
     c.world.economy.residents.remove(&who);
+    let guest = c.world.economy.residents.remove(&heir).unwrap();
     c.fit_coats(&mut t);
+    assert!(t.wardrobe.iter().any(|coat| coat.first == who));
+    t = serde_json::from_str(&serde_json::to_string(&t).unwrap()).unwrap();
+    c.world.economy.residents.insert(heir, guest);
+    c.fit_coats(&mut t);
+    assert!(t.wardrobe.is_empty());
     assert_eq!(t.coats.len(), initial);
     assert_eq!(t.coats[&heir].first, who);
     c.world.textiles = t;
