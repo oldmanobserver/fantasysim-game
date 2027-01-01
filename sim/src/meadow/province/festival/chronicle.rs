@@ -1,8 +1,11 @@
 //! One shared review after all district clocks advance. Never run twice when changing view.
 use super::*;
+use society::Passport;
+type Kin = (Passport, [Passport; 2]);
 #[derive(Default, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(in crate::meadow::province) struct Chronicle {
+    kin: Vec<Kin>,
     moves: u64,
     rescued: u64,
     grants: i64,
@@ -11,7 +14,14 @@ pub(in crate::meadow::province) struct Chronicle {
 }
 impl Chronicle {
     pub(in crate::meadow::province) fn valid(&self) -> bool {
-        self.moves < u64::MAX
+        self.moves < u64::MAX / 2
+            && self.rescued <= self.moves
+            && (0..i64::MAX / 2).contains(&self.grants)
+            && self.kin.windows(2).all(|p| p[0].0 < p[1].0)
+            && self
+                .kin
+                .iter()
+                .all(|(child, parents)| !parents.contains(child))
     }
     fn migrate(&mut self, from: u16, a: &mut City, b: &mut City, bonus: u32) {
         if !a.world.society.permits_migration() || !b.world.society.permits_migration() {
@@ -32,6 +42,7 @@ impl Chronicle {
                 .society
                 .depart(1 + u64::from(a.world.seed), u64::from(from))
             {
+                self.remember(&party.kin);
                 b.receive(party);
                 self.rescued += n as u64;
                 let grant = (a.world.finance.cash.max(0) / 10).min(cost);
@@ -56,6 +67,7 @@ impl Chronicle {
             a.receive(party);
             return;
         }
+        self.remember(&party.kin);
         self.moves += 1;
     }
 }
@@ -77,6 +89,10 @@ impl City {
         let mut p = self.province.take().unwrap();
         let active = p.state.active;
         let book = &mut p.state.chronicle;
+        book.descendants(active, self);
+        for (&site, city) in &p.others {
+            book.descendants(site, city);
+        }
         for (home, away, score) in finals {
             book.record_game(home, away, score);
         }
@@ -228,4 +244,56 @@ fn relief_requires_funding_and_acceptance() -> Result<(), String> {
     assert!(b.world.society.waiting_families() > 0);
     b.restore(&b.encode()?)?;
     Ok(())
+}
+
+impl Chronicle {
+    fn remember(&mut self, links: &[Kin]) {
+        for &(child, parents) in links {
+            if !parents.contains(&child) {
+                if let Err(i) = self.kin.binary_search_by_key(&child, |x| x.0) {
+                    self.kin.insert(i, (child, parents));
+                }
+            }
+        }
+    }
+    fn descendants(&mut self, site: u16, c: &City) {
+        let s = &c.world.society;
+        let pass = |id| s.passport(1 + u64::from(c.world.seed), site as u64, id);
+        for (&id, r) in &c.world.economy.residents {
+            if let Some(parents) = s.parents_of(r.home, id) {
+                let pair = parents.map(pass);
+                if pair.iter().any(|p| p.map != site as u64) {
+                    self.remember(&[(pass(id), pair)]);
+                }
+            }
+        }
+    }
+}
+impl City {
+    pub fn regional_parents(&self, id: u64) -> Option<[Passport; 2]> {
+        let p = self.province.as_ref()?;
+        let pass = self.world.society.passport(
+            1 + u64::from(self.world.seed),
+            self.district_number() as u64,
+            id,
+        );
+        let kin = &p.state.chronicle.kin;
+        Some(kin[kin.binary_search_by_key(&pass, |x| x.0).ok()?].1)
+    }
+}
+#[test]
+fn family_archive_keeps_original_parents() {
+    let mut city = City::new(46, [36, 12, 16, 30, 24]);
+    city.open_province(Extent::County);
+    let child = city
+        .world
+        .society
+        .passport(47, city.district_number() as u64, 7);
+    let parents = [1, 2].map(|i| city.world.society.passport(47, i, 7));
+    let book = &mut city.province.as_mut().unwrap().state.chronicle;
+    book.remember(&[(child, parents), (child, parents)]);
+    assert_eq!(book.kin.len(), 1);
+    assert!(book.valid());
+    city.restore(&city.encode().unwrap()).unwrap();
+    assert_eq!(city.regional_parents(7), Some(parents));
 }
