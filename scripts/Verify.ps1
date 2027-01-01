@@ -37,8 +37,16 @@ function Invoke-Check([string]$name,[string[]]$arguments, [string]$program='carg
     # Cargo writes progress on stderr, including on success in Windows PowerShell.
     $ErrorActionPreference='Continue'
     $global:LASTEXITCODE = -1
-    & $program @arguments *> $log
-    $code=$LASTEXITCODE
+    if ($name -eq 'capture' -and $portable -and $env:OS -eq 'Windows_NT') {
+        # The Windows GUI executable can outlive a PowerShell invocation.
+        # Wait for the final image and read the actual process exit code.
+        $quoted = foreach ($arg in $arguments) { '"' + $arg + '"' }
+        $process = Start-Process -FilePath $program -ArgumentList $quoted -Wait -PassThru -WindowStyle Hidden -RedirectStandardError $log -ErrorAction Stop
+        $code = $process.ExitCode
+    } else {
+        & $program @arguments *> $log
+        $code=$LASTEXITCODE
+    }
     $ErrorActionPreference='Stop'
     $check.exitCode=$code
     if ($code -ne 0) {Get-Content $log -Tail 25; throw "$name failed ($code)"}

@@ -524,7 +524,8 @@ impl Meadow {
                     self.tool = Inspect;
                     self.frame_match();
                     self.message =
-                        "Match Day   /   Visiting team   /   Backquote opens the region guide".into();
+                        "Match Day   /   Visiting team   /   Backquote opens the region guide"
+                            .into();
                     self.refresh();
                 }
                 Err(error) => self.menu.note = error,

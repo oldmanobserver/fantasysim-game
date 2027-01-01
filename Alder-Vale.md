@@ -1,5 +1,15 @@
 # Alder Vale | Free Build
 
+## Try the region
+
+- **New Game → Visit Neighbours** opens paused with a real passenger booked between two settlements. Select **Follow coach**, then resume. The overhead view crosses the border, follows the stop and returns to the passenger’s home routine. Esc leaves the ride.
+- **New Game → Visit Architecture** opens the property guide on House Walk. Use the arrows to compare plots, buildings and fitted capacity. **Visit** focuses the selected property. Press the backquote key to reopen the guide during ordinary play. **Region** shows local resources, connections, family links, relief, league results and recent events. Follow coach appears during passenger trips.
+- **New Game → Visit Match Day** starts at 19:00 with an away team from the adjacent district. Inspect the professional stadium and the neighbourhood arena. Resume past 21:00 to see the result under **Region**.
+- **New Game → Free Play** starts alone. Use the map button to open another settlement or select adjacent empty land and choose **Extend current town**. Rename a settlement on the map. Fly across an extended ward boundary with W, A, S or D at surface level. Each ward keeps its own construction budget. To enable road traffic, connect both towns’ streets to matching cells on opposite sides of their shared border. For river freight, connect a riverbank road in each of two adjoining north–south districts.
+- Inspect an eligible completed street home or shop and look for **+ Flat** or **+ Shop**. Each upper property uses the loft layer. House Walk includes a flat over a shop and a pair of businesses sharing a site.
+
+Read the [regional roadmap](docs/observer/Regions.md) for limits and the [scale measurements](docs/observer/ScaleAudit.md) for proportions.
+
 ## Follow a household on Living Street
 
 Choose **New Game → House Walk** and use the arrows at the bottom to visit eleven occupied homes, the library, hospital, brewery and workshop. The homes represent all eight ancestries. Compare the one-storey cottage with the four-storey Halfling estate and the narrow Goblin townhouse. The three largest plots use the ordinary survey and handover process with savings, improvement levels and handover dates prepared for the visit.

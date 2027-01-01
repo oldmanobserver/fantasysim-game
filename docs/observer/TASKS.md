@@ -1,5 +1,17 @@
 # Fantasy Observer | Session tracker
 
+## Regional proportions A–D | 1 January 2027
+
+The owner requested work across phases 26–52 with independent player-founded towns, playable buildings, visible residents, tested local commits and a Windows release. The [roadmap](Regions.md) records delivered scope and remaining limitations. [Try the region](../../Alder-Vale.md#try-the-region) covers both new visits, House Walk, the away team, ordinary Free Play and the backquote guide. See [ScaleAudit.md](ScaleAudit.md) for mesh measurements and memory, timing and save evidence.
+
+Game baseline bc3e9ea through f48795d with a closing formatting and verification pass. Items d88343b unchanged. Changes span sim/src/meadow, preview/src/ford/meadow, scripts/Verify.ps1 and the guides. Household leases use the loft network. Extended wards share identity and clock while keeping separate budgets. The developer-selected timings, travel distances, relief formula and seven-a-side league need owner play review. The large synthetic benchmark excludes inter-town roads and rendered crowds.
+
+Focused checks ran per phase. The first workspace pass caught a reader switching floors under light demand. Fixed in 1f8e4e8. Final cargo test --locked --workspace --no-fail-fast passed 850 with 41 ignored. Cargo fmt --all -- --check and cargo clippy --locked --workspace --all-targets -- -D warnings passed. Built both locked release targets. Verified new labels in target/release/fantasy-observer.exe. The first Windows PowerShell prebuilt report checked an unfinished GUI process. Verification now waits for its actual exit.
+
+First next check for the owner is Visit Neighbours → Follow coach → Resume, then compare a crowded connected region with the isolated benchmark. Player acceptance remains open.
+
+1 January integration entry. Verify.ps1 -Prebuilt replay and GPU capture passed against the rebuilt runtime, including all route thresholds. Source checks were run separately as recorded above. Evidence in target/reviews/20270101-092853-343/report.json and target/region-all.log.
+
 ## Capacity and overcrowding | 1 January
 
 Open New Game → House Walk. Click left from the overview to reach stops 15, 14 and 13. The [tour notes](../../Alder-Vale.md#watch-families-make-room) explain how to compare temporary bedding, a weekly purchase and recovery. All three homes use ordinary live reviews over seven opening days. The arrival schedule and opening cash are curated. The simulation shares sleeping places and occupant priority with rendering and the roster. Housing projects, estate subdivisions and moves check available space. Sleep history follows the household while installed frames stay with the building.
