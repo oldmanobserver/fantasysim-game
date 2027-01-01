@@ -68,6 +68,17 @@ fn quote(size: Extent, a: u16, b: u16, now: u64) -> Wagon {
     }
 }
 impl City {
+    pub fn last_delivery(&self, site: u16) -> Option<String> {
+        let (w, tick, shop) = self.province.as_ref()?.state.traffic.receipts.get(&site)?;
+        Some(format!(
+            "{} grain from #{} / {} crowns / lot {} / day {}",
+            w.units,
+            w.from + 1,
+            w.price,
+            shop,
+            tick / 720 + 1
+        ))
+    }
     pub fn wagons(&self) -> &[Wagon] {
         self.province.as_ref().map_or(&[], |p| &p.state.wagons)
     }
@@ -260,6 +271,7 @@ impl City {
                             r.returning = true;
                             r.wait = 3;
                         }
+                        registry.state.traffic.receipts.insert(w.to, (w, now, shop));
                         buyer.undo.clear();
                         buyer.redo.clear();
                         continue;
@@ -275,6 +287,23 @@ impl State {
     pub(super) fn valid_loads(&self, now: u64) -> bool {
         let mut seen = std::collections::BTreeSet::new();
         self.traffic.valid(self)
+            && self
+                .traffic
+                .receipts
+                .iter()
+                .all(|(&site, (w, tick, shop))| {
+                    site == w.to
+                        && w.from != site
+                        && self.epochs.contains_key(&site)
+                        && self.epochs.contains_key(&w.from)
+                        && w.start < w.due
+                        && w.due <= *tick
+                        && *tick <= now
+                        && *shop < SIZE
+                        && (1..=LOAD).contains(&w.units)
+                        && w.price
+                            == quote(self.size, w.from, w.to, w.start).price - 2 * (LOAD - w.units)
+                })
             && self.wagons.iter().all(|w| {
                 w.start <= now
                     && w.from != w.to

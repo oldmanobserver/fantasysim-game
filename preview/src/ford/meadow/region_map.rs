@@ -527,7 +527,9 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
         l,
         654.,
         0,
-        "Time pauses while the regional map is open.",
+        city.last_delivery(k)
+            .as_deref()
+            .unwrap_or("Time pauses while the regional map is open."),
         SOFT,
     );
 }

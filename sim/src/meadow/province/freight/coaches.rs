@@ -8,6 +8,8 @@ pub type Vehicle = (Id, Id, f32, &'static str, Option<u64>, u16);
 #[serde(deny_unknown_fields)]
 pub(in crate::meadow::province) struct Traffic {
     pub(super) fleet: Vec<Rig>,
+    #[serde(default)]
+    pub(super) receipts: BTreeMap<u16, (Wagon, u64, Id)>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -137,6 +137,17 @@ fn automatic_order_from_inactive_town() -> Result<(), String> {
     }
     assert_eq!(city.world.economy.realm_in, u64::from(LOAD));
     assert!(city.rigs()[0].returning);
+    let receipt = city.last_delivery(to).unwrap();
+    city.enter_district(from)?;
+    city.restore(&city.encode()?)?;
+    for _ in 0..8 {
+        city.step();
+    }
+    assert_eq!(city.last_delivery(to), Some(receipt));
+    assert_eq!(
+        city.regional_city(to).unwrap().world.economy.realm_in,
+        u64::from(LOAD)
+    );
     Ok(())
 }
 
