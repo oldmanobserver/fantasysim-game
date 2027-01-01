@@ -497,7 +497,7 @@ fn table(m: &mut Mesh, p: V, w: f32, d: f32, h: f32) {
     block(m, p + V::Y * (h - 0.031), w, 0.031, d, OAK);
     block(m, p + V::Y * (h - 0.04), w - 0.02, 0.011, d - 0.02, BRASS);
 }
-fn bed(m: &mut Mesh, p: V, cloth: Color) {
+pub(super) fn bed(m: &mut Mesh, p: V, cloth: Color) {
     table(m, p, 0.371, 0.724, 0.132);
     block(m, p + V::new(0., 0.1, -0.36), 0.392, 0.244, 0.039, WOOD);
     block(m, p + V::Y * 0.132, 0.352, 0.065, 0.696, LINEN);

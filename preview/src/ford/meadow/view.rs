@@ -33,6 +33,8 @@ pub(super) use interior::visit::Visit;
 pub(super) use interior::workplace::shelter;
 pub(super) use interior::workplace::sports::Audience;
 mod regions;
+#[cfg(test)]
+mod scale_audit;
 mod social;
 pub(super) mod walking;
 mod wilds;
