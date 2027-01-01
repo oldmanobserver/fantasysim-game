@@ -284,12 +284,7 @@ fn treasury(c: &mut Board, g: &Meadow) {
     let city = &g.city;
     let f = &city.world.finance;
     let page = g.budget_page;
-    header(
-        c,
-        g,
-        "Royal Treasury",
-        "Daily accounts settle at midnight. Select a change to review it first.",
-    );
+    header(c, g, "Royal Treasury", clarity::treasury_hint(g));
     if g.lesson.is_some() && g.training.number != 0 {
         actions(
             c,
@@ -332,7 +327,11 @@ fn treasury(c: &mut Board, g: &Meadow) {
                 [24., 104. + 35. * i as f32, 180., 34.],
                 name,
                 b,
-                b == BudgetPage(page),
+                b == BudgetPage(match page {
+                    10..=18 => 10,
+                    30..=255 => 30,
+                    _ => page,
+                }),
             );
         }
     }

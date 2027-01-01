@@ -546,6 +546,44 @@ pub(super) fn chart(c: &mut Board, g: &Meadow) {
         SOFT,
     );
 }
+pub(super) fn treasury_hint(g: &Meadow) -> &'static str {
+    if g.budget_page != 6 {
+        return "Accounts settle at midnight. Select a policy to preview its effects.";
+    }
+    let (x, y) = g.cursor;
+    if (245.0..868.0).contains(&x) && (379.0..559.0).contains(&y) {
+        let i = ((y - 379.) / 18.) as usize;
+        let hints = if x < 557. {
+            [
+                "Tax collected from households. Strikes can suspend payments.",
+                "Shop taxes depend on sales, wages and the applicable rate.",
+                "Industry needs profitable orders. Review sales under Income opportunities.",
+                "Farms pay agricultural taxes and are exempt from licenses.",
+                "Shops and industry need seven trading days, profit and reserves.",
+                "Eligible leased homes pay from available cash if accessible.",
+                "Match tickets and sponsorships can vary sharply between days.",
+                "One crown per outside visitor. Shop spending goes to businesses.",
+                "Customs duties and staffed exchange commissions on regional sales.",
+                "Income outside the listed categories, including rounding.",
+            ]
+        } else {
+            [
+                "Public employees only. Citywide wages also include private workers.",
+                "Maintaining roads and public sites costs money every day.",
+                "Daily running costs of civic institutions, adjusted for funding.",
+                "Administrative expenses include the effects of town hall improvements.",
+                "Emergency imports paid on dispatch are included once.",
+                "Interest is an expense. Loan proceeds are not operating income.",
+                "Expenses outside the listed categories, including rounding.",
+                "Last settled income minus expenses, excluding construction.",
+                "Seven times the average of up to seven recorded daily results.",
+                "Thirty times the average of up to thirty recorded daily results.",
+            ]
+        };
+        return hints[i];
+    }
+    "Hover over an income or expense row for details."
+}
 #[test]
 fn health_distinguishes_growth_and_crisis() {
     let mut f = finance::Finance::default();

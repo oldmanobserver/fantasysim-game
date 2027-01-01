@@ -33,6 +33,8 @@ mod roads;
 mod score;
 mod street_view;
 mod studio;
+#[cfg(test)]
+mod treasury_capture;
 mod trends;
 mod tutorial;
 mod view;
