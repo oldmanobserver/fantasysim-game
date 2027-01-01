@@ -81,13 +81,15 @@ pub(super) fn sample(
     } else {
         center + outgoing * (1. - lag) + side(outgoing, next)
     };
-    let path = |u: f32| {
-        let v = 1. - u;
-        start.lerp(end, u * u * (3. - 2. * u)) + u * v * (incoming * v - outgoing * u)
-    };
-    let p = path(t);
-    let tangent = path((t + 0.005).min(1.)) - path((t - 0.005).max(0.));
-    let facing = if tangent.length_squared() > 1e-9 {
+    // Never project beyond the last confirmed edge on a paused or delayed frame.
+    let t = t.clamp(0., 1.);
+    let v = 1. - t;
+    let p = start.lerp(end, t * t * (3. - 2. * t)) + t * v * (incoming * v - outgoing * t);
+    // Hermite derivative. Consecutive edges share an exact endpoint tangent.
+    let tangent = (end - start) * (6. * t * v)
+        + incoming * (v * (1. - 3. * t))
+        + outgoing * (t * (3. * t - 2.));
+    let facing = if tangent.length_squared() > 1e-5 {
         tangent
     } else {
         center - rest

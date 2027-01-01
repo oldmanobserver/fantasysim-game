@@ -179,3 +179,13 @@ fn live_street_motion() {
     assert!(worst < 0.25);
     assert_eq!(overlaps, 0);
 }
+#[test]
+fn interpolation_never_leaves_confirmed_time() {
+    let g = town();
+    let a = tile(50, 48).unwrap();
+    let pose = |t| sample(&g.city, 31, Some(a - 1), a, a + SIDE, t);
+    assert_eq!(pose(-0.5), pose(0.));
+    assert_eq!(pose(1.5), pose(1.));
+    assert!(pose(0.).1.normalize().dot(V::X) > 0.999);
+    assert!(pose(1.).1.normalize().dot(V::Z) > 0.999);
+}
