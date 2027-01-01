@@ -14,6 +14,7 @@ pub(super) enum Tab {
 #[derive(Copy, Clone, PartialEq)]
 pub(super) enum Command {
     Toggle,
+    Regional,
     Page(Tab),
     Street(StreetAction),
     Trade(TradeAction),
@@ -94,13 +95,23 @@ impl Meadow {
         }
     }
     pub(super) fn lantern_command(&mut self, cmd: Command) {
+        if cmd == Regional {
+            self.lantern = Menu::default();
+            self.region_map_action(region_map::Op::Open);
+            return;
+        }
+        if self.city.region_independent() && matches!(cmd, Trade(_) | Locate | Search) {
+            self.message = "Open the regional map for trade.".into();
+            return;
+        }
         self.tool = Inspect;
         self.build = None;
         self.follow = None;
         let menu = &mut self.lantern;
-        menu.look = matches!(cmd, Look | Locate);
+        menu.look = matches!(cmd, Look | Locate | Toggle | Page(_) | FindHome | FindMiss);
         menu.query = None;
         match cmd {
+            Regional => unreachable!(),
             Search => {
                 menu.look = true;
                 menu.query = Some(String::new());
@@ -504,6 +515,14 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 ],
             )
         }
+        Tab::Trade if city.region_independent() => {
+            tool("Open regional map", Regional, false);
+            (
+                "Regional trade",
+                vec!["Trade connects towns in this region.".into()],
+                ["Open the map to view routes.", "", "", ""],
+            )
+        }
         Tab::Trade => {
             for &(a, label) in TRADE_ACTIONS.iter() {
                 tool(label, Trade(a), menu.trade == a);
@@ -721,11 +740,17 @@ mod tests {
         g.commit(a, a + 8);
         g.act(Lantern(Toggle));
         g.commit(a, a + 4);
+        assert!(g.city.lantern().is_none());
+        g.act(Lantern(Street(StreetAction::Designate)));
+        g.commit(a, a + 4);
         assert_eq!(g.city.lantern(), Some(a));
         g.act(Lantern(Phase(Some(600))));
         assert_eq!(g.hour(), 10.);
         assert!(g.city.cart_open(a));
         g.act(Lantern(Page(Tab::Utilities)));
+        g.commit(a, a);
+        assert!(g.city.utility_marks().is_empty());
+        g.act(Lantern(Utility(UtilityAction::Source)));
         g.commit(a, a);
         assert!(!g.city.utility_marks().is_empty());
         g.act(Button::Undo);
@@ -734,6 +759,16 @@ mod tests {
         g.act(Lantern(Toggle));
         assert!(!g.in_district && g.lantern.tab.is_none() && g.paused);
         assert_eq!(g.city.world.ticks, 0);
+    }
+    #[test]
+    fn regional_trade_cannot_arm_customs() {
+        let mut g = start();
+        g.city.found_region(province::Extent::Village);
+        g.act(Lantern(Page(Tab::Trade)));
+        g.act(Lantern(Trade(TradeAction::Gate)));
+        assert!(g.lantern.look);
+        g.act(Lantern(Regional));
+        assert!(g.lantern.tab.is_none());
     }
     #[test]
     fn trade_boundaries_survive_view_and_speed() {
