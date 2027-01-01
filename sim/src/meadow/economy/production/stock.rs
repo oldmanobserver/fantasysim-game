@@ -6,9 +6,16 @@ impl Production {
         // A partly filled barn shelters the units which actually fit. Do not split
         // an outstanding reservation into independently claimable lots.
         let mut overflow = Vec::new();
-        for l in self.lots.values_mut().filter(|l| l.carrier.is_none()) {
+        for (&key, l) in &mut self.lots {
+            if self.picked.contains(&key) {
+                continue;
+            }
             let room = remaining.entry(l.place).or_default();
-            if *room > 0 && *room < u32::from(l.units) && l.reserved.is_none() {
+            if *room > 0
+                && *room < u32::from(l.units)
+                && l.reserved.is_none()
+                && l.carrier.is_none()
+            {
                 let mut excess = l.clone();
                 excess.units -= *room as u16;
                 l.units = *room as u16;
@@ -21,10 +28,12 @@ impl Production {
             self.lots.insert(self.next, excess);
         }
         remaining.clone_from(capacity);
-        self.lots.retain(|_, l| {
+        self.lots.retain(|key, l| {
             let room = remaining.entry(l.place).or_default();
-            let exposed = l.carrier.is_some() || *room < u32::from(l.units);
-            if l.carrier.is_none() {
+            // Title passes on purchase, physical custody only at pickup.
+            let moving = self.picked.contains(key);
+            let exposed = moving || *room < u32::from(l.units);
+            if !moving {
                 *room = room.saturating_sub(u32::from(l.units));
             }
             let age = day.saturating_sub(l.day);
@@ -46,6 +55,7 @@ impl Production {
                 true
             }
         });
+        self.clean_hauls();
     }
 }
 #[test]
@@ -454,4 +464,29 @@ fn supplier_credit_requires_history_and_real_cash() {
     assert!(p.credit.is_empty());
     assert_eq!(f.firms[&1].cash, 4);
     assert_eq!(f.firms[&2].cash, 0);
+}
+
+#[test]
+fn awaiting_collection_still_occupies_the_sellers_barn() {
+    let mut c = City::new(1, [1; 5]);
+    let f = &mut c.world.finance;
+    f.firms.entry(1).or_default().cash = 0;
+    f.firms.entry(2).or_default().cash = 20;
+    let mut p = Production::default();
+    let paid = p.deposit(1, Grain, 2, 1);
+    let surplus = p.deposit(1, Grain, 2, 1);
+    assert!(p.sell(f, paid, 2, 9, 0));
+    assert!(!p.reserve(paid, 10));
+    let room = BTreeMap::from([(1, 2)]);
+    p.weather(2, true, &room);
+    assert_eq!(p.lots[&paid].quality, 100);
+    assert_eq!(p.lots[&surplus].quality, 90);
+    let mut p: Production = serde_json::from_slice(&serde_json::to_vec(&p).unwrap()).unwrap();
+    p.picked.insert(paid);
+    for day in 3..=12 {
+        p.weather(day, true, &room);
+    }
+    assert_eq!(p.lots[&surplus].quality, 90);
+    assert_eq!(p.lost, 2);
+    assert!(p.hauls.is_empty() && p.picked.is_empty() && p.balanced());
 }
