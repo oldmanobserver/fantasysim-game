@@ -698,3 +698,23 @@ fn visit_review_restart_and_cancel() {
     g.choose_home(Accept);
     assert!(g.menu.review.is_none());
 }
+#[test]
+fn visit_columns_reach_all_destinations() {
+    for size in [(1024, 768), (1280, 720), (2560, 1080), (3840, 2160)] {
+        let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+        g.size = size;
+        g.enter(Visits);
+        g.home_draw();
+        for i in 0..8 {
+            g.menu.focus = Some(i);
+            for right in [true, false] {
+                g.visit_column(right);
+                let index = g.menu.focus.unwrap();
+                assert_eq!(index, i + if right { 8 } else { 0 });
+                let ([x, y, w, h], _) = g.menu.buttons[index];
+                g.cursor = (x + w * 0.5, y + h * 0.5);
+                assert_eq!(g.menu_hit(), Some(index));
+            }
+        }
+    }
+}

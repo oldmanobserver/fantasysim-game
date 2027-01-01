@@ -259,12 +259,16 @@ impl Meadow {
                     ("Settings", Go(Tab(0))),
                     ("Quit", Quit),
                 ]);
+                let dense = list.len() == 8;
+                if dense {
+                    y = 244.;
+                }
                 for (i, (text, a)) in list.into_iter().enumerate() {
                     row(&mut c, y, text, a, f.or(Some(0)));
-                    if i == 0 {
+                    if i == 0 && !dense {
                         y += 10.;
                     }
-                    y += 51.;
+                    y += if dense { 48. } else { 49. };
                 }
                 c.center(
                     305.,
@@ -315,7 +319,7 @@ impl Meadow {
                             865.,
                             596.,
                             0,
-                            "Visits open paused. Esc opens the menu.",
+                            "Left / Right switch lists. Esc opens menu.",
                             GOLD,
                         );
                     }

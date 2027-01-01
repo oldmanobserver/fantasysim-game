@@ -856,6 +856,9 @@ impl Meadow {
                     match k {
                         Escape => self.choose_home(Back),
                         _ if self.menu.binding.is_some() => self.bind_key(k),
+                        ArrowLeft | ArrowRight if self.menu.page == Visits => {
+                            self.visit_column(k == ArrowRight);
+                        }
                         ArrowLeft | ArrowRight => {
                             if let Some(&(_, Adjust(op, _))) =
                                 self.menu.focus.and_then(|i| self.menu.buttons.get(i))
@@ -895,6 +898,11 @@ impl Meadow {
             _ => {}
         }
         true
+    }
+    fn visit_column(&mut self, right: bool) {
+        let row = self.menu.focus.unwrap_or(0) % 8;
+        self.menu.focus = Some(row + if right { 8 } else { 0 });
+        self.hud = true;
     }
     fn slide(&mut self, i: usize, x: f32) {
         let target = ((x - preferences::TRACK) * 100. / preferences::LENGTH).round() as i32;
