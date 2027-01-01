@@ -312,6 +312,7 @@ fn treasury(c: &mut Board, g: &Meadow) {
         c.text(29., 80., 1, "Treasury", GOLD);
         for (i, (name, b)) in [
             ("Overview", BudgetPage(0)),
+            ("Income opportunities", BudgetPage(10)),
             ("Taxes", BudgetPage(1)),
             ("Services", BudgetPage(2)),
             ("Loans & trade", BudgetPage(3)),
@@ -595,6 +596,7 @@ fn treasury(c: &mut Board, g: &Meadow) {
                 );
             }
         }
+        10..=18 => clarity::income(c, g),
         7 => clarity::development(c, city),
         4 => history(c, g),
         _ => {
@@ -1473,6 +1475,20 @@ mod tests {
         g.cursor = (x + w / 2., y + h / 2.);
         assert!(g.button() == Some(b), "obstructed control at {x},{y}");
         g.act(b);
+    }
+    #[test]
+    fn treasury_navigation_preserves_simulation() {
+        let mut g = start();
+        g.act(Tray(6));
+        let before = g.city.world.clone();
+        click(&mut g, BudgetPage(10));
+        for page in 10..=18 {
+            click(&mut g, BudgetPage(page));
+            panel::draw(&mut g);
+        }
+        click(&mut g, BudgetPage(7));
+        panel::draw(&mut g);
+        assert!(g.city.world == before);
     }
     #[test]
     fn policy_preview_is_reversible_and_petitions_need_a_request() {

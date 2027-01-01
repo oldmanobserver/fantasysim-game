@@ -111,6 +111,144 @@ pub(super) fn development(c: &mut Board, city: &City) {
         );
     }
 }
+pub(super) fn income(c: &mut Board, g: &Meadow) {
+    let city = &g.city;
+    let f = &city.world.finance;
+    let d = &f.breakdown;
+    let data = [
+        ("Residential taxes", d.homes),
+        ("Commercial taxes", d.firms[1]),
+        ("Industrial taxes", d.firms[2]),
+        ("Agricultural taxes", d.firms[0]),
+        ("Business licenses", d.licenses),
+        ("Rental income", d.rent),
+        ("Sports & events", d.events),
+        ("Tourism", d.tourism),
+        ("Trade", d.exchange + d.duties),
+    ];
+    let selected = (g.budget_page - 10) as usize;
+    for (i, (label, n)) in data.iter().enumerate() {
+        let y = 351. + i as f32 * 27.;
+        c.button(
+            [245., y, 193., 25.],
+            label,
+            BudgetPage(i as u8 + 10),
+            selected == i,
+        );
+        c.fitted(
+            444.,
+            y + 4.,
+            64.,
+            0,
+            &grouped(*n),
+            if *n > 0 { JADE } else { SOFT },
+        );
+    }
+    let (label, amount) = data[selected];
+    card(c, 515., 350., 355., 244., label);
+    let (status, how, tip, action, b) = match selected {
+        0 => (
+            if city.tax_strike() {
+                "Tax strike in effect".into()
+            } else {
+                format!("{} homes settled", f.households.len())
+            },
+            "Occupied homes pay on earnings.",
+            "Review growth before raising taxes.",
+            "Review taxes",
+            BudgetPage(1),
+        ),
+        1..=3 => {
+            let kind = [Commerce, Industry, Farms][selected - 1];
+            let mut total = 0;
+            let mut margin = 0;
+            let mut sales = 0;
+            for (&id, a) in &f.firms {
+                if city.world.lots.get(&id).is_some_and(|l| l.kind == kind) {
+                    total += 1;
+                    margin += usize::from(a.trading_margin() > 0);
+                    sales += usize::from(a.sales > 0);
+                }
+            }
+            (
+                format!("{total} sites / {sales} sold / {margin} in profit"),
+                if total == 0 {
+                    "No matching settled businesses."
+                } else if sales == 0 {
+                    "No sales recorded. Check demand."
+                } else if margin == 0 {
+                    "No positive margin after costs."
+                } else {
+                    "Review rates and taxable earnings."
+                },
+                "Check trade access and wages.",
+                "View economy",
+                Tray(22),
+            )
+        }
+        4 => {
+            let [young, _, _, ready, _] = city.license_readiness();
+            (
+                format!("{young} maturing / {ready} ready now"),
+                "Seven trading days unlock fees.",
+                "Profit and cash reserves limit fees.",
+                "View development",
+                BudgetPage(7),
+            )
+        }
+        5 => (
+            "Municipal housing leases".into(),
+            "Inspect a settled, eligible home.",
+            "Access and tenant cash limit rent.",
+            "Manage leases",
+            Tray(39),
+        ),
+        6 => (
+            city.skyball_status(),
+            "Tickets depend on attendance.",
+            "Sponsors pay for completed games.",
+            "View sports",
+            Tray(44),
+        ),
+        7 => (
+            format!("{} paid visits at last settlement", d.tourism),
+            "Connect staffed attractions to shops.",
+            "Inns add beds. Embargoes stop trips.",
+            "Review trade",
+            BudgetPage(3),
+        ),
+        _ => (
+            format!("Duties {} / Exchange {}", d.duties, d.exchange),
+            if f.market.is_none() {
+                "Regional markets are off."
+            } else {
+                "A staffed exchange earns on sales."
+            },
+            "Keep trade open for commissions.",
+            "Review trade",
+            BudgetPage(3),
+        ),
+    };
+    for (i, t) in [
+        format!("Last income   {} crowns", grouped(amount)),
+        status,
+        how.into(),
+        tip.into(),
+    ]
+    .iter()
+    .enumerate()
+    {
+        c.fitted(
+            527.,
+            391. + 33. * i as f32,
+            329.,
+            0,
+            t,
+            if i == 0 { JADE } else { WHITE },
+        );
+    }
+    c.button([528., 542., 327., 37.], action, b, false);
+}
 #[test]
 fn health_distinguishes_growth_and_crisis() {
     let mut f = finance::Finance::default();
