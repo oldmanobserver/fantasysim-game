@@ -185,7 +185,7 @@ fn notices(city: &City) -> Vec<Card> {
                     city.family(id).0,
                     city.household_room(id)
                 ),
-                Tray(18),
+                Button::Locate(id),
             )
             .at(Some(id)),
         );
@@ -201,7 +201,7 @@ fn notices(city: &City) -> Vec<Card> {
             } else {
                 format!("{waiting} families need homes")
             },
-            Tray(18),
+            Tray(5),
         ));
     }
     for (i, opened, name, goal, streak) in w.ambitions.open_petitions() {
@@ -353,6 +353,15 @@ impl Meadow {
                     _ => card.review,
                 };
                 self.act(button);
+                if action == Review(Key::Food) {
+                    // Keep the policy controls open while pointing to the problem.
+                    let focus = if card.home.is_some() {
+                        lantern::Command::FindHome
+                    } else {
+                        lantern::Command::FindMiss
+                    };
+                    self.act(Button::Lantern(focus));
+                }
             }
         }
     }
@@ -465,7 +474,9 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
         let key = card.key;
         let mut buttons = vec![("Review", Review(key))];
         if card.home.is_some() {
-            buttons.push(("Locate", Locate(key)));
+            if key != Key::Crowding {
+                buttons.push(("Locate", Locate(key)));
+            }
             buttons.push(("Resident", Resident(key)));
         }
         if !matches!(key,Key::Hearing(end) if end<=g.city.day()) {
@@ -604,14 +615,67 @@ mod tests {
             Warning,
             "Overcrowding",
             "One more bed needed",
-            Tray(18),
+            Button::Locate(home),
         )
         .at(Some(home))];
-        g.act(Alert(Locate(Key::Crowding)));
+        g.act(Alert(Review(Key::Crowding)));
+        assert_eq!(g.tray, 0);
+        assert_eq!(g.tool, Inspect);
         assert_eq!(g.selected, Some(home));
         g.act(Alert(Resident(Key::Crowding)));
         assert_eq!(g.tray, 12);
         assert_eq!(g.selected, Some(home));
+    }
+
+    #[test]
+    fn displaced_family_review_offers_zoning_without_building() {
+        let mut g = town();
+        let home = g.city.world.economy.residents.values().next().unwrap().home;
+        assert!(g.city.edit(home, home, Erase) > 0);
+        panel::draw(&mut g);
+        assert!(g.alerts.visible().any(|c| c.key == Key::Waiting));
+        let before = g.city.encode().unwrap();
+        g.act(Alert(Review(Key::Waiting)));
+        assert_eq!(g.tray, 5);
+        assert!(g.selected.is_none());
+        g.cursor = (1180., 142.);
+        panel::draw(&mut g);
+        assert!(g.button() == Some(Button::Tool(Homes)));
+        g.act(Button::Tool(Homes));
+        assert_eq!(g.tool, Homes);
+        assert_eq!(before, g.city.encode().unwrap());
+    }
+
+    #[test]
+    fn reviewing_food_preserves_policy_and_shows_an_affected_site() {
+        let mut g = town();
+        g.capture_lantern("lantern_food");
+        g.act(Button::Lantern(lantern::Command::Toggle));
+        g.selected = None;
+        panel::draw(&mut g);
+        let before = g.city.encode().unwrap();
+        g.act(Alert(Review(Key::Food)));
+        assert!(g.lantern.tab == Some(lantern::Tab::Food));
+        assert!(g.city.hungry(g.selected.unwrap()));
+        assert_eq!(before, g.city.encode().unwrap());
+        // A household may already have restocked since the missed meal.
+        let home = g.selected.take().unwrap();
+        g.city.world.economy.relief.last_shortage.insert(home, 1);
+        g.alerts.current = vec![Card::new(
+            Key::Food,
+            Urgent,
+            "Meals missed",
+            "Last serving",
+            Button::Lantern(lantern::Command::Page(lantern::Tab::Food)),
+        )];
+        g.act(Alert(Review(Key::Food)));
+        assert!(g
+            .city
+            .world
+            .economy
+            .relief
+            .last_shortage
+            .contains_key(&g.selected.unwrap()));
     }
 
     #[test]

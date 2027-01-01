@@ -58,6 +58,7 @@ pub(in crate::ford::meadow) fn draw_needs(c: &mut Canvas<Button>, g: &Meadow) {
     ] {
         c.text(x + offset, 106., 0, label, SOFT);
     }
+    let waiting = g.city.world.society.waiting_families() > 0;
     let mut focus = None;
     for (index, row) in rows.iter().enumerate() {
         let y = 128. + index as f32 * 29.;
@@ -82,12 +83,20 @@ pub(in crate::ford::meadow) fn draw_needs(c: &mut Canvas<Button>, g: &Meadow) {
         c.text(x + 26., y + 6., 0, row.category, WHITE);
         c.text(x + 161., y + 6., 0, label, tint);
         c.text(x + 246., y + 6., 0, &row.reason, WHITE);
-        c.button([x + 462., y + 1., 136., 26.], title, action, hover);
+        let housing = waiting && matches!(row.action, Plan::Zone(Homes));
+        c.button(
+            [x + 462., y + 1., 136., 26.],
+            title,
+            action,
+            hover || housing,
+        );
     }
     c.panel([x + 10., 537., 592., 44.], PANEL);
     let pending = g.city.total.households as i64 - f.households.len() as i64;
     let growth=format!("Coverage shows access. {pending} more homes since settlement.\nIncome and costs update at midnight. See Treasury > Development.");
-    let help = if pending > 0
+    let help = if waiting {
+        "Families need homes. Choose Zone homes beside a connected road.\nPrivate builders develop the lots. Check Home details for progress."
+    } else if pending > 0
         && f.arrears == 0
         && f.cash > f.net.saturating_neg() * 7
         && !g.city.tax_strike()

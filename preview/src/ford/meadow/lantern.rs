@@ -359,14 +359,14 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             let e = &city.world.economy;
             let r = &e.relief;
             for (label, policy) in [
-                ("Local only", FoodPolicy::Local),
-                ("24   /   up to 48 crowns", FoodPolicy::SafetyNet),
-                ("96   /   up to 192 crowns", FoodPolicy::Emergency),
+                ("Local food only", FoodPolicy::Local),
+                ("Import up to 24 portions", FoodPolicy::SafetyNet),
+                ("Import up to 96 portions", FoodPolicy::Emergency),
             ] {
                 tool(label, ReliefOrder(policy), policy == r.policy);
             }
-            tool("Next short home", FindHome, false);
-            tool("Last shortage", FindMiss, false);
+            tool("Next home needing food", FindHome, false);
+            tool("Find past missed meals", FindMiss, false);
             let home = city.root(id);
             let mut lines = vec![
                 format!("Homes short now   {}", city.short_homes().len()),
@@ -424,10 +424,10 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 "Food supply",
                 lines,
                 [
-                    "After each meal, cover shortages",
-                    "at staffed markets for 2 crowns",
-                    "per portion. Check funds often.",
-                    "Residents collect food by road.",
+                    "Orders repeat after each meal.",
+                    "Staffed markets import shortages.",
+                    "Residents need roads to collect food.",
+                    "Choose local only to stop imports.",
                 ],
             )
         }
@@ -561,6 +561,24 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             )
         }
     };
+    if tab == Tab::Food {
+        c.text(30., 360., 0, "Import cost per order", GOLD);
+        if city.world.finance.unlimited {
+            c.text(30., 387., 0, "Unlimited funds", WHITE);
+        } else {
+            for (i, line) in [
+                "2 crowns per portion",
+                "24 portions / 48 crowns",
+                "96 portions / 192 crowns",
+                "Pay for imports used.",
+            ]
+            .iter()
+            .enumerate()
+            {
+                c.fitted(30., 387. + 26. * i as f32, 192., 0, line, WHITE);
+            }
+        }
+    }
     c.button([26., 570., 197., 38.], "Inspect", Lantern(Look), menu.look);
     c.text(942., 100., 2, title, GOLD);
     c.text(

@@ -374,12 +374,15 @@ pub(super) fn advice(city: &City) -> (Vec<String>, &'static str, Button) {
     let f = &city.world.finance;
     let pending = city.total.households as i64 - f.households.len() as i64;
     let mut tips = city.treasury_advice();
-    if city.tax_strike()
+    let tax_pressure = city.tax_strike()
         || f.tax >= 25
         || tips
             .first()
-            .is_some_and(|s| s.starts_with("Strike pressure"))
-    {
+            .is_some_and(|s| s.starts_with("Strike pressure"));
+    if f.arrears > 0 {
+        tips.insert(0, "Available cash pays bills automatically.".into());
+    }
+    if tax_pressure {
         return (tips, "Review taxes", BudgetPage(1));
     }
     if f.arrears > 0 || city.finance_budget() != f.funding {
@@ -634,6 +637,19 @@ pub(super) fn treasury_hint(g: &Meadow) -> &'static str {
     }
     "Hover over an income or expense row for details."
 }
+#[test]
+fn late_bills_explain_repayment_without_hiding_advice() {
+    let mut city = City::new(46, [36, 12, 16, 30, 24]);
+    city.world.finance.arrears = 100;
+    let (tips, _, action) = advice(&city);
+    assert!(tips[0].contains("automatically"));
+    assert!(matches!(action, Tray(10)));
+    city.world.finance.tax = 25;
+    let (tips, _, action) = advice(&city);
+    assert!(tips[0].contains("automatically"));
+    assert!(matches!(action, BudgetPage(1)));
+}
+
 #[test]
 fn health_distinguishes_growth_and_crisis() {
     let mut f = finance::Finance::default();
