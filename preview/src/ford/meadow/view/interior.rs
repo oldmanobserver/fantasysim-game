@@ -4,6 +4,7 @@ use super::*;
 use services::Kind;
 pub(in crate::ford::meadow) mod home;
 pub(super) mod visit;
+pub(super) mod workplace;
 use std::f32::consts::FRAC_PI_4;
 
 const OAK: Color = [0.48, 0.226, 0.085];
@@ -277,7 +278,9 @@ pub(super) fn reveal(g: &Meadow, m: &mut Mesh, start: usize, p: V, id: Id, front
         return;
     }
     for (index, room) in rooms.into_iter().enumerate() {
-        furnish(
+        workplace::furnish(
+            g,
+            id,
             m,
             room,
             eye(octant, front, sign),
@@ -405,8 +408,7 @@ fn wall(m: &mut Mesh, axis: V, view: V, dye: Color) {
         beam(m, 0., 0.49, 0.372, 0.021, 0.033, WOOD);
     }
 }
-fn furnish(m: &mut Mesh, room: Room, view: V, seed: u32) {
-    let start = m.0.len();
+fn shell(m: &mut Mesh, room: Room, view: V, seed: u32) -> Color {
     let (plank, plaster, cloth) = match room.style {
         1 => (ROCK, [0.387, 0.407, 0.454], BRICK),
         2 => (OAK, [0.741, 0.674, 0.389], JADE),
@@ -436,6 +438,11 @@ fn furnish(m: &mut Mesh, room: Room, view: V, seed: u32) {
             rect(m, V::new(0., 0.007, z), 0.499, 0.015, BRASS);
         }
     }
+    cloth
+}
+fn furnish(m: &mut Mesh, room: Room, view: V, seed: u32) {
+    let start = m.0.len();
+    let cloth = shell(m, room, view, seed);
     let q = |x, z| V::new(x, 0., z);
     match room.kind {
         Clinic => {
@@ -607,7 +614,7 @@ pub(super) fn institution(g: &Meadow, m: &mut Mesh, start: usize, id: Id, front:
     for side in [-1., 1.] {
         let q = V::new(side * r * 0.48, 0.116, -0.19);
         let room = Room::new(q, V::new(r * 0.574, 1.28, r * 0.974), kind, style);
-        furnish(m, room, facing, u32::from(id) + u32::from(side > 0.));
+        workplace::furnish(g, id, m, room, facing, u32::from(id) + u32::from(side > 0.));
         let flag = V::new(side * (r - 0.17), 0.08, r - 0.214);
         block(m, flag, 0.078, 1.19, 0.078, WOOD);
         let tint = if site.staff == 0 {
