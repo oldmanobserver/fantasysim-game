@@ -882,7 +882,14 @@ impl City {
         vec![
             self.venue_name(id),
             format!("{status}  /  {staff} staff"),
-            format!("{}  {start}:00-21:00", event(id)),
+            format!(
+                "{}  {start}:00-21:00",
+                if self.day() % 7 == 4 && self.visitor_event() == Some((id, "Festival")) {
+                    "Harvest festival"
+                } else {
+                    event(id)
+                }
+            ),
             format!(
                 "Guests {} of {}",
                 self.venue_attendance(id),

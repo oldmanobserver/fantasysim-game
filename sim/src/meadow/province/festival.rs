@@ -4,7 +4,24 @@ use super::*;
 mod chronicle;
 pub(super) use chronicle::Chronicle;
 impl City {
+    fn fair_site(&self) -> Option<Id> {
+        let e = &self.world.economy;
+        self.venue_ids()
+            .into_iter()
+            .filter(|&id| {
+                self.district(id).is_some() && e.residents.values().any(|r| r.job == Some(id))
+            })
+            .filter_map(|id| {
+                let seats = self.taproom(id)?.capacity() as u32;
+                (seats > self.venue_attendance(id)).then_some((seats, id))
+            })
+            .max()
+            .map(|(_, id)| id)
+    }
     pub fn visitor_event(&self) -> Option<(Id, &'static str)> {
+        if self.day() % 7 == 4 {
+            return self.fair_site().map(|i| (i, "Festival"));
+        }
         self.match_day()
             .then(|| {
                 self.world
@@ -130,5 +147,19 @@ fn match_and_tavern_share_a_playable_evening() -> Result<(), String> {
     assert!(!city.fixture_live(arena));
     assert_eq!(city.venue_attendance(arena), 0);
     assert_eq!(city.encode()?, copy.encode()?);
+    Ok(())
+}
+#[test]
+fn festival_needs_staff_and_seats() -> Result<(), String> {
+    let mut c = City::festival([36, 12, 16, 30, 24])?;
+    while c.minute() < 1300 {
+        c.step();
+    }
+    c.world.ticks += 3 * 720;
+    assert_eq!(c.visitor_event().map(|v| v.1), Some("Festival"));
+    for r in c.world.economy.residents.values_mut() {
+        r.job = None;
+    }
+    assert_eq!(c.visitor_event(), None);
     Ok(())
 }
