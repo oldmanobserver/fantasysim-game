@@ -1,6 +1,8 @@
 //! A coach belongs to a town. Roads and border crossings share the same
 //! address space, so changing the active district never restarts a trip.
 use super::*;
+#[path = "commute.rs"]
+mod commute;
 use std::{cmp::Reverse, collections::BinaryHeap};
 pub(super) type Node = (u16, Id);
 pub type Vehicle = (Id, Id, f32, &'static str, Option<u64>, u16);
@@ -1065,6 +1067,13 @@ impl City {
             }
             if r.wait > 0 {
                 r.wait -= 1;
+                if r.wait == 0
+                    && r.returning
+                    && r.index + 1 == r.road.len()
+                    && matches!(r.outing, passengers::Outing::Harvest)
+                {
+                    self.finish_shift(r);
+                }
                 if r.wait == 0
                     && r.returning
                     && r.index + 1 == r.road.len()

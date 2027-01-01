@@ -96,7 +96,7 @@ pub struct Production {
     hauls: BTreeMap<u64, u64>,
     receipts: BTreeMap<Id, VecDeque<Receipt>>,
     picked: BTreeSet<u64>,
-    pub(super) tended: BTreeMap<Id, u16>,
+    pub(in crate::meadow) tended: BTreeMap<Id, u16>,
     pub auctions: u64,
     pub refunded: u64,
     pub output: u64,

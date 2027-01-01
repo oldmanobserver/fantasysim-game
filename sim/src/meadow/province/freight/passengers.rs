@@ -10,6 +10,7 @@ pub(super) enum Outing {
     School,
     Barge,
     Aid,
+    Harvest,
 }
 impl Outing {
     pub(super) fn label(self) -> &'static str {
@@ -21,6 +22,7 @@ impl Outing {
             Self::School => "School",
             Self::Barge => "Barge",
             Self::Aid => "Relief",
+            Self::Harvest => "Farm shift",
         }
     }
 }
@@ -176,7 +178,7 @@ impl City {
             for (_, to) in targets {
                 let school = self.region_tick().is_multiple_of(720);
                 if if school {
-                    self.exchange(from, to)
+                    self.exchange(from, to) || self.book_shift(from, to)
                 } else {
                     self.excursion(from, to)
                 } {
@@ -191,6 +193,16 @@ impl City {
         let id = r.passenger.unwrap();
         let town = self.regional_city(dest).unwrap();
         let minute = town.minute();
+        if matches!(r.outing, Outing::Harvest) {
+            r.returning = true;
+            r.wait =
+                if minute <= 900 && r.venue.is_some_and(|j| town.door(j) == Some(r.current().1)) {
+                    60
+                } else {
+                    0
+                };
+            return;
+        }
         let study = matches!(r.outing, Outing::School);
         let close = if study { 900 } else { 1260 };
         let open = if study { 480 } else { 1020 };
