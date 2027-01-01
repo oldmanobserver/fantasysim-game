@@ -83,6 +83,17 @@ pub struct Book {
     #[serde(default)]
     pub events: VecDeque<Event>,
 }
+pub struct Checkpoint {
+    realm: Realm,
+    live: City,
+}
+impl Checkpoint {
+    pub fn write(mut self, dir: &Path) -> Result<Book, String> {
+        self.realm.save(dir, &self.live)?;
+        Ok(self.realm.book)
+    }
+}
+
 pub struct Realm {
     pub book: Book,
     // The active map lives in the game. A checkpoint temporarily fills its slot.
@@ -253,6 +264,25 @@ impl Realm {
             .ok_or("Unknown map")?;
         self.visit(index);
         Ok((self, city))
+    }
+    /// Capture the live slot and parked maps together, before handing off to a worker.
+    pub fn checkpoint(&self, live: &City, visit: Option<usize>) -> Result<Checkpoint, String> {
+        if self.towns.get(self.book.active).is_none_or(Option::is_some)
+            || visit.is_some_and(|i| !self.towns.get(i).is_some_and(Option::is_some))
+        {
+            return Err("Missing member".into());
+        }
+        let mut realm = Self {
+            book: self.book.clone(),
+            towns: self.towns.clone(),
+        };
+        if let Some(i) = visit {
+            realm.visit(i);
+        }
+        let mut live = live.clone();
+        live.undo.clear();
+        live.redo.clear();
+        Ok(Checkpoint { realm, live })
     }
     fn bytes(&self, live: &City) -> Result<Vec<u8>, String> {
         let cities: Vec<_> = (0..self.towns.len()).map(|i| self.town(live, i)).collect();
@@ -510,6 +540,23 @@ mod tests {
             .keys()
             .any(|&i| i != id && staged.citizen(&live, 0, i) == Some(who)));
         assert!(live.valid_finance());
+        Ok(())
+    }
+    #[test]
+    fn checkpoint_snapshot() -> Result<(), String> {
+        let base = City::new_game(46, [36, 12, 16, 30, 24]);
+        let mut w = Realm::create(1);
+        w.add(base.clone(), None)?;
+        w.add(base, None)?;
+        let (w, mut live) = w.activate(0)?;
+        assert!(w.checkpoint(&live, Some(2)).is_err());
+        let snap = w.checkpoint(&live, Some(1))?;
+        let before = snap.realm.bytes(&snap.live)?;
+        live.step();
+        assert_eq!(w.book.active, 0);
+        assert_eq!(snap.realm.book.active, 1);
+        assert_eq!(before, snap.realm.bytes(&snap.live)?);
+        assert_ne!(live.world.ticks, snap.live.world.ticks);
         Ok(())
     }
     #[test]
