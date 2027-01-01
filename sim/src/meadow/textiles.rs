@@ -41,6 +41,24 @@ impl Textiles {
             .get(&h)
             .is_some_and(|t| tick.saturating_sub(*t) < 720 * 14)
     }
+    // A single workshop garment is distinct from a textile family order.
+    pub(super) fn fit_piece(&mut self, home: Id, tick: u64, who: u64, child: bool, roots: u8) {
+        self.coats.insert(
+            who,
+            Coat {
+                home,
+                issued: tick,
+                through: tick,
+                child,
+                roots,
+                first: who,
+            },
+        );
+    }
+    pub(super) fn close_fitting(&mut self, home: Id, tick: u64) {
+        self.worn.insert(home, tick);
+        self.issued.insert(home, tick);
+    }
     fn level(&self, id: Id) -> u32 {
         self.stock.get(&id).copied().unwrap_or_default()
     }
@@ -467,4 +485,19 @@ fn family_order_survives_repair_and_passes_to_one_heir() {
     assert_eq!(t.coats[&heir].first, who);
     c.world.textiles = t;
     assert_eq!(c.coat_days(heir), 5);
+}
+
+#[test]
+fn single_workshop_coat_has_one_owner() {
+    let mut c = trial::neighborhood(46, [36, 12, 16, 30, 24]);
+    for _ in 0..75 {
+        c.step();
+    }
+    let (&who, r) = c.world.economy.residents.first_key_value().unwrap();
+    let mut t = Textiles::default();
+    t.fit_piece(r.home, c.world.ticks, who, !c.working_age(who), r.ancestry);
+    c.fit_coats(&mut t);
+    assert_eq!(t.coats.len(), 1);
+    assert_eq!(t.coats[&who].first, who);
+    assert!(!t.clothed(r.home, c.world.ticks));
 }

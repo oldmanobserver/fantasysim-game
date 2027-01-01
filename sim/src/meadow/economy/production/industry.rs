@@ -357,9 +357,29 @@ impl Production {
             };
             if (u64::from(home) + c.day()).is_multiple_of(14)
                 && !c.world.textiles.clothed(home, c.world.ticks)
-                && self.settle_sale(&mut c.world.finance, shop, home, Coat, 4)
             {
-                c.world.textiles.worn.insert(home, c.world.ticks);
+                let residents: Vec<_> = e
+                    .residents
+                    .iter()
+                    .filter(|(_, r)| r.home == home)
+                    .map(|(&who, r)| (who, !c.can_work(who, r.ancestry), r.ancestry))
+                    .collect();
+                for &(who, child, roots) in &residents {
+                    if c.coat_days(who) > 0 {
+                        continue;
+                    }
+                    if !self.settle_sale(&mut c.world.finance, shop, home, Coat, 4) {
+                        break;
+                    }
+                    c.world
+                        .textiles
+                        .fit_piece(home, c.world.ticks, who, child, roots);
+                }
+                if !residents.is_empty()
+                    && residents.iter().all(|&(who, _, _)| c.coat_days(who) > 0)
+                {
+                    c.world.textiles.close_fitting(home, c.world.ticks);
+                }
             }
         }
         let mut listed = BTreeSet::new();
