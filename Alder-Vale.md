@@ -157,9 +157,13 @@ At startup the game checks the six local slots and the autosave, including backu
 
 **Remove older maps** moves all recognized incompatible saves shown in the notice to individual **old-map-** recovery folders inside their slot directories. This frees their slots. Unknown or unreadable files stay in place. The notice does not manage linked World Atlas saves.
 
-## First Settlement
+## Building your first town
 
-Choose **New Game → Tutorial Map**. The default expedition has two Homesteader families with mixed ancestry. Select a settler in the camp list to begin. For a custom start, use **New Game → Pick a Map → Choose settlers**. Wilderness, Homesteaders, Merchants, Religious settlement and Refugees bring different supplies. A sponsored colony requires an actual sponsor in a developed region.
+Choose **New Game → Tutorial Map**. The Roads panel opens with **Dirt** outlined in gold. Select it and drag along the marked tiles to lay your street. Dimmed tools unlock as you progress. F12 toggles the recorded instructions and F6 replays a line. Use Esc to leave guidance.
+
+## Optional settler camp guide
+
+In a free town open **F1 → Practice list → Settler camp guide**. Save your town before switching. The default expedition has two Homesteader families with mixed ancestry. Select a settler in the camp list to begin. For a custom start, use **New Game → Pick a Map → Choose settlers**. Wilderness, Homesteaders, Merchants, Religious settlement and Refugees bring different supplies. A sponsored colony requires an actual sponsor in a developed region.
 
 Start paused. Select a name in the camp list on the right, then choose **Next**. **Hint** explains how that settler's tradition relates to the land. The camp shows packed weight and unpacked stores separately. Resume time to watch adults unload and set up shelters. Keep an eye on supplies before advancing several days.
 
@@ -176,7 +180,7 @@ Start paused. Select a name in the camp list on the right, then choose **Next**.
 
 **Chapters** pauses the town. Choose a group and a lesson to revisit it. **Skip** records a skipped lesson separately. Moving around the list never awards credit. Some opportunities pass when people move away. The treasury and regional survey can register while their panels cover the guide. **Example** opens a separate visit. Press **Esc** to return to your paused town. You keep your own progress and supplies.
 
-**Founder** locates the selected person's camp or home and opens their story. After the move, check for camp memories, family ties and the latest recorded event. Choose **Return to lesson** to continue. **Read** asks Windows to read the visible lesson or hint aloud using the narration settings.
+**Founder** locates the selected person's camp or home and opens their story. After the move, check for camp memories, family ties and the latest recorded event. Choose **Return to lesson** to continue. Windows reads new camp lessons aloud using the narration settings. Choose **Replay** to repeat the visible lesson or hint.
 
 **Fold** makes the guide smaller. **Chapters → Hide guide** removes it. Use **F1 → Settler guide** in a camp town to reopen it. Use the usual town save to keep your chapter and founder.
 

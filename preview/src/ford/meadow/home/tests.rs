@@ -894,10 +894,13 @@ fn capture_first_settlement() -> Result<(), Box<dyn std::error::Error>> {
             "field" => g.open_field_topic(0),
             "examples" => g.open_field_topic(12),
             "dirt" => {
+                g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+                g.size = (1280, 720);
                 g.title_scene();
                 g.enter(ChooseStart);
                 g.home_draw();
                 g.choose_home(g.menu.buttons[0].1);
+                assert!(g.settlement() && !g.menu_open());
             }
             "drag" => g.lesson_action(Button::Tool(Road)),
             "party" => g.choose_home(Pick),
