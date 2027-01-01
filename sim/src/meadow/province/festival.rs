@@ -109,6 +109,12 @@ impl City {
                 (Commerce, 52, 47, 53, 48),
                 (Commerce, 80, 44, 83, 45),
                 (Homes, 34, 42, 43, 45),
+                // Local households supply both squads, event crews and the stands.
+                (Farms, 33, 55, 48, 58),
+                (Commerce, 49, 55, 52, 56),
+                (Homes, 53, 55, 72, 57),
+                (Commerce, 73, 55, 76, 56),
+                (Farms, 77, 55, 84, 58),
             ] {
                 if city.edit(at(x, z), at(u, v), kind) == 0 {
                     return Err(format!("Unavailable match site {x},{z}"));
@@ -159,7 +165,12 @@ fn match_and_tavern_share_a_playable_evening() -> Result<(), String> {
     let arena = city.next_arena(None).unwrap();
     assert_eq!(arena, tile(56, 36).unwrap());
     assert!(city.fixture_live(tile(51, 43).unwrap()));
-    assert!(city.venue_attendance(arena) >= 100);
+    assert!(
+        city.venue_attendance(arena) >= 100,
+        "{} at stadium, {} residents",
+        city.venue_attendance(arena),
+        city.total.people
+    );
     assert!(city.venue_attendance(tile(51, 43).unwrap()) > 0);
     let tavern = city
         .venue_ids()
