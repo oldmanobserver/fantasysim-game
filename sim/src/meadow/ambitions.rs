@@ -159,6 +159,9 @@ impl Ambitions {
             .filter(|&i| self.petitions[i].opened != 0)
             .collect()
     }
+    pub fn petition_set_aside(&self, issuer: usize, day: u64) -> bool {
+        self.petitions.get(issuer).is_some_and(|p| p.until > day)
+    }
     pub fn completed_petitions(&self) -> impl Iterator<Item = (usize, u64)> + '_ {
         self.petitions
             .iter()
@@ -366,7 +369,7 @@ impl City {
             EventA | EventB | EventWait => unreachable!(),
             Accept => {
                 a.petitions[goal].accepted = day;
-                "Accepted. Hold the goal for three days."
+                "Accepted. Meet the goal at three consecutive midnights."
             }
             Decline => {
                 a.petitions[goal] = Petition {

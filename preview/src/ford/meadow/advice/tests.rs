@@ -212,3 +212,45 @@ fn discovery_tips_wait_for_idle_time() {
         assert_eq!(a.candidate(speed), Some(4));
     }
 }
+
+#[test]
+fn every_advisor_action_fits_in_both_languages() {
+    let g = Meadow::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
+    for i in 0..COUNT {
+        let (en, de) = action_label(&g, i);
+        for label in [en, de] {
+            assert!(
+                !label.is_empty() && crate::ford::ui::width(0, label) <= 181.,
+                "{label}"
+            );
+        }
+    }
+}
+
+#[test]
+fn advisor_opens_the_specific_page_without_spending_or_toggling_it_closed() {
+    let mut g = Meadow::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
+    let before = (g.city.day(), g.city.world.finance.cash, g.paused);
+    for (topic, tray) in [
+        (21, 7),
+        (9, 40),
+        (2, 5),
+        (3, 5),
+        (19, 5),
+        (17, 23),
+        (22, 36),
+    ] {
+        for _ in 0..2 {
+            g.access_action(Advice(Show(topic)));
+            assert_eq!(g.tray, tray, "topic {topic}");
+            if topic == 21 {
+                assert!(g.signatures);
+            }
+            if topic == 9 {
+                assert_eq!(g.desk, 0);
+                assert!(g.selected.is_none());
+            }
+        }
+    }
+    assert_eq!(before, (g.city.day(), g.city.world.finance.cash, g.paused));
+}

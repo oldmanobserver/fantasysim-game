@@ -16,13 +16,13 @@ pub(super) const TOPICS: [(&str, &str, &str, &str); COUNT] = [
     (
         "Local food",
         "Ernte",
-        "No farm workers. Check roads and available workers.",
+        "No farm workers. Check roads to nearby homes.",
         "Hof unbesetzt? Pruefe Strassen und Arbeitskraefte.",
     ),
     (
         "Markets",
         "Markt",
-        "Homes need shops. Check the route from farm to market.",
+        "No staffed shop. Check roads to farms and homes.",
         "Haushalte brauchen Laeden. Pruefe den Weg zum Markt.",
     ),
     (
@@ -58,13 +58,13 @@ pub(super) const TOPICS: [(&str, &str, &str, &str); COUNT] = [
     (
         "Council jobs",
         "Aemter",
-        "Choose a skilled farmer for the agriculture seat.",
+        "Compare farmers before appointing an advisor.",
         "Pruefe Laufbahnen vor der Ernennung zum Berater.",
     ),
     (
         "Caravans",
         "Karawanen",
-        "Follow a trade trip to check goods sold across the border.",
+        "Track a caravan or review recent trade trips.",
         "Pruefe die Verkaeufe deiner Karawane im Nachbarland.",
     ),
     (
@@ -88,7 +88,7 @@ pub(super) const TOPICS: [(&str, &str, &str, &str); COUNT] = [
     (
         "Jobs and staff",
         "Arbeitsmarkt",
-        "Compare job openings with adults seeking work.",
+        "Check work history for adults seeking jobs.",
         "Vergleiche freie Stellen und Arbeitssuchende.",
     ),
     (
@@ -106,13 +106,13 @@ pub(super) const TOPICS: [(&str, &str, &str, &str); COUNT] = [
     (
         "Trade balance",
         "Handelsbilanz",
-        "Flax costs exceed coat receipts. Check local demand.",
+        "Flax costs exceed coat sales. Compare paid and earned.",
         "Flachs kostet mehr als Exporte einbringen. Pruefe Bedarf.",
     ),
     (
         "Storage full",
         "Lager voll",
-        "Cloth piling up? Check buyers and delivery routes.",
+        "Check stock and the last delivery to find a backlog.",
         "Textillager voll. Pruefe Abnehmer und Lieferweg.",
     ),
     (

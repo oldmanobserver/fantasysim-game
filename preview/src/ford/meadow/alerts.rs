@@ -77,6 +77,35 @@ impl Card {
             _ => ("For information", SOFT),
         }
     }
+    fn outcome(&self, city: &City, next: &[Card]) -> &'static str {
+        let a = &city.world.ambitions;
+        match self.key {
+            Key::Petition(i, opened, active) => {
+                if next.iter().any(|c| c.key == Key::Petition(i, opened, true)) {
+                    "Accepted"
+                } else if a
+                    .completed_petitions()
+                    .any(|(j, day)| j == i && day >= opened)
+                {
+                    "Completed"
+                } else if a.petition_set_aside(i, city.day()) {
+                    if active {
+                        "Withdrawn"
+                    } else {
+                        "Declined"
+                    }
+                } else if active {
+                    "Closed"
+                } else {
+                    "Closed automatically"
+                }
+            }
+            Key::Fixture(..) => "Event ended",
+            Key::Hearing(_) => "Hearing closed",
+            Key::Attack => "Response ended",
+            _ => "Resolved",
+        }
+    }
     fn primary(&self) -> &'static str {
         match self.key {
             Key::Hearing(_) => "Compare rulings",
@@ -291,7 +320,7 @@ impl Board {
                 self.log.push_front((
                     card.key,
                     card.title.clone(),
-                    format!("Resolved on Day {day}"),
+                    format!("{} on Day {day}", card.outcome(city, &next)),
                 ));
             }
         }
@@ -617,7 +646,7 @@ mod tests {
             .alerts
             .log
             .iter()
-            .any(|r| r.0 == key && r.2.contains("Resolved")));
+            .any(|r| r.0 == key && r.2.contains("Hearing closed")));
     }
 
     #[test]
@@ -650,6 +679,29 @@ mod tests {
             .any(|c| c.title == title && c.priority == Information));
     }
 
+    #[test]
+    fn history_separates_dismissal_acceptance_withdrawal_and_decline() {
+        let mut g = town();
+        let key = g
+            .alerts
+            .visible()
+            .find(|c| matches!(c.key, Key::Petition(..)))
+            .unwrap()
+            .key;
+        g.act(Alert(Dismiss(key)));
+        assert!(g.alerts.log[0].2.starts_with("Dismissed"));
+        g.act(Alert(Restore(key)));
+        g.act(Alert(Review(key)));
+        g.act(Button::Goal(ambitions::Action::Accept));
+        panel::draw(&mut g);
+        assert!(g.alerts.log[0].2.starts_with("Accepted"));
+        g.act(Button::Goal(ambitions::Action::Decline));
+        panel::draw(&mut g);
+        assert!(g.alerts.log[0].2.starts_with("Withdrawn"));
+        g.act(Button::Goal(ambitions::Action::Decline));
+        panel::draw(&mut g);
+        assert!(g.alerts.log[0].2.starts_with("Declined"));
+    }
     #[test]
     fn location_and_journal_follow_an_affected_home() {
         let mut g = town();

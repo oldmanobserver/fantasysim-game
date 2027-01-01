@@ -50,9 +50,38 @@ pub(super) struct Advisor {
 mod topics;
 use topics::*;
 
+fn job_seeker(city: &City) -> Option<u64> {
+    city.world.economy.residents.iter().find_map(|(&id, r)| {
+        (r.job.is_none()
+            && city.working_age(id)
+            && city.institution_job(id).is_none()
+            && city.castle_job(id).is_none()
+            && !city.is_guard(id))
+        .then_some(id)
+    })
+}
+
+// Only search for a specific work site on a click. The toast uses the city totals.
 fn location(city: &City, i: usize) -> Option<Id> {
     let w = &city.world;
     match i {
+        2 | 3 | 14 => {
+            let workers: std::collections::BTreeSet<_> =
+                w.economy.residents.values().filter_map(|r| r.job).collect();
+            w.plots.keys().copied().find(|id| {
+                let lot = w.lots[id];
+                let wanted = match i {
+                    2 => lot.kind == Farms,
+                    3 => lot.kind == Commerce,
+                    _ => matches!(lot.kind, Farms | Commerce | Industry),
+                };
+                wanted && lot.built() && !workers.contains(id)
+            })
+        }
+        19 if w.society.waiting_families() == 0 => w.plots.keys().copied().find(|&id| {
+            let lot = w.lots[&id];
+            lot.kind == Homes && lot.built() && city.family(id).0 > city.household_room(id)
+        }),
         11..=13 => w.lots.iter().find_map(|(&id, l)| {
             let vacant = city.root(id) == id
                 && l.progress == 0
@@ -131,16 +160,7 @@ fn relevant(city: &City, i: usize) -> bool {
         8 => !w.wilds.ruins.is_empty(),
         9 => city.day() >= 30,
         10 => w.neighbors.circuit.trips > 0,
-        14 => {
-            (0..3).any(|j| t.open[j] > t.staffed[j])
-                || w.economy.residents.iter().any(|(&id, r)| {
-                    r.job.is_none()
-                        && city.working_age(id)
-                        && city.institution_job(id).is_none()
-                        && city.castle_job(id).is_none()
-                        && !city.is_guard(id)
-                })
-        }
+        14 => (0..3).any(|j| t.open[j] > t.staffed[j]) || job_seeker(city).is_some(),
         15 => (3..5).any(|j| t.open[j] > t.staffed[j]) || location(city, i).is_some(),
         17 => city.textile_trade_deficit() > 0,
         21 => w.services.research > 0,
@@ -151,7 +171,8 @@ fn relevant(city: &City, i: usize) -> bool {
 fn target(i: usize) -> Button {
     match i {
         FOOD_PLAN => Button::Tray(2),
-        0 | 2 | 3 => Button::Lantern(lantern::Command::Page(lantern::Tab::Food)),
+        2 | 3 | 19 => Button::Tray(5),
+        0 => Button::Lantern(lantern::Command::Page(lantern::Tab::Food)),
         1 | LOW_RESERVES => Button::Tray(6),
         4 | 5 => Button::Visit((i - 3) as Id),
         6 => Button::Tray(3),
@@ -164,13 +185,59 @@ fn target(i: usize) -> Button {
         15 => Button::Tray(5),
         17 => Button::Tray(23),
         18 => Button::Tray(22),
-        19 => Button::Tray(18),
         20 => Button::History(history::Action::Toggle),
         21 => Button::Tray(7),
         22 => Button::Tray(36),
         _ => Button::Ignore,
     }
 }
+
+fn track_caravan(g: &Meadow) -> bool {
+    !g.city.region_independent() && regions::caravan(g).is_some()
+}
+
+fn action_label(g: &Meadow, i: usize) -> (&'static str, &'static str) {
+    let total = &g.city.total;
+    match i {
+        0 => ("Check meals", "Mahlzeiten"),
+        1 => ("Review bills", "Rechnungen"),
+        2 if total.open[0] > total.staffed[0] => ("Inspect farm", "Hof ansehen"),
+        3 if total.open[1] > total.staffed[1] => ("Inspect market", "Markt ansehen"),
+        2 | 3 => ("Food needs", "Versorgung"),
+        4 => ("Visit hall", "Halle besuchen"),
+        5 => ("Visit treetops", "Baumhaus"),
+        6 => ("Compare buildings", "Bauten ansehen"),
+        7 => ("Open journals", "Tagebuecher"),
+        8 => ("View frontier", "Grenze ansehen"),
+        9 => ("Review nominees", "Kandidaten"),
+        10 if track_caravan(g) => ("Track caravan", "Karawane folgen"),
+        10 => ("Review trips", "Reisen ansehen"),
+        11 | 12 => ("Inspect plot", "Land ansehen"),
+        13 => ("Find entrance", "Eingang suchen"),
+        14 if (0..3).any(|k| total.open[k] > total.staffed[k]) => {
+            ("Inspect workplace", "Betrieb ansehen")
+        }
+        14 => ("Find job seeker", "Arbeitssuche"),
+        15 => ("Check staffing", "Personal"),
+        16 => ("Inspect bonus", "Bonus ansehen"),
+        17 => ("Review trade", "Handel ansehen"),
+        18 => ("Check stock", "Lager ansehen"),
+        19 if g.city.world.society.waiting_families() > 0 => ("Housing needs", "Wohnbedarf"),
+        19 => ("Inspect home", "Haus ansehen"),
+        20 => ("View history", "Chronik"),
+        21 => ("View signatures", "Sonderbauten"),
+        22 => ("View goals", "Stadtziele"),
+        DANGER if g.city.world.defense.active => ("City defense", "Verteidigung"),
+        DANGER => ("Check frontier", "Grenze pruefen"),
+        FOOD_PLAN if g.city.world.lots.values().any(|l| l.kind == Commerce) => {
+            ("Zone farms", "Hoefe planen")
+        }
+        FOOD_PLAN => ("Zone markets", "Laeden planen"),
+        LOW_RESERVES => ("Review budget", "Haushalt"),
+        _ => unreachable!(),
+    }
+}
+
 fn priority(i: usize) -> u8 {
     match i {
         0 | 1 | DANGER => 0,
@@ -510,6 +577,16 @@ impl Meadow {
                         return;
                     }
                 }
+                if i == 14 {
+                    if let Some(id) = job_seeker(&self.city) {
+                        self.act(Button::Journal(id));
+                        return;
+                    }
+                }
+                if i == 10 && track_caravan(self) {
+                    self.act(Button::Region(2));
+                    return;
+                }
                 if i == FOOD_PLAN {
                     self.act(Button::Tool(
                         if self.city.world.lots.values().any(|l| l.kind == Commerce) {
@@ -527,9 +604,17 @@ impl Meadow {
                 };
                 if !matches!(button, Button::Tray(t) if t == self.tray && ribbon::standard(self)) {
                     self.act(button);
-                    if i == 0 && !self.city.world.economy.relief.last_shortage.is_empty() {
-                        self.act(Button::Lantern(lantern::Command::FindMiss));
+                }
+                match i {
+                    0 if !self.city.world.economy.relief.last_shortage.is_empty() => {
+                        self.act(Button::Lantern(lantern::Command::FindMiss))
                     }
+                    9 => {
+                        self.act(Button::Desk(0));
+                        self.act(Button::AllNominees);
+                    }
+                    21 => self.act(Button::Civic(civic::Action::Catalogue(true))),
+                    _ => {}
                 }
                 return;
             }
@@ -736,7 +821,16 @@ pub(super) fn toast(c: &mut Canvas<Button>, g: &Meadow) {
     let (en, ger, text, hint) = TOPICS[i];
     let de = g.access.german;
     ribbon::frame(c, [306., 62., 608., 116.]);
-    let title = if de { ger } else { en };
+    let defense = &g.city.world.defense;
+    let routine = i == DANGER && defense.active && (!defense.engaged() || !defense.threats);
+    let title = match (routine, de) {
+        (true, true) if !defense.engaged() => "Einsatz beendet",
+        (true, false) if !defense.engaged() => "Response finished",
+        (true, true) => "Uebung",
+        (true, false) => "Defense drill",
+        (_, true) => ger,
+        _ => en,
+    };
     let heading = match i {
         LOW_RESERVES => format!(
             "{title}    /    {} {}",
@@ -752,7 +846,7 @@ pub(super) fn toast(c: &mut Canvas<Button>, g: &Meadow) {
         745.,
         74.,
         0,
-        match (priority(i), de) {
+        match (if routine { 1 } else { priority(i) }, de) {
             (0, false) => "URGENT",
             (0, true) => "DRINGEND",
             (1, false) => "CHECK",
@@ -762,7 +856,7 @@ pub(super) fn toast(c: &mut Canvas<Button>, g: &Meadow) {
         },
         GOLD,
     );
-    c.text(322., 73., 2, &heading, GOLD);
+    c.fitted(322., 73., 413., 2, &heading, GOLD);
     let staffed_shortage = i == 0
         && g.city.world.economy.relief.last_shortage.keys().any(|&h| {
             g.city
@@ -771,6 +865,25 @@ pub(super) fn toast(c: &mut Canvas<Button>, g: &Meadow) {
                 .is_some_and(|d| d.staffed[0] > 0 && d.staffed[1] > 0)
         });
     let body = match (i, de) {
+        (19, false) if g.city.world.society.waiting_families() == 0 => {
+            "Too few beds. Check the family's plan before building."
+        }
+        (19, true) if g.city.world.society.waiting_families() == 0 => {
+            "Zu wenig Betten. Pruefe den Plan der Familie."
+        }
+        (2, false) if g.city.total.open[0] == 0 => {
+            "No open farm. Check farm construction and road access."
+        }
+        (3, false) if g.city.total.open[1] == 0 => "No open market. Check shops and road access.",
+        (14, false) if (0..3).any(|k| g.city.total.open[k] > g.city.total.staffed[k]) => {
+            "An open workplace needs staff. Check access to homes."
+        }
+        (DANGER, true) if routine && !defense.engaged() => "Entlasse die Bewohner aus dem Dienst.",
+        (DANGER, true) if routine => "Kontrolliere die Uebung im Kommandoposten.",
+        (DANGER, false) if routine && !defense.engaged() => {
+            "Response finished. Stand down to release residents."
+        }
+        (DANGER, false) if routine => "Defense drill. Review the response at the command post.",
         (0, false) if staffed_shortage => {
             "Check cart routes. Zone farms and shops near hungry homes."
         }
@@ -784,9 +897,10 @@ pub(super) fn toast(c: &mut Canvas<Button>, g: &Meadow) {
         _ if de => hint,
         _ => text,
     };
-    c.text(322., 103., 0, body, WHITE);
+    c.fitted(322., 103., 576., 0, body, WHITE);
+    let (action, translated) = action_label(g, i);
     for (j, (name, label, cmd)) in [
-        ("Show me", "Ansehen", Show(i)),
+        (action, translated, Show(i)),
         ("Dismiss", "Schliessen", Later),
         ("Advisor", "Berater", Open),
     ]
@@ -797,7 +911,7 @@ pub(super) fn toast(c: &mut Canvas<Button>, g: &Meadow) {
             [322. + 194. * j as f32, 133., 187., 34.],
             if de { label } else { name },
             Access(Advice(cmd)),
-            false,
+            j == 0,
         );
     }
 }
