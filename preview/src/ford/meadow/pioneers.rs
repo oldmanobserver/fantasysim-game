@@ -83,3 +83,39 @@ fn only_founders_can_be_pinned() {
     g.pin_settler(11);
     assert_eq!(g.city.world.pioneers.unwrap().founder, None);
 }
+#[test]
+fn default_family_reaches_town_lessons_without_skipping() {
+    use observer_sim::meadow::settlers::{Camp, Scenario};
+    let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
+    let site = tile(41, 48).unwrap();
+    let party = Camp::assemble(Scenario::Homesteaders, &mut city, site, 255, 2, false).unwrap();
+    let id = *party.people.keys().next().unwrap();
+    city.world.camp = Some(party);
+    city.world.pioneers = Some(PioneerRecord {
+        chapter: 1,
+        ..Default::default()
+    });
+    let mut g = Meadow::from_city(city);
+    g.selected = Some(site);
+    g.act(Button::Follow(Focus::Person(id)));
+    for _ in 0..24 * 100 {
+        let p = g.city.world.pioneers.unwrap();
+        if p.chapter == 11 {
+            break;
+        }
+        if lesson(&g, p).done {
+            g.act(Button::Pioneer(Action::Advance(true)));
+        } else {
+            let mut camp = g.city.world.camp.take().unwrap();
+            camp.advance_hour(&g.city);
+            g.city.world.camp = Some(camp);
+        }
+    }
+    let p = g.city.world.pioneers.unwrap();
+    assert_eq!(
+        (p.chapter, p.completed, p.skipped),
+        (11, 1023, 0),
+        "{}",
+        lesson(&g, p).evidence
+    );
+}
