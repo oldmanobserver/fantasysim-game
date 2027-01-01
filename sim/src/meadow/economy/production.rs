@@ -435,6 +435,21 @@ impl City {
                     f.fields, f.pasture, f.barn
                 );
             }
+            if (self.world.ticks / 12) % 3 == 2 {
+                if let Some(a) = p
+                    .herds
+                    .get(&id)
+                    .and_then(|animals| animals.iter().find(|a| a.species == Species::Horse))
+                {
+                    return format!(
+                        "{} horse / {} days / {} health / {} of 60",
+                        a.temperament(),
+                        a.age,
+                        a.health,
+                        a.training
+                    );
+                }
+            }
             return if let Some(days) = p.feed_days(id) {
                 format!(
                     "{} grazing · {} draft · {}d feed",
@@ -770,7 +785,6 @@ impl Production {
                         }
                     }
                 }
-                self.train(site, hands);
             }
             if kind == Farms {
                 self.preserve(site, day);

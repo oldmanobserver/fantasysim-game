@@ -304,6 +304,7 @@ impl Production {
         let Some(mut herd) = self.herds.remove(&site) else {
             return;
         };
+        let mut handlers = workers;
         let mut births = vec![];
         let sires: Vec<_> = herd
             .iter()
@@ -320,6 +321,23 @@ impl Production {
             a.health = a.health.saturating_add(1).min(100);
             if day.is_multiple_of(7) && self.available(site, Manure) < 12 {
                 self.deposit(site, Manure, 1, day);
+            }
+            if handlers > 0
+                && a.species == Species::Horse
+                && a.age >= 660
+                && a.health >= 85
+                && a.nursing == 0
+                && a.training < 60
+            {
+                handlers -= 1;
+                let steps = if a.temperament() == "Eager" {
+                    2
+                } else if a.temperament() == "Wary" && day.is_multiple_of(3) {
+                    0
+                } else {
+                    1
+                };
+                a.training = (a.training + steps).min(60);
             }
             if a.age < a.species.maturity_days() || a.health < 70 {
                 continue;
@@ -386,6 +404,14 @@ fn cow_cannot_be_both_meat_and_milk() {
 }
 
 impl Animal {
+    /// Temperament follows the birth tag across sales and district moves.
+    pub fn temperament(&self) -> &'static str {
+        match self.serial % 5 {
+            0 => "Wary",
+            4 => "Eager",
+            _ => "Steady",
+        }
+    }
     pub fn ready(&self) -> bool {
         self.species == Species::Horse
             && self.training >= 60
@@ -408,24 +434,6 @@ impl Production {
         let i = herd.iter().position(Animal::ready)?;
         Some(herd.remove(i))
     }
-    pub(super) fn train(&mut self, site: Id, hands: u16) {
-        let Some(herd) = self.herds.get_mut(&site) else {
-            return;
-        };
-        for a in herd
-            .iter_mut()
-            .filter(|a| {
-                a.species == Species::Horse
-                    && a.age >= 660
-                    && a.health >= 85
-                    && a.nursing == 0
-                    && a.training < 60
-            })
-            .take(usize::from(hands))
-        {
-            a.training += 1;
-        }
-    }
 }
 #[test]
 fn transfer_removes_a_real_horse() {
@@ -433,9 +441,14 @@ fn transfer_removes_a_real_horse() {
     p.farms.insert(2, Holding::new(16, 6));
     p.receive_animal(2, Animal::new(Species::Horse, 2, 700, true))
         .unwrap();
-    for _ in 0..60 {
-        p.train(2, 1);
+    p.deposit(2, Hay, 60, 1);
+    p.husbandry(2, 1, false, 1);
+    assert_eq!(p.herds[&2][0].training, 0);
+    for day in 2..=61 {
+        p.husbandry(2, day, true, 1);
     }
+    assert_eq!(p.herds[&2][0].training, 60);
+    p.herds.get_mut(&2).unwrap()[0].age = 719;
     assert_eq!(p.spare_horses(2), 0);
     p.herds.get_mut(&2).unwrap()[0].age = 750;
     let horse = p.take_horse(2).unwrap();
@@ -695,4 +708,22 @@ fn hens_lay_only_after_maturity_and_feeding() {
         p.husbandry(1, day, true, 1);
         assert_eq!(p.available(1, Eggs), if day == 1 { 0 } else { 1 });
     }
+}
+
+#[test]
+fn horse_training_requires_handler_water_and_rations() {
+    let mut p = Production::default();
+    p.farms.insert(2, Holding::new(16, 4));
+    for _ in 0..2 {
+        p.receive_animal(2, Animal::new(Species::Horse, 2, 720, false))
+            .unwrap();
+    }
+    p.husbandry(2, 1, true, 1);
+    assert_eq!(p.herds[&2][0].training, 0);
+    p.deposit(2, Hay, 4, 1);
+    p.husbandry(2, 2, true, 1);
+    assert_eq!(p.herds[&2][0].training, 1);
+    assert_eq!(p.herds[&2][1].training, 0);
+    p.husbandry(2, 3, true, 2);
+    assert_eq!(p.herds[&2][1].training, 1);
 }
