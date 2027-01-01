@@ -37,13 +37,14 @@ impl Meadow {
                 }
             }
         }
+        self.hud = true;
         m.notice = (!n.old.is_empty() || !n.protected.is_empty()).then_some(n);
     }
     pub(super) fn resolve_notice(&mut self, remove: bool) {
         let Some(mut n) = self.menu.notice.take() else {
             return;
         };
-        self.menu.show(Root);
+        self.enter(Root);
         if !remove {
             return;
         }
@@ -146,7 +147,11 @@ fn startup_keeps_or_archives_only_recognized_old_maps() {
     g.scan();
     g.check_old_maps();
     assert_eq!(g.menu.notice.as_ref().unwrap().old.len(), 1);
+    g.home_draw();
+    assert!(g.menu.buttons[0].1 == Back && g.menu.buttons[1].1 == RemoveOld);
+    g.hud = false;
     g.choose_home(Back);
+    assert!(g.hud);
     assert_eq!(fs::read(&file).unwrap(), old);
     g.check_old_maps();
     g.choose_home(RemoveOld);

@@ -31,6 +31,7 @@ enum Page {
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Action {
+    OpenBook,
     RemoveOld,
     RealmOp(atlas::Op),
     Go(PageLink),
@@ -719,6 +720,7 @@ impl Meadow {
                 Atlas if self.menu.agreement.take().is_some() => self.enter(Atlas),
                 New if std::mem::take(&mut self.menu.expedition_setup) => self.enter(New),
                 New => self.enter(ChooseStart),
+                Lessons if self.access.help => self.enter(Closed),
                 Root if self.menu.playing => self.enter(Closed),
                 Root => self.choose_home(Quit),
                 _ => self.enter(Root),
@@ -775,6 +777,10 @@ impl Meadow {
             }
         }
         match action {
+            OpenBook => {
+                self.enter(Closed);
+                self.open_field_topic(0);
+            }
             RemoveOld => (),
             RealmOp(op) => self.realm_op(op),
 

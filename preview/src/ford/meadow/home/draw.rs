@@ -168,13 +168,13 @@ impl Meadow {
         if m.page == Lessons {
             c.rect([150., 33., 980., 670.], GOLD);
             c.panel([152., 35., 976., 666.], PINE);
-            c.text(181., 58., 3, "Tutorial chapters", WHITE);
+            c.text(181., 58., 3, "Practice towns", WHITE);
             c.text(
                 918.,
                 69.,
                 1,
                 &format!(
-                    "{} of 11 practice",
+                    "{} completed",
                     m.progress.iter().filter(|p| p.completed).count()
                 ),
                 GOLD,
@@ -196,7 +196,7 @@ impl Meadow {
                 182.,
                 107.,
                 0,
-                "In chapters 1-11, save or skip and resume later. Finish the field task for Mastered.",
+                "Choose any subject. You can save your place and resume later.",
                 SOFT,
             );
             for (i, ((title, detail), p)) in tutorial::TITLES.iter().zip(&m.progress).enumerate() {
@@ -268,7 +268,7 @@ impl Meadow {
             c.rect([178., 606., 924., 1.], GOLD);
             c.button(
                 [182., 614., 277., 39.],
-                "Planning  /  16 chapters",
+                "Town planning",
                 ExtendedTour,
                 f == Some(c.buttons.len()),
             );
@@ -278,7 +278,7 @@ impl Meadow {
             c.button(
                 [475., 614., 465., 39.],
                 if resume {
-                    "First Settlement   /   Open town guide"
+                    "Resume town guide"
                 } else {
                     "Tutorial Map"
                 },
@@ -341,6 +341,7 @@ impl Meadow {
                 if self.can_save_town() && !self.in_district && self.studio.draft.is_none() {
                     list.push(("Save Game", Go(SaveGame)));
                 }
+                list.push(("Field Guide", OpenBook));
                 list.push(("New Game", Go(NewGame)));
                 if m.latest().is_some() {
                     list.push(("Load Game", Go(LoadGame)));

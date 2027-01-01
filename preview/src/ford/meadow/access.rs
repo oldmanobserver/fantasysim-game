@@ -117,7 +117,8 @@ impl Meadow {
                 self.access.help = false;
                 self.access.focus = None;
                 self.access.advisor.open = false;
-                self.act(Button::Chapters);
+                self.access.help = true;
+                self.open_chapters();
             }
             Captions => {
                 self.access.log_open = !self.access.log_open;
@@ -307,7 +308,7 @@ const ACTIONS: [(&str, &str, Action); 10] = [
     ("Guide in German", "Anleitung auf Englisch", Language),
     ("F11 Audio", "F11 Ton", Sound),
     ("Static captions", "Feste Hinweise", Still),
-    ("Tutorial chapters", "Lernkapitel", Lessons),
+    ("Practice towns", "Lernkapitel", Lessons),
     (
         "Advisor and history",
         "Berater und Verlauf",

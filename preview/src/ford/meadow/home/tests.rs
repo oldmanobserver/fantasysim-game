@@ -840,9 +840,28 @@ fn capture_first_settlement() -> Result<(), Box<dyn std::error::Error>> {
     let out = std::env::temp_dir().join("vale-guide-frames");
     fs::create_dir_all(&out)?;
     println!("{}", out.display());
-    for name in ["new", "party", "camp", "selected", "story", "index"] {
+    for name in [
+        "landing", "old", "new", "party", "camp", "selected", "story", "index", "field", "examples",
+    ] {
         match name {
-            "new" => g.enter(ChooseStart),
+            "landing" => g.title_scene(),
+            "old" => {
+                let dir = out.join(format!("temp-{}", std::process::id()));
+                fs::create_dir(&dir)?;
+                let mut old = g.blank().encode().unwrap();
+                old[7] = b'F';
+                fs::write(dir.join("meadow.sav"), old)?;
+                g.menu.root = dir.clone();
+                g.scan();
+                g.check_old_maps();
+                fs::remove_dir_all(dir)?;
+            }
+            "new" => {
+                g.choose_home(Back);
+                g.enter(ChooseStart)
+            }
+            "field" => g.open_field_topic(0),
+            "examples" => g.open_field_topic(12),
             "party" => g.choose_home(Pick),
             "camp" => g.choose_home(GuideStart),
             "selected" => g.act(Button::Follow(Focus::Person(
