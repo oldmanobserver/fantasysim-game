@@ -285,6 +285,9 @@ impl City {
         let (helper, child) = match minute {
             390..=401 => ("Helping a child wash", "Washing with help"),
             426..=451 | 732..=755 | 1092..=1117 if food => ("Feeding a child", "Eating with help"),
+            426..=451 | 732..=755 | 1092..=1117 => {
+                ("Comforting a hungry child", "Hungry with caregiver")
+            }
             588..=623 | 924..=959 => ("Playing with a child", "Playing together"),
             766..=779 | 1120..=1139 => ("Settling a child", "Getting ready for bed"),
             _ => return None,
@@ -603,7 +606,8 @@ fn supervised_toddler_stays_home_and_gets_a_real_helper() -> Result<(), String> 
     assert_eq!(c.daily_action_at(child, 790), "Sleeping");
     assert_eq!(c.daily_action_at(adult, 930), "Playing with a child");
     c.world.economy.stock.insert(home, 0);
-    assert_ne!(c.daily_action_at(adult, 744), "Feeding a child");
+    assert_eq!(c.daily_action_at(adult, 744), "Comforting a hungry child");
+    assert_eq!(c.daily_action_at(child, 744), "Hungry with caregiver");
     c.world.economy.stock.insert(home, 4);
     for _ in 0..380 {
         c.step();

@@ -70,13 +70,10 @@ impl City {
                 && self.door(r.home) == Some(r.at)
                 && r.at == r.next
                 && r.target.is_none()
-                && self
-                    .world
-                    .economy
-                    .stock
-                    .get(&r.home)
-                    .is_some_and(|n| *n > 0)
-                && self.daily_action_at(id, minute) != "Eating with help"
+                && !matches!(
+                    self.daily_action_at(id, minute),
+                    "Eating with help" | "Hungry with caregiver"
+                )
             {
                 gaps.push(r.home);
             }
@@ -503,6 +500,9 @@ fn caregiver_relieves_the_household() {
     }
     c.observe_care();
     assert_eq!(c.world.society.needs[&home].care_gaps, 1);
+    c.world.economy.stock.insert(home, 0);
+    c.observe_care();
+    assert_eq!(c.world.society.needs[&home].care_gaps, 2);
 }
 #[test]
 fn family_grief_recovers_without_affecting_the_neighbours() {
