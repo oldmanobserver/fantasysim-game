@@ -1058,6 +1058,7 @@ impl City {
                 }
             }
         }
+        e.life.call_teams(self, &e, &arenas, &mut public_shifts);
         let estate_staff = self.estate_workers();
         self.plan_sessions(&mut e, advance, &heads, &estate_staff);
         for (&id, r) in &mut e.residents {
@@ -1718,7 +1719,8 @@ impl City {
                         || !r.shopping
                             && !r.leisure
                             && self.sport_at(t).is_some()
-                            && self.world.services.sites[&t].crew().contains(&id)
+                            && (self.world.services.sites[&t].crew().contains(&id)
+                                || self.can_work(id, r.ancestry))
                         || !r.shopping
                             && !r.leisure
                             && r.job.is_none()

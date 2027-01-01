@@ -181,6 +181,75 @@ impl StreetLife {
                 .get(&id)
                 .is_some_and(|b| b.cup_day == day && b.round == prior)
     }
+    // Keep assignments on the resident's normal route, including across reloads.
+    pub(super) fn call_teams(
+        &self,
+        city: &City,
+        e: &Economy,
+        sites: &std::collections::BTreeSet<Id>,
+        shifts: &mut BTreeMap<u64, (Id, Id)>,
+    ) {
+        for &site in sites {
+            let Some(sport) = city.sport_at(site) else {
+                continue;
+            };
+            let Some(gate) = city.service_road(site) else {
+                continue;
+            };
+            let (day, start, end) = sport.schedule();
+            let now = city.minute();
+            if city.day() % 7 != day || !(start - 100..end).contains(&now) {
+                continue;
+            }
+            let mut required = match city.world.services.sites[&site].kind {
+                services::Kind::Stadium => 14,
+                services::Kind::Arena => 6,
+                services::Kind::RuneField => 2,
+                _ => 4usize,
+            };
+            if city
+                .world
+                .away_club
+                .is_some_and(|(d, s, _)| d == city.day() && s == site)
+            {
+                required /= 2;
+            }
+            let mut candidates = Vec::new();
+            for (&who, r) in &e.residents {
+                if r.shopping
+                    || r.basket > 0
+                    || r.leisure
+                    || city.riding(who)
+                    || city.on_duty(who)
+                    || shifts.contains_key(&who)
+                    || self.shipment(who).is_some()
+                    || e.production.carrying(who)
+                    || !city.can_work(who, r.ancestry)
+                    || city.district(r.home) != city.district(site)
+                    || self.careers.get(&who).is_some_and(|c| c[0] >= 32)
+                {
+                    continue;
+                }
+                if r.target == Some(site) {
+                    shifts.insert(who, (site, gate));
+                    required = required.saturating_sub(1);
+                } else if now < start
+                    && !r.blocked
+                    && !r.target.is_some_and(|s| city.sport_at(s).is_some())
+                {
+                    candidates.push((
+                        Sport::favorite(who) != sport,
+                        (r.at % SIDE).abs_diff(gate % SIDE) + (r.at / SIDE).abs_diff(gate / SIDE),
+                        who,
+                    ));
+                }
+            }
+            candidates.sort_unstable();
+            for (_, _, who) in candidates.into_iter().take(required) {
+                shifts.insert(who, (site, gate));
+            }
+        }
+    }
     // Fifteen possessions per fixture. A crowded court brings a home advantage.
     pub(super) fn play(
         &mut self,
@@ -239,7 +308,12 @@ impl StreetLife {
                     let mut pool: Vec<_> = residents
                         .iter()
                         .filter(|(who, r)| {
-                            (Sport::favorite(**who) == sport || sport == Sport::Skyball)
+                            r.target == Some(arena)
+                                && !r.leisure
+                                && !r.shopping
+                                && city.service_road(arena) == Some(r.at)
+                                && r.at == r.next
+                                && !city.world.services.sites[&arena].crew().contains(*who)
                                 && !city.riding(**who)
                                 && !r.blocked
                                 && city.can_work(**who, r.ancestry)
@@ -280,12 +354,11 @@ impl StreetLife {
                             }
                         }
                     }
-                    if sport == Sport::Skyball
-                        && (entrants[..local].contains(&0)
-                            || l.wings
-                                .iter()
-                                .enumerate()
-                                .any(|(i, &who)| i % 2 < local && who == 0))
+                    if entrants[..local].contains(&0)
+                        || l.wings
+                            .iter()
+                            .enumerate()
+                            .any(|(i, &who)| i % 2 < local && who == 0)
                     {
                         l.wings.clear();
                         l.roster = [0; 4];
@@ -1139,6 +1212,15 @@ mod tests {
         }
         let mut life = c.world.economy.life.clone();
         assert_eq!(life.ledgers[&id].guest, None);
+        // This ledger-only replay skips the approach walk. Place the home side at the gate.
+        let gate = c.service_road(id).unwrap();
+        for r in c.world.economy.residents.values_mut() {
+            r.target = Some(id);
+            r.at = gate;
+            r.next = gate;
+            r.leisure = false;
+            r.shopping = false;
+        }
         c.world.finance.exports = true;
         c.world.realms.founded = Some(1);
         let active = [id].into_iter().collect();

@@ -67,6 +67,13 @@ impl City {
                 "To the grounds"
             };
         }
+        if !r.leisure && r.target.is_some_and(|site| self.sport_at(site).is_some()) {
+            return if r.at == r.next {
+                "Preparing for competition"
+            } else {
+                "Walking to the grounds"
+            };
+        }
         if let Some(estate) = r
             .target
             .and_then(|root| self.world.castle.estates.get(&root))

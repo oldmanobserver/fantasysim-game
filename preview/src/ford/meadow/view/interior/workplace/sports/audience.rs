@@ -335,6 +335,7 @@ mod tests {
                 "{name}: athlete below foundation"
             );
             let door = g.city.door(site).unwrap();
+            let players = g.city.active_players();
             let ids = g
                 .city
                 .world
@@ -342,7 +343,11 @@ mod tests {
                 .residents
                 .iter()
                 .filter_map(|(&id, r)| {
-                    (r.leisure && r.target == Some(site) && r.at == door && r.next == door)
+                    (!players.contains_key(&id)
+                        && r.leisure
+                        && r.target == Some(site)
+                        && r.at == door
+                        && r.next == door)
                         .then_some(id)
                 })
                 .collect::<Vec<_>>();
