@@ -45,12 +45,24 @@ impl City {
             .ok_or("No adult volunteered for this offer")?;
         let (id, age_days, savings) = migrant.frontier_member();
         let ancestry = migrant.roots()[0];
+        let job = self
+            .world
+            .economy
+            .residents
+            .get(&id)
+            .and_then(|p| p.job)
+            .and_then(|j| self.world.lots.get(&j))
+            .map(|l| l.kind);
         let settler = settlers::Settler {
             family: id,
             name: self.resident_name(id),
             ancestry,
             age_days,
-            skill: settlers::Skill::Foraging,
+            skill: match job {
+                Some(Farms) => settlers::Skill::Gardening,
+                Some(Industry) => settlers::Skill::Carpentry,
+                _ => settlers::Skill::Foraging,
+            },
             tradition: settlers::Tradition::inherited(ancestry, 0),
             clothing: true,
             duty: Default::default(),
@@ -64,7 +76,21 @@ impl City {
             .get_mut(&source)
             .ok_or("Market unavailable")? -= provisions;
         trial.world.economy.realm_out += u64::from(provisions);
-        let days = (u64::from(steps) * 8).div_ceil(720) as u32;
+        // The original wagon and horse remain one asset across the frontier.
+        // They enter the new depot rather than being duplicated in camp stock.
+        let mut vehicle = if light {
+            None
+        } else {
+            trial.checkout(trial.district_number(), false, false)
+        };
+        if let Some(v) = &mut vehicle {
+            trial.fit_canopy(v);
+            v.remaining = v
+                .remaining
+                .saturating_sub(u32::from(steps) * u32::from(SIDE));
+        }
+        let duration = u64::from(steps) * if vehicle.is_some() { 5 } else { 8 };
+        let days = duration.div_ceil(720) as u32;
         let cargo = Stores {
             food: provisions - days,
             tools: trial.pull_equipment(Good::Axe),
@@ -85,7 +111,8 @@ impl City {
         Ok(Column {
             from,
             start: now,
-            due: now + u64::from(steps) * 8,
+            due: now + duration,
+            vehicle,
             grant,
             party,
             passport: Some(migrant.identities[0]),
@@ -111,7 +138,18 @@ fn established_town_sends_an_eligible_adult() -> Result<(), String> {
     c.world.economy.produced += 200;
     let before = c.region_totals().1;
     let meals = c.world.economy.stock[&market];
+    let team = c
+        .world
+        .creator
+        .depot
+        .iter()
+        .find(|v| v.body == Good::Wagon && !v.barge)
+        .unwrap()
+        .team
+        .serial;
     c.sponsor_colony(to)?;
+    assert!(!c.world.creator.depot.iter().any(|v| v.team.serial == team));
+    assert!(c.expedition_report(to).unwrap().contains("wagon"));
     assert_eq!(c.world.economy.stock[&market] + 6, meals);
     assert_eq!(c.region_totals().1, before);
     assert_eq!(c.settlement_population(), before - 1);
@@ -122,6 +160,8 @@ fn established_town_sends_an_eligible_adult() -> Result<(), String> {
         c.step();
     }
     c.enter_district(to)?;
+    assert_eq!(c.world.creator.depot.len(), 1);
+    assert_eq!(c.world.creator.depot[0].team.serial, team);
     let camp = c.world.camp.as_ref().unwrap();
     let id = *camp.people.keys().next().unwrap();
     assert_eq!(camp.cargo.food, 5);

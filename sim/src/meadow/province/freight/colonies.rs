@@ -13,6 +13,7 @@ pub(in crate::meadow::province) struct Column {
     passport: Option<society::Passport>,
     savings: i64,
     returning: bool,
+    vehicle: Option<Conveyance>,
 }
 impl Column {
     pub(in crate::meadow::province) fn headcount(&self) -> u64 {
@@ -60,6 +61,14 @@ impl City {
                 && (0..finance::LIMIT).contains(&x.savings)
                 && x.passport
                     .is_none_or(|p| p.world > 0 && p.map > 0 && p.person > 0 && x.headcount() == 1)
+                && x.vehicle.as_ref().is_none_or(|v| {
+                    v.sound()
+                        && v.rescue.is_none()
+                        && !v.private
+                        && !v.barge
+                        && v.body == economy::production::Good::Wagon
+                        && x.passport.is_some()
+                })
                 && family.valid()
                 && family.site < PLANE
                 && family.scenario == Scenario::Sponsored
@@ -148,6 +157,7 @@ impl City {
                 passport: None,
                 savings: 0,
                 returning: false,
+                vehicle: None,
                 party,
             },
         ))
@@ -208,8 +218,13 @@ impl City {
         let x = self.province.as_ref()?.state.columns.get(&to)?;
         let status = if x.returning { "Returning" } else { "Outbound" };
         let cargo = x.party.cargo;
+        let mode = if x.vehicle.is_some() || cargo.wagons > 0 {
+            "wagon"
+        } else {
+            "foot"
+        };
         Some(format!(
-            "{status} #{} / {} people / {} food / {} kg",
+            "{status} #{}/{mode} / {} people / {} food / {} kg",
             x.from + 1,
             x.headcount(),
             cargo.food,
@@ -254,6 +269,10 @@ impl City {
         let f = &mut self.world.finance;
         f.cash += x.grant + x.savings;
         f.outside -= x.grant + x.savings;
+        if let Some(mut v) = x.vehicle {
+            v.rest_until = self.region_tick() + 20;
+            self.world.creator.depot.push(v);
+        }
         let mut party = x.party;
         if let Some(identity) = x.passport {
             let id = *party.people.keys().next().unwrap();
@@ -340,6 +359,11 @@ impl City {
                 self.world
                     .society
                     .register_founder(self.world.economy.next_id, passport);
+            }
+            if let Some(mut v) = column.vehicle {
+                v.rest_until = now + 20;
+                v.owner = column.party.site;
+                self.world.creator.depot.push(v);
             }
             let mut party = column.party;
             party.winter.late_days = ((now / 720) % 360) as u32;
