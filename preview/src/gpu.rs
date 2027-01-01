@@ -138,6 +138,7 @@ pub struct Gpu {
     pub vale: bool,
     pub vale_level: u16,
     pub altitude: Option<f32>,
+    pub cutaway: bool,
     native_scene: bool,
     lamplight: Texture,
     pub grayscale: bool,
@@ -403,6 +404,7 @@ impl Gpu {
             vale: false,
             vale_level: 0,
             altitude: None,
+            cutaway: false,
             lamplight,
             native_scene: std::env::var_os("OBSERVER_NATIVE").is_some(),
             grayscale: false,
@@ -691,6 +693,7 @@ impl Gpu {
         let mut data = [0f32; 84];
         data[68..80].copy_from_slice(&self.detail.map(f32::from));
         data[80] = self.weather;
+        data[81] = f32::from(self.cutaway);
         if self.vale {
             if let Some(y) = self.altitude {
                 data[64..68].copy_from_slice(&cam.target.extend(y).to_array());

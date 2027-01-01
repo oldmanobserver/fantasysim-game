@@ -245,6 +245,10 @@ pub(super) fn reveal(g: &Meadow, m: &mut Mesh, start: usize, p: V, id: Id, front
                 return false;
             }
             if room.kind == Commerce && room.style == 0 {
+                // Remove both triangles of every awning stripe on a single plot.
+                if g.city.world.plots[&id].depth == 1 && g.city.world.plots[&id].width == 1 {
+                    return offset.x.abs() < 1.01 && (-0.91..1.15).contains(&offset.z);
+                }
                 // The rear stockroom starts just behind the striped canopy.
                 return offset.x.abs() < 0.89 && (-0.55..0.817).contains(&offset.z);
             }

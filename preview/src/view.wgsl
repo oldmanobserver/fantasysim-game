@@ -93,6 +93,13 @@ fn visibility(p:vec3f)->f32{
      let extent=descent*(6.+span*0.88);
      let fade=1.-smoothstep(extent-1.2,extent+0.15,radius);
      if descent>0. && grain_mask<fade*smoothstep(0.,0.65,-f.focus.w){ discard; }
+     // Keep overhead decks and thick supporting trunks out of close,
+     // downward inspections. Preserve the low walls around the target.
+     if f.climate.y>0.5 && span>1.6 && span<8.1 && axis.y>span*0.48 && delta.y>0.72 && t>0.31 {
+        let gap=length(delta-axis*t);
+        let aperture=min(1.85,span*0.42);
+        if grain_mask<1.-smoothstep(aperture,aperture+0.24,gap){discard;}
+     }
      let foliage=v.tint.x>14.5 && v.tint.x<15.5;
      if foliage && t>0.006 && span<32. {
         let gap=length(delta-axis*t);

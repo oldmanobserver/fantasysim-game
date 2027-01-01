@@ -2186,6 +2186,7 @@ impl Meadow {
         });
         g.vale_level = 0;
         g.altitude = (!self.in_district).then_some(self.elevation());
+        g.cutaway = view::interior_key(self).is_some();
         g.grayscale = self.access.gray;
         if self.in_district {
             self.render_district(g);

@@ -191,6 +191,8 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
         "directory",
         "tour",
         "family_floor",
+        "family_supper",
+        "bakery_floor",
         "profiles",
     ] {
         match name {
@@ -199,6 +201,41 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
                 g = Meadow::from_city(City::living_street([36, 12, 16, 30, 24])?);
                 g.paused = true;
                 g.frame_family_house();
+                g.refresh();
+            }
+            "family_supper" => {
+                for _ in 0..720 {
+                    if g.city.minute() == 1104 {
+                        break;
+                    }
+                    g.city.step();
+                }
+                g.frame_family_house();
+                g.refresh();
+            }
+            "bakery_floor" => {
+                g = Meadow::from_city(City::living_street([36, 12, 16, 30, 24])?);
+                g.paused = true;
+                let (&site, plot) = g
+                    .city
+                    .world
+                    .plots
+                    .iter()
+                    .find(|(id, _)| {
+                        floor(**id) == 0
+                            && g.city.world.lots[id].kind == Commerce
+                            && g.city.venue_kind(**id) == "Bakery"
+                    })
+                    .expect("street bakery");
+                let front = point(plot.front) - point(site);
+                let cells = plot.cells(site);
+                g.camera = Camera {
+                    target: (point(cells[0]) + point(*cells.last().unwrap())) * 0.5 + V::Y * 0.42,
+                    yaw: front.x.atan2(front.z),
+                    pitch: 0.91,
+                    radius: 3.3,
+                };
+                g.zoom = g.camera.radius;
                 g.refresh();
             }
             "profiles" => {}
@@ -261,7 +298,7 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
                 pitch: 0.19,
                 radius: 3.6,
             };
-        } else if name == "family_floor" {
+        } else if matches!(name, "family_floor" | "family_supper" | "bakery_floor") {
             gpu.overlay(&[]);
         }
         gpu.draw(&color, &depth, &camera, 12., g.time());
@@ -292,6 +329,18 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
         gpu.device.poll(Maintain::Wait);
         rx.recv()??;
         let data = buf.slice(..).get_mapped_range();
+        if matches!(name, "bakery_floor" | "family_floor" | "family_supper") {
+            let colors: std::collections::BTreeSet<_> = data
+                .chunks_exact(4)
+                .step_by(13)
+                .map(|p| (p[0] / 32, p[1] / 32, p[2] / 32))
+                .collect();
+            assert!(
+                colors.len() > 34,
+                "{name} may be obstructed, {} color bins",
+                colors.len()
+            );
+        }
         let path = out.join(format!("{name}.png"));
         let mut png = png::Encoder::new(std::fs::File::create(path)?, w, h);
         png.set_color(png::ColorType::Rgba);
