@@ -25,13 +25,19 @@ def metro(samples):
         raise ValueError("Missing replay agreement")
     if len({(s['people'], s['save']['bytes']) for s in samples}) != 1:
         raise ValueError("Inconsistent starting state")
+    for sample in samples:
+        if sorted(r['speed'] for r in sample['runs']) != [0, 1, 4, 12]:
+            raise ValueError("Expected one series per speed per run")
+        for row in sample['runs']:
+            for key in ('frame_us', 'update_us', 'inspect_us'):
+                series = row[key]['samples']
+                if len(series) != 24 or any(not math.isfinite(v) or v < 0 for v in series):
+                    raise ValueError("Invalid frame sample series")
     result = {}
     for speed in (0, 1, 4, 12):
         for key in ('frame_us', 'update_us', 'inspect_us'):
             values = sorted(v for s in samples for r in s['runs'] if r['speed'] == speed
                             for v in r[key]['samples'])
-            if len(values) != 24 * len(samples):
-                raise ValueError("Incomplete timing series")
             for p in (50, 95):
                 result[f'{speed}x.{key}.p{p}'] = values[math.ceil(len(values)*p/100)-1]
     for key in ('encode_us', 'restore_us'):
@@ -197,6 +203,10 @@ class Checks(unittest.TestCase):
                       runs=[dict(speed=s, **{k: dict(samples=list(range(24)))
                             for k in ('frame_us','update_us','inspect_us')}) for s in (0,1,4,12)])
         self.assertEqual(metro([sample]*3)['12x.frame_us.p95'],22)
+        sample['runs'][0]['frame_us']['samples'][0] = float('nan')
+        with self.assertRaises(ValueError):
+            metro([sample])
+        sample['runs'][0]['frame_us']['samples'][0] = 0
         sample['runs'].pop()
         with self.assertRaises(ValueError):
             metro([sample])

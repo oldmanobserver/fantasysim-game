@@ -30,4 +30,3 @@ if __name__ == '__main__':
         raw = path.read_bytes()
         for compression in (1, 6):
             print(json.dumps(dict(name=path.name, **measure(raw, compression))))
-
