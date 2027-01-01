@@ -81,6 +81,7 @@ use PageLink::*;
 struct Slot {
     occupied: bool,
     summary: String,
+    name: String,
     stamp: Option<std::time::SystemTime>,
 }
 #[derive(Default)]
@@ -105,6 +106,8 @@ pub(super) struct Menu {
     focus: Option<usize>,
     note: String,
     slots: [Slot; 6],
+    autosave: Slot,
+    title_elapsed: f32,
     prefs: Prefs,
     session: settings::Session,
     binding: Option<usize>,
@@ -139,6 +142,7 @@ impl Menu {
     fn latest(&self) -> Option<usize> {
         self.slots
             .iter()
+            .chain(std::iter::once(&self.autosave))
             .enumerate()
             .filter_map(|(i, s)| s.stamp.map(|t| (t, i)))
             .max()
@@ -153,6 +157,9 @@ impl Menu {
     }
 }
 impl Meadow {
+    pub(super) fn reviewing_visit(&self) -> bool {
+        self.menu.review.is_some() || self.menu.example_return.is_some()
+    }
     pub fn menu_open(&self) -> bool {
         self.menu.page != Closed
     }
@@ -205,6 +212,18 @@ impl Meadow {
         city.civic = self.city.civic;
         city
     }
+    pub(super) fn title_tick(&mut self, dt: f32) {
+        if self.menu.playing || self.menu.page != Root || self.access.still {
+            return;
+        }
+        self.menu.title_elapsed += dt.min(0.25);
+        if self.menu.title_elapsed >= 0.16 {
+            self.menu.title_elapsed -= 0.16;
+            self.city.step();
+            self.actors = true;
+            self.world = true;
+        }
+    }
     pub(super) fn title_scene(&mut self) {
         self.menu.seed = self.city.world.seed;
         self.trends = Default::default();
@@ -254,7 +273,7 @@ impl Meadow {
     }
     fn scan(&mut self) {
         let mut probe = self.blank();
-        self.menu.slots = std::array::from_fn(|i| {
+        let mut inspect = |i| {
             let path = slot_path(&self.menu.root, i);
             let file = path.join("meadow.sav");
             let backup = path.join("meadow.bak");
@@ -270,6 +289,9 @@ impl Meadow {
                 Slot {
                     occupied: true,
                     stamp: Some(time),
+                    name: probe
+                        .town_name(probe.district_number())
+                        .unwrap_or_else(|| probe.world.landform.label().to_owned()),
                     summary: format!(
                         "Day {}   {:02}:{:02}    {} residents{}",
                         probe.day(),
@@ -278,7 +300,7 @@ impl Meadow {
                         probe.region_totals().1,
                         if recovered {
                             "    Backup"
-                        } else if probe.world.journey.is_some() {
+                        } else if probe.world.journey.is_some() || probe.world.pioneers.is_some() {
                             "   Guide"
                         } else {
                             ""
@@ -289,10 +311,13 @@ impl Meadow {
                 Slot {
                     occupied: true,
                     summary: "Unavailable".into(),
+                    name: String::new(),
                     stamp: None,
                 }
             }
-        });
+        };
+        self.menu.slots = std::array::from_fn(&mut inspect);
+        self.menu.autosave = inspect(6);
     }
     fn enter(&mut self, page: Page) {
         self.pan = false;
@@ -453,7 +478,11 @@ impl Meadow {
         town.cursor = self.cursor;
         *self = *town;
         self.refresh();
-        self.open_chapters();
+        if self.access.help {
+            self.resume_original();
+        } else {
+            self.open_chapters();
+        }
         if failed {
             self.menu.note = "Could not save progress. Check the save folder.".into();
         }
@@ -1016,6 +1045,7 @@ impl Meadow {
                 if let PhysicalKey::Code(k) = key.physical_key {
                     let n = self.menu.buttons.len();
                     match k {
+                        F12 if self.menu.page == Root => self.choose_home(Go(Catalogue)),
                         Escape => self.choose_home(Back),
                         _ if self.menu.binding.is_some() => self.bind_key(k),
                         ArrowLeft | ArrowRight if self.menu.page == Visits => {

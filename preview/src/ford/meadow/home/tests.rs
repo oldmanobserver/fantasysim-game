@@ -38,7 +38,19 @@ fn front_door_round_trip() {
     }
     g.enter(Root);
     g.home_draw();
-    assert!(g.menu.buttons.iter().any(|b| b.1 == Go(Catalogue)));
+    assert!(g
+        .menu
+        .buttons
+        .iter()
+        .map(|b| b.1)
+        .eq([Go(NewGame), Go(Tab(0)), Quit]));
+    let tick = g.city.world.ticks;
+    g.title_tick(0.2);
+    assert!(g.city.world.ticks > tick);
+    g.access.still = true;
+    let tick = g.city.world.ticks;
+    g.title_tick(0.2);
+    assert_eq!(tick, g.city.world.ticks);
     g.choose_home(Go(Catalogue));
     g.home_draw();
     for a in [Festival, FieldTrip(0), FieldTrip(7), HouseWalk] {
@@ -351,7 +363,17 @@ fn settings_commit_cancel_and_timeout() {
     g.choose_home(Read(6));
     g.choose_home(Accept);
     assert_eq!(g.city.encode().unwrap(), saved_city);
-    assert!(g.menu.latest().is_none());
+    assert_eq!(g.menu.latest(), Some(6));
+    g.menu.playing = false;
+    g.enter(Root);
+    g.home_draw();
+    assert!(g.menu.buttons.iter().map(|b| b.1).eq([
+        Read(6),
+        Go(NewGame),
+        Go(LoadGame),
+        Go(Tab(0)),
+        Quit
+    ]));
     fs::remove_dir_all(dir).unwrap();
 }
 #[test]

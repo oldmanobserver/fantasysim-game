@@ -53,6 +53,53 @@ fn row(c: &mut Board, y: f32, text: &str, action: Action, focus: Option<usize>) 
         c.triangle([[94., y + 16.], [104., y + 23.], [94., y + 30.]], GOLD);
     }
 }
+fn landing(c: &mut Board, m: &Menu) {
+    let saved = m.latest();
+    let top = if saved.is_some() { 86. } else { 146. };
+    let h = 720. - 2. * top;
+    let x = 82.;
+    c.rect([x - 3., top - 3., 406., h + 6.], BG);
+    c.rect([x, top, 400., h], GOLD);
+    c.panel([x + 2., top + 2., 396., h - 4.], PINE);
+    for a in [x + 12., x + 382.] {
+        for b in [top + 12., top + h - 18.] {
+            c.rect([a, b, 6., 6.], GOLD);
+        }
+    }
+    let mid = x + 200.;
+    crest(c, mid, top + 60.);
+    c.center(mid, top + 109., 3, "Fantasy Observer", WHITE);
+    c.center(mid, top + 161., 1, "A L D E R   V A L E", GOLD);
+    let mut y = top + 213.;
+    let add = |c: &mut Board, y, label, action| {
+        c.button(
+            [x + 40., y, 320., 46.],
+            label,
+            action,
+            m.focus == Some(c.buttons.len()),
+        )
+    };
+    if let Some(i) = saved {
+        let slot = m.slots.get(i).unwrap_or(&m.autosave);
+        add(c, y, "Continue", Read(i));
+        c.fitted(
+            x + 40.,
+            y + 53.,
+            320.,
+            0,
+            &format!("{}   /   {}", slot.name, slot.summary),
+            SOFT,
+        );
+        y += 82.;
+    }
+    add(c, y, "New Game", Go(NewGame));
+    if saved.is_some() {
+        y += 55.;
+        add(c, y, "Load Game", Go(LoadGame));
+    }
+    add(c, y + 55., "Settings", Go(Tab(0)));
+    add(c, y + 110., "Quit", Quit);
+}
 impl Meadow {
     pub(in super::super) fn home_draw(&mut self) -> Vec<[f32; 6]> {
         let mut c = Board::new(
@@ -65,6 +112,11 @@ impl Meadow {
             c.panel([295., 295., 690., 122.], PINE);
             c.text(348., 342., 2, "Saving connected towns...", GOLD);
             self.menu.buttons.clear();
+            return c.mesh;
+        }
+        if m.page == Root && !m.playing {
+            landing(&mut c, m);
+            self.menu.buttons = c.buttons;
             return c.mesh;
         }
         if m.page == Atlas {
@@ -257,16 +309,18 @@ impl Meadow {
                         305.,
                         247.,
                         0,
-                        &format!("Slot {}    {}", i + 1, m.slots[i].summary),
+                        &format!(
+                            "Slot {}    {}",
+                            i + 1,
+                            m.slots.get(i).unwrap_or(&m.autosave).summary
+                        ),
                         SOFT,
                     );
                 } else {
                     y += 30.;
                 }
                 list.extend([
-                    ("New Settlement", Go(NewGame)),
-                    ("Visit the World", Go(Catalogue)),
-                    ("Tutorials", Browse),
+                    ("New Game", Go(NewGame)),
                     ("Load Game", Go(LoadGame)),
                     ("Settings", Go(Tab(0))),
                     ("Quit", Quit),
@@ -454,7 +508,7 @@ impl Meadow {
                     }
                     Load | Save => {
                         let save = m.page == Save;
-                        let auto = !save && m.root.join("autosave/meadow.sav").is_file();
+                        let auto = !save && m.autosave.stamp.is_some();
                         c.center(
                             305.,
                             141.,
@@ -589,16 +643,6 @@ impl Meadow {
             && !self.guided()
             && self.studio.draft.is_none()
         {
-            if m.page == Root {
-                c.panel([632., 120., 470., 115.], PINE);
-                c.text(656., 137., 1, "Free Play", GOLD);
-                c.button(
-                    [656., 172., 418., 43.],
-                    "Start empty town",
-                    Start(false),
-                    f == Some(c.buttons.len()),
-                );
-            }
             c.panel([632., 261., 470., 153.], PINE);
             c.text(656., 282., 1, "Connected Realms", GOLD);
             c.text(656., 315., 0, "Build and link independent towns.", WHITE);
