@@ -13,9 +13,16 @@ pub enum Duty {
     Cook,
     Tend,
     Care,
+    MakeNet,
+    Gather,
+    Fish,
+    Hunt,
+    Trap,
+    Timber,
+    Search,
 }
 impl Camp {
-    fn work(&mut self, city: &City, day: u32) -> Duty {
+    fn work(&mut self, city: &City, day: u32, id: u64) -> Duty {
         if self.unload() {
             return Duty::Unload;
         }
@@ -48,7 +55,10 @@ impl Camp {
             self.cared = true;
             return Duty::Care;
         }
-        Duty::Rest
+        if self.hours < 22 {
+            return Duty::Rest;
+        }
+        self.gather(city, id, day)
     }
     pub fn exposed(&self) -> u32 {
         (self.people.len() as u32).saturating_sub(self.pitched * 3)
@@ -64,6 +74,7 @@ impl Camp {
         self.cooked = 0;
         self.stores.fodder = self.stores.fodder.saturating_sub(self.stores.horses);
         self.cared = false;
+        self.age_stores();
         self.tethered = false;
         for p in self.people.values_mut() {
             p.age_days += 1;
@@ -88,9 +99,21 @@ impl Camp {
             }
         } else {
             for id in adults {
-                let duty = self.work(city, day);
+                let p = &self.people[&id];
+                let duty = if p.injured_until > self.hours || p.fatigue >= 10 {
+                    Duty::Rest
+                } else {
+                    self.work(city, day, id)
+                };
                 self.people.get_mut(&id).unwrap().duty = duty;
             }
+        }
+        for p in self.people.values_mut() {
+            p.fatigue = if matches!(p.duty, Duty::Rest | Duty::Sleep) {
+                p.fatigue.saturating_sub(2)
+            } else {
+                p.fatigue.saturating_add(1)
+            };
         }
         self.hours += 1;
         if hour == 5 {

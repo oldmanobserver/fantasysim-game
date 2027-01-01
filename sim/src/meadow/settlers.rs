@@ -2,7 +2,9 @@
 use super::{lives, City, Id, PLANE};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+mod field;
 mod night;
+pub use field::Field;
 pub use night::Duty;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -166,6 +168,8 @@ pub struct Settler {
     pub skill: Skill,
     pub clothing: bool,
     pub duty: Duty,
+    pub fatigue: u8,
+    pub injured_until: u32,
 }
 impl Settler {
     pub fn adult(&self) -> bool {
@@ -189,6 +193,7 @@ pub struct Camp {
     pub dry: u32,
     pub tethered: bool,
     pub cared: bool,
+    pub field: Field,
 }
 impl Camp {
     fn party(
@@ -219,6 +224,7 @@ impl Camp {
             dry: 0,
             tethered: false,
             cared: false,
+            field: Field::default(),
         })
     }
     pub fn new(
@@ -262,6 +268,8 @@ impl Camp {
                         age_days,
                         skill,
                         duty: Duty::Rest,
+                        fatigue: 0,
+                        injured_until: 0,
                         clothing: scenario != Scenario::Refugees || i != 0,
                     },
                 )
