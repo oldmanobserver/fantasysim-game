@@ -491,6 +491,7 @@ fn match_day_region_returns_to_the_same_live_fixture() -> Result<(), String> {
     assert!(g.paused && g.menu.page == Closed);
     assert_eq!(g.city.region_size(), Some(province::Extent::Empire));
     let cap = g.city.capital_number();
+    assert!(g.city.regional_riders().len() >= 7);
     let arena = g.city.next_arena(None).unwrap();
     assert!(g.city.fixture_live(arena));
     use region_map::Op;

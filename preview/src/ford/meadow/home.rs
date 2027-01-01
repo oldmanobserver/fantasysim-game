@@ -517,15 +517,14 @@ impl Meadow {
                 }
                 Err(error) => self.menu.note = error,
             },
-            Festival => match City::festival(self.city.capacity) {
-                Ok(mut city) => {
-                    city.open_province(self.menu.extent);
+            Festival => match City::league_visit(self.city.capacity, self.menu.extent) {
+                Ok(city) => {
                     self.install(city, false);
                     self.paused = true;
                     self.tool = Inspect;
                     self.frame_match();
                     self.message =
-                        "Match Day   /   7v7 stadium   /   Arena and tavern to the left".into();
+                        "Match Day   /   Visiting team   /   Backquote opens the region guide".into();
                     self.refresh();
                 }
                 Err(error) => self.menu.note = error,

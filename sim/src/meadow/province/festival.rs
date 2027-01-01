@@ -44,7 +44,36 @@ impl City {
     pub(crate) fn neighborhood_match(capacity: [u32; 5]) -> Result<Self, String> {
         Self::match_town(capacity, false)
     }
-    fn match_town(capacity: [u32; 5], professional: bool) -> Result<Self, String> {
+    pub fn league_visit(capacity: [u32; 5], extent: Extent) -> Result<Self, String> {
+        let mut city = Self::match_site(capacity, true)?;
+        let mut guests = Self::match_site(capacity, true)?;
+        city.edit(tile(86, 46).unwrap(), tile(123, 46).unwrap(), Road);
+        guests.edit(tile(0, 46).unwrap(), tile(31, 46).unwrap(), Road);
+        city.found_region(extent);
+        guests.world.independent = true;
+        let home = city.district_number();
+        let away = home + 1;
+        let p = city.province.as_mut().unwrap();
+        p.state.epochs.insert(away, 0);
+        p.others.insert(away, guests);
+        while city.minute() < 1140 {
+            city.step();
+        }
+        let stadium = tile(56, 36).unwrap();
+        if !city.fixture_live(stadium)
+            || !city.team_present(away, home, stadium)
+            || city.world.away_club.is_none()
+        {
+            return Err(format!(
+                "Missing squad {:?}, {:?}, {:?}",
+                city.region_report(),
+                city.regional_riders(),
+                city.venue_lines(stadium)
+            ));
+        }
+        Ok(city)
+    }
+    fn match_site(capacity: [u32; 5], professional: bool) -> Result<Self, String> {
         let mut city = Self::new(46, capacity);
         city.welcome_all_peoples();
         let at = |x, z| tile(x, z).unwrap();
@@ -85,6 +114,13 @@ impl City {
                 }
             }
         }
+        Ok(city)
+    }
+    fn match_town(capacity: [u32; 5], professional: bool) -> Result<Self, String> {
+        let mut city = Self::match_site(capacity, professional)?;
+        let at = |x, z| tile(x, z).unwrap();
+        let arena = at(51, 43);
+        let stadium = at(56, 36);
         let tavern = at(50, 47);
         while city.minute() < 1140 {
             city.step();
@@ -161,5 +197,15 @@ fn festival_needs_staff_and_seats() -> Result<(), String> {
         r.job = None;
     }
     assert_eq!(c.visitor_event(), None);
+    Ok(())
+}
+#[test]
+fn league_visit_delivers_away_team() -> Result<(), String> {
+    let mut city = City::league_visit([36, 12, 16, 30, 24], Extent::Kingdom)?;
+    city.restore(&city.encode()?)?;
+    while city.minute() < 1262 {
+        city.step();
+    }
+    assert!(city.region_report().iter().any(|s| s.contains("points")));
     Ok(())
 }
