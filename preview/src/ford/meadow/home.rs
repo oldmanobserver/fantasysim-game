@@ -463,6 +463,7 @@ impl Meadow {
                 let mut town = self.blank();
                 if !guided {
                     town.world.landform = self.menu.landscape;
+                    town.world.family_plots = true;
                     if self.menu.all_peoples {
                         town.welcome_all_peoples();
                     }

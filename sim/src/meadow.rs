@@ -253,6 +253,9 @@ pub struct World {
     pub journey: Option<JourneyRecord>,
     #[serde(default)]
     pub landform: Landform,
+    /// Preserve the original land budget for established towns and scenarios.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub family_plots: bool,
     #[serde(default)]
     pub civics: CivicSites,
     #[serde(default)]
@@ -376,6 +379,7 @@ impl City {
                 trade: Trade::default(),
                 utilities: Utilities::default(),
                 landform: Landform::Vale,
+                family_plots: false,
                 strata: Strata::default(),
                 seed,
                 policies: [0, 1, 1, 0],
@@ -467,7 +471,9 @@ impl City {
             self.world.society.base_size(
                 id,
                 self.world.plots.get(&id).map_or(1 + n % 6, |plot| {
-                    (1 + n % 6).min(1 + u32::from(plot.depth) + u32::from(plot.width))
+                    (1 + n % 6)
+                        .min(1 + u32::from(plot.depth) + u32::from(plot.width))
+                        .min(plot.sleep_limit(self.world.family_plots))
                 }),
             ) + self.world.society.arrival(id),
             self.world

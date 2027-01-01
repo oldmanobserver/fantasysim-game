@@ -524,10 +524,11 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             497.,
             0,
             match r.habitat {
-                1 => "Surface only. No family projects.",
+                1 => "Surface only. No layer growth.",
                 2 => "Mine plots need street access.",
                 3 => "Canopy plots need street access.",
                 _ if g.layer == 0 && g.tool == Homes => match r.density {
+                    0 if g.city.world.family_plots => "Family homes prefer 2x3 plots.",
                     3 => "Hall or great tree   4x4",
                     2 => "Hall or great tree   3x3",
                     _ => "Hall 2x2 / Great tree 2x3",

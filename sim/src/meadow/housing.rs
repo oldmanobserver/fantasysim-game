@@ -206,7 +206,7 @@ impl City {
                     .housing
                     .as_ref()
                     .map_or(0, |m| u32::from(m.grade(h))))
-            .min(6)
+            .min(p.sleep_limit(self.world.family_plots))
         })
     }
     pub(in crate::meadow) fn appeal(&self, h: Id) -> u32 {
@@ -1109,6 +1109,49 @@ impl City {
     }
 }
 
+#[test]
+fn auto_family_frontage_and_compact_capacity_survive_reload() -> Result<(), String> {
+    for fresh in [false, true] {
+        let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
+        city.world.family_plots = fresh;
+        let road = tile(36, 46).unwrap();
+        city.edit(road, road + 19, Road);
+        let rule = ZoneRule {
+            habitat: 1,
+            vertical: 2,
+            ..Default::default()
+        };
+        city.edit_zone(road + SIDE, road + 3 * SIDE + 19, Homes, rule);
+        city.edit_zone(road - SIDE, road - SIDE + 19, Homes, rule);
+        for _ in 0..150 {
+            city.step();
+        }
+        assert_eq!(
+            city.world
+                .plots
+                .values()
+                .any(|p| p.width >= 2 && p.depth >= 2),
+            fresh
+        );
+        assert!(city
+            .world
+            .plots
+            .values()
+            .any(|p| p.width == 1 && p.depth == 1));
+        for (&id, p) in &city.world.plots {
+            if fresh && p.width == 1 && p.depth == 1 {
+                assert_eq!(city.room(id), 2);
+            }
+            assert!(city.family(id).0 <= city.room(id));
+        }
+        let bytes = city.encode()?;
+        let mut loaded = City::new_game(46, city.capacity);
+        loaded.restore(&bytes)?;
+        assert_eq!(loaded.world.family_plots, fresh);
+        assert_eq!(loaded.encode()?, bytes);
+    }
+    Ok(())
+}
 #[test]
 fn new_households_fit_their_plot() {
     for seed in [1, 46, 127, 4096] {

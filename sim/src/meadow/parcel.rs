@@ -32,6 +32,13 @@ pub struct Plot {
     pub(super) reverse: bool,
 }
 impl Plot {
+    pub(super) fn sleep_limit(self, family_plots: bool) -> u32 {
+        if family_plots && self.width == 1 {
+            (1 + u32::from(self.depth)).min(4)
+        } else {
+            6
+        }
+    }
     pub fn cells(self, id: Id) -> Vec<Id> {
         if id >= SIZE || !adjacent(id).any(|n| n == self.front) {
             return vec![];
@@ -123,6 +130,7 @@ impl City {
                 (Homes, 1, 0) => (tier + 1, tier + 1),
                 (Homes, 2, 0) => (tier + 1, (tier + 1).max(3)),
                 (Homes, _, _) => match rule.density {
+                    0 if self.world.family_plots && floor(id) == 0 => (2, 3),
                     0 => (1, 3),
                     1 => (1, 2),
                     2 => (2, 2),
