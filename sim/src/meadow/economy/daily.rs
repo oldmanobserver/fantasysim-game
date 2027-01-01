@@ -294,6 +294,7 @@ impl City {
                 || other.at != r.at
                 || other.next != r.at
                 || self.on_duty(key)
+                || self.riding(key)
                 || self.recovering(key)
                 || other.shopping
                 || other.leisure
@@ -399,6 +400,10 @@ impl City {
                         && !member.blocked
                         && self.can_work(other, member.ancestry)
                         && !self.on_duty(other)
+                        && !member.shopping
+                        && !member.leisure
+                        && !self.riding(other)
+                        && !self.resting_at(other, minute)
                         && !self.recovering(other)
                         && (begin != 312
                             || self.working_hours(other).is_some_and(|h| h.start <= 420)))
@@ -485,6 +490,27 @@ mod tests {
             1
         );
         assert_eq!(c.daily_action_at(person, 750), "Eating lunch");
+        let cook = *ids
+            .iter()
+            .find(|&&id| c.daily_action_at(id, 720) == "Cooking")
+            .unwrap();
+        c.world.economy.residents.get_mut(&cook).unwrap().target = Some(home);
+        assert_ne!(c.daily_action_at(cook, 720), "Cooking");
+        let others = ids
+            .iter()
+            .filter(|&&id| {
+                id != cook
+                    && c.can_work(id, c.world.economy.residents[&id].ancestry)
+                    && !c.on_duty(id)
+                    && !c.resting_at(id, 720)
+            })
+            .count();
+        assert_eq!(
+            ids.iter()
+                .filter(|&&id| c.daily_action_at(id, 720) == "Cooking")
+                .count(),
+            others.min(1)
+        );
         c.world.economy.stock.insert(home, 0);
         assert_ne!(c.daily_action_at(person, 750), "Eating lunch");
     }
