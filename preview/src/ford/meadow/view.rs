@@ -1346,8 +1346,9 @@ pub(super) fn expedition_position(g: &Meadow, id: u64) -> Option<(V, bool)> {
     pos.y += g.relief.rise(pos) + 0.04;
     Some((pos, walking))
 }
-pub fn people(g: &Meadow) -> Mesh {
-    let mut mesh = crowd(g, None, g.layer);
+type Players = std::collections::BTreeMap<u64, (Id, usize)>;
+fn people(g: &Meadow, players: &Players) -> Mesh {
+    let mut mesh = crowd(g, None, g.layer, players);
     if g.layer == 0 {
         figures::coaches(g, &mut mesh);
         if let Some(camp) = &g.city.world.camp {
@@ -1470,7 +1471,7 @@ fn refuge_view_uses_open_roadside_space() {
 // Only the visit command needs a list. Normal animation allocates none.
 pub(super) fn resident_view(g: &Meadow) -> Option<Camera> {
     let mut poses = Vec::new();
-    crowd(g, Some(&mut poses), g.layer);
+    crowd(g, Some(&mut poses), g.layer, &g.city.active_players());
     let target = g
         .hover
         .filter(|i| floor(*i) == g.layer)
@@ -1524,7 +1525,7 @@ pub(super) fn resident_view(g: &Meadow) -> Option<Camera> {
         .min_by(|a, b| a.0.total_cmp(&b.0))
         .map(|v| v.1)
 }
-fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
+fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id, players: &Players) -> Mesh {
     let mut m = Mesh::default();
     // The terrain shader completely hides the lower city from above.
     // Keep riders on shafts, and preserve citywide queries for Visit.
@@ -1658,7 +1659,7 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
     };
     let mut crowd = Vec::new();
     let mut walkers = Vec::new();
-    let players = g.city.active_players();
+
     for (&id, r) in &e.residents {
         if let Some(&(site, slot)) = players.get(&id) {
             if let Some((feet, facing)) = audience.player(site, g.time(), slot) {
@@ -2122,7 +2123,7 @@ mod tests {
         assert!(resident_view(&g).is_none());
         g.capture("vale_faces");
         assert!(g.camera.radius < 2.);
-        assert!(!people(&g).0.is_empty());
+        assert!(!people(&g, &g.city.active_players()).0.is_empty());
     }
     #[test]
     fn visiting_a_family_landing_keeps_adjacent_homes_visible() {

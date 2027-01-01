@@ -42,7 +42,7 @@ pub(in crate::ford::meadow) fn world_land(g: &Meadow) -> Mesh {
 
 // Reuse the level-local builders without cloning the simulation. The input
 // level is restored before any picking, camera updates or HUD rendering.
-fn assemble(g: &mut Meadow, build: fn(&Meadow) -> Mesh) -> Mesh {
+fn assemble(g: &mut Meadow, build: impl Fn(&Meadow) -> Mesh) -> Mesh {
     let focused = g.layer;
     let mut mesh = Mesh::default();
     for layer in 0..4 {
@@ -92,7 +92,8 @@ pub(in crate::ford::meadow) fn world_buildings(g: &mut Meadow) -> Mesh {
 }
 pub(in crate::ford::meadow) fn world_people(g: &mut Meadow) -> Mesh {
     g.observation.walkers.get_mut().clear();
-    let mut m = assemble(g, people);
+    let players = g.city.active_players();
+    let mut m = assemble(g, |g| people(g, &players));
     regions::traffic(g, &mut m);
     m
 }
