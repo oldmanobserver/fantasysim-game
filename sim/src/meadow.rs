@@ -1,6 +1,7 @@
 // A free-building map. All edits are immediate. Only development consumes time.
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
+use std::sync::{Arc, LazyLock};
 mod investment;
 mod lives;
 mod metro;
@@ -321,12 +322,16 @@ pub struct World {
     pub plots: BTreeMap<Id, Plot>,
     pub lots: BTreeMap<Id, Lot>,
 }
+// Wilderness and duplicated district snapshots have identical tile maps.
+// Keep these immutable until a plot is claimed or the road graph changes.
+static VACANT: LazyLock<Arc<Vec<Id>>> = LazyLock::new(|| Arc::new((0..SIZE).collect()));
+static UNLINKED: LazyLock<Arc<Vec<Id>>> = LazyLock::new(|| Arc::new(vec![SIZE; SIZE as usize]));
 #[derive(Clone)]
 pub struct City {
     pub world: World,
-    owners: Vec<Id>,
-    pub network: Vec<Id>,
-    freight_net: Vec<Id>,
+    owners: Arc<Vec<Id>>,
+    pub network: Arc<Vec<Id>>,
+    freight_net: Arc<Vec<Id>>,
     pub districts: BTreeMap<Id, District>,
     pub total: District,
     pub civic: [(u8, u8); 2],
@@ -398,9 +403,9 @@ impl City {
                 plots: BTreeMap::new(),
                 lots: BTreeMap::new(),
             },
-            owners: (0..SIZE).collect(),
-            network: vec![SIZE; SIZE as usize],
-            freight_net: vec![SIZE; SIZE as usize],
+            owners: Arc::clone(&VACANT),
+            network: Arc::clone(&UNLINKED),
+            freight_net: Arc::clone(&UNLINKED),
             districts: BTreeMap::new(),
             total: District::default(),
             civic: [(2, 2), (3, 2)],
@@ -753,17 +758,26 @@ impl City {
         self.service_staff();
     }
     fn connect(&mut self) {
-        for (i, v) in self.owners.iter_mut().enumerate() {
-            *v = i as Id
-        }
-        for (&id, p) in &self.world.plots {
-            for i in p.cells(id) {
-                self.owners[i as usize] = id
+        if self.world.plots.is_empty() {
+            self.owners = Arc::clone(&VACANT);
+        } else {
+            let owners = Arc::make_mut(&mut self.owners);
+            owners.copy_from_slice(&VACANT);
+            for (&id, p) in &self.world.plots {
+                for i in p.cells(id) {
+                    owners[i as usize] = id;
+                }
             }
         }
         self.rebuild_routes(self.world.lots.len() >= 2048);
     }
     fn rebuild_routes(&mut self, parallel: bool) {
+        if self.world.lots.is_empty() {
+            self.network = Arc::clone(&UNLINKED);
+            self.freight_net = Arc::clone(&UNLINKED);
+            self.districts.clear();
+            return;
+        }
         if self.world.crises.recovery.sites.is_empty()
             && self.lantern().is_none()
             && self.world.strata.stairs.is_empty()
@@ -785,9 +799,9 @@ impl City {
                 };
                 (foot, carts)
             });
-            self.network = pedestrians;
+            self.network = Arc::new(pedestrians);
             self.districts = districts;
-            self.freight_net = freight;
+            self.freight_net = Arc::new(freight);
         } else {
             self.reach(false);
             self.reach(true)
@@ -832,9 +846,9 @@ impl City {
     fn reach(&mut self, freight: bool) {
         let (net, districts) = self.walk_roads(freight);
         if freight {
-            self.freight_net = net;
+            self.freight_net = Arc::new(net);
         } else {
-            self.network = net;
+            self.network = Arc::new(net);
             self.districts = districts;
         }
     }

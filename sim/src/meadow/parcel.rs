@@ -240,8 +240,9 @@ impl City {
         }
     }
     pub(super) fn claim(&mut self, id: Id, p: Plot) {
+        let owners = Arc::make_mut(&mut self.owners);
         for cell in p.cells(id) {
-            self.owners[cell as usize] = id
+            owners[cell as usize] = id
         }
         self.world.plots.insert(id, p);
     }
