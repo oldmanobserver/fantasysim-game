@@ -1087,20 +1087,17 @@ fn residents(c: &mut Board, g: &Meadow) {
         let r = &city.world.economy.residents[&id];
         c.fitted(
             407.,
-            y + 9.,
+            y,
             200.,
             0,
-            &format!(
-                "{}  {}",
-                if family {
-                    role
-                } else {
-                    city.resident_stage(id)
-                },
-                r.heritage()
-            ),
-            SOFT,
+            if family {
+                role
+            } else {
+                city.resident_stage(id)
+            },
+            WHITE,
         );
+        c.fitted(407., y + 18., 200., 0, r.heritage(), SOFT);
         c.fitted(613., y, 200., 0, &city.workplace_label(id), GOLD);
         c.fitted(613., y + 18., 200., 0, &city.street_address(r.home), SOFT);
         c.fitted(820., y + 9., 165., 0, city.daily_action(id), WHITE);

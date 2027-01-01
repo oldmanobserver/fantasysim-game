@@ -34,10 +34,31 @@ const OPTIONS: [&[&str]; 5] = [
     &[
         "All jobs", "Farm", "Market", "Workshop", "Services", "No job",
     ],
-    &["All roots", "Human", "Dwarf", "Elf"],
+    &[
+        "All roots",
+        "Human",
+        "Dwarf",
+        "Elf",
+        "Gnome",
+        "Halfling",
+        "Draconian",
+        "Orc",
+        "Goblin",
+        "Mixed roots",
+    ],
     &["All ages", "Child", "Adult", "Elder"],
     &["All balances", "Under 100", "100 to 499", "500 or more"],
 ];
+// Filters match a single inherited bit, including people with mixed roots.
+// Keep the mixed-only selection outside the eight ancestry bits.
+fn matches_roots(mask: u8, option: usize) -> bool {
+    match option {
+        0 => true,
+        1..=8 => mask & (1 << (option - 1)) != 0,
+        9 => mask.count_ones() > 1,
+        _ => false,
+    }
+}
 pub(super) fn rows(g: &Meadow) -> Vec<(&'static str, u64)> {
     let city = &g.city;
     if g.tray == 46 {
@@ -54,7 +75,7 @@ pub(super) fn rows(g: &Meadow) -> Vec<(&'static str, u64)> {
         .iter()
         .filter_map(|(&id, r)| {
             if favorites != 0 && !city.world.journals.favorites.contains(&id)
-                || roots != 0 && r.ancestry & (1 << (roots - 1)) == 0
+                || !matches_roots(r.ancestry, roots)
                 || age != 0 && city.resident_stage(id) != OPTIONS[3][age]
             {
                 return None;
@@ -263,6 +284,51 @@ pub(super) fn notice(c: &mut Canvas<Button>, g: &Meadow) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn every_root_filter_includes_mixed_households() {
+        for mask in 1..=u8::MAX {
+            let selected = (1..=8).filter(|&i| matches_roots(mask, i)).count();
+            assert_eq!(selected as u32, mask.count_ones());
+            assert_eq!(matches_roots(mask, 9), selected > 1);
+            assert_eq!(
+                observer_sim::meadow::heritage_label(mask)
+                    .split('/')
+                    .count(),
+                selected
+            );
+        }
+        assert_eq!(&OPTIONS[2][1..=8], &observer_sim::meadow::PEOPLES);
+    }
+
+    #[test]
+    fn cycle_directory_filters_and_clear_without_losing_favorites() -> Result<(), String> {
+        let mut g = Meadow::from_city(City::living_street([36, 12, 16, 30, 24])?);
+        let id = *g.city.world.economy.residents.keys().next().unwrap();
+        g.people_action(Star(id));
+        g.people_action(Filter(0));
+        let save = g.city.encode()?;
+        g.city.restore(&save)?;
+        assert_eq!(rows(&g), [("Resident", id)]);
+        // Exercise a mixed resident in the same directory, including the high bit.
+        g.city
+            .world
+            .economy
+            .residents
+            .get_mut(&id)
+            .unwrap()
+            .ancestry = 8 | 128;
+        for selected in 1..OPTIONS[2].len() {
+            g.people_action(Filter(2));
+            assert_eq!(!rows(&g).is_empty(), matches!(selected, 4 | 8 | 9));
+        }
+        g.people_action(Filter(2));
+        assert_eq!(g.people.filter[2], 0);
+        g.people_action(Filter(5));
+        assert_eq!(rows(&g).len(), g.city.world.economy.residents.len());
+        assert!(g.city.world.journals.favorites.contains(&id));
+        Ok(())
+    }
+
     #[test]
     fn favorites_survive_save_filter_and_observe() -> Result<(), String> {
         let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();

@@ -39,6 +39,35 @@ fn portrait(c: &mut Canvas<Button>, id: u64, heritage: u8, elder: bool) {
             [0.028, 0.014, 0.011],
         ][(seed >> 46) as usize % 4]
     };
+    let (cloak, skin, roots_hair) = match 1_u8 << heritage.max(1).ilog2() {
+        8 => (
+            [0.024, 0.284, 0.288],
+            [0.756, 0.373, 0.212],
+            [0.74, 0.668, 0.498],
+        ),
+        16 => (
+            [0.602, 0.244, 0.039],
+            [0.579, 0.25, 0.126],
+            [0.395, 0.141, 0.051],
+        ),
+        32 => (
+            [0.263, 0.062, 0.269],
+            [0.634, 0.204, 0.071],
+            [0.259, 0.04, 0.017],
+        ),
+        64 => (
+            [0.136, 0.181, 0.382],
+            [0.246, 0.412, 0.218],
+            [0.043, 0.028, 0.019],
+        ),
+        128 => (
+            [0.498, 0.098, 0.075],
+            [0.37, 0.531, 0.113],
+            [0.06, 0.027, 0.019],
+        ),
+        _ => (cloak, skin, hair),
+    };
+    let hair = if elder { hair } else { roots_hair };
     let ink = [0.016, 0.011, 0.013];
     block(-1, -1, 26, 26, [0.25, 0.17, 0.064]);
     block(0, 0, 24, 24, [0.03, 0.096, 0.118]);
@@ -91,6 +120,69 @@ fn portrait(c: &mut Canvas<Button>, id: u64, heritage: u8, elder: bool) {
         block(10, 18, 4, 2, hair);
         block(11, 19, 2, 1, GOLD);
     }
+    // Retain recognizable inherited features when more than one people is
+    // represented, using the same visual language as the street figures.
+    let bone = [0.95, 0.798, 0.531];
+    if heritage & 8 != 0 {
+        block(8, 2, 8, 2, [0.51, 0.10, 0.046]);
+        block(6, 4, 12, 2, [0.51, 0.10, 0.046]);
+        for x in [7, 13] {
+            block(x, 8, 5, 1, GOLD);
+            block(x, 12, 5, 1, GOLD);
+            block(x, 9, 1, 3, GOLD);
+            block(x + 4, 9, 1, 3, GOLD);
+        }
+        block(11, 10, 3, 1, GOLD);
+        block(10, 16, 4, 2, hair);
+        block(11, 18, 2, 1, hair);
+    }
+    if heritage & 16 != 0 {
+        for x in [5, 8, 11, 14, 17] {
+            let y = if x == 5 || x == 17 { 6 } else { 3 };
+            block(x - 1, y, 3, 3, hair);
+            block(x, y - 1, 2, 1, hair);
+            block(x, y, 1, 1, if elder { WHITE } else { [0.69, 0.32, 0.081] });
+        }
+        block(5, 13, 1, 2, GOLD);
+        block(18, 13, 1, 2, GOLD);
+    }
+    if heritage & 32 != 0 {
+        for i in 0..4 {
+            block(6 - i, 5 - i, 2, 2, bone);
+            block(16 + i, 5 - i, 2, 2, bone);
+            block(5 - i, 9 + i, 2, 1, skin);
+            block(17 + i, 9 + i, 2, 1, skin);
+        }
+        block(3, 1, 1, 2, bone);
+        block(20, 1, 1, 2, bone);
+        block(10, 7, 4, 1, GOLD);
+        block(11, 8, 2, 1, GOLD);
+        block(9, 12, 6, 2, [0.46, 0.127, 0.046]);
+        block(10, 12, 1, 1, ink);
+        block(13, 12, 1, 1, ink);
+    }
+    if heritage & 64 != 0 {
+        block(10, 1, 4, 3, hair);
+        block(10, 3, 4, 1, GOLD);
+        for x in [6, 16] {
+            block(x, 12, 2, 5, hair);
+            block(x, 15, 2, 1, GOLD);
+        }
+        block(9, 14, 1, 2, bone);
+        block(14, 14, 1, 2, bone);
+        block(8, 13, 1, 2, bone);
+        block(15, 13, 1, 2, bone);
+    }
+    if heritage & 128 != 0 {
+        for i in 0..4 {
+            block(1 + i, 6 + i, 1 + i, 2, skin);
+            block(22 - 2 * i, 6 + i, 1 + i, 2, skin);
+            block(1 + i, 7 + i, 1, 1, [0.498, 0.303, 0.146]);
+            block(22 - i, 7 + i, 1, 1, [0.498, 0.303, 0.146]);
+        }
+        block(4, 11, 1, 2, GOLD);
+        block(19, 11, 1, 2, GOLD);
+    }
 }
 
 pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
@@ -142,9 +234,21 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
     }
     frame(c, [907., 65., 354., 522.]);
     c.text(922., 81., 2, &name, GOLD);
-    c.text(922., 112., 0, &identity, WHITE);
+    if r.ancestry.count_ones() > 1 {
+        c.fitted(
+            922.,
+            105.,
+            322.,
+            0,
+            identity.trim_start_matches(r.heritage()).trim_start(),
+            WHITE,
+        );
+        c.fitted(922., 123., 322., 0, r.heritage(), SOFT);
+    } else {
+        c.fitted(922., 112., 322., 0, &identity, WHITE);
+    }
     c.panel([919., 143., 327., 61.], PANEL);
-    c.text(928., 151., 1, city.daily_action(who), MINT);
+    c.fitted(928., 151., 307., 1, city.daily_action(who), MINT);
     let cargo = city
         .carrying_line(who)
         .unwrap_or_else(|| format!("Outings   {}", r.leisure_visits));
@@ -257,5 +361,21 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
         if links.len() > 4 {
             c.text(291., 553., 0, "Open Family tree to see everyone.", SOFT);
         }
+    }
+}
+
+#[test]
+fn portraits_show_distinct_faces_within_the_journal_frame() {
+    let mut faces = Vec::new();
+    for mask in [1, 2, 4, 8, 16, 32, 64, 128, 8 | 128, 32 | 64] {
+        let mut canvas = Canvas::<Button>::new(1., 1.);
+        portrait(&mut canvas, 20, mask, false);
+        assert!(!canvas.mesh.is_empty());
+        assert!(canvas.mesh.iter().all(|v| {
+            let (x, y) = (v[0] + 640., 360. - v[1]);
+            (53.0..=183.0).contains(&x) && (99.0..=229.0).contains(&y)
+        }));
+        assert!(!faces.contains(&canvas.mesh));
+        faces.push(canvas.mesh);
     }
 }
