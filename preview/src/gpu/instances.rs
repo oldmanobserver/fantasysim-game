@@ -93,9 +93,13 @@ impl Packed {
             }
             packed.ordinary(&src[pending..start]);
             let offset = packed.data.len() as u32;
-            packed
-                .data
-                .extend(src[start..i].chunks_exact(COUNT).map(|v| block(v).unwrap()));
+            packed.data.extend(
+                src[start..i]
+                    .as_chunks::<COUNT>()
+                    .0
+                    .iter()
+                    .map(|v| block(v).unwrap()),
+            );
             packed
                 .draws
                 .push((0..COUNT as u32, offset..packed.data.len() as u32));
