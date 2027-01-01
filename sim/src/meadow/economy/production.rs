@@ -117,6 +117,11 @@ pub struct Production {
     next: u64,
     pub lots: BTreeMap<u64, LotStock>,
     pub consumed: u64,
+    /// Construction units embedded in paid expansions, and rubble left on site.
+    embedded: BTreeMap<Id, u32>,
+    rubble: BTreeMap<Id, u32>,
+    pub debris: u64,
+    pub reused: u64,
     pub lost: u64,
     pub exposure_losses: u64,
     pub storage_losses: u64,
@@ -214,6 +219,11 @@ impl Production {
     pub(super) fn valid(&self, c: &City) -> bool {
         let mut tags = BTreeSet::new();
         self.balanced()
+            && self
+                .embedded
+                .iter()
+                .all(|(id, n)| c.world.plots.contains_key(id) && *n > 0)
+            && self.rubble.iter().all(|(id, n)| *id < SIZE && *n > 0)
             && self.batches.iter().all(|(site, b)| {
                 c.world.plots.contains_key(site)
                     && b.day <= c.day()
@@ -329,6 +339,18 @@ impl Production {
         });
         self.receipts.retain(|site, _| sites.contains_key(site));
         self.waiting.retain(|id| sites.contains_key(id));
+        self.embedded.retain(|&id, n| {
+            if sites.contains_key(&id) {
+                return true;
+            }
+            let salvage = *n / 2;
+            if salvage > 0 {
+                let avail = self.rubble.entry(id).or_default();
+                *avail = avail.saturating_add(salvage);
+            }
+            self.debris = self.debris.saturating_add(u64::from(*n - salvage));
+            false
+        });
         self.finished.retain(|id, _| sites.contains_key(id));
         self.soil.retain(|id, _| sites.get(id) == Some(&Farms));
         self.tended.retain(|id, _| sites.get(id) == Some(&Farms));
@@ -401,6 +423,13 @@ impl City {
                 _ => {}
             }
         }
+        if let Some(n) = p
+            .embedded
+            .get(&id)
+            .filter(|_| (self.world.ticks / 12) % 5 == 4)
+        {
+            return format!("{} structural units / {} recoverable", n, n / 2);
+        }
         if p.waiting.contains(&id) {
             return "Builder needs boards, clay or stone".into();
         }
@@ -451,7 +480,9 @@ impl City {
             return format!("Home tailor · {} orders", n);
         }
         if let Some(f) = p.farms.get(&id) {
-            if self.world.finance.leases.contains_key(&id) && (self.world.ticks / 12) % 3 == 0 {
+            if self.world.finance.leases.contains_key(&id)
+                && (self.world.ticks / 12).is_multiple_of(3)
+            {
                 return format!(
                     "Tenant / {} fields / {} pasture / {} barn",
                     f.fields, f.pasture, f.barn
@@ -968,7 +999,19 @@ impl Production {
     ) -> bool {
         let mut trial = self.clone();
         let mut left = need;
-        for g in [Boards, Good::Stone, Clay] {
+        // Salvage stays on the demolished plot. Trial state is committed only after the full order fits.
+        for &(cell, _, _) in ground {
+            if let Some(n) = trial.rubble.get_mut(&cell) {
+                let units = (*n).min(u32::from(left));
+                left -= units as u16;
+                *n -= units;
+                trial.reused = trial.reused.saturating_add(u64::from(units));
+                if *n == 0 {
+                    trial.rubble.remove(&cell);
+                }
+            }
+        }
+        for g in [RoofTile, Boards, Good::Stone, Clay] {
             let units = trial.available(at, g).min(u32::from(left)) as u16;
             if units > 0 && trial.take_goods(at, g, units) {
                 left -= units;
@@ -995,6 +1038,10 @@ impl Production {
             return false;
         }
         trial.waiting.remove(&at);
+        if need > 0 {
+            let stored = trial.embedded.entry(at).or_default();
+            *stored = stored.saturating_add(u32::from(need));
+        }
         *self = trial;
         true
     }
@@ -1019,6 +1066,7 @@ impl Production {
         }
         move_entry(&mut self.credit, old, new);
         move_entry(&mut self.herds, old, new);
+        move_entry(&mut self.embedded, old, new);
         move_entry(&mut self.batches, old, new);
         move_entry(&mut self.farms, old, new);
         move_entry(&mut self.receipts, old, new);
@@ -1037,5 +1085,21 @@ fn exhausted_ground_waits_for_delivered_materials() {
     p.relocate(1, 2);
     assert_eq!(p.available(2, Boards), 1);
     assert_eq!(p.lots.values().next().unwrap().origin, 1);
+    assert!(p.balanced());
+}
+
+#[test]
+fn demolition_salvage_stays_on_site_and_is_reused_once() {
+    let mut p = Production::default();
+    p.deposit(5, RoofTile, 5, 1);
+    assert!(p.build_with(5, 1, 5, &[]));
+    p.retain(&BTreeMap::new());
+    assert_eq!((p.rubble[&5], p.debris), (2, 3));
+    assert!(!p.build_with(4, 2, 2, &[(4, 0, 0)]));
+    assert!(!p.build_with(5, 2, 3, &[(5, 0, 0)]));
+    assert_eq!(p.reused, 0);
+    assert!(p.build_with(5, 2, 2, &[(5, 0, 0)]));
+    assert_eq!(p.reused, 2);
+    assert!(!p.build_with(5, 3, 1, &[(5, 0, 0)]));
     assert!(p.balanced());
 }
