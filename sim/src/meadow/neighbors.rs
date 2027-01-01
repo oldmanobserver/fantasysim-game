@@ -192,7 +192,7 @@ impl City {
                     && (n.tick / 720 + 1).is_multiple_of(7)
                     && w.realms.founded.is_some()))
             && n.states.iter().enumerate().all(|(i, s)| {
-                let count = if w.realms.founded.is_none() {
+                let count = if w.independent || w.realms.founded.is_none() {
                     0
                 } else if i == 0 {
                     w.realms.haven_population

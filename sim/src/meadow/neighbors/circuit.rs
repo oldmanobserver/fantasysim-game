@@ -80,6 +80,9 @@ impl City {
         "Gate changes tomorrow. Large ships need 5 flow. Farms need 3."
     }
     pub fn circuit_order(&mut self) -> &'static str {
+        if self.world.independent {
+            return "Trade follows the roads between your towns";
+        }
         self.checkpoint();
         let r = &mut self.world.neighbors.circuit;
         r.enabled = !r.enabled;

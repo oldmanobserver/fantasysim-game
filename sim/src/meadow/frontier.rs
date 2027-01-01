@@ -43,6 +43,9 @@ impl Frontier {
 }
 impl City {
     pub fn frontier_action(&mut self, a: Action) -> Result<&'static str, String> {
+        if self.world.independent {
+            return Err("This action belongs to the authored realm".into());
+        }
         use Action::*;
         let w = &self.world;
         let p = &w.frontier;

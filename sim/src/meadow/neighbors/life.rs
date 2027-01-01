@@ -73,6 +73,9 @@ impl City {
     // Keep river migration, displaced miners and regional projections in
     // agreement with the census. Projecting never runs extra weekly markets.
     pub(in crate::meadow) fn sync_capitals(&mut self) {
+        if self.world.independent {
+            return;
+        }
         let day = self.day();
         let w = &mut self.world;
         if w.realms.founded.is_none() {

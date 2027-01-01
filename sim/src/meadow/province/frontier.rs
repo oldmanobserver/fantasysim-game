@@ -90,6 +90,7 @@ fn player_settlements_start_alone_and_remain_independent() -> Result<(), String>
         c.step();
     }
     assert_eq!(c.region_totals().0, 1);
+    assert!(c.settlement(true).families.is_empty() && c.settlement(false).families.is_empty());
     assert!(c
         .reaches()
         .iter()

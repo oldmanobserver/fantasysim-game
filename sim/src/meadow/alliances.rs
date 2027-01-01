@@ -28,6 +28,9 @@ impl Alliances {
 pub(super) const NAMES: [&str; 2] = ["Haven", "Copperdeep"];
 impl City {
     pub(super) fn corridor(&self, i: usize) -> bool {
+        if self.world.independent {
+            return false;
+        }
         let w = &self.world;
         w.finance.exports
             && !w.society.embargo()
@@ -42,6 +45,9 @@ impl City {
             }
     }
     pub fn alliance_action(&mut self, a: Action) -> Result<&'static str, String> {
+        if self.world.independent {
+            return Err("This action belongs to the authored realm".into());
+        }
         use Action::*;
         let w = &self.world;
         let p = &w.alliances;

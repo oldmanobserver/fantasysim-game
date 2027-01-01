@@ -223,6 +223,14 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
             let (u, v) = pos(to);
             c.rect([x + h - 1., z + h - 1., u - x + 2., v - z + 2.], GOLD);
         }
+        for (from, to) in city.regional_water_links() {
+            let (x, z) = pos(from);
+            let (_, v) = pos(to);
+            c.rect(
+                [x + h + 1., z.min(v) + h, 2., (z - v).abs()],
+                [0.2, 0.84, 1.],
+            );
+        }
         for (x, z) in city.regional_markers() {
             c.rect([55. + 580. * x, 77. + 580. * z, 6., 6.], [1., 0.48, 0.18]);
         }
@@ -289,7 +297,7 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
                 l,
                 177.,
                 0,
-                "Meet a road at the same tile on both sides.",
+                "Gold roads meet at edges. Blue links show docks.",
                 GOLD,
             );
         }
