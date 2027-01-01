@@ -281,6 +281,7 @@ impl Meadow {
             .regional_riders()
             .into_iter()
             .chain(self.city.regional_drivers())
+            .chain(self.city.regional_mechanics())
             .find(|&(h, i, _, _)| h == home && i == id);
         let Some((_, _, site, cell)) = current else {
             self.atlas.rider = None;

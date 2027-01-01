@@ -33,6 +33,9 @@ pub(super) struct Rig {
     pub(super) wait: u16,
 }
 impl Rig {
+    pub(super) fn helper(&self) -> Option<u64> {
+        Some(self.vehicle.as_ref()?.rescue?.0)
+    }
     pub(super) fn current(&self) -> Node {
         self.road[self.index]
     }
@@ -113,10 +116,15 @@ impl Traffic {
         let mut tickets = std::collections::BTreeSet::new();
         self.fleet.iter().all(|r| {
             !r.road.is_empty()
-                && r.vehicle.as_ref().is_some_and(Conveyance::sound)
+                && r.vehicle.as_ref().is_some_and(|v| {
+                    v.sound()
+                        && v.rescue
+                            .is_none_or(|(_, pos, _)| pos <= r.index && v.remaining == 0)
+                })
                 && r.driver.is_some()
                 && r.riders()
                     .chain(r.driver)
+                    .chain(r.helper())
                     .all(|id| tickets.insert((r.road[0].0, id)))
                 && r.sale.as_ref().is_none_or(|s| {
                     s.animal.ready() && !r.returning && !r.tools && r.passenger.is_none()
@@ -265,7 +273,9 @@ impl City {
             .take(5)
             .map(|r| {
                 let (s, i) = r.next();
-                let status = if r.vehicle.as_ref().is_some_and(|v| v.remaining == 0) {
+                let status = if r.helper().is_some() {
+                    "Repair crew"
+                } else if r.vehicle.as_ref().is_some_and(|v| v.remaining == 0) {
                     "Axle - need parts"
                 } else if r.returning && r.index == 0 {
                     "Unhitch"
@@ -335,7 +345,11 @@ impl City {
         for site in self.province.as_ref().unwrap().state.epochs.keys() {
             let town = self.regional_city(*site).unwrap();
             for v in &town.world.creator.depot {
-                if !v.sound() || v.team.serial == 0 || !teams.insert((*site, v.team.serial)) {
+                if v.rescue.is_some()
+                    || !v.sound()
+                    || v.team.serial == 0
+                    || !teams.insert((*site, v.team.serial))
+                {
                     return false;
                 }
             }
@@ -352,7 +366,7 @@ impl City {
             aboard
                 .entry(r.road[0].0)
                 .or_default()
-                .extend(r.riders().chain(r.driver));
+                .extend(r.riders().chain(r.driver).chain(r.helper()));
         }
         self.province
             .as_ref()
@@ -368,6 +382,16 @@ impl City {
                         .iter()
                         .all(|id| c.world.economy.residents.contains_key(id))
             })
+    }
+    pub fn regional_mechanics(&self) -> Vec<(u16, u64, u16, Id)> {
+        self.rigs()
+            .iter()
+            .filter_map(|r| {
+                let (id, at, _) = r.vehicle.as_ref()?.rescue?;
+                let (site, cell) = r.road[at];
+                Some((r.road[0].0, id, site, cell))
+            })
+            .collect()
     }
     pub fn regional_drivers(&self) -> Vec<(u16, u64, u16, Id)> {
         self.rigs()
@@ -613,6 +637,61 @@ fn two_wagons_cannot_unload_at_one_bay_together() -> Result<(), String> {
     Ok(())
 }
 impl City {
+    fn service_axle(&mut self, vehicle: &mut Conveyance, path: &[Node], wait: &mut u16) {
+        let (from, depot) = path[0];
+
+        if let Some((id, pos, returning)) = vehicle.rescue {
+            if returning && pos == 0 {
+                let town = if from == self.district_number() {
+                    self
+                } else {
+                    self.province
+                        .as_mut()
+                        .unwrap()
+                        .others
+                        .get_mut(&from)
+                        .unwrap()
+                };
+                town.settle_driver(id, 2 * path.len());
+                town.world.passengers.remove(&id);
+                town.undo.clear();
+                town.redo.clear();
+                vehicle.rescue = None;
+                vehicle.remaining = 4096;
+            } else if !returning && pos + 1 == path.len() {
+                vehicle.rescue = Some((id, pos, true));
+                *wait = 6;
+            } else {
+                let next = if returning { pos - 1 } else { pos + 1 };
+                let (site, cell) = path[next];
+                if self.regional_city(site).is_some_and(|c| open(c, cell)) {
+                    vehicle.rescue = Some((id, next, returning));
+                }
+            }
+            return;
+        }
+        let c = if from == self.district_number() {
+            self
+        } else {
+            self.province
+                .as_mut()
+                .unwrap()
+                .others
+                .get_mut(&from)
+                .unwrap()
+        };
+        if c.world.economy.spares == 0 {
+            return;
+        }
+        if let Some(id) = c.coachman(depot, &[]) {
+            c.world.passengers.insert(id);
+            c.world.economy.spares -= 1;
+            c.undo.clear();
+            c.redo.clear();
+            vehicle.rescue = Some((id, 0, false));
+            *wait = 12;
+        }
+    }
     fn settle_driver(&mut self, id: u64, nodes: usize) {
         let Some(row) = self.world.economy.residents.get(&id) else {
             return;
@@ -671,29 +750,10 @@ impl City {
             {
                 return true;
             }
-            if r.next() != r.current() {
+            if r.next() != r.current() && !matches!(r.outing, passengers::Outing::Barge) {
                 if let Some(v) = &mut r.vehicle {
                     if v.remaining == 0 {
-                        let owner = r.road[0].0;
-                        let c = if owner == self.district_number() {
-                            &mut *self
-                        } else {
-                            self.province
-                                .as_mut()
-                                .unwrap()
-                                .others
-                                .get_mut(&owner)
-                                .unwrap()
-                        };
-                        if c.world.economy.spares > 0 {
-                            c.world.economy.spares -= 1;
-                            c.undo.clear();
-                            c.redo.clear();
-                            v.remaining = 4096;
-                            // Replacement parts travel from the home yard before fitting.
-                            r.wait =
-                                12u16.saturating_add(u16::try_from(r.index).unwrap_or(u16::MAX));
-                        }
+                        self.service_axle(v, &r.road[..=r.index], &mut r.wait);
                         return true;
                     }
                     v.remaining -= 1;
@@ -868,6 +928,11 @@ fn broken_axle_keeps_its_load_and_driver_through_reload() -> Result<(), String> 
     c.advance_fleet();
     assert_eq!(c.world.economy.spares, 0);
     assert!(c.rigs()[0].wait >= 12);
+    let worker = c.regional_mechanics()[0].1;
+    assert_ne!(driver[0].1, worker);
+    assert!(c.riding(worker));
+    c.restore(&c.encode()?)?;
+    assert_eq!(c.regional_mechanics()[0].1, worker);
     for _ in 0..130 {
         c.step();
     }

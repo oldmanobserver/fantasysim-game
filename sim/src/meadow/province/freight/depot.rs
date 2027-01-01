@@ -5,6 +5,7 @@ use economy::production::{Animal, Good, Species};
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(in crate::meadow) struct Conveyance {
+    pub(super) rescue: Option<(u64, usize, bool)>,
     pub(super) body: Good,
     pub(super) builder: Id,
     pub(super) owner: Id,
@@ -39,6 +40,7 @@ impl City {
             (Good::Wagon, true),
         ] {
             self.world.creator.depot.push(Conveyance {
+                rescue: None,
                 body,
                 builder: at,
                 owner: at,
@@ -116,6 +118,7 @@ impl City {
         }
         *p = trial;
         Some(Conveyance {
+            rescue: None,
             body,
             owner: place,
             builder: place,

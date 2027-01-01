@@ -43,6 +43,7 @@ impl City {
             .regional_drivers()
             .into_iter()
             .chain(self.regional_riders())
+            .chain(self.regional_mechanics())
         {
             if !travelling.insert((origin, id)) {
                 conflicts += 1;
@@ -100,6 +101,7 @@ impl City {
         let resident = home.world.economy.residents.get(&id)?;
         for (job, trips) in [
             ("Driver", self.regional_drivers()),
+            ("Axle repair", self.regional_mechanics()),
             ("Passenger", self.regional_riders()),
         ] {
             if let Some((_, _, map, at)) = trips

@@ -1045,6 +1045,35 @@ fn cart_body(m: &mut Mesh, travel: f32, full: bool, near: bool) {
 }
 
 pub(super) fn coaches(g: &Meadow, m: &mut Mesh) {
+    for (origin, id, site, cell) in g.city.regional_mechanics() {
+        if site != g.city.district_number() {
+            continue;
+        }
+        let Some(person) = g
+            .city
+            .regional_city(origin)
+            .and_then(|c| c.world.economy.residents.get(&id))
+        else {
+            continue;
+        };
+        let first = m.0.len();
+        walker(
+            m,
+            g.clock * TAU,
+            person.ancestry & 2 != 0,
+            person.ancestry & 4 != 0,
+            id as u32,
+            8.,
+            false,
+        );
+        orient_cart(
+            m,
+            first,
+            world::travel(g, cell, cell, 0., true) + V::Z * 0.31,
+            V::X,
+        );
+    }
+
     for ((a, b, t, label, passenger, home), driver) in g
         .city
         .local_vehicles_at(g.clock)
