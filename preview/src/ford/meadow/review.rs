@@ -344,11 +344,20 @@ impl Meadow {
             self.refresh();
             self.act(Button::Tool(Inspect));
             let mut present = |m: &mut Self| {
+                let start = Instant::now();
                 m.render(g, color.width(), color.height());
+                let prepared = Instant::now();
                 g.draw(&color, &depth, &m.surface_camera(), 8., m.time());
+                let submitted = Instant::now();
                 g.device.poll(wgpu::Maintain::Wait);
+                [prepared - start, submitted - prepared, submitted.elapsed()]
+                    .map(|d| d.as_micros() as u64)
             };
-            present(self);
+            // Warm the same camera and pipeline for every speed before measuring.
+            for _ in 0..12 {
+                present(self);
+            }
+            let mut stages = [vec![], vec![], vec![]];
             let mut input = vec![];
             let mut frames = vec![];
             let mut simulation = vec![];
@@ -356,8 +365,11 @@ impl Meadow {
                 let start = Instant::now();
                 self.tick(0.25);
                 simulation.push(start.elapsed().as_micros() as u64);
-                present(self);
+                let timings = present(self);
                 frames.push(start.elapsed().as_micros() as u64);
+                for (series, value) in stages.iter_mut().zip(timings) {
+                    series.push(value);
+                }
                 let start = Instant::now();
                 self.cursor = (620. + 10. * (i % 5) as f32, 360.);
                 let h = self.hit().ok_or("Metro pick failed")?;
@@ -376,7 +388,8 @@ impl Meadow {
             if self.city.world != reference.world || self.city.encode()? != reference.encode()? {
                 return Err(format!("Inspect changed simulation at speed {speed}"));
             }
-            runs.push(json!({"speed":speed,"inspect_us":distribution(input),"update_us":distribution(simulation),"frame_us":distribution(frames)}));
+            let [prepare, submit, wait] = stages.map(distribution);
+            runs.push(json!({"prepare_us":prepare,"submit_us":submit,"wait_us":wait,"speed":speed,"inspect_us":distribution(input),"update_us":distribution(simulation),"frame_us":distribution(frames)}));
         }
         let mut soak = Vec::new();
         if let Ok(count) = std::env::var("OBSERVER_SOAK_DAYS") {
