@@ -705,12 +705,22 @@ impl City {
         let residents = &self.world.economy.residents;
         let home = home.filter(|&h| h < SIZE).map(|h| self.root(h));
         if let Some(h) = home {
-            let ids: Vec<_> = residents
-                .iter()
-                .filter_map(|(&id, r)| (r.home == h).then_some(id))
-                .collect();
-            if !ids.is_empty() {
-                return Some(ids[index % ids.len()]);
+            // The common next-person query can stop at the requested entry.
+            // Wrap only when we know the final household count.
+            let ids = || {
+                residents
+                    .iter()
+                    .filter_map(|(&id, r)| (r.home == h).then_some(id))
+            };
+            let mut count = 0;
+            for id in ids() {
+                if count == index {
+                    return Some(id);
+                }
+                count += 1;
+            }
+            if count != 0 {
+                return ids().nth(index % count);
             }
         }
         if residents.is_empty() {
@@ -1064,5 +1074,29 @@ fn journal_follows_actual_activity_for_a_week() -> Result<(), String> {
             c.step();
         }
     }
+    Ok(())
+}
+#[test]
+fn household_browser_wraps_in_resident_order() -> Result<(), String> {
+    let c = City::living_street([36, 12, 16, 30, 24])?;
+    let residents = &c.world.economy.residents;
+    assert!(!residents.is_empty());
+    for resident in residents.values() {
+        let home = resident.home;
+        let ids: Vec<_> = residents
+            .iter()
+            .filter_map(|(&id, r)| (r.home == home).then_some(id))
+            .collect();
+        for index in (0..=ids.len()).chain([usize::MAX]) {
+            assert_eq!(
+                c.journal_id(Some(home), index),
+                Some(ids[index % ids.len()])
+            );
+        }
+    }
+    assert_eq!(
+        c.journal_id(None, residents.len()),
+        residents.keys().next().copied()
+    );
     Ok(())
 }
