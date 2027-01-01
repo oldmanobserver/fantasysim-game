@@ -207,8 +207,22 @@ impl City {
             .iter()
             .take(5)
             .map(|r| {
+                let (s, i) = r.next();
+                let status = if r.at_bay() {
+                    "Bay"
+                } else if !(self.regional_city(s).is_some_and(|c| open(c, i))
+                    || matches!(r.outing, passengers::Outing::Barge) && river_tile(i))
+                {
+                    "Blocked"
+                } else if r.wait > 0 {
+                    "Loading"
+                } else if r.returning {
+                    "Return"
+                } else {
+                    ""
+                };
                 format!(
-                    "{} {} > {}  {}/{}",
+                    "{} {} > {}  {}/{} {status}",
                     r.manifest(),
                     r.road[0].0,
                     r.road.last().unwrap().0,
@@ -386,12 +400,30 @@ impl Traffic {
     }
 }
 impl Rig {
+    fn leg(&self) -> (Node, Node) {
+        (self.current(), self.next())
+    }
     fn at_bay(&self) -> bool {
         self.index + 1 == self.road.len() && (!self.returning || self.wait > 0)
     }
     fn requests_bay(&self) -> bool {
         !self.returning && self.index + 2 == self.road.len() && self.wait == 0
     }
+}
+#[test]
+fn loaded_teams_on_one_lane_stagger_departure() -> Result<(), String> {
+    let (mut c, _, _) = market::pair()?;
+    c.clear_markets();
+    let fleet = &mut c.province.as_mut().unwrap().state.traffic.fleet;
+    fleet[0].wait = 0;
+    let mut b = fleet[0].clone();
+    b.driver = None;
+    fleet.push(b);
+    c.advance_fleet();
+    assert_eq!((c.rigs()[0].index, c.rigs()[1].index), (1, 0));
+    c.advance_fleet();
+    assert_eq!((c.rigs()[0].index, c.rigs()[1].index), (2, 1));
+    Ok(())
 }
 #[test]
 fn two_wagons_cannot_unload_at_one_bay_together() -> Result<(), String> {
@@ -421,7 +453,12 @@ impl City {
             .filter(|r| r.at_bay())
             .map(Rig::current)
             .collect();
+        // Each lane advances one team per segment. Opposing traffic uses the opposite lane.
+        let mut lanes = std::collections::BTreeSet::new();
         fleet.retain_mut(|r| {
+            if r.current() != r.next() && !lanes.insert(r.leg()) {
+                return true;
+            }
             if r.requests_bay() && !bays.insert(r.next()) {
                 return true;
             }
