@@ -129,6 +129,12 @@ fn watching_a_live_town_preserves_simulation_and_save() {
     let id = g.pick_walker().unwrap();
     g.select_walker(id);
     g.act(Button::Eyes);
+    assert!(g.toggle_camera_option(KeyCode::KeyL));
+    g.track_walker(0.);
+    g.track_walker(0.);
+    assert!(g.observation.log_open);
+    assert_eq!(g.observation.events.len(), 1);
+    assert_eq!(g.observation.events[0].2, g.city.daily_action(id));
     assert!(g.toggle_camera_option(KeyCode::KeyV));
     assert!(panel::draw(&mut g).is_empty());
     g.toggle_camera_option(KeyCode::KeyV);
@@ -193,6 +199,7 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
         "family_floor",
         "family_supper",
         "bakery_floor",
+        "day_log",
         "profiles",
     ] {
         match name {
@@ -236,6 +243,27 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
                     radius: 3.3,
                 };
                 g.zoom = g.camera.radius;
+                g.refresh();
+            }
+            "day_log" => {
+                let home = g.city.showcase_home().unwrap();
+                let id = *g
+                    .city
+                    .world
+                    .economy
+                    .residents
+                    .iter()
+                    .find(|(_, r)| r.home == home)
+                    .unwrap()
+                    .0;
+                g.select_walker(id);
+                g.act(Button::Eyes);
+                assert!(g.toggle_camera_option(KeyCode::KeyL));
+                for _ in 0..260 {
+                    g.city.step();
+                    g.track_walker(0.15);
+                }
+                assert!((3..=8).contains(&g.observation.events.len()));
                 g.refresh();
             }
             "profiles" => {}

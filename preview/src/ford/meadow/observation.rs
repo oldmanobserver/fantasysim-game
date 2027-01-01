@@ -17,6 +17,8 @@ pub(super) struct State {
     pub selected: Option<u64>,
     pub hover: Option<u64>,
     click: Option<(u64, std::time::Instant)>,
+    log_open: bool,
+    events: std::collections::VecDeque<(u64, u16, &'static str)>,
     chase: Option<Chase>,
     saved: Option<(Camera, f32, f32, f32)>,
 }
@@ -45,6 +47,9 @@ impl Meadow {
             return false;
         };
         match key {
+            KeyCode::KeyL if !self.tour.active() => {
+                self.observation.log_open = !self.observation.log_open
+            }
             KeyCode::KeyV => c.hidden = !c.hidden,
             KeyCode::KeyB if c.first && !self.access.still => c.bob = !c.bob,
             _ => return false,
@@ -203,6 +208,7 @@ impl Meadow {
         }
         self.access.immersive = false;
         self.release_focus();
+        self.observation.events.clear();
         self.observation.saved = Some((self.camera, self.zoom, self.flight.y, self.flight.goal));
         self.flight.held = [false; 6];
         self.observation.click = None;
@@ -247,6 +253,19 @@ impl Meadow {
             return;
         }
         self.update_visit(id, dt);
+        let day = self.city.day();
+        let action = self.city.daily_action(id);
+        let events = &mut self.observation.events;
+        if events
+            .back()
+            .is_none_or(|&(d, _, a)| d != day || a != action)
+        {
+            if events.len() == 8 {
+                events.pop_front();
+            }
+            events.push_back((day, self.city.minute(), action));
+            self.hud = true;
+        }
         let Some(r) = self
             .city
             .world
@@ -585,7 +604,30 @@ pub(super) fn compact(c: &mut Canvas<Button>, g: &Meadow) {
         &format!("Day {}   {:02}:{:02}", g.city.day(), m / 60, m % 60),
         SOFT,
     );
-    c.text(501., 661., 0, "Right drag to look", SOFT);
+    c.text(501., 661., 0, "Drag look   L Log", SOFT);
+    if g.observation.log_open {
+        let rows = &g.observation.events;
+        let top = 569. - rows.len() as f32 * 24.;
+        ribbon::frame(c, [18., top, 332., 43. + rows.len() as f32 * 24.]);
+        c.text(34., top + 12., 0, "Recent activity    L close", GOLD);
+        for (index, &(day, minute, action)) in rows.iter().rev().enumerate() {
+            let y = top + 37. + index as f32 * 24.;
+            let when = if day == g.city.day() {
+                format!("{:02}:{:02}", minute / 60, minute % 60)
+            } else {
+                format!("D{day}")
+            };
+            c.fitted(34., y, 60., 0, &when, SOFT);
+            c.fitted(
+                98.,
+                y,
+                239.,
+                0,
+                action,
+                if index == 0 { GOLD } else { WHITE },
+            );
+        }
+    }
     c.button(
         [690., 642., 100., 36.],
         if g.paused { "Resume" } else { "Pause" },
