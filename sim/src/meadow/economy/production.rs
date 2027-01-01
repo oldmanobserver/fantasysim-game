@@ -297,6 +297,9 @@ impl Patch {
 }
 impl Production {
     fn harvest(&mut self, site: Id, g: Good, limit: u16, day: u64, n: u16) -> Option<u64> {
+        if limit == 0 || n == 0 {
+            return None;
+        }
         let interval = match g {
             Good::Stone | Ore | Clay => 0,
             Timber => 20,
@@ -396,8 +399,14 @@ impl Production {
             } else {
                 (Timber, s.timber)
             };
+            // Without a working axe a crew can only pick up loose windfall.
+            let load = if g == Timber && self.available(site, Axe) == 0 {
+                1
+            } else {
+                hands
+            };
             if self.available(site, g) < 12 {
-                self.harvest(site, g, u16::from(limit), day, hands);
+                self.harvest(site, g, u16::from(limit), day, load);
             }
 
             if g == Timber {
@@ -412,8 +421,7 @@ impl Production {
                         .max_by_key(|&(_, n)| n)
                         .filter(|&(_, n)| n > 0)
                     {
-                        if let Some(key) = self.harvest(source, Timber, u16::from(max), day, hands)
-                        {
+                        if let Some(key) = self.harvest(source, Timber, u16::from(max), day, load) {
                             let l = self.lots.get_mut(&key).unwrap();
                             l.place = site;
                             l.owner = site;
@@ -609,5 +617,17 @@ fn purchased_load_survives_seller_demolition() {
     assert_eq!(p.lots[&key].origin, 2);
     p.retain(&BTreeMap::new());
     assert_eq!(p.lost, 1);
+    assert!(p.balanced());
+}
+
+#[test]
+fn protected_and_exhausted_patches_cannot_supply_orders() {
+    let mut p = Production::default();
+    assert!(p.harvest(1, Timber, 3, 1, 1).is_some());
+    assert!(p.harvest(1, Timber, 0, 2, 2).is_none());
+    assert!(p.harvest(2, Ore, 1, 1, 1).is_some());
+    let mut p: Production = serde_json::from_slice(&serde_json::to_vec(&p).unwrap()).unwrap();
+    assert!(p.harvest(2, Ore, 10, 400, 1).is_none());
+    assert_eq!(p.available(1, Timber), 1);
     assert!(p.balanced());
 }
