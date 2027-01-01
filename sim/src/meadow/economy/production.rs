@@ -86,6 +86,7 @@ pub struct LotStock {
 pub struct Production {
     waiting: BTreeSet<Id>,
     credit: BTreeMap<Id, (Id, i64, u64)>,
+    supplier_events: VecDeque<SupplierEvent>,
     pub written_off: u64,
     trading_day: u64,
     hauls: BTreeMap<u64, u64>,
@@ -115,6 +116,16 @@ pub struct Production {
     pub lots: BTreeMap<u64, LotStock>,
     pub consumed: u64,
     pub lost: u64,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+struct SupplierEvent {
+    day: u64,
+    buyer: Id,
+    seller: Id,
+    paid: i64,
+    remaining: i64,
+    purchase: Option<(Good, u16)>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 struct Receipt {
@@ -195,6 +206,16 @@ impl Production {
                     && due <= finance::LIMIT
                     && c.world.plots.contains_key(&id)
                     && c.world.plots.contains_key(&seller)
+            })
+            && self.supplier_events.len() <= 256
+            && self.supplier_events.iter().all(|e| {
+                e.day <= c.day()
+                    && e.buyer < SIZE
+                    && e.seller < SIZE
+                    && e.buyer != e.seller
+                    && (1..=finance::LIMIT).contains(&e.paid)
+                    && (0..=finance::LIMIT).contains(&e.remaining)
+                    && e.purchase.is_none_or(|(_, n)| n > 0)
             })
             && self.receipts.values().all(|v| {
                 v.len() <= 8

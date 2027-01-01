@@ -216,6 +216,15 @@ impl Production {
         self.hauls.insert(driver, key);
         l.owner = buyer;
         self.sales += cash as u64;
+        self.supplier_events.push_front(SupplierEvent {
+            day: self.trading_day,
+            buyer,
+            seller: from,
+            paid: cash,
+            remaining: price - cash,
+            purchase: Some((l.good, l.units)),
+        });
+        self.supplier_events.truncate(256);
         true
     }
     pub(in crate::meadow) fn carrying(&self, id: u64) -> bool {
@@ -298,6 +307,17 @@ impl Production {
             f.firms.get_mut(seller).unwrap().cash += pay;
             *due -= pay;
             self.sales += pay as u64;
+            if pay > 0 {
+                self.supplier_events.push_front(SupplierEvent {
+                    day: self.trading_day,
+                    buyer: *buyer,
+                    seller: *seller,
+                    paid: pay,
+                    remaining: *due,
+                    purchase: None,
+                });
+                self.supplier_events.truncate(256);
+            }
             *due > 0
         });
     }
@@ -458,9 +478,29 @@ fn supplier_credit_requires_history_and_real_cash() {
     p.trading_day = 8;
     p.collect(f);
     assert_eq!(p.credit[&2].1, 2);
-    f.firms.get_mut(&2).unwrap().cash = 2;
-    p.collect(f);
-    p.collect(f);
+    assert_eq!(p.supplier_events.len(), 1);
+    assert_eq!(p.supplier_events[0].purchase, Some((Boards, 2)));
+    for remaining in [1, 0] {
+        f.firms.get_mut(&2).unwrap().cash = 1;
+        p.collect(f);
+        p.collect(f);
+        let event = &p.supplier_events[0];
+        assert_eq!(
+            (
+                event.buyer,
+                event.seller,
+                event.paid,
+                event.remaining,
+                event.purchase
+            ),
+            (2, 1, 1, remaining, None)
+        );
+    }
+    assert_eq!(p.supplier_events.len(), 3);
+    assert_eq!(
+        p.supplier_events.iter().map(|ev| ev.paid).sum::<i64>(),
+        f.firms[&1].cash
+    );
     assert!(p.credit.is_empty());
     assert_eq!(f.firms[&1].cash, 4);
     assert_eq!(f.firms[&2].cash, 0);
