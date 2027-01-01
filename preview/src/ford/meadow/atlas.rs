@@ -5,6 +5,9 @@ pub(super) struct Guide {
     open: bool,
     region: bool,
     freight: bool,
+    ledger: usize,
+    searching: bool,
+    query: String,
     pub(super) rider: Option<(u16, u64, bool)>,
     index: usize,
 }
@@ -13,6 +16,8 @@ pub(super) enum Op {
     Toggle,
     Ride,
     Freight,
+    Ledger,
+    Search,
     Region,
     Prev,
     Next,
@@ -29,6 +34,38 @@ fn sites(city: &City) -> Vec<Id> {
         .collect::<std::collections::BTreeSet<_>>()
         .into_iter()
         .collect()
+}
+fn ledger(city: &City, id: Id) -> Vec<String> {
+    let p = &city.world.economy.production;
+    let mut rows = vec![format!("{} / Lot #{id}", journals::address(id))];
+    let summary = city.production_summary(id);
+    if !summary.is_empty() {
+        rows.push(summary);
+    }
+    if let Some(line) = p.latest_batch(id) {
+        if !rows.contains(&line) {
+            rows.push(line);
+        }
+    }
+    rows.extend(city.supplier_history(id));
+    for a in p.herds.get(&id).into_iter().flatten() {
+        rows.push(format!(
+            "{:?} #{} / {}d / health {} / born #{} / training {}",
+            a.species, a.serial, a.age, a.health, a.origin, a.training
+        ));
+    }
+    for (key, l) in &p.lots {
+        if l.place == id || l.owner == id || l.origin == id {
+            rows.push(format!(
+                "#{key} {} {:?} / made #{} D{} / owns #{} / at #{} / Q{}",
+                l.units, l.good, l.origin, l.day, l.owner, l.place, l.quality
+            ));
+        }
+    }
+    if rows.len() == 1 {
+        rows.push("No current batches, animals or supply records.".into());
+    }
+    rows
 }
 fn audit(city: &City, id: Id) -> Vec<String> {
     let w = &city.world;
@@ -72,6 +109,77 @@ fn audit(city: &City, id: Id) -> Vec<String> {
     rows
 }
 impl Meadow {
+    pub(super) fn atlas_typing(&mut self, key: KeyCode, text: Option<&str>) -> bool {
+        if !self.atlas.open || !self.atlas.searching {
+            return false;
+        }
+        match key {
+            KeyCode::Escape => self.atlas.searching = false,
+            KeyCode::Backspace => {
+                self.atlas.query.pop();
+            }
+            KeyCode::Enter | KeyCode::NumpadEnter => {
+                let q = self.atlas.query.trim().to_lowercase();
+                let contains = |s: &str| s.to_lowercase().contains(&q);
+                if self.atlas.region {
+                    let report = self.atlas_rows();
+                    let start = (self.atlas.index + 1) * 9;
+                    if let Some(n) = (start.min(report.len())..report.len())
+                        .chain(0..start.min(report.len()))
+                        .find(|&n| contains(&report[n]))
+                    {
+                        self.atlas.index = n / 9;
+                        self.atlas.searching = false;
+                    }
+                } else {
+                    let ids = sites(&self.city);
+                    let matches = self
+                        .city
+                        .world
+                        .economy
+                        .residents
+                        .iter()
+                        .filter_map(|(&person, r)| {
+                            contains(&self.city.resident_name(person)).then_some(r.home)
+                        })
+                        .collect::<std::collections::BTreeSet<_>>();
+                    for offset in 1..=ids.len() {
+                        let i = (self.atlas.index + offset) % ids.len();
+                        let id = ids[i];
+                        if matches.contains(&id)
+                            || audit(&self.city, id).iter().any(|s| contains(s))
+                        {
+                            self.atlas.index = i;
+                            self.atlas.searching = false;
+                            break;
+                        }
+                        if let Some(line) = ledger(&self.city, id).iter().position(|s| contains(s))
+                        {
+                            self.atlas.index = i;
+                            self.atlas.ledger = line / 9 + 1;
+                            self.atlas.searching = false;
+                            break;
+                        }
+                    }
+                }
+                if self.atlas.searching {
+                    self.atlas.query.clear();
+                    self.message = "No match here. Try a name, lot number or product.".into();
+                }
+            }
+            _ => {
+                if let Some(text) = text {
+                    self.atlas.query.extend(
+                        text.chars()
+                            .filter(|c| !c.is_control())
+                            .take(36usize.saturating_sub(self.atlas.query.chars().count())),
+                    );
+                }
+            }
+        }
+        self.hud = true;
+        true
+    }
     fn atlas_rows(&self) -> Vec<String> {
         let city = &self.city;
         if !self.atlas.freight {
@@ -109,7 +217,21 @@ impl Meadow {
         } else {
             ids.len().max(1)
         };
+        if op != Op::Ledger {
+            self.atlas.ledger = 0;
+        }
+        self.atlas.searching = false;
         match op {
+            Op::Search => {
+                self.atlas.searching = true;
+                self.atlas.query.clear();
+            }
+            Op::Ledger => {
+                if let Some(id) = ids.get(self.atlas.index % ids.len().max(1)) {
+                    self.atlas.ledger =
+                        (self.atlas.ledger + 1) % (1 + ledger(&self.city, *id).len().div_ceil(9));
+                }
+            }
             Op::Ride => {
                 if let Some(&(h, id, _, _)) = self.city.regional_riders().first() {
                     self.atlas.open = false;
@@ -189,12 +311,12 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
         1,
         if region {
             if g.atlas.freight {
-                "Drivers and loads"
+                "Fleet"
             } else {
-                "Regional history"
+                "History"
             }
         } else {
-            "Visit Architecture"
+            "Buildings"
         },
         GOLD,
     );
@@ -204,13 +326,38 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
         Button::Atlas(Op::Region),
         region,
     );
+    c.button(
+        [555., 96., 90., 30.],
+        "Find",
+        Button::Atlas(Op::Search),
+        g.atlas.searching,
+    );
+    if g.atlas.searching {
+        c.panel([375., 466., 530., 42.], BG);
+        c.fitted(
+            388.,
+            477.,
+            505.,
+            0,
+            &format!("Find   {}_    Enter / Esc", g.atlas.query),
+            WHITE,
+        );
+    }
     c.button([842., 96., 42., 30.], "X", Button::Atlas(Op::Toggle), false);
     let rows = if region {
         report.into_iter().skip(9 * i).take(9).collect()
     } else {
         ids.get(i).map_or_else(
             || vec!["Build a property to inspect it".to_string()],
-            |&id| audit(&g.city, id),
+            |&id| {
+                if g.atlas.ledger == 0 {
+                    audit(&g.city, id)
+                } else {
+                    let lines = ledger(&g.city, id);
+                    let page = (g.atlas.ledger - 1) % lines.len().div_ceil(9);
+                    lines.into_iter().skip(page * 9).take(9).collect()
+                }
+            },
         )
     };
     for (j, line) in rows.iter().take(9).enumerate() {
@@ -244,12 +391,46 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
     if region || count == 0 {
         return;
     }
+    let pages = ledger(&g.city, ids[i]).len().div_ceil(9);
+    let active = g.atlas.ledger;
+    let label = if active == 0 {
+        "Ledger".into()
+    } else if active >= pages {
+        "Building".into()
+    } else {
+        format!("More {active}/{pages}")
+    };
+    c.button(
+        [587., 404., 120., 35.],
+        &label,
+        Button::Atlas(Op::Ledger),
+        active != 0,
+    );
     c.button(
         [715., 404., 165., 35.],
         "Visit",
         Button::Atlas(Op::Visit),
         false,
     );
+}
+#[test]
+fn ledger_returns_to_building_without_advancing_time() -> Result<(), String> {
+    let mut g = Meadow::from_city(City::house_walk([36, 12, 16, 30, 24])?);
+    let before = g.city.encode()?;
+    g.atlas_action(Op::Toggle);
+    g.atlas_action(Op::Search);
+    assert!(g.atlas_typing(KeyCode::KeyX, Some("Site")));
+    assert!(g.atlas_typing(KeyCode::Enter, None));
+    assert!(!g.atlas.searching);
+    g.atlas_action(Op::Ledger);
+    assert_eq!(g.atlas.ledger, 1);
+    let id = sites(&g.city)[g.atlas.index];
+    for _ in 0..ledger(&g.city, id).len().div_ceil(9) {
+        g.atlas_action(Op::Ledger);
+    }
+    assert_eq!(g.atlas.ledger, 0);
+    assert!(g.city.encode()? == before);
+    Ok(())
 }
 #[test]
 fn audit_visits() {

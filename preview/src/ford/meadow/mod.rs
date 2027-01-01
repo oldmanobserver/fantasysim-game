@@ -1650,6 +1650,11 @@ impl Meadow {
         use KeyCode::*;
         if let WindowEvent::KeyboardInput { event: key, .. } = event {
             if key.state.is_pressed() && !key.repeat {
+                if let PhysicalKey::Code(k) = key.physical_key {
+                    if self.atlas_typing(k, key.text.as_deref()) {
+                        return;
+                    }
+                }
                 // Windows can send Home as a logical navigation key with a keypad scan code.
                 if key.logical_key == winit::keyboard::Key::Named(winit::keyboard::NamedKey::Home)
                     && !self.in_district
