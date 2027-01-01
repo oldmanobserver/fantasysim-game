@@ -11,6 +11,8 @@ pub type Vehicle = (Id, Id, f32, &'static str, Option<u64>, u16);
 pub(in crate::meadow::province) struct Traffic {
     pub(super) fleet: Vec<Rig>,
     #[serde(default)]
+    pub(super) docks: Vec<water::DockCall>,
+    #[serde(default)]
     pub(super) notes: BTreeMap<u16, (u16, i64, u64)>,
     #[serde(default)]
     pub(super) journal: std::collections::VecDeque<(Wagon, u64, Id, u64, u64)>,
@@ -153,7 +155,7 @@ impl Traffic {
             return false;
         }
         let mut tickets = std::collections::BTreeSet::new();
-        self.fleet.iter().all(|r| {
+        if !self.fleet.iter().all(|r| {
             !r.road.is_empty()
                 && r.vehicle.as_ref().is_some_and(|v| {
                     v.sound()
@@ -193,6 +195,15 @@ impl Traffic {
                             && w[0].0.abs_diff(w[1].0) == s.size.side()
                             && water::seam(w[0], w[1]))
                 })
+        }) {
+            return false;
+        }
+        let mut assigned = std::collections::BTreeSet::new();
+        self.docks.iter().all(|call| {
+            self.fleet
+                .iter()
+                .any(|rig| call.matches(rig) && assigned.insert((rig.road[0].0, rig.driver)))
+                && tickets.insert((call.town, call.hand))
         })
     }
 }
@@ -308,6 +319,12 @@ impl City {
             .collect()
     }
     pub fn stable_duty(&self, home: u16, id: u64) -> Option<&'static str> {
+        if self
+            .dock_workers()
+            .any(|(s, who, _, _)| s == home && who == id)
+        {
+            return Some("Working the landing");
+        }
         let r = self
             .rigs()
             .iter()
@@ -325,7 +342,11 @@ impl City {
         } else if r.wait > 0 {
             "Resting the team"
         } else {
-            "Driving"
+            if matches!(r.outing, passengers::Outing::Barge) && river_tile(r.current().1) {
+                "Piloting barge"
+            } else {
+                "Driving"
+            }
         })
     }
     pub fn freight_journal(&self, site: u16) -> Vec<String> {
@@ -429,7 +450,10 @@ impl City {
             format!("{driver} / {} / {wear}% / yard {}", v.class(), v.owner),
             format!(
                 "Built {} / horse from {} / wage {} / {}",
-                v.builder,
+                v.title.as_ref().map_or_else(
+                    || v.builder.to_string(),
+                    |t| format!("{} #{}", v.builder, t.serial)
+                ),
                 v.team.origin,
                 1 + (r.road.len() - 1) / 30,
                 if v.seats() > 0 {
@@ -446,7 +470,9 @@ impl City {
             .take(5)
             .map(|r| {
                 let (s, i) = r.next();
-                let status = if r
+                let status = if r.bank().is_some() {
+                    "Transfer"
+                } else if r
                     .vehicle
                     .as_ref()
                     .is_some_and(|v| v.care_due != 0 && v.care_due <= self.region_tick())
@@ -554,6 +580,9 @@ impl City {
             }
         }
         let mut aboard = BTreeMap::<u16, std::collections::BTreeSet<u64>>::new();
+        for call in &self.province.as_ref().unwrap().state.traffic.docks {
+            aboard.entry(call.town).or_default().insert(call.hand);
+        }
         for r in self.rigs() {
             aboard
                 .entry(r.road[0].0)
@@ -599,6 +628,7 @@ impl City {
         self.rigs()
             .iter()
             .filter_map(|r| self.approaching(r))
+            .chain(self.dock_workers())
             .collect()
     }
     pub fn regional_drivers(&self) -> Vec<(u16, u64, u16, Id)> {
@@ -608,6 +638,7 @@ impl City {
                 self.approaching(r)
                     .or(Some((r.road[0].0, r.driver?, r.current().0, r.current().1)))
             })
+            .chain(self.dock_workers())
             .collect()
     }
     pub fn local_drivers(&self) -> Vec<Option<u64>> {
@@ -1007,7 +1038,7 @@ impl City {
             *wait = 12;
         }
     }
-    fn settle_driver(&mut self, id: u64, nodes: usize) {
+    pub(super) fn settle_driver(&mut self, id: u64, nodes: usize) {
         let Some(row) = self.world.economy.residents.get(&id) else {
             return;
         };
@@ -1095,7 +1126,13 @@ impl City {
             if !self.regional_city(site).is_some_and(|c| r.can_enter(c, i)) {
                 return true;
             }
-            if r.next() != r.current() && !matches!(r.outing, passengers::Outing::Barge) {
+            if !self.dock_transfer(r) {
+                return true;
+            }
+            if r.next() != r.current()
+                && (!matches!(r.outing, passengers::Outing::Barge)
+                    || (!river_tile(r.current().1) && !river_tile(i)))
+            {
                 if let Some(v) = &mut r.vehicle {
                     if v.remaining == 0 {
                         self.service_axle(v, &r.road[..=r.index], &mut r.wait);

@@ -12,7 +12,6 @@ impl Rig {
         if wet != afloat {
             let bank = if wet { self.current().1 } else { i };
             if !coaches::open(c, bank)
-                || c.coachman(bank, &[]).is_none()
                 || !c.world.economy.stock.keys().any(|&lot| {
                     c.world
                         .lots
@@ -148,11 +147,128 @@ fn water_freight_has_road_approaches_and_crosses_the_river_seam() -> Result<(), 
     dest.world.lots.remove(&bank);
     assert!(!approaching.can_enter(&dest, bank));
     let mut sailing = false;
-    while c.region_tick() <= due {
+    let mut ports = std::collections::BTreeSet::new();
+    while c.region_tick() <= due + 120 && c.regional_city(a).unwrap().world.economy.realm_in == 0 {
         c.step();
         sailing |= c.rigs().iter().any(|r| r.label() == "Barge");
+        let worker = c.dock_workers().next();
+        if let Some((town, hand, _, _)) = worker {
+            assert!(c.regional_city(town).unwrap().riding(hand));
+            if ports.insert(town) {
+                c.restore(&c.encode()?)?;
+                assert_eq!(c.stable_duty(town, hand), Some("Working the landing"));
+            }
+        }
     }
+    assert_eq!(ports.len(), 2);
     assert!(sailing);
     assert!(c.regional_city(a).unwrap().world.economy.realm_in >= 8);
     Ok(())
+}
+
+// One duty per transfer. Both IDs are local to their recorded town.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct DockCall {
+    home: u16,
+    driver: u64,
+    pub(super) town: u16,
+    pub(super) hand: u64,
+    bank: Id,
+}
+
+impl DockCall {
+    pub(super) fn matches(&self, rig: &Rig) -> bool {
+        rig.driver == Some(self.driver)
+            && rig.road[0].0 == self.home
+            && rig.bank() == Some((self.town, self.bank))
+    }
+}
+
+impl Rig {
+    pub(super) fn bank(&self) -> Option<Node> {
+        if !matches!(self.outing, passengers::Outing::Barge) {
+            return None;
+        }
+        let a = self.current();
+        let b = self.next();
+        match (river_tile(a.1), river_tile(b.1)) {
+            (true, false) => Some(b),
+            (false, true) => Some(a),
+            _ => None,
+        }
+    }
+}
+
+impl City {
+    pub(super) fn dock_workers(&self) -> impl Iterator<Item = (u16, u64, u16, Id)> + '_ {
+        self.province
+            .iter()
+            .flat_map(|p| p.state.traffic.docks.iter())
+            .filter_map(|d| {
+                let at = self
+                    .regional_city(d.town)?
+                    .world
+                    .economy
+                    .residents
+                    .get(&d.hand)?
+                    .at;
+                Some((d.town, d.hand, d.town, at))
+            })
+    }
+
+    pub(super) fn dock_transfer(&mut self, rig: &Rig) -> bool {
+        let Some((town, bank)) = rig.bank() else {
+            return true;
+        };
+        let Some(driver) = rig.driver else {
+            return false;
+        };
+        let mut p = self.province.take().unwrap();
+        let calls = &mut p.state.traffic.docks;
+        let city = if town == p.state.active {
+            &mut *self
+        } else {
+            p.others.get_mut(&town).unwrap()
+        };
+        let ready = (|| {
+            let index = if let Some(i) = calls.iter().position(|call| call.matches(rig)) {
+                i
+            } else {
+                let hand = city.coachman(bank, &[])?;
+                city.world.passengers.insert(hand);
+                calls.push(DockCall {
+                    town,
+                    bank,
+                    driver,
+                    home: rig.road[0].0,
+                    hand,
+                });
+                calls.len() - 1
+            };
+            let hand = calls[index].hand;
+            let at = city.world.economy.residents.get(&hand)?.at;
+            if at != bank {
+                if let Some(next) = city.route_step(at, bank, false) {
+                    let worker = city.world.economy.residents.get_mut(&hand)?;
+                    worker.at = next;
+                    worker.next = next;
+                } else {
+                    calls.swap_remove(index);
+                    city.world.passengers.remove(&hand);
+                }
+                return None;
+            }
+            if city.world.finance.cash.min(city.world.finance.available()) < 1 {
+                return None;
+            }
+            city.settle_driver(hand, 1);
+            city.world.passengers.remove(&hand);
+            calls.swap_remove(index);
+            Some(())
+        })()
+        .is_some();
+        self.province = Some(p);
+        ready
+    }
 }
