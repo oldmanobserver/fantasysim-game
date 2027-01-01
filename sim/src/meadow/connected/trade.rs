@@ -836,9 +836,14 @@ impl Realm {
             >= 1000
     }
     pub fn step(&mut self, live: &mut City) -> bool {
-        self.advance_towns(live, self.parallel_towns())
+        self.advance_towns(live, self.parallel_towns(), || {})
     }
-    fn advance_towns(&mut self, live: &mut City, parallel: bool) -> bool {
+    pub(super) fn advance_towns(
+        &mut self,
+        live: &mut City,
+        parallel: bool,
+        local_complete: impl FnOnce(),
+    ) -> bool {
         let book = &mut self.book;
         book.tick += 1;
         let daily = book.tick.is_multiple_of(DAY);
@@ -924,6 +929,9 @@ impl Realm {
                 book.members[book.active].frontier.plan.specialty,
             );
         }
+        // This barrier allows a test to time cross-town economic work in
+        // isolation. A normal step supplies an empty callback.
+        local_complete();
         self.move_columns(live);
         if daily {
             self.review_borders(live);
@@ -2108,7 +2116,10 @@ fn mixed_background_work_matches_ordered_towns() -> Result<(), String> {
     assert!(r.parallel_towns());
     let (mut reference, mut city) = r.stage(&live)?.activate(0)?;
     for _ in 0..12 {
-        assert_eq!(r.step(&mut live), reference.advance_towns(&mut city, false));
+        assert_eq!(
+            r.step(&mut live),
+            reference.advance_towns(&mut city, false, || {})
+        );
     }
     assert!(r.bytes(&live)? == reference.bytes(&city)?);
     Ok(())

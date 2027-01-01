@@ -89,12 +89,25 @@ fn linked_populations() -> Result<(), String> {
     for (total, n) in [(25000, 3), (50000, 5), (100000, 6)] {
         let (mut realm, mut live) = ring(total, n)?;
         let mut steps = Vec::new();
+        let mut local = Vec::new();
+        let mut region = Vec::new();
         for _ in 0..48 {
             let t = Instant::now();
-            realm.step(&mut live);
-            steps.push(t.elapsed().as_micros());
+            let mut boundary = t;
+            realm.advance_towns(&mut live, true, || boundary = Instant::now());
+            let end = Instant::now();
+            steps.push((end - t).as_micros());
+            local.push((boundary - t).as_micros());
+            region.push((end - boundary).as_nanos());
         }
+        let dispatch = region[0];
         steps.sort_unstable();
+        local.sort_unstable();
+        region.sort_unstable();
+        println!(
+            "REGIONAL people={total} local_p95_us={} regional_p95_ns={} dispatch_ns={dispatch}",
+            local[45], region[45]
+        );
         assert_eq!(realm.book.lines.len(), n);
         for line in &realm.book.lines {
             assert!(
