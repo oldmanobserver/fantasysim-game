@@ -11,6 +11,10 @@ pub(super) struct Needs {
     crowding: crowding::Crowding,
     #[serde(default)]
     furnished: u32,
+    #[serde(default)]
+    care_gaps: u8,
+    #[serde(default)]
+    yesterday_gaps: u8,
     due: u32,
     eaten: u32,
     missed: u32,
@@ -48,6 +52,35 @@ impl Society {
     }
 }
 impl City {
+    pub(in crate::meadow) fn observe_care(&mut self) {
+        let minute = self.minute();
+        if !matches!(minute, 438 | 744 | 1104) {
+            return;
+        }
+        // Only measure children present for this meal. A missed meal is
+        // already charged separately from the absence of a caregiver.
+        let mut gaps = Vec::new();
+        for (&id, r) in &self.world.economy.residents {
+            if self.live_age(id).is_some_and(|age| age < 4 * lives::YEAR)
+                && self.door(r.home) == Some(r.at)
+                && r.at == r.next
+                && r.target.is_none()
+                && self
+                    .world
+                    .economy
+                    .stock
+                    .get(&r.home)
+                    .is_some_and(|n| *n > 0)
+                && self.daily_action_at(id, minute) != "Eating with help"
+            {
+                gaps.push(r.home);
+            }
+        }
+        for home in gaps {
+            let n = self.world.society.needs.entry(home).or_default();
+            n.care_gaps = n.care_gaps.saturating_add(1);
+        }
+    }
     pub fn extra_beds(&self, home: Id) -> u32 {
         self.world
             .society
@@ -156,6 +189,9 @@ impl City {
                 + 10 * u32::from(school)
                 + 10 * u32::from(n.leisure);
             let first_review = n.crowding.fresh(day);
+            if first_review {
+                n.yesterday_gaps = std::mem::take(&mut n.care_gaps);
+            }
             n.crowding
                 .review(day, crowded, permanent, missing - crowded);
             n.joy = (n.joy.saturating_sub(injury)
@@ -179,7 +215,8 @@ impl City {
                 + self.world.rites.joy(home)
                 + 5 * u32::from(self.world.textiles.clothed(home, self.world.ticks)))
             .min(100)
-            .saturating_sub(n.crowding.penalty());
+            .saturating_sub(n.crowding.penalty())
+            .saturating_sub(u32::from(n.yesterday_gaps).min(4) * 2);
             n.strain = if n.joy < 45 {
                 n.strain.saturating_add(1)
             } else {
@@ -268,7 +305,11 @@ impl City {
             ),
             "Click a home or see lowest joy".into(),
             format!("Day {}  Home {}   Joy {}%", n.day, id, n.joy),
-            format!("Missed portions   {}", n.missed),
+            if n.yesterday_gaps > 0 {
+                format!("Missed {} / care gaps {}", n.missed, n.yesterday_gaps)
+            } else {
+                format!("Missed portions   {}", n.missed)
+            },
             self.world.finance.households.get(id).map_or_else(
                 || "No account".into(),
                 |a| match a.comforts {
@@ -378,4 +419,58 @@ mod tests {
         assert!(c.visiting_family(14));
         assert!(c.world.society.arrivals.is_empty());
     }
+}
+#[test]
+fn caregiver_relieves_the_household() {
+    let mut c = trial::neighborhood(46, [36, 12, 16, 30, 24]);
+    for _ in 0..75 {
+        c.step();
+    }
+    let home = c
+        .world
+        .economy
+        .residents
+        .values()
+        .find(|r| c.family(r.home).0 >= 2)
+        .unwrap()
+        .home;
+    let door = c.door(home).unwrap();
+    let child = c
+        .world
+        .economy
+        .residents
+        .iter()
+        .find(|(_, r)| r.home == home)
+        .unwrap()
+        .0
+        .to_owned();
+    c.world.society.founder_age(child, lives::YEAR);
+    c.world.ticks = 132;
+    for (&id, r) in &mut c.world.economy.residents {
+        if r.home == home {
+            r.at = door;
+            r.next = door;
+            r.target = None;
+            r.job = None;
+            r.blocked = false;
+            r.shopping = false;
+            r.leisure = false;
+            if id != child {
+                c.world.society.founder_age(id, 30 * lives::YEAR);
+            }
+        }
+    }
+    c.world.economy.stock.insert(home, 4);
+    c.observe_care();
+    assert_eq!(
+        c.world.society.needs.get(&home).map_or(0, |n| n.care_gaps),
+        0
+    );
+    for (&id, r) in &mut c.world.economy.residents {
+        if r.home == home && id != child {
+            r.target = Some(home);
+        }
+    }
+    c.observe_care();
+    assert_eq!(c.world.society.needs[&home].care_gaps, 1);
 }

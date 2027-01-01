@@ -267,8 +267,8 @@ impl City {
         if self.door(r.home) != Some(r.at) {
             return None;
         }
-        let mut adult = None;
-        let mut infant = None;
+        let mut adults = Vec::new();
+        let mut infants = Vec::new();
         for (&key, other) in &self.world.economy.residents {
             if other.home != r.home
                 || other.target.is_some()
@@ -276,25 +276,50 @@ impl City {
                 || other.at != r.at
                 || other.next != r.at
                 || self.on_duty(key)
+                || self.recovering(key)
+                || other.shopping
+                || other.leisure
             {
                 continue;
             }
             if self.live_age(key).is_some_and(|age| age < 4 * lives::YEAR) {
-                infant.get_or_insert(key);
-            } else if self.can_work(key, other.ancestry) {
-                adult.get_or_insert(key);
-            }
-            if infant.is_some() && adult.is_some() {
-                break;
+                infants.push(key);
+            } else if self.can_work(key, other.ancestry) && !self.resting_at(key, minute) {
+                adults.push(key);
             }
         }
-        match (adult, infant) {
-            (Some(a), Some(_)) if a == id => Some(helper),
-            (Some(_), Some(i)) if i == id => Some(child),
-            _ => None,
-        }
+        adults.into_iter().zip(infants).find_map(|(a, i)| {
+            if a == id {
+                Some(helper)
+            } else if i == id {
+                Some(child)
+            } else {
+                None
+            }
+        })
     }
 
+    fn resting_at(&self, id: u64, minute: u16) -> bool {
+        let night = self.world.services.sites.values().any(|s| {
+            s.kind == services::Kind::Shelter
+                && s.progress == 6
+                && s.staffing != 2
+                && s.crew().contains(&id)
+        });
+        let early = self.working_hours(id).is_some_and(|h| h.start <= 420);
+        let (wake, bed) = habits::sleep_hours(
+            false,
+            false,
+            early,
+            night,
+            self.world
+                .economy
+                .habits
+                .get(&id)
+                .is_some_and(habits::Habit::tired),
+        );
+        habits::asleep(minute, wake, bed)
+    }
     /// Sample the home timetable for transitions without moving the town clock.
     pub fn daily_action_at(&self, id: u64, minute: u16) -> &'static str {
         let e = &self.world.economy;
