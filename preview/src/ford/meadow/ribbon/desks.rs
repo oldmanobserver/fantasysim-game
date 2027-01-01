@@ -10,7 +10,7 @@ fn line(c: &mut Board, x: f32, y: f32, text: &str, ink: [f32; 3]) {
 fn card(c: &mut Board, x: f32, y: f32, w: f32, h: f32, title: &str) {
     c.panel([x, y, w, h], PANEL);
     c.rect([x, y, 3., h], GOLD);
-    c.text(x + 14., y + 10., 1, title, GOLD);
+    c.fitted(x + 14., y + 10., w - 24., 1, title, GOLD);
 }
 fn header(c: &mut Board, g: &Meadow, title: &str, subtitle: &str) {
     if g.lesson.is_none() {
@@ -126,7 +126,7 @@ pub(super) fn draw(c: &mut Board, g: &Meadow) {
                 260.,
                 508.,
                 &format!(
-                    "Potential receipts {} crowns. Only a trade treaty pays this.",
+                    "Potential income {} crowns. Only a trade treaty pays this.",
                     if exports { firms * 3 } else { 0 }
                 ),
                 GOLD,
@@ -285,7 +285,7 @@ fn treasury(c: &mut Board, g: &Meadow) {
     header(
         c,
         g,
-        "Royal treasury",
+        "Royal Treasury",
         "Daily accounts settle at midnight. Select a change to review it first.",
     );
     if g.lesson.is_some() && g.training.number != 0 {
@@ -340,9 +340,9 @@ fn treasury(c: &mut Board, g: &Meadow) {
         }
     }
     for (i, (label, value)) in [
-        ("Available", f.cash),
-        ("Daily balance", f.net),
-        ("Debt", f.debt),
+        ("Treasury Balance", f.cash),
+        ("Daily Profit / Loss", f.net),
+        ("Outstanding Debt", f.debt),
     ]
     .into_iter()
     .enumerate()
@@ -358,13 +358,13 @@ fn treasury(c: &mut Board, g: &Meadow) {
             if value < 0 { CORAL } else { WHITE },
         );
     }
-    card(c, 245., 270., 624., 72., "Daily accounts");
+    card(c, 245., 270., 624., 72., "Daily Financial Summary");
     line(
         c,
         259.,
         307.,
         &format!(
-            "Income {}     Bills {}     Unpaid {}     Interest {}",
+            "Income {}    Expenses {}    Unpaid expenses {}    Debt interest {}",
             grouped(f.revenue),
             grouped(f.spending),
             grouped(f.arrears),
@@ -536,31 +536,31 @@ fn treasury(c: &mut Board, g: &Meadow) {
             let [farms, commerce, industry] = d.firms;
             for (column, (title, rows)) in [
                 (
-                    "Receipts",
+                    "Daily Income",
                     [
-                        ("Homes", d.homes),
-                        ("Shops", commerce),
-                        ("Industry", industry),
-                        ("Farms", farms),
-                        ("Licenses", d.licenses),
-                        ("Rent", d.rent),
-                        ("Events", d.events),
-                        ("Tourism", d.tourism),
-                        ("Duties + exchange", d.duties + d.exchange),
-                        ("Other / rounding", f.revenue - d.income()),
+                        ("Residential Taxes", d.homes),
+                        ("Commercial Taxes", commerce),
+                        ("Industrial Taxes", industry),
+                        ("Agricultural Taxes", farms),
+                        ("Business Licenses", d.licenses),
+                        ("Rental Income", d.rent),
+                        ("Sports & Events", d.events),
+                        ("Tourism Revenue", d.tourism),
+                        ("Trade Revenue", d.duties + d.exchange),
+                        ("Miscellaneous", f.revenue - d.income()),
                     ],
                 ),
                 (
-                    "Bills",
+                    "Daily Expenses",
                     [
-                        ("Public wages", d.payroll),
-                        ("Roads + upkeep", d.maintenance),
-                        ("Institutions", d.institutions),
-                        ("Administration", d.administration),
-                        ("Imports", d.imports),
-                        ("Interest", f.interest),
-                        ("Other / rounding", f.spending - d.costs() - f.interest),
-                        ("Daily net", f.net),
+                        ("Government Payroll", d.payroll),
+                        ("Infrastructure Maintenance", d.maintenance),
+                        ("Civic Operating Costs", d.institutions),
+                        ("Administrative Costs", d.administration),
+                        ("Import Costs", d.imports),
+                        ("Debt Interest", f.interest),
+                        ("Miscellaneous", f.spending - d.costs() - f.interest),
+                        ("Daily Profit / Loss", f.net),
                         ("7-day estimate", f.weekly_net()),
                         ("30-day estimate", f.monthly_net()),
                     ],
@@ -573,7 +573,7 @@ fn treasury(c: &mut Board, g: &Meadow) {
                 card(c, x, 350., 308., 244., title);
                 for (index, (label, n)) in rows.into_iter().enumerate() {
                     let y = 384. + 20. * index as f32;
-                    line(c, x + 12., y, label, SOFT);
+                    c.fitted(x + 12., y, 177., 0, label, SOFT);
                     c.fitted(
                         x + 192.,
                         y,
@@ -594,7 +594,7 @@ fn treasury(c: &mut Board, g: &Meadow) {
                 260.,
                 466.,
                 &format!(
-                    "Construction to date    {} crowns    /    separate from daily bills",
+                    "Construction to date    {} crowns    /    separate from daily expenses",
                     grouped(f.construction)
                 ),
                 SOFT,
@@ -618,7 +618,7 @@ fn treasury(c: &mut Board, g: &Meadow) {
             );
             c.button(
                 [535., 535., 296., 38.],
-                "Compare income & bills",
+                "Compare income & expenses",
                 BudgetPage(4),
                 false,
             );
@@ -633,15 +633,18 @@ fn treasury(c: &mut Board, g: &Meadow) {
         "Above 15%, cottage income falls.".into(),
         "At 25%, new firms grow slower.".into(),
         format!("Selected {}%   /   Active {rate}%", f.funding),
-        format!("Live households     {}", city.total.households),
+        format!("Current households     {}", city.total.households),
         format!(
-            "Booked day {}    Homes {}    Firms {}",
+            "Day {}   Homes {}   Businesses {}",
             f.booked_day(),
             f.households.len(),
             f.firms.len()
         ),
         format!("Loans {}    Bonds {}", f.debt - f.bonds, f.bonds),
-        format!("All wages {}   /   Duties {}", f.wages, f.breakdown.duties),
+        format!(
+            "Citywide wages {}   /   Duties {}",
+            f.wages, f.breakdown.duties
+        ),
     ]
     .iter()
     .enumerate()
@@ -770,7 +773,7 @@ fn treasury(c: &mut Board, g: &Meadow) {
                     -i64::from((rate - 50).min(25))
                 };
                 format!(
-                    "Same staff ~{:+} bills/day",
+                    "Same staff ~{:+} expenses/day",
                     (f.breakdown.payroll + f.breakdown.maintenance + f.breakdown.institutions)
                         * delta
                         / i64::from(rate)
@@ -803,7 +806,7 @@ fn treasury(c: &mut Board, g: &Meadow) {
 fn history(c: &mut Board, g: &Meadow) {
     let f = &g.city.world.finance;
     let n = g.history_days;
-    card(c, 245., 355., 624., 220., "Daily income and bills");
+    card(c, 245., 355., 624., 220., "Daily income and expenses");
     for (i, v) in [7, 30].into_iter().enumerate() {
         c.button(
             [638. + 108. * i as f32, 363., 99., 30.],
@@ -846,7 +849,7 @@ fn history(c: &mut Board, g: &Meadow) {
         }
     }
     line(c, 260., 536., "Income", JADE);
-    line(c, 351., 536., "Bills", CORAL);
+    line(c, 351., 536., "Expenses", CORAL);
     line(
         c,
         456.,
@@ -956,8 +959,8 @@ fn goals(c: &mut Board, g: &Meadow) {
                 "Keep the trade route open.",
             ],
             [
-                "Earn more than daily bills.",
-                "Clear debt and unpaid bills.",
+                "Earn more than daily expenses.",
+                "Clear debt and unpaid expenses.",
             ],
         ][i];
         for (j, v) in guidance.iter().enumerate() {

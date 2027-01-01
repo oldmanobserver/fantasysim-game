@@ -243,7 +243,7 @@ const STEPS: &[(Task, &str, &str)] = &[
     (
         Choose(Tray(8)),
         "Open Goals",
-        "Check income against daily bills. Construction is separate.",
+        "Check income against daily expenses. Construction is separate.",
     ),
     (
         Choose(Tray(36)),
@@ -253,7 +253,7 @@ const STEPS: &[(Task, &str, &str)] = &[
     (
         Choose(Tray(1)),
         "Plan the next road",
-        "More homes can help cover bills. Open Road to reach new land.",
+        "More homes can help cover expenses. Open Road to reach new land.",
     ),
     (
         Choose(RoadShape(2)),
@@ -571,7 +571,7 @@ impl Meadow {
                     1,
                     CancelBudget,
                     "Read the preview, then cancel",
-                    "The change stays on paper. Compare income with daily bills.",
+                    "The change stays on paper. Compare income with daily expenses.",
                 ),
                 37 if self.exploration == 0 && self.budget_page != 0 => (
                     5,
@@ -582,8 +582,8 @@ impl Meadow {
                 37 if self.exploration == 0 && self.settlement() => (
                     0,
                     PreviewBudget(finance::Action::TaxUp),
-                    "Do taxes cover daily bills?",
-                    "Compare income and bills below. Try +5% tax without committing.",
+                    "Do taxes cover daily expenses?",
+                    "Compare income and expenses below. Try +5% tax without committing.",
                 ),
                 37 if self.exploration == 0 => (
                     0,

@@ -229,13 +229,13 @@ impl City {
             lines.push(format!("At this loss, {} days of cash.", f.cash / (-f.net)));
             lines.push("Review the daily breakdown.".into());
         } else {
-            lines.push("Receipts settle at midnight.".into());
+            lines.push("Daily income settles at midnight.".into());
         }
         if f.hardship > 0 {
             lines.push(format!("{} homes under strain", f.hardship));
         }
         if f.breakdown.payroll > f.spending / 2 {
-            lines.push("Payroll exceeds half of bills.".into());
+            lines.push("Payroll exceeds half of expenses.".into());
         }
         if !f.exports {
             lines.push("Exports stopped. Review trade.".into());
