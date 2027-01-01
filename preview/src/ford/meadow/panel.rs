@@ -1361,7 +1361,16 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     } else {
         hint
     };
-    if !buildings::shortcuts(&mut c, g) {
+    if g.tray == 47 && ribbon::standard(g) {
+        c.panel([262., 611., 756., 28.], BG);
+        c.center(
+            640.,
+            617.,
+            0,
+            "Click filters to cycle    Double-click to inspect    Ctrl+F to search    Esc to leave",
+            SOFT,
+        );
+    } else if !buildings::shortcuts(&mut c, g) {
         let label = hint.chars().take(86).collect::<String>();
         let w = (super::super::ui::width(0, &label) + 32.).min(920.);
         let rect = [640. - w * 0.5, strip, w, 24.];

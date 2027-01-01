@@ -101,7 +101,10 @@ impl Meadow {
         }
         self.hud = true;
     }
-    pub(super) fn field_trip(&self, n: usize) -> Result<(City, Id, &'static str), String> {
+    pub(in crate::ford::meadow) fn field_trip(
+        &self,
+        n: usize,
+    ) -> Result<(City, Id, &'static str), String> {
         let mut c = City::new(46, self.city.capacity);
         let at = |x, z| tile(x, z).unwrap();
         if n == 8 {

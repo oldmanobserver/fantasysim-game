@@ -183,6 +183,31 @@ impl Production {
         })?;
         Some((lot.origin, lot.trace.clone()))
     }
+    /// Visit free stock once for the whole directory. Match the rules in available().
+    pub fn available_lots(&self) -> impl Iterator<Item = &LotStock> {
+        self.lots
+            .values()
+            .filter(|l| l.reserved.is_none() && l.carrier.is_none())
+    }
+    /// Direct sellers and received shipments, excluding a repaid loan by itself.
+    pub fn supplier_sites(&self, site: Id) -> impl Iterator<Item = Id> + '_ {
+        self.receipts
+            .get(&site)
+            .into_iter()
+            .flatten()
+            .map(|r| r.from)
+            .chain(
+                self.supplier_events.iter().filter_map(move |e| {
+                    (e.buyer == site && e.purchase.is_some()).then_some(e.seller)
+                }),
+            )
+    }
+    pub fn waiting_for_materials(&self, site: Id) -> bool {
+        self.waiting.contains(&site)
+    }
+    pub fn latest_output(&self, site: Id) -> Option<Good> {
+        self.batches.get(&site).map(|b| b.output)
+    }
     pub fn latest_batch(&self, site: Id) -> Option<String> {
         let batch = self.batches.get(&site)?;
         let sources = batch

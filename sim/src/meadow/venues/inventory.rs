@@ -106,6 +106,16 @@ impl City {
             single_floor_seats(venue)
         }
     }
+    pub fn free_guest_beds(&self, id: Id) -> u32 {
+        let beds = self.guest_beds(id);
+        let booked = self
+            .world
+            .finance
+            .firms
+            .get(&id)
+            .map_or(0, |a| a.guest_count.clamp(0, i64::from(beds)) as u32);
+        beds - booked
+    }
     pub fn guest_beds(&self, id: Id) -> u32 {
         if kind(id) != "Inn"
             || !self
@@ -217,12 +227,7 @@ impl City {
                     let beds = self.guest_beds(id);
                     if beds > 0 {
                         rows.push(("Guest beds", beds));
-                        let booked = self
-                            .world
-                            .finance
-                            .firms
-                            .get(&id)
-                            .map_or(0, |a| a.guest_count.clamp(0, i64::from(beds)) as u32);
+                        let booked = beds - self.free_guest_beds(id);
                         rows.push(("Booked beds", booked));
                     }
                     if let Some(t) = self.taproom(id) {

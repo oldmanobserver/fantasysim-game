@@ -69,6 +69,11 @@ impl Banking {
             self.equity.insert(new, owner);
         }
     }
+    /// The directory links a household stake to the current deed holder.
+    /// A missing entry is an outside syndicate. A vacant title belongs to the city.
+    pub fn firm_equity(&self, site: Id) -> Option<Option<Id>> {
+        self.equity.get(&site).copied()
+    }
     pub(super) fn title(&self, id: Id) -> Option<String> {
         self.equity
             .get(&id)

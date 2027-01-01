@@ -1,4 +1,13 @@
 # Fantasy Observer | Session tracker
+
+## Buildings directory | 1 January 2027
+
+Owner requested all three discovery phases with local tests and a commit after each. Game base 48b57d4. Items d88343b unchanged. Phase 1 (8603353) added the property catalog, filtered map and Atlas integration. Preview library passed 384 tests with 10 ignored and strict preview Clippy passed. Phase 2 (f7dc176) added saved favorites, relocation and observation controls. Simulation library passed 643 tests with 34 ignored and four directory tests passed. Favorites use an optional per-town journal field. Filters last for the session.
+
+Phase 3 adds district, activity and economic filters, metric sorting and links to journals and supplier sites. See Alder-Vale.md, preview/src/ford/meadow/buildings.rs and its modules, the Atlas, Inspect and ribbon controls, and sim/src/meadow banking, production, venue inventory and journals. Run cargo test --locked -p observer-preview --lib buildings -- --include-ignored to reproduce nine checks and four 1280 by 720 frames in target/buildings-review. Verified the Founders' Day tavern name and address, capacity, staff, map, close inspection and match controls. The first visual review prompted scaling the map to developed land. Strict workspace Clippy passed. cargo test --workspace --locked passed 1,051 with 48 ignored. The directory capture passed separately. Formatting and the locked Windows release build passed. The release --visit-check exited successfully for all sixteen visits, catalogue and local response in target/buildings-review/visits.
+
+Independent acceptance remains open. Start by using Ctrl+F in a large town with several districts, compare similar venues and check the saved favorites after a firm moves. Large-town directory frame time has not been benchmarked.
+
 ## Alert and advisor usability | 1 January 2027
 
 Seven local phases in fantasysim-game. Navigation ce118cb, decisions 7ba031b, destinations ef28316, alert purpose 0f85c32, action labels 6a54030, advisor routes and history 58a4d0e, then visual and interaction verification. Sibling fantasysim-items unchanged. No save format change.

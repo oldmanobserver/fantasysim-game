@@ -161,6 +161,7 @@ impl Meadow {
                             || audit(&self.city, id).iter().any(|s| contains(s))
                         {
                             self.atlas.index = i;
+                            self.atlas.ledger = 0;
                             self.atlas.searching = false;
                             break;
                         }
@@ -276,6 +277,9 @@ impl Meadow {
             Op::Visit => {
                 if let Some(&id) = ids.get(self.atlas.index % n) {
                     self.atlas.open = false;
+                    if self.tray == 47 {
+                        self.tray = 0;
+                    }
                     self.selected = Some(id);
                     self.tool = Inspect;
                     self.focus_property(id, false);

@@ -4,6 +4,10 @@ See [Proportions and neighbouring towns](Regions.md) for milestones A through D,
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Finding properties | January 1
+
+Buildings beside People is the main directory for the current town. Keep the Atlas for property ledgers and regional reporting and Neighborhood life for sports and events. Evaluate lookup speed, map legibility and inspection in a mature town during independent play.
+
 ## Player experience | December 30
 
 Follow [FO-A through FO-I](FO-review.md) and the [independent observation sheet](../../Playtest.md). The priorities are city building, visible fantasy identity and observation. Keep public release on hold pending independent play, clean-machine evaluation and a decision on the unmanaged shortage gate. Use specific observed failures to select fixes before expanding simulation depth.
