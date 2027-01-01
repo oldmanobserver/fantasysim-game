@@ -327,6 +327,7 @@ impl City {
             p.initial_area.get_or_insert(before.width * before.depth);
         }
         self.extend_property(new, q.plot, kind);
+        self.note_business_move(old, new);
         if old == new {
             return;
         }

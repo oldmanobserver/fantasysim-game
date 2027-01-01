@@ -5,6 +5,7 @@ mod counter;
 mod daily;
 mod gatherings;
 mod habits;
+mod ledger;
 pub mod production;
 fn is_zero(v: &u64) -> bool {
     *v == 0
@@ -14,6 +15,8 @@ use std::collections::BTreeSet;
 #[derive(Default, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Economy {
+    #[serde(default, skip_serializing_if = "ledger::Records::empty")]
+    pub(super) records: ledger::Records,
     #[serde(default)]
     pub production: production::Production,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -458,6 +461,7 @@ impl City {
             self.world.rites.retain_sites(&sites);
             self.world.enterprises.retain_sites(&sites);
             self.world.society.retain_sites(&sites);
+            e.records.retire_missing(self);
             e.production.retain(&sites);
             e.learned_crafts
                 .retain(|who, _| e.residents.contains_key(who));
@@ -1223,6 +1227,7 @@ impl City {
                                 e.consumed += 1;
                             }
                             let kind = self.world.services.sites[&g.site].kind;
+                            e.records.visit(g.site, self.day(), self.minute(), id, None);
                             gathered.push((id, kind));
                         }
                         continue;
@@ -1382,6 +1387,8 @@ impl City {
                             }
                             let n = e.stock.entry(t).or_default();
                             r.basket = (*n).min(want);
+                            e.records
+                                .visit(t, self.day(), self.minute(), id, Some(r.basket));
                             *n -= r.basket;
                             // If a stall sold out, try a second market from
                             // here, without first returning empty-handed.
@@ -1530,6 +1537,7 @@ impl City {
             self.world.journals.gathered(id, kind, self.day());
         }
         for (who, home, site) in arrivals {
+            e.records.visit(site, self.day(), self.minute(), who, None);
             self.feast_arrival(&mut e, who, site);
             if !arenas.contains(&site) {
                 e.habits.entry(who).or_default().visit(site);
@@ -1788,6 +1796,7 @@ impl City {
             .all(|(&id, h)| e.residents.contains_key(&id) && h.valid())
             || !self.valid_guests()
             || !e.valid_tickets(self.world.ticks)
+            || !e.records.valid(self.day())
             || !e.life.valid(self)
             || e.tool_use.iter().any(|&n| n > 4)
             || e.spares > 1000

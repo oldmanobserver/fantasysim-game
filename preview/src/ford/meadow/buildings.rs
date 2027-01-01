@@ -756,6 +756,8 @@ fn capture_buildings() -> Result<(), Box<dyn std::error::Error>> {
         (inspector::Tab::People, "people"),
         (inspector::Tab::Visitors, "visitors"),
         (inspector::Tab::Business, "operations"),
+        (inspector::Tab::History, "history"),
+        (inspector::Tab::Property, "property"),
     ] {
         g.act(Button::InspectSite(inspector::Action::Tab(tab)));
         capture(&mut g, name);

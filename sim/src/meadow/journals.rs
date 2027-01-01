@@ -458,6 +458,7 @@ impl City {
         if ticks % 720 != 480 || ticks <= self.world.journals.last_tick {
             return;
         }
+        self.record_place_rosters();
         let day = self.day();
         let mut journal = std::mem::take(&mut self.world.journals);
         journal.last_tick = ticks;

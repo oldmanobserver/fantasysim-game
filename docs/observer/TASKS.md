@@ -1,5 +1,14 @@
 # Fantasy Observer | Session tracker
 
+## Building inspector | 1 January 2027
+
+Game base b36068b. The four local phases cover direct and directory inspection with explicit management (4de0f15), person and visitor rosters (d80d99b), accounts, supplies, watch, labels and tours (092c4fa), then persistent visitation and history. See Alder-Vale.md under Inspect a building, preview/src/ford/meadow/inspector.rs and its modules, and sim/src/meadow/economy/ledger.rs. No authored content changes. Existing planning and UI design edits in the two checkouts are separate.
+
+Phase 1 passed 395 preview tests after restoring Follow guard and requiring Manage property to add a flat. Phase 2 passed four inspector tests. Phase 3 passed seven focused tests and the GPU review. Phase 4 passed cargo test --locked --workspace (1,070 passed, 49 ignored), formatting and strict all-target workspace Clippy. After route and return-navigation refinements the preview library passed 401 tests with 12 ignored. The separate capture_buildings GPU run rendered the tavern in target/buildings-review at 1280 by 720. The optimized Windows build passed --visit-check (16 visits, catalogue and local response) and --metro-check.
+
+Staff and title observations are daily. Recent visits count local leisure and civic arrivals and grocery collections, including empty baskets. No per-shop grocery payments inferred from household budgets. Visiting town identities remain separate from local follow controls. History retains 32 detailed visits and 24 milestones per site and a seven-day frequency window. Independent play acceptance remains open for large-town label density, busy multi-storey properties, and regional visitors. Test a tavern from both map and directory, compare inside and outside guests, follow a patron and return, then save and reload across midnight.
+
+
 ## Lantern Street management | 1 January 2027
 
 Game base 828d1ee. Six local phases. 9e49ff7 prevents unintended edits and redirects independent trade. 1eb1b05 adds shared navigation and a map view. 10fc819 previews food policy. 379cc2c reviews road services. 9d6b8cf integrates street works, customs and regional freight. Phase 6 adds keyboard focus, guided confirmation, player documentation and GPU checks. The narrated lessons combine Apply and exit to preserve voice timing. See Lantern-Street.md, Alder-Vale.md, preview/src/ford/meadow/lantern.rs and its modules, panel, ribbon, tutorials and sim/src/meadow street, customs and utilities. No authored content or schema changes in fantasysim-items.

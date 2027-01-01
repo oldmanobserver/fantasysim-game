@@ -841,8 +841,11 @@ fn selection(c: &mut Canvas<Button>, g: &Meadow, project: impl Fn(V) -> Option<g
         .flatten()
         .max_by(|a, b| a.y.total_cmp(&b.y))
     {
-        c.panel([p.x - 35., p.y + 3., 70., 19.], BG);
-        c.center(p.x, p.y + 4., 0, "Selected", SELECTED);
+        let name =
+            buildings::business(&g.city, g.city.root(id)).unwrap_or_else(|| "Selected".into());
+        let width = super::super::ui::width(0, &name) + 14.;
+        c.panel([p.x - width * 0.5, p.y + 3., width, 19.], BG);
+        c.center(p.x, p.y + 4., 0, &name, SELECTED);
     }
 }
 

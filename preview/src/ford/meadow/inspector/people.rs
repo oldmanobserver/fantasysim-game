@@ -12,6 +12,9 @@ struct Guests {
     players: Vec<u64>,
 }
 
+pub(super) fn present(city: &City, id: Id) -> usize {
+    guests(city, id).here.len()
+}
 fn guests(city: &City, id: Id) -> Guests {
     let mut roster = Guests::default();
     let gate = city.service_road(id).or_else(|| city.door(id));
@@ -207,7 +210,7 @@ fn people(city: &City, id: Id, out: &mut Vec<Row>) {
     {
         let funded = city.job_limit(id);
         out.push(Row::text(format!(
-            "{funded} funded posts   {} vacant",
+            "Funded positions   {funded}     Vacancies   {}",
             funded.saturating_sub(assigned.len())
         )));
         if !w.enterprises.hiring {

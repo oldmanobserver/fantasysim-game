@@ -3,6 +3,7 @@ use super::super::ui::{Canvas, GOLD, SOFT, WHITE};
 use super::*;
 use Button::InspectSite as I;
 mod business;
+mod history;
 mod people;
 mod watch;
 pub(super) use watch::overlay;
@@ -14,6 +15,7 @@ pub(super) enum Tab {
     People,
     Visitors,
     Business,
+    History,
     Property,
 }
 #[derive(Clone, Copy, PartialEq)]
@@ -23,6 +25,7 @@ pub(super) enum Action {
     Site(Id),
     Person(u64),
     Track(u64),
+    Regulars,
     Labels,
     Watch,
     Tour,
@@ -34,16 +37,26 @@ pub(super) enum Action {
     Close,
     Back,
 }
+struct Location {
+    site: Id,
+    tab: Tab,
+    page: usize,
+    person: Option<u64>,
+    previous_page: usize,
+    regulars: bool,
+}
 #[derive(Default)]
 pub(super) struct State {
     manage: Option<Id>,
     watch: bool,
     pub(super) labels: bool,
     person: Option<u64>,
+    previous_page: usize,
+    regulars: bool,
     return_to: Option<Id>,
     tab: Tab,
     page: usize,
-    trail: Vec<(Id, Tab, usize)>,
+    trail: Vec<Location>,
 }
 impl State {
     pub(super) fn managing(&self, id: Id) -> bool {
@@ -91,11 +104,16 @@ pub(super) fn act(g: &mut Meadow, a: Action) {
         Action::Tab(tab) => {
             s.person = None;
             s.tab = tab;
+            s.regulars = false;
             s.page = 0;
         }
         Action::Page(n) => s.page = n,
         Action::Person(who) => {
+            if s.person.is_none() {
+                s.previous_page = s.page;
+            }
             s.person = Some(who);
+            s.page = 0;
             s.watch = false;
         }
         Action::Labels => s.labels = !s.labels,
@@ -118,7 +136,14 @@ pub(super) fn act(g: &mut Meadow, a: Action) {
             s.return_to = Some(id);
             g.act(Button::Journal(who));
         }
-        Action::Back if s.person.is_some() => s.person = None,
+        Action::Back if s.person.is_some() => {
+            s.person = None;
+            s.page = s.previous_page;
+        }
+        Action::Regulars => {
+            s.regulars = !s.regulars;
+            s.page = 0;
+        }
         Action::Return => unreachable!(),
         Action::Manage => {
             s.manage = Some(id);
@@ -145,17 +170,34 @@ pub(super) fn act(g: &mut Meadow, a: Action) {
                 if s.trail.len() >= 24 {
                     s.trail.remove(0);
                 }
-                s.trail.push((id, s.tab, s.page));
-                (to, Tab::Overview, 0)
+                s.trail.push(Location {
+                    site: id,
+                    tab: s.tab,
+                    page: s.page,
+                    person: s.person,
+                    previous_page: s.previous_page,
+                    regulars: s.regulars,
+                });
+                Location {
+                    site: to,
+                    tab: Tab::Overview,
+                    page: 0,
+                    person: None,
+                    previous_page: 0,
+                    regulars: false,
+                }
             } else {
                 let Some(prev) = s.trail.pop() else { return };
                 prev
             };
             let trail = std::mem::take(&mut s.trail);
-            g.act(Button::Locate(destination.0));
+            g.act(Button::Locate(destination.site));
             g.inspector.trail = trail;
-            g.inspector.tab = destination.1;
-            g.inspector.page = destination.2;
+            g.inspector.tab = destination.tab;
+            g.inspector.page = destination.page;
+            g.inspector.person = destination.person;
+            g.inspector.previous_page = destination.previous_page;
+            g.inspector.regulars = destination.regulars;
         }
     }
     g.hud = true;
@@ -233,6 +275,18 @@ fn details(c: &City, site: Id, who: u64) -> Vec<Row> {
         rows.push(Row::text(pay));
     }
     rows.push(Row::text(c.tastes_line(who)));
+    let destinations = c.favorite_destinations(who);
+    if !destinations.is_empty() {
+        rows.push(Row::heading("Most visited   /   Last 7 days"));
+        for (place, count) in destinations {
+            let name = format!("{}    {count} visits", title(c, place));
+            rows.push(if place == site {
+                Row::text(format!("{name} here"))
+            } else {
+                Row::site(name, place)
+            });
+        }
+    }
     rows
 }
 fn overview(g: &Meadow, id: Id) -> Vec<Row> {
@@ -302,15 +356,20 @@ fn overview(g: &Meadow, id: Id) -> Vec<Row> {
         }
     }
     if !c.world.lots.get(&id).is_some_and(|l| l.kind == Homes) {
-        let count = people::related(g, id).len();
+        let (count, unique) = c.visits_today(id);
         if count > 0 {
             rows.push(Row::link(
-                format!("Explore {count} connected residents"),
-                I(Action::Tab(Tab::People)),
+                format!("Today    {count} visits   /   {unique} people"),
+                I(Action::Tab(Tab::History)),
             ));
         }
     }
+    let register = g.building_register(id);
     let places = c.building_places(id);
+    let register_first = rows.len() % 9 == 8;
+    if register_first {
+        rows.push(Row::text(register.clone()));
+    }
     if !places.is_empty() {
         rows.push(Row::heading("Building capacity"));
         rows.extend(
@@ -319,7 +378,9 @@ fn overview(g: &Meadow, id: Id) -> Vec<Row> {
                 .map(|(name, n)| Row::text(format!("{name}    {n}"))),
         );
     }
-    rows.push(Row::text(g.building_register(id)));
+    if !register_first {
+        rows.push(Row::text(register));
+    }
     rows.extend(c.bonus_lines(id).into_iter().map(Row::text));
     rows
 }
@@ -367,7 +428,7 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) -> bool {
     let rect = [x - 12., top, 390., 605. - top];
     ribbon::frame(c, rect);
     c.buttons.push((rect, Button::Ignore));
-    c.fitted(x, top + 11., 282., 1, &title(city, id), GOLD);
+    c.fitted(x, top + 8., 282., 3, &title(city, id), GOLD);
     if !s.trail.is_empty() || s.person.is_some() {
         c.button(
             [x + 285., top + 7., 44., 26.],
@@ -399,12 +460,18 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) -> bool {
         (Tab::People, "People"),
         (Tab::Visitors, "Visitors"),
         (Tab::Business, "Operations"),
+        (Tab::History, "History"),
         (Tab::Property, "Property"),
     ];
-    let w = 368. / tabs.len() as f32;
+    let w = 368. / 3.;
     for (i, (tab, name)) in tabs.into_iter().enumerate() {
         c.button(
-            [x + i as f32 * w, top + 66., w - 3., 29.],
+            [
+                x + (i % 3) as f32 * w,
+                top + 62. + (i / 3) as f32 * 31.,
+                w - 3.,
+                28.,
+            ],
             name,
             I(Action::Tab(tab)),
             tab == s.tab,
@@ -414,16 +481,18 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) -> bool {
         details(city, id, who)
     } else if matches!(s.tab, Tab::People | Tab::Visitors) {
         people::rows(g, id, s.tab == Tab::Visitors)
+    } else if s.tab == Tab::History {
+        history::rows(city, id, s.regulars)
     } else if s.tab == Tab::Business {
         business::rows(g, id)
     } else {
         overview(g, id)
     };
-    let n = if home { 3 } else { 9 };
+    let n = if home { 2 } else { 9 };
     let pages = rows.len().div_ceil(n).max(1);
     let page = s.page.min(pages - 1);
     for (i, row) in rows.iter().skip(page * n).take(n).enumerate() {
-        let y = top + 105. + i as f32 * if home { 31. } else { 37. };
+        let y = top + 129. + i as f32 * 34.;
         if let Some(b) = row.action {
             c.button([x, y, 365., 28.], &row.label, b, false);
         } else {
@@ -486,6 +555,11 @@ mod tests {
         g.act(I(Action::Tab(Tab::Visitors)));
         g.act(I(Action::Page(1)));
         g.act(I(Action::Person(who)));
+        let home = g.city.world.economy.residents[&who].home;
+        g.act(I(Action::Site(home)));
+        assert_eq!(g.selected, Some(home));
+        g.act(I(Action::Back));
+        assert_eq!(g.inspector.person, Some(who));
         g.act(I(Action::Track(who)));
         assert!(g.observing());
         g.finish_observing(true);

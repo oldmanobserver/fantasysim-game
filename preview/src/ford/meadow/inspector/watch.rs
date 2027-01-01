@@ -12,7 +12,7 @@ pub(super) fn compact(c: &mut Canvas<Button>, g: &Meadow, site: Id) {
         0,
         &format!(
             "{} local guests    {} connected residents",
-            g.city.venue_attendance(site),
+            people::present(&g.city, site),
             people::related(g, site).len()
         ),
         SOFT,
@@ -59,6 +59,39 @@ pub(in crate::ford::meadow) fn overlay(
     let mut occupied: Vec<Vec2> = vec![];
     let end = g.city.service_road(site).or_else(|| g.city.door(site));
     let mut paths = 0;
+    // One backwards road search for the six dotted journeys. Reusing
+    // route_step at every dot would repeat the same search hundreds of times.
+    let mut next = Vec::new();
+    if let Some(gate) = end.filter(|&gate| {
+        gate < SIZE
+            && g.city.network[gate as usize] != SIZE
+            && local.iter().any(|p| p.1 == "Incoming")
+    }) {
+        let mut waiting: std::collections::BTreeSet<_> = local
+            .iter()
+            .filter(|p| p.1 == "Incoming")
+            .take(6)
+            .map(|p| g.city.world.economy.residents[&p.0].at)
+            .filter(|&at| {
+                at < SIZE
+                    && at != gate
+                    && g.city.network[at as usize] == g.city.network[gate as usize]
+            })
+            .collect();
+        let mut queue = std::collections::VecDeque::from([gate]);
+        next.resize(SIZE as usize, SIZE);
+        next[gate as usize] = gate;
+        while !waiting.is_empty() {
+            let Some(at) = queue.pop_front() else { break };
+            for tile in adjacent(at).chain(g.city.links(at, false)) {
+                if next[tile as usize] == SIZE && g.city.network[tile as usize] != SIZE {
+                    next[tile as usize] = at;
+                    waiting.remove(&tile);
+                    queue.push_back(tile);
+                }
+            }
+        }
+    }
     for (who, role) in local {
         let r = &g.city.world.economy.residents[&who];
         let tint = color(role);
@@ -70,7 +103,7 @@ pub(in crate::ford::meadow) fn overlay(
                     if at == gate || at >= SIZE {
                         break;
                     }
-                    let Some(next) = g.city.route_step(at, gate, false) else {
+                    let Some(&next) = next.get(at as usize).filter(|&&n| n < SIZE) else {
                         break;
                     };
                     if next == at {
