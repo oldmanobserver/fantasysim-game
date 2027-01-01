@@ -15,9 +15,86 @@ pub(super) struct State {
     pub walkers: RefCell<Vec<Walker>>,
     pub selected: Option<u64>,
     pub hover: Option<u64>,
+    click: Option<(u64, std::time::Instant)>,
+    saved: Option<(Camera, f32, f32, f32)>,
 }
 
 impl Meadow {
+    pub(super) fn observing(&self) -> bool {
+        self.observation.saved.is_some()
+    }
+    pub(super) fn start_observing(&mut self, id: u64) {
+        if !self.city.world.economy.residents.contains_key(&id) {
+            return;
+        }
+        self.release_focus();
+        self.observation.saved = Some((self.camera, self.zoom, self.flight.y, self.flight.goal));
+        self.observation.click = None;
+        self.observation.selected = Some(id);
+        self.follow = Some(Focus::Person(id));
+        self.zoom = self.zoom.clamp(4., 12.);
+        self.camera.pitch = self.camera.pitch.max(0.46);
+        self.hud = true;
+        self.actors = true;
+        self.mark = true;
+    }
+    pub(super) fn finish_observing(&mut self, restore: bool) {
+        if let Some((camera, zoom, y, goal)) = self.observation.saved.take() {
+            if restore {
+                self.camera = camera;
+                self.zoom = zoom;
+                self.flight.y = y;
+                self.flight.goal = goal;
+            }
+            self.follow = None;
+            self.observation.selected = None;
+            self.hud = true;
+            self.actors = true;
+            self.mark = true;
+        }
+    }
+    pub(super) fn track_walker(&mut self, dt: f32) {
+        let Some(id) = self.observation.selected else {
+            self.finish_observing(true);
+            return;
+        };
+        if self.follow != Some(Focus::Person(id)) {
+            self.finish_observing(false);
+            return;
+        }
+        let Some(r) = self
+            .city
+            .world
+            .economy
+            .residents
+            .get(&id)
+            .filter(|r| r.at < SIZE && r.next < SIZE)
+        else {
+            self.finish_observing(true);
+            self.message = "Resident no longer available".into();
+            return;
+        };
+        let y = height(floor(r.at)) + (height(floor(r.next)) - height(floor(r.at))) * self.clock;
+        self.flight.goal = y;
+        self.flight.y = y;
+        let p = self
+            .observation
+            .walkers
+            .borrow()
+            .iter()
+            .find(|w| w.id == id)
+            .map(|w| w.feet)
+            .unwrap_or_else(|| view::travel(self, r.at, r.next, self.clock, false));
+        let target =
+            p + V::Y * (0.2 - y - self.relief.rise(p) * (1. - y.abs() / 3.7).clamp(0., 1.));
+        let blend = if self.access.still || self.camera.target.distance_squared(target) > 100. {
+            1.
+        } else {
+            1. - (-15. * dt).exp()
+        };
+        self.camera.target = self.camera.target.lerp(target, blend);
+        self.mark = true;
+    }
     fn inspecting_walkers(&self) -> bool {
         self.tool == Inspect
             && self.tray == 0
@@ -102,6 +179,18 @@ impl Meadow {
         self.observation.hover = next;
     }
     pub(super) fn select_walker(&mut self, id: u64) {
+        let now = std::time::Instant::now();
+        if self.observation.selected == Some(id)
+            && self
+                .observation
+                .click
+                .is_some_and(|(last, at)| last == id && now.duration_since(at).as_millis() < 450)
+        {
+            self.start_observing(id);
+            return;
+        }
+        self.finish_observing(false);
+        self.observation.click = Some((id, now));
         self.access.immersive = false;
         self.release_focus();
         self.selected = None;
@@ -228,6 +317,27 @@ mod tests {
         g.cursor = (640., 360.);
         view::world_people(&mut g);
         g
+    }
+    #[test]
+    fn double_click_tracks_and_restores_while_paused() {
+        let mut g = street();
+        g.paused = true;
+        let before = g.camera;
+        let ticks = g.city.world.ticks;
+        g.left_button(true);
+        let id = g.observation.selected.unwrap();
+        g.left_button(false);
+        g.left_button(true);
+        assert!(g.observing() && g.follow == Some(Focus::Person(id)));
+        for _ in 0..20 {
+            g.tick(0.05);
+        }
+        assert_eq!(ticks, g.city.world.ticks);
+        assert!(g.camera.radius > 3.9);
+        g.act(Button::Follow(Focus::Person(id)));
+        assert!(!g.observing() && g.follow.is_none());
+        assert_eq!(g.camera.target, before.target);
+        assert_eq!(g.camera.radius, before.radius);
     }
     #[test]
     fn pick_visible_walker_before_road_and_respect_ui() {

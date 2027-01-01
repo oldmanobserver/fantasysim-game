@@ -1012,7 +1012,10 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
             }
             Clinic | School => "Place over unbuilt zones. Connect a road at the gold gate.",
             Erase => "Drag to clear land. Occupied homes and residents will be removed.",
-            Inspect => "Double-click to focus   Esc to leave   R / F height   Home surface",
+            Inspect if g.observing() => {
+                "Following resident    Wheel zoom    Middle drag to orbit    Esc to return"
+            }
+            Inspect => "Double-click a person to follow or a property to focus    Esc to leave",
         }
     };
     let strip = if ribbon::standard(g) { 615. } else { 653. };

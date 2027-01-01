@@ -825,9 +825,9 @@ pub fn brush(g: &Meadow) -> Mesh {
             let mut m = Mesh::default();
             m.ring(
                 (w.feet + V::Y * (0.015 - height(g.layer))).to_array(),
-                0.009,
-                0.15,
                 0.18,
+                0.15,
+                0.003,
                 20,
                 [1., 0.66, 0.08],
             );
@@ -1657,7 +1657,7 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
             continue;
         }
         let first = m.0.len();
-        if g.follow == Some(Focus::Person(id)) {
+        if g.follow == Some(Focus::Person(id)) && !g.observing() {
             m.ring(
                 (pos + V::Y * 0.77).to_array(),
                 0.01,

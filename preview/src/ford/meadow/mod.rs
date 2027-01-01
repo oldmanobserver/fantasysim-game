@@ -516,6 +516,7 @@ impl Meadow {
         self.flight.anchor = None;
         self.flight.destination = None;
         if n > 0.
+            && !self.observing()
             && self.flight.y.abs() < 0.1
             && self.flight.goal.abs() < 0.1
             && self.treetop.is_none()
@@ -605,6 +606,24 @@ impl Meadow {
         Ok(())
     }
     fn act(&mut self, b: Button) {
+        if let Button::Follow(Focus::Person(id)) = b {
+            if self.observation.selected == Some(id) && self.tray == 0 {
+                if self.observing() {
+                    self.finish_observing(true)
+                } else {
+                    self.start_observing(id)
+                }
+                return;
+            }
+        }
+        if self.observing()
+            && !matches!(
+                b,
+                Button::Play | Button::Speed | Button::Turn(_) | Button::Ignore | Button::Save
+            )
+        {
+            self.finish_observing(true);
+        }
         if matches!(
             b,
             Button::Tool(_)
@@ -1474,6 +1493,7 @@ impl Meadow {
                         self.select_walker(person);
                         return;
                     }
+                    self.finish_observing(false);
                     self.observation.selected = None;
                     if let Some(id) = self
                         .landmark()
@@ -1639,6 +1659,10 @@ impl Meadow {
                         return;
                     }
                     if self.in_district && self.tree_key(k, event.text.as_deref()) {
+                        return;
+                    }
+                    if k == Escape && self.observing() && !self.access.help {
+                        self.finish_observing(true);
                         return;
                     }
                     if self.access_key(k) {
@@ -1973,6 +1997,10 @@ impl Meadow {
                 }
             }
             self.actors = true;
+        }
+        if self.observing() {
+            self.track_walker(dt);
+            return;
         }
         if let Some(f) = self.follow {
             let e = &self.city.world.economy;
