@@ -1,0 +1,228 @@
+use super::*;
+fn street() -> Meadow {
+    let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
+    let mut g = Meadow::new(&t);
+    g.capture("vale_faces");
+    g.access.immersive = false;
+    g.tool = Inspect;
+    g.size = (1280, 720);
+    g.cursor = (640., 360.);
+    view::world_people(&mut g);
+    g
+}
+#[test]
+fn eye_camera_stays_at_scaled_head_and_hides_only_subject() {
+    let mut g = street();
+    let id = g.pick_walker().unwrap();
+    g.select_walker(id);
+    g.switch_view();
+    let full = view::world_people(&mut g);
+    let count = g.observation.walkers.borrow().len();
+    g.act(Button::Eyes);
+    assert!(g.first_person());
+    let hidden = view::world_people(&mut g);
+    assert!(hidden.0.len() < full.0.len() && !hidden.0.is_empty());
+    assert_eq!(g.observation.walkers.borrow().len(), count);
+    for (x, y) in [(0., 0.), (110., 180.), (-320., -240.)] {
+        g.turn_chase(x, y);
+        g.position_chase();
+        let cam = g.surface_camera();
+        let (s, c) = cam.yaw.sin_cos();
+        let (h, v) = cam.pitch.sin_cos();
+        let eye = cam.target + V::new(s * v, h, c * v) * cam.radius;
+        let walkers = g.observation.walkers.borrow();
+        let w = walkers.iter().find(|w| w.id == id).unwrap();
+        assert!(eye.distance(w.feet + V::Y * w.eyes) < 0.0001);
+    }
+    g.recenter_chase();
+    g.position_chase();
+    assert_eq!(g.camera.pitch, 0.);
+    g.finish_observing(true);
+    assert!(!g.first_person());
+}
+#[test]
+fn chase_shortens_before_a_tree() {
+    let mut g = street();
+    let id = g.pick_walker().unwrap();
+    let cell = tile(50, 48).unwrap();
+    g.city.world.strata.trees.insert(cell);
+    let mut feet = point(cell) + V::Z * 1.6;
+    feet.y += g.relief.rise(feet);
+    *g.observation.walkers.get_mut() = vec![Walker {
+        id,
+        feet,
+        layer: 0,
+        eyes: 0.5,
+        facing: V::Z,
+    }];
+    g.select_walker(id);
+    g.switch_view();
+    assert!(g.camera.radius < 1.4);
+    assert!(g.camera.radius >= 0.24);
+}
+#[test]
+fn chase_uses_displayed_pose_and_independent_orbit() {
+    let mut g = street();
+    let id = g.pick_walker().unwrap();
+    g.select_walker(id);
+    g.act(Button::Observe);
+    assert!(g.close_view());
+    let w = *g
+        .observation
+        .walkers
+        .borrow()
+        .iter()
+        .find(|w| w.id == id)
+        .unwrap();
+    assert!(g.camera.target.distance(w.feet + V::Y * w.eyes * 0.85) < 0.001);
+    let yaw = g.camera.yaw;
+    g.orbit = true;
+    g.drag_view(50., 0.);
+    g.zoom_by(2.);
+    g.position_chase();
+    assert!(g.camera.radius < 2.15 && (g.camera.yaw - yaw).abs() > 0.01);
+    g.switch_view();
+    assert!(g.first_person());
+    g.switch_view();
+    assert!(!g.close_view() && g.observing());
+}
+#[test]
+fn double_click_tracks_and_restores_while_paused() {
+    let mut g = street();
+    g.paused = true;
+    let before = g.camera;
+    let ticks = g.city.world.ticks;
+    g.left_button(true);
+    let id = g.observation.selected.unwrap();
+    g.left_button(false);
+    g.left_button(true);
+    assert!(g.observing() && g.follow == Some(Focus::Person(id)));
+    for _ in 0..20 {
+        g.tick(0.05);
+    }
+    assert_eq!(ticks, g.city.world.ticks);
+    assert!(g.camera.radius > 3.9);
+    g.act(Button::Follow(Focus::Person(id)));
+    assert!(!g.observing() && g.follow.is_none());
+    assert_eq!(g.camera.target, before.target);
+    assert_eq!(g.camera.radius, before.radius);
+}
+#[test]
+fn pick_visible_walker_before_road_and_respect_ui() {
+    let mut g = street();
+    let id = g.pick_walker().expect("street portrait");
+    g.left_button(true);
+    assert_eq!(g.observation.selected, Some(id));
+    panel::draw(&mut g);
+    assert!(g.buttons.iter().any(|(_, b)| *b == Button::Journal(id)));
+    g.cursor = (950., 270.);
+    assert!(g.pick_walker().is_none());
+    g.act(Button::Tool(Road));
+    assert!(g.observation.selected.is_none());
+    assert!(g.pick_walker().is_none());
+}
+
+#[test]
+fn watching_a_live_town_preserves_simulation_and_save() {
+    let mut g = street();
+    let mut reference = street().city;
+    let id = g.pick_walker().unwrap();
+    g.select_walker(id);
+    g.act(Button::Eyes);
+    assert!(g.toggle_camera_option(KeyCode::KeyV));
+    assert!(panel::draw(&mut g).is_empty());
+    g.toggle_camera_option(KeyCode::KeyV);
+    g.toggle_camera_option(KeyCode::KeyB);
+    g.paused = false;
+    g.clock = 0.;
+    for speed in [1, 4, 12] {
+        g.speed = speed;
+        for _ in 0..8 {
+            g.tick(0.25);
+            view::world_people(&mut g);
+            g.position_chase();
+            assert!(g.surface_camera().target.is_finite());
+            assert!(g.observing());
+        }
+        for _ in 0..speed * 2 {
+            reference.step();
+        }
+        g.switch_view();
+    }
+    assert_eq!(g.city.world, reference.world);
+    assert_eq!(g.city.encode().unwrap(), reference.encode().unwrap());
+    g.city.world.economy.residents.remove(&id);
+    g.tick(0.);
+    assert!(!g.observing() && g.follow.is_none());
+}
+
+#[test]
+#[ignore = "Offscreen resident camera review"]
+fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
+    use wgpu::{
+        BufferDescriptor, BufferUsages, ImageCopyBuffer, ImageDataLayout, Maintain, MapMode,
+    };
+    let mut g = street();
+    let terrain = serde_json::from_str(
+        r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#,
+    )?;
+    let mut gpu = pollster::block_on(Gpu::new(&wgpu::Instance::default(), None, terrain))?;
+    let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/resident-review");
+    std::fs::create_dir_all(&out)?;
+    let (w, h) = (1280, 720);
+    let color = gpu.texture(w, h, false);
+    let depth = gpu.texture(w, h, true);
+    g.render(&mut gpu, w, h);
+    let id = g.pick_walker().expect("visible resident");
+    g.select_walker(id);
+    g.cursor = (300., 550.);
+    g.paused = true;
+    for name in ["card", "overhead", "third", "first"] {
+        match name {
+            "card" => {}
+            "overhead" => g.start_observing(id),
+            _ => g.switch_view(),
+        }
+        for _ in 0..12 {
+            g.tick(0.05);
+        }
+        g.render(&mut gpu, w, h);
+        gpu.draw(&color, &depth, &g.surface_camera(), 12., g.time());
+        let buf = gpu.device.create_buffer(&BufferDescriptor {
+            label: None,
+            size: (w * h * 4) as u64,
+            usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut enc = gpu.device.create_command_encoder(&Default::default());
+        enc.copy_texture_to_buffer(
+            color.as_image_copy(),
+            ImageCopyBuffer {
+                buffer: &buf,
+                layout: ImageDataLayout {
+                    offset: 0,
+                    bytes_per_row: Some(w * 4),
+                    rows_per_image: None,
+                },
+            },
+            color.size(),
+        );
+        gpu.queue.submit(Some(enc.finish()));
+        let (tx, rx) = std::sync::mpsc::channel();
+        buf.slice(..).map_async(MapMode::Read, move |v| {
+            let _ = tx.send(v);
+        });
+        gpu.device.poll(Maintain::Wait);
+        rx.recv()??;
+        let data = buf.slice(..).get_mapped_range();
+        let path = out.join(format!("{name}.png"));
+        let mut png = png::Encoder::new(std::fs::File::create(path)?, w, h);
+        png.set_color(png::ColorType::Rgba);
+        {
+            let mut writer = png.write_header()?;
+            writer.write_image_data(&data)?;
+            writer.finish()?;
+        }
+    }
+    Ok(())
+}

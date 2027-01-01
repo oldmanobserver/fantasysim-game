@@ -1,5 +1,11 @@
 # Fantasy Observer | Session tracker
 
+## Resident Observation Mode | phases 1 through 4
+
+Game preview changes in preview/src/ford/meadow cover picking the visible street crowd, a resident card, double-click overhead follow, third-person orbit and first-person observation. See [controls](../../Alder-Vale.md#observe-a-resident). No simulation, save schema or companion fantasysim-items changes. Local commits aaa45b3, c5c4580 and 9b77b3c cover the first three phases. This entry accompanies phase four.
+
+Focused tests passed after each phase. Final checks passed for workspace formatting, strict preview Clippy across all targets, 250 preview library tests (7 ignored), and the release build. The observation filter with --include-ignored passed all seven checks, including the GPU capture in target/resident-review. Reviewed the card and three camera views. Compared simulation state and encoded save against independent steps at 1x, 4x and 12x. Human review remains open for camera comfort, dense streets, clipping near scenery and changes of elevation. Observation tracks outdoor residents. Continuous interior activities remain outside these phases.
+
 ## Local freight visuals
 
 Farm deliveries and gate wagons now draw a hauler with both hands anchored to the shafts. Local deliveries animate the stride during road movement. Regional drivers, delivery counts and simulation data are unchanged. No companion content changes. Formatting, strict preview Clippy, 244 preview library tests (6 ignored) and the release build passed. Reviewed a two-cart GPU sample. Live crowded-road review remains open.

@@ -43,6 +43,7 @@ use Use::*;
 #[derive(Clone, Copy, PartialEq)]
 enum Button {
     Observe,
+    Eyes,
     Alert(alerts::Action),
     Region(u8),
     RoadShape(u8),
@@ -613,6 +614,15 @@ impl Meadow {
         Ok(())
     }
     fn act(&mut self, b: Button) {
+        if b == Button::Eyes {
+            if !self.close_view() {
+                self.switch_view()
+            }
+            if !self.first_person() {
+                self.switch_view()
+            }
+            return;
+        }
         if b == Button::Observe {
             return self.switch_view();
         }
@@ -1175,7 +1185,7 @@ impl Meadow {
                 self.lantern_command(cmd)
             }
             Button::Civic(_) | Button::District(_) => unreachable!(),
-            Button::Observe => unreachable!(),
+            Button::Observe | Button::Eyes => unreachable!(),
             Button::Follow(f) => {
                 self.actors = true;
                 self.follow = if self.follow == Some(f) {
@@ -1683,6 +1693,9 @@ impl Meadow {
                         self.switch_view();
                         return;
                     }
+                    if self.toggle_camera_option(k) {
+                        return;
+                    }
                     if self.close_view()
                         && !matches!(
                             k,
@@ -1853,6 +1866,11 @@ impl Meadow {
             WindowEvent::MouseInput { button, state, .. } => {
                 let down = state.is_pressed();
                 match button {
+                    MouseButton::Middle if self.close_view() => {
+                        if down {
+                            self.recenter_chase()
+                        }
+                    }
                     MouseButton::Right | MouseButton::Middle => {
                         if down {
                             self.flight.destination = None;

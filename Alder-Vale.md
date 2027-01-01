@@ -852,6 +852,14 @@ Try a road with homes and commerce, leaving farms until later. Resume and watch 
 
 The order covers the next meal. It cannot undo a missed one. Only staffed markets can receive imports. Residents collect their share and carry it home. Restore broken routes, add local farms and switch back to local supply when the town can feed itself. Compare the next missed meal count and treasury balance.
 
+## Observe a resident
+
+In free build, press **I** and point at someone walking along a street. Click to see their name, activity, home and destination. On a crowded street, press **Space** to pause before selecting. Double-click the same person or choose **Follow resident** to track them from above. You can also choose **Third person** or **First person** directly on their card.
+
+**F4** cycles through third person, first person and overhead while a resident is selected. In either close view, hold the right mouse button and drag to look around. Middle-click to face forward again. Use the wheel to adjust third-person distance. **V** hides or restores the compact controls. In first person, **B** toggles gentle walking motion unless reduced motion is enabled. **Space** pauses and resumes. **Esc** stops observation and restores the previous camera.
+
+The resident keeps their own schedule. The camera tracks outdoor movement and may wait at the entrance during an indoor activity. Some people in the scenery, such as cart haulers, are part of a larger model and have no individual resident card.
+
 ## Visit your town
 
 Point to a busy street and press U to frame a nearby resident. This places the camera beside them and leaves the clock alone. Pause with Space to study a face or keep the town running to see people pass. Wheel zoom now reaches eye level. Press Y to visit the nearest developed surface farm with a pasture. Farms at least three tiles wide and three deep share their rear field between crops and grazing cattle and sheep. The animals animate with simulation time. They add no new economy rules or chores. Ctrl+Y still redoes an edit.

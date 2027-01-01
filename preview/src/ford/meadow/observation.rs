@@ -23,6 +23,9 @@ pub(super) struct State {
 
 struct Chase {
     overhead: Camera,
+    first: bool,
+    hidden: bool,
+    bob: bool,
     distance: f32,
     heading: f32,
     offset: f32,
@@ -34,8 +37,34 @@ impl Meadow {
     pub(super) fn close_view(&self) -> bool {
         self.observation.chase.is_some()
     }
+    pub(super) fn first_person(&self) -> bool {
+        self.observation.chase.as_ref().is_some_and(|c| c.first)
+    }
+    pub(super) fn toggle_camera_option(&mut self, key: KeyCode) -> bool {
+        let Some(c) = &mut self.observation.chase else {
+            return false;
+        };
+        match key {
+            KeyCode::KeyV => c.hidden = !c.hidden,
+            KeyCode::KeyB if c.first && !self.access.still => c.bob = !c.bob,
+            _ => return false,
+        }
+        self.hud = true;
+        true
+    }
+    pub(super) fn recenter_chase(&mut self) {
+        if let Some(chase) = &mut self.observation.chase {
+            chase.offset = 0.;
+            chase.pitch = if chase.first { 0. } else { 0.25 };
+            self.actors = true;
+        }
+    }
     pub(super) fn switch_view(&mut self) {
-        if let Some(chase) = self.observation.chase.take() {
+        if let Some(chase) = self.observation.chase.as_mut().filter(|c| !c.first) {
+            chase.first = true;
+            self.recenter_chase();
+            self.position_chase();
+        } else if let Some(chase) = self.observation.chase.take() {
             self.camera = chase.overhead;
             self.zoom = self.camera.radius;
         } else if let Some(id) = self.observation.selected {
@@ -49,6 +78,9 @@ impl Meadow {
             overhead.radius = self.zoom;
             self.observation.chase = Some(Chase {
                 overhead,
+                first: false,
+                hidden: false,
+                bob: false,
                 distance: 2.15,
                 heading: self.camera.yaw,
                 offset: 0.,
@@ -65,12 +97,16 @@ impl Meadow {
         let factor = self.sensitivity(false);
         if let Some(chase) = &mut self.observation.chase {
             chase.offset += x * factor * 0.007;
-            chase.pitch = (chase.pitch - y * factor * 0.005).clamp(0.04, 1.15);
+            chase.pitch = (chase.pitch - y * factor * 0.005)
+                .clamp(if chase.first { -1.2 } else { 0.04 }, 1.15);
             self.actors = true;
         }
     }
     pub(super) fn zoom_chase(&mut self, n: f32) {
         if let Some(chase) = &mut self.observation.chase {
+            if chase.first {
+                return;
+            }
             chase.distance = (chase.distance * (-n * 0.14).exp()).clamp(0.85, 5.);
             self.actors = true;
         }
@@ -95,7 +131,34 @@ impl Meadow {
         let (s, c) = yaw.sin_cos();
         let (h, v) = pitch.sin_cos();
         let back = V::new(s * v, h, c * v);
+        if chase.first {
+            // The engine orbits a target. Put that target one unit down the sightline.
+            let lift = if chase.bob
+                && !self.access.still
+                && self
+                    .city
+                    .world
+                    .economy
+                    .residents
+                    .get(&w.id)
+                    .is_some_and(|r| r.at != r.next)
+            {
+                0.008 * (self.time() * 1.24 * std::f32::consts::TAU * 2.).cos()
+            } else {
+                0.
+            };
+            let eye = w.feet + V::Y * (w.eyes + lift);
+            self.camera = Camera {
+                target: eye - back,
+                yaw,
+                pitch,
+                radius: 1.,
+            };
+            self.zoom = 1.;
+            return;
+        }
         let target = w.feet + V::Y * w.eyes * 0.85;
+        let blend = chase.blend;
         let mut radius = chase.distance;
         for i in 1..=(radius * 20.).ceil() as usize {
             let t = i as f32 * 0.05;
@@ -106,8 +169,7 @@ impl Meadow {
         }
         // Retract immediately at an obstacle, ease back when it clears.
         if radius > self.camera.radius {
-            radius = self.camera.radius
-                + (radius - self.camera.radius) * self.observation.chase.as_ref().unwrap().blend;
+            radius = self.camera.radius + (radius - self.camera.radius) * blend;
         }
         self.camera = Camera {
             target,
@@ -125,8 +187,10 @@ impl Meadow {
         if !self.city.world.economy.residents.contains_key(&id) {
             return;
         }
+        self.access.immersive = false;
         self.release_focus();
         self.observation.saved = Some((self.camera, self.zoom, self.flight.y, self.flight.goal));
+        self.flight.held = [false; 6];
         self.observation.click = None;
         self.observation.selected = Some(id);
         self.follow = Some(Focus::Person(id));
@@ -138,6 +202,10 @@ impl Meadow {
     }
     pub(super) fn finish_observing(&mut self, restore: bool) {
         if let Some((camera, zoom, y, goal)) = self.observation.saved.take() {
+            if self.close_view() {
+                self.orbit = false;
+                self.pan = false;
+            }
             self.observation.chase = None;
             if restore {
                 self.camera = camera;
@@ -413,9 +481,15 @@ pub(super) fn card(c: &mut Canvas<Button>, g: &Meadow) -> bool {
         );
     }
     c.button(
-        [x, 345., 308., 36.],
+        [x, 345., 150., 36.],
         "Third person   F4",
         Button::Observe,
+        false,
+    );
+    c.button(
+        [x + 158., 345., 150., 36.],
+        "First person",
+        Button::Eyes,
         false,
     );
     true
@@ -425,6 +499,9 @@ pub(super) fn compact(c: &mut Canvas<Button>, g: &Meadow) {
     let Some(id) = g.observation.selected else {
         return;
     };
+    if g.observation.chase.as_ref().is_some_and(|c| c.hidden) {
+        return;
+    }
     let m = g.city.minute();
     ribbon::frame(c, [178., 624., 924., 74.]);
     c.fitted(194., 635., 290., 0, &g.city.resident_name(id), GOLD);
@@ -436,7 +513,7 @@ pub(super) fn compact(c: &mut Canvas<Button>, g: &Meadow) {
         &format!("Day {}   {:02}:{:02}", g.city.day(), m / 60, m % 60),
         SOFT,
     );
-    c.text(501., 661., 0, "Middle drag to orbit", SOFT);
+    c.text(501., 661., 0, "Right drag to look", SOFT);
     c.button(
         [690., 642., 100., 36.],
         if g.paused { "Resume" } else { "Pause" },
@@ -445,7 +522,11 @@ pub(super) fn compact(c: &mut Canvas<Button>, g: &Meadow) {
     );
     c.button(
         [800., 642., 155., 36.],
-        "Overhead   F4",
+        if g.first_person() {
+            "Overhead   F4"
+        } else {
+            "First person   F4"
+        },
         Button::Observe,
         false,
     );
@@ -458,96 +539,4 @@ pub(super) fn compact(c: &mut Canvas<Button>, g: &Meadow) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    fn street() -> Meadow {
-        let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
-        let mut g = Meadow::new(&t);
-        g.capture("vale_faces");
-        g.access.immersive = false;
-        g.tool = Inspect;
-        g.size = (1280, 720);
-        g.cursor = (640., 360.);
-        view::world_people(&mut g);
-        g
-    }
-    #[test]
-    fn chase_shortens_before_a_tree() {
-        let mut g = street();
-        let id = g.pick_walker().unwrap();
-        let cell = tile(50, 48).unwrap();
-        g.city.world.strata.trees.insert(cell);
-        let mut feet = point(cell) + V::Z * 1.6;
-        feet.y += g.relief.rise(feet);
-        *g.observation.walkers.get_mut() = vec![Walker {
-            id,
-            feet,
-            layer: 0,
-            eyes: 0.5,
-            facing: V::Z,
-        }];
-        g.select_walker(id);
-        g.switch_view();
-        assert!(g.camera.radius < 1.4);
-        assert!(g.camera.radius >= 0.24);
-    }
-    #[test]
-    fn chase_uses_displayed_pose_and_independent_orbit() {
-        let mut g = street();
-        let id = g.pick_walker().unwrap();
-        g.select_walker(id);
-        g.act(Button::Observe);
-        assert!(g.close_view());
-        let w = *g
-            .observation
-            .walkers
-            .borrow()
-            .iter()
-            .find(|w| w.id == id)
-            .unwrap();
-        assert!(g.camera.target.distance(w.feet + V::Y * w.eyes * 0.85) < 0.001);
-        let yaw = g.camera.yaw;
-        g.orbit = true;
-        g.drag_view(50., 0.);
-        g.zoom_by(2.);
-        g.position_chase();
-        assert!(g.camera.radius < 2.15 && (g.camera.yaw - yaw).abs() > 0.01);
-        g.switch_view();
-        assert!(!g.close_view() && g.observing());
-    }
-    #[test]
-    fn double_click_tracks_and_restores_while_paused() {
-        let mut g = street();
-        g.paused = true;
-        let before = g.camera;
-        let ticks = g.city.world.ticks;
-        g.left_button(true);
-        let id = g.observation.selected.unwrap();
-        g.left_button(false);
-        g.left_button(true);
-        assert!(g.observing() && g.follow == Some(Focus::Person(id)));
-        for _ in 0..20 {
-            g.tick(0.05);
-        }
-        assert_eq!(ticks, g.city.world.ticks);
-        assert!(g.camera.radius > 3.9);
-        g.act(Button::Follow(Focus::Person(id)));
-        assert!(!g.observing() && g.follow.is_none());
-        assert_eq!(g.camera.target, before.target);
-        assert_eq!(g.camera.radius, before.radius);
-    }
-    #[test]
-    fn pick_visible_walker_before_road_and_respect_ui() {
-        let mut g = street();
-        let id = g.pick_walker().expect("street portrait");
-        g.left_button(true);
-        assert_eq!(g.observation.selected, Some(id));
-        panel::draw(&mut g);
-        assert!(g.buttons.iter().any(|(_, b)| *b == Button::Journal(id)));
-        g.cursor = (950., 270.);
-        assert!(g.pick_walker().is_none());
-        g.act(Button::Tool(Road));
-        assert!(g.observation.selected.is_none());
-        assert!(g.pick_walker().is_none());
-    }
-}
+mod tests;

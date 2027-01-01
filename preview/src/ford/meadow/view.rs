@@ -1690,9 +1690,12 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
                 id,
                 feet: pos + V::Y * height(layer),
                 layer,
-                eyes: scale * if dwarf { 1.35 } else { 1.65 },
+                eyes: scale * if dwarf { 1.361 } else { 1.665 },
                 facing: V::new(c, 0., s),
             });
+        if followed && g.first_person() {
+            continue;
+        }
         let phase = if r.at == r.next {
             g.time() * 0.21 + noise(seed)
         } else {
