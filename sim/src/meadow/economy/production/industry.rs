@@ -51,7 +51,25 @@ impl Production {
                 continue;
             };
             let (provider, who) = providers[index];
-            if self.mend(&mut c.world.finance, id, provider) {
+            // Repair scraps are a substitute for new cloth. Quote only open,
+            // connected suppliers with unreserved materials on the premises.
+            let supplier = [Rags, Thread, Cloth].into_iter().find_map(|g| {
+                self.lots
+                    .values()
+                    .find(|lot| {
+                        lot.good == g
+                            && lot.carrier.is_none()
+                            && lot.reserved.is_none()
+                            && c.world.finance.firms.contains_key(&lot.place)
+                            && c.district(lot.place) == c.district(id)
+                            && !c.premises(lot.place).closed
+                            && e.residents.values().any(|r| r.job == Some(lot.place))
+                    })
+                    .map(|l| (l.place, g))
+            });
+            if supplier.is_some_and(|(shop, material)| {
+                self.mend(&mut c.world.finance, id, provider, shop, material)
+            }) {
                 providers.swap_remove(index);
                 self.tailoring.insert(who, id);
                 let since = c.world.textiles.worn.get_mut(&id).unwrap();
@@ -64,7 +82,14 @@ impl Production {
         let demand = self.orders.get(&home).copied().unwrap_or_default();
         (1 + demand as usize / 4).min((area / 3).max(1))
     }
-    pub(super) fn mend(&mut self, f: &mut finance::Finance, client: Id, provider: Id) -> bool {
+    fn mend(
+        &mut self,
+        f: &mut finance::Finance,
+        client: Id,
+        provider: Id,
+        shop: Id,
+        material: Good,
+    ) -> bool {
         if client == provider
             || !f
                 .households
@@ -73,10 +98,13 @@ impl Production {
         {
             return false;
         }
-        let Some(a) = f.households.get_mut(&client).filter(|a| a.cash >= 1) else {
+        let price = if material == Cloth { 2 } else { 1 };
+        if f.households.get(&client).is_none_or(|a| a.cash <= price)
+            || !self.settle_sale(f, shop, client, material, price)
+        {
             return false;
-        };
-        a.cash -= 1;
+        }
+        f.households.get_mut(&client).unwrap().cash -= 1;
         f.households.get_mut(&provider).unwrap().cash += 1;
         let count = self.orders.entry(provider).or_default();
         *count = count.saturating_add(1);
@@ -90,11 +118,21 @@ fn alterations_need_a_paying_customer() {
     f.households.insert(2, Default::default());
     f.households.insert(3, Default::default());
     let mut p = Production::default();
-    assert!(!p.mend(f, 2, 3));
-    f.households.get_mut(&2).unwrap().cash = 4;
+    f.firms.insert(5, Default::default());
+    assert!(!p.mend(f, 2, 3, 5, Rags));
+    f.households.get_mut(&2).unwrap().cash = 8;
+    assert!(!p.mend(f, 2, 3, 5, Cloth));
+    let key = p.deposit(5, Rags, 4, 1);
+    assert!(p.reserve(key, 11));
+    assert!(!p.mend(f, 2, 3, 5, Rags));
+    assert_eq!(f.households[&2].cash, 8);
+    assert!(p.cancel(key, 11));
     for _ in 0..4 {
-        assert!(p.mend(f, 2, 3));
+        assert!(p.mend(f, 2, 3, 5, Rags));
     }
+    assert_eq!(f.firms[&5].cash, 4);
+    assert_eq!(f.households[&2].cash, 0);
+    assert!(p.balanced());
     assert_eq!(p.orders[&3], 4);
     assert_eq!(p.benches(3, 6), 2);
     assert_eq!(p.benches(3, 3), 1);
