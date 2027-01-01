@@ -359,7 +359,9 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
         let data = buf.slice(..).get_mapped_range();
         if matches!(name, "bakery_floor" | "family_floor" | "family_supper") {
             let colors: std::collections::BTreeSet<_> = data
-                .chunks_exact(4)
+                .as_chunks::<4>()
+                .0
+                .iter()
                 .step_by(13)
                 .map(|p| (p[0] / 32, p[1] / 32, p[2] / 32))
                 .collect();
