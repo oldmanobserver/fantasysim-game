@@ -69,6 +69,8 @@ use Good::*;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LotStock {
+    #[serde(default)]
+    price: i64,
     pub good: Good,
     pub units: u16,
     pub origin: Id,
@@ -83,6 +85,7 @@ pub struct LotStock {
 #[serde(default, deny_unknown_fields)]
 pub struct Production {
     hauls: BTreeMap<u64, u64>,
+    receipts: BTreeMap<Id, VecDeque<Receipt>>,
     picked: BTreeSet<u64>,
     pub(super) tended: BTreeMap<Id, u16>,
     pub auctions: u64,
@@ -109,6 +112,15 @@ pub struct Production {
     pub consumed: u64,
     pub lost: u64,
 }
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+struct Receipt {
+    day: u64,
+    from: Id,
+    units: u16,
+    good: Good,
+    paid: i64,
+    courier: u64,
+}
 impl Production {
     pub fn available(&self, at: Id, g: Good) -> u32 {
         self.lots
@@ -124,6 +136,7 @@ impl Production {
         self.lots.insert(
             self.next,
             LotStock {
+                price: 0,
                 good: g,
                 units: n,
                 origin: at,
@@ -164,6 +177,19 @@ impl Production {
         self.balanced()
             && self.tags < (1 << 48)
             && self.tended.values().all(|&n| n <= 720)
+            && self
+                .hauls
+                .iter()
+                .all(|(&id, key)| self.lots.get(key).is_some_and(|l| l.carrier == Some(id)))
+            && self
+                .picked
+                .iter()
+                .all(|key| self.lots.get(key).is_some_and(|l| l.carrier.is_some()))
+            && self.receipts.values().all(|v| {
+                v.len() <= 8
+                    && v.iter()
+                        .all(|r| r.day <= c.day() && r.from < SIZE && r.units > 0 && r.paid > 0)
+            })
             && self.shared_meals <= self.consumed
             && self.farms.iter().all(|(&site, f)| {
                 c.world
@@ -226,6 +252,7 @@ impl Production {
             .retain(|_, client| sites.get(client) == Some(&Homes));
         self.orders.retain(|id, _| sites.get(id) == Some(&Homes));
         self.mended.retain(|id, _| sites.get(id) == Some(&Homes));
+        self.receipts.retain(|site, _| sites.contains_key(site));
         self.finished.retain(|id, _| sites.contains_key(id));
         self.soil.retain(|id, _| sites.get(id) == Some(&Farms));
         self.tended.retain(|id, _| sites.get(id) == Some(&Farms));
@@ -250,6 +277,24 @@ impl Production {
 impl City {
     pub fn production_summary(&self, id: Id) -> String {
         let p = &self.world.economy.production;
+        if let Some((&who, _)) = p
+            .hauls
+            .iter()
+            .find(|(_, key)| p.lots.get(key).is_some_and(|l| l.owner == id))
+        {
+            if let Some(line) = p.order_line(who) {
+                return line;
+            }
+        }
+        if let Some(v) = p.receipts.get(&id).filter(|v| !v.is_empty()) {
+            let slot = self.world.ticks as usize / 10 % (v.len() + 1);
+            if let Some(r) = v.get(slot) {
+                return format!(
+                    "D{} +{} {:?} from {} · {} crowns",
+                    r.day, r.units, r.good, r.from, r.paid
+                );
+            }
+        }
         if let Some(&(mentor, student)) = p.lessons.get(&id) {
             return format!(
                 "{} teaching {} · {} / 8",

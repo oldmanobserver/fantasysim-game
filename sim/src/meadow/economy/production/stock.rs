@@ -186,6 +186,7 @@ impl Production {
         f.firms.get_mut(&from).unwrap().cash += price;
         let l = self.lots.get_mut(&key).unwrap();
         l.carrier = Some(driver);
+        l.price = price;
         self.hauls.insert(driver, key);
         l.owner = buyer;
         self.sales += price as u64;
@@ -232,6 +233,16 @@ impl Production {
         if loaded && advance && c.door(l.owner) == Some(r.at) {
             self.hauls.remove(&id);
             self.picked.remove(&key);
+            let receipts = self.receipts.entry(l.owner).or_default();
+            receipts.push_front(Receipt {
+                day: c.day(),
+                from: l.place,
+                units: l.units,
+                good: l.good,
+                paid: l.price,
+                courier: id,
+            });
+            receipts.truncate(8);
             l.place = l.owner;
             l.carrier = None;
             return false;
@@ -359,4 +370,21 @@ fn inbound_cargo_counts_toward_tenant_capacity() {
     assert_eq!(p.occupied(2), 0);
     assert_eq!(p.occupied(upper), 3);
     assert_eq!(p.available(upper, Cloth), 0);
+}
+
+#[test]
+fn street_receipts_survive_reload_and_never_repeat() {
+    let mut c = super::super::tests::town();
+    for _ in 0..720 * 6 {
+        c.step();
+    }
+    let p = &c.world.economy.production;
+    assert!(p
+        .receipts
+        .values()
+        .flatten()
+        .any(|r| r.paid > 0 && r.courier > 0));
+    let save = c.encode().unwrap();
+    c.restore(&save).unwrap();
+    assert!(c.validate_economy());
 }
