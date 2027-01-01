@@ -17,6 +17,7 @@ fn front_door_round_trip() {
     assert!(g.menu.latest().is_none());
     for page in [
         Root,
+        Visits,
         New,
         Lessons,
         Confirm(ExtendedTour),
@@ -36,6 +37,14 @@ fn front_door_round_trip() {
         }
     }
     g.enter(Root);
+    g.home_draw();
+    assert!(g.menu.buttons.iter().any(|b| b.1 == Go(Catalogue)));
+    g.choose_home(Go(Catalogue));
+    g.home_draw();
+    for a in [Festival, FieldTrip(0), FieldTrip(7), HouseWalk] {
+        assert!(g.menu.buttons.iter().any(|b| b.1 == a));
+    }
+    g.choose_home(Back);
     g.home_event(&WindowEvent::CloseRequested);
     assert!(!g.quitting() && g.menu.page == Confirm(Quit));
     g.choose_home(Back);

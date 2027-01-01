@@ -216,6 +216,7 @@ impl Meadow {
                 Atlas => "World Atlas",
                 Confirm(RealmOp(_)) => "Connected Realms",
                 Root => "Alder Vale",
+                Visits => "Visit the World",
                 New => "New Game",
                 Load => "Load Game",
                 Save => "Save Game",
@@ -251,8 +252,9 @@ impl Meadow {
                     y += 30.;
                 }
                 list.extend([
-                    ("New Game", Go(NewGame)),
-                    ("Tutorial chapters", Browse),
+                    ("New Settlement", Go(NewGame)),
+                    ("Visit the World", Go(Catalogue)),
+                    ("Tutorials", Browse),
                     ("Load Game", Go(LoadGame)),
                     ("Settings", Go(Tab(0))),
                     ("Quit", Quit),
@@ -275,6 +277,30 @@ impl Meadow {
                 c.center(305., 65., 3, title, WHITE);
                 c.rect([110., 116., 390., 1.], GOLD);
                 match m.page {
+                    Visits => {
+                        for (i, name) in visits::NAMES.iter().enumerate() {
+                            row(&mut c, 137. + i as f32 * 54., name, FieldTrip(i), f);
+                        }
+                        c.panel([632., 91., 470., 545.], PINE);
+                        c.text(656., 112., 1, "Explore a neighbourhood", GOLD);
+                        for (i, (label, action)) in [
+                            ("Match Day", Festival),
+                            ("House Walk", HouseWalk),
+                            ("Living Street", LivingStreet),
+                            ("Architecture", Architecture),
+                            ("Neighbours", Neighbours),
+                        ]
+                        .into_iter()
+                        .enumerate()
+                        {
+                            c.button(
+                                [656., 151. + i as f32 * 76., 418., 46.],
+                                label,
+                                action,
+                                f == Some(c.buttons.len()),
+                            );
+                        }
+                    }
                     New if m.expedition_setup => {
                         use observer_sim::meadow::{settlers::Scenario, survey, PEOPLES};
                         row(&mut c, 135., Scenario::ALL[m.origin].label(), Origin, f);
@@ -513,6 +539,16 @@ impl Meadow {
             && !self.guided()
             && self.studio.draft.is_none()
         {
+            if m.page == Root {
+                c.panel([632., 120., 470., 115.], PINE);
+                c.text(656., 137., 1, "Free Play", GOLD);
+                c.button(
+                    [656., 172., 418., 43.],
+                    "Start empty town",
+                    Start(false),
+                    f == Some(c.buttons.len()),
+                );
+            }
             c.panel([632., 261., 470., 153.], PINE);
             c.text(656., 282., 1, "Connected Realms", GOLD);
             c.text(656., 315., 0, "Build and link independent towns.", WHITE);
@@ -656,6 +692,16 @@ impl Meadow {
         } else if m.page == New {
             c.panel([632., 91., 470., 153.], PINE);
             c.text(656., 112., 1, "Free Play arrivals", GOLD);
+            if m.page == Root {
+                c.panel([632., 120., 470., 115.], PINE);
+                c.text(656., 137., 1, "Free Play", GOLD);
+                c.button(
+                    [656., 172., 418., 43.],
+                    "Start empty town",
+                    Start(false),
+                    f == Some(c.buttons.len()),
+                );
+            }
             c.panel([632., 261., 470., 153.], PINE);
             c.text(656., 282., 1, "Free Play region", GOLD);
             c.text(

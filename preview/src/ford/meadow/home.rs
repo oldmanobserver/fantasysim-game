@@ -17,6 +17,7 @@ enum Page {
     #[default]
     Closed,
     Root,
+    Visits,
     Atlas,
     Lessons,
     New,
@@ -63,6 +64,7 @@ enum Action {
 }
 #[derive(Clone, Copy, PartialEq)]
 enum PageLink {
+    Catalogue,
     NewGame,
     LoadGame,
     SaveGame,
@@ -591,6 +593,7 @@ impl Meadow {
                 }
                 Err(e) => self.menu.note = e,
             },
+            Go(Catalogue) => self.enter(Visits),
             Go(NewGame) => {
                 self.menu.expedition_setup = false;
                 self.enter(New)
