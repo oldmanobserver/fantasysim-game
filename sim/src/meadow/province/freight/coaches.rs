@@ -224,7 +224,9 @@ impl City {
             .take(5)
             .map(|r| {
                 let (s, i) = r.next();
-                let status = if r.at_bay() {
+                let status = if r.index == 0 && r.wait > 0 {
+                    "Harness"
+                } else if r.at_bay() {
                     "Bay"
                 } else if !(self.regional_city(s).is_some_and(|c| open(c, i))
                     || matches!(r.outing, passengers::Outing::Barge) && river_tile(i))
@@ -581,7 +583,8 @@ impl City {
             if r.returning {
                 r.index = r.index.saturating_sub(1);
                 if r.index == 0 {
-                    if let Some(v) = r.vehicle.take() {
+                    if let Some(mut v) = r.vehicle.take() {
+                        v.rest_until = self.region_tick() + 15 + (r.road.len() as u64 / 6);
                         let c = if site == self.district_number() {
                             &mut *self
                         } else {

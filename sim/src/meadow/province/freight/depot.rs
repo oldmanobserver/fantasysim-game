@@ -11,6 +11,8 @@ pub(in crate::meadow) struct Conveyance {
     pub(super) team: Animal,
     pub(super) remaining: u32,
     pub(super) barge: bool,
+    pub(super) fodder: u16,
+    pub(super) rest_until: u64,
 }
 impl Conveyance {
     pub(super) fn sound(&self) -> bool {
@@ -46,11 +48,14 @@ impl City {
                     nursing: 0,
                 },
                 remaining: 4096,
+                fodder: 8,
+                rest_until: 0,
                 barge,
             });
         }
     }
     pub(super) fn checkout(&mut self, from: u16, coach: bool, barge: bool) -> Option<Conveyance> {
+        let now = self.region_tick();
         let c = if self.district_number() == from {
             self
         } else {
@@ -58,13 +63,27 @@ impl City {
         };
         let body = if coach { Good::Coach } else { Good::Wagon };
         let yard = &mut c.world.creator.depot;
-        if let Some(i) = yard
-            .iter()
-            .position(|v| v.body == body && v.barge == barge && v.sound())
-        {
+        let p = &mut c.world.economy.production;
+        let hay = p
+            .lots
+            .values()
+            .find(|l| l.good == Good::Hay && p.available(l.place, Good::Hay) > 0)
+            .map(|l| l.place);
+        if let Some(i) = yard.iter().position(|v| {
+            v.body == body
+                && v.barge == barge
+                && v.sound()
+                && now >= v.rest_until
+                && (v.fodder > 0 || hay.is_some())
+        }) {
+            if yard[i].fodder > 0 {
+                yard[i].fodder -= 1;
+            } else if !p.take_goods(hay?, Good::Hay, 1) {
+                return None;
+            }
             return Some(yard.remove(i));
         }
-        let p = &mut c.world.economy.production;
+        let hay = hay?;
         let site = |g| {
             p.lots
                 .values()
@@ -81,7 +100,8 @@ impl City {
         let farm = p.farms.keys().find(|&&f| p.spare_horses(f) > 0).copied()?;
         let mut trial = p.clone();
         let team = trial.take_horse(farm)?;
-        if !trial.take_goods(place, body, 1)
+        if !trial.take_goods(hay, Good::Hay, 1)
+            || !trial.take_goods(place, body, 1)
             || !trial.take_goods(tack, Good::Tack, 1)
             || hull.is_some_and(|h| !trial.take_goods(h, Good::Boards, 12))
         {
@@ -94,6 +114,8 @@ impl City {
             builder: place,
             team,
             remaining: 4096,
+            fodder: 0,
+            rest_until: 0,
             barge,
         })
     }
@@ -107,6 +129,26 @@ fn a_vehicle_cannot_be_checked_out_twice() -> Result<(), String> {
     assert!(city.checkout(from, false, false).is_none());
     city.enter_district(from)?;
     city.world.creator.depot.push(first.clone());
-    assert_eq!(city.checkout(from, false, false), Some(first));
+    let mut expected = first;
+    expected.fodder -= 1;
+    assert_eq!(city.checkout(from, false, false), Some(expected));
+    Ok(())
+}
+
+#[test]
+fn rest_and_fodder_gate_a_second_departure() -> Result<(), String> {
+    let (mut city, from, _) = market::pair()?;
+    let mut team = city.checkout(from, false, false).unwrap();
+    team.rest_until = city.region_tick() + 5;
+    city.enter_district(from)?;
+    city.world.creator.depot.push(team);
+    assert!(city.checkout(from, false, false).is_none());
+    for _ in 0..5 {
+        city.step();
+    }
+    let mut v = city.checkout(from, false, false).unwrap();
+    v.fodder = 0;
+    city.world.creator.depot.push(v);
+    assert!(city.checkout(from, false, false).is_none());
     Ok(())
 }
