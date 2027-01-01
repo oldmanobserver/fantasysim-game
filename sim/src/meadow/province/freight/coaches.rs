@@ -272,7 +272,9 @@ impl City {
             .rigs()
             .iter()
             .find(|r| r.road[0].0 == home && r.driver == Some(id))?;
-        Some(if r.index == 0 && r.returning {
+        Some(if self.approaching(r).is_some() {
+            "Walking to stable"
+        } else if r.index == 0 && r.returning {
             "Unhitching and watering"
         } else if r.at_bay() {
             "Tending team at stop"
@@ -371,7 +373,13 @@ impl City {
                     && self.institution_job(id).is_none()
                     && self.district(r.home) == Some(self.network[depot as usize])
             })
-            .min_by_key(|&(&id, r)| (r.job.is_some(), r.at.abs_diff(depot), id))
+            .min_by_key(|&(&id, r)| {
+                (
+                    r.job.is_some(),
+                    (r.at % SIDE).abs_diff(depot % SIDE) + (r.at / SIDE).abs_diff(depot / SIDE),
+                    id,
+                )
+            })
             .map(|(&id, _)| id)
     }
     pub(in crate::meadow::province) fn crew_matches(&self) -> bool {
@@ -435,17 +443,42 @@ impl City {
             })
             .collect()
     }
+    // A reserved resident is off the ordinary work roster while walking to the yard.
+    fn approaching(&self, r: &Rig) -> Option<(u16, u64, u16, Id)> {
+        let (site, gate) = r.road[0];
+        let id = r.driver?;
+        if r.returning || r.index != 0 {
+            return None;
+        }
+        let person = self.regional_city(site)?.world.economy.residents.get(&id)?;
+        (person.at != gate).then_some((site, id, site, person.at))
+    }
+    pub fn walking_drivers(&self) -> Vec<(u16, u64, u16, Id)> {
+        self.rigs()
+            .iter()
+            .filter_map(|r| self.approaching(r))
+            .collect()
+    }
     pub fn regional_drivers(&self) -> Vec<(u16, u64, u16, Id)> {
         self.rigs()
             .iter()
-            .filter_map(|r| Some((r.road[0].0, r.driver?, r.current().0, r.current().1)))
+            .filter_map(|r| {
+                self.approaching(r)
+                    .or(Some((r.road[0].0, r.driver?, r.current().0, r.current().1)))
+            })
             .collect()
     }
     pub fn local_drivers(&self) -> Vec<Option<u64>> {
         self.rigs()
             .iter()
             .filter(|r| r.current().0 == self.district_number())
-            .map(|r| r.driver)
+            .map(|r| {
+                if self.approaching(r).is_some() {
+                    None
+                } else {
+                    r.driver
+                }
+            })
             .collect()
     }
     pub fn regional_riders(&self) -> Vec<(u16, u64, u16, Id)> {
@@ -480,7 +513,8 @@ impl City {
                 }
                 let (town, j) = r.next();
 
-                let to = if r.vehicle.as_ref().is_none_or(|v| v.remaining > 0)
+                let to = if self.approaching(r).is_none()
+                    && r.vehicle.as_ref().is_none_or(|v| v.remaining > 0)
                     && site == town
                     && !queued
                     && (r.accessible(self, j)
@@ -501,6 +535,26 @@ impl City {
             })
             .collect()
     }
+}
+#[test]
+fn walk_to_harness() -> Result<(), String> {
+    let (mut c, home, _) = market::pair()?;
+    c.clear_markets();
+    let r = &c.rigs()[0];
+    let id = r.driver.unwrap();
+    let gate = r.road[0].1;
+    let t = c.province.as_mut().unwrap().others.get_mut(&home).unwrap();
+    let start = adjacent(gate).find(|&i| open(t, i)).unwrap();
+    let person = t.world.economy.residents.get_mut(&id).unwrap();
+    person.at = start;
+    person.next = start;
+    assert_eq!(c.walking_drivers(), vec![(home, id, home, start)]);
+    assert_eq!(c.stable_duty(home, id), Some("Walking to stable"));
+    c.advance_fleet();
+    assert!(c.walking_drivers().is_empty());
+    assert_eq!(c.rigs()[0].index, 0);
+    assert_eq!(c.stable_duty(home, id), Some("Harnessing team"));
+    Ok(())
 }
 #[test]
 fn crew_is_one_real_resident_per_route() -> Result<(), String> {
@@ -643,14 +697,32 @@ fn driver_pay_comes_from_actual_departure_town() -> Result<(), String> {
     c.restore(&c.encode()?)?;
     Ok(())
 }
+#[cfg(test)]
+fn arrive_for_duty(c: &mut City) {
+    for _ in 0..120 {
+        if c.walking_drivers().is_empty() {
+            return;
+        }
+        c.advance_fleet();
+    }
+    panic!("Assigned driver never reached stable");
+}
 #[test]
 fn loaded_teams_on_one_lane_stagger_departure() -> Result<(), String> {
     let (mut c, _, _) = market::pair()?;
     c.clear_markets();
+    arrive_for_duty(&mut c);
+    let (home, gate) = c.rigs()[0].road[0];
+    c.enter_district(home)?;
+    let relief = c.coachman(gate, &[]).unwrap();
+    c.world.passengers.insert(relief);
+    let row = c.world.economy.residents.get_mut(&relief).unwrap();
+    row.at = gate;
+    row.next = gate;
     let fleet = &mut c.province.as_mut().unwrap().state.traffic.fleet;
     fleet[0].wait = 0;
     let mut b = fleet[0].clone();
-    b.driver = None;
+    b.driver = Some(relief);
     fleet.push(b);
     c.enter_district(c.rigs()[0].current().0)?;
     let preview = c.local_vehicles_at(0.5);
@@ -778,6 +850,28 @@ impl City {
                 {
                     return true;
                 }
+            }
+            if r.vehicle.is_some() && r.driver.is_none() {
+                return true;
+            }
+            if let Some((home, id, _, at)) = self.approaching(r) {
+                let c = if home == self.district_number() {
+                    &mut *self
+                } else {
+                    self.province
+                        .as_mut()
+                        .unwrap()
+                        .others
+                        .get_mut(&home)
+                        .unwrap()
+                };
+                if let Some(next) = c.route_step(at, r.road[0].1, false) {
+                    let person = c.world.economy.residents.get_mut(&id).unwrap();
+                    person.at = next;
+                    person.next = next;
+                    r.wait = r.wait.saturating_sub(1).max(1);
+                }
+                return true;
             }
             if r.wait > 0 {
                 r.wait -= 1;
@@ -962,6 +1056,7 @@ fn night_and_grade_slow_a_loaded_team_on_dirt() {
 fn broken_axle_keeps_its_load_and_driver_through_reload() -> Result<(), String> {
     let (mut c, from, to) = market::pair()?;
     c.clear_markets();
+    arrive_for_duty(&mut c);
     let r = &mut c.province.as_mut().unwrap().state.traffic.fleet[0];
     r.wait = 0;
     r.vehicle.as_mut().unwrap().remaining = 1;
@@ -998,6 +1093,7 @@ fn driver_remains_assigned_until_the_team_is_unhitched() -> Result<(), String> {
     let (mut c, from, _) = market::pair()?;
     c.clear_markets();
     let id = c.regional_drivers()[0].1;
+    arrive_for_duty(&mut c);
     assert_eq!(c.stable_duty(from, id), Some("Harnessing team"));
     for _ in 0..150 {
         c.step();

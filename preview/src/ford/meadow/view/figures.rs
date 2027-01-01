@@ -1045,7 +1045,12 @@ fn cart_body(m: &mut Mesh, travel: f32, full: bool, near: bool) {
 }
 
 pub(super) fn coaches(g: &Meadow, m: &mut Mesh) {
-    for (origin, id, site, cell) in g.city.regional_mechanics() {
+    for (origin, id, site, cell) in g
+        .city
+        .regional_mechanics()
+        .into_iter()
+        .chain(g.city.walking_drivers())
+    {
         if site != g.city.district_number() {
             continue;
         }
