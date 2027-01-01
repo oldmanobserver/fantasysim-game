@@ -828,11 +828,14 @@ impl City {
     }
     pub fn venue_attendance(&self, id: Id) -> u32 {
         let Some(place) = self.door(id) else { return 0 };
+        let players = self.active_players();
         self.world
             .economy
             .residents
-            .values()
-            .filter(|r| r.leisure && r.target == Some(id) && r.at == place)
+            .iter()
+            .filter(|(who, r)| {
+                !players.contains_key(who) && r.leisure && r.target == Some(id) && r.at == place
+            })
             .count() as u32
     }
     pub fn venue_lines(&self, id: Id) -> Vec<String> {

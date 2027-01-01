@@ -337,6 +337,13 @@ pub(super) fn package(m: &mut Mesh, dwarf: bool) {
         block(m, p + V::Z * (0.15 * s), 0.39, 0.435, 0.055, CREAM);
     }
 }
+pub(super) fn athlete_position(k: services::Kind, t: f32, slot: usize) -> Option<V> {
+    match k {
+        services::Kind::Stadium => athletes::stadium_positions(t).get(slot).copied(),
+        services::Kind::Arena => athletes::formation(t).get(slot).copied(),
+        _ => None,
+    }
+}
 pub(super) fn pro_match(m: &mut Mesh, t: f32) {
     athletes::professional(m, t);
 }

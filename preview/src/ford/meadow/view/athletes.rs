@@ -44,7 +44,7 @@ fn athlete(m: &mut Mesh, p: V, c: Color, face: V, stride: f32, hands: [V; 2]) {
 
 // Two keepers and four wings. Travel along staggered lanes so a
 // change of possession can never place opponents in the same spot.
-fn formation(t: f32) -> [V; 6] {
+pub(super) fn formation(t: f32) -> [V; 6] {
     std::array::from_fn(|i| {
         let s = if i % 2 == 0 { -1. } else { 1. };
         let wave = (t * 0.78).sin();
@@ -75,7 +75,7 @@ pub(super) fn skyball(m: &mut Mesh, t: f32) {
 
 // Two backs, two wide midfielders, two attacking wings and a keeper.
 // Both sides move upfield together and retreat as possession turns.
-fn stadium_positions(t: f32) -> [V; 14] {
+pub(super) fn stadium_positions(t: f32) -> [V; 14] {
     std::array::from_fn(|i| {
         let s = if i % 2 == 0 { -1. } else { 1. };
         let role = i / 2;

@@ -90,6 +90,22 @@ pub(in crate::ford::meadow) struct Audience {
 }
 
 impl Audience {
+    pub(in crate::ford::meadow::view) fn player(
+        &self,
+        site: Id,
+        t: f32,
+        slot: usize,
+    ) -> Option<(V, V)> {
+        let frame = self.frames.get(&site)?;
+        let p = frame.world(court(
+            frame.kind,
+            social::athlete_position(frame.kind, t, slot)?,
+        ));
+        Some((
+            p,
+            ((frame.center - p) * V::new(1., 0., 1.)).normalize_or_zero(),
+        ))
+    }
     pub(in crate::ford::meadow::view) fn prepare(&mut self, g: &Meadow, m: Option<&mut Mesh>) {
         let now = g.city.world.ticks;
         if now < self.tick {
@@ -110,7 +126,11 @@ impl Audience {
             }
         }
         // Retain occupied tickets when a visitor with a lower ID arrives.
+        let players = g.city.active_players();
         self.passes.retain(|id, p| {
+            if players.contains_key(id) {
+                return false;
+            }
             let Some(site) = g.city.world.services.sites.get(&p.site) else {
                 return false;
             };
@@ -392,6 +412,15 @@ fn match_day_places_the_actual_crowd_on_the_raised_arena() -> Result<(), String>
         let seat = ticket(Kind::Stadium, pass.seat, false).unwrap();
         assert!((walker.feet.y - base - seat.y).abs() < 0.001);
         seated += 1;
+    }
+    for (id, (site, slot)) in g.city.active_players() {
+        if site == arena {
+            let position = audience.player(site, g.time(), slot).unwrap().0;
+            let mut found = walkers.iter().filter(|w| w.id == id);
+            assert_eq!(found.next().unwrap().feet, position);
+            assert!(found.next().is_none());
+            assert!(!audience.passes.contains_key(&id));
+        }
     }
     assert!(seated > 0);
     assert_eq!(g.city.venue_attendance(arena), seated);

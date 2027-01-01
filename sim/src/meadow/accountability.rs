@@ -109,6 +109,13 @@ impl City {
                 return Some(format!("{job} / Map {map} at {at} / from {origin}"));
             }
         }
+        if let Some((site, slot)) = home.active_players().get(&id) {
+            return Some(format!(
+                "Map {origin} / {} / Player {}",
+                home.venue_name(*site),
+                slot + 1
+            ));
+        }
         Some(format!(
             "Map {origin} / {} to {}",
             resident.at, resident.next

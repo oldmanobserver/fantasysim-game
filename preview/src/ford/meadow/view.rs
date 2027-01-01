@@ -1653,7 +1653,29 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
     };
     let mut crowd = Vec::new();
     let mut walkers = Vec::new();
+    let players = g.city.active_players();
     for (&id, r) in &e.residents {
+        if let Some(&(site, slot)) = players.get(&id) {
+            if let Some((feet, facing)) = audience.player(site, g.time(), slot) {
+                if layer == 0 {
+                    if let Some(list) = &mut poses {
+                        list.push((feet, facing));
+                    } else {
+                        g.observation
+                            .walkers
+                            .borrow_mut()
+                            .push(observation::Walker {
+                                id,
+                                feet,
+                                facing,
+                                layer,
+                                eyes: 0.51,
+                            });
+                    }
+                }
+                continue;
+            }
+        }
         if r.at >= SIZE
             || r.next >= SIZE
             || floor(r.at) != layer
