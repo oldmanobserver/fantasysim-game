@@ -1542,4 +1542,30 @@ mod tests {
         }
         assert!(variants.len() >= 3);
     }
+    #[test]
+    fn cottage_eaves_and_bays_stay_within_narrow_lots() {
+        for id in 0..96 {
+            for depth in [1., 2., 3.] {
+                let mut m = Mesh::default();
+                grounds::draw(
+                    &mut m,
+                    V::ZERO,
+                    Homes,
+                    id,
+                    (1., depth),
+                    false,
+                    Facade {
+                        grade: (id % 4) as u8,
+                        ..Default::default()
+                    },
+                );
+                for v in &m.0 {
+                    assert!(
+                        v[0].abs() <= 1. && (1. - 2. * depth..=1.).contains(&v[2]),
+                        "{id} depth {depth} {v:?}"
+                    );
+                }
+            }
+        }
+    }
 }

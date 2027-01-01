@@ -256,7 +256,14 @@ pub(super) fn reveal(g: &Meadow, m: &mut Mesh, start: usize, p: V, id: Id, front
             if room.kind == Homes {
                 let margin = if offset.y > 0.48 { 0.71 } else { 0.096 };
                 return offset.x.abs() < footprint.half.x + margin
-                    && offset.z.abs() < footprint.half.z + margin;
+                    && offset.z.abs()
+                        < footprint.half.z
+                            + if offset.z > 0. {
+                                // The projecting bay, shutters and flower box extend beyond the sill.
+                                margin.max(0.305)
+                            } else {
+                                margin
+                            };
             }
             let margin = if room.kind.special() { 1.04 } else { 1.14 };
             offset.x.abs() < margin && offset.z.abs() < margin

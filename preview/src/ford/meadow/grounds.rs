@@ -527,11 +527,18 @@ pub(super) fn draw(
                 let z = v[2] - q.z;
                 let side = ((x.abs() - 0.23) / 0.5).clamp(0., 1.);
                 let overhang = (z.abs() - 0.625).max(0.);
-                v[0] += x.signum() * side * (dwelling.half.x - 0.73);
+                // On a single frontage only 0.2 units remain for shutters,
+                // balcony trim and the eaves. Compress just those projections.
+                let trim = if w < 2. {
+                    0.42 * (x.abs() - 0.73).max(0.)
+                } else {
+                    0.
+                };
+                v[0] += x.signum() * (side * (dwelling.half.x - 0.73) - trim);
                 v[2] = q.z
                     + z.signum()
                         * (z.abs().min(0.625) * dwelling.half.z / 0.625
-                            + overhang * if d < 2. && z < 0. { 0.28 } else { 0.85 });
+                            + overhang * if d < 2. && z < 0. { 0.21 } else { 0.85 });
             }
         }
         _ => house(

@@ -11,6 +11,7 @@ struct Place {
     at: V,
     facing: V,
     activity: &'static str,
+    seated: bool,
 }
 impl Place {
     fn standing(at: V, facing: V, activity: &'static str) -> Self {
@@ -19,6 +20,7 @@ impl Place {
             at,
             facing,
             activity,
+            seated: false,
         }
     }
     fn sleep(self) -> bool {
@@ -122,6 +124,7 @@ fn assign(
                     at,
                     facing: V::Z,
                     activity: action,
+                    seated: false,
                 },
             );
         }
@@ -140,7 +143,10 @@ fn assign(
             "Cooking" => (plan.hearth, V::Z),
             "Washing" => (plan.wash, V::Z),
             "Eating breakfast" | "Eating lunch" | "Eating supper" => (plan.table, V::Z),
-            "Reading" => (plan.chair, V::X),
+            "Reading" => (
+                plan.chair,
+                if plan.chair == plan.table { V::Z } else { V::X },
+            ),
             "Tidying up" => (plan.idle, V::X),
             "Visiting neighbors" | "Talking" => (plan.companion, -V::X),
             _ => (plan.idle, V::X),
@@ -175,7 +181,10 @@ fn assign(
             } else {
                 (wanted - at).normalize_or_zero()
             };
-            let activity = if at == wanted || action.starts_with("Eating") || action == "Talking" {
+            let activity = if at == wanted
+                || action.starts_with("Eating")
+                || matches!(action, "Talking" | "Reading")
+            {
                 action
             } else {
                 "Waiting"
@@ -183,7 +192,31 @@ fn assign(
             taken.insert(person.id, Place::standing(at, face, activity));
         }
     }
+    for place in taken.values_mut() {
+        if [plan.table, plan.table2].contains(&place.at) {
+            place.seated = true;
+            if !matches!(place.activity, "Eating with help" | "Feeding a child") {
+                place.facing = V::Z;
+            }
+        }
+    }
     taken
+}
+fn sitting_order(occupants: &mut [Occupant], minute: u16, previous: bool) {
+    // Two table places. Stagger sittings during long family meals.
+    let label = |p: &Occupant| if previous { p.previous } else { p.action };
+    occupants.sort_by_key(|p| match label(p) {
+        s if s.starts_with("Eating") => 0,
+        "Reading" => 1,
+        _ => 2,
+    });
+    let diners = occupants
+        .iter()
+        .take_while(|p| label(p).starts_with("Eating"))
+        .count();
+    if diners > 2 {
+        occupants[..diners].rotate_left(usize::from(minute / 12) * 2 % diners);
+    }
 }
 
 pub(in crate::ford::meadow::view) struct Household {
@@ -242,12 +275,17 @@ impl Household {
                 previous,
             });
         }
+        let current = g.city.minute();
+        let mut preceding = residents.clone();
+        sitting_order(&mut residents, current, false);
         let now = assign(&plan, &floor, &residents, false);
-        let before = if residents.iter().any(|x| x.action != x.previous) {
-            assign(&plan, &floor, &residents, true)
-        } else {
-            BTreeMap::new()
-        };
+        let before =
+            if residents.iter().any(|x| x.action != x.previous) || current / 12 != minute / 12 {
+                sitting_order(&mut preceding, minute, true);
+                assign(&plan, &floor, &preceding, true)
+            } else {
+                BTreeMap::new()
+            };
         Some(Self {
             center,
             front,
@@ -303,18 +341,41 @@ impl Household {
         let mut at = target.at;
         let mut look = target.facing;
         let mut sleep = if target.sleep() { 1. } else { 0. };
+        let mut sit = if target.seated { 1. } else { 0. };
         let mut moving = false;
         let mut action = target.activity;
         if prior.at != target.at && t < 1. {
-            let start = if prior.sleep() { 0.2 } else { 0. };
-            let finish = if target.sleep() { 0.8 } else { 1. };
+            sit = 0.;
+            let start = if prior.sleep() || prior.seated {
+                0.2
+            } else {
+                0.
+            };
+            let finish = if target.sleep() || target.seated {
+                0.8
+            } else {
+                1.
+            };
             if t < start {
-                sleep = 1. - smooth(t / start);
-                at = prior.access.lerp(prior.at, sleep);
+                let blend = 1. - smooth(t / start);
+                if prior.seated {
+                    sit = blend;
+                    sleep = 0.;
+                } else {
+                    sleep = blend;
+                }
+                action = prior.activity;
+                at = prior.access.lerp(prior.at, blend);
                 look = prior.facing;
             } else if t >= finish {
-                sleep = smooth((t - finish) / (1. - finish));
-                at = target.access.lerp(target.at, sleep);
+                let blend = smooth((t - finish) / (1. - finish));
+                if target.seated {
+                    sit = blend;
+                    sleep = 0.;
+                } else {
+                    sleep = blend;
+                }
+                at = target.access.lerp(target.at, blend);
             } else {
                 sleep = 0.;
                 let fraction = (t - start) / (finish - start);
@@ -332,13 +393,10 @@ impl Household {
         }
         *feet = self.center + self.rotate(at);
         *dir = self.rotate(look);
-        Some(gesture(
-            Homes,
-            action,
-            g.time() + noise(id as u32),
-            moving,
-            sleep,
-        ))
+        let mut pose = gesture(Homes, action, g.time() + noise(id as u32), moving, sleep);
+        pose.sit = sit;
+        pose.seat_top = 0.16;
+        Some(pose)
     }
 }
 
@@ -346,6 +404,35 @@ impl Household {
 mod tests {
     use super::*;
 
+    #[test]
+    fn family_diners_rotate_through_both_stools() {
+        let mut seated = std::collections::BTreeSet::new();
+        let plan = home::Plan::new(home::footprint(2., 2.).half, 6);
+        let floor = Floor::new(plan.half, &plan.obstacles);
+        for minute in [732, 744, 756] {
+            let mut people: Vec<_> = (0..6)
+                .map(|i| Occupant {
+                    id: i,
+                    bed: Some(i as usize),
+                    action: "Eating lunch",
+                    previous: "Reading",
+                })
+                .collect();
+            sitting_order(&mut people, minute, false);
+            let places = assign(&plan, &floor, &people, false);
+            let at_table = places.iter().filter(|(_, p)| p.seated).collect::<Vec<_>>();
+            assert_eq!(at_table.len(), 2);
+            for (&id, place) in at_table {
+                assert_eq!(place.facing, V::Z);
+                seated.insert(id);
+            }
+            let readers = assign(&plan, &floor, &people, true);
+            assert!(readers
+                .values()
+                .any(|p| p.seated && p.activity == "Reading" && p.facing == V::Z));
+        }
+        assert_eq!(seated.len(), 6);
+    }
     #[test]
     fn a_real_pair_uses_adjacent_places() {
         for w in 1..=3 {

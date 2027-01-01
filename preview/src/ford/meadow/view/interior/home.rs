@@ -1,5 +1,6 @@
 //! The frontage and the interior use the same physical footprint. World-space
 //! furniture never inherits the shell's stretch or the camera's zoom.
+mod accents;
 mod detail;
 use super::*;
 use detail::Residence;
@@ -53,8 +54,9 @@ enum Fixture {
     Fire,
     Basin,
     Board,
-    Stool,
+
     Pantry,
+    Bookcase,
     Chest,
     Desk,
     Cupboard,
@@ -170,8 +172,6 @@ impl Plan {
         if deep && wide {
             s.fixture(Fixture::Pantry, -w + 0.325, -d + 1.384, 0.47, 0.167);
             s.fixture(Fixture::Chest, w - 0.296, -d + 1.406, 0.392, 0.211);
-            s.fixture(Fixture::Stool, w - 0.954, d - 0.192, 0.17, 0.16);
-            s.chair = spot(w - 0.954, lane);
         }
         s
     }
@@ -255,9 +255,28 @@ fn walls(m: &mut Mesh, plan: &Plan, view: V, plaster: Color) {
 }
 
 fn furniture(m: &mut Mesh, s: &Plan, seed: u32, cloth: Color) {
+    for at in [s.table, s.table2] {
+        table(m, at, 0.155, 0.15, 0.16);
+    }
+    let paired = s.half.x > 1.
+        && s.half.z > 1.
+        && s.beds.len() >= 4
+        && s.address.occupants >= 2
+        && !s.address.lodging;
+    if paired {
+        accents::double_bed(m, s, cloth);
+    }
     for (index, &feet) in s.beds.iter().enumerate() {
+        if paired && matches!(index, 1 | 3) {
+            continue;
+        }
         let p = feet - V::new(0., 0.255, 0.293);
-        let dye = if index % 2 == 0 { cloth } else { JADE };
+        // The ladder and frame of a spare upper berth fold away together.
+        // Leave the lower sleeper clear until this bunk is actually needed.
+        if p.y > 0.2 && index >= s.address.occupants && !s.address.lodging {
+            continue;
+        }
+        let dye = [cloth, JADE, SLATE, BRICK, JADE, cloth][index];
         detail::berth(m, s.address, p, index, dye);
         if p.y > 0.2 {
             for a in [-1., 1.] {
@@ -299,7 +318,9 @@ fn furniture(m: &mut Mesh, s: &Plan, seed: u32, cloth: Color) {
                     );
                 }
                 m.ring((p + V::Y * 0.274).to_array(), 0.064, 0.08, 0.084, 10, INK);
-                m.ring((p + V::Y * 0.358).to_array(), 0.082, 0.021, 0.029, 10, ROCK);
+                if s.half.x <= 1. || s.half.z <= 1. {
+                    m.ring((p + V::Y * 0.358).to_array(), 0.082, 0.021, 0.029, 10, ROCK);
+                }
             }
             Fixture::Basin => {
                 table(m, p, w, d, 0.224);
@@ -339,7 +360,8 @@ fn furniture(m: &mut Mesh, s: &Plan, seed: u32, cloth: Color) {
                     book(m, p + V::new(0.255, 0.247, 0.016));
                 }
             }
-            Fixture::Stool => table(m, p, w, d, 0.137),
+
+            Fixture::Bookcase => accents::bookcase(m, p, seed),
             Fixture::Pantry => shelf(m, p - V::Z * 0.032, seed, false),
             Fixture::Chest => {
                 block(m, p, w, 0.183, d, WOOD);
@@ -402,6 +424,8 @@ pub(super) fn furnish(m: &mut Mesh, room: Room, view: V, seed: u32, s: &Plan) {
     walls(m, s, view, plaster);
     furniture(m, s, seed, cloth);
     detail::finish(m, s, cloth);
+    accents::accents(m, s, view, cloth);
+    accents::kitchen(m, s, view);
     room.finish(m, start);
 }
 
@@ -446,6 +470,20 @@ mod tests {
                 }
             }
         }
+    }
+    #[test]
+    fn upper_berths_unfold_only_when_occupied() {
+        let mut plan = Plan::new(footprint(1., 2.).half, 6);
+        let draw = |p: &Plan| {
+            let mut m = Mesh::default();
+            furniture(&mut m, p, 78, SLATE);
+            m.0
+        };
+        plan.address.occupants = 3;
+        let spare = draw(&plan);
+        assert!(spare.iter().all(|v| v[2] > 0. || v[1] < 0.43));
+        plan.address.occupants = 4;
+        assert!(draw(&plan).iter().any(|v| v[2] < 0. && v[1] > 0.6));
     }
     #[test]
     fn full_and_cutaway_home_meshes_are_finite() {

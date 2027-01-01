@@ -40,7 +40,8 @@ impl Residence {
             }
         }
         if w < 1. || d < 1. {
-            if w < 1. && d > 1. && g > 0 {
+            if w < 1. && d > 1. {
+                s.fixture(Fixture::Bookcase, -w + 0.146, d - 0.866, 0.157, 0.336);
                 s.fixture(Fixture::Chest, w - 0.267, -d + 1.388, 0.336, 0.166);
             }
             return s;
@@ -54,6 +55,8 @@ impl Residence {
         // adds a return wall at the cook's end of the common room.
         if g >= 1 {
             s.fixture(Fixture::Cupboard, -w + 0.169, 0.441, 0.187, 0.268);
+        } else {
+            s.fixture(Fixture::Bookcase, -w + 0.146, 0.473, 0.157, 0.336);
         }
         if g >= 2 {
             s.partition([-0.287, d - 0.361, -0.25, d - 0.063]);
@@ -176,7 +179,10 @@ pub(super) fn berth(m: &mut Mesh, address: Residence, p: V, slot: usize, dye: Co
     if address.lodging {
         block(m, p + V::new(0., 0.012, 0.176), 0.276, 0.086, 0.307, OAK);
         block(m, p + V::new(0., 0.044, 0.329), 0.045, 0.036, 0.016, BRASS);
-    } else if address.grade >= 2 {
+    } else {
+        accents::bedding(m, p, slot, dye);
+    }
+    if !address.lodging && address.grade >= 2 {
         for side in [-1., 1.] {
             let post = p + V::new(side * 0.164, 0., -0.348);
             block(m, post, 0.031, 0.371, 0.035, OAK);
