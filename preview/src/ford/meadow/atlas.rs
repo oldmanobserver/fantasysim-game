@@ -359,3 +359,76 @@ fn coach_crosses_and_returns() -> Result<(), String> {
     }
     Err("No coach".into())
 }
+impl Meadow {
+    pub(super) fn cross_ward(&mut self) {
+        if !self.city.region_independent()
+            || self.stroke.is_some()
+            || self.observing()
+            || self.atlas.open
+            || self.atlas.rider.is_some()
+            || self.layer != 0
+            || self.follow.is_some()
+            || self.guided()
+        {
+            return;
+        }
+        let mut target = self.camera.target;
+        let edge = SIDE as f32;
+        if target.x.abs() <= edge && target.z.abs() <= edge {
+            return;
+        }
+        let Some(size) = self.city.region_size() else {
+            return;
+        };
+        let site = self.city.district_number();
+        let side = size.side();
+        let next = if target.x > edge && site % side + 1 < side {
+            target.x -= 2. * edge;
+            site + 1
+        } else if target.x < -edge && !site.is_multiple_of(side) {
+            target.x += 2. * edge;
+            site - 1
+        } else if target.z > edge && site / side + 1 < side {
+            target.z -= 2. * edge;
+            site + side
+        } else if target.z < -edge && site >= side {
+            target.z += 2. * edge;
+            site - side
+        } else {
+            return;
+        };
+        if self.city.settlement_root(site) != self.city.settlement_root(next) {
+            return;
+        }
+        let held = self.flight.held;
+        let tool = self.tool;
+        if self.ride_site(next) {
+            self.flight.held = held;
+            self.camera.target = target;
+            self.tool = tool;
+            self.message = format!(
+                "{}   /   Ward {}",
+                self.city.town_name(next).unwrap_or_default(),
+                next + 1
+            );
+        }
+    }
+}
+#[test]
+fn flight_crosses_only_an_extension() -> Result<(), String> {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.found_region(province::Extent::Village);
+    let home = c.district_number();
+    c.extend_town(home + 1)?;
+    c.enter_district(home - 1)?;
+    c.enter_district(home)?;
+    let mut g = Meadow::from_city(c);
+    g.camera.target.x = -125.;
+    g.cross_ward();
+    assert_eq!(g.city.district_number(), home);
+    g.camera.target.x = 125.;
+    g.cross_ward();
+    assert_eq!(g.city.district_number(), home + 1);
+    assert_eq!(g.camera.target.x, -123.);
+    Ok(())
+}

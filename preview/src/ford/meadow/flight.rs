@@ -262,6 +262,9 @@ impl Meadow {
                 * dt
                 * (self.camera.radius * 0.76).clamp(5., 54.);
             self.flight.goal = (self.flight.goal + axis(4, 5) * dt * 7.).clamp(-8., 14.);
+            if held[..4].iter().any(|&v| v) {
+                self.cross_ward();
+            }
             moving = true
         }
         if let Some(dest) = self.flight.destination {
