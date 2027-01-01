@@ -876,6 +876,65 @@ impl Gpu {
         }
         self.queue.submit(Some(enc.finish()));
     }
+    pub(crate) fn save_frame(
+        &self,
+        color: &Texture,
+        out: &std::path::Path,
+        name: &str,
+    ) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+        use std::fs;
+        let (w, h) = (color.width(), color.height());
+        let buf = self.device.create_buffer(&BufferDescriptor {
+            label: None,
+            size: (w * h * 4) as u64,
+            usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut enc = self.device.create_command_encoder(&Default::default());
+        enc.copy_texture_to_buffer(
+            color.as_image_copy(),
+            ImageCopyBuffer {
+                buffer: &buf,
+                layout: ImageDataLayout {
+                    offset: 0,
+                    bytes_per_row: Some(w * 4),
+                    rows_per_image: None,
+                },
+            },
+            color.size(),
+        );
+        self.queue.submit(Some(enc.finish()));
+        let (tx, rx) = std::sync::mpsc::channel();
+        buf.slice(..).map_async(MapMode::Read, move |v| {
+            let _ = tx.send(v);
+        });
+        self.device.poll(Maintain::Wait);
+        rx.recv()??;
+        let data = buf.slice(..).get_mapped_range();
+        let path = out.join(format!("{name}.png"));
+        let mut png = png::Encoder::new(fs::File::create(&path)?, w, h);
+        png.set_color(png::ColorType::Rgba);
+        {
+            let mut writer = png.write_header()?;
+            writer.write_image_data(&data)?;
+            writer.finish()?;
+        }
+        let mut decoder = png::Decoder::new(fs::File::open(path)?).read_info()?;
+        let mut pixels = vec![0; decoder.output_buffer_size()];
+        let frame = decoder.next_frame(&mut pixels)?;
+        if (frame.width, frame.height) != (w, h)
+            || pixels
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .filter(|p| p[..3] != pixels[..3])
+                .count()
+                < 10000
+        {
+            return Err("invalid or blank capture".into());
+        }
+        Ok(pixels)
+    }
     pub fn capture(
         &mut self,
         out: &std::path::Path,
@@ -1456,55 +1515,7 @@ impl Gpu {
             {
                 return Err(format!("streaming invariant failed at {name}").into());
             }
-            let buf = self.device.create_buffer(&BufferDescriptor {
-                label: None,
-                size: (w * h * 4) as u64,
-                usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
-                mapped_at_creation: false,
-            });
-            let mut enc = self.device.create_command_encoder(&Default::default());
-            enc.copy_texture_to_buffer(
-                color.as_image_copy(),
-                ImageCopyBuffer {
-                    buffer: &buf,
-                    layout: ImageDataLayout {
-                        offset: 0,
-                        bytes_per_row: Some(w * 4),
-                        rows_per_image: None,
-                    },
-                },
-                color.size(),
-            );
-            self.queue.submit(Some(enc.finish()));
-            let (tx, rx) = std::sync::mpsc::channel();
-            buf.slice(..).map_async(MapMode::Read, move |v| {
-                let _ = tx.send(v);
-            });
-            self.device.poll(Maintain::Wait);
-            rx.recv()??;
-            let data = buf.slice(..).get_mapped_range();
-            let path = out.join(format!("{name}.png"));
-            let mut png = png::Encoder::new(fs::File::create(&path)?, w, h);
-            png.set_color(png::ColorType::Rgba);
-            {
-                let mut writer = png.write_header()?;
-                writer.write_image_data(&data)?;
-                writer.finish()?;
-            }
-            let mut decoder = png::Decoder::new(fs::File::open(path)?).read_info()?;
-            let mut pixels = vec![0; decoder.output_buffer_size()];
-            let frame = decoder.next_frame(&mut pixels)?;
-            if (frame.width, frame.height) != (w, h)
-                || pixels
-                    .as_chunks::<4>()
-                    .0
-                    .iter()
-                    .filter(|p| p[..3] != pixels[..3])
-                    .count()
-                    < 10000
-            {
-                return Err("invalid or blank capture".into());
-            }
+            let pixels = self.save_frame(color, out, name)?;
             if self.gallery > 0 {
                 let mut averages = vec![];
                 for col in 0..3 {

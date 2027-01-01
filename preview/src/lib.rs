@@ -42,7 +42,7 @@ pub trait Platform {
 pub fn run(platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::Error>> {
     if !std::env::args_os()
         .skip(1)
-        .any(|arg| arg == "--capture" || arg == "--metro-check")
+        .any(|arg| arg == "--capture" || arg == "--metro-check" || arg == "--visit-check")
     {
         diagnostics::start();
     }
@@ -54,7 +54,7 @@ pub fn run(platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::Error>
 fn run_game(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args_os().skip(1).peekable();
     let terrain = match args.peek() {
-        Some(path) if path != "--capture" && path != "--metro-check" => {
+        Some(path) if path != "--capture" && path != "--metro-check" && path != "--visit-check" => {
             observer_content::load(&PathBuf::from(args.next().ok_or("missing terrain path")?))?
         }
         _ => observer_content::read_terrain(
@@ -64,6 +64,16 @@ fn run_game(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::E
     let seed = terrain.seed;
     let instance = wgpu::Instance::default();
     if let Some(flag) = args.next() {
+        if flag == "--visit-check" {
+            let out = PathBuf::from(args.next().ok_or("missing visit directory")?);
+            let mut meadow = ford::meadow::Meadow::new(&terrain);
+            let mut gpu = pollster::block_on(gpu::Gpu::new(&instance, None, terrain))?;
+            std::fs::create_dir_all(&out)?;
+            for n in 0..10 {
+                meadow.visit_check(&mut gpu, &out, n)?;
+            }
+            return Ok(());
+        }
         if flag == "--metro-check" {
             let mut meadow = ford::meadow::Meadow::new(&terrain);
             let mut gpu = pollster::block_on(gpu::Gpu::new(&instance, None, terrain))?;

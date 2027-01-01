@@ -421,6 +421,32 @@ impl Meadow {
             self.menu.note = "Could not save progress. Check the save folder.".into();
         }
     }
+    pub fn visit_check(
+        &mut self,
+        g: &mut Gpu,
+        out: &Path,
+        n: usize,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let action = match n {
+            8 => Festival,
+            9 => HouseWalk,
+            _ => FieldTrip(n),
+        };
+        *self = Self::from_city(City::new(46, self.city.capacity));
+        self.choose_home(action);
+        if matches!(self.menu.page, Confirm(_)) {
+            self.choose_home(Accept);
+        }
+        if !self.menu.playing {
+            return Err(format!("Visit {n} failed / {}", self.menu.note).into());
+        }
+        let color = g.texture(1280, 720, false);
+        let depth = g.texture(1280, 720, true);
+        self.render(g, 1280, 720);
+        g.draw(&color, &depth, &self.surface_camera(), 8., self.time());
+        g.save_frame(&color, out, &format!("visit-{n}"))?;
+        Ok(())
+    }
     fn choose_home(&mut self, action: Action) {
         self.hud = true;
         self.access.bells.select();
