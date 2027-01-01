@@ -32,6 +32,16 @@ fn replay(ticks: u64) -> Result<(), String> {
                 let _ = watching.local_vehicles_at(0.25);
             }
         }
+        if start < 720 && start % 60 == 0 {
+            let watched = watching.district_number();
+            watching.enter_district(control.district_number())?;
+            assert!(
+                watching.encode()? == control.encode()?,
+                "cross-border replay diverged after {} ticks",
+                start + batch
+            );
+            watching.enter_district(if watched == from { to } else { from })?;
+        }
         if start % 720 == 0 || start + batch == ticks {
             for map in [from, to] {
                 let a = control.regional_city(map).unwrap();
