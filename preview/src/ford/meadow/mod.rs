@@ -30,6 +30,7 @@ mod medallions;
 mod observation;
 mod panel;
 mod people;
+mod pioneers;
 mod region_map;
 mod regions;
 mod ribbon;
