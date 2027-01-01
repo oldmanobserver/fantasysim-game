@@ -216,6 +216,15 @@ impl Camp {
             let loss = self.stores.food / if self.village.barn_beams >= 8 { 28 } else { 14 };
             self.field.spoiled += loss;
             self.stores.food -= loss;
+            // Dry goods still age. Unprotected stock (including legacy saves)
+            // spoils six times faster. Carry fractions through a save.
+            let dry = self.home.dried;
+            let outside = dry.saturating_sub(self.rack_capacity());
+            let exposure = dry + 5 * outside + u32::from(self.home.dry_loss);
+            let lost = (exposure / 180).min(dry);
+            self.home.dry_loss = (exposure % 180) as u16;
+            self.home.dried -= lost;
+            self.field.spoiled += lost;
         }
         if (self.hours / 24).is_multiple_of(7) {
             for used in self.field.brush.values_mut() {

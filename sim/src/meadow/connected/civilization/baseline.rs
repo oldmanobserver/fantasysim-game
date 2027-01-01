@@ -7,6 +7,57 @@ use crate::meadow::{
 };
 const CAP: [u32; 5] = [36, 12, 16, 30, 24];
 
+#[test]
+#[ignore = "compare the five unsupported starts across every ancestry in release"]
+fn founding_balance() -> Result<(), String> {
+    for scenario in Scenario::ALL {
+        for race in 0..8 {
+            let mut c = City::new_game(46, CAP);
+            c.world.camp = Some(Camp::new(
+                scenario,
+                &mut c,
+                tile(38, 48).unwrap(),
+                1 << race,
+            )?);
+            let opening = c.world.camp.as_ref().unwrap().food_days();
+            let mut cabin = None;
+            let mut surplus = None;
+            let mut meal = None;
+            let mut sheltered = None;
+            let mut lowest = opening;
+            for day in 1..=360 {
+                for tick in 1..=720 {
+                    c.step();
+                    if meal.is_none() || sheltered.is_none() {
+                        let k = c.world.camp.as_ref().ok_or("missing camp")?;
+                        if k.cooked >= k.people.len() as u32 {
+                            meal.get_or_insert((day - 1) * 720 + tick);
+                        }
+                        if k.exposed() == 0 {
+                            sheltered.get_or_insert((day - 1) * 720 + tick);
+                        }
+                    }
+                }
+                let camp = c.world.camp.as_ref().ok_or("missing camp ledger")?;
+                lowest = lowest.min(camp.food_days());
+                if camp.cabins() > 0 {
+                    cabin.get_or_insert(day);
+                }
+                if camp.food_days() > opening {
+                    surplus.get_or_insert(day);
+                }
+                if camp.winter.abandoned {
+                    break;
+                }
+            }
+            let k = c.world.camp.as_ref().unwrap();
+            println!("FOUNDING {scenario:?} race={race} first_cabin={cabin:?} first_gain={surplus:?} meal_tick={meal:?} shelter_tick={sheltered:?} opening={opening} minimum={lowest} final={} rationed={} cold={} abandoned={} dried={} racks={} spoiled={}",k.food_days(),k.winter.rationed,k.winter.cold_nights,k.winter.abandoned,k.home.dried,k.home.racks,k.field.spoiled);
+            assert!(c.world.economy.conserved());
+        }
+    }
+    Ok(())
+}
+
 fn camp(days: u32) -> Result<City, String> {
     let mut c = City::new_game(46, CAP);
     c.world.camp = Some(Camp::new(

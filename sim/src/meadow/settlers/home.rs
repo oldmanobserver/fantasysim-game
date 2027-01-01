@@ -18,6 +18,11 @@ pub struct Homestead {
     #[serde(default)]
     pub garden_practice: Option<Tradition>,
     pub dried: u32,
+    /// A rack keeps a fortnight's meals for a three-person cabin indoors.
+    #[serde(default)]
+    pub racks: u32,
+    #[serde(default)]
+    pub(super) dry_loss: u16,
     pub wear: u32,
     pub harvest: u32,
     pub moved: BTreeMap<u64, String>,
@@ -40,6 +45,12 @@ impl Camp {
     pub fn cabins(&self) -> u32 {
         self.home.beams / 12
     }
+    pub(super) fn rack_capacity(&self) -> u32 {
+        self.home
+            .racks
+            .min(self.cabins() + 3 * u32::from(self.village.barn_beams >= 8))
+            * 42
+    }
     pub(super) fn build(&mut self, city: &City, day: u32, id: u64) -> Option<Duty> {
         if self.stores.food < 9 {
             return None;
@@ -48,6 +59,8 @@ impl Camp {
         if land.flood > 35 || land.slope > 50 {
             return None;
         }
+        let racks = self.cabins() + 3 * u32::from(self.village.barn_beams >= 8);
+        let room = self.rack_capacity().saturating_sub(self.home.dried);
         let h = &mut self.home;
         // A carpenter can lash a knapped stone to a windfall handle. Retain
         // the last roof timber if a shelter is already nearing completion.
@@ -149,9 +162,19 @@ impl Camp {
             return Some(Duty::Reap);
         }
         if self.stores.food > 30 && self.stores.fuel > 1 {
-            self.stores.food -= 5;
+            if room == 0 {
+                if h.racks >= racks || self.stores.timber < 2 || self.stores.tools == 0 {
+                    return None;
+                }
+                self.stores.timber -= 2;
+                h.racks += 1;
+                h.labour_hours += 1;
+                return Some(Duty::Build);
+            }
+            let batch = room.min(5);
+            self.stores.food -= batch;
             self.stores.fuel -= 1;
-            h.dried += 5;
+            h.dried += batch;
             return Some(Duty::Dry);
         }
         None
@@ -299,4 +322,35 @@ fn hand_tool_recovery_needs_lashing_stone_handle_and_work() {
     );
     assert_eq!(restored.home.labour_hours, hours + 1);
     assert_ne!(restored.build(&city, 1, 2), Some(Duty::Repair));
+}
+
+#[test]
+fn racks_require_real_timber_and_keep_loss_fraction_through_reload() {
+    let (city, mut c) = tests::camp(Scenario::Wilderness);
+    c.home.beams = 24;
+    c.home.fenced = true;
+    c.stores.seed = 0;
+    c.stores.food = 60;
+    c.stores.timber = 2;
+    c.stores.tools = 1;
+    c.stores.fuel = 14;
+    assert_eq!(c.build(&city, 1, 1), Some(Duty::Build));
+    assert_eq!((c.home.racks, c.stores.timber), (1, 0));
+    c.stores.food = 100;
+    for _ in 0..9 {
+        assert_eq!(c.build(&city, 1, 1), Some(Duty::Dry));
+    }
+    assert_eq!((c.home.dried, c.stores.food, c.stores.fuel), (42, 58, 5));
+    assert_eq!(c.build(&city, 1, 1), None);
+    c.stores.food = 0;
+    c.hours = 48;
+    c.age_stores();
+    let mut c: Camp = serde_json::from_slice(&serde_json::to_vec(&c).unwrap()).unwrap();
+    for _ in 0..4 {
+        c.age_stores();
+    }
+    assert_eq!((c.home.dried, c.field.spoiled), (41, 1));
+    c.home.racks = 0;
+    c.age_stores();
+    assert_eq!((c.home.dried, c.field.spoiled), (40, 2));
 }
