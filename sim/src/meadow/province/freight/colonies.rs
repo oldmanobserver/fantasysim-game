@@ -20,8 +20,35 @@ impl Column {
         self.party.people.len() as u64
     }
 }
-fn grant(c: &City, light: bool) -> i64 {
-    (c.world.finance.cash.min(c.world.finance.available()) / if light { 10 } else { 5 }).max(0)
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Charter {
+    pub family: Option<u64>,
+    pub wagon: Option<bool>,
+    /// None uses the scenario offer. Zero is an explicit unfunded expedition.
+    pub percent: Option<u8>,
+}
+impl Charter {
+    fn grant(self, c: &City, light: bool) -> i64 {
+        let cash = c.world.finance.cash.min(c.world.finance.available()).max(0);
+        let percent = self.percent.unwrap_or(if light { 10 } else { 20 }).min(100);
+        cash / 100 * i64::from(percent) + (cash % 100) * i64::from(percent) / 100
+    }
+}
+impl City {
+    pub fn expedition_families(&self) -> Vec<(u64, String)> {
+        let Some(camp) = &self.world.camp else {
+            return vec![];
+        };
+        let mut candidates = BTreeMap::new();
+        for p in camp
+            .people
+            .values()
+            .filter(|p| p.adult() && p.injured_until <= camp.hours)
+        {
+            candidates.entry(p.family).or_insert_with(|| p.name.clone());
+        }
+        candidates.into_iter().collect()
+    }
 }
 impl City {
     pub fn settlement_population(&self) -> u64 {
@@ -85,7 +112,7 @@ impl City {
                 })
         })
     }
-    fn pack(&self, to: u16, light: bool) -> Result<(Camp, Column), String> {
+    fn pack(&self, to: u16, light: bool, plan: Charter) -> Result<(Camp, Column), String> {
         let size = self.region_size().ok_or("No region")?;
         let from = self.district_number();
         let n = size.side();
@@ -109,7 +136,9 @@ impl City {
             .people
             .values()
             .filter(|p| p.adult() && p.injured_until <= home.hours);
-        let family = if light {
+        let family = if let Some(family) = plan.family {
+            volunteers.find(|p| p.family == family)
+        } else if light {
             volunteers.next()
         } else {
             volunteers.next_back()
@@ -118,8 +147,14 @@ impl City {
         .family;
         let count = home.people.values().filter(|p| p.family == family).count() as u32;
         let team = u32::from(
-            !light && home.stores.horses > 0 && home.stores.wagons > 0 && home.stores.fodder >= 2,
+            plan.wagon.unwrap_or(!light)
+                && home.stores.horses > 0
+                && home.stores.wagons > 0
+                && home.stores.fodder >= 2,
         );
+        if plan.wagon == Some(true) && team == 0 {
+            return Err("Need a wagon, horse and fodder".into());
+        }
         let duration = u64::from(steps) * if team > 0 { 5 } else { 8 };
         let days = duration.div_ceil(720) as u32;
         let travel_food = count * days;
@@ -153,7 +188,7 @@ impl City {
                 from,
                 start: now,
                 due: now + duration,
-                grant: grant(self, light),
+                grant: plan.grant(self, light),
                 passport: None,
                 savings: 0,
                 returning: false,
@@ -166,15 +201,28 @@ impl City {
         self.departure_plan(to, false)
     }
     pub fn departure_plan(&self, to: u16, light: bool) -> Result<String, String> {
+        self.preview_charter(to, light, Charter::default())
+    }
+    pub fn preview_charter(&self, to: u16, light: bool, plan: Charter) -> Result<String, String> {
         if self.town_sponsor() {
-            self.reserve_food(light)?;
+            let x = self.clone().mature_party(to, light, plan)?;
+            let (&id, adult) = x.party.people.iter().next().unwrap();
+            let work = self
+                .world
+                .economy
+                .residents
+                .get(&id)
+                .and_then(|r| r.job)
+                .map_or(String::new(), |j| format!(" -job {j}"));
             return Ok(format!(
-                "Volunteer / {} meals / {} crowns",
-                if light { 4 } else { 6 },
-                grant(self, light)
+                "{}{work} / {} food / {} crowns / {}",
+                adult.name,
+                x.party.cargo.food,
+                x.grant,
+                if x.vehicle.is_some() { "wagon" } else { "foot" }
             ));
         }
-        let (_, x) = self.pack(to, light)?;
+        let (_, x) = self.pack(to, light, plan)?;
         let name = &x.party.people.values().next().unwrap().name;
         Ok(format!(
             "{name} +{} / {} food / {} crowns / {} min",
@@ -188,6 +236,9 @@ impl City {
         self.send_expedition(to, false)
     }
     pub fn send_expedition(&mut self, to: u16, light: bool) -> Result<(), String> {
+        self.send_charter(to, light, Charter::default())
+    }
+    pub fn send_charter(&mut self, to: u16, light: bool, plan: Charter) -> Result<(), String> {
         if !self.region_independent()
             || self.survey(to).is_none()
             || self.regional_city(to).is_some()
@@ -196,9 +247,9 @@ impl City {
             return Err("Select unsettled land".into());
         }
         let column = if self.town_sponsor() {
-            self.mature_party(to, light)?
+            self.mature_party(to, light, plan)?
         } else {
-            let (home, column) = self.pack(to, light)?;
+            let (home, column) = self.pack(to, light, plan)?;
             self.world.camp = Some(home);
             column
         };
@@ -422,10 +473,31 @@ fn choose_a_smaller_grant_and_different_family() -> Result<(), String> {
         c.step();
     }
     let to = c.district_number() + 1;
-    let (_, standard) = c.pack(to, false)?;
-    let (_, light) = c.pack(to, true)?;
+    let (_, standard) = c.pack(to, false, Charter::default())?;
+    let (_, light) = c.pack(to, true, Charter::default())?;
     assert!(light.grant < standard.grant && light.party.cargo.food < standard.party.cargo.food);
     assert_ne!(light.party.people, standard.party.people);
+    let family = light.party.people.values().next().unwrap().family;
+    let plan = Charter {
+        family: Some(family),
+        wagon: Some(false),
+        percent: Some(5),
+    };
+    let before = c.encode()?;
+    let (_, x) = c.pack(to, false, plan)?;
+    assert_eq!(x.party.people, light.party.people);
+    assert_eq!(x.grant, c.world.finance.cash / 20);
+    assert!(c
+        .send_charter(
+            to,
+            false,
+            Charter {
+                family: Some(u64::MAX),
+                ..plan
+            }
+        )
+        .is_err());
+    assert_eq!(before, c.encode()?);
     c.send_expedition(to, true)?;
     c.restore(&c.encode()?)?;
     for _ in 0..8 {

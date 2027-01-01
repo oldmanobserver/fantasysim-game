@@ -23,14 +23,22 @@ impl City {
             .map(|l| l.place);
         u32::from(source.is_some_and(|site| p.take_goods(site, g, 1)))
     }
-    pub(super) fn mature_party(&mut self, to: u16, light: bool) -> Result<Column, String> {
+    pub(super) fn mature_party(
+        &mut self,
+        to: u16,
+        light: bool,
+        plan: Charter,
+    ) -> Result<Column, String> {
         let source = self.reserve_food(light)?;
         let provisions = if light { 4 } else { 6 };
         let from = self.district_number();
         let side = self.region_size().ok_or("Select a region")?.side();
         let steps = (from / side).abs_diff(to / side) + (from % side).abs_diff(to % side);
         let now = self.region_tick();
-        let grant = grant(self, light);
+        if plan.family.is_some() {
+            return Err("Choose an eligible town volunteer".into());
+        }
+        let grant = plan.grant(self, light);
         if !self.world.society.permits_migration() {
             return Err("Migration is closed".into());
         }
@@ -78,11 +86,14 @@ impl City {
         trial.world.economy.realm_out += u64::from(provisions);
         // The original wagon and horse remain one asset across the frontier.
         // They enter the new depot rather than being duplicated in camp stock.
-        let mut vehicle = if light {
+        let mut vehicle = if !plan.wagon.unwrap_or(!light) {
             None
         } else {
             trial.checkout(trial.district_number(), false, false)
         };
+        if plan.wagon == Some(true) && vehicle.is_none() {
+            return Err("Need an available wagon team".into());
+        }
         if let Some(v) = &mut vehicle {
             trial.fit_canopy(v);
             v.remaining = v

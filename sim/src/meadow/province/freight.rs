@@ -8,6 +8,7 @@ mod coaches;
 mod depot;
 pub(in crate::meadow) use depot::Conveyance;
 mod colonies;
+pub use colonies::Charter;
 pub(super) use colonies::Column;
 mod horses;
 mod integrity;

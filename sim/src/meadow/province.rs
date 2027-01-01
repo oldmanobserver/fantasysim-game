@@ -6,7 +6,7 @@ mod freight;
 pub(in crate::meadow) use freight::Conveyance;
 mod frontier;
 mod schedule;
-pub use freight::{Wagon, LOAD};
+pub use freight::{Charter, Wagon, LOAD};
 
 pub const DISTRICT_METRES: u32 = 640;
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

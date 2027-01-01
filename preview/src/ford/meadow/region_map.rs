@@ -10,12 +10,29 @@ pub(super) enum Op {
     Send,
     Extend,
     Sponsor(bool),
+    Family,
+    Grant,
+    Team,
     Recall,
     Aid,
     SellHorse,
     Rename,
 }
 impl Meadow {
+    fn refresh_charter(&mut self, k: u16) {
+        self.proposals = if self.city.region_independent()
+            && self.city.regional_city(k).is_none()
+            && self.city.founding_arrival(k).is_none()
+            && (self.city.town_sponsor() || self.city.world.camp.is_some())
+        {
+            Some((
+                k,
+                [false, true].map(|light| self.city.preview_charter(k, light, self.charter)),
+            ))
+        } else {
+            None
+        };
+    }
     pub(super) fn region_map_action(&mut self, op: Op) {
         let Some(size) = self.city.region_size() else {
             return;
@@ -42,10 +59,43 @@ impl Meadow {
                     };
                 }
             }
+            Op::Family | Op::Grant | Op::Team => {
+                if let Some(k) = self.regional_selection {
+                    match op {
+                        Op::Family => {
+                            let families = self.city.expedition_families();
+                            self.charter.family = if let Some(id) = self.charter.family {
+                                families
+                                    .iter()
+                                    .position(|e| e.0 == id)
+                                    .and_then(|i| families.get(i + 1))
+                                    .map(|v| v.0)
+                            } else {
+                                families.first().map(|v| v.0)
+                            };
+                        }
+                        Op::Grant => {
+                            self.charter.percent = match self.charter.percent {
+                                None => Some(0),
+                                Some(p) if p < 30 => Some(p + 5),
+                                _ => None,
+                            }
+                        }
+                        _ => {
+                            self.charter.wagon = match self.charter.wagon {
+                                None => Some(false),
+                                Some(false) => Some(true),
+                                _ => None,
+                            }
+                        }
+                    }
+                    self.refresh_charter(k);
+                }
+            }
             Op::Sponsor(light) => {
                 if let Some(k) = self.regional_selection {
                     self.regional_selection = None;
-                    self.message = match self.city.send_expedition(k, light) {
+                    self.message = match self.city.send_charter(k, light, self.charter) {
                         Ok(()) => "Expedition sent. Close the region and resume time.".into(),
                         Err(e) => e,
                     };
@@ -83,10 +133,15 @@ impl Meadow {
                 self.orbit = false;
                 self.stroke = None;
                 self.flight.held = [false; 6];
+                self.charter = Default::default();
+                self.proposals = None;
                 self.regional_selection = Some(self.city.district_number());
             }
             Op::Close => self.regional_selection = None,
-            Op::Select(k) if k < size.side().pow(2) => self.regional_selection = Some(k),
+            Op::Select(k) if k < size.side().pow(2) => {
+                self.regional_selection = Some(k);
+                self.refresh_charter(k);
+            }
             Op::Select(_) => {}
             Op::Send => {
                 if self.city.region_independent() {
@@ -431,7 +486,10 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
     } else if city.region_independent() && (city.world.camp.is_some() || city.town_sponsor()) {
         for (light, y) in [(false, 334.), (true, 369.)] {
             let mode = if light { "Light" } else { "Full" };
-            match city.departure_plan(k, light) {
+            match g.proposals.as_ref().filter(|e| e.0 == k).map_or_else(
+                || city.preview_charter(k, light, g.charter),
+                |e| e.1[usize::from(light)].clone(),
+            ) {
                 Ok(line) => c.button(
                     [l + 10., y, 495., 33.],
                     &format!("{mode}  {line}"),
@@ -565,6 +623,44 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
         Button::RegionMap(Op::Close),
         false,
     );
+    if g.proposals.as_ref().is_some_and(|e| e.0 == k) {
+        if !city.town_sponsor() {
+            let family = city
+                .expedition_families()
+                .into_iter()
+                .find(|f| Some(f.0) == g.charter.family)
+                .map_or_else(|| "Family / Auto".to_string(), |f| f.1);
+            c.button(
+                [l, 625., 194., 38.],
+                &family,
+                Button::RegionMap(Op::Family),
+                false,
+            );
+        } else {
+            c.text(l, 634., 0, "Willing adult", GOLD);
+        }
+        let funding = g
+            .charter
+            .percent
+            .map_or_else(|| "Grant / Auto".to_string(), |p| format!("Grant {p}%"));
+        c.button(
+            [l + 200., 625., 148., 38.],
+            &funding,
+            Button::RegionMap(Op::Grant),
+            false,
+        );
+        c.button(
+            [l + 353., 625., 147., 38.],
+            match g.charter.wagon {
+                None => "Travel / Auto",
+                Some(true) => "Wagon",
+                Some(false) => "On foot",
+            },
+            Button::RegionMap(Op::Team),
+            false,
+        );
+        return;
+    }
     if city.region_independent() {
         let roads = city.border_roads(k);
         let count = roads.iter().filter(|r| r.2).count();
@@ -659,6 +755,12 @@ fn sponsor_options_dispatch_and_recall_from_the_region_map() -> Result<(), Strin
     g.region_map_action(Op::Open);
     g.region_map_action(Op::Select(k));
     panel::draw(&mut g);
+    g.region_map_action(Op::Family);
+    g.region_map_action(Op::Grant);
+    g.region_map_action(Op::Team);
+    assert!(g.charter.family.is_some());
+    assert_eq!(g.charter.percent, Some(0));
+    assert_eq!(g.charter.wagon, Some(false));
     g.region_map_action(Op::Sponsor(true));
     assert!(g.city.expedition_outbound(k));
     g.city.step();
