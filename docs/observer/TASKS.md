@@ -1,5 +1,9 @@
 # Fantasy Observer | Session tracker
 
+## Local freight visuals
+
+Farm deliveries and gate wagons now draw a hauler with both hands anchored to the shafts. Local deliveries animate the stride during road movement. Regional drivers, delivery counts and simulation data are unchanged. No companion content changes. Formatting, strict preview Clippy, 244 preview library tests (6 ignored) and the release build passed. Reviewed a two-cart GPU sample. Live crowded-road review remains open.
+
 ## Business and agricultural growth | BAG-01 through BAG-12
 
 Built on completed PD-08 (69ff799). Game changes are in sim/src/meadow (parcel, enterprises/development, investment, banking, finance, competition and economy), sim/tests/business_growth.rs, preview/src/ford/meadow and [Alder Vale](../../Alder-Vale.md#watching-businesses-acquire-land). Companion fantasysim-items commit d88343b updates the 2026/Requirements player requirements and development roadmap plus docs/observer/CONTENT.md. No terrain fixture or dependency changes.

@@ -628,6 +628,18 @@ pub(super) fn walker(
     distance: f32,
     walking: bool,
 ) {
+    draw_walker(m, phase, (dwarf, elf), seed, distance, walking, None);
+}
+
+fn draw_walker(
+    m: &mut Mesh,
+    phase: f32,
+    (dwarf, elf): (bool, bool),
+    seed: u32,
+    distance: f32,
+    walking: bool,
+    grip: Option<V>,
+) {
     let dye = seed.wrapping_mul(0x9e3779b9).rotate_left(13);
     let cloth = if elf {
         [0.089, 0.239, 0.062]
@@ -688,7 +700,13 @@ pub(super) fn walker(
         };
         let elbow = arm + V::new(swing.sin(), -swing.cos(), side * 0.1) * 0.275;
         let bend = swing + 0.38 + gesture;
-        let hand = elbow + V::new(bend.sin(), -bend.cos(), 0.) * 0.27;
+        let (elbow, hand) = if let Some(target) = grip {
+            // Keep both hands on the shafts through the shoulder bob.
+            let hand = V::new(target.x, target.y, side * target.z);
+            (arm.lerp(hand, 0.5) - V::X * 0.082, hand)
+        } else {
+            (elbow, elbow + V::new(bend.sin(), -bend.cos(), 0.) * 0.27)
+        };
         let sleeve = if dye & 0x40000 != 0 {
             cloth.map(|x| x * 0.81 + 0.05)
         } else {
@@ -888,9 +906,76 @@ fn resting_lantern_stays_in_hand() {
     assert!(!a.0.is_empty() && a.0 == b.0);
 }
 
+pub(super) struct Hauler {
+    pub seed: u32,
+    pub range: f32,
+    pub stride: Option<f32>,
+}
+
+impl Hauler {
+    pub(super) fn draw(&self, m: &mut Mesh, p: V, dir: V, travel: f32, full: bool, size: f32) {
+        let first = m.0.len();
+        let near = self.range < if size > 1. { 24. } else { 19. };
+        cart_body(m, travel, full, near);
+        if size != 1. {
+            for v in &mut m.0[first..] {
+                for x in &mut v[..3] {
+                    *x *= size;
+                }
+            }
+        }
+        // Only the wagon grows for gate trade. Keep its grips at waist height.
+        let grip = V::new(0.49 * size, 0.283, 0.09);
+        for side in [-1., 1.] {
+            let end = V::new(grip.x, grip.y, side * grip.z);
+            rod(
+                m,
+                V::new(0.12, 0.128, side * 0.108) * size,
+                end + V::X * 0.025,
+                0.012,
+                0.011,
+                WOOD,
+            );
+        }
+        let feet = V::X * (grip.x + 0.055);
+        let scale = height_scale(false);
+        let start = m.0.len();
+        draw_walker(
+            m,
+            self.stride.unwrap_or_default(),
+            (false, false),
+            self.seed,
+            self.range,
+            self.stride.is_some(),
+            Some((grip - feet) / scale),
+        );
+        for v in &mut m.0[start..] {
+            let q = feet + V::new(v[0], v[1], v[2]) * scale;
+            v[..3].copy_from_slice(&q.to_array());
+        }
+        orient_cart(m, first, p, dir);
+    }
+}
+
 pub(super) fn cart(m: &mut Mesh, p: V, dir: V, travel: f32, full: bool, near: bool) {
     let first = m.0.len();
-    let (s, c) = dir.z.atan2(dir.x).sin_cos();
+    cart_body(m, travel, full, near);
+    for side in [-1., 1.] {
+        if near {
+            rod(
+                m,
+                V::new(0.12, 0.128, side * 0.108),
+                V::new(0.49, 0.21, side * 0.108),
+                0.012,
+                0.011,
+                WOOD,
+            );
+        }
+    }
+    orient_cart(m, first, p, dir);
+}
+
+fn cart_body(m: &mut Mesh, travel: f32, full: bool, near: bool) {
     block(m, V::Y * 0.106, 0.47, 0.042, 0.324, LEATHER);
     for side in [-1., 1.] {
         block(
@@ -952,18 +1037,13 @@ pub(super) fn cart(m: &mut Mesh, p: V, dir: V, travel: f32, full: bool, near: bo
                 }
             }
         }
-        if near {
-            rod(
-                m,
-                V::new(0.12, 0.128, side * 0.108),
-                V::new(0.49, 0.21, side * 0.108),
-                0.012,
-                0.011,
-                WOOD,
-            );
-        }
     }
+}
+
+fn orient_cart(m: &mut Mesh, first: usize, p: V, dir: V) {
+    let (s, c) = dir.z.atan2(dir.x).sin_cos();
     for v in &mut m.0[first..] {
+        smooth::turn(v, s, c, 1., 1.);
         let (x, z) = (v[0], v[2]);
         v[0] = p.x + c * x - s * z;
         v[1] += p.y;
@@ -985,5 +1065,40 @@ fn detail_budget_and_wheel_travel() {
             .0
             .iter()
             .all(|v| v[1] > -0.002 && v[1] < 0.5 && v.iter().all(|x| x.is_finite())));
+    }
+}
+
+#[test]
+fn freight_keeps_puller_at_the_handles() {
+    for (range, size, full) in [
+        (5., 1., true),
+        (22., 1., false),
+        (42., 1., true),
+        (10., 1.48, true),
+    ] {
+        for stride in [None, Some(0.25), Some(0.75)] {
+            let mut mesh = Mesh::default();
+            Hauler {
+                seed: 12,
+                range,
+                stride,
+            }
+            .draw(&mut mesh, V::ZERO, -V::Z, 0., full, size);
+            let front = 0.49 * size;
+            assert!(mesh.0.iter().any(|v| v[1] > 0.51 && -v[2] > front));
+            assert!(mesh
+                .0
+                .iter()
+                .all(|v| v[1] < 0.7 && v.iter().all(|x| x.is_finite())));
+            if range <= 26. {
+                for side in [-1., 1.] {
+                    let grip = V::new(side * 0.09, 0.283, -front);
+                    assert!(mesh
+                        .0
+                        .iter()
+                        .any(|v| v[1] > 0.3 && V::new(v[0], v[1], v[2]).distance(grip) < 0.032));
+                }
+            }
+        }
     }
 }

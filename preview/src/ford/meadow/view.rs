@@ -1437,14 +1437,13 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
                 block(&mut m, p + V::Z * side * 0.321, 0.774, 0.049, 0.064, SLATE);
             }
         }
-        figures::cart(
-            &mut m,
-            p,
-            dir,
-            g.clock * dir.length(),
-            r.picked,
-            eye.distance(p + V::Y * height(layer)) < 19.,
-        );
+        let moving = !r.blocked && r.at != r.next && floor(r.next) == layer;
+        figures::Hauler {
+            seed: u32::from(farm),
+            range: eye.distance(p + V::Y * height(layer)),
+            stride: moving.then(|| (g.time() * 3.).fract()),
+        }
+        .draw(&mut m, p, dir, g.clock * dir.length(), r.picked, 1.);
         if r.blocked || g.follow == Some(Focus::Freight(farm)) {
             m.ring(
                 (p + V::Y * 0.63).to_array(),
@@ -1720,11 +1719,12 @@ pub(super) fn exchange(g: &Meadow, m: &mut Mesh, at: Id, porter: bool) {
     let range = figures::distance(g, p);
     let start = m.0.len();
     if !porter {
-        figures::cart(m, p, forward, 0., trade.wagon_loaded(), range < 24.);
-        for v in &mut m.0[start..] {
-            let q = p + (V::new(v[0], v[1], v[2]) - p) * 1.48;
-            v[..3].copy_from_slice(&q.to_array());
+        figures::Hauler {
+            seed: 251,
+            range,
+            stride: None,
         }
+        .draw(m, p, forward, 0., trade.wagon_loaded(), 1.48);
         return;
     }
     let phase = g.time() * 0.21;
