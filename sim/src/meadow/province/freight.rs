@@ -10,6 +10,7 @@ pub(in crate::meadow) use depot::Conveyance;
 mod colonies;
 pub(super) use colonies::Column;
 mod horses;
+mod integrity;
 mod market;
 mod passengers;
 mod specialty;
