@@ -141,6 +141,43 @@ pub(super) fn lesson(g: &Meadow, n: u8, founder: Option<u64>) -> Lesson {
                 7,
             )
         }
+
+        37 => {
+            let (districts, people, _) = c.settlement_totals(c.district_number()).unwrap_or((
+                1,
+                c.settlement_population(),
+                0,
+            ));
+            let (region, _) = c.region_totals();
+            (
+                "Extend this town into a neighbouring district. Both districts share a town name. A sponsored camp governs itself and can trade with you.",
+                if districts > 1 {
+                    "Use Map to visit each district. Match roads across the boundary and check the markets on both sides."
+                } else {
+                    "Open Map, choose vacant land beside this town and select Extend current town. Return to the original district for your guide."
+                },
+                format!("{districts} of {region} districts in this town / {people} people"),
+                districts > 1,
+                12,
+            )
+        }
+        38 => {
+            let relief = &c.world.economy.relief;
+            let defense = &c.world.defense;
+            (
+                "Build a grain reserve for disasters. A drought can pause collection. A relief team protects families during a crisis while guards defend roads.",
+                if !relief.saving {
+                    "Choose Council, Peoples, Crises, then Store surplus. During a crisis review the forecast before sending a team."
+                } else if relief.missed > 0 {
+                    "Feed households first. Check farm access and market deliveries. Collection pauses when meals are missed."
+                } else {
+                    "Keep a farm above 72 grain after promised deliveries. Resume through the daily collection. A working granary increases storage."
+                },
+                format!("{} stored / {} issued / {} guards", relief.reserve, relief.issued, defense.guards),
+                relief.reserve > 0 || relief.issued > 0,
+                1,
+            )
+        }
         _ => unreachable!(),
     };
     let _ = founder;
@@ -249,5 +286,23 @@ mod tests {
         g.city.society_action(society::Action::Vote)?;
         assert!(lesson(&g, 36, None).done);
         Ok(())
+    }
+
+    #[test]
+    fn extending_this_town_is_different_from_a_charter() {
+        let mut g = town();
+        assert!(!lesson(&g, 37, None).done);
+        g.city.extend_town(13).unwrap();
+        assert!(lesson(&g, 37, None).done);
+        assert!(!lesson(&g, 35, None).done);
+    }
+
+    #[test]
+    fn switching_on_saving_is_not_grain() {
+        let mut g = town();
+        g.city.crisis_action(crises::Action::Reserve).unwrap();
+        assert!(!lesson(&g, 38, None).done);
+        g.city.world.economy.relief.reserve = 1;
+        assert!(lesson(&g, 38, None).done);
     }
 }
