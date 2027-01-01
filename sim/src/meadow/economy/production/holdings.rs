@@ -70,6 +70,8 @@ pub struct Soil {
     pub planted: u16,
     pub fertility: u16,
     pub water: u16,
+    #[serde(default)]
+    pub irrigation: u16,
     pub harvested: u16,
 }
 impl Production {
@@ -111,12 +113,15 @@ impl Production {
             soil.harvested = 0;
             soil.planted = 0;
             soil.water = 0;
+            soil.irrigation = 0;
             soil.year = year;
         }
         if soil.planted == 0 && date < 90 {
             soil.fallow = if soil.fertility < 35 { fields / 3 } else { 0 };
         }
         let fields = fields.saturating_sub(soil.fallow);
+        // Converted plots cannot continue producing a standing crop.
+        soil.planted = soil.planted.min(fields);
         if date < 90 && soil.planted < fields {
             let n = workers
                 .min(fields - soil.planted)
@@ -126,8 +131,24 @@ impl Production {
             }
         }
         if date < 180 && soil.planted > 0 {
-            if weather != "Drought" || self.use_units(site, Water, 1) {
+            // Irrigate four plots per water unit and worker. In a
+            // drought, partial coverage contributes proportional moisture.
+            if weather != "Drought" {
                 soil.water = soil.water.saturating_add(1);
+            } else {
+                let covered = soil
+                    .planted
+                    .div_ceil(4)
+                    .min(workers)
+                    .min(self.available(site, Water).min(u32::from(u16::MAX)) as u16);
+                if covered > 0 && self.use_units(site, Water, covered) {
+                    let weighted = (covered * 4).min(soil.planted);
+                    let progress = u32::from(soil.irrigation) + u32::from(weighted);
+                    soil.water = soil
+                        .water
+                        .saturating_add((progress / u32::from(soil.planted)) as u16);
+                    soil.irrigation = (progress % u32::from(soil.planted)) as u16;
+                }
             }
             if self.use_units(site, Manure, 1) {
                 soil.fertility = (soil.fertility + 1).min(100);
@@ -136,7 +157,9 @@ impl Production {
         if (180..270).contains(&date) && soil.planted > 0 {
             let n = workers.min(soil.planted);
             soil.planted -= n;
-            let yield_n = n * (soil.fertility / 20 + 1) * soil.water.min(90) / 90;
+            let yield_n =
+                (u32::from(n) * u32::from(soil.fertility / 20 + 1) * u32::from(soil.water.min(90))
+                    / 90) as u16;
             if yield_n > 0 {
                 self.deposit(site, Grain, yield_n, day);
                 soil.harvested += yield_n;
@@ -625,4 +648,27 @@ fn tenant_rotation_preserves_acreage_and_planted_area() {
     p.herds.clear();
     p.tenant_rotation(3);
     assert_eq!(p.farms[&3].fields, 12);
+}
+
+#[test]
+fn drought_uses_water_by_planted_area_and_workers() {
+    let mut p = Production::default();
+    p.farms.insert(1, Holding::new(16, 0));
+    p.soil.insert(
+        1,
+        Soil {
+            planted: 8,
+            fertility: 60,
+            ..Default::default()
+        },
+    );
+    p.deposit(1, Water, 4, 1);
+    p.tend(1, 100, 1, "Drought");
+    assert_eq!((p.available(1, Water), p.soil[&1].water), (3, 0));
+    p.tend(1, 101, 1, "Drought");
+    assert_eq!(p.soil[&1].water, 1);
+    p.tend(1, 102, 3, "Drought");
+    assert_eq!((p.available(1, Water), p.soil[&1].water), (0, 2));
+    p.tend(1, 103, 3, "Drought");
+    assert_eq!(p.soil[&1].water, 2);
 }
