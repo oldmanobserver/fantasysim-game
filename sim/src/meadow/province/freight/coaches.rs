@@ -54,6 +54,8 @@ impl Rig {
             } else {
                 "Barge"
             }
+        } else if self.sale.is_some() {
+            "Horse sale"
         } else if self.passenger.is_some() {
             "Coach"
         } else if self.returning {

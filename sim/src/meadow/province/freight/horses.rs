@@ -79,6 +79,7 @@ impl City {
             handler,
             price,
         } = self.horse_offer(to)?;
+        let before = self.world.economy.production.herds[&source].clone();
         let animal = self
             .world
             .economy
@@ -86,13 +87,7 @@ impl City {
             .take_horse(source)
             .ok_or("No horse available")?;
         let Some(vehicle) = self.checkout(self.district_number(), false, false) else {
-            self.world
-                .economy
-                .production
-                .herds
-                .get_mut(&source)
-                .unwrap()
-                .push(animal);
+            self.world.economy.production.herds.insert(source, before);
             return Err("No available wagon team");
         };
         self.world.passengers.insert(handler);

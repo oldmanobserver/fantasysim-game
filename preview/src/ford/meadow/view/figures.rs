@@ -1106,6 +1106,11 @@ pub(super) fn coaches(g: &Meadow, m: &mut Mesh) {
             driver_model(m, id, race, false);
             orient_cart(m, first, p - dir * 0.3, dir);
         }
+        if label == "Horse sale" {
+            let first = m.0.len();
+            draft_horse(m, t + 0.25, a != b, false);
+            orient_cart(m, first, p - dir * 1.95, dir);
+        }
         coach_model(
             m,
             p,
@@ -1193,8 +1198,6 @@ pub(super) fn coach_model(
 ) {
     let first = m.0.len();
     cart_body(m, t * 2., loaded, true);
-    let hide = [0.43, 0.154, 0.055];
-    let mane = [0.078, 0.037, 0.019];
     if passenger {
         block(m, V::Y * 0.27, 0.42, 0.29, 0.31, [0.04, 0.25, 0.24]);
         block(m, V::Y * 0.47, 0.51, 0.06, 0.39, WOOD);
@@ -1209,33 +1212,7 @@ pub(super) fn coach_model(
             );
         }
     }
-    let stride = if !moving { 0. } else { (t * TAU * 2.).sin() };
-    let rump = V::new(0.48, 0.345, 0.);
-    let chest = V::new(0.81, 0.356, 0.);
-    let head = V::new(0.90, 0.565 + stride * 0.015, 0.);
-    rod(m, rump, chest, 0.112, 0.116, hide);
-    rod(m, chest, head, 0.104, 0.058, hide);
-    rod(m, head, head + V::new(0.14, -0.08, 0.), 0.07, 0.041, hide);
-    rod(m, rump, rump - V::new(0.116, 0.218, 0.), 0.035, 0.041, mane);
-    for side in [-1., 1.] {
-        rod(
-            m,
-            V::new(0.15, 0.14, side * 0.135),
-            chest + V::Z * (side * 0.112),
-            0.013,
-            0.011,
-            WOOD,
-        );
-        let ear = head + V::Z * (side * 0.037);
-        rod(m, ear, ear + V::Y * 0.111, 0.026, 0.003, hide);
-        for (hip, sign) in [(rump, -1.), (chest, 1.)] {
-            let knee = hip + V::new(sign * 0.025, -0.17, side * 0.062);
-            let foot = V::new(hip.x + stride * sign * side * 0.081, 0.025, knee.z);
-            rod(m, hip + V::Z * (side * 0.058), knee, 0.047, 0.022, hide);
-            rod(m, knee, foot, 0.022, 0.016, mane);
-            block(m, foot, 0.051, 0.043, 0.041, mane);
-        }
-    }
+    draft_horse(m, t, moving, true);
     orient_cart(m, first, p - dir * 0.3, dir);
 }
 
@@ -1300,4 +1277,54 @@ fn freight_keeps_puller_at_the_handles() {
             }
         }
     }
+}
+
+fn draft_horse(m: &mut Mesh, t: f32, moving: bool, harnessed: bool) {
+    let hide = [0.43, 0.154, 0.055];
+    let mane = [0.078, 0.037, 0.019];
+    let stride = if !moving { 0. } else { (t * TAU * 2.).sin() };
+    let rump = V::new(0.48, 0.345, 0.);
+    let chest = V::new(0.81, 0.356, 0.);
+    let head = V::new(0.90, 0.565 + stride * 0.015, 0.);
+    rod(m, rump, chest, 0.112, 0.116, hide);
+    rod(m, chest, head, 0.104, 0.058, hide);
+    rod(m, head, head + V::new(0.14, -0.08, 0.), 0.07, 0.041, hide);
+    rod(m, rump, rump - V::new(0.116, 0.218, 0.), 0.035, 0.041, mane);
+    for side in [-1., 1.] {
+        if harnessed {
+            rod(
+                m,
+                V::new(0.15, 0.14, side * 0.135),
+                chest + V::Z * (side * 0.112),
+                0.013,
+                0.011,
+                WOOD,
+            );
+        } else {
+            rod(
+                m,
+                head + V::Z * (side * 0.046),
+                V::new(1.43, 0.21, side * 0.059),
+                0.006,
+                0.006,
+                LEATHER,
+            );
+        }
+        let ear = head + V::Z * (side * 0.037);
+        rod(m, ear, ear + V::Y * 0.111, 0.026, 0.003, hide);
+        for (hip, sign) in [(rump, -1.), (chest, 1.)] {
+            let knee = hip + V::new(sign * 0.025, -0.17, side * 0.062);
+            let foot = V::new(hip.x + stride * sign * side * 0.081, 0.025, knee.z);
+            rod(m, hip + V::Z * (side * 0.058), knee, 0.047, 0.022, hide);
+            rod(m, knee, foot, 0.022, 0.016, mane);
+            block(m, foot, 0.051, 0.043, 0.041, mane);
+        }
+    }
+}
+#[test]
+fn sale_mount_is_led_behind_the_wagon() {
+    let mut m = Mesh::default();
+    draft_horse(&mut m, 0.5, true, false);
+    assert!(m.0.iter().any(|p| p[0] > 1.4));
+    assert!(m.0.iter().all(|p| p[0] > 0.2));
 }
