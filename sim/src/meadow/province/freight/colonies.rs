@@ -18,8 +18,8 @@ impl Column {
         self.party.people.len() as u64
     }
 }
-fn grant(c: &City) -> i64 {
-    (c.world.finance.cash.min(c.world.finance.available()) / 5).max(0)
+fn grant(c: &City, light: bool) -> i64 {
+    (c.world.finance.cash.min(c.world.finance.available()) / if light { 10 } else { 5 }).max(0)
 }
 impl City {
     pub fn settlement_population(&self) -> u64 {
@@ -75,7 +75,7 @@ impl City {
                 })
         })
     }
-    fn pack(&self, to: u16) -> Result<(Camp, Column), String> {
+    fn pack(&self, to: u16, light: bool) -> Result<(Camp, Column), String> {
         let size = self.region_size().ok_or("No region")?;
         let from = self.district_number();
         let n = size.side();
@@ -95,16 +95,21 @@ impl City {
         if home.cargo != Stores::default() {
             return Err("Finish unloading first".into());
         }
-        let family = home
+        let mut volunteers = home
             .people
             .values()
-            .rev()
-            .find(|p| p.adult())
-            .ok_or("No adult available")?
-            .family;
+            .filter(|p| p.adult() && p.injured_until <= home.hours);
+        let family = if light {
+            volunteers.next()
+        } else {
+            volunteers.next_back()
+        }
+        .ok_or("No fit adult available")?
+        .family;
         let count = home.people.values().filter(|p| p.family == family).count() as u32;
-        let team =
-            u32::from(home.stores.horses > 0 && home.stores.wagons > 0 && home.stores.fodder >= 2);
+        let team = u32::from(
+            !light && home.stores.horses > 0 && home.stores.wagons > 0 && home.stores.fodder >= 2,
+        );
         let duration = u64::from(steps) * if team > 0 { 5 } else { 8 };
         let days = duration.div_ceil(720) as u32;
         let travel_food = count * days;
@@ -114,10 +119,10 @@ impl City {
             home.stores.tents += 1;
         }
         let cargo = Stores {
-            food: travel_food + count * 3,
+            food: travel_food + count * if light { 1 } else { 3 },
             water: travel_water + count,
             tools: 1,
-            seed: 2,
+            seed: if light { 1 } else { 2 },
             fuel: 2,
             horses: team,
             wagons: team,
@@ -138,7 +143,7 @@ impl City {
                 from,
                 start: now,
                 due: now + duration,
-                grant: grant(self),
+                grant: grant(self, light),
                 passport: None,
                 savings: 0,
                 party,
@@ -146,23 +151,31 @@ impl City {
         ))
     }
     pub fn sponsor_preview(&self, to: u16) -> Result<String, String> {
+        self.departure_plan(to, false)
+    }
+    pub fn departure_plan(&self, to: u16, light: bool) -> Result<String, String> {
         if self.town_sponsor() {
-            self.reserve_food()?;
+            self.reserve_food(light)?;
             return Ok(format!(
-                "Invite volunteer / 6 meals / {} crowns",
-                grant(self)
+                "Volunteer / {} meals / {} crowns",
+                if light { 4 } else { 6 },
+                grant(self, light)
             ));
         }
-        let (_, x) = self.pack(to)?;
+        let (_, x) = self.pack(to, light)?;
         let name = &x.party.people.values().next().unwrap().name;
         Ok(format!(
-            "Send {name} +{} / {} crowns / {} min",
+            "{name} +{} / {} food / {} crowns / {} min",
             x.headcount() - 1,
+            x.party.cargo.food,
             x.grant,
             2 * (x.due - x.start)
         ))
     }
     pub fn sponsor_colony(&mut self, to: u16) -> Result<(), String> {
+        self.send_expedition(to, false)
+    }
+    pub fn send_expedition(&mut self, to: u16, light: bool) -> Result<(), String> {
         if !self.region_independent()
             || self.survey(to).is_none()
             || self.regional_city(to).is_some()
@@ -171,9 +184,9 @@ impl City {
             return Err("Select unsettled land".into());
         }
         let column = if self.town_sponsor() {
-            self.mature_party(to)?
+            self.mature_party(to, light)?
         } else {
-            let (home, column) = self.pack(to)?;
+            let (home, column) = self.pack(to, light)?;
             self.world.camp = Some(home);
             column
         };
@@ -261,5 +274,41 @@ fn two_foundings_share_people_money_and_travel_time() -> Result<(), String> {
     );
     c.enter_district(to)?;
     c.restore(&c.encode()?)?;
+    Ok(())
+}
+
+#[test]
+fn choose_a_smaller_grant_and_different_family() -> Result<(), String> {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.found_region(Extent::Village);
+    c.world.camp = Some(Camp::new(
+        Scenario::Wilderness,
+        &mut c,
+        tile(38, 48).unwrap(),
+        1,
+    )?);
+    for _ in 0..120 {
+        c.step();
+    }
+    let to = c.district_number() + 1;
+    let (_, standard) = c.pack(to, false)?;
+    let (_, light) = c.pack(to, true)?;
+    assert!(light.grant < standard.grant && light.party.cargo.food < standard.party.cargo.food);
+    assert_ne!(light.party.people, standard.party.people);
+    c.send_expedition(to, true)?;
+    c.restore(&c.encode()?)?;
+    for _ in 0..8 {
+        c.step();
+    }
+    assert_eq!(
+        c.regional_city(to)
+            .unwrap()
+            .world
+            .camp
+            .as_ref()
+            .unwrap()
+            .cargo,
+        light.party.cargo
+    );
     Ok(())
 }

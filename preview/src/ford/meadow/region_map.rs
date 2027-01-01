@@ -9,7 +9,7 @@ pub(super) enum Op {
     Enter,
     Send,
     Extend,
-    Sponsor,
+    Sponsor(bool),
     SellHorse,
     Rename,
 }
@@ -23,10 +23,10 @@ impl Meadow {
             self.menu.town_name_draft = None;
         }
         match op {
-            Op::Sponsor => {
+            Op::Sponsor(light) => {
                 if let Some(k) = self.regional_selection {
                     self.regional_selection = None;
-                    self.message = match self.city.sponsor_colony(k) {
+                    self.message = match self.city.send_expedition(k, light) {
                         Ok(()) => "Expedition sent. Close the region and resume time.".into(),
                         Err(e) => e,
                     };
@@ -395,14 +395,17 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
             WHITE,
         );
     } else if city.region_independent() && (city.world.camp.is_some() || city.town_sponsor()) {
-        match city.sponsor_preview(k) {
-            Ok(line) => c.button(
-                [l + 10., 343., 495., 48.],
-                &line,
-                Button::RegionMap(Op::Sponsor),
-                false,
-            ),
-            Err(e) => c.text(l + 10., 351., 0, &e, SOFT),
+        for (light, y) in [(false, 334.), (true, 369.)] {
+            let mode = if light { "Light" } else { "Full" };
+            match city.departure_plan(k, light) {
+                Ok(line) => c.button(
+                    [l + 10., y, 495., 33.],
+                    &format!("{mode}  {line}"),
+                    Button::RegionMap(Op::Sponsor(light)),
+                    false,
+                ),
+                Err(e) => c.text(l + 10., y + 7., 0, &format!("{mode}  {e}"), SOFT),
+            }
         }
     } else {
         c.text(l + 10., 345., 1, "Unsettled land", WHITE);

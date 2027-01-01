@@ -7,10 +7,12 @@ impl City {
     pub fn town_sponsor(&self) -> bool {
         self.total.people > 0 && self.world.camp.as_ref().is_none_or(|c| c.people.is_empty())
     }
-    pub(super) fn reserve_food(&self) -> Result<Id, String> {
+    pub(super) fn reserve_food(&self, light: bool) -> Result<Id, String> {
         terminal(self, true)
-            .filter(|i| self.world.economy.stock[i] >= 6 + self.total.people)
-            .ok_or_else(|| "Keep a market reserve plus six meals".into())
+            .filter(|i| {
+                self.world.economy.stock[i] >= (if light { 4 } else { 6 }) + self.total.people
+            })
+            .ok_or_else(|| "Keep local meals in reserve".into())
     }
     fn pull_equipment(&mut self, g: Good) -> u32 {
         let p = &mut self.world.economy.production;
@@ -21,13 +23,14 @@ impl City {
             .map(|l| l.place);
         u32::from(source.is_some_and(|site| p.take_goods(site, g, 1)))
     }
-    pub(super) fn mature_party(&mut self, to: u16) -> Result<Column, String> {
-        let source = self.reserve_food()?;
+    pub(super) fn mature_party(&mut self, to: u16, light: bool) -> Result<Column, String> {
+        let source = self.reserve_food(light)?;
+        let provisions = if light { 4 } else { 6 };
         let from = self.district_number();
         let side = self.region_size().ok_or("Select a region")?.side();
         let steps = (from / side).abs_diff(to / side) + (from % side).abs_diff(to % side);
         let now = self.region_tick();
-        let grant = grant(self);
+        let grant = grant(self, light);
         if !self.world.society.permits_migration() {
             return Err("Migration is closed".into());
         }
@@ -59,11 +62,11 @@ impl City {
             .economy
             .stock
             .get_mut(&source)
-            .ok_or("Market unavailable")? -= 6;
-        trial.world.economy.realm_out += 6;
+            .ok_or("Market unavailable")? -= provisions;
+        trial.world.economy.realm_out += u64::from(provisions);
         let days = (u64::from(steps) * 8).div_ceil(720) as u32;
         let cargo = Stores {
-            food: 6 - days,
+            food: provisions - days,
             tools: trial.pull_equipment(Good::Axe),
             tents: trial.pull_equipment(Good::Tent),
             seed: trial.pull_equipment(Good::Seed),
