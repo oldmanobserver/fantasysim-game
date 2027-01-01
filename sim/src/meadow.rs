@@ -246,6 +246,12 @@ pub struct PioneerRecord {
     pub founder: Option<u64>,
     pub folded: bool,
     pub hidden: bool,
+    #[serde(default)]
+    pub graduated: bool,
+}
+
+fn no_discoveries(flags: &u64) -> bool {
+    *flags == 0
 }
 
 #[test]
@@ -253,14 +259,18 @@ fn founder_guide_roundtrip() {
     let mut c = City::new(46, [36, 12, 16, 30, 24]);
     let record = PioneerRecord {
         chapter: 40,
+        graduated: true,
         completed: 1 << 39,
         founder: Some(7),
         ..Default::default()
     };
     c.world.pioneers = Some(record);
+    c.world.discoveries = 1 << 37;
     let bytes = c.encode().unwrap();
     c.world.pioneers = None;
+    c.world.discoveries = 0;
     c.restore(&bytes).unwrap();
+    assert_eq!(c.world.discoveries, 1 << 37);
     assert_eq!(c.world.pioneers, Some(record));
 }
 
@@ -290,6 +300,8 @@ pub struct World {
     pub journey: Option<JourneyRecord>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pioneers: Option<PioneerRecord>,
+    #[serde(default, skip_serializing_if = "no_discoveries")]
+    pub discoveries: u64,
     #[serde(default)]
     pub landform: Landform,
     /// Preserve the original land budget for established towns and scenarios.
@@ -393,6 +405,7 @@ impl City {
                 capital: Default::default(),
                 journey: None,
                 pioneers: None,
+                discoveries: 0,
                 civics: Default::default(),
                 heritage: Default::default(),
                 legacy_overlap: Some(Default::default()),
