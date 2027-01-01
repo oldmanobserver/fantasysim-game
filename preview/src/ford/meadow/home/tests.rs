@@ -558,3 +558,23 @@ fn free_play_expanded_arrivals_still_start_empty() {
     g.choose_home(Start(false));
     assert!(g.city.world.economy.all_peoples && g.paused && g.city.total.people == 0);
 }
+#[test]
+fn visits_offer_active_atlas_controls() {
+    for (visit, label) in [
+        (Architecture, super::super::atlas::Op::Visit),
+        (Neighbours, super::super::atlas::Op::Ride),
+    ] {
+        let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+        g.size = (1280, 720);
+        g.menu.playing = true;
+        g.enter(New);
+        g.home_draw();
+        assert!(g.menu.buttons.iter().any(|(_, a)| *a == visit));
+        g.choose_home(visit);
+        assert!(g.menu.page == Confirm(visit));
+        g.choose_home(Accept);
+        assert!(g.paused && g.menu.page == Closed, "{}", g.menu.note);
+        panel::draw(&mut g);
+        assert!(g.buttons.iter().any(|(_, b)| *b == Button::Atlas(label)));
+    }
+}

@@ -328,36 +328,21 @@ impl Meadow {
 }
 #[test]
 fn coach_crosses_and_returns() -> Result<(), String> {
-    let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
-    city.found_region(province::Extent::Village);
-    let a = city.district_number();
-    let b = a + 1;
-    for (site, x, first, last) in [(a, 94, 109, 123), (b, 6, 0, 5)] {
-        city.enter_district(site)?;
-        let id = tile(x, 46).unwrap();
-        city.author(creator::Action::Village, id, id)?;
-        city.edit(tile(first, 46).unwrap(), tile(last, 46).unwrap(), Road);
-    }
-    let mut g = Meadow::from_city(city);
-    for _ in 0..2160 {
-        g.city.step();
-        if let Some((h, i, _, _)) = g.city.regional_riders().first().copied() {
-            g.atlas.rider = Some((h, i, true));
-            let mut crossed = false;
-            for _ in 0..500 {
-                if !g.ride_camera() {
-                    break;
-                }
-                crossed |= g.city.district_number() != h;
-                g.city.step();
-            }
-            assert!(crossed);
-            assert_eq!(g.city.district_number(), h);
-            assert!(g.observing() && g.follow == Some(Focus::Person(i)));
-            return Ok(());
+    let mut g = Meadow::from_city(neighbour_visit([36, 12, 16, 30, 24])?);
+    let (h, i, _, _) = g.city.regional_riders()[0];
+    g.atlas_action(Op::Ride);
+    let mut crossed = false;
+    for _ in 0..600 {
+        if !g.ride_camera() {
+            break;
         }
+        crossed |= g.city.district_number() != h;
+        g.city.step();
     }
-    Err("No coach".into())
+    assert!(crossed);
+    assert_eq!(g.city.district_number(), h);
+    assert!(g.observing() && g.follow == Some(Focus::Person(i)));
+    Ok(())
 }
 impl Meadow {
     pub(super) fn cross_ward(&mut self) {
@@ -430,5 +415,31 @@ fn flight_crosses_only_an_extension() -> Result<(), String> {
     g.cross_ward();
     assert_eq!(g.city.district_number(), home + 1);
     assert_eq!(g.camera.target.x, -123.);
+    Ok(())
+}
+pub(super) fn neighbour_visit(capacity: [u32; 5]) -> Result<City, String> {
+    let mut city = City::new_game(46, capacity);
+    city.found_region(province::Extent::Village);
+    let a = city.district_number();
+    for (site, x, first, last) in [(a, 94, 109, 123), (a + 1, 6, 0, 5)] {
+        city.enter_district(site)?;
+        let id = tile(x, 46).unwrap();
+        city.author(creator::Action::Village, id, id)?;
+        city.edit(tile(first, 46).unwrap(), tile(last, 46).unwrap(), Road);
+    }
+    for _ in 0..2160 {
+        city.step();
+        if let Some(&(home, _, _, _)) = city.regional_riders().first() {
+            city.enter_district(home)?;
+            return Ok(city);
+        }
+    }
+    Err("No coach departed".into())
+}
+#[test]
+fn visit_has_a_live_departure() -> Result<(), String> {
+    let mut city = neighbour_visit([36, 12, 16, 30, 24])?;
+    city.restore(&city.encode()?)?;
+    assert!(!city.regional_riders().is_empty());
     Ok(())
 }

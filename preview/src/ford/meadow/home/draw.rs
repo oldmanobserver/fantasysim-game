@@ -351,6 +351,8 @@ impl Meadow {
                                         | LivingStreet
                                         | Festival
                                         | HouseWalk
+                                        | Architecture
+                                        | Neighbours
                                         | ExtendedTour
                                 ) =>
                             {
@@ -486,7 +488,19 @@ impl Meadow {
                 Peoples,
                 f == Some(c.buttons.len()),
             );
-            c.panel([632., 431., 470., 153.], PINE);
+            c.panel([632., 431., 470., 205.], PINE);
+            c.button(
+                [656., 579., 203., 40.],
+                "Visit Architecture",
+                Architecture,
+                f == Some(c.buttons.len()),
+            );
+            c.button(
+                [869., 579., 205., 40.],
+                "Visit Neighbours",
+                Neighbours,
+                f == Some(c.buttons.len()),
+            );
             c.text(656., 446., 1, "Visit a neighborhood", GOLD);
             c.button(
                 [656., 479., 418., 40.],

@@ -39,6 +39,8 @@ enum Action {
     LivingStreet,
     Festival,
     HouseWalk,
+    Architecture,
+    Neighbours,
     ExtendedTour,
     Read(usize),
     Write(usize),
@@ -421,9 +423,8 @@ impl Meadow {
                 | observer_sim::meadow::connected::Policy::Release,
             )) => true,
             RealmOp(atlas::Op::Visit(_)) => self.menu.playing && self.realm.is_none(),
-            Start(_) | LivingStreet | Festival | HouseWalk | ExtendedTour | Read(_) => {
-                self.menu.playing
-            }
+            Start(_) | LivingStreet | Festival | Neighbours | Architecture | HouseWalk
+            | ExtendedTour | Read(_) => self.menu.playing,
             Write(i) => self.menu.slots[i].occupied,
             Quit => true,
             _ => false,
@@ -441,7 +442,15 @@ impl Meadow {
         if self.realm.is_some()
             && matches!(
                 action,
-                Start(_) | LivingStreet | Festival | HouseWalk | ExtendedTour | Read(_) | Quit
+                Start(_)
+                    | LivingStreet
+                    | Festival
+                    | Neighbours
+                    | Architecture
+                    | HouseWalk
+                    | ExtendedTour
+                    | Read(_)
+                    | Quit
             )
         {
             if let Err(e) = self.save_realm() {
@@ -476,7 +485,20 @@ impl Meadow {
                     Landform::Lowlands => Landform::Vale,
                 }
             }
-            HouseWalk => match City::house_walk(self.city.capacity) {
+            Neighbours => match super::atlas::neighbour_visit(self.city.capacity) {
+                Ok(city) => {
+                    self.install(city, false);
+                    self.paused = true;
+                    self.tool = Inspect;
+                    self.atlas_action(super::atlas::Op::Toggle);
+                    self.atlas_action(super::atlas::Op::Region);
+                    self.message =
+                        "Select Follow coach and resume to ride across the border".into();
+                    self.refresh();
+                }
+                Err(e) => self.menu.note = e,
+            },
+            Architecture | HouseWalk => match City::house_walk(self.city.capacity) {
                 Ok(mut city) => {
                     city.open_province(self.menu.extent);
                     self.install(city, false);
@@ -484,10 +506,13 @@ impl Meadow {
                     self.tool = Inspect;
                     self.tray = 0;
                     self.frame_house_walk();
-                    self.walk_stop = Some(0);
-                    self.message =
-                        "House Walk   /   Use < for families making room or > to tour the street"
-                            .into();
+                    if action == Architecture {
+                        self.atlas_action(super::atlas::Op::Toggle);
+                        self.message = "Use backquote to return to Visit Architecture".into();
+                    } else {
+                        self.walk_stop = Some(0);
+                        self.message="House Walk   /   Use < for families making room or > to tour the street".into();
+                    }
                     self.refresh();
                 }
                 Err(error) => self.menu.note = error,
