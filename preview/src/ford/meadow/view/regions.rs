@@ -455,14 +455,16 @@ pub(super) fn traffic(g: &Meadow, m: &mut Mesh) {
         }
         for j in 0..state.towns {
             for n in 0..state.homes(j) {
-                let family = g
+                let Some(family) = g
                     .city
                     .settlement(state.east)
                     .families
-                    .get((j * 10 + n) as usize);
-                for slot in 0..family.map_or(1, |f| f.members.len()) {
-                    let person = family.map(|f| &f.members[slot]);
-                    let key = person.map_or(j * 371 + n * 103, |r| r.id as u32);
+                    .get((j * 10 + n) as usize)
+                else {
+                    continue;
+                };
+                for (slot, person) in family.members.iter().enumerate() {
+                    let key = person.id as u32;
                     let (p, dir, _) =
                         crate::ford::meadow::regions::member_route(g, state, j, n, slot);
                     // A worker can cross wards. Cull at the current position, never at home.
@@ -494,8 +496,7 @@ pub(super) fn traffic(g: &Meadow, m: &mut Mesh) {
                         p.distance(g.camera.target),
                         walking,
                     );
-                    let growth =
-                        person.map_or(1., |r| (0.48 + r.age(g.city.day()) as f32 * 0.029).min(1.));
+                    let growth = (0.48 + person.age(g.city.day()) as f32 * 0.029).min(1.);
                     let scale = height_scale(state.east) * growth;
                     for vertex in &mut m.0[start..] {
                         smooth::turn(vertex, 0., c, 1., scale / 0.308);

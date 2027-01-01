@@ -28,9 +28,15 @@ fn place(v: &mut [Vertex], layer: Id) {
 
 pub(in crate::ford::meadow) fn world_land(g: &Meadow) -> Mesh {
     let mut m = land(g);
-    let mut base = copperdeep::bedrock();
-    place(&mut base.0, 1);
-    m.0.append(&mut base.0);
+    // Bedrock is identical in all districts. Keep only this immutable layer
+    // across handovers. Surface relief and construction still belong to each town.
+    static BEDROCK: std::sync::OnceLock<Vec<Vertex>> = std::sync::OnceLock::new();
+    let base = BEDROCK.get_or_init(|| {
+        let mut base = copperdeep::bedrock();
+        place(&mut base.0, 1);
+        base.0
+    });
+    m.0.extend_from_slice(base);
     m
 }
 
