@@ -63,6 +63,24 @@ fn scene_size(w: u32, h: u32) -> (u32, u32) {
 }
 // Rasterize light once per change to the buildings. The brightest vertex
 // in each stamp wins so tessellation cannot make a lamp brighter.
+// Squared integer offsets of a 27 x 27 footprint. Keep the exact
+// transfer function and channel rounding, including the zero-energy rim.
+static SPILL: std::sync::LazyLock<[[[u8; 3]; 339]; 4]> = std::sync::LazyLock::new(|| {
+    std::array::from_fn(|key| {
+        let color = [
+            [109., 39., 6.],
+            [233., 93., 18.],
+            [218., 36., 27.],
+            [19., 143., 174.],
+        ][key];
+        let radius = if key == 0 { 9 } else { 13 };
+        std::array::from_fn(|r2| {
+            let d2 = r2 as f32 / (radius * radius) as f32;
+            let energy = (1. - d2).max(0.).powi(2) / (1. + 3.2 * d2);
+            color.map(|c| (energy * c) as u8)
+        })
+    })
+});
 fn glow_map(mesh: &[[f32; 6]]) -> Vec<u8> {
     let mut pixels = vec![0u8; 768 * 768 * 4];
     let mut seen = std::collections::BTreeSet::new();
@@ -88,23 +106,16 @@ fn glow_map(mesh: &[[f32; 6]]) -> Vec<u8> {
         if !seen.insert((u, v, key)) {
             continue;
         }
-        let ink = [
-            [109., 39., 6.],
-            [233., 93., 18.],
-            [218., 36., 27.],
-            [19., 143., 174.],
-        ][key];
+        let kernel = &SPILL[key];
         // Lanterns spill across a two-unit street. Window light stays
         // near the facade. Keep each source local to avoid full-map work.
         let radius = if window { 9 } else { 13 };
         for j in (v - radius).max(0)..=(v + radius).min(767) {
             for i in (u - radius).max(0)..=(u + radius).min(767) {
                 let index = ((j * 768 + i) * 4) as usize;
-                let r2 = ((i - u).pow(2) + (j - v).pow(2)) as f32;
-                let d2 = r2 / (radius * radius) as f32;
-                let energy = (1. - d2).max(0.).powi(2) / (1. + 3.2 * d2);
+                let ink = kernel[((i - u).pow(2) + (j - v).pow(2)) as usize];
                 for k in 0..3 {
-                    pixels[index + k] = pixels[index + k].max((energy * ink[k]) as u8);
+                    pixels[index + k] = pixels[index + k].max(ink[k]);
                 }
             }
         }
