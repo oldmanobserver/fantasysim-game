@@ -366,16 +366,20 @@ impl Meadow {
                 input.push(start.elapsed().as_micros() as u64);
             }
             let mut reference = initial.clone();
-            for _ in 0..6 * speed {
+            for _ in 0..3 * speed {
                 reference.step();
             }
-            if self.city.world != reference.world {
+            reference.restore(&reference.encode()?)?;
+            for _ in 0..3 * speed {
+                reference.step();
+            }
+            if self.city.world != reference.world || self.city.encode()? != reference.encode()? {
                 return Err(format!("Inspect changed simulation at speed {speed}"));
             }
             runs.push(json!({"speed":speed,"inspect_us":distribution(input),"update_us":distribution(simulation),"frame_us":distribution(frames)}));
         }
         Ok(
-            json!({"save":Self::save_benchmark(&initial)?,"people":initial.total.people,"cash":initial.world.finance.cash,"unlimited":false,"runs":runs,"matched":true}),
+            json!({"save":Self::save_benchmark(&initial)?,"people":initial.total.people,"cash":initial.world.finance.cash,"unlimited":false,"runs":runs,"midpoint_reload":true,"matched":true}),
         )
     }
     // Measure offscreen input through synchronized GPU completion, excluding OS presentation.
