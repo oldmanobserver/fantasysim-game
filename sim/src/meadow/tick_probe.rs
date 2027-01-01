@@ -44,3 +44,48 @@ fn tick_probe_large() -> Result<(), String> {
     }
     Ok(())
 }
+#[test]
+fn warm_and_restored_indexes_agree() -> Result<(), String> {
+    let mut city = metro(1)?;
+    for _ in 0..72 {
+        city.step();
+    }
+    let mut restored = City::new(city.world.seed, city.capacity);
+    restored.restore(&city.encode()?)?;
+    for _ in 0..36 {
+        city.step();
+        restored.properties = None;
+        restored.step();
+        assert!(city.encode()? == restored.encode()?);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "compare with pre-change metro archives from OBSERVER_REFERENCE_DIR"]
+fn match_reference_archives() -> Result<(), String> {
+    let dir = std::path::PathBuf::from(
+        std::env::var_os("OBSERVER_REFERENCE_DIR")
+            .ok_or("Select the baseline archive directory")?,
+    );
+    for rows in [1, 19] {
+        let files = [1440, 1512].map(|tick| (tick, dir.join(format!("ref{rows}-{tick}"))));
+        if rows == 19 && std::env::var_os("OBSERVER_SMALL_ONLY").is_some() {
+            continue;
+        }
+        let mut city = metro(rows)?;
+        for (tick, file) in files {
+            while city.world.ticks < tick {
+                city.step();
+            }
+            let before = std::fs::read(&file).map_err(|e| format!("{} {e}", file.display()))?;
+            let bytes = city.encode()?;
+            assert!(
+                before == bytes,
+                "Different simulation state at rows={rows} tick={tick}"
+            );
+            println!("Exact match rows={rows} tick={tick} bytes={}", bytes.len());
+        }
+    }
+    Ok(())
+}
