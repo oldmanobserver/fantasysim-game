@@ -29,6 +29,37 @@ pub(super) fn scope<'scope, T>(
     }
     f(None)
 }
+/// Parallelize only immutable decisions. Indexed collection preserves source
+/// order, including the tie-breaks used when workers compete for a post.
+pub(super) fn ordered<I, T, F>(items: I, grain: usize, decide: F) -> Vec<T>
+where
+    I: ExactSizeIterator,
+    I::Item: Send,
+    T: Send,
+    F: Fn(I::Item) -> T + Send + Sync,
+{
+    use rayon::prelude::*;
+    if items.len() >= grain * 2 {
+        if let Some(pool) = POOL.as_ref() {
+            let work: Vec<_> = items.collect();
+            return pool.install(|| {
+                work.into_par_iter()
+                    .with_min_len(grain)
+                    .map(decide)
+                    .collect()
+            });
+        }
+    }
+    items.map(decide).collect()
+}
+#[test]
+fn plans_preserve_decision_order() {
+    let serial = ordered(0..4000usize, 4096, |n| n % 7);
+    for grain in [12, 200, 512] {
+        assert_eq!(ordered(0..4000usize, grain, |n| n % 7), serial);
+    }
+}
+
 pub(super) fn join<A: Send, B: Send>(
     left: impl FnOnce() -> A + Send,
     right: impl FnOnce() -> B + Send,

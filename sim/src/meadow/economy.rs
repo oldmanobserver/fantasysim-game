@@ -702,12 +702,11 @@ impl City {
         });
         let mut districts = Vec::with_capacity(e.residents.len());
         // No resident or age changes between hiring and movement.
-        let mut eligibility = Vec::with_capacity(e.residents.len());
-        for (&id, r) in &e.residents {
+        let eligibility = workers::ordered(e.residents.iter(), 1536, |(&id, r)| {
             let age = self.live_age(id);
             let adult = age.is_none_or(|a| a >= lives::span(r.ancestry).grown);
             let duty = self.on_duty(id);
-            eligibility.push((adult, age.is_some_and(|a| a < 4 * lives::YEAR), duty));
+            let toddler = age.is_some_and(|a| a < 4 * lives::YEAR);
             let district = if adult
                 && !duty
                 && !protected
@@ -718,6 +717,9 @@ impl City {
             } else {
                 None
             };
+            (adult, toddler, duty, district)
+        });
+        for &(_, _, _, district) in &eligibility {
             districts.push(district);
             if let Some(job) = district.and_then(|d| jobs.get_mut(&d)?.pop()) {
                 active.insert(job);
@@ -1118,7 +1120,7 @@ impl City {
             self.invite_founders(&mut e);
         }
         debug_assert_eq!(e.residents.len(), eligibility.len());
-        for ((&id, r), (adult, toddler, duty)) in e.residents.iter_mut().zip(eligibility) {
+        for ((&id, r), (adult, toddler, duty, _)) in e.residents.iter_mut().zip(eligibility) {
             if self.riding(id) {
                 continue;
             }
