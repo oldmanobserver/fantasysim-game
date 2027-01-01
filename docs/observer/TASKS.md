@@ -1,6 +1,10 @@
 # Fantasy Observer | Session tracker
 
-## First settlers and E–K | 1 January 2027
+## First settlers and E–K follow-up | 1 January 2027
+
+[Build review](SettlersReview.md) tracks tested changes across all 42 phases, open acceptance work and the ten visit captures. Workspace tests passed 951 with 41 ignored. The final market and lighting changes passed the preview library again. Formatting and strict Clippy passed. The Windows release at 11:59:40 local time is 69,947,904 bytes, SHA-256 `5F8BED1F63390EAE2AA44B27014586204A4A3028E9573ADCA6717FDA0B3C7991`. Both --visit-check and --metro-check passed. The metro scenario matched with 12,197 residents.
+
+## First settlers and E–K original pass | 1 January 2027
 
 See [the build review](SettlersReview.md) for play instructions, phase commits and remaining acceptance checks. New Game → Founding expedition offers five independent origins and eight review visits. Regional sponsorship is available from eligible source settlements. The release executable was rebuilt and checked with --metro-check. Workspace tests passed with 41 ignored, plus two separate founding tests. Prioritize the outstanding economy and visible resident audits before treating the roadmap as complete.
 

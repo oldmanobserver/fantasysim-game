@@ -1,10 +1,10 @@
 # First settlers through K | Build review
 
-This is the first playable pass through [phases 53–94](Settlers.md). Each entry below identifies a tested change. The roadmap also describes broader acceptance criteria that remain open.
+This review covers two implementation passes through [phases 53–94](Settlers.md). Each entry below identifies a tested change. The roadmap also describes broader acceptance criteria that remain open.
 
 ## Play the build
 
-Open New Game → Founding expedition. Choose an origin, ancestry or Mixed, landscape and site. Select Set out and inspect the camp while paused. Resume to see who gathers, who stays behind and what is consumed. Compare the same site with refugees and homesteaders. Free play still starts empty.
+Open New Game → Founding expedition. Choose an origin, family count, ancestry mix, packing, landscape and site. Select Set out and inspect the camp while paused. Resume to see who gathers, who stays behind and what is consumed. Compare the same site with refugees and homesteaders. Free play still starts empty.
 
 For a quicker review use the eight starting points on the expedition screen.
 
@@ -13,27 +13,74 @@ For a quicker review use the eight starting points on the expedition screen.
 - The Storehouse, Harvest and Foaling and Workshop Row let you inspect goods, animals and production at their respective sites.
 - The Coach Yard shows the regional coach route. Compare the assigned driver with the household receiving pay.
 - Two Foundings starts with a family on the way east. Resume and compare both maps after arrival. To try your own expedition, select an unsettled site on the regional map from a camp with a spare family or a developed settlement with volunteers and supplies. Check what leaves the source before saving and reloading.
-- Founders’ Day shows housed families and their journal history. The full festival is still pending.
+- Founders’ Day opens at a staffed tavern. Guests walk over, consume available food and remember the feast. Inspect the pub and check an attending guest’s journal.
 
-## Verification
+## Follow-up verification
 
-The locked workspace run passed 903 tests with 41 ignored. The separate founding_matrix run passed two additional tests. At seed 46 and tile (38, 48), all 40 independent origin and ancestry combinations reached spring with a midyear camp serialization check. The test permits documented hardship outcomes. Eight sponsored starts also retained population and ancestry through a regional reload. The eight visit states passed save round trips. Formatting and workspace Clippy with warnings denied passed.
+The locked workspace run passed 951 tests with 41 ignored. After the final market and capture changes, the preview library passed 357 active tests again. Workspace formatting and strict Clippy passed. The optimized Windows build returned matching results with 12,197 residents in the metro check. The ten starting views were inspected at 1280 × 720. The first review led to a stocked market for The Storehouse, separate food and merchandise counts and lighting that reflects the local hour.
 
-The optimized fantasy-observer.exe in target/release reported matched results with 12,197 people in --metro-check. This checks the benchmark scenario. Interactive visual checks and a full review of building proportions are pending.
+Run `fantasy-observer.exe --visit-check target/visit-check` from the repository using the executable in target/release. The numbered images follow the eight expedition visits in menu order, then Match Day and House Walk. This exercises the menu actions and checks for complete, nonblank PNGs. It does not establish that every animation, camera angle or individual is correct.
 
-## Open acceptance work
+## Scope and outstanding acceptance checks
 
-| Area | Remaining work |
+| Area | What still needs review or implementation |
 | --- | --- |
-| First settlers | Independent parties start with two families of three. Expand party selection, scouting, rescue after sustained shortages and travel detail beyond hourly field updates. Check other seeds, climates and mixed groups. |
-| E | Audit every visible worker and visitor against a unique person, including off-duty routines. Complete pre-housing journals and check staffed services through closure and recovery. |
-| F–H | Reconcile remaining legacy yields, growth and trade with physical inputs. Trace every delivery through the street view. Audit each building, upgrade and production chain for usable space, access, resources, staff, shortages and recovery. |
-| I | Complete workshop ownership and supply of fleets, stable routines and breakdown recovery. Check seated drivers, reins, vehicle scale and cargo visibility in every camera mode. |
-| J | Expand manifest choices, recall and failed journeys. Verify repeat sponsorship in both directions and prolonged shortages on inactive maps. |
-| K | Complete the supply-dependent festival, review generational outcomes and validate equipment, interiors and movement for every ancestry and body size. |
-| Release | Run manual visits, repeated crossings, multi-city seasonal performance and save-size comparisons. Check normal, failure, recovery and reload paths individually against each roadmap entry. |
+| Founding | The family and packing options are presets. Survival tests cover 40 origin and ancestry combinations on one site, eight sponsored starts and 28 mixed pairs on three landscapes for a week. Reaching spring can include hardship. Check more seeds, long winters, rescue and evacuation. |
+| E | Extend resident identity checks to every worker, visitor, closure and off-duty routine. Check the same person in street, overhead, follow and indoor views. |
+| F–H | Audit opening and civic construction costs, remaining legacy sources and alternative recipes. Complete tenant farming. Local carriers can show generic packages. Inspect each building and upgrade with real stock, shift changes, blocked deliveries and recovery. |
+| I | Check vehicle scale, reins and seating in every view. Dedicated handcarts, heavy teams, riding classes, stable walks, parking and longer term depot horse care need more work. |
+| J | Sponsored expeditions use timed journeys. Relief wagons use routes. Extend brokers, loan terms and custom manifests. Verify repeated two-way sponsorship and inactive towns through prolonged shortages. |
+| K | Test long family histories after migration, inheritance of skills and assets, and trace every match participant through locker rooms, concessions and departure. Verify festival recovery after failed harvests. |
+| Release | Compare seasonal frame times, memory, save size and household recovery across multiple linked cities. A focused phase test alone cannot establish every acceptance condition in the roadmap. |
 
-## Phase commits
+## Follow-up changes by phase
+
+| Phase | Commits | Work tested |
+| --- | --- | --- |
+| 53 | `99c4781` | Reveal survey estimates through accessible scouting and gathering routes |
+| 54 | `7c88991` | Configure founding families, exchange rations for seed and inspect the roster |
+| 55 | `dca5151` `3e0f2bd` | Unload cargo by weight, water livestock and relieve unfit sentries. Retain last three camp duty changes and their start hours |
+| 56 | `b961d15` | Deplete accessible brush for fuel and spend actual logs when splitting |
+| 57 | `ddbfb4f` | Build shelter walls from finite local materials and align family sleeping positions |
+| 58 | `cb8ac54` | Rescue stranded camps through paid relief at reachable staffed markets |
+| 59 | `350fff7` | Make paid barn repairs restore deteriorating storage and save wood at a bench |
+| 60 | `b6bd535` `063ab19` | Audit live athletes and cross-border travellers by map and resident. Compare exact walker identities at a fixed camera when hiding the subject |
+| 61 | `836133d` | Follow Skyball residents on court and release their spectator seats |
+| 62 | `7c49b87` | Protect daytime rest and the return walk after night patrol |
+| 63 | `8b4f5c0` | Route event crews to gates and require attendance for available seats |
+| 64 | `0419d3a` | Show camp duty history, current staffing and player activities in follow mode |
+| 65 | `75278ed` `7c1d11a` | Preserve paid shipments through demolition and audit custody on reload. Allow declared scenario stock to use normal parcel accounts |
+| 66 | `1d0a48d` | Restrict timber harvest to windfall before tooling and respect protected land |
+| 67 | `e4563f6` `6523e74` | Split sheltered grain from exposed surplus and charge travelling food spoilage. Show food separately from merchandise and open The Storehouse at a stocked market |
+| 68 | `2126985` `f3cae3b` `518aea5` | Wear only the working axe and fund seasonal shed maintenance. Constrain harvesting and harvester maintenance to staffed shifts. Consume measured construction material at private handover and preserve moving businesses |
+| 69 | `eae82a7` `d0da336` `02381f5` `1e6be78` `df4b6de` | Compare landed costs and require one present hauler per lot. Follow paid local orders to actual collection and delivery by a named resident. Route goods with named carriers and display their load. Record receiving receipts and expose active hauls and recent transactions in parcel inspection. Keep cargo on its carrier after demolition and account for lost consignments |
+| 70 | `9e41392` | Use expanded farm acreage and keep planted ground out of livestock deals |
+| 71 | `d7d3dba` `f3cae3b` `f51a68b` `2b75831` `60698ec` | Reset stale crops after missed winters and rotate depleted fields. Constrain harvesting and harvester maintenance to staffed shifts. Carry tended field work over night for staggered food collection. Prioritize a first cartload of tended food and retain lift district night reserves. Prioritize rapid cart loading only when one shipment cannot feed the district |
+| 72 | `9b70450` | Cut hay for winter, protect barn reserves and constrain births to stalls |
+| 73 | `16ca367` | Keep unique animal records across breeding, sale, depot assignment and reload |
+| 74 | `74813bf` | Use mixed food reserves and surrender seed only against a shortfall |
+| 75 | `c3abbed` | Assign repeat tailoring work to available household members and record commissions |
+| 76 | `84397aa` `89f5e57` | Carry material quality through commissions and recycle offcuts into paper and fuel. Supply local spinners from staffed flax gardens and unsown field margins |
+| 77 | `a14d6ce` | Allow graduates to mentor and reserve teaching shifts for training |
+| 78 | `3250825` `cabed48` | Respect individual floor storage and exclude incoming loads from repeat demand. Allow independent municipal leases on commercial, farm and workshop floors |
+| 79 | `d0a0a18` `e82b127` | Protect interrupted firms from liquidation and restrict estate auctions to funded receiving rooms. Extend limited supplier credit to repeat buyers and collect only available cash |
+| 80 | `f935686` `09d1a41` | Require a physical coach or wagon, tack and trained draft horse for service. Fund private carriages from household accounts and assign short tool carts and covered relief wagons |
+| 81 | `83de44e` `5bfc0ed` | Consume finite feed and rest working teams between assignments. Hold named drivers through post-trip stable work and separate stops from rest breaks |
+| 82 | `880ed7e` | Reserve occupied approach lanes and unloading bays during vehicle interpolation |
+| 83 | `76eb30d` `cf5c9de` | Account for terrain, light and team rest in road travel and delivery estimates. Resolve street contacts using reachable positions when foot traffic backs up |
+| 84 | `42e9195` `27ee178` | Strand broken teams until the home yard can supply repair parts. Send a named repair worker along the actual road and pay on return |
+| 85 | `e06b49c` | Track regional team custody in idle yards and on journeys across reloads |
+| 86 | `9571090` | Price partial grain shipments against real surplus after local reserves |
+| 87 | `2324d21` | Record the receiving lot, price, source and actual arrival of regional grain |
+| 88 | `6d3ff54` `0dc95b2` | Choose full or light provisioning, funding and founding family before departure. Transfer equipped sponsor wagons and trained teams intact to the receiving depot |
+| 89 | `368129e` `088a8e6` | Recall travellers in real time with remaining cargo and retain founder origins across towns. Deliver paid emergency meals by staffed wagon along roads and surveyed trails |
+| 90 | `d5e6a6c` `0153c0b` | Reassign meal preparation when a cook leaves and exclude offsite caregivers. Clear outing flags when bringing the test family home for lunch |
+| 91 | `ca4f301` | Spin actual farm fibre and settle clothing purchases from household funds |
+| 92 | `722f385` | Buy actual local beds and show household fit, costs and recovery in journals |
+| 93 | `e1d3534` `ec981c2` | Give Match Day a residential south frontage for genuine attendance. Route competitors to the grounds before play and reserve them through the final whistle |
+| 94 | `1d6e1ff` `b8f555d` `fc4270c` `6e0ff6b` | Hold Founders Day at staffed taverns with walking guests, provisions and lasting memories. Verify the guest journal after loading and resuming. Exercise eight expedition visits, Match Day and House Walk through the release renderer. Capture visits with the town's actual time of day |
+
+## Original pass commits
 
 | Phase | Commit | Change |
 | --- | --- | --- |
