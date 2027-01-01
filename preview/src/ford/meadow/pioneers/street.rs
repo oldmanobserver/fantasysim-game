@@ -38,7 +38,7 @@ pub(super) fn lesson(g: &Meadow, n: u8, founder: Option<u64>) -> Lesson {
     match n {
         11 => {
             let roads = c.world.lots.values().filter(|l| l.kind.road()).count();
-            let text = "Start a village street on flat ground near camp. A family needs room beside the road for its home and a route to food.";
+            let text = "Start a village street on flat ground. A family needs room beside the road for its home and a route to food.";
             let hint = if roads == 0 {
                 "Choose Road, then Dirt. Drag a line of at least two tiles across clear ground."
             } else {
@@ -74,7 +74,7 @@ pub(super) fn lesson(g: &Meadow, n: u8, founder: Option<u64>) -> Lesson {
             }
             let text = "Zone land for a household. Builders need time to finish a road-linked home before anyone can move in.";
             let hint = if sites == 0 {
-                "Choose Zone, Homes and drag beside the street."
+                "Choose Zone and Homes. Drag beside the street, leaving space for a 2 by 3 plot."
             } else if linked == 0 {
                 "Reconnect a road to the front of a home site."
             } else {
@@ -119,12 +119,18 @@ pub(super) fn lesson(g: &Meadow, n: u8, founder: Option<u64>) -> Lesson {
             };
             let hint = if done {
                 "Inspect the new home. Look for familiar names on the household list."
+            } else if camp.is_none() {
+                "Zone Homes along a road. Allow arrivals in the district, then resume and watch for the first household."
             } else if camp.is_some_and(|k| k.village.loan.is_some()) {
                 "Wait for the borrowed horse to return before a family can move."
             } else {
                 "Zone Homes by a road. Make room for the whole family, allow their ancestry and unload all cargo before the last family leaves."
             };
-            let text = "Follow the move from camp into town. Families move together, in order. Look for your first settler among the new residents.";
+            let text = if camp.is_none() {
+                "Watch for arrivals. Inspect an occupied home and check the names on the household list."
+            } else {
+                "Follow the move from camp into town. Families move together, in order. Look for your first settler among the new residents."
+            };
             make(text, hint, evidence, done, Some(13))
         }
         14 => {

@@ -2,7 +2,22 @@
 use super::*;
 impl Meadow {
     pub(in crate::ford::meadow) fn show_topic(&mut self, chapter: u8) {
-        let n = chapter.clamp(1, 40);
+        let n = if chapter <= 10
+            && self
+                .city
+                .world
+                .camp
+                .as_ref()
+                .is_none_or(|k| k.people.is_empty())
+        {
+            match chapter {
+                4 => 30,
+                8 => 14,
+                _ => 11,
+            }
+        } else {
+            chapter.clamp(1, 40)
+        };
         if self.observing() {
             self.finish_observing(true);
         }
@@ -28,6 +43,14 @@ impl Meadow {
         self.act(Button::Tool(Inspect));
         if let Some(button) = target(self, n, founder) {
             self.act(button);
+            if n == 11
+                && self
+                    .selected
+                    .is_some_and(|id| !self.city.world.lots.contains_key(&id))
+            {
+                self.message =
+                    "Suggested street / choose Dirt and drag eight tiles east from here.".into();
+            }
         }
     }
 }
@@ -55,7 +78,11 @@ fn target(g: &Meadow, n: u8, founder: Option<u64>) -> Option<Button> {
     let focus = |kind| site(kind).or(camp).or(home).map_or(Button::Ignore, Locate);
     Some(match n {
         1..=10 => Locate(camp.or(home)?),
-        11 => Locate(site(Road).or_else(|| site(Stone)).or(camp).or(home)?),
+        11 => Locate(
+            site(Road)
+                .or_else(|| site(Stone))
+                .or_else(|| street_start(city))?,
+        ),
         12 => focus(Homes),
         13 | 17 | 19 | 20 | 40 => Locate(home.or(camp)?),
         14 => {
@@ -101,6 +128,43 @@ fn target(g: &Meadow, n: u8, founder: Option<u64>) -> Option<Button> {
         39 => Locate(w.lineage.titles.keys().next().copied().or(home)?),
         _ => return None,
     })
+}
+fn street_start(c: &City) -> Option<Id> {
+    let center = c.world.camp.as_ref().map_or(tile(48, 48)?, |k| k.site);
+    let x = (center % SIDE) as i32 - 4;
+    let z = (center / SIDE) as i32;
+    for i in 1..=15 {
+        for row in [z + i, z - i] {
+            if let (Some(id), Some(_)) = (tile(x, row), tile(x + 7, row)) {
+                let plan = c.road_plan(
+                    &[
+                        [200 * x + 100, 200 * row + 100],
+                        [200 * x + 1500, 200 * row + 100],
+                    ],
+                    Road,
+                );
+                if plan.blocked.is_none()
+                    && plan.path.len() == 8
+                    && plan.path.iter().all(|id| !c.world.lots.contains_key(id))
+                {
+                    return Some(id);
+                }
+            }
+        }
+    }
+    None
+}
+#[test]
+fn empty_town_uses_town_lessons_and_a_buildable_street() {
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    for (topic, n) in [(4, 30), (8, 14), (1, 11)] {
+        g.show_topic(topic);
+        assert_eq!(g.city.world.pioneers.as_ref().unwrap().chapter, n);
+    }
+    let start = g.selected.unwrap();
+    assert!(g.city.world.lots.is_empty());
+    g.city.edit(start, start + 7, Road);
+    assert!(g.city.world.lots[&start].kind.road());
 }
 #[test]
 fn showing_a_topic_never_builds_or_moves_time() {
