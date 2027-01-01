@@ -9,14 +9,26 @@ impl City {
     pub fn region_independent(&self) -> bool {
         self.world.independent
     }
+    /// Stable variation within a region, without changing the save seed.
+    pub fn landscape_seed(&self) -> u32 {
+        let town = self.district_number();
+        if !self.region_independent() || town == self.capital_number() {
+            return self.world.seed;
+        }
+        self.world.seed ^ u32::from(town + 1).wrapping_mul(0x9e3779b9).rotate_left(13)
+    }
     pub fn regional_resource(&self, site: u16) -> Option<&'static str> {
         Some(match self.district_terrain(site)? {
             Landform::Ridges => "Ore",
             Landform::Lowlands => "Fish",
             Landform::Vale
-                if (self.world.seed ^ u32::from(site))
-                    .count_ones()
-                    .is_multiple_of(2) =>
+                if (self.world.seed
+                    ^ u32::from(
+                        (site % self.region_size()?.side()) / 2
+                            + 40 * ((site / self.region_size()?.side()) / 2),
+                    ))
+                .count_ones()
+                .is_multiple_of(2) =>
             {
                 "Timber"
             }
@@ -210,5 +222,32 @@ fn adjacent_wards_grow_across_boundaries() -> Result<(), String> {
         .wards
         .remove(&(capital + 1));
     assert!(c.restore(&c.encode()?).is_err());
+    Ok(())
+}
+
+#[test]
+fn survey_persists_across_foundings() -> Result<(), String> {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.found_region(Extent::Kingdom);
+    let survey = |city: &City| {
+        (0..400)
+            .map(|i| (city.survey(i).unwrap(), city.regional_resource(i).unwrap()))
+            .collect::<Vec<_>>()
+    };
+    let before = survey(&c);
+    for kind in ["Ore", "Timber", "Fish", "Grain"] {
+        let i = before
+            .iter()
+            .position(|(_, resource)| *resource == kind)
+            .unwrap() as u16;
+        c.enter_district(i)?;
+        let seed = c.landscape_seed();
+        c.enter_district(c.capital_number())?;
+        c.restore(&c.encode()?)?;
+        c.enter_district(i)?;
+        assert_eq!(seed, c.landscape_seed());
+        assert_eq!(survey(&c), before);
+    }
+    assert_eq!(c.regional_resource(400), None);
     Ok(())
 }

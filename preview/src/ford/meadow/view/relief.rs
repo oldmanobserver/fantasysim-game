@@ -9,13 +9,19 @@ pub(crate) struct Relief(Vec<f32>);
 impl Relief {
     pub(crate) fn bake(g: &Meadow) -> Self {
         let water = channel(g);
-        let phase = (g.city.world.seed % 997) as f32 * 0.13;
+        let phase = (g.city.landscape_seed() % 997) as f32 * 0.13;
+        let shift =
+            if g.city.region_independent() && g.city.district_number() != g.city.capital_number() {
+                phase
+            } else {
+                0.
+            };
         let mut heights = vec![0.; N * N];
         for (i, h) in heights.iter_mut().enumerate() {
             let x = (i % N) as f32 * 2. - SIDE as f32;
             let z = (i / N) as f32 * 2. - SIDE as f32;
-            let u = (x * 0.079 + z * 0.048).sin();
-            let v = (z * 0.121 - x * 0.035).cos();
+            let u = (x * 0.079 + z * 0.048 + shift).sin();
+            let v = (z * 0.121 - x * 0.035 - shift).cos();
             let meadow = ((x.abs().max(z.abs()) - 8.) / 32.).clamp(0., 1.);
             *h = (1.48 + 1.1 * u + 0.98 * v + 0.31 * (x * 0.23 + z * 0.17).sin()).max(0.)
                 * (0.29 + 0.71 * meadow);

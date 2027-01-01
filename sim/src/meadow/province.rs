@@ -208,6 +208,7 @@ impl City {
         if now > u64::MAX / 2
             || !atlas.valid_loads(now)
             || !atlas.valid_wards()
+            || !atlas.chronicle.valid()
             || others.values().any(|w| w.independent != town.independent)
             || atlas.epochs.len() != others.len() + 1
             || atlas.epochs.values().any(|n| n % 720 != 0)
@@ -258,7 +259,11 @@ impl City {
         }
         let x = f32::from(site % n);
         let z = f32::from(site / n);
-        let seed = self.world.seed as f32;
+        let seed = if self.region_independent() {
+            (self.world.seed % 65521) as f32 * 0.013
+        } else {
+            self.world.seed as f32
+        };
         let ridge = (x * 0.42 + seed).sin() + (z * 0.55).cos() + 0.38 * (x * 1.5 + z).cos();
         let water = (x - f32::from(n) * 0.43 - 2.2 * (z * 0.38 + seed).sin()).abs();
         let terrain = self
