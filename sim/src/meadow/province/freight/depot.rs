@@ -18,6 +18,48 @@ pub(in crate::meadow) struct Conveyance {
     pub(super) rest_until: u64,
 }
 impl Conveyance {
+    pub(super) fn class(&self) -> &'static str {
+        if self.private {
+            "Carriage"
+        } else if self.barge {
+            "River wagon"
+        } else if self.covered {
+            "Covered wagon"
+        } else if self.body == Good::Cart {
+            "Farm cart"
+        } else if self.body == Good::Coach {
+            "Stagecoach"
+        } else {
+            "Freight wagon"
+        }
+    }
+    pub(super) fn seats(&self) -> usize {
+        if self.body != Good::Coach {
+            0
+        } else if self.private {
+            2
+        } else {
+            7
+        }
+    }
+    // Rated kg and usable litres. A canopy displaces space. A worn team cannot take max payload.
+    pub(super) fn rating(&self) -> (u32, u32) {
+        let (kg, volume) = match self.body {
+            Good::Cart => (180, 360),
+            Good::Wagon => (400, if self.covered { 800 } else { 1000 }),
+            _ => (0, 0),
+        };
+        (kg * u32::from(self.team.health) / 100, volume)
+    }
+    pub(super) fn pieces(&self, g: Good) -> u32 {
+        let (kg, l) = self.rating();
+        let (mass, volume) = match g {
+            Good::Timber => (30, 220),
+            Good::Iron => (35, 25),
+            _ => (40, 90),
+        };
+        (kg / mass).min(l / volume)
+    }
     pub(super) fn sound(&self) -> bool {
         self.team.ready()
             && self.team.origin < SIZE
@@ -155,6 +197,22 @@ impl City {
             barge,
         })
     }
+}
+#[test]
+fn fleet_load_envelope() -> Result<(), String> {
+    let (mut c, from, _) = market::pair()?;
+    let mut v = c.checkout(from, false, false).unwrap();
+    assert_eq!(v.pieces(Good::Timber), 4);
+    assert!(v.pieces(Good::Grain) >= LOAD);
+    assert_eq!(v.seats(), 0);
+    v.covered = true;
+    assert_eq!(v.pieces(Good::Timber), 3);
+    let mut coach = c.checkout(from, true, false).unwrap();
+    assert_eq!(coach.seats(), 7);
+    assert_eq!(coach.pieces(Good::Timber), 0);
+    coach.private = true;
+    assert_eq!(coach.seats(), 2);
+    Ok(())
 }
 #[test]
 fn a_vehicle_cannot_be_checked_out_twice() -> Result<(), String> {

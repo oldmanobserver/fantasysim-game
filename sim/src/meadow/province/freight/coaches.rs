@@ -95,7 +95,7 @@ impl Rig {
             if self.vehicle.as_ref().is_some_and(|v| v.private) {
                 return format!("Private {}", self.outing.label());
             }
-            let seats = if self.teammates.is_empty() { 2 } else { 7 };
+            let seats = self.vehicle.as_ref().map_or(0, Conveyance::seats);
             format!(
                 "{} {}/{}",
                 self.outing.label(),
@@ -143,6 +143,13 @@ impl Traffic {
             !r.road.is_empty()
                 && r.vehicle.as_ref().is_some_and(|v| {
                     v.sound()
+                        && (if r.passenger.is_some() {
+                            r.riders().count() <= v.seats()
+                        } else if r.tools {
+                            v.pieces(economy::production::Good::Iron) >= specialty::CRATE as u32
+                        } else {
+                            v.body == economy::production::Good::Wagon
+                        })
                         && v.rescue
                             .is_none_or(|(_, pos, _)| pos <= r.index && v.remaining == 0)
                 })
@@ -288,12 +295,17 @@ impl City {
         let driver = self.regional_city(r.road[0].0)?.resident_name(r.driver?);
         let wear = v.remaining * 100 / 4096;
         Some([
-            format!("{driver} / {:?} / {wear}% / yard {}", v.body, v.owner),
+            format!("{driver} / {} / {wear}% / yard {}", v.class(), v.owner),
             format!(
-                "Built at {} / horse from {} / wage {}",
+                "Built {} / stud {} / wage {} / {}",
                 v.builder,
                 v.team.origin,
-                1 + (r.road.len() - 1) / 30
+                1 + (r.road.len() - 1) / 30,
+                if v.seats() > 0 {
+                    format!("{} seats", v.seats())
+                } else {
+                    format!("{}kg", v.rating().0)
+                }
             ),
         ])
     }
