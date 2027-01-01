@@ -136,7 +136,7 @@ pub(super) fn draw(c: &mut Board, g: &Meadow) {
                 260.,
                 539.,
                 if exports {
-                    "Selling firms change daily. Fees still apply without sales."
+                    "Selling businesses change daily. Fees still apply without sales."
                 } else {
                     "Exports are closed. Check Treasury and trade restrictions."
                 },
@@ -411,7 +411,7 @@ fn treasury(c: &mut Board, g: &Meadow) {
                 c,
                 259.,
                 539.,
-                "Above 15% cottages earn less. At 25% new firms slow down.",
+                "Above 15% cottages earn less. At 25% new businesses slow down.",
                 SOFT,
             );
         }
@@ -562,7 +562,9 @@ fn treasury(c: &mut Board, g: &Meadow) {
                 let x = 245. + 315. * column as f32;
                 card(c, x, 350., 308., 244., title);
                 for (index, (label, n)) in rows.into_iter().enumerate() {
-                    let y = 381. + 18. * index as f32;
+                    let y = 381.
+                        + 18. * index as f32
+                        + if column == 1 && index >= 7 { 24. } else { 0. };
                     c.fitted(x + 12., y, 177., 0, label, SOFT);
                     c.fitted(
                         x + 296. - super::super::super::ui::width(0, &grouped(n)).min(104.),
@@ -584,11 +586,12 @@ fn treasury(c: &mut Board, g: &Meadow) {
                 } else {
                     ("Total expenses", f.spending, GOLD)
                 };
-                line(c, x + 12., 566., caption, ink);
+                let footer = if column == 1 { 508. } else { 566. };
+                line(c, x + 12., footer, caption, ink);
                 let amount = grouped(total);
                 c.fitted(
                     x + 296. - super::super::super::ui::width(0, &amount).min(104.),
-                    566.,
+                    footer,
                     104.,
                     0,
                     &amount,
@@ -620,7 +623,11 @@ fn treasury(c: &mut Board, g: &Meadow) {
                 &if f.booked_day() <= 1 {
                     "First report. Check the trend after midnight.".into()
                 } else {
-                    format!("30-day trend    {} crowns", grouped(f.monthly_net()))
+                    format!(
+                        "30-day trend    {} crowns    /    Based on {} settlements",
+                        grouped(f.monthly_net()),
+                        f.daily_balances().count() + 1
+                    )
                 },
                 WHITE,
             );
@@ -643,9 +650,9 @@ fn treasury(c: &mut Board, g: &Meadow) {
     c.text(923., 82., 2, "Policy and accounts", GOLD);
     for (i, row) in [
         format!("Tax {}%   /   Service budget {rate}%", f.tax),
-        "Tax collects from homes and firms.".into(),
+        "Homes and businesses pay tax.".into(),
         "Above 15%, cottage income falls.".into(),
-        "At 25%, new firms grow slower.".into(),
+        "At 25%, new businesses grow slower.".into(),
         format!("Selected {}%   /   Active {rate}%", f.funding),
         format!(
             "Homes now {}   Change {:+}",
@@ -724,7 +731,7 @@ fn treasury(c: &mut Board, g: &Meadow) {
                         "{}   {v}% to {next}%",
                         if industry { "Industry" } else { "Commerce" }
                     ),
-                    "Overrides base tax for firms".into(),
+                    "Overrides base tax for businesses".into(),
                 )
             }
             Allocation(dept) => {
@@ -1435,6 +1442,13 @@ mod tests {
         let mut g = start();
         g.act(Tray(6));
         let before = g.city.world.clone();
+        click(&mut g, BudgetPage(6));
+        for col in [260., 580.] {
+            for i in 0..215 {
+                g.cursor = (col, 380. + i as f32);
+                assert!(!clarity::treasury_hint(&g).is_empty());
+            }
+        }
         click(&mut g, BudgetPage(10));
         for page in 10..=18 {
             click(&mut g, BudgetPage(page));

@@ -187,17 +187,29 @@ pub(super) fn income(c: &mut Board, g: &Meadow) {
             )
         }
         4 => {
-            let [young, _, _, ready, _] = city.license_readiness();
+            let [young, earnings, reserves, ready, exempt] = city.license_readiness();
             (
                 format!("{young} maturing / {ready} ready now"),
-                "Seven trading days unlock fees.",
+                if !city.licensing_active() {
+                    "Licensing inactive in this mode."
+                } else if young > 0 {
+                    "Seven trading days unlock fees."
+                } else if earnings + reserves > 0 {
+                    "Check staffing, profit and reserves."
+                } else if exempt > 0 {
+                    "Closed or zero-rate sites exempt."
+                } else if ready == 0 {
+                    "No settled shops or workshops."
+                } else {
+                    "Assessments update at midnight."
+                },
                 "Profit and cash reserves limit fees.",
                 "View development",
                 BudgetPage(7),
             )
         }
         5 => (
-            "Municipal housing leases".into(),
+            format!("Active municipal leases   {}", city.municipal_leases()),
             "Inspect a settled, eligible home.",
             "Access and tenant cash limit rent.",
             "Manage leases",
@@ -212,15 +224,23 @@ pub(super) fn income(c: &mut Board, g: &Meadow) {
         ),
         7 => (
             format!("{} paid visits at last settlement", d.tourism),
-            "Connect staffed attractions to shops.",
+            if city.visitors_blocked() {
+                "Visitor trade is currently blocked."
+            } else {
+                "Connect staffed attractions to shops."
+            },
             "Inns add beds. Embargoes stop trips.",
             "Review trade",
             BudgetPage(3),
         ),
         _ => (
             format!("Duties {} / Exchange {}", d.duties, d.exchange),
-            if f.market.is_none() {
+            if city.commissions_blocked() {
+                "Border closed to commissions."
+            } else if f.market.is_none() {
                 "Regional markets are off."
+            } else if city.staffed_count(services::Kind::Exchange) == 0 {
+                "No staffed Grand Exchange."
             } else {
                 "A staffed exchange earns on sales."
             },
@@ -438,7 +458,7 @@ pub(super) fn chart(c: &mut Board, g: &Meadow) {
     {
         data.extend(g.trends.rows.iter().rev().take(n).map(|s| s.values[m]));
     }
-    let past: Vec<_> = f
+    let mut past: Vec<_> = f
         .daily_balances()
         .chain([f.net])
         .rev()
@@ -501,6 +521,9 @@ pub(super) fn chart(c: &mut Board, g: &Meadow) {
             WHITE,
         );
     }
+    if m == 2 && data.len() > past.len() {
+        past.clone_from(&data);
+    }
     let total = past.iter().sum::<i64>();
     let days = past.len();
     let confidence = if days < 7 || health(f, g.city.total.households) == "Developing" {
@@ -542,7 +565,14 @@ pub(super) fn chart(c: &mut Board, g: &Meadow) {
         558.,
         606.,
         0,
-        "Select the chart name to cycle. Detailed history is session only.",
+        &if confidence == "High" {
+            format!(
+                "Next day at recent average {:+}   /   Click metric for session charts",
+                f.weekly_net() / 7
+            )
+        } else {
+            "Next day uncertain. Click the metric to cycle session charts.".into()
+        },
         SOFT,
     );
 }
@@ -551,6 +581,14 @@ pub(super) fn treasury_hint(g: &Meadow) -> &'static str {
         return "Accounts settle at midnight. Select a policy to preview its effects.";
     }
     let (x, y) = g.cursor;
+    let y = if x >= 557. && y >= 505. {
+        if y < 529. {
+            return "Total expenses exclude construction and the trends shown below.";
+        }
+        y - 24.
+    } else {
+        y
+    };
     if (245.0..868.0).contains(&x) && (379.0..559.0).contains(&y) {
         let i = ((y - 379.) / 18.) as usize;
         let hints = if x < 557. {

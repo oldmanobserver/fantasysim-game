@@ -240,7 +240,7 @@ impl City {
         if !f.exports {
             lines.push("Exports stopped. Review trade.".into());
         }
-        lines.push(format!("7-day estimate   {:+}", f.weekly_net()));
+        lines.push(format!("7-day trend   {:+}", f.weekly_net()));
         lines.truncate(6);
         lines
     }

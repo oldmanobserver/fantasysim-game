@@ -408,14 +408,28 @@ impl Finance {
     }
 }
 impl City {
+    pub fn municipal_leases(&self) -> usize {
+        self.world.finance.leases.len()
+    }
+    pub fn visitors_blocked(&self) -> bool {
+        self.world.trade.closed || self.world.society.embargo()
+    }
+    pub fn commissions_blocked(&self) -> bool {
+        self.world.trade.closed
+    }
+    pub fn licensing_active(&self) -> bool {
+        let w = &self.world;
+        let f = &w.finance;
+        !f.unlimited
+            && (f.housing.as_ref().is_some_and(|m| m.active)
+                || (f.market.is_some() && w.enterprises.hiring))
+    }
     /// Last settled shops and workshops grouped by current license readiness.
     /// Never infer an individual payment from the combined levy.
     pub fn license_readiness(&self) -> [usize; 5] {
         let w = &self.world;
         let f = &w.finance;
-        let enabled = !f.unlimited
-            && (f.housing.as_ref().is_some_and(|m| m.active)
-                || (f.market.is_some() && w.enterprises.hiring));
+        let enabled = self.licensing_active();
         let mut counts = [0; 5];
         for (&id, a) in &f.firms {
             let sector = match w.lots.get(&id).map(|l| l.kind) {
