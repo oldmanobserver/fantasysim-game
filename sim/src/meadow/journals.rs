@@ -511,12 +511,26 @@ impl City {
             let Some(net) = self.district(r.home) else {
                 continue;
             };
-            if self.network[r.at as usize] != net || self.on_duty(id) {
+            // A shared road coordinate does not mean two people can
+            // socialize. Exclude passengers, illness and interrupted journeys.
+            if self.network[r.at as usize] != net
+                || self.on_duty(id)
+                || self.riding(id)
+                || self.recovering(id)
+                || r.blocked
+            {
                 continue;
             }
             let met = std::iter::once(r.at).chain(adjacent(r.at)).find_map(|at| {
                 let &other = waiting.get(&(net, at))?;
-                (people[&other].home != r.home).then_some((at, other))
+                let peer = &people[&other];
+                // When both are inside different destinations, adjacent
+                // front doors are not a meeting. Preserve passing contacts.
+                let inside = |p: &Resident| {
+                    p.at == p.next && p.target.is_some_and(|site| self.door(site) == Some(p.at))
+                };
+                (peer.home != r.home && !(inside(peer) && inside(r) && peer.target != r.target))
+                    .then_some((at, other))
             });
             if let Some((at, other)) = met {
                 waiting.remove(&(net, at));
