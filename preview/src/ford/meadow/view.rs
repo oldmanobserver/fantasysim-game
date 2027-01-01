@@ -231,6 +231,9 @@ mod premises;
 pub(super) mod public_sites;
 use architecture::build;
 pub fn occluders(g: &Meadow) -> Vec<Id> {
+    if g.close_view() {
+        return vec![];
+    }
     let cam = g.camera;
     if cam.radius > 15. || cam.pitch > 0.62 || g.climb > 0.45 {
         return vec![];
@@ -814,6 +817,9 @@ pub fn buildings(g: &Meadow) -> Mesh {
     m
 }
 pub fn brush(g: &Meadow) -> Mesh {
+    if g.close_view() {
+        return Mesh::default();
+    }
     if let Some(id) = g.observation.hover.or(g.observation.selected) {
         if let Some(w) = g
             .observation
@@ -1684,7 +1690,8 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
                 id,
                 feet: pos + V::Y * height(layer),
                 layer,
-                eyes: scale * if dwarf { 1.02 } else { 1.36 },
+                eyes: scale * if dwarf { 1.35 } else { 1.65 },
+                facing: V::new(c, 0., s),
             });
         let phase = if r.at == r.next {
             g.time() * 0.21 + noise(seed)

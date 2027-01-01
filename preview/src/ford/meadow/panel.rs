@@ -400,6 +400,11 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     );
     let city = &g.city;
     let d = &city.total;
+    if g.close_view() {
+        observation::compact(&mut c, g);
+        g.buttons = c.buttons;
+        return c.mesh;
+    }
     zoning::overlay(&mut c, g);
     ribbon::top(&mut c, g);
     layer_controls(&mut c, g);

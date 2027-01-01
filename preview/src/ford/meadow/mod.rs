@@ -42,6 +42,7 @@ use std::{fs, path::PathBuf};
 use Use::*;
 #[derive(Clone, Copy, PartialEq)]
 enum Button {
+    Observe,
     Alert(alerts::Action),
     Region(u8),
     RoadShape(u8),
@@ -367,6 +368,9 @@ impl Meadow {
         fit * self.ui_factor()
     }
     pub fn surface_camera(&self) -> Camera {
+        if self.close_view() {
+            return self.camera;
+        }
         let mut c = self.camera;
         // Keep the lesson plots inside the central HUD area on narrow windows.
         if self.guided() && self.layer == 0 {
@@ -512,6 +516,9 @@ impl Meadow {
         hit
     }
     fn zoom_by(&mut self, n: f32) {
+        if self.close_view() {
+            return self.zoom_chase(n);
+        }
         let old = self.camera.radius;
         self.flight.anchor = None;
         self.flight.destination = None;
@@ -606,6 +613,9 @@ impl Meadow {
         Ok(())
     }
     fn act(&mut self, b: Button) {
+        if b == Button::Observe {
+            return self.switch_view();
+        }
         if let Button::Follow(Focus::Person(id)) = b {
             if self.observation.selected == Some(id) && self.tray == 0 {
                 if self.observing() {
@@ -1165,6 +1175,7 @@ impl Meadow {
                 self.lantern_command(cmd)
             }
             Button::Civic(_) | Button::District(_) => unreachable!(),
+            Button::Observe => unreachable!(),
             Button::Follow(f) => {
                 self.actors = true;
                 self.follow = if self.follow == Some(f) {
@@ -1476,6 +1487,9 @@ impl Meadow {
                     self.act(b);
                 }
             } else {
+                if self.close_view() {
+                    return;
+                }
                 if self.view_step().is_some() {
                     self.cottage_focus(false);
                     return;
@@ -1661,6 +1675,22 @@ impl Meadow {
                     if self.in_district && self.tree_key(k, event.text.as_deref()) {
                         return;
                     }
+                    if k == F4
+                        && self.observation.selected.is_some()
+                        && !self.in_district
+                        && !self.access.help
+                    {
+                        self.switch_view();
+                        return;
+                    }
+                    if self.close_view()
+                        && !matches!(
+                            k,
+                            Escape | Space | KeyT | Equal | Minus | NumpadAdd | NumpadSubtract
+                        )
+                    {
+                        return;
+                    }
                     if k == Escape && self.observing() && !self.access.help {
                         self.finish_observing(true);
                         return;
@@ -1830,7 +1860,8 @@ impl Meadow {
                             self.stroke = None;
                             self.hud = true;
                             self.mark = true;
-                            self.orbit = *button == MouseButton::Middle || self.shift;
+                            self.orbit =
+                                self.close_view() || *button == MouseButton::Middle || self.shift;
                             self.pan = !self.orbit;
                             if self.pan {
                                 if self.in_district {
@@ -1852,6 +1883,12 @@ impl Meadow {
         }
     }
     fn drag_view(&mut self, dx: f32, dy: f32) {
+        if self.close_view() {
+            if self.orbit {
+                self.turn_chase(dx, dy)
+            }
+            return;
+        }
         let before = self.camera.target;
         if self.pan {
             self.center_tree = false;
@@ -2096,6 +2133,7 @@ impl Meadow {
             g.layer(3, &view::world_people(self));
             self.actors = false
         }
+        self.position_chase();
         self.update_walker_hover();
         if self.mark || self.observation.hover.is_some() || self.observation.selected.is_some() {
             g.layer(2, &view::world_brush(self));

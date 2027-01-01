@@ -9,6 +9,7 @@ pub(super) struct Walker {
     pub layer: Id,
     pub feet: V,
     pub eyes: f32,
+    pub facing: V,
 }
 #[derive(Default)]
 pub(super) struct State {
@@ -16,10 +17,107 @@ pub(super) struct State {
     pub selected: Option<u64>,
     pub hover: Option<u64>,
     click: Option<(u64, std::time::Instant)>,
+    chase: Option<Chase>,
     saved: Option<(Camera, f32, f32, f32)>,
 }
 
+struct Chase {
+    overhead: Camera,
+    distance: f32,
+    heading: f32,
+    offset: f32,
+    pitch: f32,
+    blend: f32,
+}
+
 impl Meadow {
+    pub(super) fn close_view(&self) -> bool {
+        self.observation.chase.is_some()
+    }
+    pub(super) fn switch_view(&mut self) {
+        if let Some(chase) = self.observation.chase.take() {
+            self.camera = chase.overhead;
+            self.zoom = self.camera.radius;
+        } else if let Some(id) = self.observation.selected {
+            if !self.observing() {
+                self.start_observing(id)
+            }
+            if !self.observing() {
+                return;
+            }
+            let mut overhead = self.camera;
+            overhead.radius = self.zoom;
+            self.observation.chase = Some(Chase {
+                overhead,
+                distance: 2.15,
+                heading: self.camera.yaw,
+                offset: 0.,
+                pitch: 0.25,
+                blend: 1.,
+            });
+            self.position_chase();
+        }
+        self.actors = true;
+        self.hud = true;
+        self.mark = true;
+    }
+    pub(super) fn turn_chase(&mut self, x: f32, y: f32) {
+        let factor = self.sensitivity(false);
+        if let Some(chase) = &mut self.observation.chase {
+            chase.offset += x * factor * 0.007;
+            chase.pitch = (chase.pitch - y * factor * 0.005).clamp(0.04, 1.15);
+            self.actors = true;
+        }
+    }
+    pub(super) fn zoom_chase(&mut self, n: f32) {
+        if let Some(chase) = &mut self.observation.chase {
+            chase.distance = (chase.distance * (-n * 0.14).exp()).clamp(0.85, 5.);
+            self.actors = true;
+        }
+    }
+    // Resolve against this frame's final crowd layout, including lane offsets.
+    pub(super) fn position_chase(&mut self) {
+        let Some(chase) = &mut self.observation.chase else {
+            return;
+        };
+        let walkers = self.observation.walkers.borrow();
+        let Some(w) = walkers
+            .iter()
+            .find(|w| Some(w.id) == self.observation.selected)
+        else {
+            return;
+        };
+        let desired = (-w.facing.x).atan2(-w.facing.z);
+        let delta = desired - chase.heading;
+        chase.heading += delta.sin().atan2(delta.cos()) * chase.blend;
+        let yaw = chase.heading + chase.offset;
+        let pitch = chase.pitch;
+        let (s, c) = yaw.sin_cos();
+        let (h, v) = pitch.sin_cos();
+        let back = V::new(s * v, h, c * v);
+        let target = w.feet + V::Y * w.eyes * 0.85;
+        let mut radius = chase.distance;
+        for i in 1..=(radius * 20.).ceil() as usize {
+            let t = i as f32 * 0.05;
+            if self.obstructed(target + back * t, w.layer) {
+                radius = (t - 0.16).max(0.24);
+                break;
+            }
+        }
+        // Retract immediately at an obstacle, ease back when it clears.
+        if radius > self.camera.radius {
+            radius = self.camera.radius
+                + (radius - self.camera.radius) * self.observation.chase.as_ref().unwrap().blend;
+        }
+        self.camera = Camera {
+            target,
+            yaw,
+            pitch,
+            radius,
+        };
+        self.zoom = radius;
+    }
+
     pub(super) fn observing(&self) -> bool {
         self.observation.saved.is_some()
     }
@@ -40,6 +138,7 @@ impl Meadow {
     }
     pub(super) fn finish_observing(&mut self, restore: bool) {
         if let Some((camera, zoom, y, goal)) = self.observation.saved.take() {
+            self.observation.chase = None;
             if restore {
                 self.camera = camera;
                 self.zoom = zoom;
@@ -77,6 +176,14 @@ impl Meadow {
         let y = height(floor(r.at)) + (height(floor(r.next)) - height(floor(r.at))) * self.clock;
         self.flight.goal = y;
         self.flight.y = y;
+        if let Some(chase) = &mut self.observation.chase {
+            chase.blend = if self.access.still {
+                1.
+            } else {
+                1. - (-10. * dt).exp()
+            };
+            return;
+        }
         let p = self
             .observation
             .walkers
@@ -96,7 +203,8 @@ impl Meadow {
         self.mark = true;
     }
     fn inspecting_walkers(&self) -> bool {
-        self.tool == Inspect
+        !self.close_view()
+            && self.tool == Inspect
             && self.tray == 0
             && !self.guided()
             && !self.in_district
@@ -122,6 +230,9 @@ impl Meadow {
             return true;
         }
         let d = (point(id) - p).abs();
+        if self.city.world.strata.trees.contains(&id) && d.x.max(d.z) < 0.48 && p.y < base + 3. {
+            return true;
+        }
         p.y < base + 2.2
             && d.x.max(d.z) < 0.88
             && !self.hidden.contains(&id)
@@ -245,7 +356,7 @@ pub(super) fn card(c: &mut Canvas<Button>, g: &Meadow) -> bool {
         return false;
     };
     let x = 930.;
-    ribbon::frame(c, [x - 14., 86., 338., 270.]);
+    ribbon::frame(c, [x - 14., 86., 338., 320.]);
     let [identity, _, _] = city.resident_profile(id).unwrap();
     let destination = r
         .target
@@ -301,7 +412,49 @@ pub(super) fn card(c: &mut Canvas<Button>, g: &Meadow) -> bool {
             false,
         );
     }
+    c.button(
+        [x, 345., 308., 36.],
+        "Third person   F4",
+        Button::Observe,
+        false,
+    );
     true
+}
+
+pub(super) fn compact(c: &mut Canvas<Button>, g: &Meadow) {
+    let Some(id) = g.observation.selected else {
+        return;
+    };
+    let m = g.city.minute();
+    ribbon::frame(c, [178., 624., 924., 74.]);
+    c.fitted(194., 635., 290., 0, &g.city.resident_name(id), GOLD);
+    c.fitted(194., 661., 290., 0, g.city.activity(id), WHITE);
+    c.text(
+        501.,
+        635.,
+        0,
+        &format!("Day {}   {:02}:{:02}", g.city.day(), m / 60, m % 60),
+        SOFT,
+    );
+    c.text(501., 661., 0, "Middle drag to orbit", SOFT);
+    c.button(
+        [690., 642., 100., 36.],
+        if g.paused { "Resume" } else { "Pause" },
+        Button::Play,
+        false,
+    );
+    c.button(
+        [800., 642., 155., 36.],
+        "Overhead   F4",
+        Button::Observe,
+        false,
+    );
+    c.button(
+        [965., 642., 120., 36.],
+        "Exit   Esc",
+        Button::Follow(Focus::Person(id)),
+        false,
+    );
 }
 
 #[cfg(test)]
@@ -317,6 +470,50 @@ mod tests {
         g.cursor = (640., 360.);
         view::world_people(&mut g);
         g
+    }
+    #[test]
+    fn chase_shortens_before_a_tree() {
+        let mut g = street();
+        let id = g.pick_walker().unwrap();
+        let cell = tile(50, 48).unwrap();
+        g.city.world.strata.trees.insert(cell);
+        let mut feet = point(cell) + V::Z * 1.6;
+        feet.y += g.relief.rise(feet);
+        *g.observation.walkers.get_mut() = vec![Walker {
+            id,
+            feet,
+            layer: 0,
+            eyes: 0.5,
+            facing: V::Z,
+        }];
+        g.select_walker(id);
+        g.switch_view();
+        assert!(g.camera.radius < 1.4);
+        assert!(g.camera.radius >= 0.24);
+    }
+    #[test]
+    fn chase_uses_displayed_pose_and_independent_orbit() {
+        let mut g = street();
+        let id = g.pick_walker().unwrap();
+        g.select_walker(id);
+        g.act(Button::Observe);
+        assert!(g.close_view());
+        let w = *g
+            .observation
+            .walkers
+            .borrow()
+            .iter()
+            .find(|w| w.id == id)
+            .unwrap();
+        assert!(g.camera.target.distance(w.feet + V::Y * w.eyes * 0.85) < 0.001);
+        let yaw = g.camera.yaw;
+        g.orbit = true;
+        g.drag_view(50., 0.);
+        g.zoom_by(2.);
+        g.position_chase();
+        assert!(g.camera.radius < 2.15 && (g.camera.yaw - yaw).abs() > 0.01);
+        g.switch_view();
+        assert!(!g.close_view() && g.observing());
     }
     #[test]
     fn double_click_tracks_and_restores_while_paused() {
