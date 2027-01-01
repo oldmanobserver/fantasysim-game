@@ -318,7 +318,7 @@ mod tests {
             let mut mesh = Mesh::default();
             stair.deck(&mut mesh, 31);
             let mut area = 0.;
-            for triangle in mesh.0.chunks_exact(3) {
+            for triangle in mesh.0.as_chunks::<3>().0 {
                 if triangle.iter().any(|v| (v[1] - 0.001).abs() > 0.0001) {
                     continue;
                 }

@@ -297,6 +297,24 @@ impl Deck {
         let staff = city.staffed(id);
         let left = V::new(-0.445 * room.scale.x, 0., 0.248 * room.scale.z);
         let right = V::new(-left.x, 0., left.z);
+        if room.scale.x > 1.8 && room.scale.z > 1.5 {
+            for sign in [-1., 1.] {
+                let p = V::new(sign * 0.573 * room.scale.x, 0., -0.085 * room.scale.z);
+                match (room.kind, venue, self.level) {
+                    (Commerce, "Brewery", _) => {
+                        for j in -1..=1 {
+                            barrel(m, p + V::Z * j as f32 * 0.29, OAK);
+                        }
+                    }
+                    (Industry, _, 0) => {
+                        anvil(m, p);
+                        hammer(m, p + V::Y * 0.346, ROCK);
+                    }
+                    (Industry, _, _) => Tools.draw(m, p, cloth, staff, seed),
+                    _ => Stacks.draw(m, p, cloth, staff, seed),
+                }
+            }
+        }
         if room.kind == Commerce
             && self.level == 1
             && matches!(venue, "Restaurant" | "Banquet hall" | "Tea house" | "Inn")

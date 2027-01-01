@@ -19,7 +19,7 @@ fn window(m: &mut Mesh, p: V, axis: V, kind: usize, cloth: Color) {
                     WOOD,
                 );
             }
-            beam(m, point(-0.318, 0.207), point(0.318, 0.207), 0.029, OAK);
+            beam(m, point(-0.319, 0.207), point(0.319, 0.207), 0.029, OAK);
         }
         1 => {
             // Coursed stone piers, bronze lintel.

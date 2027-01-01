@@ -259,7 +259,12 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
     ribbon::frame(c, [15., 63., 283., 536.]);
     if let Some(id) = id {
         let lot = g.city.world.lots[&id];
-        c.text(26., 76., 1, g.city.site_label(id), GOLD);
+        let label = if g.city.home_storeys(id) > 1 {
+            g.city.home_name(id)
+        } else {
+            g.city.site_label(id)
+        };
+        c.fitted(26., 76., 260., 1, label, GOLD);
         let owner = if lot.kind == Homes {
             household(&g.city, id)
         } else if lot.built() {

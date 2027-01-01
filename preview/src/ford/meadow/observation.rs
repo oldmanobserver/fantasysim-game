@@ -19,10 +19,50 @@ pub(super) struct State {
     click: Option<(u64, std::time::Instant)>,
     log_open: bool,
     events: std::collections::VecDeque<(u64, u16, &'static str)>,
+    blockers: Vec<[V; 3]>,
     chase: Option<Chase>,
     saved: Option<(Camera, f32, f32, f32)>,
 }
 
+// Ray against both faces of each visible triangle. Hidden decks cannot
+// shorten the orbit. Ignore a small skin around the subject's shoulders.
+fn room_distance(faces: &[[V; 3]], eye: V, ray: V, mut limit: f32) -> f32 {
+    for &[a, b, c] in faces {
+        let u = b - a;
+        let v = c - a;
+        let h = ray.cross(v);
+        let det = u.dot(h);
+        if det.abs() < 1e-7 {
+            continue;
+        }
+        let s = eye - a;
+        let x = s.dot(h) / det;
+        if !(0.0..=1.).contains(&x) {
+            continue;
+        }
+        let q = s.cross(u);
+        let y = ray.dot(q) / det;
+        if y < 0. || x + y > 1. {
+            continue;
+        }
+        let t = v.dot(q) / det;
+        if t > 0.075 && t < limit + 0.07 {
+            limit = (t - 0.07).max(0.115).min(limit);
+        }
+    }
+    limit
+}
+#[test]
+fn camera_retracts_at_indoor_walls_but_can_see_through_a_door() {
+    let wall = [[
+        V::new(-1., -1., 0.6),
+        V::new(1., -1., 0.6),
+        V::new(0., 1., 0.6),
+    ]];
+    assert!((room_distance(&wall, V::ZERO, V::Z, 1.) - 0.53).abs() < 0.001);
+    assert_eq!(room_distance(&wall, V::X, V::Z, 1.), 1.);
+    assert_eq!(room_distance(&wall, V::ZERO, -V::Z, 1.), 1.);
+}
 struct Chase {
     overhead: Camera,
     first: bool,
@@ -72,6 +112,7 @@ impl Meadow {
         }
     }
     pub(super) fn switch_view(&mut self) {
+        self.world = true;
         self.tour.stop();
         if let Some(chase) = self.observation.chase.as_mut().filter(|c| !c.first) {
             chase.first = true;
@@ -127,6 +168,30 @@ impl Meadow {
         }
     }
     // Resolve against this frame's final crowd layout, including lane offsets.
+    // Only keep triangles near the open building while a chase is active.
+    // Reuse them until the shell, facing or selected floor changes.
+    pub(super) fn cache_room(&mut self, m: &Mesh) {
+        self.observation.blockers.clear();
+        let Some(visit) = self
+            .visit
+            .filter(|_| self.close_view() && !self.first_person())
+        else {
+            return;
+        };
+        let origin = point(visit.site);
+        let radius = if let Some(plot) = self.city.world.plots.get(&visit.site) {
+            2. * f32::from(plot.width.max(plot.depth)) + 1.
+        } else {
+            8.
+        };
+        for t in m.0.as_chunks::<3>().0 {
+            if (t[0][0] - origin.x).abs() < radius && (t[0][2] - origin.z).abs() < radius {
+                self.observation
+                    .blockers
+                    .push(t.map(|v| V::new(v[0], v[1], v[2])));
+            }
+        }
+    }
     pub(super) fn position_chase(&mut self) {
         let Some(chase) = &mut self.observation.chase else {
             return;
@@ -185,6 +250,9 @@ impl Meadow {
                 radius = (t - 0.16).max(0.24);
                 break;
             }
+        }
+        if inside > 0. {
+            radius = room_distance(&self.observation.blockers, target, back, radius);
         }
         // Retract immediately at an obstacle, ease back when it clears.
         if radius > self.camera.radius {

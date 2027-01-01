@@ -234,6 +234,18 @@ fn rooms(g: &Meadow, p: V, id: Id) -> Vec<Room> {
             style,
         )];
     }
+    // Replace multi-floor premises as one continuous shell. A stockroom-sized
+    // cut leaves the far slope of a large roof across the upper storey.
+    if matches!(kind, Commerce | Industry) && workplace::storeys(g, id) > 1 {
+        let width = (w * 0.79).min(2.34);
+        let depth = (d * 0.62).min(2.18);
+        return vec![Room::new(
+            p + V::new(0., 0.065, 1. - d - (d - depth) * 0.49),
+            V::new(width / 0.74, 1., depth / 0.63),
+            kind,
+            style,
+        )];
+    }
     let z = if d >= 2. { -0.69 } else { -0.14 };
     let q = p + V::Z * z;
     let simple = |base: V, f: f32| Room::new(base + V::Y * 0.15, V::new(f, 1., f), kind, style);
@@ -322,7 +334,8 @@ pub(super) fn reveal(g: &Meadow, m: &mut Mesh, start: usize, p: V, id: Id, front
         g.city.world.plots[&id].width as f32,
         g.city.world.plots[&id].depth as f32,
     );
-    let taproom = g.city.taproom(id).is_some();
+    let replace_shell =
+        g.city.taproom(id).is_some() || (rooms[0].kind != Homes && workplace::storeys(g, id) > 1);
     let mut write = start;
     for i in (start..m.0.len()).step_by(3) {
         let position = |v: [f32; 6]| V::new(v[0], v[1], v[2]);
@@ -333,8 +346,8 @@ pub(super) fn reveal(g: &Meadow, m: &mut Mesh, start: usize, p: V, id: Id, front
             if a.y.max(b.y).max(c.y) <= room.origin.y + 0.001 {
                 return false;
             }
-            if taproom {
-                // Replace the whole roof, awning and patio as a single room.
+            if replace_shell {
+                // Replace roof, awnings and side buildings together.
                 return true;
             }
             if room.kind == Commerce && room.style == 0 {
