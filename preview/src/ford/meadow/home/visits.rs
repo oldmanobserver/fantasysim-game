@@ -165,6 +165,12 @@ fn visits_round_trip() -> Result<(), String> {
         }
         c.restore(&c.encode()?).map_err(|e| format!("{name} {e}"))?;
         c.step();
+        if n == 7 {
+            assert!(c.world.economy.residents.keys().any(|&id| c
+                .resident_history(id)
+                .iter()
+                .any(|s| s.contains("Founders' Day"))));
+        }
     }
     Ok(())
 }
