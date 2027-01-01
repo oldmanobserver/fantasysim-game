@@ -79,6 +79,14 @@ def connected(data, name):
     return result
 
 
+def visits(data):
+    values = {name+'.frame_us.p95':int(n) for name,n in
+              re.findall(r'VISIT (\w+) people=\d+ p95_us=(\d+)',data)}
+    if len(values)!=5:
+        raise ValueError('Incomplete visit timings')
+    return values
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--repeat', type=int, default=3)
@@ -101,6 +109,7 @@ def main():
                                     args.out/'scale.log')))
         for scene in ['six_metros', 'market_six', 'market_qhd', 'market_uhd']:
             result.update(connected(stress('observer-preview', [scene], args.out/(scene+'.log')), scene))
+        result.update(visits(stress('observer-preview',['busy_visits'],args.out/'visits.log')))
     (args.out/'metrics.json').write_text(json.dumps(result, indent=2), encoding='utf8')
 
 
@@ -112,6 +121,10 @@ class Checks(unittest.TestCase):
     def test_connected(self):
         with self.assertRaises(ValueError):
             connected("save_ms=200", "markets")
+
+    def test_visits(self):
+        with self.assertRaises(ValueError):
+            visits("VISIT coach people=13 p95_us=2300")
 
     def test_replay(self):
         with self.assertRaises(ValueError):

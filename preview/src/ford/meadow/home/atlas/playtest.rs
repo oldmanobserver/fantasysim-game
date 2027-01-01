@@ -417,3 +417,45 @@ fn frontier_menu() -> Result<(), String> {
     g.save_realm()?;
     Ok(())
 }
+#[test]
+#[ignore = "Real visit cameras, busy buildings, sport and horse transport"]
+fn busy_visits() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = Scratch::new();
+    let terrain: Terrain = serde_json::from_str(
+        r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#,
+    )?;
+    let mut gpu = pollster::block_on(Gpu::new(&wgpu::Instance::default(), None, terrain))?;
+    let color = gpu.texture(1920, 1080, false);
+    let depth = gpu.texture(1920, 1080, true);
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    for (visit, label) in [
+        (2, "storehouse"),
+        (5, "coach"),
+        (8, "stadium"),
+        (9, "homes"),
+        (12, "neighbors"),
+    ] {
+        g.visit_check(&mut gpu, &dir.0, visit)?;
+        let mut reference = g.city.clone();
+        g.paused = false;
+        g.clock = 0.;
+        g.speed = 4;
+        let mut samples = vec![];
+        for _ in 0..24 {
+            let start = Instant::now();
+            g.tick(0.25);
+            g.render(&mut gpu, 1920, 1080);
+            gpu.draw(&color, &depth, &g.surface_camera(), g.hour(), g.time());
+            gpu.device.poll(wgpu::Maintain::Wait);
+            samples.push(start.elapsed().as_micros());
+            reference.step();
+        }
+        assert!(reference.encode()? == g.city.encode()?, "{label} diverged");
+        samples.sort_unstable();
+        println!(
+            "VISIT {label} people={} p95_us={}",
+            g.city.total.people, samples[22]
+        );
+    }
+    Ok(())
+}
