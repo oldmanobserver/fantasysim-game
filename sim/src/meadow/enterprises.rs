@@ -288,16 +288,42 @@ impl City {
         }
         net
     }
+    /// Installed positions remain even when cash or a policy limits hiring.
+    pub fn work_posts(&self, id: Id) -> usize {
+        let w = &self.world;
+        let Some(plot) = w.plots.get(&id) else {
+            return 0;
+        };
+        let Some(lot) = w.lots.get(&id) else {
+            return 0;
+        };
+        if let Some(t) = self.taproom(id) {
+            return (1 + usize::from(t.wide)) * (1 + usize::from(t.deep));
+        }
+        let area = usize::from(plot.width) * usize::from(plot.depth);
+        let base = site_jobs(lot.kind, area);
+        let stage = w
+            .enterprises
+            .books
+            .get(&id)
+            .map_or(0, |b| usize::from(b.expanded) + usize::from(b.large));
+        let fitted = base + stage * base.div_ceil(2);
+        if matches!(lot.kind, Commerce | Industry) && !self.extraction(id) {
+            // Four separate approaches per staffed shop or workshop floor.
+            fitted.min(4 * self.workplace_storeys(id))
+        } else {
+            fitted
+        }
+    }
     pub fn job_limit(&self, id: Id) -> usize {
         let w = &self.world;
         if !w.enterprises.hiring {
             return 1;
         }
-        let Some(plot) = w.plots.get(&id) else {
+        if !w.plots.contains_key(&id) {
             return 1;
         };
-        let area = usize::from(plot.depth) * usize::from(plot.width);
-        let base = site_jobs(w.lots[&id].kind, area);
+
         let funded = w.finance.firms.get(&id).map_or(1, |a| {
             let wage = a.bid + w.enterprises.base_wage(id, w.lots[&id].kind);
             let funding = (a.cash / (2 * wage)).clamp(1, 24) as usize;
@@ -318,12 +344,7 @@ impl City {
                 funding.min((a.sales / wage).clamp(1, 24) as usize)
             }
         });
-        let stage = w
-            .enterprises
-            .books
-            .get(&id)
-            .map_or(0, |b| usize::from(b.expanded) + usize::from(b.large));
-        (base + stage * base.div_ceil(2)).min(funded)
+        self.work_posts(id).min(funded)
     }
 
     pub(in crate::meadow) fn idle_districts(&self) -> std::collections::BTreeSet<Id> {

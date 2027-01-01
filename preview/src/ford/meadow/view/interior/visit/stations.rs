@@ -268,7 +268,7 @@ impl Stations {
                 } else if levels > 1
                     && r.leisure
                     && matches!(venue, "Inn" | "Restaurant" | "Tea house" | "Banquet hall")
-                    && diners < 4
+                    && diners < g.city.dining_seats(site) as usize
                 {
                     let face = if diners.is_multiple_of(2) {
                         -V::Z

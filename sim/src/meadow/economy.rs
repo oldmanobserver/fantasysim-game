@@ -932,7 +932,7 @@ impl City {
         if (470..900).contains(&self.minute()) {
             for &site in &active {
                 if sites[&site] == School {
-                    let seats = if self.classrooms(site) { 8 } else { 4 };
+                    let seats = self.classroom_desks(site);
                     if let Some(d) = network_for(self, site) {
                         classrooms.entry(d).or_default().push((site, seats));
                     }

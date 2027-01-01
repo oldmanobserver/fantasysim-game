@@ -15,7 +15,7 @@ impl City {
         if w.trade.closed || w.society.embargo() {
             return orders;
         }
-        let mut markets = BTreeMap::<Id, Vec<(Id, bool)>>::new();
+        let mut markets = BTreeMap::<Id, Vec<(Id, u32)>>::new();
         let mut demand = BTreeMap::<Id, u32>::new();
         for (&id, s) in &w.services.sites {
             if s.staff == 0 || s.served == 0 {
@@ -64,21 +64,21 @@ impl City {
                 continue;
             }
             if let Some(net) = self.district(id).filter(|n| demand.contains_key(n)) {
-                markets
-                    .entry(net)
-                    .or_default()
-                    .push((id, venues::kind(id) == "Inn"));
+                // Each booking buys a night at an inn, or a daytime
+                // appointment at a shop. Never sell the same bed twice.
+                let slots = if venues::kind(id) == "Inn" {
+                    self.guest_beds(id)
+                } else {
+                    let front = self.dining_seats(id).max(1);
+                    // Four sittings, at most twenty half-hour calls in a day.
+                    (4 * front).min(20)
+                };
+                markets.entry(net).or_default().push((id, slots));
             }
         }
         for (net, shops) in markets {
             let pop = self.districts.get(&net).map_or(0, |d| d.people);
-            let beds = shops.iter().filter(|s| s.1).count() as u32 * 8;
-            let arrivals = demand[&net].min(pop / 8).min(4 * shops.len() as u32 + beds);
-            for i in 0..arrivals {
-                let (shop, inn) = shops[(day as usize + i as usize) % shops.len()];
-                *orders.sales.entry(shop).or_default() += if inn { 8 } else { 4 };
-                orders.fees += 1;
-            }
+            orders.reserve(day, &shops, demand[&net].min(pop / 8));
         }
         orders
     }
@@ -94,7 +94,7 @@ impl City {
             .firms
             .get(&site)?
             .guest_count
-            .clamp(0, 12) as u16;
+            .clamp(0, 20) as u16;
         if n == 0
             || !self
                 .world
@@ -116,4 +116,47 @@ impl City {
         let profile = ((self.day().wrapping_add(u64::from(site)) + u64::from(index)) % 8) as usize;
         Some((profile, elapsed % interval))
     }
+}
+
+impl Guests {
+    /// Rotate first refusal between addresses on successive days.
+    fn reserve(&mut self, day: u64, shops: &[(Id, u32)], mut left: u32) {
+        for round in 0..shops.iter().map(|&(_, n)| n).max().unwrap_or(0) {
+            for &(shop, slots) in shops
+                .iter()
+                .cycle()
+                .skip(day as usize % shops.len())
+                .take(shops.len())
+            {
+                if left == 0 {
+                    break;
+                }
+                if slots <= round {
+                    continue;
+                }
+                *self.sales.entry(shop).or_default() +=
+                    if venues::kind(shop) == "Inn" { 8 } else { 4 };
+                self.fees += 1;
+                left -= 1;
+            }
+            if left == 0 {
+                break;
+            }
+        }
+    }
+}
+#[test]
+fn fully_booked_inns_release_the_remaining_calls_to_other_addresses() {
+    let inn = (0..40).find(|&i| venues::kind(i) == "Inn").unwrap();
+    let shop = (0..40).find(|&i| venues::kind(i) == "Restaurant").unwrap();
+    let markets = [(inn, 1), (shop, 4)];
+    let mut g = Guests::default();
+    g.reserve(0, &markets, 20);
+    assert_eq!(g.sales[&inn], 8);
+    assert_eq!(g.sales[&shop], 16);
+    assert_eq!(g.fees, 5);
+    let mut scarce = Guests::default();
+    scarce.reserve(1, &markets, 1);
+    assert_eq!(scarce.sales[&shop], 4);
+    assert!(!scarce.sales.contains_key(&inn));
 }

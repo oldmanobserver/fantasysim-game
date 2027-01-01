@@ -347,14 +347,14 @@ impl City {
         }
         self.world.castle.estates = estates;
     }
-    fn store_limit(&self, id: Id) -> u8 {
+    pub(super) fn store_limit(&self, id: Id) -> u8 {
         if self.world.civics.get(id).style == 2 {
             (6 + 6 * self.castle_bonus(id) / 100) as u8
         } else {
             6
         }
     }
-    fn refuge_places(&self, id: Id) -> u32 {
+    pub(super) fn refuge_places(&self, id: Id) -> u32 {
         if matches!(self.world.civics.get(id).style, 1 | 4) {
             24 + 24 * self.castle_bonus(id) / 100
         } else {

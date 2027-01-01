@@ -271,20 +271,7 @@ impl Kind {
         u32::from(self.required()) + self.size() as u32 - 1
     }
     pub fn capacity(self) -> u32 {
-        match self {
-            University | Library | Temple | Fire | Watch => 75,
-            Hospital => 1000,
-            Forge | Grove => 60,
-            Stadium => 240,
-            Arena | RuneField => 64,
-            RaceTrack => 96,
-            Archery => 40,
-            Pavilion => 48,
-            Granary => 24,
-            Kitchen => 16,
-            Shelter => 12,
-            _ => 90,
-        }
+        venues::inventory::daily_places(self)
     }
     pub fn cells(self, id: Id) -> Option<Vec<Id>> {
         let d = self.size() - 1;
@@ -689,13 +676,16 @@ impl City {
             };
             let s = self.world.services.sites.get_mut(&id).unwrap();
             s.bonus = bonus;
+            let capacity = s.capacity(plan.style);
             s.served = s.demand.min(
-                s.capacity(plan.style)
-                    * u32::from(s.staff)
-                    * funding
-                    * self.world.budgets.service(s.kind)
+                capacity * u32::from(s.staff) * funding * self.world.budgets.service(s.kind)
                     / (10000 * u32::from(required)),
             );
+            // Extra operating funds can buy more rounds of service,
+            // but cannot produce an additional bed or spectator seat.
+            if kind == Shelter || kind.is_sport() {
+                s.served = s.served.min(capacity);
+            }
             if s.served == 0 {
                 s.bonus = 0;
             }
@@ -1224,7 +1214,7 @@ fn neighbourhood_relief() -> Result<(), String> {
         // Seed an established, crowded community to exercise overflow beds.
         for (&id, lot) in &c.world.lots {
             if lot.kind == Homes && lot.progress == 5 && c.world.plots.contains_key(&id) {
-                c.world.society.grown_family(id, 6);
+                c.world.society.grown_family(id, c.household_limit(id));
             }
         }
         c.step();

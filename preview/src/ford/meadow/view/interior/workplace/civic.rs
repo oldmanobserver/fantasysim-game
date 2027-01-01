@@ -4,113 +4,7 @@
 use super::*;
 use services::Wing;
 
-#[derive(Debug, Clone, Copy, Eq, PartialEq)]
-pub(super) enum Station {
-    Desk,
-    Ledger,
-    Strongbox,
-    Scale,
-    Press,
-    Chart,
-    Tools,
-    Anvil,
-    Hearth,
-    Rune,
-    Crystal,
-    Stacks,
-    Lectern,
-    Pew,
-    Candle,
-    Memorial,
-    Bed,
-    Exam,
-    Herbs,
-    Well,
-    Tree,
-    Water,
-    Arms,
-    Rations,
-    Grain,
-    Bowl,
-    Places,
-    Wardrobe,
-    Rock,
-    Samples,
-}
-use Station::*;
-
-pub(super) fn wings(k: Kind) -> [[Station; 4]; 2] {
-    use Kind::*;
-    match k {
-        TownHall => [[Desk, Ledger, Pew, Pew], [Chart, Stacks, Desk, Desk]],
-        Bank => [
-            [Scale, Ledger, Desk, Pew],
-            [Strongbox, Strongbox, Ledger, Desk],
-        ],
-        Granary => [
-            [Scale, Ledger, Grain, Rations],
-            [Grain, Grain, Grain, Grain],
-        ],
-        Hospital => [[Exam, Herbs, Pew, Desk], [Bed, Bed, Bed, Bed]],
-        University => [
-            [Lectern, Chart, Desk, Desk],
-            [Stacks, Samples, Desk, Ledger],
-        ],
-        Guild => [[Chart, Ledger, Pew, Desk], [Tools, Anvil, Samples, Desk]],
-        Temple => [
-            [Candle, Lectern, Pew, Pew],
-            [Memorial, Stacks, Desk, Rations],
-        ],
-        Library => [[Stacks, Stacks, Desk, Ledger], [Stacks, Stacks, Desk, Desk]],
-        Academy => [
-            [Crystal, Lectern, Desk, Desk],
-            [Rune, Stacks, Samples, Crystal],
-        ],
-        Forge => [[Anvil, Tools, Pew, Ledger], [Hearth, Water, Anvil, Tools]],
-        Grove => [[Tree, Well, Herbs, Pew], [Herbs, Exam, Tree, Water]],
-        Watch => [[Chart, Arms, Desk, Pew], [Arms, Wardrobe, Tools, Ledger]],
-        Fire => [[Chart, Water, Desk, Tools], [Water, Tools, Water, Wardrobe]],
-        Kitchen => [
-            [Bowl, Rations, Places, Places],
-            [Hearth, Grain, Water, Bowl],
-        ],
-        Shelter => [[Wardrobe, Water, Pew, Desk], [Bed, Bed, Bed, Bed]],
-        Exchange => [
-            [Scale, Samples, Desk, Ledger],
-            [Stacks, Strongbox, Scale, Ledger],
-        ],
-        Mint => [
-            [Scale, Press, Ledger, Samples],
-            [Hearth, Strongbox, Press, Tools],
-        ],
-        Engineering => [[Chart, Tools, Desk, Desk], [Press, Anvil, Tools, Samples]],
-        Merchants => [[Ledger, Chart, Pew, Pew], [Stacks, Stacks, Ledger, Ledger]],
-        Cathedral => [[Candle, Candle, Pew, Pew], [Memorial, Lectern, Pew, Pew]],
-        GreatForge => [[Anvil, Anvil, Tools, Water], [Hearth, Hearth, Anvil, Anvil]],
-        Runes => [[Rune, Stacks, Desk, Tools], [Crystal, Anvil, Rune, Water]],
-        Vault => [
-            [Scale, Ledger, Arms, Desk],
-            [Strongbox, Strongbox, Strongbox, Strongbox],
-        ],
-        Masons => [[Chart, Rock, Tools, Desk], [Rock, Press, Rock, Tools]],
-        Ancestors => [
-            [Memorial, Memorial, Pew, Pew],
-            [Candle, Stacks, Ledger, Pew],
-        ],
-        SacredGrove => [[Tree, Tree, Well, Pew], [Herbs, Candle, Tree, Exam]],
-        Moonwell => [[Well, Crystal, Pew, Ledger], [Well, Stacks, Crystal, Desk]],
-        Archive => [
-            [Stacks, Memorial, Desk, Ledger],
-            [Stacks, Stacks, Ledger, Ledger],
-        ],
-        Druids => [[Tree, Lectern, Herbs, Pew], [Well, Herbs, Bowl, Exam]],
-        LifeTree => [[Tree, Memorial, Tree, Pew], [Well, Tree, Herbs, Tree]],
-        Stadium | Arena | Archery | RuneField | RaceTrack | Pavilion => {
-            unreachable!("Open grounds have no cutaway")
-        }
-    }
-}
-
+use venues::places::{wings, Station, Station::*};
 pub(super) fn service(m: &mut Mesh, room: Room, k: Kind, staffed: bool, cloth: Color, seed: u32) {
     let stations = wings(k)[usize::from(room.origin.x > 0.)];
     let sx = room.scale.x;
@@ -188,8 +82,11 @@ pub(super) fn school(m: &mut Mesh, extension: bool, cloth: Color) {
     }
 }
 
-impl Station {
-    pub(super) fn draw(self, m: &mut Mesh, p: V, c: Color, staffed: bool, seed: u32) {
+pub(super) trait Furnish {
+    fn draw(self, m: &mut Mesh, p: V, c: Color, staffed: bool, seed: u32);
+}
+impl Furnish for Station {
+    fn draw(self, m: &mut Mesh, p: V, c: Color, staffed: bool, seed: u32) {
         match self {
             Bed => bed(m, p, c),
             Desk => desk(m, p, c),

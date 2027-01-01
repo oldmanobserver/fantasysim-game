@@ -3,6 +3,9 @@
 use super::*;
 use sports::{competition::Contest, Sport};
 
+pub(in crate::meadow) mod inventory;
+pub mod places;
+
 const TYPES: [&str; 10] = [
     "Market",
     "Pub",
@@ -61,10 +64,12 @@ impl City {
         })
     }
     fn social_capacity(&self, id: Id) -> u32 {
-        self.taproom(id).map_or_else(
-            || [24, 3, 16, 8, 18, 3, 12, 16, 32, 24][style(id)],
-            |room| room.capacity() as u32,
-        )
+        if let Some(t) = self.taproom(id) {
+            return t.capacity() as u32;
+        }
+        // Diners hold a seat through the outward trip. Stalls and tasting
+        // counters instead reserve the one clear customer approach.
+        self.dining_seats(id).max(1)
     }
 }
 fn event(id: Id) -> &'static str {
