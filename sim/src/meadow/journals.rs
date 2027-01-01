@@ -406,6 +406,14 @@ impl City {
             Left(j) => format!("Left job at {}", self.street_address(j)),
             Friend(f) => format!("Met {}", self.resident_name(f)),
             Farewell(_) => "A friend moved away".into(),
+            Gathering(services::Kind::Hospital) => "Visited the hospital for a checkup".into(),
+            Gathering(services::Kind::Academy | services::Kind::University) => {
+                "Attended a public lesson".into()
+            }
+            Gathering(services::Kind::Cathedral | services::Kind::Temple) => {
+                "Joined a service".into()
+            }
+            Gathering(services::Kind::TownHall) => "Visited the petition hall".into(),
             Gathering(kind) => format!("Attended a gathering at the {}", kind.label()),
             Hungry => "Short of food".into(),
             Fed => "Pantry refilled".into(),

@@ -15,11 +15,20 @@ fn eligible(kind: Kind, roots: u8) -> bool {
     match kind {
         Forge => roots & 2 != 0,
         Grove => roots & 4 != 0,
-        Library | Guild | Temple | TownHall => true,
+        Library | Guild | Temple | TownHall | Hospital | University | Academy | Cathedral
+        | Archive | Merchants => true,
         _ => false,
     }
 }
 
+// Two additional consultation places opposite the staff desks in
+// full-crew institutions. Smaller halls share their unused staff places.
+fn stations(kind: Kind) -> u8 {
+    match kind {
+        Hospital | University | Academy | Cathedral | Archive | Merchants => 6,
+        _ => 4,
+    }
+}
 fn tradition(kind: Kind) -> u8 {
     match kind {
         Guild => 1,
@@ -54,6 +63,16 @@ impl City {
     pub(super) fn guest_task(&self, id: u64, kind: Kind) -> &'static str {
         let later = self.minute() % 240 >= 135;
         match kind {
+            Hospital if !later => "Checking in for an examination",
+            Hospital => "Receiving a checkup",
+            University | Academy if !later => "Attending a lecture",
+            University | Academy => "Practicing a lesson",
+            Cathedral if !later => "Joining the congregation",
+            Cathedral => "Sharing a prayer",
+            Archive if !later => "Requesting a record",
+            Archive => "Consulting the archives",
+            Merchants if !later => "Registering a business",
+            Merchants => "Reviewing a trading permit",
             Library if !later => "Reading local histories",
             Library if self.world.economy.residents[&id].ancestry.count_ones() > 1 => {
                 "Sharing family stories"
@@ -133,7 +152,7 @@ impl City {
                 let Some((gate, kind)) = self.host(site, e) else {
                     continue;
                 };
-                let count = (4 - kind.required()).min(s.served.min(2) as u8);
+                let count = (stations(kind) - kind.required()).min(s.served.min(2) as u8);
                 for slot in kind.required()..kind.required() + count {
                     seats
                         .entry(self.network[gate as usize])
@@ -219,7 +238,7 @@ impl City {
                         && !r.leisure
                         && !r.shopping
                         && self.world.services.sites.get(&g.site).is_some_and(|s| {
-                            (s.kind.required()..4).contains(&g.slot)
+                            (s.kind.required()..stations(s.kind)).contains(&g.slot)
                                 && eligible(s.kind, r.ancestry)
                                 && self.world.civics.get(g.site).permits(r.ancestry)
                         })
@@ -273,6 +292,33 @@ mod tests {
         Ok(())
     }
 
+    #[test]
+    fn urban_consultations_use_guest_places_and_survive_reload() -> Result<(), String> {
+        for kind in [Hospital, University, Academy, Temple, TownHall] {
+            let mut c = City::new(46, [36, 12, 16, 30, 24]);
+            let site = tile(48, 46).unwrap();
+            let road = site + u16::from(kind.size()) * SIDE;
+            c.edit(road, road + 20, Road);
+            c.edit(road + SIDE, road + SIDE + 20, Homes);
+            c.place_service(site, kind)?;
+            while c.minute() < 836 {
+                c.step();
+            }
+            let (id, slot) = c
+                .civic_guests(site)
+                .next()
+                .ok_or_else(|| format!("No guests at {kind:?}"))?;
+            assert!(slot >= usize::from(kind.required()) && slot < usize::from(stations(kind)));
+            let opening = c.daily_action(id);
+            let bytes = c.encode()?;
+            c.restore(&bytes)?;
+            while c.minute() < 882 {
+                c.step();
+            }
+            assert_ne!(opening, c.daily_action(id));
+        }
+        Ok(())
+    }
     #[test]
     fn admissions_follow_public_access_and_shared_traditions() {
         for roots in 1..=u8::MAX {

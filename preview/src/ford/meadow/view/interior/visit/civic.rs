@@ -106,7 +106,11 @@ impl Civic {
         } else {
             slot % self.storeys
         };
-        let z = if self.storeys > 1 {
+        // Consultation desks face the rear wall. The front aisle remains
+        // available for the regular staff and the public stair landing.
+        let z = if slot >= 4 {
+            -0.176 * depth
+        } else if self.storeys > 1 {
             if slot < 2 {
                 0.083 * depth
             } else {
