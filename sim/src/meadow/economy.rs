@@ -251,6 +251,12 @@ enum Roster {
     Sparse(BTreeMap<Id, Posts>),
 }
 impl Roster {
+    fn extra(&self, id: Id) -> u8 {
+        match self {
+            Self::Dense(v) => v[id as usize].extra,
+            Self::Sparse(m) => m[&id].extra,
+        }
+    }
     fn at(&mut self, id: Id) -> &mut Posts {
         match self {
             Self::Dense(v) => &mut v[id as usize],
@@ -871,54 +877,57 @@ impl City {
             }
         }
         let mut farms = BTreeMap::<Id, Vec<Id>>::new();
-        for &id in &active {
+        // Each farm draws only on its own banked labour, storage and land.
+        // Publish completed harvests in plot order before commissioning repairs.
+        let output = workers::ordered(active.iter(), 384, |&id| {
             let district = network_for(self, id).unwrap();
-            match sites[&id] {
+            let kind = sites[&id];
+            if kind != Farms {
+                return (id, district, kind, 0, 0);
+            }
+            let n = e.stock.get(&id).copied().unwrap_or_default();
+            let mut tended = e.production.tended.get(&id).copied().unwrap_or_default();
+            let staffed = attending.contains(&id);
+            if advance && staffed {
+                tended = tended.saturating_add(6).min(720);
+            }
+            if !advance || tended == 0 {
+                return (id, district, kind, tended, 0);
+            }
+            let limit = self.storage_limit(district) + self.world.enterprises.storage_bonus(id);
+            if n >= limit {
+                return (id, district, kind, tended, 0);
+            }
+            let rush = n < 12
+                && staffed
+                && self
+                    .freight_district(id)
+                    .and_then(|net| mouths.get(&net))
+                    .is_some_and(|&people| people > 36);
+            let collected = 1 + u16::from(rush);
+            let base = if self.operator(id) == 1 || floor(id) == 1 {
+                100
+            } else {
+                self.crop_rate()
+            };
+            let extra = u64::from(roster.extra(id));
+            let fields = u64::from(self.business_stage(id).0 / 2);
+            let rate = (base + base * (extra + fields).min(10) / 10) * u64::from(crop) / 100;
+            let phase = (self.world.ticks % 100 * 37 + u64::from(id) * 13) % 100;
+            let rate = e.production.crop_share(id, rate * u64::from(collected));
+            let units = rate / 100 + u64::from(phase < rate % 100);
+            let harvest =
+                (units as u32 * (1 + u32::from(self.world.ambitions.agriculture()))).min(limit - n);
+            (id, district, kind, tended - collected, harvest)
+        });
+        for (id, district, kind, tended, harvest) in output {
+            match kind {
                 Commerce => markets.entry(district).or_default().push(id),
                 Farms => {
                     farms.entry(district).or_default().push(id);
-                    let n = e.stock.entry(id).or_default();
-                    let limit =
-                        self.storage_limit(district) + self.world.enterprises.storage_bonus(id);
-                    // Tending and collection happen at different times. A crew can
-                    // prepare six collection intervals per visit interval, with at most a day banked.
-                    let tended = e.production.tended.entry(id).or_default();
-                    if advance && attending.contains(&id) {
-                        *tended = tended.saturating_add(6).min(720);
-                    }
-                    if advance && *n < limit && *tended > 0 {
-                        // Prioritize the first cartload when bins are nearly empty.
-                        let collected = if *n < 12
-                            && attending.contains(&id)
-                            && self
-                                .freight_district(id)
-                                .and_then(|net| mouths.get(&net))
-                                .is_some_and(|&people| people > 36)
-                        {
-                            2
-                        } else {
-                            1
-                        };
-                        *tended -= collected;
-                        let rate = if self.operator(id) == 1 || floor(id) == 1 {
-                            100
-                        } else {
-                            self.crop_rate()
-                        };
-                        let extra = u64::from(roster.at(id).extra);
-                        // Fields and labour share a production ceiling, even on an eight by eight site.
-                        let fields = u64::from(self.business_stage(id).0 / 2);
-                        let rate =
-                            (rate + rate * (extra + fields).min(10) / 10) * u64::from(crop) / 100;
-                        let phase = (self.world.ticks % 100 * 37 + u64::from(id) * 13) % 100;
-                        let rate = e.production.crop_share(id, rate * u64::from(collected));
-                        let yield_units = rate / 100 + u64::from(phase < rate % 100);
-                        let harvest = (yield_units as u32
-                            * (1 + u32::from(self.world.ambitions.agriculture())))
-                        .min(limit - *n);
-                        *n += harvest;
-                        e.produced += u64::from(harvest)
-                    }
+                    e.production.tended.insert(id, tended);
+                    *e.stock.entry(id).or_default() += harvest;
+                    e.produced += u64::from(harvest);
                 }
                 _ => {}
             }
