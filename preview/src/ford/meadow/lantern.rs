@@ -5,6 +5,7 @@ use super::super::{
 use super::*;
 use Button::Lantern;
 mod food;
+mod utilities;
 #[derive(Copy, Clone, PartialEq)]
 pub(super) enum Tab {
     Street,
@@ -37,7 +38,7 @@ pub(super) struct Menu {
     pub street: StreetAction,
     pub phase: Option<u16>,
     trade: TradeAction,
-    utility: UtilityAction,
+    utility_target: Option<(Id, bool)>,
     pub look: bool,
     pub editing: bool,
     pending: Option<Command>,
@@ -51,7 +52,7 @@ impl Default for Menu {
             street: StreetAction::Designate,
             phase: None,
             trade: TradeAction::Gate,
-            utility: UtilityAction::Source,
+            utility_target: None,
             look: false,
             editing: false,
             pending: None,
@@ -116,7 +117,7 @@ impl Meadow {
         self.follow = None;
         let menu = &mut self.lantern;
         let pending = menu.pending.take();
-        menu.editing = matches!(cmd, Street(_) | Trade(_) | Utility(_));
+        menu.editing = matches!(cmd, Street(_) | Trade(_));
         menu.look = matches!(cmd, Look | Locate | FindHome | FindMiss);
         menu.query = None;
         match cmd {
@@ -137,7 +138,16 @@ impl Meadow {
                 menu.phase = None;
             }
             Trade(a) => menu.trade = a,
-            Utility(a) => menu.utility = a,
+            Utility(a) => {
+                menu.utility_target = self
+                    .selected
+                    .and_then(|id| self.city.utility_enabled(id, a).map(|state| (id, state)));
+                if menu.utility_target.is_some() {
+                    menu.pending = Some(cmd)
+                } else {
+                    self.message = "Inspect a suitable road first.".into();
+                }
+            }
             Phase(m) => {
                 menu.phase = m;
                 menu.look = true;
@@ -147,6 +157,28 @@ impl Meadow {
                 menu.pending = Some(ReliefOrder(policy));
             }
             Apply => match pending {
+                Some(Utility(a)) => {
+                    if let Some((id, before)) =
+                        menu.utility_target.take().filter(|&(id, before)| {
+                            self.selected == Some(id)
+                                && self.city.utility_enabled(id, a) == Some(before)
+                        })
+                    {
+                        self.message = self
+                            .city
+                            .utility_action(id, a)
+                            .map(|()| {
+                                if before {
+                                    "Service disabled.".into()
+                                } else {
+                                    "Service enabled.".into()
+                                }
+                            })
+                            .unwrap_or_else(|e| e);
+                    } else {
+                        self.message = "Road changed. Review the service again.".into();
+                    }
+                }
                 Some(ReliefOrder(policy)) => {
                     self.city.world.economy.relief.policy = policy;
                     self.message = "Food policy updated for the next meal.".into();
@@ -202,6 +234,9 @@ impl Meadow {
         self.refresh()
     }
     pub(super) fn lantern_commit(&mut self, a: Id, b: Id) {
+        if self.lantern.pending.is_some() {
+            return;
+        }
         self.selected = Some(a);
         if self.lantern.editing {
             let result = match self.lantern.tab.unwrap() {
@@ -212,7 +247,7 @@ impl Meadow {
                 }
                 Tab::Street => self.city.street_action(a, b, self.lantern.street),
                 Tab::Trade => self.city.trade_action(a, self.lantern.trade),
-                Tab::Utilities => self.city.utility_action(a, self.lantern.utility),
+                Tab::Utilities => return,
             };
             match result {
                 Err(e) => self.message = e,
@@ -547,21 +582,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
                 )
             }
         }
-        Tab::Utilities => {
-            for &a in UTILITY_TOOLS.iter() {
-                tool(a.label(), Utility(a), menu.utility == a);
-            }
-            (
-                "Utility network",
-                city.utility_info(id),
-                [
-                    "Click a road to change its services.",
-                    "Lift reserve costs 5 crowns per start.",
-                    "Oil sheds lamp load. Widen adds 30.",
-                    "Inspect the main after a storm.",
-                ],
-            )
-        }
+        Tab::Utilities => return utilities::draw(c, g),
     };
     c.text(942., 100., 2, title, GOLD);
     c.text(
@@ -723,7 +744,12 @@ mod tests {
         g.commit(a, a);
         assert!(g.city.utility_marks().is_empty());
         g.act(Lantern(Utility(UtilityAction::Source)));
-        g.commit(a, a);
+        assert!(g.city.utility_marks().is_empty());
+        g.act(Lantern(Cancel));
+        g.act(Lantern(Apply));
+        assert!(g.city.utility_marks().is_empty());
+        g.act(Lantern(Utility(UtilityAction::Source)));
+        g.act(Lantern(Apply));
         assert!(!g.city.utility_marks().is_empty());
         g.act(Button::Undo);
         assert!(g.city.utility_marks().is_empty());

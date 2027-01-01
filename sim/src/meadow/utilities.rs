@@ -165,19 +165,36 @@ impl City {
     pub fn utility_node(&self, id: Id) -> bool {
         self.world.utilities.nodes.contains_key(&id)
     }
-    pub fn utility_action(&mut self, id: Id, a: UtilityAction) -> Result<(), String> {
+    /// Installed state on this road, independent of the rest of the district.
+    /// None means the operation is unavailable at this location.
+    pub fn utility_enabled(&self, id: Id, action: UtilityAction) -> Option<bool> {
         if id >= SIZE || self.castle_reserved(id) || self.network[id as usize] == SIZE {
-            return Err("Select a road for utilities.".into());
+            return None;
         }
-        if a == BlockWater
-            && !self
-                .world
-                .utilities
-                .nodes
-                .get(&id)
-                .is_some_and(|n| n.source)
-        {
-            return Err("Select a well to block or reopen.".into());
+        let node = self.world.utilities.nodes.get(&id);
+        if action == BlockWater && !node.is_some_and(|n| n.source) {
+            return None;
+        }
+        Some(node.is_some_and(|n| match action {
+            Source => n.source,
+            BlockWater => n.blocked,
+            Sanitation => n.sanitation,
+            Store => n.store.is_some(),
+            Widen => n.wide,
+            Oil => n.oil,
+            Storms => n.storms,
+        }))
+    }
+    pub fn utility_action(&mut self, id: Id, a: UtilityAction) -> Result<(), String> {
+        if self.utility_enabled(id, a).is_none() {
+            return Err(
+                if a == BlockWater && self.utility_enabled(id, Source).is_some() {
+                    "Select a well to block or reopen."
+                } else {
+                    "Select a road for utilities."
+                }
+                .into(),
+            );
         }
         self.checkpoint();
         let n = self.world.utilities.nodes.entry(id).or_default();
@@ -449,53 +466,26 @@ impl City {
     pub fn utility_info(&self, id: Id) -> Vec<String> {
         let Some(f) = self.utility_flow(id) else {
             return vec![
-                "Pick a road for a local main".into(),
-                "Well supplies water + mana".into(),
-                "Add sanitation for waste".into(),
-                "Store charges from surplus".into(),
-                "Oil replaces magic lamps".into(),
-                "Repeat a tool to toggle".into(),
+                "No utility main on this road".into(),
+                "Install a well to supply water and mana.".into(),
             ];
-        };
-        let n = self.world.utilities.nodes.get(&id);
-        let mut tags = vec![];
-        if let Some(n) = n {
-            if n.source {
-                tags.push(if n.blocked { "Blocked" } else { "Well" });
-            }
-            if n.sanitation {
-                tags.push("Drain");
-            }
-            if n.store.is_some() {
-                tags.push("Bank");
-            }
-            if n.wide {
-                tags.push("Wide");
-            }
-            if n.oil {
-                tags.push("Oil");
-            }
-            if n.storms {
-                tags.push("Storms");
-            }
-        }
-        let site = if tags.is_empty() {
-            "Main".into()
-        } else {
-            tags.join(" ")
         };
         let water_need = f.clinic_water.need + f.other_water.need;
         let mut lines = vec![
-            format!("{site}  Water {}/{}", f.water(), water_need),
+            format!("Water supplied    {} of {}", f.water(), water_need),
             format!("Treated {}  Untreated {}", f.water() - f.waste(), f.waste()),
             format!(
-                "Mana {}  Main {}  Need {}",
+                "Mana output {}   Conduit limit {}",
                 if f.outage { 0 } else { 100 * f.sources },
                 f.capacity,
+            ),
+            format!(
+                "Mana supplied    {} of {}",
+                f.demand() - f.shortage(),
                 f.demand()
             ),
             format!(
-                "Care {} Lift {} Lamps {}/{}",
+                "Care {}    Lifts {}    Lamps {}/{}",
                 f.care.served,
                 f.descent.served + f.lifts.served,
                 f.lamps.served,
@@ -504,15 +494,20 @@ impl City {
         ];
         lines.push(if f.draw > 0 {
             format!(
-                "Store {}  -{}  {} ticks",
+                "Mana reserve {}    {} used per tick    {} ticks",
                 f.charge,
                 f.draw,
                 f.charge / f.draw
             )
         } else {
-            format!("Store {}/{}  +{}", f.charge, f.stores.len() * 21, f.refill)
+            format!(
+                "Mana reserve {} of {}    +{} per tick",
+                f.charge,
+                f.stores.len() * 21,
+                f.refill
+            )
         });
-        lines.push(if f.outage {
+        let advice: String = if f.outage {
             "Storm cuts generation".into()
         } else if f.sources == 0 {
             "Add or reconnect a well".into()
@@ -520,23 +515,28 @@ impl City {
             "Open or add a well".into()
         } else if f.shortage() > 0 {
             format!(
-                "Short {}  {}",
+                "Mana short by {}. {}",
                 f.shortage(),
                 if f.capacity < 100 * f.sources {
-                    "Widen or use oil"
+                    "Widen the conduit or use oil"
                 } else {
-                    "Add a source"
+                    "Add a well for more mana"
                 }
             )
         } else if f.waste() > 0 {
             "Add sanitation".into()
         } else if f.draw > 0 {
-            "Widen before depletion".into()
+            if f.capacity < 100 * f.sources {
+                "Widen before reserves run out"
+            } else {
+                "Add a well before reserves run out"
+            }
+            .into()
         } else if f.storms {
             format!("Storm in {} ticks", 117 - self.world.ticks % 120)
         } else {
             "All requests supplied".into()
-        });
+        };
         if !f.descent.requests.is_empty() {
             let u = &self.world.utilities;
             let ready = f
@@ -563,8 +563,29 @@ impl City {
                 .into(),
             );
         }
+        lines.push(advice);
         lines
     }
+}
+#[test]
+fn utility_status_tracks_installation_and_removal() {
+    let mut city = City::new(46, [36, 12, 16, 30, 24]);
+    let road = tile(40, 48).unwrap();
+    assert_eq!(city.utility_enabled(road, Source), None);
+    city.edit(road, road + 2, Road);
+    assert_eq!(city.utility_enabled(road, BlockWater), None);
+    for tool in UTILITY_TOOLS {
+        assert_eq!(city.utility_enabled(road, tool), Some(false));
+        city.utility_action(road, tool).unwrap();
+        assert_eq!(city.utility_enabled(road, tool), Some(true));
+    }
+    assert_eq!(city.utility_enabled(road + 1, Source), Some(false));
+    for tool in UTILITY_TOOLS.into_iter().rev() {
+        city.utility_action(road, tool).unwrap();
+        assert_eq!(city.utility_enabled(road, tool), Some(false));
+    }
+    assert!(!city.utility_node(road));
+    assert_eq!(city.utility_enabled(road, BlockWater), None);
 }
 pub fn utility_check() -> Result<serde_json::Value, String> {
     let mut c = City::new(46, [36, 12, 16, 30, 24]);
