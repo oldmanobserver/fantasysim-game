@@ -199,6 +199,10 @@ impl City {
             p.votes[0], p.votes[1]
         )
     }
+    pub fn last_election_day(&self) -> Option<u64> {
+        let p = &self.world.politics;
+        p.chair.map(|_| p.ballot_day)
+    }
     pub fn tax_strike(&self) -> bool {
         self.world.politics.rebellion()
     }

@@ -123,6 +123,24 @@ pub(super) fn lesson(g: &Meadow, n: u8, founder: Option<u64>) -> Lesson {
                 6,
             )
         }
+
+        36 => {
+            let elected = c.last_election_day();
+            let homes = c.world.finance.households.len();
+            (
+                "Call an election. Households have different interests. Compare the Commons and Guild totals, then check which side holds the chair.",
+                if homes == 0 {
+                    "Settle families in road-linked homes first. Give them time to join the community."
+                } else if elected.is_none() {
+                    "Open Council and choose Call election. If no one votes yet, wait for the next week."
+                } else {
+                    "Open Council, Peoples, then Politics. Read the votes and pressure before changing taxes or the charter."
+                },
+                elected.map_or_else(|| format!("{homes} households / no result yet"), |d| format!("{homes} households / last election day {d}")),
+                elected.is_some(),
+                7,
+            )
+        }
         _ => unreachable!(),
     };
     let _ = founder;
@@ -206,6 +224,30 @@ mod tests {
         }
         assert!(lesson(&g, 35, None).done);
         assert_eq!(g.city.region_totals(), (2, 6));
+        Ok(())
+    }
+
+    fn community() -> Meadow {
+        let mut c = City::new(46, [36, 12, 16, 30, 24]);
+        let site = |x, z| tile(x, z).unwrap();
+        c.edit(site(10, 48), site(33, 48), Road);
+        c.edit(site(10, 49), site(24, 51), Homes);
+        c.edit(site(18, 46), site(21, 47), Commerce);
+        c.edit(site(10, 44), site(15, 47), Farms);
+        c.edit(site(26, 46), site(29, 47), Industry);
+        while c.day() < 8 {
+            c.step();
+        }
+        Meadow::from_city(c)
+    }
+    #[test]
+    fn a_vote_requires_actual_households() -> Result<(), String> {
+        let mut g = town();
+        assert!(g.city.society_action(society::Action::Vote).is_err());
+        assert!(!lesson(&g, 36, None).done);
+        let mut g = community();
+        g.city.society_action(society::Action::Vote)?;
+        assert!(lesson(&g, 36, None).done);
         Ok(())
     }
 }
