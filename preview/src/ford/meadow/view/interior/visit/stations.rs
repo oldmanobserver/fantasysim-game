@@ -42,13 +42,63 @@ fn pupil(slot: usize, extended: bool) -> Option<Station> {
         row + if extended { 0.136 } else { 0.134 },
     ))
 }
-// Mirrors the dining tables in workplace/trade.rs. The inn and pub
-// have no dining chair on this floor. Never sit at their chest or target.
+// Taproom places are physical units, independent of the shell's scale.
+fn tap_guest(plan: venues::Taproom, venue: &str, slot: usize) -> Option<Station> {
+    use social::taproom::*;
+    if slot >= plan.capacity() {
+        return None;
+    }
+    if slot == 2 {
+        let z = if venue == "Pub" {
+            -half(plan).z + 0.402
+        } else {
+            -half(plan).z + 0.304
+        };
+        return Some(Station::new(
+            0.,
+            z,
+            if venue == "Pub" { -V::Z } else { V::Z },
+        ));
+    }
+    let index = slot - usize::from(slot > 2);
+    if index >= 2 * (plan.indoor_pairs() + plan.patio_pairs()) {
+        let p = bar_stool(index - 2 * (plan.indoor_pairs() + plan.patio_pairs()));
+        return Some(Station::chair(p.x, p.z));
+    }
+    // Seat the first party inside, then fill the garden in pairs.
+    let i = match index / 2 {
+        0 => 0,
+        i if i <= plan.patio_pairs() => plan.indoor_pairs() + i - 1,
+        _ => 1,
+    };
+    let side = if index.is_multiple_of(2) { 1. } else { -1. };
+    let p = table_at(plan, i) + V::Z * side * 0.275;
+    Some(Station {
+        x: p.x,
+        z: p.z,
+        face: -V::Z * side,
+        seat: true,
+    })
+}
+
+fn barkeeper(plan: venues::Taproom, slot: usize) -> Option<Station> {
+    let p = match slot {
+        0 => V::new(0.44, 0., -0.252),
+        1 if plan.wide => V::new(1.053, 0., -0.252),
+        1 if plan.deep => V::new(0.44, 0., -0.859),
+        2 if plan.deep && plan.wide => V::new(0.44, 0., -0.859),
+        3 if plan.deep && plan.wide => V::new(1.053, 0., -0.859),
+        _ => return None,
+    };
+    Some(Station::new(
+        p.x,
+        p.z,
+        if p.z < -0.5 { -V::Z } else { V::Z },
+    ))
+}
 fn dining(venue: &str, slot: usize) -> Option<Station> {
     match (venue, slot) {
-        ("Restaurant" | "Tea house" | "Tavern" | "Banquet hall", 0) => {
-            Some(Station::chair(-0.445, 0.408))
-        }
+        ("Restaurant" | "Tea house" | "Banquet hall", 0) => Some(Station::chair(-0.445, 0.408)),
         ("Tea house" | "Banquet hall", 1) => Some(Station::chair(0.445, -0.136)),
         _ => None,
     }
@@ -88,7 +138,59 @@ pub(in crate::ford::meadow::view) struct Stations {
 
 impl Stations {
     pub(in crate::ford::meadow::view) fn regional_guest(&self, g: &Meadow, m: &mut Mesh) {
-        if self.room.kind != Commerce || self.places.values().any(|(p, _)| p.x > 0. && p.z > 0.) {
+        if self.room.kind != Commerce {
+            return;
+        }
+        if let Some(plan) = g.city.taproom(self.site) {
+            // The third actual guest leads the entertainment. The dart
+            // leaves the hand near the peak of the throwing gesture.
+            if g.city.venue_kind(self.site) == "Pub" {
+                if let Some((&id, (line, _))) = self.places.iter().find(|(_, (p, _))| p.x == 0.) {
+                    let t = g.time() + noise(id as u32);
+                    let phase = (t * 2.13 - 1.32).rem_euclid(std::f32::consts::TAU);
+                    let mut feet = V::ZERO;
+                    if phase < 4.86
+                        && route::progress(
+                            g,
+                            id,
+                            &mut feet,
+                            self.places.range(..id).map(|(&other, _)| other),
+                        ) >= 1.
+                    {
+                        let u = (phase / 0.46).min(1.);
+                        let turn = (t * 2.13 - 1.32 - phase).round() as i32;
+                        let from = self.center + self.front * (line.z - 0.131) + V::Y * 0.376;
+                        let to = self.center - self.front * (social::taproom::half(plan).z - 0.151)
+                            + V::Y * (0.38 + 0.078 * noise(turn as u32))
+                            + self.side * (noise(turn.wrapping_add(4) as u32) - 0.5) * 0.143;
+                        let tip = from.lerp(to, u) + V::Y * (0.149 * u * (1. - u));
+                        crate::actors::rod(m, tip, tip + self.front * 0.078, 0.004, 0.007, BRASS);
+                        crate::actors::rod(
+                            m,
+                            tip + self.front * 0.057,
+                            tip + self.front * 0.084,
+                            0.007,
+                            0.021,
+                            BRICK,
+                        );
+                    }
+                }
+            }
+            // A traveler uses the grocery point, never an occupied chair.
+            if self
+                .places
+                .values()
+                .any(|(p, _)| !p.seat && p.x > 0. && p.z > 0.)
+            {
+                return;
+            }
+            if let Some((profile, _)) = g.city.regional_call(self.site) {
+                let at = self.center + self.front * 0.261 + self.side * 0.382;
+                figures::guest(m, at, -self.front, profile, g.time());
+            }
+            return;
+        }
+        if self.places.values().any(|(p, _)| p.x > 0. && p.z > 0.) {
             return;
         }
         let Some((profile, _)) = g.city.regional_call(self.site) else {
@@ -113,6 +215,7 @@ impl Stations {
         let mut counter = false;
         let mut diners = 0;
         let venue = g.city.venue_kind(site);
+        let plan = g.city.taproom(site);
         let extended = room.kind == School && g.city.classrooms(site);
         for (&id, r) in &g.city.world.economy.residents {
             let watched = g.visit.filter(|v| v.person == id && v.site == site);
@@ -138,19 +241,31 @@ impl Stations {
                 )
                 || watched.is_some_and(|v| v.checkout)
             {
-                if !arriving {
+                if !(arriving || plan.is_some() && r.leisure) {
                     continue;
                 }
-                let chair = (room.kind == Commerce
-                    && matches!(action, "Dining out" | "Sharing tea" | "Socializing"))
-                .then(|| dining(venue, diners))
-                .flatten();
+                let chair = if let Some(plan) = plan {
+                    if r.leisure || action == "Socializing" {
+                        tap_guest(plan, venue, diners)
+                    } else {
+                        None
+                    }
+                } else {
+                    (room.kind == Commerce
+                        && matches!(action, "Dining out" | "Sharing tea" | "Socializing"))
+                    .then(|| dining(venue, diners))
+                    .flatten()
+                };
                 if chair.is_some() {
                     diners += 1;
                     chair
                 } else if !counter {
                     counter = true;
-                    Some(Station::new(0.12, 0.232, V::X))
+                    Some(if plan.is_some() {
+                        Station::new(0.382, 0.261, -V::Z)
+                    } else {
+                        Station::new(0.12, 0.232, V::X)
+                    })
                 } else {
                     None
                 }
@@ -160,7 +275,7 @@ impl Stations {
                 if !arriving && r.job != Some(site) {
                     continue;
                 }
-                let place = worker(room.kind, staff);
+                let place = plan.map_or_else(|| worker(room.kind, staff), |t| barkeeper(t, staff));
                 staff += 1;
                 place
             };
@@ -190,7 +305,11 @@ impl Stations {
         let &(station, action) = self.places.get(&id)?;
         let front = self.front;
         let side = self.side;
+        let plan = g.city.taproom(self.site);
         let local = |x: f32, z: f32| {
+            if plan.is_some() {
+                return self.center + side * x + front * z;
+            }
             self.center + self.room.scale.x * x * side + self.room.scale.z * z * front
         };
         let visit = g.visit.filter(|v| v.person == id);
@@ -201,15 +320,26 @@ impl Stations {
             self.places.range(..id).map(|(&other, _)| other),
         );
         let target = local(station.x, station.z);
-        let access = if station.seat {
+        let access = if plan.is_some() && station.seat {
+            let near = station.x - station.x.signum() * 0.127;
+            local(near, station.z)
+        } else if station.seat {
             // Approach the aisle edge of the chair before turning to face
             // the desk. Stop short of the tabletop and its front legs.
             local(station.x - station.x.signum() * 0.105, station.z - 0.053)
         } else {
             target
         };
+        let threshold = plan.map_or(0.61, |t| {
+            let depth = social::taproom::half(t).z;
+            if station.z > depth {
+                depth + 1.018
+            } else {
+                depth
+            }
+        });
         let sit = route::Aisle {
-            door: local(0., 0.61),
+            door: local(0., threshold),
             front,
             access,
             target,
@@ -223,6 +353,24 @@ impl Stations {
             u < 1. && sit == 0.,
             0.,
         );
+        if plan.is_some() && u >= 1. {
+            let t = g.time() + noise(id as u32);
+            if station.x == 0. {
+                p.prop = None;
+                let beat = (t * 2.13).sin();
+                p.reach = Some(
+                    if self.room.kind == Commerce && g.city.venue_kind(self.site) == "Pub" {
+                        V::new(0.322 + 0.253 * beat, 1.345 - 0.165 * beat, 0.074)
+                    } else {
+                        V::new(0.29, 1.264 + 0.26 * beat, 0.332 + 0.087 * beat)
+                    },
+                );
+            } else if station.seat && (t * 0.77).sin() > 0.38 {
+                p = gesture(Commerce, "Dining out", t, false, 0.);
+            } else if station.z < 0. && !station.seat {
+                p.reach = Some(V::new(0.478 + 0.173 * (t * 2.7).sin(), 0.941, 0.142));
+            }
+        }
         p.sit = sit;
         p.seat_top = 0.162 * self.room.scale.y;
         Some(p)
@@ -234,11 +382,39 @@ mod tests {
     use super::*;
 
     #[test]
+    fn taproom_capacity_has_a_unique_place_and_a_clear_checkout() {
+        for venue in ["Pub", "Tavern"] {
+            for wide in [false, true] {
+                for deep in [false, true] {
+                    let plan = venues::Taproom { wide, deep };
+                    let mut used = vec![V::new(0.382, 0., 0.261)];
+                    for i in 0..4 {
+                        if let Some(s) = barkeeper(plan, i) {
+                            used.push(V::new(s.x, 0., s.z));
+                        }
+                    }
+                    for i in 0..plan.capacity() {
+                        let s = tap_guest(plan, venue, i).unwrap();
+                        let p = V::new(s.x, 0., s.z);
+                        assert!(used.iter().all(|q| q.distance(p) > 0.23), "{plan:?} {p:?}");
+                        assert_eq!(s.seat, i != 2);
+                        if i == 2 {
+                            assert_eq!(s.face, if venue == "Pub" { -V::Z } else { V::Z });
+                        }
+                        used.push(p);
+                    }
+                    assert!(tap_guest(plan, venue, plan.capacity()).is_none());
+                }
+            }
+        }
+    }
+
+    #[test]
     fn meal_places_match_the_actual_dining_chairs() {
         for (venue, count) in [
             ("Tea house", 2),
             ("Restaurant", 1),
-            ("Tavern", 1),
+            ("Tavern", 0),
             ("Inn", 0),
             ("Pub", 0),
         ] {

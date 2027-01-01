@@ -99,18 +99,6 @@ impl Trade<'_> {
                 m.ring(end.to_array(), 0.069, 0.021, 0.064, 8, BRASS);
                 block(m, end + V::Y * 0.064, 0.019, 0.041, 0.019, INK);
             }
-            "Pub" | "Tavern" => {
-                barrel(m, LEFT, OAK);
-                bottles(m, RIGHT);
-                if self.venue == "Pub" {
-                    target(m, NEAR);
-                } else {
-                    dining(m, NEAR, self.cloth);
-                }
-                for x in [-0.091, 0., 0.091] {
-                    bottle(m, end + V::X * x, COPPER);
-                }
-            }
             "Tea house" => {
                 let q = bench(m, LEFT);
                 pot(m, q, JADE, OAK);
@@ -260,31 +248,106 @@ fn dining(m: &mut Mesh, p: V, c: Color) {
     place(m, p + V::new(0., 0.25, -0.103), BRICK);
     seat(m, p + V::Z * 0.136, c);
 }
-fn bottles(m: &mut Mesh, p: V) {
-    let q = bench(m, p);
-    for i in -1..=1 {
-        bottle(
+impl Trade<'_> {
+    pub(super) fn taproom(self, m: &mut Mesh, origin: V, plan: venues::Taproom) {
+        use social::taproom::*;
+        let h = half(plan);
+        let tint = if self.venue == "Pub" { JADE } else { BRICK };
+        let wood = if self.worn { ROCK } else { OAK };
+        for i in 0..plan.indoor_pairs() {
+            pair(m, origin + table_at(plan, i), tint);
+        }
+        patio(m, origin, plan, tint);
+        for i in 0..plan.stools() {
+            stool(m, origin + bar_stool(i), tint);
+        }
+        // Backbar with two ranks of bottles, copper taps, a serving rail
+        // and a ledger at the grocery end. Staff enter from the left.
+        let length = h.x - 0.372;
+        let counter = origin + V::X * (0.24 + length * 0.5);
+        block(m, counter, length, 0.245, 0.161, wood);
+        block(m, counter + V::Z * 0.086, length, 0.031, 0.022, BRASS);
+        block(
             m,
-            q + V::X * (i as f32 * 0.106),
-            if i == 0 { BRICK } else { JADE },
+            counter + V::Y * 0.245,
+            length + 0.036,
+            0.031,
+            0.192,
+            WOOD,
         );
+        block(
+            m,
+            counter + V::Y * 0.276,
+            length + 0.038,
+            0.009,
+            0.191,
+            BRASS,
+        );
+        book(m, origin + V::new(0.348, 0.285, 0.));
+        let shelf = counter - V::Z * (h.z - 0.122);
+        block(m, shelf, length, 0.625, 0.057, WOOD);
+        for row in 0..2 {
+            let rack = shelf + V::new(0., 0.289 + row as f32 * 0.167, 0.046);
+            block(m, rack, length, 0.028, 0.118, wood);
+            let count = if plan.wide { 9 } else { 4 };
+            for i in 0..count {
+                let q = rack
+                    + V::new(
+                        length * ((i as f32 + 0.5) / count as f32 - 0.5),
+                        0.028,
+                        0.023,
+                    );
+                bottle(
+                    m,
+                    q,
+                    [JADE, BRICK, COPPER, WATER][(i + row + self.grade as usize) % 4],
+                );
+            }
+        }
+        for i in 0..if plan.wide { 3 } else { 1 } {
+            let tap = origin + V::new(h.x - 0.211 - i as f32 * 0.163, 0.285, -0.045);
+            block(m, tap, 0.034, 0.137, 0.036, COPPER);
+            block(
+                m,
+                tap + V::new(0., 0.096, -0.028),
+                0.042,
+                0.035,
+                0.089,
+                BRASS,
+            );
+            block(m, tap + V::Y * 0.137, 0.04, 0.061, 0.043, tint);
+        }
+        let back = origin - V::Z * (h.z - 0.105);
+        if self.venue == "Pub" {
+            block(m, back, 0.048, 0.53, 0.042, WOOD);
+            let start = m.0.len();
+            for (i, c) in [INK, LINEN, BRICK, INK, BRASS].into_iter().enumerate() {
+                let r = 0.151 - i as f32 * 0.032;
+                m.ring([0., 0.021 + i as f32 * 0.006, 0.], r, r, 0.006, 18, c);
+            }
+            for v in &mut m.0[start..] {
+                v.swap(1, 2);
+                v[0] += back.x;
+                v[1] += back.y + 0.427;
+                v[2] += back.z;
+            }
+        } else {
+            // A curtained storytelling nook and an open songbook.
+            block(m, back, 0.396, 0.638, 0.028, tint);
+            for x in [-0.17, 0.17] {
+                block(m, back + V::X * x, 0.041, 0.639, 0.062, BRASS);
+            }
+            block(m, back + V::Y * 0.593, 0.385, 0.018, 0.044, BRASS);
+            let stand = back + V::new(-0.224, 0., 0.28);
+            block(m, stand, 0.043, 0.287, 0.048, WOOD);
+            block(m, stand + V::Y * 0.287, 0.139, 0.021, 0.117, wood);
+            book(m, stand + V::Y * 0.308);
+        }
+        if plan.wide {
+            barrel(m, origin + V::new(-h.x + 0.268, 0., -h.z + 0.265), wood);
+        }
     }
 }
-fn target(m: &mut Mesh, p: V) {
-    block(m, p, 0.061, 0.53, 0.061, WOOD);
-    let start = m.0.len();
-    for (i, c) in [INK, LINEN, BRICK, INK, BRASS].into_iter().enumerate() {
-        let r = 0.169 - i as f32 * 0.036;
-        m.ring([0., i as f32 * 0.007, 0.], r, r, 0.007, 14, c);
-    }
-    for v in &mut m.0[start..] {
-        v.swap(0, 1);
-        v[0] += p.x + 0.034;
-        v[1] += 0.432;
-        v[2] += p.z;
-    }
-}
-
 #[test]
 fn all_private_stages_keep_an_open_pedestrian_lane() {
     let mut seen = std::collections::BTreeSet::new();
@@ -294,17 +357,17 @@ fn all_private_stages_keep_an_open_pedestrian_lane() {
                 for venue in [
                     "Market",
                     "Pub",
+                    "Tavern",
                     "Restaurant",
                     "Bakery",
                     "Inn",
-                    "Tavern",
                     "Tea house",
                     "Brewery",
                     "Banquet hall",
                 ] {
                     for secondary in [false, true] {
                         let mut mesh = Mesh::default();
-                        Trade {
+                        let trade = Trade {
                             kind,
                             style,
                             grade,
@@ -313,9 +376,38 @@ fn all_private_stages_keep_an_open_pedestrian_lane() {
                             cloth: JADE,
                             building: grade == 4,
                             worn: grade == 2,
+                        };
+                        if kind == Commerce && matches!(venue, "Pub" | "Tavern") && !secondary {
+                            for (wide, deep) in
+                                [(true, true), (true, false), (false, true), (false, false)]
+                            {
+                                mesh.0.clear();
+                                let plan = venues::Taproom { wide, deep };
+                                trade.taproom(&mut mesh, V::ZERO, plan);
+                                let half = social::taproom::half(plan);
+                                let front = half.z + if deep { 1.079 } else { 0. };
+                                assert!(!mesh.0.is_empty());
+                                for v in &mesh.0 {
+                                    assert!(
+                                        v[0].abs() < half.x.max(if deep { 0.99 } else { 0. })
+                                            && (-half.z..front).contains(&v[2])
+                                            && (0.0..0.795).contains(&v[1]),
+                                        "{venue} {plan:?} {v:?}"
+                                    );
+                                }
+                                for t in mesh.0.as_chunks::<3>().0 {
+                                    assert!(
+                                        t.iter().all(|v| v[0] < -0.115)
+                                            || t.iter().all(|v| v[0] > 0.115)
+                                            || t.iter().all(|v| v[2] < 0.179 - half.z),
+                                        "{venue} {plan:?} {t:?}"
+                                    );
+                                }
+                            }
+                        } else {
+                            trade.draw(&mut mesh);
+                            check_aisle(&mesh);
                         }
-                        .draw(&mut mesh);
-                        check_aisle(&mesh);
                         if kind == Commerce && grade == 0 && style == 0 && !secondary {
                             seen.insert(
                                 mesh.0

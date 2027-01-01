@@ -38,6 +38,15 @@ pub(super) fn furnish(g: &Meadow, id: Id, m: &mut Mesh, room: Room, view: V, see
             secondary: seed != u32::from(id),
             cloth,
         };
+        if let Some(plan) = g.city.taproom(id) {
+            // Only the shell follows the exterior's width and depth.
+            if view == V::ZERO {
+                block(m, V::Y * 0.80, 1.47, 0.04, 1.25, WOOD);
+            }
+            room.finish(m, start);
+            trade.taproom(m, room.origin, plan);
+            return;
+        }
         trade.draw(m);
     }
     if view == V::ZERO {

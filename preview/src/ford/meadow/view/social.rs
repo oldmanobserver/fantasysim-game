@@ -1,6 +1,7 @@
 //! Street-facing neighborhood venues. Same origin, mirror & terrace as the other workplaces.
 #[path = "athletes.rs"]
 mod athletes;
+pub(super) mod taproom;
 use super::institutions::landmarks::{flag, halo};
 use super::*;
 const CREAM: Color = [0.98, 0.86, 0.55];
@@ -68,7 +69,11 @@ pub(super) fn draw(
         return;
     }
     let width = (w * 0.79).min(1.49);
-    let depth = (d * 0.62).min(1.27);
+    let tap = matches!(kind, "Tavern" | "Pub").then_some(venues::Taproom {
+        wide: w > 1.,
+        deep: d > 1.,
+    });
+    let depth = tap.map_or((d * 0.62).min(1.27), |plan| taproom::half(plan).z);
     let q = floor + V::new(0., 0.055, -(d - depth) * 0.49);
     let stone = style == 1;
     let elf = style == 2;
@@ -160,7 +165,9 @@ pub(super) fn draw(
     block(m, post + V::Y * 0.68, 0.14, 0.16, 0.14, [1., 0.54, 0.04]);
     m.ring((post + V::Y * 0.84).to_array(), 0.12, 0., 0.11, 6, SLATE);
     if matches!(kind, "Brewery" | "Tavern" | "Pub") {
-        keg(m, door + V::new(-width * 0.68, 0., 0.24));
+        if kind == "Brewery" || d < 2. {
+            keg(m, door + V::new(-width * 0.68, 0., 0.24));
+        }
         if kind == "Brewery" {
             m.ring((top + V::X * 0.33).to_array(), 0.27, 0.24, 0.77, 9, COPPER);
             m.ring(
@@ -183,7 +190,9 @@ pub(super) fn draw(
     } else if kind == "Inn" || kind == "Banquet hall" {
         flag(m, top + V::new(-width * 0.59, 0.35, depth * 0.65), tint);
     }
-    if length > 1. {
+    if let Some(plan) = tap {
+        taproom::patio(m, q, plan, tint);
+    } else if length > 1. {
         for side in [-1., 1.] {
             table(m, door + V::new(width * side * 0.53, 0., length - 0.37));
         }
