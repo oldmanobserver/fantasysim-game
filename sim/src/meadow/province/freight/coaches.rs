@@ -230,3 +230,84 @@ fn border_routes_require_unbroken_roads() -> Result<(), String> {
     assert!(c.journey_path(a, b).is_none());
     Ok(())
 }
+impl Rig {
+    pub(super) fn carrying(&self, w: Wagon) -> bool {
+        !self.returning
+            && self.passenger.is_none()
+            && self.road[0].0 == w.from
+            && self.road.last().unwrap().0 == w.to
+    }
+}
+impl Traffic {
+    pub(super) fn valid_wagon(&self, w: Wagon, size: Extent) -> bool {
+        let mut expected = quote(size, w.from, w.to, w.start);
+        if let Some(r) = self.fleet.iter().find(|r| r.carrying(w)) {
+            expected.due = w.start + 5 + r.road.len() as u64;
+        }
+        w == expected
+    }
+}
+impl City {
+    pub(super) fn advance_fleet(&mut self) {
+        if self.rigs().is_empty() {
+            return;
+        }
+        let mut fleet = std::mem::take(&mut self.province.as_mut().unwrap().state.traffic.fleet);
+        fleet.retain_mut(|r| {
+            if r.wait > 0 {
+                r.wait -= 1;
+                return true;
+            }
+            let (site, i) = r.next();
+            if !self.regional_city(site).is_some_and(|c| open(c, i)) {
+                return true;
+            }
+            if r.returning {
+                r.index = r.index.saturating_sub(1);
+                return r.index > 0;
+            }
+            if r.index + 1 < r.road.len() {
+                r.index += 1;
+            }
+            true
+        });
+        self.province.as_mut().unwrap().state.traffic.fleet = fleet;
+    }
+}
+#[test]
+fn cart_waits_at_closed_border_and_returns() -> Result<(), String> {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.found_region(Extent::Village);
+    let a = c.district_number();
+    let b = a + 1;
+    c.world.lots.insert(
+        SIDE - 1,
+        Lot {
+            kind: Road,
+            progress: 6,
+        },
+    );
+    c.enter_district(b)?;
+    c.province.as_mut().unwrap().state.traffic.fleet.push(Rig {
+        road: vec![(a, SIDE - 1), (b, 0)],
+        index: 0,
+        passenger: None,
+        returning: false,
+        wait: 0,
+    });
+    c.advance_fleet();
+    assert_eq!(c.rigs()[0].current().0, a);
+    c.world.lots.insert(
+        0,
+        Lot {
+            kind: Road,
+            progress: 6,
+        },
+    );
+    c.advance_fleet();
+    assert_eq!(c.rigs()[0].current().0, b);
+    c.province.as_mut().unwrap().state.traffic.fleet[0].returning = true;
+    c.advance_fleet();
+    assert!(c.rigs().is_empty());
+    Ok(())
+}

@@ -1,6 +1,7 @@
-//! A load exists once from departure to unloading. Coordinates are district
-//! centres. The condition of the two market roads controls access to the route.
+//! A load exists once from departure to unloading. Founded regions require
+//! a continuous road. Legacy abstract districts keep their timed deliveries.
 use super::*;
+use coaches::{Node, Rig};
 pub const LOAD: u32 = 8;
 mod coaches;
 pub(super) use coaches::Traffic;
@@ -60,12 +61,21 @@ impl City {
     }
     pub fn quote_grain(&self, dest: u16) -> Result<Wagon, &'static str> {
         let size = self.region_size().ok_or("No regional map")?;
-        let origin = self.district_number();
+        self.quote_from(self.district_number(), dest, size)
+            .map(|q| q.0)
+    }
+    fn quote_from(
+        &self,
+        origin: u16,
+        dest: u16,
+        size: Extent,
+    ) -> Result<(Wagon, Vec<Node>), &'static str> {
+        let seller = self.regional_city(origin).ok_or("No seller")?;
         if dest == origin {
             return Err("Choose another settlement");
         }
         let buyer = self.regional_city(dest).ok_or("Found a settlement first")?;
-        let w = quote(size, origin, dest, self.region_tick());
+        let mut w = quote(size, origin, dest, self.region_tick());
         if self
             .wagons()
             .iter()
@@ -73,20 +83,21 @@ impl City {
         {
             return Err("A wagon is already on this route");
         }
-        let source = terminal(self, true).ok_or("Local market needs a freight road")?;
+        let source = terminal(seller, true).ok_or("Local market needs a freight road")?;
         terminal(buyer, false).ok_or("Destination needs a connected market")?;
-        let stock = &self.world.economy.stock;
+        let stock = &seller.world.economy.stock;
         let reserve: u64 = stock
             .iter()
             .filter(|(id, _)| {
-                self.world
+                seller
+                    .world
                     .lots
                     .get(id)
                     .is_some_and(|l| matches!(l.kind, Homes | Commerce))
             })
             .map(|(_, n)| u64::from(*n))
             .sum();
-        if stock[&source] < LOAD || reserve < u64::from(LOAD) + u64::from(self.total.people) {
+        if stock[&source] < LOAD || reserve < u64::from(LOAD) + u64::from(seller.total.people) {
             return Err("Hold grain for local households");
         }
         if buyer
@@ -98,30 +109,57 @@ impl City {
         {
             return Err("Destination treasury needs funds");
         }
-        Ok(w)
+        let mut road = vec![];
+        if self.region_independent() {
+            road = self
+                .journey_path(origin, dest)
+                .ok_or("Join both markets by road")?;
+            w.due = w.start + 5 + road.len() as u64;
+        }
+        Ok((w, road))
     }
     pub fn send_grain(&mut self, dest: u16) -> Result<Wagon, &'static str> {
-        let w = self.quote_grain(dest)?;
-        let source = terminal(self, true).ok_or("Market unavailable")?;
-        let p = self.province.as_mut().ok_or("No region")?;
-        let buyer = p.others.get_mut(&dest).ok_or("Destination unavailable")?;
-        let e = &mut self.world.economy;
-        *e.stock.get_mut(&source).unwrap() -= LOAD;
-        e.realm_out += u64::from(LOAD);
+        self.dispatch(self.district_number(), dest)
+    }
+    fn dispatch(&mut self, from: u16, dest: u16) -> Result<Wagon, &'static str> {
+        let (w, road) = self.quote_from(from, dest, self.region_size().ok_or("No region")?)?;
+        let source =
+            terminal(self.regional_city(from).unwrap(), true).ok_or("Market unavailable")?;
+        let mut p = self.province.take().unwrap();
         let payment = i64::from(w.price);
-        buyer.world.finance.cash -= payment;
-        buyer.world.finance.outside += payment;
-        self.world.finance.cash += payment;
-        self.world.finance.outside -= payment;
-        self.undo.clear();
-        self.redo.clear();
-        buyer.undo.clear();
-        buyer.redo.clear();
+        for site in [from, dest] {
+            let c = if p.state.active == site {
+                &mut *self
+            } else {
+                p.others.get_mut(&site).unwrap()
+            };
+            if site == from {
+                let e = &mut c.world.economy;
+                *e.stock.get_mut(&source).unwrap() -= LOAD;
+                e.realm_out += u64::from(LOAD);
+            }
+            let delta = if site == from { payment } else { -payment };
+            c.world.finance.cash += delta;
+            c.world.finance.outside -= delta;
+            c.undo.clear();
+            c.redo.clear();
+        }
+        if !road.is_empty() {
+            p.state.traffic.fleet.push(Rig {
+                road,
+                index: 0,
+                passenger: None,
+                returning: false,
+                wait: 6,
+            });
+        }
         p.state.wagons.push(w);
+        self.province = Some(p);
         Ok(w)
     }
     pub(in crate::meadow) fn unload_wagons(&mut self) {
         self.review_region();
+        self.advance_fleet();
         let now = self.region_tick();
         if !self.wagons().iter().any(|w| w.due <= now) {
             return;
@@ -129,7 +167,13 @@ impl City {
         let mut registry = self.province.take().unwrap();
         let active = registry.state.active;
         for w in std::mem::take(&mut registry.state.wagons) {
-            if w.due <= now {
+            let rig = registry
+                .state
+                .traffic
+                .fleet
+                .iter_mut()
+                .find(|r| r.carrying(w));
+            if w.due <= now && rig.as_ref().is_none_or(|r| r.index + 1 == r.road.len()) {
                 let buyer = if w.to == active {
                     &mut *self
                 } else {
@@ -140,6 +184,10 @@ impl City {
                     if let Some(next) = e.stock[&shop].checked_add(LOAD) {
                         e.stock.insert(shop, next);
                         e.realm_in += u64::from(LOAD);
+                        if let Some(r) = rig {
+                            r.returning = true;
+                            r.wait = 3;
+                        }
                         buyer.undo.clear();
                         buyer.redo.clear();
                         continue;
@@ -161,7 +209,7 @@ impl State {
                     && self.epochs.contains_key(&w.from)
                     && self.epochs.contains_key(&w.to)
                     && seen.insert((w.from, w.to))
-                    && quote(self.size, w.from, w.to, w.start) == *w
+                    && self.traffic.valid_wagon(*w, self.size)
             })
     }
 }
