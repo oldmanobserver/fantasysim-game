@@ -168,9 +168,24 @@ fn clarity_districts() {
 #[test]
 #[ignore = "two-level load fixture"]
 fn clarity_metro() {
-    let mut city = metro(12).unwrap();
+    let mut city = metro(18).unwrap();
     for _ in 0..480 {
         city.step();
     }
     run(city, "stacked", 2);
+}
+#[test]
+#[ignore = "Comparable reported population and policy bands"]
+fn clarity_growth_cases() {
+    for (rows, width, rate, through) in [(1, 32, 20, 30), (2, 20, 30, 40)] {
+        let mut c = district(rows);
+        let z = 6 + 7 * rows;
+        let a = |x, z| tile(x, z).unwrap();
+        assert!(c.edit(a(55, z), a(56 + width, z), Road) > 0);
+        assert!(c.edit(a(56, z + 1), a(55 + width, z + 2), Homes) > 0);
+        while c.world.finance.tax < rate {
+            c.finance_action(TaxUp).unwrap();
+        }
+        run(c, &format!("policy{rate}"), through);
+    }
 }
