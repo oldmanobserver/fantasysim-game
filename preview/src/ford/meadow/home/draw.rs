@@ -296,17 +296,20 @@ impl Meadow {
                             ("Living Street", LivingStreet),
                             ("Architecture", Architecture),
                             ("Neighbours", Neighbours),
+                            ("The Homestead", FieldTrip(8)),
+                            ("Merchant's Journey", FieldTrip(9)),
+                            ("The Great City", FieldTrip(10)),
                         ]
                         .into_iter()
                         .enumerate()
                         {
                             c.button(
-                                [656., 151. + i as f32 * 86., 418., 43.],
+                                [656., 147. + i as f32 * 55., 418., 32.],
                                 label,
                                 action,
                                 f == Some(c.buttons.len()),
                             );
-                            c.center(865., 202. + i as f32 * 86., 0, visits::HINTS[8 + i], SOFT);
+                            c.center(865., 183. + i as f32 * 55., 0, visits::HINTS[8 + i], SOFT);
                         }
                         c.center(
                             865.,

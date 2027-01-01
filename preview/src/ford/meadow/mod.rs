@@ -2065,6 +2065,7 @@ impl Meadow {
         );
     }
     pub fn tick(&mut self, dt: f32) {
+        self.poll_city_visit(false);
         self.preferences_tick(dt);
         if self.regional_selection.is_some() {
             return;

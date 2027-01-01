@@ -69,7 +69,7 @@ fn run_game(mut platform: Box<dyn Platform>) -> Result<(), Box<dyn std::error::E
             let mut meadow = ford::meadow::Meadow::new(&terrain);
             let mut gpu = pollster::block_on(gpu::Gpu::new(&instance, None, terrain))?;
             std::fs::create_dir_all(&out)?;
-            for n in 0..10 {
+            for n in 0..16 {
                 meadow.visit_check(&mut gpu, &out, n)?;
             }
             return Ok(());

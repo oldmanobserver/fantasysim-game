@@ -83,6 +83,7 @@ struct Slot {
 }
 #[derive(Default)]
 pub(super) struct Menu {
+    loading: Option<visits::CityLoad>,
     pub(super) cabinet_open: bool,
     pub(super) government_open: bool,
     pub(super) crisis_open: bool,
@@ -452,16 +453,33 @@ impl Meadow {
         out: &Path,
         n: usize,
     ) -> Result<(), Box<dyn std::error::Error>> {
-        let action = match n {
-            8 => Festival,
-            9 => HouseWalk,
-            _ => FieldTrip(n),
-        };
         *self = Self::from_city(City::new(46, self.city.capacity));
+        self.size = (1280, 720);
+        self.enter(Visits);
+        if n == 0 {
+            let color = g.texture(1280, 720, false);
+            let depth = g.texture(1280, 720, true);
+            self.render(g, 1280, 720);
+            g.draw(
+                &color,
+                &depth,
+                &self.surface_camera(),
+                self.hour(),
+                self.time(),
+            );
+            g.save_frame(&color, out, "catalogue")?;
+        }
+        self.home_draw();
+        let ([x, y, w, h], action) = *self.menu.buttons.get(n).ok_or("missing visit")?;
+        self.cursor = (x + w * 0.5, y + h * 0.5);
+        if self.menu_hit() != Some(n) {
+            return Err("unreachable visit button".into());
+        }
         self.choose_home(action);
         if matches!(self.menu.page, Confirm(_)) {
             self.choose_home(Accept);
         }
+        self.poll_city_visit(true);
         if !self.menu.playing {
             return Err(format!("Visit {n} failed / {}", self.menu.note).into());
         }
@@ -487,6 +505,12 @@ impl Meadow {
     fn choose_home(&mut self, action: Action) {
         self.hud = true;
         self.access.bells.select();
+        if self.menu.loading.take().is_some() {
+            self.menu.note.clear();
+            if action == Back {
+                return;
+            }
+        }
         let page = self.menu.page;
         if action == Back {
             if self.menu.binding.take().is_some() {
@@ -585,6 +609,7 @@ impl Meadow {
             Train(i) => self.menu.training[i] = (self.menu.training[i] + 1) % 4,
             PackTools => self.menu.extra_tools = !self.menu.extra_tools,
             Campsite => self.menu.campsite = (self.menu.campsite + 1) % 3,
+            FieldTrip(10) => self.begin_city_visit(),
             FieldTrip(n) => match self.field_trip(n) {
                 Ok((city, at, tip)) => {
                     self.install_visit(city, action);
@@ -595,6 +620,10 @@ impl Meadow {
                     self.camera.radius = if n == 0 || n == 6 { 18. } else { 28. };
                     self.zoom = self.camera.radius;
                     self.message = tip.into();
+                    if n == 9 {
+                        self.atlas_action(super::atlas::Op::Toggle);
+                        self.atlas_action(super::atlas::Op::Ledger);
+                    }
                     if n == 5 || n == 6 {
                         self.atlas_action(super::atlas::Op::Toggle);
                         self.atlas_action(super::atlas::Op::Region);

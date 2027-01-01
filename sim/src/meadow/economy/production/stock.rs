@@ -420,6 +420,15 @@ impl Production {
                     l.good == good
                         && u32::from(l.units) <= room
                         && l.place != site
+                        // Allow a fully supplied coachworks one shift to finish
+                        // its own wagon before releasing it for general retail.
+                        && !(good == Wagon
+                            && l.origin == l.place
+                            && self.trading_day.saturating_sub(l.day) <= 1
+                            && self.available(l.place, Cloth) >= 2
+                            && self.available(l.place, Leather) >= 1
+                            && self.available(l.place, Chair) >= 1
+                            && c.world.lots.get(&l.place).is_some_and(|lot| lot.kind == Industry))
                         && c.world.enterprises.open(l.place)
                         && c.world.society.open(l.place)
                         && l.carrier.is_none()

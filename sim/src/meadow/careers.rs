@@ -1,6 +1,7 @@
 //! Street apprenticeships. Skills belong to residents, not job sites.
 //! Closing a shop pauses practice. Changing trade does not erase earned skills.
 use super::*;
+mod merchant;
 
 const SUBJECTS: [&str; 5] = ["Farmer", "Trader", "Artisan", "Healer", "Teacher"];
 const RANKS: [&str; 3] = ["Apprentice", "Skilled", "Master"];

@@ -657,13 +657,14 @@ fn catalogue_controls_and_clocks() {
         g.size = size;
         g.enter(Visits);
         g.home_draw();
-        assert_eq!(g.menu.buttons.len(), 14);
-        for (i, ([x, y, w, h], a)) in g.menu.buttons.clone().into_iter().take(13).enumerate() {
+        assert_eq!(g.menu.buttons.len(), 17);
+        for (i, ([x, y, w, h], a)) in g.menu.buttons.clone().into_iter().take(16).enumerate() {
             g.cursor = (x + w / 2., y + h / 2.);
             assert_eq!(g.menu_hit(), Some(i));
             if size.0 == 1280 {
                 let mut town = Meadow::from_city(City::new(46, g.city.capacity));
                 town.choose_home(a);
+                town.poll_city_visit(true);
                 assert!(town.menu.playing && town.paused);
                 let t = town.city.minute();
                 assert!(

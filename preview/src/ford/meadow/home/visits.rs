@@ -1,6 +1,6 @@
 use super::*;
 use observer_sim::meadow::settlers::{Camp, Scenario};
-pub(super) const HINTS: [&str; 13] = [
+pub(super) const HINTS: [&str; 16] = [
     "08:00   Check food and frost reserves",
     "20:50   Follow a guard on patrol",
     "08:00   Trace a market delivery",
@@ -14,6 +14,9 @@ pub(super) const HINTS: [&str; 13] = [
     "13:50   Follow pupils and families",
     "08:30   Explore building styles",
     "16:00   Inspect trade between towns",
+    "08:00   Review a month of family labour",
+    "10:38   Trace an axle to a carriage",
+    "08:00   Follow a city household",
 ];
 pub(super) const NAMES: [&str; 8] = [
     "First Winter",
@@ -25,10 +28,96 @@ pub(super) const NAMES: [&str; 8] = [
     "Two Foundings",
     "Founders' Day",
 ];
+pub(super) struct CityLoad {
+    ticks: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    task: std::thread::JoinHandle<Result<City, String>>,
+}
 impl Meadow {
+    pub(super) fn begin_city_visit(&mut self) {
+        let ticks = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let progress = ticks.clone();
+        let task = std::thread::spawn(move || {
+            let mut city = observer_sim::meadow::metro(19)?;
+            for tick in 1..=1440 {
+                if std::sync::Arc::strong_count(&progress) < 2 {
+                    return Err("Cancelled".into());
+                }
+                city.step();
+                progress.store(tick, std::sync::atomic::Ordering::Relaxed);
+            }
+            Ok(city)
+        });
+        self.menu.loading = Some(CityLoad { ticks, task });
+        self.menu.note = "Growing The Great City / Esc cancels".into();
+    }
+    pub(in crate::ford::meadow) fn poll_city_visit(&mut self, wait: bool) {
+        let Some(job) = &self.menu.loading else {
+            return;
+        };
+        if !wait && !job.task.is_finished() {
+            let pct = job.ticks.load(std::sync::atomic::Ordering::Relaxed) * 100 / 1440;
+            let note = format!("Growing The Great City  {pct}% / Esc cancels");
+            if self.menu.note != note {
+                self.menu.note = note;
+                self.hud = true;
+            }
+            return;
+        }
+        let result = self
+            .menu
+            .loading
+            .take()
+            .unwrap()
+            .task
+            .join()
+            .unwrap_or_else(|_| Err("City preparation failed".into()));
+        match result {
+            Ok(city) => {
+                let home = city
+                    .world
+                    .lots
+                    .iter()
+                    .find(|(i, l)| {
+                        **i < PLANE && l.kind == Homes && l.built() && city.family(**i).0 > 0
+                    })
+                    .map(|(&id, _)| id);
+                let Some(home) = home else {
+                    self.menu.note = "No occupied city home".into();
+                    return;
+                };
+                self.install_visit(city, Action::FieldTrip(10));
+                self.paused = true;
+                self.tool = Inspect;
+                self.selected = Some(home);
+                self.camera.target = point(home);
+                self.camera.radius = 28.;
+                self.zoom = 28.;
+                self.message =
+                    "The Great City / Select a family member and follow their journey to work."
+                        .into();
+                self.refresh();
+            }
+            Err(e) => self.menu.note = e,
+        }
+        self.hud = true;
+    }
     pub(super) fn field_trip(&self, n: usize) -> Result<(City, Id, &'static str), String> {
         let mut c = City::new(46, self.city.capacity);
         let at = |x, z| tile(x, z).unwrap();
+        if n == 8 {
+            c = City::new_game(46, c.capacity);
+            let site = at(38, 48);
+            c.world.camp = Some(Camp::new(Scenario::Wilderness, &mut c, site, 1)?);
+            for _ in 0..30 * 720 {
+                c.step();
+            }
+            return Ok((
+                c,
+                site,
+                "The Homestead / Inspect the family shelter, tool wear and available stores.",
+            ));
+        }
+
         if n == 5 {
             let city = super::super::atlas::neighbour_visit(c.capacity)?;
             let i = city.local_vehicles().first().map_or(at(50, 50), |v| v.0);
@@ -79,6 +168,14 @@ impl Meadow {
                 c,
                 keep,
                 "Follow the guard through the night shift and home at dawn.",
+            ));
+        }
+        if n == 9 {
+            let (city, shop) = City::merchant_journey(c.capacity)?;
+            return Ok((
+                city,
+                shop,
+                "East road out. Trace the west axle and coach sale.",
             ));
         }
         if n == 7 || n == 3 {

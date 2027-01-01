@@ -191,14 +191,32 @@ impl Production {
     pub(super) fn commission(&mut self, site: Id, day: u64, grade: u8) {
         // A wheel set waiting for its running gear has priority over spare wheels.
         if grade > 0 && self.available(site, Wheel) >= 4 && self.available(site, Wagon) == 0 {
+            let mut waiting = false;
             for g in [Axle, Nail] {
-                if self.available(site, g) < if g == Axle { 2 } else { 1 } {
+                // Wait for paid parts before making duplicates.
+                // Assembly itself must wait for physical receipt.
+                let inbound: u32 = self
+                    .lots
+                    .values()
+                    .filter(|l| l.owner == site && l.good == g && l.carrier.is_some())
+                    .map(|l| u32::from(l.units))
+                    .sum();
+                let needed = if g == Axle { 2 } else { 1 };
+                let here = self.available(site, g);
+                if here < needed && here + inbound >= needed {
+                    waiting = true;
+                }
+                if here + inbound < needed {
                     if let Some(&recipe) = RECIPES.iter().find(|r| r.0 == g) {
                         if self.make(site, day, recipe) {
                             return;
                         }
                     }
                 }
+            }
+            // Keep the wheels for the paid order instead of building a cart.
+            if waiting {
+                return;
             }
         }
         for &recipe in RECIPES {
