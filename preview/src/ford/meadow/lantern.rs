@@ -1,9 +1,10 @@
 use super::super::{
-    ui::{Canvas, BG, GOLD, SOFT, WHITE},
+    ui::{Canvas, GOLD, SOFT, WHITE},
     valley::block,
 };
 use super::*;
 use Button::Lantern;
+mod food;
 #[derive(Copy, Clone, PartialEq)]
 pub(super) enum Tab {
     Street,
@@ -15,6 +16,8 @@ pub(super) enum Tab {
 pub(super) enum Command {
     Toggle,
     Regional,
+    Apply,
+    Cancel,
     Page(Tab),
     Street(StreetAction),
     Trade(TradeAction),
@@ -37,6 +40,7 @@ pub(super) struct Menu {
     utility: UtilityAction,
     pub look: bool,
     pub editing: bool,
+    pending: Option<Command>,
     query: Option<String>,
     offset: usize,
 }
@@ -50,6 +54,7 @@ impl Default for Menu {
             utility: UtilityAction::Source,
             look: false,
             editing: false,
+            pending: None,
             query: None,
             offset: 0,
         }
@@ -110,6 +115,7 @@ impl Meadow {
         self.build = None;
         self.follow = None;
         let menu = &mut self.lantern;
+        let pending = menu.pending.take();
         menu.editing = matches!(cmd, Street(_) | Trade(_) | Utility(_));
         menu.look = matches!(cmd, Look | Locate | FindHome | FindMiss);
         menu.query = None;
@@ -136,10 +142,17 @@ impl Meadow {
                 menu.phase = m;
                 menu.look = true;
             }
+            Cancel => {}
             ReliefOrder(policy) => {
-                self.city.world.economy.relief.policy = policy;
-                self.message = "Food policy updated for the next meal.".into();
+                menu.pending = Some(ReliefOrder(policy));
             }
+            Apply => match pending {
+                Some(ReliefOrder(policy)) => {
+                    self.city.world.economy.relief.policy = policy;
+                    self.message = "Food policy updated for the next meal.".into();
+                }
+                _ => {}
+            },
             Paving(sell) => {
                 menu.look = true;
                 self.message = self.city.paving_order(sell).unwrap_or_else(|e| e);
@@ -411,82 +424,7 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
         .or_else(|| city.lantern())
         .unwrap_or(tile(48, 48).unwrap());
     let (title, lines, tips) = match tab {
-        Tab::Food => {
-            let e = &city.world.economy;
-            let r = &e.relief;
-            for (label, policy) in [
-                ("Local food only", FoodPolicy::Local),
-                ("Import up to 24 portions", FoodPolicy::SafetyNet),
-                ("Import up to 96 portions", FoodPolicy::Emergency),
-            ] {
-                tool(label, ReliefOrder(policy), policy == r.policy);
-            }
-            tool("Next home needing food", FindHome, false);
-            tool("Find past missed meals", FindMiss, false);
-            let home = city.root(id);
-            let mut lines = vec![
-                format!("Homes short now   {}", city.short_homes().len()),
-                format!("Last meal   {} went without", r.missed),
-                format!(
-                    "Next meal   {}",
-                    clock(
-                        (city.minute()
-                            + 2 * (MEAL_INTERVAL - city.world.ticks % MEAL_INTERVAL) as u16)
-                            % 1440
-                    )
-                ),
-                format!("Last order   {} meals", r.ordered),
-                import_warning(city),
-                format!("Total imports   {} meals", r.imported),
-                format!("Total cost   {} crowns", r.paid),
-                if city.world.finance.unlimited {
-                    "Unlimited funds".into()
-                } else {
-                    format!("Treasury   {} crowns", city.world.finance.cash)
-                },
-                if r.last_shortage.is_empty() {
-                    "No past shortages".into()
-                } else {
-                    format!("Last shortage   {} sites", r.last_shortage.len())
-                },
-                if let Some(n) = r.last_shortage.get(&id) {
-                    format!("Site {id}   {n} missed")
-                } else if r.shortage_tick > 0 {
-                    format!(
-                        "{} minutes ago   Cycle sites",
-                        2 * (city.world.ticks - r.shortage_tick)
-                    )
-                } else {
-                    String::new()
-                },
-            ];
-            if city
-                .world
-                .lots
-                .get(&home)
-                .is_some_and(|l| l.kind == Homes && l.built())
-            {
-                lines.push(format!(
-                    "Home {}   /   {} of {} meals",
-                    home,
-                    e.stock[&home],
-                    city.family(home).0
-                ));
-                lines.push(city.food_status(home));
-            } else {
-                lines.push("Select a home to check supply.".into());
-            }
-            (
-                "Food supply",
-                lines,
-                [
-                    "Orders repeat after each meal.",
-                    "Staffed markets import shortages.",
-                    "Residents need roads to collect food.",
-                    "Choose local only to stop imports.",
-                ],
-            )
-        }
+        Tab::Food => return food::draw(c, g),
         Tab::Street => {
             for &(a, label) in STREET_ACTIONS.iter() {
                 tool(label, Street(a), menu.street == a);
@@ -625,24 +563,6 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             )
         }
     };
-    if tab == Tab::Food && !map {
-        c.text(245., 360., 0, "Import cost per order", GOLD);
-        if city.world.finance.unlimited {
-            c.text(245., 387., 0, "Unlimited funds", WHITE);
-        } else {
-            for (i, line) in [
-                "2 crowns per portion",
-                "24 portions / 48 crowns",
-                "96 portions / 192 crowns",
-                "Pay for imports used.",
-            ]
-            .iter()
-            .enumerate()
-            {
-                c.fitted(245., 387. + 26. * i as f32, 420., 0, line, WHITE);
-            }
-        }
-    }
     c.text(942., 100., 2, title, GOLD);
     c.text(
         942.,
@@ -751,6 +671,14 @@ mod tests {
         let mut g = start();
         g.capture_lantern("lantern_food");
         g.act(Lantern(ReliefOrder(FoodPolicy::Emergency)));
+        assert_eq!(g.city.world.economy.relief.policy, FoodPolicy::SafetyNet);
+        g.act(Lantern(Cancel));
+        g.act(Lantern(Apply));
+        assert_eq!(g.city.world.economy.relief.policy, FoodPolicy::SafetyNet);
+        g.act(Lantern(ReliefOrder(FoodPolicy::Emergency)));
+        let cash = g.city.world.finance.cash;
+        g.act(Lantern(Apply));
+        assert_eq!(g.city.world.finance.cash, cash);
         g.act(Lantern(FindHome));
         assert_eq!(g.city.world.economy.relief.policy, FoodPolicy::Emergency);
         assert!(g.city.hungry(g.selected.unwrap()));

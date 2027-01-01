@@ -25,6 +25,11 @@ pub(super) const NINE: &[(Task, &str, &str)] = &[
         "Our village needs fewer than 24. Imports cost two crowns each.",
     ),
     (
+        Choose(Lantern(L::Apply)),
+        "Apply the standing order",
+        "Review the recurring cost, then confirm up to 24 portions.",
+    ),
+    (
         Choose(Lantern(L::Toggle)),
         "Leave the food desk",
         "Relief buys time. We still need local jobs and food.",
