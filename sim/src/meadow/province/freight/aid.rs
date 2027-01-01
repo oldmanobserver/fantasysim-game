@@ -88,7 +88,7 @@ impl City {
     pub(super) fn deliver_relief(&mut self, r: &mut Rig) {
         let (site, cell) = r.current();
         let c = if self.district_number() == site {
-            self
+            &mut *self
         } else {
             self.province
                 .as_mut()
@@ -97,14 +97,42 @@ impl City {
                 .get_mut(&site)
                 .unwrap()
         };
-        let Some(camp) = c.world.camp.as_mut().filter(|camp| camp.site == cell) else {
+        // A camp may relocate or establish a town while the wagon is delayed.
+        // Never unload at its old address or create a second shipment.
+        let camp_site = c
+            .world
+            .camp
+            .as_ref()
+            .filter(|camp| !camp.people.is_empty())
+            .map(|camp| camp.site);
+        let shop = if camp_site.is_none() {
+            terminal(c, false)
+        } else {
+            None
+        };
+        let Some(destination) = camp_site.or_else(|| shop.and_then(|s| c.door(s))) else {
             return;
         };
-        camp.stores.food += LOAD;
-        if camp.winter.abandoned {
-            camp.winter.abandoned = false;
-            camp.winter.rescues += 1;
-            camp.winter.short_days = 0;
+        if destination != cell {
+            if let Some(path) = self.route_to_camp((site, cell), (site, destination), true) {
+                r.road.extend(path.into_iter().skip(1));
+            }
+            return;
+        }
+        if let Some(shop) = shop {
+            let e = &mut c.world.economy;
+            let Some(total) = e.stock[&shop].checked_add(LOAD).filter(|&n| n <= 1_000_000) else {
+                return;
+            };
+            e.stock.insert(shop, total);
+            e.realm_in += u64::from(LOAD);
+        } else if let Some(camp) = c.world.camp.as_mut() {
+            camp.stores.food += LOAD;
+            if camp.winter.abandoned {
+                camp.winter.abandoned = false;
+                camp.winter.rescues += 1;
+                camp.winter.short_days = 0;
+            }
         }
         r.returning = true;
         r.wait = 6;
@@ -139,6 +167,37 @@ fn relief_arrives_once_after_border_reload() -> Result<(), String> {
     assert!(c.send_camp_aid(to).is_err());
     assert_eq!(c.world.economy.stock[&from_stock] + LOAD, meals);
     c.restore(&c.encode()?)?;
+    let mut moved = c.clone();
+    let new_site = tile(9, 46).unwrap();
+    moved
+        .province
+        .as_mut()
+        .unwrap()
+        .others
+        .get_mut(&to)
+        .unwrap()
+        .world
+        .camp
+        .as_mut()
+        .unwrap()
+        .site = new_site;
+    let mut other = moved.clone();
+    other.enter_district(to)?;
+    for _ in 0..100 {
+        moved.advance_fleet();
+        other.advance_fleet();
+    }
+    other.enter_district(from)?;
+    assert_eq!(other.encode()?, moved.encode()?);
+    let relocated = moved
+        .regional_city(to)
+        .unwrap()
+        .world
+        .camp
+        .as_ref()
+        .unwrap();
+    assert_eq!(relocated.stores.food, LOAD);
+    assert_eq!(relocated.winter.rescues, 1);
     for _ in 0..100 {
         c.advance_fleet();
     }

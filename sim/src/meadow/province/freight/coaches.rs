@@ -220,7 +220,8 @@ impl City {
     }
     pub(super) fn route_to_camp(&self, start: Node, end: Node, relief: bool) -> Option<Vec<Node>> {
         let size = self.region_size()?;
-        if !open(self.regional_city(start.0)?, start.1) {
+        let origin = self.regional_city(start.0)?;
+        if !(open(origin, start.1) || relief && start.0 == end.0 && aid::trail(origin, start.1)) {
             return None;
         }
         let mut pred = BTreeMap::from([(start, start)]);
