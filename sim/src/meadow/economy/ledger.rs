@@ -192,10 +192,9 @@ impl City {
         }
         for (site, crew) in staff {
             let place = places.entry(site).or_default();
-            let prior = std::mem::replace(&mut place.crew, crew);
-            if prior != place.crew {
-                let changed: Vec<_> = prior.symmetric_difference(&place.crew).copied().collect();
-                for who in changed {
+            if place.crew != crew {
+                let prior = std::mem::take(&mut place.crew);
+                for &who in prior.symmetric_difference(&crew) {
                     let event = if prior.contains(&who) {
                         Action::Left
                     } else {
@@ -203,6 +202,7 @@ impl City {
                     };
                     place.push(Entry(day, minute, Some(who), event));
                 }
+                place.crew = crew;
             }
             if w.finance.firms.contains_key(&site) {
                 let equity = match w.banking.firm_equity(site) {
@@ -279,17 +279,15 @@ impl City {
     pub fn favorite_destinations(&self, who: u64) -> Vec<(Id, u32)> {
         let w = &self.world;
         let mut rows = Vec::new();
+        let today = self.day();
         for (&id, p) in &w.economy.records.0 {
-            if !w.plots.contains_key(&id) && !w.services.sites.contains_key(&id) {
-                continue;
-            }
             let n: u32 = p
                 .days
                 .iter()
-                .filter(|(d, _)| self.day().saturating_sub(*d) < DAYS)
+                .filter(|(d, _)| today.saturating_sub(*d) < DAYS)
                 .filter_map(|(_, day)| day.get(&who))
                 .sum();
-            if n > 0 {
+            if n > 0 && (w.plots.contains_key(&id) || w.services.sites.contains_key(&id)) {
                 rows.push((id, n));
             }
         }
