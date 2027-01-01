@@ -348,6 +348,27 @@ impl City {
             }
         }
     }
+    pub(in crate::meadow) fn live_children(&self, parent: u64) -> Vec<u64> {
+        // Records of deceased children and out-of-date household references
+        // stay archived. Only report a living child at the matching address.
+        let mut children = Vec::new();
+        for (&home, family) in &self.world.society.population.families {
+            for (&child, pair) in &family.parents {
+                if pair.contains(&parent)
+                    && self
+                        .world
+                        .economy
+                        .residents
+                        .get(&child)
+                        .is_some_and(|r| r.home == home)
+                {
+                    children.push(child);
+                }
+            }
+        }
+        children.sort_unstable();
+        children
+    }
     pub(in crate::meadow) fn close_kin(
         &self,
         home: Id,
@@ -516,6 +537,7 @@ fn family_with_child() -> (City, Id, u64) {
     let f = &p.families[&home];
     let child = *f.parents.keys().next().unwrap();
     assert_eq!(f.parents[&child], [1, 2]);
+    assert!(c.family_links(1).contains(&("Child", child)));
     (c, home, child)
 }
 #[test]

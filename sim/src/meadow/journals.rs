@@ -752,15 +752,11 @@ impl City {
         if let Some(pair) = parents {
             links.extend(pair.map(|p| ("Parent", p)));
         }
-        for (&child, r) in people {
-            if self
-                .close_kin(r.home, child)
-                .1
-                .is_some_and(|p| p.contains(&id))
-            {
-                links.push(("Child", child));
-            }
-        }
+        links.extend(
+            self.live_children(id)
+                .into_iter()
+                .map(|child| ("Child", child)),
+        );
         links.retain(|(_, pid)| people.contains_key(pid));
         links
     }
