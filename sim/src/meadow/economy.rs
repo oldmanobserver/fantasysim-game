@@ -487,7 +487,7 @@ impl City {
                     false
                 }
             });
-            self.world.society.retain_population(&e, &sites);
+            self.world.society.retain_population(&e, sites);
             e.life.retain(&built_arenas, sites, &e.residents);
             e.habits.retain(|id, h| {
                 h.retain_site(sites);
