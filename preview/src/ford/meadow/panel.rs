@@ -6,6 +6,10 @@ pub(super) use needs::draw_needs;
 const LEVELS: [&str; 4] = ["Surface", "Mine", "Canopy", "Loft"];
 
 fn layer_controls(c: &mut Canvas<Button>, g: &Meadow) {
+    if g.lantern.tab.is_some() {
+        lantern::controls(c, g);
+        return;
+    }
     if ribbon::standard(g) {
         ribbon::dock(c, g);
         return;
@@ -91,8 +95,6 @@ fn layer_controls(c: &mut Canvas<Button>, g: &Meadow) {
     }
     if g.breach.tab.is_some() {
         breach::controls(c, g)
-    } else {
-        lantern::controls(c, g)
     }
 }
 fn ground_status(g: &Meadow, id: Id) -> &'static str {
@@ -1231,7 +1233,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     {
         "Castle staff and services run automatically. X removes the whole site."
     } else if g.lantern.tab.is_some() {
-        "Choose a tool, then click the map. L or Esc returns to building."
+        "Choose a page on the left. Inspect map to examine a site. L exits."
     } else if let Some(build) = g.build {
         match build {
             Build::Dig => "Drag from stairs to dig for stone. Add roads and zone the tunnel.",

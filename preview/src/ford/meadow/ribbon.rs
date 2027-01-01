@@ -1368,6 +1368,9 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             }
         }
     }
+    belt(c, g);
+}
+pub(super) fn belt(c: &mut Canvas<Button>, g: &Meadow) {
     frame(c, [12., 646., 218., 61.]);
     c.button([19., 651., 100., 24.], "F  Lower", Elevate(-1), false);
     c.button([122., 651., 100., 24.], "R  Raise", Elevate(1), false);
@@ -1407,7 +1410,11 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             13 | 16..=21 => 5,
             other => other,
         };
-        let on = matches!(b,Tray(i) if section==i) || matches!(b,Tool(t) if g.tray==0 && g.tool==t);
+        let on = if g.lantern.tab.is_some() {
+            b == Tray(5)
+        } else {
+            matches!(b,Tray(i) if section==i) || matches!(b,Tool(t) if g.tray==0 && g.tool==t)
+        };
         let bounds = [x, 648., 76., 56.];
         c.buttons.push((bounds, b));
         c.panel(bounds, if on { [0.115, 0.071, 0.027] } else { BG });

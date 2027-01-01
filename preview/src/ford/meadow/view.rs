@@ -967,7 +967,7 @@ fn flat_brush(g: &Meadow) -> Mesh {
     {
         return m;
     }
-    if g.lantern.tab == Some(lantern::Tab::Street) && !g.lantern.look {
+    if g.lantern.tab == Some(lantern::Tab::Street) && g.lantern.editing {
         return m;
     }
     if let Some(b) = g

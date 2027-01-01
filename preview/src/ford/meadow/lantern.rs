@@ -36,6 +36,7 @@ pub(super) struct Menu {
     trade: TradeAction,
     utility: UtilityAction,
     pub look: bool,
+    pub editing: bool,
     query: Option<String>,
     offset: usize,
 }
@@ -48,6 +49,7 @@ impl Default for Menu {
             trade: TradeAction::Gate,
             utility: UtilityAction::Source,
             look: false,
+            editing: false,
             query: None,
             offset: 0,
         }
@@ -108,12 +110,13 @@ impl Meadow {
         self.build = None;
         self.follow = None;
         let menu = &mut self.lantern;
-        menu.look = matches!(cmd, Look | Locate | Toggle | Page(_) | FindHome | FindMiss);
+        menu.editing = matches!(cmd, Street(_) | Trade(_) | Utility(_));
+        menu.look = matches!(cmd, Look | Locate | FindHome | FindMiss);
         menu.query = None;
         match cmd {
             Regional => unreachable!(),
             Search => {
-                menu.look = true;
+                menu.look = false;
                 menu.query = Some(String::new());
                 menu.offset = 0;
             }
@@ -187,7 +190,7 @@ impl Meadow {
     }
     pub(super) fn lantern_commit(&mut self, a: Id, b: Id) {
         self.selected = Some(a);
-        if !self.lantern.look {
+        if self.lantern.editing {
             let result = match self.lantern.tab.unwrap() {
                 Tab::Food => {
                     self.selected = Some(self.city.root(a));
@@ -202,6 +205,7 @@ impl Meadow {
                 Err(e) => self.message = e,
                 Ok(()) => {
                     self.message = "Updated. Inspect a tile or choose the next tool.".into();
+                    self.lantern.editing = false;
                     self.lantern.look = true;
                 }
             }
@@ -321,20 +325,13 @@ fn import_limits_warn_before_depletion() {
 pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
     let city = &g.city;
     let menu = &g.lantern;
-    let time = clock(city.minute());
-    let mut button =
-        |x, w, label: &str, cmd, sel| c.button([x, 164., w, 33.], label, Lantern(cmd), sel);
-    let Some(tab) = menu.tab else {
-        button(
-            248.,
-            258.,
-            &format!("L   Lantern Street    {time}"),
-            Toggle,
-            false,
-        );
-        return;
-    };
-    button(248., 144., &format!("L  Exit   {time}"), Toggle, false);
+    let Some(tab) = menu.tab else { return };
+    let map = menu.look || menu.editing;
+    ribbon::belt(c, g);
+    ribbon::frame(c, [12., 64., 203., 524.]);
+    ribbon::frame(c, [905., 64., 362., 524.]);
+    ribbon::frame(c, [226., 64., 668., if map { 96. } else { 524. }]);
+    c.text(25., 80., 1, "Lantern Street", GOLD);
     for (i, (label, page)) in [
         ("Street", Tab::Street),
         ("Trade", Tab::Trade),
@@ -344,22 +341,70 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
     .into_iter()
     .enumerate()
     {
-        button(398. + i as f32 * 128., 123., label, Page(page), tab == page);
-    }
-    for area in [[16., 82., 217., 539.], [926., 82., 338., 539.]] {
-        c.panel(area, BG);
-        c.buttons.push((area, Button::Ignore));
-    }
-    c.text(30., 100., 1, "LANTERN STREET", GOLD);
-    let mut y = 133.;
-    let mut tool = |label: &str, cmd, active: bool| {
         c.button(
-            [26., y, 197., 35.],
+            [24., 112. + i as f32 * 44., 179., 40.],
             label,
-            Lantern(cmd),
-            active && (!menu.look || tab == Tab::Food),
+            Lantern(Page(page)),
+            tab == page,
         );
-        y += 40.;
+    }
+    c.button(
+        [24., 460., 179., 43.],
+        if map {
+            "Back to controls"
+        } else {
+            "Inspect map"
+        },
+        Lantern(if map { Page(tab) } else { Look }),
+        menu.look,
+    );
+    c.button([24., 524., 179., 42.], "L   Exit", Lantern(Toggle), false);
+    let (heading, hint) = match tab {
+        Tab::Street => (
+            "Street management",
+            "Choose a street tool or inspect a road to see its schedule.",
+        ),
+        Tab::Trade => ("Trade", "Review shipments and manage trade between towns."),
+        Tab::Utilities => (
+            "Utility network",
+            "Inspect a road to review its services and network.",
+        ),
+        Tab::Food => (
+            "Food supply",
+            "Check household needs and set a recurring import limit.",
+        ),
+    };
+    c.text(245., 82., 2, heading, GOLD);
+    c.fitted(
+        245.,
+        130.,
+        630.,
+        0,
+        if menu.editing {
+            "Select a target on the map. Back to controls cancels."
+        } else if menu.look {
+            "Select a site to inspect it. Return to controls to make changes."
+        } else {
+            hint
+        },
+        WHITE,
+    );
+    let mut n = 0;
+    let mut tool = |label: &str, cmd, active: bool| {
+        if !map {
+            c.button(
+                [
+                    245. + (n % 2) as f32 * 320.,
+                    178. + (n / 2) as f32 * 55.,
+                    310.,
+                    46.,
+                ],
+                label,
+                Lantern(cmd),
+                active,
+            );
+            n += 1;
+        }
     };
     let id = g
         .selected
@@ -580,10 +625,10 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             )
         }
     };
-    if tab == Tab::Food {
-        c.text(30., 360., 0, "Import cost per order", GOLD);
+    if tab == Tab::Food && !map {
+        c.text(245., 360., 0, "Import cost per order", GOLD);
         if city.world.finance.unlimited {
-            c.text(30., 387., 0, "Unlimited funds", WHITE);
+            c.text(245., 387., 0, "Unlimited funds", WHITE);
         } else {
             for (i, line) in [
                 "2 crowns per portion",
@@ -594,11 +639,10 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             .iter()
             .enumerate()
             {
-                c.fitted(30., 387. + 26. * i as f32, 192., 0, line, WHITE);
+                c.fitted(245., 387. + 26. * i as f32, 420., 0, line, WHITE);
             }
         }
     }
-    c.button([26., 570., 197., 38.], "Inspect", Lantern(Look), menu.look);
     c.text(942., 100., 2, title, GOLD);
     c.text(
         942.,
@@ -619,10 +663,10 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
         SOFT,
     );
     for (i, line) in lines.iter().take(12).enumerate() {
-        c.text(942., 162. + 24. * i as f32, 0, line, WHITE);
+        c.fitted(922., 162. + 24. * i as f32, 328., 0, line, WHITE);
     }
     for (i, line) in tips.iter().enumerate() {
-        c.text(942., 491. + 27. * i as f32, 0, line, SOFT);
+        c.text(942., 491. + 21. * i as f32, 0, line, SOFT);
     }
 }
 pub(super) fn actors(g: &Meadow, m: &mut Mesh) {
@@ -766,7 +810,7 @@ mod tests {
         g.city.found_region(province::Extent::Village);
         g.act(Lantern(Page(Tab::Trade)));
         g.act(Lantern(Trade(TradeAction::Gate)));
-        assert!(g.lantern.look);
+        assert!(!g.lantern.editing);
         g.act(Lantern(Regional));
         assert!(g.lantern.tab.is_none());
     }

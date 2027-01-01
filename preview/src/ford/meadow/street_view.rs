@@ -266,7 +266,7 @@ pub fn draw(g: &Meadow, m: &mut Mesh) {
     }
 }
 pub fn preview(g: &Meadow, m: &mut Mesh) {
-    if g.lantern.look || g.lantern.tab != Some(super::lantern::Tab::Street) {
+    if !g.lantern.editing || g.lantern.tab != Some(super::lantern::Tab::Street) {
         return;
     }
     let Some(b) = g.hover else { return };
