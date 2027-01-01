@@ -188,6 +188,9 @@ impl Production {
                     && l.day <= c.day()
                     && l.origin < SIZE
                     && c.world.plots.contains_key(&l.place)
+                    && c.world.plots.contains_key(&l.owner)
+                    && (l.carrier.is_some() == (l.place != l.owner))
+                    && !(l.carrier.is_some() && l.reserved.is_some())
             })
     }
     pub(super) fn retain(&mut self, sites: &BTreeMap<Id, Use>) {
@@ -206,7 +209,12 @@ impl Production {
         self.farms.retain(|id, _| sites.get(id) == Some(&Farms));
         self.sheds.retain(|id| sites.contains_key(id));
         self.lots.retain(|_, l| {
-            if sites.contains_key(&l.place) {
+            if sites.contains_key(&l.owner) {
+                if !sites.contains_key(&l.place) {
+                    // A paid load has already left its seller.
+                    l.place = l.owner;
+                    l.carrier = None;
+                }
                 true
             } else {
                 self.lost += u64::from(l.units);
@@ -587,4 +595,19 @@ fn working_month() {
     c.edit(site, site, Erase);
     let p = &c.world.economy.production;
     assert!(p.lost > old && p.balanced() && c.world.economy.conserved());
+}
+
+#[test]
+fn purchased_load_survives_seller_demolition() {
+    let mut p = Production::default();
+    let key = p.deposit(2, Wagon, 1, 1);
+    let l = p.lots.get_mut(&key).unwrap();
+    l.owner = 4;
+    l.carrier = Some(7);
+    p.retain(&BTreeMap::from([(4, Commerce)]));
+    assert_eq!(p.available(4, Wagon), 1);
+    assert_eq!(p.lots[&key].origin, 2);
+    p.retain(&BTreeMap::new());
+    assert_eq!(p.lost, 1);
+    assert!(p.balanced());
 }
