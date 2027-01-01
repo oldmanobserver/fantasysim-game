@@ -209,10 +209,20 @@ impl City {
             return vec![];
         };
         let width = f32::from(SIDE) * f32::from(size.side());
+        let mut lanes = std::collections::BTreeSet::new();
+        let mut bays: std::collections::BTreeSet<_> = self
+            .rigs()
+            .iter()
+            .filter(|r| r.at_bay())
+            .map(Rig::current)
+            .collect();
         self.rigs()
             .iter()
             .filter_map(|r| {
                 let (site, i) = r.current();
+                // Interpolation uses the same first-arrival order as the next simulation tick.
+                let queued = (r.current() != r.next() && !lanes.insert(r.leg()))
+                    || (r.requests_bay() && !bays.insert(r.next()));
                 let (x, z, _) = size.global(site, i)?;
                 Some(((x as f32 + 0.5) / width, (z as f32 + 0.5) / width))
             })
@@ -329,19 +339,25 @@ impl City {
         self.local_vehicles_at(0.)
     }
     pub fn local_vehicles_at(&self, blend: f32) -> Vec<Vehicle> {
+        let mut lanes = std::collections::BTreeSet::new();
+        let mut bays: std::collections::BTreeSet<_> = self
+            .rigs()
+            .iter()
+            .filter(|r| r.at_bay())
+            .map(Rig::current)
+            .collect();
         self.rigs()
             .iter()
             .filter_map(|r| {
                 let (site, i) = r.current();
+                // Interpolation uses the same first-arrival order as the next simulation tick.
+                let queued = (r.current() != r.next() && !lanes.insert(r.leg()))
+                    || (r.requests_bay() && !bays.insert(r.next()));
                 if site != self.district_number() {
                     return None;
                 }
                 let (town, j) = r.next();
-                let queued = r.requests_bay()
-                    && self
-                        .rigs()
-                        .iter()
-                        .any(|other| other.at_bay() && other.current() == r.next());
+
                 let to = if site == town
                     && !queued
                     && (open(self, j)
@@ -502,6 +518,10 @@ fn loaded_teams_on_one_lane_stagger_departure() -> Result<(), String> {
     let mut b = fleet[0].clone();
     b.driver = None;
     fleet.push(b);
+    c.enter_district(c.rigs()[0].current().0)?;
+    let preview = c.local_vehicles_at(0.5);
+    assert_ne!(preview[0].0, preview[0].1);
+    assert_eq!(preview[1].0, preview[1].1);
     c.advance_fleet();
     assert_eq!((c.rigs()[0].index, c.rigs()[1].index), (1, 0));
     c.advance_fleet();
