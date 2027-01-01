@@ -18,8 +18,12 @@ impl City {
             let Some(shop) = terminal(buyer, false) else {
                 continue;
             };
-            let incoming =
-                self.wagons().iter().filter(|w| w.to == to).count() as u64 * u64::from(LOAD);
+            let incoming = self
+                .wagons()
+                .iter()
+                .filter(|w| w.to == to)
+                .map(|w| u64::from(w.units))
+                .sum::<u64>();
             let target = u64::from(buyer.total.people) * 2;
             if u64::from(buyer.world.economy.stock[&shop]) + incoming >= target {
                 continue;
@@ -49,7 +53,12 @@ impl City {
                 .map_or(0, |x| u64::from(x.stores.food));
         let parts = e.spares;
         let farms = e.production.farms.len();
-        let pending = self.wagons().iter().filter(|w| w.to == site).count() * LOAD as usize;
+        let pending = self
+            .wagons()
+            .iter()
+            .filter(|w| w.to == site)
+            .map(|w| w.units as usize)
+            .sum::<usize>();
         let camp = c.world.camp.as_ref().map_or(0, |x| x.people.len());
         Some(if camp > 0 {
             format!("Camp {camp}   Food {stock} +{pending} inbound   Tools {parts}")
@@ -62,7 +71,7 @@ impl City {
         let Some(shop) = terminal(c, true) else {
             return 0;
         };
-        c.world.economy.stock[&shop].saturating_sub(c.total.people * 2 + LOAD - 1)
+        c.world.economy.stock[&shop].saturating_sub(c.total.people * 2)
     }
 }
 #[cfg(test)]
@@ -128,5 +137,25 @@ fn automatic_order_from_inactive_town() -> Result<(), String> {
     }
     assert_eq!(city.world.economy.realm_in, u64::from(LOAD));
     assert!(city.rigs()[0].returning);
+    Ok(())
+}
+
+#[test]
+fn small_surplus_preserves_local_reserve_and_sets_partial_price() -> Result<(), String> {
+    let (mut c, from, to) = pair()?;
+    c.enter_district(from)?;
+    let source = terminal(&c, true).unwrap();
+    let reserve = 2 * c.total.people;
+    let e = &mut c.world.economy;
+    e.lost += u64::from(e.stock.insert(source, reserve + 3).unwrap() - reserve - 3);
+    let w = c.send_grain(to)?;
+    assert_eq!((w.units, w.price), (3, 7));
+    assert_eq!(c.world.economy.stock[&source], reserve);
+    assert!(c.traffic_lines()[0].contains("3/8"));
+    c.restore(&c.encode()?)?;
+    while c.region_tick() < w.due {
+        c.step();
+    }
+    assert_eq!(c.regional_city(to).unwrap().world.economy.realm_in, 3);
     Ok(())
 }

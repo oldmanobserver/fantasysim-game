@@ -243,7 +243,12 @@ impl City {
                 };
                 format!(
                     "{} {} > {}  {}/{} {status}",
-                    r.manifest(),
+                    if let Some(w) = self.wagons().iter().find(|&&w| r.carrying(w)) {
+                        r.manifest()
+                            .replace(&format!("{LOAD}/{LOAD}"), &format!("{}/{LOAD}", w.units))
+                    } else {
+                        r.manifest()
+                    },
                     r.road[0].0,
                     r.road.last().unwrap().0,
                     r.index + 1,
@@ -470,6 +475,9 @@ impl Rig {
 impl Traffic {
     pub(super) fn valid_wagon(&self, w: Wagon, size: Extent) -> bool {
         let mut expected = quote(size, w.from, w.to, w.start);
+        if !(1..=LOAD).contains(&w.units) {
+            return false;
+        }
         if let Some(r) = self.fleet.iter().find(|r| r.carrying(w)) {
             // Forecast at dispatch may differ from current roads and queueing.
             let earliest = w.start + 5 + r.road.len() as u64;
@@ -477,6 +485,8 @@ impl Traffic {
                 return false;
             }
             expected.due = w.due;
+            expected.units = w.units;
+            expected.price -= 2 * (LOAD - w.units);
         }
         w == expected
     }

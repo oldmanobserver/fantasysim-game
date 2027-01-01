@@ -24,6 +24,7 @@ pub struct Wagon {
     pub start: u64,
     pub due: u64,
     pub price: u32,
+    pub units: u32,
 }
 impl Wagon {
     pub fn progress(self, now: u64) -> f32 {
@@ -62,6 +63,7 @@ fn quote(size: Extent, a: u16, b: u16, now: u64) -> Wagon {
         to: b,
         start: now,
         due: now + 6 + 4 * u64::from(edges),
+        units: LOAD,
         price: LOAD * 2 + u32::from(edges),
     }
 }
@@ -107,7 +109,14 @@ impl City {
             })
             .map(|(_, n)| u64::from(*n))
             .sum();
-        if stock[&source] < LOAD || reserve < u64::from(LOAD) + u64::from(seller.total.people) {
+        if self.region_independent() {
+            w.units = LOAD.min(stock[&source].saturating_sub(2 * seller.total.people));
+            w.price -= 2 * (LOAD - w.units);
+        }
+        if w.units == 0
+            || stock[&source] < w.units
+            || reserve < u64::from(w.units) + u64::from(seller.total.people)
+        {
             return Err("Hold grain for local households");
         }
         if buyer
@@ -177,8 +186,8 @@ impl City {
             if site == from {
                 c.world.passengers.extend(driver);
                 let e = &mut c.world.economy;
-                *e.stock.get_mut(&source).unwrap() -= LOAD;
-                e.realm_out += u64::from(LOAD);
+                *e.stock.get_mut(&source).unwrap() -= w.units;
+                e.realm_out += u64::from(w.units);
             }
             let delta = if site == from { payment } else { -payment };
             c.world.finance.cash += delta;
@@ -244,9 +253,9 @@ impl City {
                 };
                 if let Some(shop) = terminal(buyer, false) {
                     let e = &mut buyer.world.economy;
-                    if let Some(next) = e.stock[&shop].checked_add(LOAD) {
+                    if let Some(next) = e.stock[&shop].checked_add(w.units) {
                         e.stock.insert(shop, next);
-                        e.realm_in += u64::from(LOAD);
+                        e.realm_in += u64::from(w.units);
                         if let Some(r) = rig {
                             r.returning = true;
                             r.wait = 3;
