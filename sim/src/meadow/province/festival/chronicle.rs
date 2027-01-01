@@ -4,6 +4,8 @@ use super::*;
 #[serde(default, deny_unknown_fields)]
 pub(in crate::meadow::province) struct Chronicle {
     moves: u64,
+    table: BTreeMap<u16, [u32; 2]>,
+    last: Option<(u16, u16, [u8; 2])>,
 }
 impl Chronicle {
     pub(in crate::meadow::province) fn valid(&self) -> bool {
@@ -31,7 +33,7 @@ impl Chronicle {
 impl City {
     pub(in crate::meadow) fn review_region(&mut self) {
         let now = self.region_tick();
-        if now % 720 != 360 || self.province.as_ref().is_none_or(|p| p.others.is_empty()) {
+        if now % 720 != 390 || self.province.as_ref().is_none_or(|p| p.others.is_empty()) {
             return;
         }
         let mut pairs = std::collections::BTreeSet::new();
@@ -42,9 +44,13 @@ impl City {
             .into_iter()
             .filter(|&(a, b)| self.journey_path(a, b).is_some())
             .collect();
+        let finals = self.league_results(&routes, now / 5040);
         let mut p = self.province.take().unwrap();
         let active = p.state.active;
         let book = &mut p.state.chronicle;
+        for (home, away, score) in finals {
+            book.record_game(home, away, score);
+        }
         let mut used = std::collections::BTreeSet::new();
         for (a, b) in routes {
             let (from, to) = if (now / 720 + u64::from(a)).is_multiple_of(2) {
@@ -95,5 +101,68 @@ fn migrant_keeps_identity_and_population() -> Result<(), String> {
         .passport(47, 8, id)
         .map
         == 7));
+    Ok(())
+}
+impl City {
+    fn league_results(&self, routes: &[(u16, u16)], week: u64) -> Vec<(u16, u16, [u8; 2])> {
+        let mut results = Vec::new();
+        let mut booked = std::collections::BTreeSet::new();
+        for i in 0..routes.len() {
+            let (a, b) = routes[(i + week as usize) % routes.len()];
+            let (home, away) = if week.is_multiple_of(2) {
+                (a, b)
+            } else {
+                (b, a)
+            };
+            let (Some(h), Some(v)) = (self.settlement_root(home), self.settlement_root(away))
+            else {
+                continue;
+            };
+            if h == v || booked.contains(&h) || booked.contains(&v) {
+                continue;
+            }
+            let host = self.regional_city(home).unwrap();
+            let guest = self.regional_city(away).unwrap();
+            if guest.total.people < 7 {
+                continue;
+            }
+            if let Some(score) = host.world.services.sites.iter().find_map(|(&i, s)| {
+                (s.kind == services::Kind::Stadium)
+                    .then(|| host.final_skyball(i))
+                    .flatten()
+            }) {
+                results.push((h, v, score));
+                booked.extend([h, v]);
+            }
+        }
+        results
+    }
+}
+impl Chronicle {
+    fn record_game(&mut self, home: u16, away: u16, score: [u8; 2]) {
+        self.last = Some((home, away, score));
+        for (site, a, b) in [(home, score[0], score[1]), (away, score[1], score[0])] {
+            let team = self.table.entry(site).or_default();
+            team[0] = team[0].saturating_add(1);
+            team[1] = team[1].saturating_add(if a > b { 3 } else { u32::from(a == b) });
+        }
+    }
+}
+#[test]
+fn finals_only() -> Result<(), String> {
+    let mut c = City::festival([36, 12, 16, 30, 24])?;
+    let site = tile(56, 36).unwrap();
+    assert_eq!(c.final_skyball(site), None);
+    while c.minute() < 1260 {
+        c.step();
+    }
+    let mut book = Chronicle::default();
+    book.record_game(
+        4,
+        5,
+        c.final_skyball(site).expect("completed stadium match"),
+    );
+    assert_eq!(book.table[&4][0], 1);
+    assert!((2..=3).contains(&(book.table[&4][1] + book.table[&5][1])));
     Ok(())
 }

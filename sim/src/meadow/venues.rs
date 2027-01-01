@@ -693,6 +693,10 @@ impl City {
             .get(&id)
             .is_some_and(|b| b.cup_day == self.day() && b.round == expected)
     }
+    pub(super) fn final_skyball(&self, id: Id) -> Option<[u8; 2]> {
+        let b = self.world.economy.life.ledgers.get(&id)?;
+        (self.is_arena(id) && b.cup_day == self.day() && b.round == 15).then_some(b.score)
+    }
     pub fn sport_marks(&self, id: Id) -> Option<([u16; 4], [u16; 4])> {
         let b = self.world.economy.life.ledgers.get(&id)?;
         (b.cup_day == self.day()).then(|| b.contest.marks())
