@@ -849,7 +849,7 @@ impl Gpu {
                         .filter_map(|(batch, bounds)| {
                             bounds
                                 .as_ref()
-                                .is_none_or(|b| b.visible(vp))
+                                .is_none_or(|b| b.exposed(data[67]) && b.visible(vp))
                                 .then_some(batch)
                         }),
                 )

@@ -4,21 +4,30 @@ use glam::{Mat4, Vec3};
 pub(super) struct Bounds {
     lo: Vec3,
     hi: Vec3,
+    buried: bool,
 }
 impl Bounds {
     pub fn new(vertices: &[[f32; 6]]) -> Option<Self> {
         let mut lo = Vec3::splat(f32::INFINITY);
         let mut hi = -lo;
+        let mut buried = true;
         for &[x, y, z, r, _, _] in vertices {
             // Negative material tags can override clip position in the shader.
-            if r < -1.5 {
+            let below = r > 8000.;
+            let tint = if below { r - 8192. } else { r };
+            buried &= below && y < -2.51 && tint > -1.49;
+            if tint < -1.5 {
                 return None;
             }
             let p = Vec3::new(x, y, z);
             lo = lo.min(p);
             hi = hi.max(p);
         }
-        Some(Self { lo, hi })
+        Some(Self { lo, hi, buried })
+    }
+    pub fn exposed(&self, focus: f32) -> bool {
+        // Mirror the surface inspection mask in view.wgsl.
+        !self.buried || !(0.0..100.).contains(&focus)
     }
     pub fn visible(&self, m: Mat4) -> bool {
         let x = m.row(0);
@@ -43,4 +52,14 @@ fn reject_only_disjoint_boxes() {
     assert!(box_at(-3., 3.).visible(m));
     assert!(box_at(1., 2.).visible(m));
     assert!(Bounds::new(&[[3., 0., 0., -3., 0., 0.]]).is_none());
+}
+
+#[test]
+fn never_hide_open_cellars_or_mixed_batches() {
+    let under = [0., -3., 0., 8193., 0., 0.];
+    let b = Bounds::new(&[under]).unwrap();
+    assert!(b.exposed(-0.1) && b.exposed(100.));
+    assert!(!b.exposed(0.));
+    assert!(Bounds::new(&[under, [0.; 6]]).unwrap().exposed(0.));
+    assert!(Bounds::new(&[[0., -3., 0., 8190., 0., 0.]]).is_none());
 }
