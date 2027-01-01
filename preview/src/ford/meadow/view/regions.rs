@@ -271,42 +271,27 @@ pub(super) fn traffic(g: &Meadow, m: &mut Mesh) {
                 } else {
                     0.
                 };
-            for n in 0..unit.count {
-                let along = (t / 4. - sign * f32::from(n) * 0.8).clamp(0., unit.end() as f32 / 4.);
-                let i = along as usize;
-                let a = unit.road[i];
-                let b = unit.road.get(i + 1).copied().unwrap_or(a);
-                let dir = (point(b) - point(a)).normalize_or(V::X) * sign;
-                let pos = travel(g, a, b, along.fract(), true)
-                    + V::new(-dir.z, 0., dir.x) * (f32::from(n) - 1.) * 0.24;
-                let range = pos.distance(g.camera.target);
-                if range > 90. {
-                    continue;
-                }
-                driver(
+            // The logistics record has a route and strength, but no individual roster.
+            // Show its standard without inventing a mounted driver for each unit.
+            let along = (t / 4.).clamp(0., unit.end() as f32 / 4.);
+            let i = along as usize;
+            let a = unit.road[i];
+            let b = unit.road.get(i + 1).copied().unwrap_or(a);
+            let pos = travel(g, a, b, along.fract(), true);
+            if pos.distance(g.camera.target) <= 90. {
+                block(m, pos + V::Y * 0.72, 0.035, 1.44, 0.035, WOOD);
+                block(
                     m,
-                    pos - dir * 0.63,
-                    dir,
-                    t + f32::from(n),
-                    true,
-                    range,
-                    moving,
+                    pos + V::Y * 1.34,
+                    0.4,
+                    0.22,
+                    0.06,
+                    if unit.blocked {
+                        [0.95, 0.15, 0.05]
+                    } else {
+                        [0.98, 0.68, 0.1]
+                    },
                 );
-                if n == 0 {
-                    block(m, pos + V::Y * 0.72, 0.035, 1.44, 0.035, WOOD);
-                    block(
-                        m,
-                        pos + V::Y * 1.34,
-                        0.4,
-                        0.22,
-                        0.06,
-                        if unit.blocked {
-                            [0.95, 0.15, 0.05]
-                        } else {
-                            [0.98, 0.68, 0.1]
-                        },
-                    );
-                }
             }
         }
         for j in &w.book.journeys {

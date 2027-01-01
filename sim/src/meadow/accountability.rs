@@ -65,8 +65,28 @@ impl City {
             .keys()
             .filter(|&&id| travelling.contains(&(here, id)))
             .count();
+        let mut responding = 0;
+        for &id in w.economy.residents.keys().filter(|&&id| self.is_guard(id)) {
+            responding += 1;
+            if self.riding(id) || playing.contains_key(&id) || staff.contains(&id) {
+                conflicts += 1;
+            }
+        }
+        conflicts += w
+            .passengers
+            .iter()
+            .filter(|&&id| !travelling.contains(&(here, id)))
+            .count();
         let mut report = vec![
-            format!("{} in town / {camp} in camp", w.economy.residents.len()),
+            format!("{} registered / {camp} in camp", w.economy.residents.len()),
+            format!(
+                "{responding} responding / {} on watch",
+                w.castle
+                    .estates
+                    .keys()
+                    .filter(|&&site| self.estate_round(site).is_some())
+                    .count()
+            ),
             format!("{posts} sites / {} staff", staff.len()),
             format!("{vacant} open posts / {conflicts} conflicts"),
             format!("{} playing / {visiting} visiting", playing.len()),
@@ -91,8 +111,8 @@ fn accountability_camp_is_counted_once() {
     city.world.camp =
         Some(settlers::Camp::new(settlers::Scenario::Wilderness, &mut city, 6000, 1).unwrap());
     let lines = city.staffing_audit();
-    assert_eq!(lines[0], "0 in town / 6 in camp");
-    assert!(lines[2].ends_with("0 conflicts"));
+    assert_eq!(lines[0], "0 registered / 6 in camp");
+    assert!(lines.iter().any(|line| line.ends_with("/ 0 conflicts")));
 }
 impl City {
     pub fn location_record(&self, origin: u16, id: u64) -> Option<String> {
@@ -146,6 +166,12 @@ impl City {
                 let job = self.stable_duty(origin, id).unwrap_or(job);
                 return Some(format!("{job} / Map {map} at {at} / from {origin}"));
             }
+        }
+        if home.is_guard(id) {
+            return Some(format!(
+                "Map {origin} / Defense response / {} to {}",
+                resident.at, resident.next
+            ));
         }
         if let Some((site, slot)) = home.active_players().get(&id) {
             return Some(format!(
@@ -242,6 +268,10 @@ fn accountability_civic_relief_while_away() -> Result<(), String> {
     let first = c.world.services.sites[&library].crew().to_vec();
     assert!(!first.is_empty());
     c.world.passengers.extend(first.iter().copied());
+    assert!(!c
+        .staffing_audit()
+        .iter()
+        .any(|s| s.ends_with("/ 0 conflicts")));
     c.service_staff();
     assert!(c.world.services.sites[&library]
         .crew()
