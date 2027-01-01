@@ -2,6 +2,7 @@
 use super::*;
 use serde_json::{json, Value};
 use std::time::Instant;
+mod baseline;
 
 const YEAR: u64 = super::super::lives::YEAR as u64;
 

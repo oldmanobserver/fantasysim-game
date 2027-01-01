@@ -1,0 +1,111 @@
+//! Reproducible CPU control for the rendered probes. Excludes disk I/O.
+use super::*;
+use crate::meadow::{
+    metro,
+    province::Extent,
+    settlers::{Camp, Scenario},
+};
+const CAP: [u32; 5] = [36, 12, 16, 30, 24];
+
+fn camp(days: u32) -> Result<City, String> {
+    let mut c = City::new_game(46, CAP);
+    c.world.camp = Some(Camp::new(
+        Scenario::Wilderness,
+        &mut c,
+        tile(38, 48).unwrap(),
+        1,
+    )?);
+    for _ in 0..days * 720 {
+        c.step();
+    }
+    Ok(c)
+}
+#[test]
+fn reference_sites_have_different_workloads() -> Result<(), String> {
+    let start = camp(0)?;
+    let settled = camp(30)?;
+    assert_eq!(start.world.camp.as_ref().unwrap().home.beams, 0);
+    let h = &settled.world.camp.as_ref().unwrap().home;
+    assert!(h.beams > 0 && h.labour_hours > 0);
+    let (w, c) = world(false, false, false)?;
+    for i in 0..6 {
+        let t = w.town(&c, i);
+        assert!(t.total.people > 0 && t.world.economy.conserved());
+    }
+    Ok(())
+}
+
+fn sample_town(label: &str, c: City, ring: Option<Realm>) -> Result<(), String> {
+    for pass in ["first", "repeat"] {
+        let mut active = c.clone();
+        let mut linked = if ring.is_some() {
+            Some(world(false, false, false)?.0)
+        } else {
+            None
+        };
+        let before = active.world.ticks;
+        let mut times = Vec::with_capacity(120);
+        for _ in 0..120 {
+            let start = Instant::now();
+            if let Some(r) = linked.as_mut() {
+                r.step(&mut active);
+            } else {
+                active.step();
+            }
+            times.push(start.elapsed().as_nanos() as u64);
+        }
+        assert_eq!(active.world.ticks - before, 120);
+        let now = Instant::now();
+        let bytes = if let Some(r) = linked.as_ref() {
+            r.bytes(&active)?
+        } else {
+            active.encode()?
+        };
+        let save = now.elapsed().as_micros();
+        let mut loaded = c.clone();
+        let now = Instant::now();
+        let (restore, people) = if let Some(r) = linked.as_ref() {
+            let (again, other) = Realm::parse(&bytes, &active)?.activate(3)?;
+            let elapsed = now.elapsed().as_micros();
+            let mut total = 0;
+            for i in 0..6 {
+                let t = r.town(&active, i);
+                assert!(t.world == again.town(&other, i).world);
+                total += t.total.people;
+            }
+            (elapsed, total)
+        } else {
+            loaded.restore(&bytes)?;
+            let elapsed = now.elapsed().as_micros();
+            assert!(active.world == loaded.world);
+            (elapsed, active.total.people)
+        };
+        times.sort_unstable();
+        let per_minute = 60e9 * 120.0 / (times.iter().sum::<u64>() as f64 * 720.);
+        println!(
+            "BASELINE {}",
+            json!({"scenario":label,"pass":pass,"seed":active.world.seed,"start_tick":before,"end_weather":active.weather(),"town_population":people,"camp_people":active.world.camp.as_ref().map(|k|k.people.len()),"ticks":120,"step_ns":[times[59],times[113],times[118]],"days_per_minute":per_minute,"bytes":bytes.len(),"save_us":save,"restore_us":restore})
+        );
+    }
+    Ok(())
+}
+#[test]
+#[ignore = "CPU control, run in release with --nocapture --test-threads=1"]
+fn reference_worlds() -> Result<(), String> {
+    for key in ["OBSERVER_CIV_RENT", "OBSERVER_CIV_PREPARED"] {
+        if std::env::var(key).as_deref() == Ok("on") {
+            return Err(format!("unset {key} for the control"));
+        }
+    }
+    sample_town("camp", camp(0)?, None)?;
+    sample_town("homestead", camp(30)?, None)?;
+    sample_town("match", City::league_visit(CAP, Extent::Village)?, None)?;
+    let mut m = metro(19)?;
+    for _ in 0..1440 {
+        m.step();
+    }
+    assert!(m.total.people >= 10_000 && !m.world.finance.unlimited);
+    sample_town("metro", m, None)?;
+    let (r, c) = world(false, false, false)?;
+    sample_town("six", c, Some(r))
+}
