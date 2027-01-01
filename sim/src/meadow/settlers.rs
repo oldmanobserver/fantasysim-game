@@ -1,0 +1,368 @@
+//! Optional landing party. Founders reserve resident IDs before any permanent lots exist.
+use super::{lives, City, Id, PLANE};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Scenario {
+    Wilderness,
+    Homesteaders,
+    Merchants,
+    Religious,
+    Refugees,
+    Sponsored,
+}
+
+impl Scenario {
+    pub const ALL: [Self; 5] = [
+        Self::Wilderness,
+        Self::Homesteaders,
+        Self::Merchants,
+        Self::Religious,
+        Self::Refugees,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Wilderness => "Wilderness expedition",
+            Self::Homesteaders => "Homesteaders",
+            Self::Merchants => "Merchant expedition",
+            Self::Religious => "Religious settlement",
+            Self::Refugees => "Refugees",
+            Self::Sponsored => "Sponsored colony",
+        }
+    }
+    fn cargo(self) -> Result<Stores, String> {
+        let mut s = Stores {
+            food: 30,
+            water: 12,
+            fuel: 4,
+            seed: 4,
+            tools: 2,
+            tents: 2,
+            cloth: 3,
+            ..Default::default()
+        };
+        match self {
+            Self::Wilderness => {}
+            Self::Refugees => {
+                s.food = 12;
+                s.tools = 1;
+                s.tents = 1;
+                s.seed = 1;
+                s.cloth = 1;
+            }
+            Self::Religious => {
+                s.food = 36;
+                s.cloth = 6;
+            }
+            Self::Homesteaders => {
+                s.food = 72;
+                s.seed = 20;
+                s.wagons = 1;
+                s.horses = 2;
+                s.fodder = 28;
+                s.timber = 12;
+            }
+            Self::Merchants => {
+                s.food = 120;
+                s.wagons = 2;
+                s.horses = 2;
+                s.fodder = 42;
+                s.cloth = 60;
+                s.tools = 10;
+            }
+            Self::Sponsored => {
+                return Err("Dispatch people and cargo from a real settlement".into())
+            }
+        }
+        Ok(s)
+    }
+}
+
+// One food portion or bundle weighs 1 kg, water is in litres, fodder in
+// 8 kg horse-days, tools 3 kg, tents 10 kg, timber 5 kg per carried piece.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Stores {
+    pub food: u32,
+    pub water: u32,
+    pub fuel: u32,
+    pub seed: u32,
+    pub tools: u32,
+    pub tents: u32,
+    pub horses: u32,
+    pub wagons: u32,
+    pub fodder: u32,
+    pub cloth: u32,
+    pub timber: u32,
+}
+impl Stores {
+    pub fn kg(self) -> u64 {
+        let mut sum = 0;
+        for (count, mass) in [
+            (self.food, 1),
+            (self.water, 1),
+            (self.fuel, 1),
+            (self.seed, 1),
+            (self.tools, 3),
+            (self.tents, 10),
+            (self.fodder, 8),
+            (self.cloth, 1),
+            (self.timber, 5),
+        ] {
+            sum += u64::from(count) * mass;
+        }
+        sum
+    }
+    pub fn capacity(self, adults: usize) -> u64 {
+        22 * adults as u64 + 500 * u64::from(self.wagons.min(self.horses))
+    }
+    fn values(&mut self) -> [&mut u32; 11] {
+        [
+            &mut self.food,
+            &mut self.water,
+            &mut self.fuel,
+            &mut self.seed,
+            &mut self.tools,
+            &mut self.tents,
+            &mut self.horses,
+            &mut self.wagons,
+            &mut self.fodder,
+            &mut self.cloth,
+            &mut self.timber,
+        ]
+    }
+    fn withdraw(&mut self, mut requested: Self) -> Result<(), String> {
+        let mut remaining = *self;
+        for (held, units) in remaining.values().into_iter().zip(requested.values()) {
+            *held = held.checked_sub(*units).ok_or("Insufficient supplies")?;
+        }
+        *self = remaining;
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Skill {
+    Foraging,
+    Carpentry,
+    Gardening,
+    AnimalCare,
+    Learning,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Settler {
+    pub family: u64,
+    pub name: String,
+    pub ancestry: u8,
+    pub age_days: u32,
+    pub skill: Skill,
+    pub clothing: bool,
+}
+impl Settler {
+    pub fn adult(&self) -> bool {
+        self.age_days >= lives::span(self.ancestry).grown
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Camp {
+    pub scenario: Scenario,
+    pub site: Id,
+    pub people: BTreeMap<u64, Settler>,
+    /// Shared founding property, separated by place of custody.
+    pub stores: Stores,
+    pub cargo: Stores,
+    pub hours: u32,
+    pub pitched: u32,
+}
+impl Camp {
+    fn party(
+        scenario: Scenario,
+        site: Id,
+        people: BTreeMap<u64, Settler>,
+        cargo: Stores,
+    ) -> Result<Self, String> {
+        let adults = people.values().filter(|p| p.adult()).count();
+        if site >= PLANE
+            || adults == 0
+            || cargo.wagons > cargo.horses
+            || cargo.wagons as usize > adults
+            || cargo.kg() > cargo.capacity(adults)
+        {
+            return Err("Check campsite, carriers, drivers and team capacity".into());
+        }
+        Ok(Self {
+            scenario,
+            site,
+            people,
+            cargo,
+            stores: Stores::default(),
+            hours: 0,
+            pitched: 0,
+        })
+    }
+    pub fn new(
+        scenario: Scenario,
+        city: &mut City,
+        site: Id,
+        ancestry: u8,
+    ) -> Result<Self, String> {
+        if ancestry == 0
+            || !city.world.economy.residents.is_empty()
+            || city.world.economy.next_id != 0
+        {
+            return Err("Choose a founding heritage and unoccupied map".into());
+        }
+        let grown = lives::span(ancestry).grown;
+        let people = ["Mira", "Ren", "Pip", "Rowan", "Tess", "Vale"]
+            .into_iter()
+            .enumerate()
+            .map(|(i, first)| {
+                let family = if i < 3 { 1 } else { 4 };
+                let skill = [
+                    Skill::Foraging,
+                    Skill::Carpentry,
+                    Skill::Learning,
+                    Skill::Gardening,
+                    Skill::AnimalCare,
+                    Skill::Learning,
+                ][i];
+                let age_days = if skill == Skill::Learning {
+                    grown / 3
+                } else {
+                    grown + (5 + i as u32) * lives::YEAR
+                };
+                let name = format!("{} {}", first, if family == 1 { "Reed" } else { "Birch" });
+                (
+                    i as u64 + 1,
+                    Settler {
+                        family,
+                        name,
+                        ancestry,
+                        age_days,
+                        skill,
+                        clothing: scenario != Scenario::Refugees || i != 0,
+                    },
+                )
+            })
+            .collect();
+        let party = Self::party(scenario, site, people, scenario.cargo()?)?;
+        city.world.economy.next_id = *party.people.last_key_value().unwrap().0;
+        Ok(party)
+    }
+    pub fn split(
+        &mut self,
+        household: u64,
+        destination: Id,
+        stock: Stores,
+    ) -> Result<Camp, String> {
+        let mut people = self.people.clone();
+        people.retain(|_, p| p.family == household);
+        if !self
+            .people
+            .values()
+            .any(|p| p.family != household && p.adult())
+        {
+            return Err("An adult must remain".into());
+        }
+        let away = Self::party(Scenario::Sponsored, destination, people, stock)?;
+        self.stores.withdraw(stock)?;
+        self.people.retain(|_, p| p.family != household);
+        Ok(away)
+    }
+    fn unload(&mut self) -> bool {
+        if self.cargo == Stores::default() {
+            return false;
+        }
+        let mut effort = 22;
+        for (stored, packed) in self.stores.values().into_iter().zip(self.cargo.values()) {
+            let amount = (*packed).min(effort);
+            *packed -= amount;
+            *stored += amount;
+            effort -= amount;
+        }
+        true
+    }
+    fn pitch(&mut self) -> bool {
+        if self.stores.tents == 0 {
+            return false;
+        }
+        self.stores.tents -= 1;
+        self.pitched += 1;
+        true
+    }
+    pub fn advance_hour(&mut self, _city: &City) {
+        self.hours += 1;
+        if !self.unload() {
+            self.pitch();
+        }
+    }
+    pub fn summary(&self) -> String {
+        format!(
+            "{} / {} people / {} kg packed / {} meals",
+            self.scenario.label(),
+            self.people.len(),
+            self.cargo.kg(),
+            self.stores.food
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    pub(super) fn camp(s: Scenario) -> (City, Camp) {
+        let mut city = City::new_game(13, [1; 5]);
+        let camp = Camp::new(s, &mut city, 4500, 1).unwrap();
+        (city, camp)
+    }
+    #[test]
+    fn founders() {
+        for s in Scenario::ALL {
+            let (mut city, mut c) = camp(s);
+            assert!(Camp::new(s, &mut city, 4500, 1).is_err());
+            let stock = c.cargo;
+            while c.unload() {}
+            assert_eq!(c.stores, stock);
+            assert!(!c.unload());
+            while c.pitch() {}
+            assert_eq!(c.pitched, stock.tents);
+            assert_eq!(c.stores.tents, 0);
+            let bytes = serde_json::to_vec(&c).unwrap();
+            assert_eq!(c, serde_json::from_slice(&bytes).unwrap());
+        }
+    }
+    #[test]
+    fn colony_conserves() {
+        let (_, mut c) = camp(Scenario::Homesteaders);
+        while c.unload() {}
+        let start = c.clone();
+        assert!(c
+            .split(
+                1,
+                81,
+                Stores {
+                    food: 999,
+                    ..Default::default()
+                }
+            )
+            .is_err());
+        assert_eq!(start, c);
+        let out = c
+            .split(
+                1,
+                81,
+                Stores {
+                    food: 10,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(out.people.len() + c.people.len(), start.people.len());
+        assert_eq!(out.cargo.food + c.stores.food, start.stores.food);
+    }
+}

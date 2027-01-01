@@ -10,6 +10,7 @@ pub mod organic;
 #[cfg(test)]
 mod prosperity;
 pub mod province;
+pub mod settlers;
 pub mod sports;
 pub mod survey;
 pub mod venues;
@@ -319,6 +320,8 @@ pub struct World {
     zoning: zoning::Zoning,
     policies: [u8; 4],
     origins: BTreeMap<Id, u8>,
+    #[serde(default)]
+    pub camp: Option<settlers::Camp>,
     pub seed: u32,
     pub ticks: u64,
     pub economy: Economy,
@@ -347,6 +350,7 @@ impl City {
     pub fn new(seed: u32, capacity: [u32; 5]) -> Self {
         Self {
             world: World {
+                camp: None,
                 capital: Default::default(),
                 journey: None,
                 civics: Default::default(),
@@ -1002,6 +1006,12 @@ impl City {
             }
         }
         self.world.ticks += 1;
+        if self.world.ticks.is_multiple_of(30) {
+            if let Some(mut camp) = self.world.camp.take() {
+                camp.advance_hour(self);
+                self.world.camp = Some(camp);
+            }
+        }
         let wounds = &mut self.world.wilds.militia.wounded;
         if !wounds.is_empty() {
             let before = wounds.len();
