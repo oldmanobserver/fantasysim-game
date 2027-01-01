@@ -161,6 +161,15 @@ impl City {
                 r.ancestry = 1 << index;
             }
         }
+        // Declared showroom inventory for this authored visit. Each installation
+        // withdraws one frame, including the chronically crowded home.
+        let workshop = at(56, 47);
+        c.world.economy.production.deposit(
+            workshop,
+            crate::meadow::economy::production::Good::Bed,
+            4,
+            c.day(),
+        );
         for night in 0..7 {
             match night {
                 0 => c.welcome_relatives(at(63, 47), 1)?,

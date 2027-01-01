@@ -734,6 +734,12 @@ impl City {
             lines.push(format!("Children at home   {children}"))
         }
         lines.push(format!("Now   {}", self.daily_action(id)));
+        lines.push(self.coat_history(id));
+        let (bed, joy) = self.sleep_report(id);
+        lines.push(format!(
+            "{bed} / morale {joy} / {}",
+            self.sleeping_plan(r.home)
+        ));
         if r.blocked {
             lines.push("Waiting for a reachable route".into());
         }

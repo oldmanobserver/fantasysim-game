@@ -157,7 +157,11 @@ impl City {
         if cash < goal {
             format!("Saving for bed  {cash} / {goal}")
         } else {
-            "Preparing a permanent bed".into()
+            if self.bed_supplier(home).is_none() {
+                format!("Waiting for a local bed / {BED_PRICE} crowns")
+            } else {
+                format!("Ordering bed / {BED_PRICE} crowns")
+            }
         }
     }
     fn bed_budget(&self, home: Id) -> i64 {
@@ -200,12 +204,45 @@ impl City {
         }
         self.furnish_bed(home, 0)
     }
+    fn bed_supplier(&self, home: Id) -> Option<Id> {
+        let district = self.freight_district(home)?;
+        let p = &self.world.economy.production;
+        p.lots
+            .values()
+            .filter(|lot| lot.good == economy::production::Good::Bed)
+            .map(|lot| lot.place)
+            .find(|&site| {
+                self.freight_district(site) == Some(district)
+                    && self.world.enterprises.open(site)
+                    && self.staffed(site)
+                    && p.available(site, economy::production::Good::Bed) > 0
+                    && self
+                        .world
+                        .finance
+                        .firms
+                        .get(&site)
+                        .is_some_and(|a| a.cash <= finance::LIMIT - BED_PRICE)
+            })
+    }
     fn furnish_bed(&mut self, home: Id, reserve: i64) {
+        let Some(site) = self.bed_supplier(home) else {
+            return;
+        };
         let goal = self.bed_budget(home) + reserve;
         let f = &mut self.world.finance;
         if let Some(a) = f.households.get_mut(&home).filter(|a| a.cash >= goal) {
+            if !self
+                .world
+                .economy
+                .production
+                .take_goods(site, economy::production::Good::Bed, 1)
+            {
+                return;
+            }
             a.cash -= BED_PRICE;
-            f.outside += BED_PRICE;
+            let seller = f.firms.get_mut(&site).unwrap();
+            seller.cash += BED_PRICE;
+            seller.sales += BED_PRICE;
             self.world.society.needs.entry(home).or_default().furnished += 1;
         }
     }
@@ -218,12 +255,28 @@ fn urban_annex_respects_available_floor_and_savings() -> Result<(), String> {
     let limit = c.household_limit(home);
     let before = c.sleeping_spaces(home);
     let cash = c.world.finance.households[&home].cash;
+    let site = c.bed_supplier(home).ok_or("Missing supplier")?;
+    let stock = c
+        .world
+        .economy
+        .production
+        .available(site, economy::production::Good::Bed);
+    let balance = c.world.finance.firms[&site].cash;
     c.furnish_bed(home, cash.max(0));
     assert_eq!(c.sleeping_spaces(home), before);
     c.furnish_bed(home, 0);
     assert_eq!(c.sleeping_spaces(home), (before.0 + 1, before.1 - 1));
     assert_eq!(c.world.finance.households[&home].cash, cash - BED_PRICE);
     assert_eq!(c.household_limit(home), limit);
+    assert_eq!(c.world.finance.firms[&site].cash, balance + BED_PRICE);
+    assert_eq!(
+        c.world
+            .economy
+            .production
+            .available(site, economy::production::Good::Bed),
+        stock - 1
+    );
+    c.restore(&c.encode()?)?;
     Ok(())
 }
 #[test]
