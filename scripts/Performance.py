@@ -74,6 +74,25 @@ def ladder(data):
     return results
 
 
+def linked(data):
+    sequence = ['25000', '50000', '100000']
+    rows = re.findall(r'LINKED people=(\d+) towns=(\d+) routes=(\d+) samples=48 p50_us=(\d+) p95_us=(\d+)', data)
+    stages = re.findall(r'REGIONAL people=(\d+) local_p95_us=(\d+) regional_p95_ns=(\d+) dispatch_ns=(\d+)', data)
+    if [r[0] for r in rows] != sequence or [r[0] for r in stages] != sequence:
+        raise ValueError('Missing linked population or economy measurements')
+    result = {}
+    for (people, towns, routes, median, tail), (_, local, region, dispatch) in zip(rows, stages):
+        if towns != routes or int(towns) < 2 or int(median) > int(tail):
+            raise ValueError('Invalid trading ring')
+        prefix = f'linked.{people}.'
+        result[prefix+'step_us.p50'] = int(median)
+        result[prefix+'step_us.p95'] = int(tail)
+        result[prefix+'towns_us.p95'] = int(local)
+        result[prefix+'regional_us.p95'] = int(region)/1000
+        result[prefix+'dispatch_us'] = int(dispatch)/1000
+    return result
+
+
 def connected(data, name):
     result = {}
     for metric, count in [('save',3), ('switch',6), ('reload',1)]:
@@ -183,6 +202,8 @@ def main():
     if args.extended:
         result.update(ladder(stress('observer-sim', ['reference_worlds', 'scale_ladder'],
                                     args.out/'scale.log')))
+        result.update(linked(stress('observer-sim', ['connected::scale::linked_populations'],
+                                    args.out/'linked.log')))
         for scene in ['six_metros', 'market_six', 'market_qhd', 'market_uhd']:
             result.update(connected(stress('observer-preview', [scene], args.out/(scene+'.log')), scene))
         result.update(visits(stress('observer-preview',['busy_visits'],args.out/'visits.log')))
@@ -207,6 +228,14 @@ def main():
 
 
 class Checks(unittest.TestCase):
+    def test_linked(self):
+        data = ''.join(f'LINKED people={p} towns=3 routes=3 samples=48 p50_us=1 p95_us=4\n'
+                       f'REGIONAL people={p} local_p95_us=3 regional_p95_ns=125 dispatch_ns=25\n'
+                       for p in (25000,50000,100000))
+        self.assertEqual(linked(data)['linked.100000.regional_us.p95'], .125)
+        with self.assertRaises(ValueError):
+            linked(data.replace('routes=3','routes=0'))
+
     def test_ladder(self):
         with self.assertRaises(ValueError):
             ladder('LADDER target=100 towns=1 start=103 p50_us=170 p95_us=264')
