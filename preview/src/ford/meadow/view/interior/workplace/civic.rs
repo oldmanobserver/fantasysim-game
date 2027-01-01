@@ -105,7 +105,7 @@ fn wings(k: Kind) -> [[Station; 4]; 2] {
         ],
         Druids => [[Tree, Lectern, Herbs, Pew], [Well, Herbs, Bowl, Exam]],
         LifeTree => [[Tree, Memorial, Tree, Pew], [Well, Tree, Herbs, Tree]],
-        Arena | Archery | RuneField | RaceTrack | Pavilion => {
+        Stadium | Arena | Archery | RuneField | RaceTrack | Pavilion => {
             unreachable!("Open grounds have no cutaway")
         }
     }

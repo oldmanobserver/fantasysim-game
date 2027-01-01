@@ -82,6 +82,7 @@ fn finished(m: &mut Mesh, k: Kind) {
     let p = V::Y * 0.088 - V::Z * 0.24;
     landmarks::crown(m, k, p);
     match k {
+        Stadium => super::interior::workplace::sports::stadium_shell(m),
         Arena => super::social::arena(m, V::Y * 0.08, 3., 3.),
         RaceTrack => sports_grounds::track(m),
         RuneField => sports_grounds::field(m),

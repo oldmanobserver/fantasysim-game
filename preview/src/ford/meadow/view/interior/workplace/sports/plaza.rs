@@ -3,7 +3,7 @@
 use super::*;
 use crate::actors::rod;
 
-fn steed(m: &mut Mesh, p: V) {
+pub(super) fn steed(m: &mut Mesh, p: V) {
     let bay = [0.43, 0.154, 0.055];
     let mane = [0.078, 0.037, 0.019];
     let quarters = p + V::new(-0.174, 0.345, 0.);
@@ -64,7 +64,7 @@ fn steed(m: &mut Mesh, p: V) {
     block(m, p + V::Y * 0.463, 0.124, 0.012, 0.173, mane);
 }
 
-fn carriage(m: &mut Mesh, r: f32) {
+pub(super) fn carriage(m: &mut Mesh, r: f32) {
     let p = V::new(0.663, 0.096, r - 0.346);
     block(m, p + V::new(0.404, -0.016, 0.), 1.419, 0.016, 0.566, ROCK);
     figures::cart(m, p, V::X, 0., false, true);

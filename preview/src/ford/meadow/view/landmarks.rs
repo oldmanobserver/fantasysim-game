@@ -67,7 +67,7 @@ pub(super) fn dome(m: &mut Mesh, p: V, r: f32, c: Color) {
 
 pub(super) fn crown(m: &mut Mesh, k: Kind, p: V) {
     match k {
-        Arena | RaceTrack | RuneField | Archery | Pavilion => {}
+        Stadium | Arena | RaceTrack | RuneField | Archery | Pavilion => {}
         Exchange | Mint | Engineering | Merchants | Cathedral | GreatForge | Runes | Vault
         | Masons | Ancestors | SacredGrove | Moonwell | Archive | Druids | LifeTree => {}
         TownHall => {

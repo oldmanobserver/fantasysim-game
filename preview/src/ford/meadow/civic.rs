@@ -202,7 +202,10 @@ pub(super) fn options(c: &mut Canvas<Button>, g: &Meadow) {
 fn civic_sport_buttons_select_each_ground_without_covering_architecture() {
     let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
     g.act(Button::Tray(3));
-    for k in services::SPORTS {
+    for k in services::SPORTS
+        .into_iter()
+        .chain([services::Kind::Stadium])
+    {
         panel::draw(&mut g);
         let ([x, y, w, h], _) = g
             .buttons

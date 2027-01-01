@@ -5,6 +5,9 @@ use super::*;
 use std::collections::BTreeMap;
 
 pub(in crate::ford::meadow::view) fn court(k: Kind, p: V) -> V {
+    if k == Kind::Stadium {
+        return p;
+    }
     if k == Arena {
         V::new(p.x * 0.945, p.y, p.z * 0.8 - 0.54)
     } else if k == Archery {
@@ -48,6 +51,15 @@ impl Frame {
         V::new(d.dot(self.right), d.y, d.dot(self.front))
     }
     fn live(self, g: &Meadow, id: Id, m: &mut Mesh) {
+        if self.kind == Kind::Stadium {
+            let first = m.0.len();
+            social::pro_match(m, g.time());
+            for v in &mut m.0[first..] {
+                let p = self.world(V::new(v[0], v[1], v[2]));
+                v[..3].copy_from_slice(&p.to_array());
+            }
+            return;
+        }
         let start = m.0.len();
         // Draw the fixture once, even when the first ticket holder is away.
         social::spectator(g, id, 0, Some(m));
@@ -142,7 +154,7 @@ impl Audience {
         let target = court(k, ticket(k, pass.seat, expanded)?);
         if let Some((tick, from)) = pass.arrival {
             let elapsed = self.tick.saturating_sub(tick) as f32 + g.clock;
-            if elapsed < 10. {
+            if elapsed < if k == Kind::Stadium { 25. } else { 10. } {
                 let at = g.city.door(site)?;
                 let mut street = walking::sample(&g.city, id as u32, Some(from), at, at, 0.).0;
                 street.y = point(at).y + g.relief.rise(street) + 0.016;
@@ -158,7 +170,11 @@ impl Audience {
             }
             self.passes.get_mut(&id)?.arrival = None;
         }
-        let focus = court(k, V::ZERO);
+        let focus = if k == Kind::Stadium {
+            -V::Z * 2.
+        } else {
+            court(k, V::ZERO)
+        };
         let delta = focus - target;
         Some((
             frame.world(target),
@@ -187,6 +203,11 @@ fn path(k: Kind, n: u32, start: V, target: V) -> Vec<V> {
     let r = k.size() as f32;
     let cross = r - 0.84;
     let side = if target.x < 0. { -1. } else { 1. };
+    if k == Kind::Stadium {
+        let mut route = vec![start, V::new(0., 0.08, r + 0.14)];
+        route.extend(super::stadium::approach(n).expect("valid stadium ticket"));
+        return route;
+    }
     let mut route = vec![start, V::new(0., 0.08, r + 0.14), V::new(0., 0.099, cross)];
     if k == Archery {
         if n >= k.capacity() {
@@ -361,14 +382,14 @@ fn match_day_places_the_actual_crowd_on_the_raised_arena() -> Result<(), String>
     g.frame_match();
     g.refresh();
     let arena = g.city.next_arena(None).unwrap();
-    let base = point(arena).y + homestead::level(&g, &Kind::Arena.cells(arena).unwrap());
+    let base = point(arena).y + homestead::level(&g, &Kind::Stadium.cells(arena).unwrap());
     world_people(&mut g);
     let audience = g.audience.borrow();
     let walkers = g.observation.walkers.borrow();
     let mut seated = 0;
     for (id, pass) in audience.passes.iter().filter(|(_, p)| p.site == arena) {
         let walker = walkers.iter().find(|w| w.id == *id).unwrap();
-        let seat = ticket(Kind::Arena, pass.seat, false).unwrap();
+        let seat = ticket(Kind::Stadium, pass.seat, false).unwrap();
         assert!((walker.feet.y - base - seat.y).abs() < 0.001);
         seated += 1;
     }

@@ -4,7 +4,7 @@
 
 Choose **New Game → House Walk** to compare five occupied homes along the far side of the street. From left to right they are a cottage, family house, manor, mansion and grand estate. Double-click each house for its cutaway. The three largest plots use the ordinary survey and handover process with savings, improvement levels and handover dates prepared for the visit.
 
-Choose **New Game → Visit Match Day** to see the Kites and Drakes play three a side. Each team has one keeper and two wings. The club supplies stand-ins for vacant places. Resume the game to watch the fixture finish at 21:00.
+Choose **New Game → Visit Match Day** to watch seven-a-side professional Skyball at 19:00. Each side has a keeper, two defenders, two midfielders and two forwards. Zoom in along the street for the locker rooms, food stalls and horse and carriage parking. Pan left to the neighborhood arena for three-a-side Skyball and the tavern across the road. The club supplies stand-ins for vacant places. Resume the game to watch the fixture finish at 21:00.
 
 Choose **New Game → Living Street**. A separate four-level town opens paused on a family home. Resume and keep the house in view until supper at about 18:24, or follow a resident to work and back. A toddler naps after lunch. Older children can go to school if a classroom is staffed, reachable, open to them and has a place available.
 
@@ -77,7 +77,7 @@ Free Play shops and workshops start paying a license after seven trading days wi
 
 ## Weekly sports
 
-During a match a spectator can pay two crowns, or five with at least 120 crowns to spare. Households keep a month of necessities and enter free if they cannot afford admission. The gate goes straight to city cash and appears once in the next statement. Refreshments go to shops. Sponsors pay for completed events based on peak attendance and regional participation when trade is open. Inspect a venue for the latest figures. A 600-crown grandstand adds 50% seating and two crowns of daily base upkeep. Reducing the crew reduces available seating.
+During a match a spectator can pay two crowns, or five with at least 120 crowns to spare. Households keep a month of necessities and enter free if they cannot afford admission. The gate goes straight to city cash and appears once in the next statement. Refreshments go to shops. Sponsors pay for completed events based on peak attendance and regional participation when trade is open. Inspect a venue for the latest figures. The professional stadium comes with permanent stands. At the smaller grounds, a 600-crown grandstand adds 50% seating and two crowns of daily base upkeep. Reducing the crew reduces available seating.
 
 Guests visiting sporting and cultural sites bring external money. The simulation groups visitors by road network. Local shops, inns and population limit arrivals. Each arrival contributes one crown to the city and spends four at a shop or eight at an inn.
 
@@ -86,6 +86,7 @@ Open **Civic > Sports & recreation**. Choose a building, check the quoted price 
 | Weekday | Local time | Building | Tiles | Cost | Seats | What to watch |
 |---|---|---|---|---:|---:|---|
 | 1 | 18:00–21:00 | Skyball arena | 3 × 3 | 800 | 64 | Kites and Drakes play 15 possessions. A full stand helps the home side. |
+| 1 | 18:00–21:00 | Skyball stadium | 10 × 10 | 4,200 | 240 | Seven players per side. Eight staff open all four stands. |
 | 2 | 19:00–21:00 | Moonbow archery range | 2 × 2 | 600 | 40 | The lowest scorer drops out after arrows 5 and 10. |
 | 3 | 17:00–20:00 | Rune capture field | 3 × 3 | 900 | 64 | Follow the Owls and Foxes through wards, instant returns and overtime. |
 | 5 | 12:00–17:00 | Grand craft pavilion | 3 × 3 | 750 | 48 | Judges award points for quality, creativity and speed over five passes. |

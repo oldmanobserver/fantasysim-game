@@ -300,7 +300,7 @@ impl Meadow {
                 target: point(id) + (V::X + V::Z) * (r - 1.) + V::Y * 0.6,
                 yaw: 0.12,
                 pitch: 0.97,
-                radius: r * 3.4,
+                radius: if r > 5. { r * 2.94 } else { r * 3.4 },
             };
             self.zoom = self.camera.radius;
         }
@@ -495,7 +495,7 @@ impl Meadow {
                     self.tool = Inspect;
                     self.frame_match();
                     self.message =
-                        "Match Day   /   Tavern across the road   /   Resume to watch".into();
+                        "Match Day   /   7v7 stadium   /   Arena and tavern to the left".into();
                     self.refresh();
                 }
                 Err(error) => self.menu.note = error,

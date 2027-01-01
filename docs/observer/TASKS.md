@@ -1,5 +1,11 @@
 # Fantasy Observer | Session tracker
 
+## Professional Skyball at Match Day
+
+Open New Game → Visit Match Day for the 10×10 stadium, then pan left for the neighborhood game. See the [weekly sports table](../../Alder-Vale.md#weekly-sports). Both grounds use the normal staff, admission, match result, local career and market systems. The stadium has 240 assigned places with aisle routes. Seven-a-side formations illustrate the match. Individual passes do not determine the score. Locker rooms and parked vehicles are scenery. Concession meals use the existing connected market logic, with no separate queues at the four stands.
+
+The observation_offscreen test renders stadium, pro_pitch, clubhouse and arena_floor. Inspect the central steps, both team rooms, and the clear route between the concessions. The standard release executable was rebuilt. Checked offscreen, without an interactive desktop session.
+
 ## House Walk and three-a-side Skyball
 
 Open New Game → House Walk. The [player guide](../../Alder-Vale.md) describes the prepared households and [Kingdom notes](Kingdom.md) list dimensions. Recheck all five normal focus distances with the observation_offscreen test. Match Day uses the existing arena lot. The two clubs have three positions each and share career results within each side. On-court movement is illustrative. Larger league grounds and individual possession simulation are open. The standard target/release executable was rebuilt and checked. No items repository changes.

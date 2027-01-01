@@ -212,6 +212,9 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
         "mansion_walk",
         "estate_floor",
         "gallery_floor",
+        "stadium",
+        "clubhouse",
+        "pro_pitch",
         "arena_floor",
         "tavern_floor",
         "regional_map",
@@ -351,13 +354,29 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
                 g.camera.target.y += 0.42;
                 g.refresh();
             }
-            "arena_floor" | "regional_map" => {
+            "stadium" | "clubhouse" | "pro_pitch" | "arena_floor" | "regional_map" => {
                 g = Meadow::from_city(City::festival([36, 12, 16, 30, 24])?);
                 g.city.open_province(province::Extent::Kingdom);
                 g.paused = true;
                 g.size = (1280, 720);
                 g.tool = Inspect;
                 g.frame_match();
+                match name {
+                    "arena_floor" => {
+                        g.camera.target = point(tile(51, 43).unwrap()) + V::new(2., 0.6, 2.);
+                        g.camera.radius = 10.2;
+                    }
+                    "clubhouse" => {
+                        g.camera.target += V::new(-3.2, 0., 7.8);
+                        g.camera.radius = 10.7;
+                    }
+                    "pro_pitch" => {
+                        g.camera.target -= V::Z * 2.;
+                        g.camera.radius = 14.4;
+                    }
+                    _ => {}
+                }
+                g.zoom = g.camera.radius;
                 g.refresh();
                 if name == "regional_map" {
                     g.region_map_action(region_map::Op::Open);
@@ -435,6 +454,9 @@ fn observation_offscreen() -> Result<(), Box<dyn std::error::Error>> {
                 | "estate_floor"
                 | "gallery_floor"
                 | "arena_floor"
+                | "stadium"
+                | "clubhouse"
+                | "pro_pitch"
                 | "tavern_floor"
                 | "bakery_floor"
                 | "underground"

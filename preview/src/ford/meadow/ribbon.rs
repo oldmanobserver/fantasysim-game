@@ -212,7 +212,7 @@ fn civic_menu(c: &mut Canvas<Button>, g: &Meadow) {
             _ => false,
         };
         let ink = if on { BG } else { WHITE };
-        c.button([24., y, 263., 25.], "", b, on);
+        c.button([24., y, 263., 23.], "", b, on);
         let x = if key.is_empty() {
             26.
         } else {
@@ -232,11 +232,14 @@ fn civic_menu(c: &mut Canvas<Button>, g: &Meadow) {
         } else {
             row(c, y, key, name, cost, b);
         }
-        y += 26.;
+        y += 24.;
     }
     c.center(155., y + 2., 1, "Sports & recreation", GOLD);
     y += 26.;
-    for k in services::SPORTS {
+    for k in services::SPORTS
+        .into_iter()
+        .chain([services::Kind::Stadium])
+    {
         row(
             c,
             y,
@@ -245,7 +248,7 @@ fn civic_menu(c: &mut Canvas<Button>, g: &Meadow) {
             &g.city.service_price(k).to_string(),
             Facility(k),
         );
-        y += 26.;
+        y += 24.;
     }
 }
 

@@ -70,6 +70,62 @@ pub(super) fn skyball(m: &mut Mesh, t: f32) {
     };
     let u = beat.fract();
     let ball = at(beat as usize).lerp(at(beat as usize + 1), u) + V::Y * (1.72 * u * (1. - u));
+    draw_sides(m, t, players, ball);
+}
+
+// Two backs, two wide midfielders, two attacking wings and a keeper.
+// Both sides move upfield together and retreat as possession turns.
+fn stadium_positions(t: f32) -> [V; 14] {
+    std::array::from_fn(|i| {
+        let s = if i % 2 == 0 { -1. } else { 1. };
+        let role = i / 2;
+        let lane = if role % 2 == 0 { 1. } else { -1. };
+        let push = (t * 0.46).sin();
+        let run = (t * 1.1 + i as f32 * 0.7).sin();
+        let (x, z) = match role {
+            0 => (s * (5.06 + 0.18 * run), 0.68 * (t * 0.77 + s).sin()),
+            1 | 2 => (
+                s * 3.84 + 0.65 * push + 0.18 * run,
+                lane * (1.75 + 0.26 * run),
+            ),
+            3 | 4 => (
+                s * 1.48 + 1.5 * push + 0.37 * run,
+                lane * (2.94 + 0.30 * run),
+            ),
+            _ => (
+                -s * 1.32 + 1.45 * push + 0.3 * run,
+                lane * (0.65 + 0.21 * run),
+            ),
+        };
+        V::new(x, 0.14 + 0.19 * (t * 1.77 + i as f32).sin().abs(), z - 2.)
+    })
+}
+pub(super) fn professional(m: &mut Mesh, t: f32) {
+    let players = stadium_positions(t);
+    let path = [0, 2, 6, 8, 12, 10, 14, 1, 5, 9, 7, 11, 13, 15];
+    let beat = t * 1.03;
+    let at = |k: usize| match path[k % path.len()] {
+        14 => V::new(5.8, 1.30, -2.),
+        15 => V::new(-5.8, 1.30, -2.),
+        i => players[i] + V::Y * 0.57 + V::X * if i % 2 == 0 { 0.21 } else { -0.21 },
+    };
+    let u = beat.fract();
+    let ball = at(beat as usize).lerp(at(beat as usize + 1), u) + V::Y * (3.7 * u * (1. - u));
+    draw_sides(m, t, players, ball);
+}
+#[test]
+fn full_teams_stay_clear_of_each_other_and_the_terraces() {
+    for tick in 0..2000 {
+        let players = stadium_positions(tick as f32 / 10.);
+        for (i, a) in players.iter().enumerate() {
+            assert!(a.x.abs() < 5.45 && (a.z + 2.).abs() < 3.55);
+            for b in &players[..i] {
+                assert!((a.x - b.x).hypot(a.z - b.z) > 0.55, "{tick} {a:?} {b:?}");
+            }
+        }
+    }
+}
+fn draw_sides<const N: usize>(m: &mut Mesh, t: f32, players: [V; N], ball: V) {
     for (i, p) in players.into_iter().enumerate() {
         let color = if i % 2 == 0 {
             [0.91, 0.035, 0.11]

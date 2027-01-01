@@ -2,6 +2,11 @@
 //! real additional places rather than repeating the original ticket indices.
 use super::*;
 mod audience;
+mod forecourt;
+mod stadium;
+pub(in crate::ford::meadow::view) fn stadium_shell(m: &mut Mesh) {
+    stadium::draw(m);
+}
 mod plaza;
 pub(in crate::ford::meadow) use audience::Audience;
 
@@ -14,6 +19,10 @@ pub(in crate::ford::meadow::view) fn frame(m: &mut Mesh, start: usize, k: Kind) 
 
 pub(in crate::ford::meadow::view) fn finish(m: &mut Mesh, k: Kind, expanded: bool, staffed: bool) {
     let start = m.0.len();
+    if k == Kind::Stadium {
+        forecourt::draw(m, staffed);
+        return;
+    }
     equipment(m, k, expanded);
     frame(m, start, k);
     plaza::draw(m, k, expanded, staffed);
@@ -116,6 +125,9 @@ impl Gallery {
     }
 }
 pub(in crate::ford::meadow::view) fn ticket(k: Kind, n: u32, expanded: bool) -> Option<V> {
+    if k == Kind::Stadium {
+        return stadium::seat(n);
+    }
     if n >= k.capacity() {
         return (expanded && n < k.capacity() * 3 / 2)
             .then(|| Gallery::new(k).seat(k, n - k.capacity()));

@@ -455,7 +455,23 @@ fn terrace(g: &Meadow, m: &mut Mesh, start: usize, cells: &[Id], front: Option<I
         let q = point(road);
         let edge = q.clamp(lo, hi);
         let out = (q - edge).normalize_or_zero();
-        let threshold = edge + out;
+        let mut threshold = edge + out;
+        let mut width = 0.77;
+        if cells.len() == 100
+            && g.city
+                .world
+                .services
+                .sites
+                .get(&cells[0])
+                .is_some_and(|s| s.kind == services::Kind::Stadium)
+        {
+            let across = V::new(out.z, 0., -out.x);
+            let offset = (threshold - c).dot(across);
+            if offset.abs() <= 1.01 {
+                threshold -= across * offset;
+                width = 3.65;
+            }
+        }
         let gap = level - g.relief.rise(threshold + out * 0.46);
         if gap > 0.075 {
             g.streets
@@ -472,9 +488,9 @@ fn terrace(g: &Meadow, m: &mut Mesh, start: usize, cells: &[Id], front: Option<I
                 block(
                     m,
                     p,
-                    if out.x == 0. { 0.77 } else { run },
+                    if out.x == 0. { width } else { run },
                     h + 0.1,
-                    if out.z == 0. { 0.77 } else { run },
+                    if out.z == 0. { width } else { run },
                     [0.52, 0.44, 0.33],
                 );
             }

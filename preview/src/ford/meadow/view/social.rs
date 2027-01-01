@@ -321,6 +321,9 @@ pub(super) fn package(m: &mut Mesh, dwarf: bool) {
         block(m, p + V::Z * (0.15 * s), 0.39, 0.435, 0.055, CREAM);
     }
 }
+pub(super) fn pro_match(m: &mut Mesh, t: f32) {
+    athletes::professional(m, t);
+}
 pub(super) fn spectator(g: &Meadow, id: Id, seat: u32, m: Option<&mut Mesh>) -> Option<(V, V)> {
     let site = g.city.world.services.sites.get(&id)?;
     let cells = site.kind.cells(id)?;
