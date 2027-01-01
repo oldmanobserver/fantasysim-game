@@ -32,11 +32,13 @@ impl Civic {
         } else {
             0.
         };
-        let roster = service
+        let mut roster: Vec<_> = service
             .crew()
             .iter()
             .enumerate()
-            .filter_map(|(slot, &id)| {
+            .map(|(slot, &id)| (id, slot))
+            .chain(g.city.civic_guests(site))
+            .filter_map(|(id, slot)| {
                 let r = g.city.world.economy.residents.get(&id)?;
                 let arrived =
                     r.target == Some(site) && r.at == gate && r.next == gate && !r.blocked;
@@ -46,6 +48,14 @@ impl Civic {
                 .then_some((id, slot))
             })
             .collect();
+        if let Some(v) = g.visit.filter(|v| v.site == site && v.leaving) {
+            if let Some(slot) = v
+                .guest_slot
+                .filter(|_| !roster.iter().any(|&(id, _)| id == v.person))
+            {
+                roster.push((v.person, slot));
+            }
+        }
         Some(Self {
             center: center + V::Y * (level + 0.128),
             front,
@@ -119,6 +129,46 @@ impl Civic {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn readers_and_librarians_use_separate_stations() -> Result<(), String> {
+        let mut city = City::new(46, [36, 12, 16, 30, 24]);
+        let site = tile(48, 46).unwrap();
+        let road = site + 2 * SIDE;
+        city.edit(road, road + 20, Road);
+        city.edit(road + SIDE, road + SIDE + 20, Homes);
+        city.place_service(site, Kind::Library)?;
+        while city.minute() < 836 {
+            city.step();
+        }
+        let (guest, _) = city.civic_guests(site).next().unwrap();
+        let mut g = Meadow::from_city(city);
+        g.paused = true;
+        g.start_observing(guest);
+        g.update_visit(guest, 0.);
+        assert_eq!(room_for(&g), Some(site));
+        let scene = Civic::new(&g, 0).unwrap();
+        assert_eq!(scene.roster.len(), 4);
+        let mut points: Vec<V> = Vec::new();
+        for &(person, _) in &scene.roster {
+            let mut feet = V::ZERO;
+            let mut dir = V::ZERO;
+            scene.pose(&g, person, &mut feet, &mut dir).unwrap();
+            assert!(points.iter().all(|&p| (p - feet).length() > 0.5));
+            points.push(feet);
+        }
+        world_people(&mut g);
+        assert_eq!(
+            g.observation
+                .walkers
+                .borrow()
+                .iter()
+                .filter(|w| w.id == guest)
+                .count(),
+            1
+        );
+        Ok(())
+    }
+
     #[test]
     fn a_librarian_walks_to_a_real_working_wing() -> Result<(), String> {
         let mut city = City::new(46, [36, 12, 16, 30, 24]);

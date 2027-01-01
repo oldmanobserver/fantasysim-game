@@ -12,6 +12,7 @@ enum Event {
     Left(Id),
     Friend(u64),
     Farewell(u64),
+    Gathering(services::Kind),
     Hungry,
     Fed,
     Gave(u64),
@@ -69,6 +70,13 @@ pub struct Journals {
 }
 
 impl Journals {
+    pub(super) fn gathered(&mut self, id: u64, kind: services::Kind, day: u64) {
+        if let Some(page) = self.pages.get_mut(&id) {
+            if !page.events.contains(&(day, Event::Gathering(kind))) {
+                page.note(day, Event::Gathering(kind));
+            }
+        }
+    }
     pub(super) fn meetings(&self, id: u64) -> u32 {
         self.pages.get(&id).map_or(0, |p| p.meetings)
     }
@@ -398,6 +406,7 @@ impl City {
             Left(j) => format!("Left job at {}", self.street_address(j)),
             Friend(f) => format!("Met {}", self.resident_name(f)),
             Farewell(_) => "A friend moved away".into(),
+            Gathering(kind) => format!("Attended a gathering at the {}", kind.label()),
             Hungry => "Short of food".into(),
             Fed => "Pantry refilled".into(),
             Gave(f) => format!("Fed {}", self.resident_name(f)),

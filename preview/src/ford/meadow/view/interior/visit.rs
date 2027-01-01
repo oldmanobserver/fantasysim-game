@@ -21,6 +21,7 @@ pub(in crate::ford::meadow) struct Visit {
     pub leaving: bool,
     pub action: &'static str,
     checkout: bool,
+    guest_slot: Option<usize>,
 }
 
 impl Meadow {
@@ -45,7 +46,7 @@ impl Meadow {
             if let Some(service) = self.city.world.services.sites.get(&site) {
                 return !service.kind.is_sport()
                     && service.progress == 6
-                    && service.crew().contains(&id)
+                    && (service.crew().contains(&id) || self.city.civic_guest(id, site))
                     && self.city.service_road(site) == Some(r.at);
             }
             self.city
@@ -103,6 +104,10 @@ impl Meadow {
                 0.
             },
             checkout: checkout.is_some(),
+            guest_slot: self
+                .city
+                .civic_guests(site)
+                .find_map(|(who, slot)| (who == id).then_some(slot)),
         });
         v.action = action;
         v.leaving = false;
@@ -195,11 +200,17 @@ fn gesture(kind: Use, task: &'static str, time: f32, moving: bool, sleep: f32) -
             V::new(0.43 + 0.08 * cycle, 0.94, 0.12 + 0.055 * cycle),
             true,
         ),
-        "Working the forge" | "Cutting stone" | "Mining ore" => (
+        "Practicing hammer strokes" | "Working the forge" | "Cutting stone" | "Mining ore" => (
             V::new(0.41 - 0.13 * cycle, 1.16 + 0.38 * cycle, 0.095),
             true,
         ),
-        "Teaching" | "Preparing lessons" => (V::new(0.5, 1.28 + 0.13 * cycle, 0.22), false),
+        "Joining a vigil" | "Remembering loved ones" => (V::new(0.19, 1.13, 0.07), false),
+        "Teaching"
+        | "Preparing lessons"
+        | "Presenting a petition"
+        | "Discussing local stories"
+        | "Sharing family stories"
+        | "Comparing craft techniques" => (V::new(0.5, 1.28 + 0.13 * cycle, 0.22), false),
         "Feeding a child"
         | "Helping a child wash"
         | "Playing with a child"
@@ -207,6 +218,9 @@ fn gesture(kind: Use, task: &'static str, time: f32, moving: bool, sleep: f32) -
             V::new(0.49 + 0.06 * cycle, 0.77 + 0.07 * cycle, 0.091),
             false,
         ),
+        "Listening to petitions"
+        | "Watching a forge demonstration"
+        | "Learning about seedlings" => (V::new(0.23, 0.93, 0.18), false),
         "Getting ready for bed" => (V::new(0.32, 1.05, 0.11), false),
         "Washing" | "Washing with help" => (
             V::new(0.32 - 0.14 * cycle, 1.23 + 0.27 * cycle, 0.09),

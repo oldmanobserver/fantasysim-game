@@ -2,6 +2,7 @@
 //! in farm stock until pickup. Demolition writes off stock explicitly.
 use super::*;
 mod daily;
+mod gatherings;
 mod habits;
 fn is_zero(v: &u64) -> bool {
     *v == 0
@@ -17,6 +18,8 @@ pub struct Economy {
     pub(super) life: venues::StreetLife,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) habits: BTreeMap<u64, habits::Habit>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) guests: BTreeMap<u64, gatherings::Guest>,
     pub relief: Relief,
     pub short_shifts: bool,
     pub shift_harvest: u64,
@@ -139,6 +142,13 @@ impl City {
                 .filter(|s| !s.kind.is_sport())
                 .map(|s| (t, s))
         }) {
+            if self.civic_guest(id, site) {
+                return if r.at == r.next && self.service_road(site) == Some(r.at) {
+                    self.guest_task(id, service.kind)
+                } else {
+                    "To a civic gathering"
+                };
+            }
             if r.at == r.next && self.service_road(site) == Some(r.at) {
                 service.kind.task()
             } else {
@@ -853,9 +863,10 @@ impl City {
         // Count demand already walking to each market. This is a shopping
         // estimate, never a transfer: meals leave the ledger only on pickup.
         let mut expected = BTreeMap::<Id, u32>::new();
+        let relief_ordered = e.relief.ordered;
         let allowance = |home: Id, stock: &BTreeMap<Id, u32>| {
             let count = self.family(home).0;
-            if e.relief.ordered > 0
+            if relief_ordered > 0
                 || network_for(self, home)
                     .and_then(|d| needs.get(&d))
                     .is_some_and(|row| row[0] > 0)
@@ -900,6 +911,7 @@ impl City {
         let mut booked = BTreeMap::new();
         let mut arrivals = Vec::new();
         let mut plans = BTreeMap::new();
+        let mut gathered = Vec::new();
         if advance && (outings || !events.is_empty()) {
             for t in e
                 .residents
@@ -946,6 +958,7 @@ impl City {
         }
 
         let estate_staff = self.estate_workers();
+        self.plan_sessions(&mut e, advance, &heads, &estate_staff);
         for (&id, r) in &mut e.residents {
             let home = r.home;
             if advance {
@@ -1021,6 +1034,22 @@ impl City {
                 }
             }
 
+            if let Some(g) = e.guests.get_mut(&id) {
+                if let Some(gate) = self.service_road(g.site) {
+                    if let Some(next) = self.route_step(r.at, gate, false) {
+                        r.target = Some(g.site);
+                        r.next = next;
+                        r.blocked = false;
+                        if advance && r.at == gate && !g.arrived {
+                            g.arrived = true;
+                            let kind = self.world.services.sites[&g.site].kind;
+                            gathered.push((id, kind));
+                        }
+                        continue;
+                    }
+                }
+                e.guests.remove(&id);
+            }
             // Keep household supply trips and duty ahead of lessons.
             if !classrooms.is_empty()
                 && r.job.is_none()
@@ -1311,6 +1340,9 @@ impl City {
             e.life
                 .play(self.day(), self.minute(), &arenas, &e.residents, self);
         }
+        for (id, kind) in gathered {
+            self.world.journals.gathered(id, kind, self.day());
+        }
         for (who, home, site) in arrivals {
             if !arenas.contains(&site) {
                 e.habits.entry(who).or_default().visit(site);
@@ -1343,6 +1375,12 @@ impl City {
             e.life
                 .visit(who, home, site, self.day(), vendor, &mut self.world);
         }
+        e.guests.retain(|id, g| {
+            e.residents
+                .get(id)
+                .is_some_and(|r| r.target == Some(g.site))
+                && !public_shifts.contains_key(id)
+        });
         debug_assert!(e.conserved());
         if !advance {
             self.world.careers.retain(&e);
@@ -1542,6 +1580,7 @@ impl City {
             .habits
             .iter()
             .all(|(&id, h)| e.residents.contains_key(&id) && h.valid())
+            || !self.valid_guests()
             || !e.life.valid(self)
             || e.tool_use.iter().any(|&n| n > 4)
             || e.spares > 1000

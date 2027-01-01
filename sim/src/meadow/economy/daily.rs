@@ -73,7 +73,10 @@ impl City {
         };
         let minute = self.minute();
         if let Some(service) = self.world.services.sites.get(&site) {
-            if service.kind.is_sport() || self.service_road(site) != Some(r.at) {
+            if self.civic_guest(id, site)
+                || service.kind.is_sport()
+                || self.service_road(site) != Some(r.at)
+            {
                 return action;
             }
             if service.progress != 6 || service.staffing == 2 {
