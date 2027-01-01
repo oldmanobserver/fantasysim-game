@@ -810,6 +810,22 @@ impl City {
         };
         format!("{}   {role}   {wins}/{starts} wins", s.name())
     }
+    /// Map local participants to their live competition slot, preserving alternating sides.
+    pub fn active_players(&self) -> BTreeMap<u64, (Id, usize)> {
+        let mut active = BTreeMap::new();
+        for (&site, book) in &self.world.economy.life.ledgers {
+            if !self.fixture_live(site) {
+                continue;
+            }
+            let count = if book.wings.is_empty() { 4 } else { 2 };
+            for (slot, &who) in book.roster[..count].iter().chain(&book.wings).enumerate() {
+                if who != 0 && self.world.economy.residents.contains_key(&who) {
+                    active.insert(who, (site, slot));
+                }
+            }
+        }
+        active
+    }
     pub fn venue_attendance(&self, id: Id) -> u32 {
         let Some(place) = self.door(id) else { return 0 };
         self.world
@@ -1220,6 +1236,14 @@ mod tests {
         let b = &c.world.economy.life.ledgers[&id];
         let lineup = [b.roster[..2].to_vec(), b.wings.clone()].concat();
         assert_eq!(lineup.len(), count);
+        let players = c.active_players();
+        for (i, who) in lineup.iter().enumerate() {
+            assert_eq!(players.get(who), Some(&(id, i)));
+        }
+        assert_eq!(
+            players.values().filter(|(site, _)| *site == id).count(),
+            count
+        );
         assert!(lineup.iter().all(|&who| who != 0), "{lineup:?}");
         c.restore(&c.encode()?)?;
         while c.minute() < 1260 {

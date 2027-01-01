@@ -36,10 +36,35 @@ impl City {
                 .count();
             c.people.len()
         });
+        let here = self.district_number();
+        let mut travelling = BTreeSet::new();
+        let mut visiting = 0;
+        for (origin, id, map, _) in self
+            .regional_drivers()
+            .into_iter()
+            .chain(self.regional_riders())
+        {
+            if !travelling.insert((origin, id)) {
+                conflicts += 1;
+            }
+            if map == here && origin != here {
+                visiting += 1;
+            }
+        }
+        let playing = self.active_players();
+        conflicts += playing
+            .keys()
+            .filter(|&&id| travelling.contains(&(here, id)))
+            .count();
         let mut report = vec![
             format!("{} in town / {camp} in camp", w.economy.residents.len()),
             format!("{posts} sites / {} staff", staff.len()),
             format!("{vacant} open posts / {conflicts} conflicts"),
+            format!("{} playing / {visiting} visiting", playing.len()),
+            format!(
+                "{} travelling from here",
+                travelling.iter().filter(|(home, _)| *home == here).count()
+            ),
         ];
         if let Some(c) = &w.camp {
             report.push(c.summary());
