@@ -45,7 +45,7 @@ impl Province {
 
 #[cfg(test)]
 fn populated(n: u16) -> Result<City, String> {
-    let base = City::festival([36, 12, 16, 30, 24])?;
+    let base = City::neighborhood_match([36, 12, 16, 30, 24])?;
     let mut c = base.clone();
     c.open_province(Extent::Legendary);
     let p = c.province.as_mut().unwrap();

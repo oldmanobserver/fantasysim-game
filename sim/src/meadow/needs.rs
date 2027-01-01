@@ -50,7 +50,7 @@ fn institution(k: Kind) -> &'static str {
         Kitchen | Shelter => "Social welfare",
         Exchange | Merchants => category(Commerce),
         Moonwell | Druids => category(Clinic),
-        Arena | RaceTrack | RuneField | Archery | Pavilion => "Sports",
+        Arena | Stadium | RaceTrack | RuneField | Archery | Pavilion => "Sports",
         Library | Academy | Archive | Runes | Engineering => "Research",
     }
 }

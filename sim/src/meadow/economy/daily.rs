@@ -33,7 +33,7 @@ fn service_task(kind: services::Kind, slot: usize, minute: u16, served: u32) -> 
         Shelter => ("Preparing sleeping places", "Checking the sleeping bays"),
         Ancestors => ("Preparing the gallery", "Tending the lamps"),
         Moonwell => ("Preparing observation notes", "Recording observations"),
-        Arena | RaceTrack | RuneField | Archery | Pavilion => {
+        Arena | Stadium | RaceTrack | RuneField | Archery | Pavilion => {
             ("Checking the grounds", "Closing the grounds")
         }
     };

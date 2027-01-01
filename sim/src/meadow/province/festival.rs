@@ -4,6 +4,13 @@ use super::*;
 
 impl City {
     pub fn festival(capacity: [u32; 5]) -> Result<Self, String> {
+        Self::match_town(capacity, true)
+    }
+    #[cfg(test)]
+    pub(crate) fn neighborhood_match(capacity: [u32; 5]) -> Result<Self, String> {
+        Self::match_town(capacity, false)
+    }
+    fn match_town(capacity: [u32; 5], professional: bool) -> Result<Self, String> {
         let mut city = Self::new(46, capacity);
         city.welcome_all_peoples();
         let at = |x, z| tile(x, z).unwrap();
@@ -21,9 +28,38 @@ impl City {
         }
         let arena = at(51, 43);
         city.place_service(arena, services::Kind::Arena)?;
+        let stadium = at(56, 36);
+        if professional {
+            city.edit(at(66, 46), at(85, 46), Road);
+            city.place_service(stadium, services::Kind::Stadium)?;
+            for (kind, x, z, u, v) in [
+                (Road, 32, 54, 85, 54),
+                (Road, 32, 47, 32, 53),
+                (Road, 85, 47, 85, 53),
+                (Road, 63, 47, 63, 53),
+                (Homes, 33, 51, 62, 53),
+                (Homes, 64, 47, 84, 49),
+                (Homes, 64, 51, 84, 53),
+                (Farms, 68, 42, 79, 45),
+                (Commerce, 52, 47, 53, 48),
+                (Commerce, 80, 44, 83, 45),
+                (Homes, 34, 42, 43, 45),
+            ] {
+                if city.edit(at(x, z), at(u, v), kind) == 0 {
+                    return Err(format!("Unavailable match site {x},{z}"));
+                }
+            }
+        }
         let tavern = at(50, 47);
         while city.minute() < 1140 {
             city.step();
+        }
+        if professional && (!city.fixture_live(stadium) || city.venue_attendance(stadium) == 0) {
+            return Err(format!(
+                "Stadium unavailable {:?} people {}",
+                city.venue_lines(stadium),
+                city.total.people
+            ));
         }
         if !city.fixture_live(arena)
             || city.venue_attendance(arena) == 0
@@ -49,6 +85,10 @@ impl City {
 fn match_and_tavern_share_a_playable_evening() -> Result<(), String> {
     let mut city = City::festival([36, 12, 16, 30, 24])?;
     let arena = city.next_arena(None).unwrap();
+    assert_eq!(arena, tile(56, 36).unwrap());
+    assert!(city.fixture_live(tile(51, 43).unwrap()));
+    assert!(city.venue_attendance(arena) >= 100);
+    assert!(city.venue_attendance(tile(51, 43).unwrap()) > 0);
     let tavern = city
         .venue_ids()
         .into_iter()

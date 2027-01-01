@@ -76,6 +76,9 @@ impl Sport {
         }
     }
     pub fn from_kind(k: services::Kind) -> Option<Self> {
+        if k == services::Kind::Stadium {
+            return Some(Self::Skyball);
+        }
         Self::ALL.into_iter().find(|s| s.kind() == k)
     }
 }

@@ -110,7 +110,7 @@ struct Ledger {
     roster: [u64; 4],
     // Alternating Kites and Drakes. Zero denotes a club stand-in.
     #[serde(default)]
-    wings: [u64; 4],
+    wings: Vec<u64>,
     #[serde(default)]
     completed: u64,
     #[serde(default)]
@@ -252,15 +252,17 @@ impl StreetLife {
                     for (slot, who) in entrants[..local].iter_mut().zip(eligible.by_ref()) {
                         *slot = who;
                     }
-                    l.wings = [0; 4];
+                    l.wings.clear();
                     if sport == Sport::Skyball {
+                        let pro = city.world.services.sites[&arena].kind == services::Kind::Stadium;
+                        l.wings.resize(if pro { 12 } else { 4 }, 0);
                         for (i, wing) in l.wings.iter_mut().enumerate() {
                             if i % 2 < local {
                                 *wing = eligible.next().unwrap_or_default();
                             }
                         }
                     }
-                    selected.extend(l.wings);
+                    selected.extend(l.wings.iter().copied());
                     selected.extend(entrants);
                     l.roster = entrants;
                     if sport != Sport::Skyball {
@@ -323,7 +325,12 @@ impl StreetLife {
                         alliances::NAMES[guest],
                     );
                 }
-                for (i, who) in l.roster.into_iter().chain(l.wings).enumerate() {
+                for (i, who) in l
+                    .roster
+                    .into_iter()
+                    .chain(l.wings.iter().copied())
+                    .enumerate()
+                {
                     let i = if sport == Sport::Skyball { i % 2 } else { i };
                     if who != 0 && residents.contains_key(&who) {
                         let stats = self.careers.entry(who).or_default();
@@ -381,7 +388,18 @@ impl StreetLife {
                     && l.returning <= l.visitors
                     && l.receipts <= l.visitors
                     && l.spectators <= l.visitors
-                    && l.peak <= 144
+                    && l.peak
+                        <= if city
+                            .world
+                            .services
+                            .sites
+                            .get(&id)
+                            .is_some_and(|s| s.kind == services::Kind::Stadium)
+                        {
+                            240
+                        } else {
+                            144
+                        }
                     && l.gate_day <= city.day()
                     && (0..=finance::LIMIT).contains(&l.gate)
                     && (0..=11 * i64::from(l.peak)).contains(&l.partner)
@@ -394,6 +412,19 @@ impl StreetLife {
                     && l.roster.iter().enumerate().all(|(i, &who)| {
                         who == 0 || (who <= e.next_id && !l.roster[..i].contains(&who))
                     })
+                    && (l.wings.is_empty()
+                        || l.wings.len()
+                            == if city
+                                .world
+                                .services
+                                .sites
+                                .get(&id)
+                                .is_some_and(|s| s.kind == services::Kind::Stadium)
+                            {
+                                12
+                            } else {
+                                4
+                            })
                     && l.wings.iter().enumerate().all(|(i, &who)| {
                         who == 0
                             || (city.sport_at(id) == Some(Sport::Skyball)
@@ -601,11 +632,9 @@ impl StreetLife {
 
 impl City {
     pub fn is_arena(&self, id: Id) -> bool {
-        self.world
-            .services
-            .sites
-            .get(&id)
-            .is_some_and(|s| s.kind == services::Kind::Arena && s.progress == 6)
+        self.world.services.sites.get(&id).is_some_and(|s| {
+            matches!(s.kind, services::Kind::Arena | services::Kind::Stadium) && s.progress == 6
+        })
     }
     pub fn arena_open(&self, id: Id) -> bool {
         self.is_arena(id)
@@ -613,8 +642,8 @@ impl City {
             && self.service_road(id).is_some()
     }
     pub fn venue_kind(&self, id: Id) -> &'static str {
-        if let Some(sport) = self.sport_at(id) {
-            sport.kind().label()
+        if self.sport_at(id).is_some() {
+            self.world.services.sites[&id].kind.label()
         } else {
             kind(id)
         }
@@ -776,8 +805,14 @@ impl City {
                     lines.push(format!("Day {}   {state}   {region}", b.cup_day));
                     if sport == Sport::Skyball {
                         lines.push(format!(
-                            "Kites {} - {} Drakes   3v3",
-                            b.score[0], b.score[1]
+                            "Kites {} - {} Drakes   {}",
+                            b.score[0],
+                            b.score[1],
+                            if site.kind == services::Kind::Stadium {
+                                "7v7"
+                            } else {
+                                "3v3"
+                            }
                         ));
                     } else {
                         lines.extend(b.contest.lines(sport));
@@ -1096,17 +1131,15 @@ mod tests {
 
     #[test]
     fn skyball_sides_share_the_result() -> Result<(), String> {
-        let mut c = City::festival([36, 12, 16, 30, 24])?;
+        verify_teams(City::neighborhood_match([36, 12, 16, 30, 24])?, 6)?;
+        verify_teams(City::festival([36, 12, 16, 30, 24])?, 14)
+    }
+
+    fn verify_teams(mut c: City, count: usize) -> Result<(), String> {
         let id = c.next_arena(None).unwrap();
         let b = &c.world.economy.life.ledgers[&id];
-        let lineup = [
-            b.roster[0],
-            b.roster[1],
-            b.wings[0],
-            b.wings[1],
-            b.wings[2],
-            b.wings[3],
-        ];
+        let lineup = [b.roster[..2].to_vec(), b.wings.clone()].concat();
+        assert_eq!(lineup.len(), count);
         assert!(lineup.iter().all(|&who| who != 0), "{lineup:?}");
         c.restore(&c.encode()?)?;
         while c.minute() < 1260 {
@@ -1125,7 +1158,7 @@ mod tests {
 
     #[test]
     fn spectators_eat_from_the_connected_stall() -> Result<(), String> {
-        let mut c = City::festival([36, 12, 16, 30, 24])?;
+        let mut c = City::neighborhood_match([36, 12, 16, 30, 24])?;
         let arena = c.next_arena(None).unwrap();
         let shop = tile(50, 47).unwrap();
         let mut e = std::mem::take(&mut c.world.economy);

@@ -76,9 +76,12 @@ pub enum Kind {
     RuneField,
     Archery,
     Pavilion,
+    Stadium,
 }
 use Kind::*;
-/// Dedicated municipal grounds, ordered by their introduction in the guide.
+const STADIUM_SIDE: Id = 10;
+/// Expandable local grounds, ordered by their introduction in the guide.
+/// The professional stadium already includes its complete seating bowl.
 pub const SPORTS: [Kind; 5] = [Arena, Archery, RuneField, RaceTrack, Pavilion];
 pub const ALL: [Kind; 15] = [
     TownHall, Bank, Granary, Hospital, University, Guild, Temple, Library, Academy, Forge, Grove,
@@ -109,6 +112,9 @@ impl Kind {
         )
     }
     pub fn is_sport(self) -> bool {
+        self == Stadium || self.supports_grandstand()
+    }
+    pub fn supports_grandstand(self) -> bool {
         SPORTS.contains(&self)
     }
 
@@ -134,6 +140,7 @@ impl Kind {
             Grove => "Elven grove",
             Watch => "Watch house",
             Arena => "Skyball arena",
+            Stadium => "Skyball stadium",
             RaceTrack => "Drake racing grounds",
             RuneField => "Rune capture field",
             Archery => "Moonbow archery range",
@@ -173,6 +180,7 @@ impl Kind {
             Grove => "Elven healing and culture",
             Watch => "Street safety",
             Arena => "Hosts Skyball matches",
+            Stadium => "Professional Skyball for 240 spectators",
             RaceTrack => "Hosts drake races",
             RuneField => "Hosts rune capture matches",
             Archery => "Hosts moonbow contests",
@@ -202,6 +210,7 @@ impl Kind {
             return 3;
         }
         match self {
+            Stadium => STADIUM_SIDE,
             Arena | RaceTrack | RuneField | Pavilion | TownHall | Hospital | University
             | Academy | Forge | Grove => 3,
             _ => 2,
@@ -212,6 +221,7 @@ impl Kind {
             return 4;
         }
         match self {
+            Stadium => 8,
             University | Hospital | Academy | RaceTrack => 4,
             TownHall | Forge | Grove | Guild | Pavilion | RuneField => 3,
             _ => 2,
@@ -232,6 +242,7 @@ impl Kind {
             Grove => 580,
             Watch => 270,
             Arena => 800,
+            Stadium => 4200,
             RaceTrack => 1600,
             RuneField => 900,
             Archery => 600,
@@ -264,6 +275,7 @@ impl Kind {
             University | Library | Temple | Fire | Watch => 75,
             Hospital => 1000,
             Forge | Grove => 60,
+            Stadium => 240,
             Arena | RuneField => 64,
             RaceTrack => 96,
             Archery => 40,
@@ -358,7 +370,7 @@ impl Kind {
             Archive => "Copying records",
             Druids => "Preparing herbs",
             LifeTree => "Tending the Tree of Life",
-            Arena | RaceTrack | RuneField | Archery | Pavilion => "Preparing the grounds",
+            Arena | Stadium | RaceTrack | RuneField | Archery | Pavilion => "Preparing the grounds",
         }
     }
 }
@@ -381,7 +393,7 @@ impl City {
             return None;
         }
         sites
-            .range(i.saturating_sub(2 * (SIDE + 1))..=i)
+            .range(i.saturating_sub((STADIUM_SIDE - 1) * (SIDE + 1))..=i)
             .find_map(|(&root, s)| {
                 let d = s.kind.size();
                 (floor(i) == floor(root)
@@ -539,6 +551,15 @@ impl City {
         )
     }
     pub fn fit_grandstand(&mut self, id: Id) -> Result<(), String> {
+        if self
+            .world
+            .services
+            .sites
+            .get(&id)
+            .is_some_and(|s| s.kind == Stadium)
+        {
+            return Err("The professional stadium already has full stands.".into());
+        }
         if self.sport_at(id).is_none() || self.world.services.sites[&id].grandstand {
             return Err("Select a completed sports ground without a stand.".into());
         }
@@ -941,7 +962,7 @@ impl City {
                     && (s.progress == 0 || s.road.is_some())
                     && s.bonus <= 35
                     && (s.bonus == 0 || (s.served > 0 && s.staff == s.kind.required()))
-                    && (!s.grandstand || s.kind.is_sport())
+                    && (!s.grandstand || s.kind.supports_grandstand())
                     && s.staffing <= 2
                     && s.staff
                         <= match s.staffing {
@@ -1266,5 +1287,51 @@ fn civic_workers_travel_to_the_actual_gate_and_return() -> Result<(), String> {
         .values()
         .any(|r| r.target == Some(library)));
     loaded.restore(&loaded.encode()?)?;
+    Ok(())
+}
+
+#[test]
+fn professional_stadium_reserves_all_rows_and_caps_a_full_crew() -> Result<(), String> {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let at = |x, z| tile(x, z).unwrap();
+    let site = at(52, 36);
+    assert!(Stadium.cells(at(115, 36)).is_none());
+    assert!(Stadium.cells(at(52, 115)).is_none());
+    assert_eq!(Stadium.cells(at(114, 114)).unwrap().len(), 100);
+    assert!(Stadium.is_sport() && !Stadium.supports_grandstand());
+    assert!(Arena.supports_grandstand());
+    c.edit(at(32, 46), at(65, 46), Road);
+    c.edit(at(36, 47), at(58, 49), Homes);
+    assert!(c.service_preview(at(52, 37), Stadium).is_err());
+    let cells = c.service_preview(site, Stadium)?;
+    assert_eq!(cells.len(), 100);
+    c.place_service(site, Stadium)?;
+    for p in cells {
+        assert_eq!(c.service_at(p), Some(site));
+        assert_eq!(c.service_at(p + PLANE), None);
+    }
+    assert!(c.service_preview(at(61, 45), Arena).is_err());
+    assert_eq!(c.service_at(at(62, 45)), None);
+    assert_eq!(c.edit(at(61, 45), at(61, 45), Homes), 0);
+    for _ in 0..100 {
+        c.step();
+    }
+    assert_eq!(c.sport_at(site), Some(sports::Sport::Skyball));
+    assert!(c.sport_open(site));
+    assert_eq!(c.world.services.sites[&site].staff, Stadium.required());
+    assert_eq!(c.world.services.sites[&site].stadium_seats(), 240);
+    let saved = c.encode()?;
+    assert!(c.fit_grandstand(site).is_err());
+    assert_eq!(saved, c.encode()?);
+    c.restore(&saved)?;
+    assert!(c.valid_services());
+    c.world.services.sites.get_mut(&site).unwrap().grandstand = true;
+    assert!(!c.valid_services());
+    c.world.services.sites.get_mut(&site).unwrap().grandstand = false;
+    c.cycle_staffing(site)?;
+    assert_eq!(c.world.services.sites[&site].stadium_seats(), 30);
+    c.cycle_staffing(site)?;
+    assert!(!c.sport_open(site));
+    assert_eq!(c.world.services.sites[&site].stadium_seats(), 0);
     Ok(())
 }
