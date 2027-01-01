@@ -63,6 +63,33 @@ fn populated(n: u16) -> Result<City, String> {
     }
     Ok(c)
 }
+/// Compare the identical stadium, village streets and farm layout on two map extents.
+/// Measure the road itinerary rather than multiplying straight-line coordinates.
+#[test]
+fn land_and_distance_control() -> Result<(), String> {
+    let mut rows = Vec::new();
+    for extent in [Extent::Village, Extent::County] {
+        let mut c = City::league_visit([36, 12, 16, 30, 24], extent)?;
+        let home = c.district_number();
+        let other = home + 1;
+        let area = |town: &City| (0..PLANE).filter(|&i| town.vacant_ground(i, Farms)).count();
+        let free = area(&c) + area(c.regional_city(other).unwrap());
+        let people = c.region_totals();
+        let legs = c.journey_path(home, other).unwrap().len() - 1;
+        let trips = c.regional_links().len();
+        let bytes = c.encode()?.len();
+        let before = std::time::Instant::now();
+        c.enter_district(other)?;
+        c.enter_district(home)?;
+        println!("{}m / {} people / {} free farm cells / {} crossings / {} road cells / {} min before waits / {} bytes / {} us two switches",extent.metres(),people.1,free,trips,legs,legs*2,bytes,before.elapsed().as_micros());
+        assert!(free > 0 && trips > 0 && legs > 0);
+        rows.push((people, legs, trips, bytes));
+    }
+    let (a, b) = (rows[0], rows[1]);
+    assert_eq!((a.0, a.1, a.2), (b.0, b.1, b.2));
+    assert!(b.3.abs_diff(a.3) < a.3 / 10);
+    Ok(())
+}
 #[test]
 fn same_books_across_worker_counts() -> Result<(), String> {
     let mut c = populated(7)?;
