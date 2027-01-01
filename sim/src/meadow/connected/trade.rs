@@ -824,14 +824,26 @@ impl Realm {
             .and_then(|id| c.world.economy.stock.get(&id).copied())
             .unwrap_or_default()
     }
-    /// Finish all independent city work before matching any orders. Small
-    /// settlements stay on the calling thread to avoid thread startup costs.
+    /// A ring of medium towns can outweigh one large town. Send each
+    /// independent background town to the shared pool when combined work
+    /// justifies it, leaving the calling thread free for the active town.
+    fn parallel_towns(&self) -> bool {
+        self.towns
+            .iter()
+            .flatten()
+            .map(|c| c.world.economy.residents.len() + c.world.plots.len() / 2)
+            .sum::<usize>()
+            >= 1000
+    }
     pub fn step(&mut self, live: &mut City) -> bool {
+        self.advance_towns(live, self.parallel_towns())
+    }
+    fn advance_towns(&mut self, live: &mut City, parallel: bool) -> bool {
         let book = &mut self.book;
         book.tick += 1;
         let daily = book.tick.is_multiple_of(DAY);
         let mut active_held = 0;
-        let parallel = self.towns.iter().flatten().any(|c| c.total.people >= 1000);
+
         let changed = workers::scope(parallel, |scope| {
             for (slot, m) in self.towns.iter_mut().zip(&mut book.members) {
                 // Count one contracted shipment per customer and reserve space
@@ -882,7 +894,6 @@ impl Realm {
                     market.focus = m.frontier.plan.specialty;
                 }
                 if let Some(c) = slot {
-                    let large = c.total.people >= 1000;
                     let mut run = move || {
                         let r = &mut m.away;
                         let e = &c.world.economy;
@@ -895,7 +906,7 @@ impl Realm {
                         r.produced += c.world.economy.produced - produced;
                         r.consumed += c.world.economy.consumed - consumed;
                     };
-                    if let Some(scope) = scope.filter(|_| large) {
+                    if let Some(scope) = scope {
                         scope.spawn(move |_| run());
                     } else {
                         run();
@@ -2080,4 +2091,25 @@ pub(super) mod tests {
         w.stage(&b)?;
         Ok(())
     }
+}
+#[test]
+fn mixed_background_work_matches_ordered_towns() -> Result<(), String> {
+    let mut r = Realm::create(145);
+    let mut c = super::super::metro(1)?;
+    for _ in 0..480 {
+        c.step();
+    }
+    assert!(c.total.people < 1000);
+    r.add(tests::village(), None)?;
+    for _ in 0..4 {
+        r.add(c.clone(), None)?;
+    }
+    let (mut r, mut live) = r.activate(0)?;
+    assert!(r.parallel_towns());
+    let (mut reference, mut city) = r.stage(&live)?.activate(0)?;
+    for _ in 0..12 {
+        assert_eq!(r.step(&mut live), reference.advance_towns(&mut city, false));
+    }
+    assert!(r.bytes(&live)? == reference.bytes(&city)?);
+    Ok(())
 }
