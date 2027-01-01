@@ -68,6 +68,7 @@ pub struct LotStock {
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Production {
+    sheds: BTreeSet<Id>,
     patches: BTreeMap<Id, BTreeMap<Good, Patch>>,
     next: u64,
     pub lots: BTreeMap<u64, LotStock>,
@@ -136,6 +137,7 @@ impl Production {
             })
     }
     pub(super) fn retain(&mut self, sites: &BTreeMap<Id, Use>) {
+        self.sheds.retain(|id| sites.contains_key(id));
         self.lots.retain(|_, l| {
             if sites.contains_key(&l.place) {
                 true
@@ -229,7 +231,8 @@ impl Production {
                 (
                     id,
                     u32::from(plot.width) * u32::from(plot.depth) * 4
-                        + c.world.enterprises.storage_bonus(id),
+                        + c.world.enterprises.storage_bonus(id)
+                        + 16 * u32::from(self.sheds.contains(&id)),
                 )
             })
             .collect();
@@ -286,6 +289,9 @@ impl Production {
                 self.harvest(site, g, u16::from(limit), day, hands);
             }
 
+            if g == Timber {
+                self.sawmill(site, day);
+            }
             // next shift
         }
     }
@@ -337,4 +343,67 @@ fn rain_spares_stored_grain() {
         p.weather(day, true, &BTreeMap::from([(3, 2)]));
     }
     assert_eq!((p.available(3, Grain), p.lost), (2, 3));
+}
+
+impl Production {
+    fn use_units(&mut self, site: Id, g: Good, mut n: u16) -> bool {
+        if self.available(site, g) < u32::from(n) {
+            return false;
+        }
+        self.consumed += u64::from(n);
+        self.lots.retain(|_, l| {
+            if n > 0
+                && l.place == site
+                && l.good == g
+                && l.reserved.is_none()
+                && l.carrier.is_none()
+            {
+                let take = n.min(l.units);
+                l.units -= take;
+                n -= take;
+            }
+            l.units > 0
+        });
+        true
+    }
+    fn sawmill(&mut self, site: Id, day: u64) {
+        if self.available(site, Axe) == 0 {
+            if self.use_units(site, Timber, 2) {
+                self.deposit(site, Axe, 1, day);
+            }
+            return;
+        }
+        if self.available(site, Boards) >= 4
+            && !self.sheds.contains(&site)
+            && self.use_units(site, Boards, 4)
+        {
+            self.sheds.insert(site);
+            return;
+        }
+        if self.available(site, Boards) < 16 && self.use_units(site, Timber, 1) {
+            self.lots.retain(|_, l| {
+                if l.place == site && l.good == Axe && l.reserved.is_none() && l.carrier.is_none() {
+                    l.quality = l.quality.saturating_sub(10);
+                    if l.quality == 0 {
+                        self.lost += 1;
+                        return false;
+                    }
+                }
+                true
+            });
+            self.deposit(site, Boards, 1, day);
+        }
+    }
+}
+#[test]
+fn sawyer_repairs_from_windfall() {
+    let mut p = Production::default();
+    p.deposit(4, Timber, 14, 1);
+    for day in 1..=12 {
+        p.sawmill(4, day);
+    }
+    assert!(p.sheds.contains(&4));
+    assert_eq!(p.available(4, Axe), 0);
+    p.sawmill(4, 13);
+    assert_eq!(p.available(4, Axe), 1);
 }
