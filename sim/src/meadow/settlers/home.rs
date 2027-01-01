@@ -14,6 +14,7 @@ pub struct Homestead {
     pub harvest: u32,
     pub moved: BTreeMap<u64, String>,
 }
+pub type FamilyMove = (Vec<(u64, Settler)>, u32);
 impl Camp {
     pub fn cabins(&self) -> u32 {
         self.home.beams / 12
@@ -67,9 +68,10 @@ impl Camp {
             let crop = h.planted * u32::from(land.soil) * factor / 500;
             let seed = crop.min(h.planted);
             self.stores.seed += seed;
-            self.stores.food += crop - seed;
+
             h.harvest += crop;
             h.planted = 0;
+            self.crop_shares(crop - seed);
             return Some(Duty::Reap);
         }
         if self.stores.food > 30 && self.stores.fuel > 1 {
@@ -80,11 +82,7 @@ impl Camp {
         }
         None
     }
-    pub fn move_in(
-        &mut self,
-        capacity: u32,
-        rule: crate::meadow::ZoneRule,
-    ) -> Option<(Vec<(u64, Settler)>, u32)> {
+    pub fn move_in(&mut self, capacity: u32, rule: crate::meadow::ZoneRule) -> Option<FamilyMove> {
         let family = self.people.values().next()?.family;
         let ids: Vec<_> = self
             .people
@@ -100,6 +98,7 @@ impl Camp {
         }
         let provisions = self.stores.food.min(ids.len() as u32);
         self.stores.food -= provisions;
+        let provisions = provisions + self.village.grain.remove(&family).unwrap_or_default();
         let moved = ids
             .into_iter()
             .map(|id| {
@@ -120,9 +119,11 @@ fn shelter_and_migration() {
     assert_eq!(c.cabins(), 2);
     assert!(c.home.labour_hours >= 24 && c.home.harvest > 0 && c.stores.seed > 0);
     let eligible = city.zone_rule(4500);
+    let wages = c.village.grain.get(&1).copied().unwrap_or_default();
     let (family, meals) = c.move_in(4, eligible).unwrap();
     assert_eq!(family.len(), 3);
-    assert_eq!(meals, 3);
+    assert_eq!(meals, 3 + wages);
+    assert!(!c.village.grain.contains_key(&1));
     assert_eq!(c.people.len(), 3);
     assert_eq!(c.home.moved.len(), 3);
 }

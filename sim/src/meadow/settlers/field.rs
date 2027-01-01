@@ -108,7 +108,7 @@ impl Camp {
     }
     pub(super) fn age_stores(&mut self) {
         if self.hours > 24 {
-            let loss = self.stores.food / 14;
+            let loss = self.stores.food / if self.village.barn_beams >= 8 { 28 } else { 14 };
             self.field.spoiled += loss;
             self.stores.food -= loss;
         }

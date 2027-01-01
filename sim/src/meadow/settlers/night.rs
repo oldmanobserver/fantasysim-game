@@ -31,6 +31,8 @@ pub enum Duty {
     CutHay,
     SplitLogs,
     AwaitRescue,
+    RaiseBarn,
+    FitBench,
 }
 impl Camp {
     fn work(&mut self, city: &City, day: u32, id: u64) -> Duty {
@@ -72,6 +74,9 @@ impl Camp {
         if self.hours < 22 {
             return Duty::Rest;
         }
+        if let Some(task) = self.commission(id, day) {
+            return task;
+        }
         if let Some(task) = self.build(city, day, id) {
             return task;
         }
@@ -98,6 +103,7 @@ impl Camp {
         }
     }
     pub fn advance_hour(&mut self, city: &City) {
+        self.return_horse();
         let hour = (self.hours + 8) % 24;
         if self.winter.abandoned || self.people.is_empty() {
             return;

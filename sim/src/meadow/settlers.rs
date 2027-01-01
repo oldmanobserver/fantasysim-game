@@ -7,6 +7,8 @@ mod home;
 mod tradition;
 pub use tradition::Tradition;
 mod night;
+mod village;
+pub use village::Village;
 mod winter;
 pub use field::Field;
 pub use home::Homestead;
@@ -202,6 +204,7 @@ pub struct Camp {
     pub cared: bool,
     pub field: Field,
     pub home: Homestead,
+    pub village: Village,
     pub winter: Winter,
 }
 impl Camp {
@@ -235,6 +238,7 @@ impl Camp {
             cared: false,
             field: Field::default(),
             home: Homestead::default(),
+            village: Village::default(),
             winter: Winter::default(),
         })
     }
@@ -307,8 +311,14 @@ impl Camp {
         {
             return Err("An adult must remain".into());
         }
-        let away = Self::party(Scenario::Sponsored, destination, people, stock)?;
+        let mut away = Self::party(Scenario::Sponsored, destination, people, stock)?;
+        if self.village.loan.is_some() {
+            return Err("Wait for the borrowed team to return".into());
+        }
         self.stores.withdraw(stock)?;
+        if let Some(grain) = self.village.grain.remove(&household) {
+            away.village.grain.insert(household, grain);
+        }
         self.people.retain(|_, p| p.family != household);
         Ok(away)
     }
