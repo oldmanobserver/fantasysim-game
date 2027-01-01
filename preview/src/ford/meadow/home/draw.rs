@@ -126,9 +126,9 @@ impl Meadow {
                 (
                     240.,
                     "Tutorial Map",
-                    GuideStart,
+                    ExtendedTour,
                     "Recommended for new players",
-                    "Meet your families and build your first town.",
+                    "Follow the gold highlights to build your first road.",
                 ),
                 (
                     380.,
@@ -280,7 +280,7 @@ impl Meadow {
                 if resume {
                     "Resume town guide"
                 } else {
-                    "Tutorial Map"
+                    "Settler camp guide"
                 },
                 if resume { ContinueSettlers } else { GuideStart },
                 f == Some(c.buttons.len()),

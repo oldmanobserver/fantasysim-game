@@ -757,17 +757,35 @@ fn visit_columns_reach_all_destinations() {
     }
 }
 #[test]
-fn guided_homesteaders_launch() {
+fn guided_road_launch_from_new_game() {
     let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
     g.choose_home(Go(NewGame));
     g.home_draw();
-    assert!(g.menu.buttons[0].1 == GuideStart);
+    assert!(g.menu.buttons[0].1 == ExtendedTour);
     assert!(g
         .menu
         .buttons
         .iter()
         .map(|b| b.1)
-        .eq([GuideStart, Pick, Back]));
+        .eq([ExtendedTour, Pick, Back]));
+    let start = g.menu.buttons[0].1;
+    g.choose_home(start);
+    assert!(g.paused && g.guided() && g.settlement() && !g.menu_open());
+    assert!(g.city.world.pioneers.is_none());
+    assert_eq!(g.tray, 1);
+    let first = g.narration_line().unwrap();
+    assert_ne!(first, bells::READ);
+    g.lesson_action(Button::Tray(2));
+    assert_eq!(g.tray, 1);
+    assert_eq!(g.lesson, Some(0));
+    g.lesson_action(Button::Tool(Road));
+    assert_eq!(g.lesson, Some(1));
+    assert_ne!(g.narration_line(), Some(first));
+}
+#[test]
+fn guided_homesteaders_launch() {
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    g.choose_home(Go(NewGame));
     g.choose_home(Pick);
     assert!(g.menu.page == New);
     g.menu.landscape = Landform::Ridges;
@@ -853,7 +871,8 @@ fn capture_first_settlement() -> Result<(), Box<dyn std::error::Error>> {
     fs::create_dir_all(&out)?;
     println!("{}", out.display());
     for name in [
-        "landing", "old", "new", "party", "camp", "selected", "story", "index", "field", "examples",
+        "landing", "old", "new", "party", "camp", "selected", "story", "index", "field",
+        "examples", "dirt", "drag",
     ] {
         match name {
             "landing" => g.title_scene(),
@@ -874,6 +893,13 @@ fn capture_first_settlement() -> Result<(), Box<dyn std::error::Error>> {
             }
             "field" => g.open_field_topic(0),
             "examples" => g.open_field_topic(12),
+            "dirt" => {
+                g.title_scene();
+                g.enter(ChooseStart);
+                g.home_draw();
+                g.choose_home(g.menu.buttons[0].1);
+            }
+            "drag" => g.lesson_action(Button::Tool(Road)),
             "party" => g.choose_home(Pick),
             "camp" => g.choose_home(GuideStart),
             "selected" => g.act(Button::Follow(Focus::Person(
