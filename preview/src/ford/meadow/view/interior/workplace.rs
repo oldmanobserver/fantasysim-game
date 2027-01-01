@@ -1,6 +1,7 @@
 //! Indoor working floors. Keep the central aisle clear through to the rear
 //! pair of stations. The positions match the approach lanes used by visit.
 use super::*;
+mod civic;
 mod fittings;
 mod trade;
 use fittings::*;
@@ -11,26 +12,32 @@ const NEAR: V = V::new(-0.445, 0., 0.272);
 const COUNTER: V = V::new(0.445, 0., 0.272);
 
 pub(super) fn furnish(g: &Meadow, id: Id, m: &mut Mesh, room: Room, view: V, seed: u32) {
-    if g.city.world.services.sites.contains_key(&id)
-        || !matches!(room.kind, Commerce | Farms | Industry)
-    {
-        super::furnish(m, room, view, seed);
+    let site = g.city.world.services.sites.get(&id);
+    if site.is_none() && !matches!(room.kind, Commerce | Farms | Industry | Clinic | School) {
         return;
     }
     let start = m.0.len();
     let cloth = shell(m, room, view, seed);
-    let (grade, building, worn) = g.city.business_stage(id);
-    let trade = trade::Trade {
-        kind: room.kind,
-        venue: g.city.venue_kind(id),
-        style: room.style,
-        grade,
-        building,
-        worn,
-        secondary: seed != u32::from(id),
-        cloth,
-    };
-    trade.draw(m);
+    if let Some(site) = site {
+        civic::service(m, room, site.kind, site.staff > 0, cloth, seed);
+    } else if room.kind == Clinic {
+        civic::clinic(m, g.city.clinic_wing(id), cloth);
+    } else if room.kind == School {
+        civic::school(m, g.city.classrooms(id), cloth);
+    } else {
+        let (grade, building, worn) = g.city.business_stage(id);
+        let trade = trade::Trade {
+            kind: room.kind,
+            venue: g.city.venue_kind(id),
+            style: room.style,
+            grade,
+            building,
+            worn,
+            secondary: seed != u32::from(id),
+            cloth,
+        };
+        trade.draw(m);
+    }
     if view == V::ZERO {
         block(m, V::Y * 0.80, 1.47, 0.04, 1.25, WOOD);
     }

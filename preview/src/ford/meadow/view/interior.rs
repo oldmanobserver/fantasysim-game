@@ -440,144 +440,6 @@ fn shell(m: &mut Mesh, room: Room, view: V, seed: u32) -> Color {
     }
     cloth
 }
-fn furnish(m: &mut Mesh, room: Room, view: V, seed: u32) {
-    let start = m.0.len();
-    let cloth = shell(m, room, view, seed);
-    let q = |x, z| V::new(x, 0., z);
-    match room.kind {
-        Clinic => {
-            for x in [-0.431, 0.431] {
-                bed(m, q(x, 0.125), JADE);
-            }
-            shelf(m, q(0., -0.483), seed, false);
-            for a in [V::new(0.185, 0.005, 0.053), V::new(0.053, 0.005, 0.185)] {
-                block(m, V::new(0., 0.008, 0.301), a.x, a.y, a.z, LINEN);
-            }
-        }
-        School => {
-            for x in [-0.36, 0.36] {
-                for z in [-0.161, 0.228] {
-                    table(m, q(x, z), 0.437, 0.198, 0.239);
-                    book(m, V::new(x, 0.239, z));
-                    table(m, q(x, z + 0.194), 0.248, 0.121, 0.139);
-                }
-            }
-            block(m, q(0., -0.478), 0.96, 0.619, 0.067, WOOD);
-            block(
-                m,
-                V::new(0., 0.268, -0.44),
-                0.872,
-                0.315,
-                0.017,
-                [0.02, 0.098, 0.085],
-            );
-            for i in 0..10 {
-                block(
-                    m,
-                    V::new(-0.346 + 0.077 * i as f32, 0.319, -0.427),
-                    0.044,
-                    0.05 + noise(seed + i) * 0.19,
-                    0.008,
-                    LINEN,
-                );
-            }
-        }
-        Industry => {
-            block(m, q(-0.401, -0.316), 0.458, 0.461, 0.405, ROCK);
-            block(m, q(-0.401, -0.102), 0.331, 0.335, 0.032, INK);
-            for i in 0..5 {
-                m.ring(
-                    V::new(-0.51 + i as f32 * 0.055, 0.051, -0.074).to_array(),
-                    0.053,
-                    0.,
-                    0.113 + noise(seed + i) * 0.153,
-                    6,
-                    GLOW,
-                );
-            }
-            block(m, q(0.341, 0.105), 0.246, 0.212, 0.219, WOOD);
-            for (y, w, h) in [
-                (0.212, 0.326, 0.036),
-                (0.248, 0.144, 0.057),
-                (0.305, 0.411, 0.056),
-            ] {
-                block(m, V::new(0.341, y, 0.105), w, h, 0.169, INK);
-            }
-            table(m, q(0.32, -0.389), 0.579, 0.237, 0.294);
-            block(m, V::new(0.314, 0.294, -0.386), 0.344, 0.03, 0.036, OAK);
-            block(m, V::new(0.455, 0.295, -0.386), 0.082, 0.067, 0.125, ROCK);
-        }
-        Commerce | Farms => {
-            shelf(m, q(-0.342, -0.483), seed, false);
-            table(m, q(0., 0.272), 1.096, 0.284, 0.283);
-            if room.kind == Farms {
-                let crate_base = V::new(-0.267, 0.283, 0.259);
-                block(m, crate_base, 0.398, 0.074, 0.224, WOOD);
-                for row in 0..2 {
-                    for i in 0..4 {
-                        let v = crate_base
-                            + V::new(i as f32 * 0.092 - 0.138, 0.065, row as f32 * 0.095 - 0.048);
-                        m.ring(
-                            v.to_array(),
-                            0.047,
-                            0.028,
-                            0.062,
-                            6,
-                            if row == 0 { BRASS } else { BRICK },
-                        );
-                        block(m, v + V::Y * 0.061, 0.02, 0.019, 0.018, JADE);
-                    }
-                }
-            } else {
-                book(m, V::new(-0.296, 0.283, 0.256));
-            }
-            for i in 0..3 {
-                bottle(
-                    m,
-                    V::new(0.125 + i as f32 * 0.134, 0.283, 0.267),
-                    [JADE, BRASS, BRICK][i],
-                );
-            }
-            for x in [0.244, 0.496] {
-                m.ring(q(x, -0.337).to_array(), 0.108, 0.135, 0.296, 10, OAK);
-                m.ring(
-                    V::new(x, 0.295, -0.337).to_array(),
-                    0.136,
-                    0.,
-                    0.037,
-                    10,
-                    BRASS,
-                );
-                for y in [0.059, 0.256] {
-                    m.ring(
-                        V::new(x, y, -0.337).to_array(),
-                        0.132,
-                        0.134,
-                        0.026,
-                        10,
-                        INK,
-                    );
-                }
-            }
-        }
-        _ => {
-            bed(m, q(-0.412, -0.141), cloth);
-            shelf(m, q(0.342, -0.489), seed, true);
-            table(m, q(0.375, 0.087), 0.429, 0.349, 0.258);
-            book(m, V::new(0.314, 0.258, 0.086));
-            bottle(m, V::new(0.501, 0.258, 0.045), JADE);
-            table(m, q(0.375, 0.371), 0.203, 0.188, 0.144);
-            block(m, q(-0.414, 0.389), 0.362, 0.179, 0.176, WOOD);
-            block(m, V::new(-0.414, 0.179, 0.389), 0.381, 0.034, 0.188, OAK);
-            block(m, V::new(-0.414, 0.133, 0.481), 0.061, 0.063, 0.013, BRASS);
-        }
-    }
-    if view == V::ZERO {
-        block(m, V::Y * 0.80, 1.47, 0.04, 1.25, WOOD);
-    }
-    room.finish(m, start);
-}
-
 // Larger institutions keep the entrance and staff standard, and expose two
 // working bays flanking the aisle. Their size follows the reserved footprint.
 pub(super) fn institution(g: &Meadow, m: &mut Mesh, start: usize, id: Id, front: V) {
@@ -779,10 +641,11 @@ pub(super) fn resident(g: &Meadow, m: &mut Mesh, layer: Id) -> Option<u64> {
 #[test]
 fn cutaway_faces_the_view_and_keeps_the_working_floor() {
     let mut meshes = vec![];
-    for kind in [Homes, Clinic, School, Industry, Commerce, Farms] {
+    let g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    for kind in [Clinic, School, Industry, Commerce, Farms] {
         let mut mesh = Mesh::default();
         let room = Room::new(V::ZERO, V::ONE, kind, 0);
-        furnish(&mut mesh, room, V::Z, 74);
+        workplace::furnish(&g, 74, &mut mesh, room, V::Z, 74);
         assert!(mesh.0.len() > 500 && mesh.0.len().is_multiple_of(3));
         assert!(mesh.0.iter().all(|v| v[..3].iter().all(|n| n.is_finite())));
         assert!(!mesh
