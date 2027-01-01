@@ -13,6 +13,8 @@ pub struct Winter {
     pub animals_lost: u32,
     unfed: u32,
     pub cold_nights: u32,
+    #[serde(default)]
+    hay_cut: u32,
 }
 impl Camp {
     pub fn calendar_day(&self) -> u32 {
@@ -74,8 +76,11 @@ impl Camp {
         let reserve = if (day - 1) % 360 >= 180 { 95 } else { 4 };
         if self.stores.fodder < stock * reserve
             && (day - 1) % 360 < 270
-            && scout(city, self.site, self.site, day).is_some_and(|s| s.pasture > 10)
+            && scout(city, self.site, self.site, day).is_some_and(|s| {
+                s.pasture > 10 && self.winter.hay_cut.saturating_add(2) <= u32::from(s.pasture) * 2
+            })
         {
+            self.winter.hay_cut += 2;
             self.stores.fodder += 2;
             return Some(Duty::CutHay);
         }
@@ -88,6 +93,15 @@ impl Camp {
     }
     pub(super) fn finish_day(&mut self, city: &City, day: u32) {
         self.weather_barn(day);
+        // A full cut takes a growing month to recover. Frost arrests growth.
+        if (day - 1) % 360 < 270 {
+            if let Some(s) = scout(city, self.site, self.site, day) {
+                let capacity = u32::from(s.pasture) * 2;
+                let elapsed = (day - 1) % 360;
+                let regrowth = (elapsed + 1) * capacity / 30 - elapsed * capacity / 30;
+                self.winter.hay_cut = self.winter.hay_cut.saturating_sub(regrowth);
+            }
+        }
         let stock = self.stores.horses + self.stores.livestock.div_ceil(4);
         if self.stores.fodder < stock {
             self.winter.unfed += 1;
@@ -129,6 +143,31 @@ impl Camp {
             self.winter.short_days = 0;
         }
     }
+}
+#[test]
+fn exhausted_meadow_rests_through_frost() {
+    let (city, mut c) = tests::camp(Scenario::Homesteaders);
+    c.hours = 24;
+    c.stores.fodder = 0;
+    c.stores.horses = 1;
+    c.stores.cloth = 0;
+    c.stores.food = 15;
+    let id = *c.people.keys().next().unwrap();
+    c.site = (0..crate::meadow::PLANE)
+        .find(|&s| scout(&city, s, s, 1).is_some_and(|p| p.pasture >= 40))
+        .unwrap();
+    let cap = u32::from(scout(&city, c.site, c.site, 1).unwrap().pasture) * 2;
+    assert!(cap > 20);
+    c.winter.hay_cut = cap;
+    assert_ne!(c.prepare(&city, 1, id), Some(Duty::CutHay));
+    c.finish_day(&city, 271);
+    assert_eq!(c.winter.hay_cut, cap);
+    for day in 1..=30 {
+        c.finish_day(&city, day);
+    }
+    c.stores.horses = 1;
+    assert_eq!(c.prepare(&city, 32, id), Some(Duty::CutHay));
+    assert_eq!(c.stores.fodder, 2);
 }
 #[test]
 fn spring_and_failed_late_landing() {
