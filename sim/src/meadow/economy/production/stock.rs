@@ -163,7 +163,12 @@ impl Production {
             return false;
         };
         let from = lot.place;
-        if from == buyer || lot.reserved.is_some() || lot.carrier.is_some() {
+        if haul < 0
+            || from == buyer
+            || lot.reserved.is_some()
+            || lot.carrier.is_some()
+            || self.lots.values().any(|l| l.carrier == Some(driver))
+        {
             return false;
         }
         let price =
@@ -185,16 +190,28 @@ impl Production {
         self.sales += price as u64;
         true
     }
-    pub(super) fn arrivals(&mut self, c: &City) {
+    pub(super) fn arrivals(&mut self, c: &City, crews: &BTreeMap<Id, Vec<u64>>) {
+        let mut handled = BTreeSet::new();
         for l in self.lots.values_mut().filter(|l| l.carrier.is_some()) {
             if !c.world.plots.contains_key(&l.owner) {
                 l.owner = l.place;
                 l.carrier = None;
                 continue;
             }
+            let Some(crew) = crews.get(&l.owner) else {
+                continue;
+            };
+            let Some(&hauler) = crew
+                .iter()
+                .find(|who| Some(**who) == l.carrier && !handled.contains(*who))
+                .or_else(|| crew.iter().find(|who| !handled.contains(*who)))
+            else {
+                continue;
+            };
             if c.freight_district(l.place)
                 .is_some_and(|n| Some(n) == c.freight_district(l.owner))
             {
+                handled.insert(hauler);
                 l.place = l.owner;
                 l.carrier = None;
             }
@@ -221,10 +238,13 @@ impl Production {
                 .map(|(&key, l)| {
                     let dist = (l.place % SIDE).abs_diff(site % SIDE)
                         + (l.place / SIDE).abs_diff(site / SIDE);
-                    (i64::from(dist / 12), key)
+                    let haul = i64::from(dist / 12);
+                    let units = i64::from(l.units);
+                    let landed = units * (1 + i64::from(self.available(l.place, good) < 4)) + haul;
+                    (landed * 100 / units, landed, haul, key)
                 })
                 .min();
-            if let Some((haul, key)) = offer {
+            if let Some((_, _, haul, key)) = offer {
                 if self.sell(&mut c.world.finance, key, site, driver, haul) {
                     return;
                 }
@@ -244,6 +264,9 @@ fn paid_lot_waits_in_custody() {
     f.firms.get_mut(&2).unwrap().cash = 10;
     assert!(p.sell(f, key, 2, 1, 1));
     assert!(!p.sell(f, key, 2, 1, 1));
+    let second = p.deposit(1, Boards, 1, 1);
+    assert!(!p.sell(f, second, 2, 1, 0));
+    assert!(p.sell(f, second, 2, 2, 0));
     assert_eq!(f.firms[&1].cash + f.firms[&2].cash, 10);
     assert_eq!(p.available(1, Boards) + p.available(2, Boards), 0);
 }

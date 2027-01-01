@@ -322,7 +322,7 @@ impl Production {
     pub(super) fn shift(&mut self, c: &mut City, e: &mut Economy) {
         let day = c.day();
         self.training.retain(|id, _| e.residents.contains_key(id));
-        self.arrivals(c);
+
         self.alterations(c, e);
         let capacity = c
             .world
@@ -358,6 +358,7 @@ impl Production {
                 crews.entry(job).or_default().push(id);
             }
         }
+        self.arrivals(c, &crews);
         self.shop_day(c, &crews, e);
         let untended: Vec<_> = self
             .herds
