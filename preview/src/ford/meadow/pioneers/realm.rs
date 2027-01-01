@@ -29,6 +29,25 @@ pub(super) fn lesson(g: &Meadow, n: u8, founder: Option<u64>) -> Lesson {
 if sites==1 {"Select a nearby square. To settle it first, skip ahead to A second founding and return here later."}else{"Choose a settled district to inspect its stores and roads."},
 format!("{sites} districts settled / {people} people in the region"),away.is_some()||sites>1,12)
         }
+
+        32 => {
+            let wagons = c.wagons().len();
+            let receipt = sites(c).find_map(|k| c.last_delivery(k));
+            let done = receipt.is_some();
+            ("Get grain delivered between two districts. Markets trade when one needs food and the other can spare it. The buyer needs funds for the trip.",
+if c.region_totals().0<2 {"Open Map. Extend into adjacent land or see A second founding. Build a market on each side."}
+else if wagons>0 {"Follow the shipment. If it stalls, check the market roads at both ends."}
+else {"Match roads at the border. Connect markets, grow a surplus and provide a driver, horse and wagon."},
+receipt.unwrap_or_else(||format!("{wagons} loads in transit / no receipts yet")),done,14)
+        }
+        33 => {
+            let riders = c.regional_riders();
+            let visitors = c.regional_visitors();
+            ("Watch a resident travel between districts. A trip to a school or evening market is temporary. Settlers on an expedition move for good.",
+if c.region_totals().0<2 {"Start a second district from Map or use A second founding. Match road ends along the shared border."}
+else {"Keep a driver, horse and carriage available. Connect homes to a nearby market across the border and watch in late afternoon."},
+format!("{} riders / {} visitors at their destination", riders.len(),visitors.len()),!riders.is_empty()||!visitors.is_empty(),5)
+        }
         _ => unreachable!(),
     };
     let _ = founder;
@@ -42,6 +61,10 @@ format!("{sites} districts settled / {people} people in the region"),away.is_som
     }
 }
 
+fn sites(c: &City) -> impl Iterator<Item = u16> + '_ {
+    let side = c.region_size().map_or(0, |size| size.side());
+    (0..side * side).filter(move |&k| c.regional_city(k).is_some())
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -62,5 +85,16 @@ mod tests {
         assert!(lesson(&g, 31, None).done);
         assert_eq!(g.city.region_totals().0, 1);
         assert_eq!(g.city.district_number(), 12);
+    }
+
+    #[test]
+    fn opening_a_district_creates_no_goods_or_passengers() {
+        let mut g = town();
+        g.city.extend_town(13).unwrap();
+        for n in [32, 33] {
+            let l = lesson(&g, n, None);
+            assert!(!l.done);
+            assert!(l.hint.contains("border"));
+        }
     }
 }
