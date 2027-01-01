@@ -104,7 +104,7 @@ impl Camp {
             self.winter.unfed = 0;
         }
         self.stores.fodder = self.stores.fodder.saturating_sub(stock);
-        let (season, weather, _) = climate(day.into(), city.world.seed);
+        let (season, weather, _) = climate(day.into(), city.landscape_seed());
         let mut cold = false;
         if season == "Winter" {
             let heat = if weather == "Hard frost" { 4 } else { 2 };

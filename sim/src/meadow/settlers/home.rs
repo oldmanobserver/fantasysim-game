@@ -138,7 +138,7 @@ impl Camp {
             return Some(Duty::Sow);
         }
         if h.planted > 0 && h.harvest_day <= day {
-            let factor = climate(day.into(), city.world.seed).2 as u32;
+            let factor = climate(day.into(), city.landscape_seed()).2 as u32;
             let crop = h.planted * u32::from(land.soil) * factor / 500;
             let seed = crop.min(h.planted);
             self.stores.seed += seed;

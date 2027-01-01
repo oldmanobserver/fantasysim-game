@@ -65,7 +65,7 @@ pub fn scout(city: &City, camp: Id, site: Id, day: u32) -> Option<Survey> {
         .wrapping_mul(2654435761);
     let variety = (seed >> 28) as u8;
     let water = (wet + 45u8.saturating_sub(bank.saturating_mul(4))).saturating_sub(slope / 2);
-    let (_, weather, growth) = seasons::climate(u64::from(day.max(1)), city.world.seed);
+    let (_, weather, growth) = seasons::climate(u64::from(day.max(1)), city.landscape_seed());
     let flood = (water + if weather == "Heavy rain" { 20 } else { 0 }).saturating_sub(50);
     let soil = (35 + water / 2 + variety).saturating_sub(slope + flood / 2);
     let forest_years =

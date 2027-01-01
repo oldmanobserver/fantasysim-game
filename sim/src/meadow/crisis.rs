@@ -248,6 +248,7 @@ impl City {
         }
         let day = self.day();
         let score = self.prosperity().iter().sum::<u32>() / 4;
+        let climate_seed = self.landscape_seed();
         let w = &mut self.world;
         let Some(c) = w.finance.market.as_mut().and_then(|m| m.cycle.as_mut()) else {
             return;
@@ -255,7 +256,7 @@ impl City {
         if self.total.people > 0 && !w.finance.households.is_empty() {
             c.low = Some(c.low.unwrap_or(100).min(score));
         }
-        c.advance(day, w.seed, w.seasons.funded, w.finance.hardship > 0);
+        c.advance(day, climate_seed, w.seasons.funded, w.finance.hardship > 0);
         c.seams.retain(|id, d| {
             if d.rest > 0 {
                 d.rest -= 1;

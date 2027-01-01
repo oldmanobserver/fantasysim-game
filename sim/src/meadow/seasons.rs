@@ -22,9 +22,30 @@ pub(super) fn climate(day: u64, seed: u32) -> (&'static str, &'static str, u64) 
         _ => ("Winter", "Snow", 65),
     }
 }
+#[test]
+fn weather_belongs_to_land() -> Result<(), String> {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.found_region(province::Extent::Village);
+    let a = c.district_number();
+    let b = a + 1;
+    c.enter_district(b)?;
+    let calendar = |c: &City| {
+        (1..=360)
+            .map(|d| climate(d, c.landscape_seed()))
+            .collect::<Vec<_>>()
+    };
+    let one = calendar(c.regional_city(a).unwrap());
+    let two = calendar(&c);
+    assert_ne!(one, two);
+    c.enter_district(a)?;
+    c.restore(&c.encode()?)?;
+    assert_eq!(calendar(c.regional_city(b).unwrap()), two);
+    assert_eq!(calendar(&c), one);
+    Ok(())
+}
 impl City {
     pub fn weather(&self) -> &'static str {
-        climate(self.day(), self.world.seed).1
+        climate(self.day(), self.landscape_seed()).1
     }
     pub fn season_action(&mut self) -> Result<&'static str, String> {
         self.checkpoint();
@@ -38,7 +59,7 @@ impl City {
     }
     pub(super) fn seasons_day(&mut self) {
         let bad = self.world.crises.drought_rate().is_some()
-            || climate(self.day(), self.world.seed).2 < 100;
+            || climate(self.day(), self.landscape_seed()).2 < 100;
         let cost = self.cover_cost();
         let w = &mut self.world;
         let s = &mut w.seasons;
@@ -70,7 +91,7 @@ impl City {
             .world
             .crises
             .drought_rate()
-            .unwrap_or_else(|| climate(self.day(), self.world.seed).2);
+            .unwrap_or_else(|| climate(self.day(), self.landscape_seed()).2);
         if self.world.seasons.funded {
             rate.max(95)
         } else if self.world.cultures.benefit(2) {
@@ -82,10 +103,10 @@ impl City {
     pub fn season_lines(&self) -> Vec<String> {
         let d = self.day();
         let date = (d - 1) % YEAR;
-        let (season, weather, rate) = climate(d, self.world.seed);
+        let (season, weather, rate) = climate(d, self.landscape_seed());
         let s = &self.world.seasons;
         let next = 5 - (date % 5);
-        let (_, forecast, expected) = climate(d + next, self.world.seed);
+        let (_, forecast, expected) = climate(d + next, self.landscape_seed());
         let mut stock = [0u64; 3];
         for (id, n) in &self.world.economy.stock {
             stock[match self.world.lots[id].kind {
