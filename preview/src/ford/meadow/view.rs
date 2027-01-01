@@ -1638,14 +1638,19 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
     if layer == 0 {
         audience.prepare(g, poses.is_none().then_some(&mut m));
     }
-    let stack = interior::Stack::new(g, layer);
-    let household = interior::visit::Household::new(g, layer);
-    let stations = interior::visit::Stations::new(g, layer);
+    let focused = interior_key(g).filter(|&(site, _)| floor(site) == layer);
+    let stack = focused.and_then(|_| interior::Stack::new(g, layer));
+    let household = focused.and_then(|_| interior::visit::Household::new(g, layer));
+    let stations = focused.and_then(|_| interior::visit::Stations::new(g, layer));
     if let Some(stations) = stations.as_ref().filter(|_| poses.is_none()) {
         stations.regional_guest(g, &mut m);
     }
-    let civic = interior::visit::Civic::new(g, layer);
-    let indoors = if poses.is_none() && household.is_none() && stations.is_none() && civic.is_none()
+    let civic = focused.and_then(|_| interior::visit::Civic::new(g, layer));
+    let indoors = if focused.is_some()
+        && poses.is_none()
+        && household.is_none()
+        && stations.is_none()
+        && civic.is_none()
     {
         interior::resident(g, &mut m, layer)
     } else {
