@@ -84,6 +84,9 @@ pub struct LotStock {
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Production {
+    credit: BTreeMap<Id, (Id, i64, u64)>,
+    pub written_off: u64,
+    trading_day: u64,
     hauls: BTreeMap<u64, u64>,
     receipts: BTreeMap<Id, VecDeque<Receipt>>,
     picked: BTreeSet<u64>,
@@ -185,6 +188,13 @@ impl Production {
                 .picked
                 .iter()
                 .all(|key| self.lots.get(key).is_some_and(|l| l.carrier.is_some()))
+            && self.credit.iter().all(|(&id, &(seller, due, _))| {
+                id != seller
+                    && due > 0
+                    && due <= finance::LIMIT
+                    && c.world.plots.contains_key(&id)
+                    && c.world.plots.contains_key(&seller)
+            })
             && self.receipts.values().all(|v| {
                 v.len() <= 8
                     && v.iter()
@@ -252,6 +262,14 @@ impl Production {
             .retain(|_, client| sites.get(client) == Some(&Homes));
         self.orders.retain(|id, _| sites.get(id) == Some(&Homes));
         self.mended.retain(|id, _| sites.get(id) == Some(&Homes));
+        self.credit.retain(|buyer, (seller, amount, _)| {
+            if sites.contains_key(buyer) && sites.contains_key(seller) {
+                true
+            } else {
+                self.written_off = self.written_off.saturating_add(*amount as u64);
+                false
+            }
+        });
         self.receipts.retain(|site, _| sites.contains_key(site));
         self.finished.retain(|id, _| sites.contains_key(id));
         self.soil.retain(|id, _| sites.get(id) == Some(&Farms));
@@ -277,6 +295,9 @@ impl Production {
 impl City {
     pub fn production_summary(&self, id: Id) -> String {
         let p = &self.world.economy.production;
+        if let Some(&(seller, due, date)) = p.credit.get(&id) {
+            return format!("Owes {} to lot {} · due D{}", due, seller, date);
+        }
         if let Some((&who, _)) = p
             .hauls
             .iter()
@@ -402,6 +423,8 @@ impl Production {
         self.lessons.clear();
         self.training.retain(|id, _| e.residents.contains_key(id));
 
+        self.trading_day = day;
+        self.collect(&mut c.world.finance);
         self.alterations(c, e);
         let capacity = c
             .world

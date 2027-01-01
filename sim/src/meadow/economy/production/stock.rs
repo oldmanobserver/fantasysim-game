@@ -179,17 +179,33 @@ impl Production {
         if seller.cash > finance::LIMIT - price {
             return false;
         }
-        let Some(b) = f.firms.get_mut(&buyer).filter(|b| b.cash >= price) else {
+        let Some(b) = f.firms.get_mut(&buyer) else {
             return false;
         };
-        b.cash -= price;
-        f.firms.get_mut(&from).unwrap().cash += price;
+        let cash = price.min(b.cash.max(0));
+        if cash < price {
+            if cash < price - cash
+                || self.credit.contains_key(&buyer)
+                || !self
+                    .receipts
+                    .get(&buyer)
+                    .is_some_and(|v| v.iter().any(|r| r.from == from))
+            {
+                return false;
+            }
+            self.credit.insert(
+                buyer,
+                (from, price - cash, self.trading_day.saturating_add(7)),
+            );
+        }
+        b.cash -= cash;
+        f.firms.get_mut(&from).unwrap().cash += cash;
         let l = self.lots.get_mut(&key).unwrap();
         l.carrier = Some(driver);
-        l.price = price;
+        l.price = cash;
         self.hauls.insert(driver, key);
         l.owner = buyer;
-        self.sales += price as u64;
+        self.sales += cash as u64;
         true
     }
     pub(in crate::meadow) fn carrying(&self, id: u64) -> bool {
@@ -254,6 +270,26 @@ impl Production {
         r.blocked = next.is_none();
         r.next = next.unwrap_or(r.at);
         true
+    }
+    pub(super) fn collect(&mut self, f: &mut finance::Finance) {
+        self.credit.retain(|buyer, (seller, due, date)| {
+            if self.trading_day < *date {
+                return true;
+            }
+            let Some(a) = f.firms.get(seller) else {
+                return true;
+            };
+            let room = finance::LIMIT - a.cash;
+            let Some(b) = f.firms.get_mut(buyer) else {
+                return true;
+            };
+            let pay = (*due).min(room).min(b.cash).max(0);
+            b.cash -= pay;
+            f.firms.get_mut(seller).unwrap().cash += pay;
+            *due -= pay;
+            self.sales += pay as u64;
+            *due > 0
+        });
     }
     pub(super) fn clean_hauls(&mut self) {
         self.hauls
@@ -387,4 +423,35 @@ fn street_receipts_survive_reload_and_never_repeat() {
     let save = c.encode().unwrap();
     c.restore(&save).unwrap();
     assert!(c.validate_economy());
+}
+
+#[test]
+fn supplier_credit_requires_history_and_real_cash() {
+    let mut c = City::new(1, [1; 5]);
+    let f = &mut c.world.finance;
+    f.firms.entry(1).or_default().cash = 0;
+    f.firms.entry(2).or_default().cash = 2;
+    let mut p = Production::default();
+    let k = p.deposit(1, Boards, 2, 1);
+    assert!(!p.sell(f, k, 2, 9, 0));
+    p.receipts.entry(2).or_default().push_front(Receipt {
+        day: 1,
+        from: 1,
+        units: 1,
+        good: Boards,
+        paid: 1,
+        courier: 9,
+    });
+    assert!(p.sell(f, k, 2, 9, 0));
+    assert_eq!(f.firms[&1].cash, 2);
+    let mut p: Production = serde_json::from_slice(&serde_json::to_vec(&p).unwrap()).unwrap();
+    p.trading_day = 8;
+    p.collect(f);
+    assert_eq!(p.credit[&2].1, 2);
+    f.firms.get_mut(&2).unwrap().cash = 2;
+    p.collect(f);
+    p.collect(f);
+    assert!(p.credit.is_empty());
+    assert_eq!(f.firms[&1].cash, 4);
+    assert_eq!(f.firms[&2].cash, 0);
 }
