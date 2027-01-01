@@ -255,10 +255,15 @@ impl Economy {
     pub fn conserved(&self) -> bool {
         let stored = self.stock.values().map(|&n| n as u128).sum::<u128>();
         let carried = self
-            .residents
+            .guests
             .values()
-            .map(|r| r.basket as u128)
-            .sum::<u128>();
+            .filter(|g| g.meal && !g.arrived)
+            .count() as u128
+            + self
+                .residents
+                .values()
+                .map(|r| r.basket as u128)
+                .sum::<u128>();
         let freight = self
             .deliveries
             .values()
@@ -1210,13 +1215,18 @@ impl City {
                         r.blocked = false;
                         if advance && r.at == gate && !g.arrived {
                             g.arrived = true;
+                            if g.meal {
+                                e.consumed += 1;
+                            }
                             let kind = self.world.services.sites[&g.site].kind;
                             gathered.push((id, kind));
                         }
                         continue;
                     }
                 }
-                e.guests.remove(&id);
+                if e.guests.remove(&id).is_some_and(|g| g.meal && !g.arrived) {
+                    e.lost += 1;
+                }
             }
             // Keep household supply trips and duty ahead of lessons.
             if !classrooms.is_empty()
@@ -1553,12 +1563,14 @@ impl City {
             }
         }
         e.clear_tickets(self.world.ticks);
+        let packed = e.guests.values().filter(|g| g.meal && !g.arrived).count();
         e.guests.retain(|id, g| {
             e.residents
                 .get(id)
                 .is_some_and(|r| r.target == Some(g.site))
                 && !public_shifts.contains_key(id)
         });
+        e.lost += (packed - e.guests.values().filter(|g| g.meal && !g.arrived).count()) as u64;
         debug_assert!(e.conserved());
         if !advance {
             self.world.careers.retain(&e);

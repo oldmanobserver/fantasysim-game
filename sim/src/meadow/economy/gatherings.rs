@@ -9,6 +9,8 @@ pub(in crate::meadow) struct Guest {
     pub(super) site: Id,
     slot: u8,
     pub(super) arrived: bool,
+    #[serde(default)]
+    pub(super) meal: bool,
 }
 
 fn eligible(kind: Kind, roots: u8) -> bool {
@@ -39,6 +41,13 @@ fn tradition(kind: Kind) -> u8 {
     }
 }
 
+fn pack_meal(stock: Option<&mut u32>, household: u32) -> bool {
+    let Some(n) = stock.filter(|n| **n > household.saturating_mul(2)) else {
+        return false;
+    };
+    *n -= 1;
+    true
+}
 fn in_session(minute: u16) -> bool {
     (540..690).contains(&minute) || (780..930).contains(&minute)
 }
@@ -86,6 +95,15 @@ impl City {
     }
 
     pub(super) fn guest_task(&self, id: u64, kind: Kind) -> &'static str {
+        if self
+            .world
+            .economy
+            .guests
+            .get(&id)
+            .is_some_and(|g| g.arrived && g.meal)
+        {
+            return "Sharing a festival meal";
+        }
         let later = self.minute() % 240 >= 135;
         if matches!(kind, Library | Guild) {
             let person = &self.world.economy.residents[&id];
@@ -165,6 +183,7 @@ impl City {
                     || e.stock.get(&r.home).copied().unwrap_or_default() > self.family(r.home).0)
         };
         let mut guests = std::mem::take(&mut e.guests);
+        let packed = guests.values().filter(|g| g.meal && !g.arrived).count();
         guests.retain(|&id, g| {
             let Some(r) = e.residents.get(&id) else {
                 return false;
@@ -178,6 +197,8 @@ impl City {
                         && self.world.civics.get(g.site).permits(r.ancestry)
                 })
         });
+        // A canceled outing spoils its undelivered perishable portion.
+        e.lost += (packed - guests.values().filter(|g| g.meal && !g.arrived).count()) as u64;
         if advance && matches!(minute, 540 | 780) {
             let mut seats = BTreeMap::<Id, Vec<(Id, Kind, u8)>>::new();
             for (&site, s) in &self.world.services.sites {
@@ -253,11 +274,27 @@ impl City {
                             site,
                             slot,
                             arrived: false,
+                            meal: false,
                         },
                     );
                     if list.is_empty() {
                         seats.remove(&net);
                     }
+                }
+            }
+        }
+        // Only pack provisions at home, after a staffed seat has been granted.
+        if advance && minute == 780 && self.day().is_multiple_of(90) {
+            for (&id, guest) in &mut guests {
+                let r = &e.residents[&id];
+                if !guest.meal
+                    && self.door(r.home) == Some(r.at)
+                    && matches!(
+                        self.world.services.sites[&guest.site].kind,
+                        Guild | Grove | Temple
+                    )
+                {
+                    guest.meal = pack_meal(e.stock.get_mut(&r.home), self.family(r.home).0);
                 }
             }
         }
@@ -389,4 +426,29 @@ mod tests {
             assert_eq!(eligible(Grove, roots), roots & 4 != 0);
         }
     }
+}
+
+#[test]
+fn festival_meals_travel_with_guests_and_protect_household_reserves() {
+    let mut e = Economy {
+        starter: 7,
+        ..Default::default()
+    };
+    e.stock.insert(1, 7);
+    assert!(pack_meal(e.stock.get_mut(&1), 3));
+    assert!(!pack_meal(e.stock.get_mut(&1), 3));
+    e.guests.insert(
+        1,
+        Guest {
+            site: 2,
+            slot: 1,
+            meal: true,
+            arrived: false,
+        },
+    );
+    assert!(e.conserved());
+    e.guests.get_mut(&1).unwrap().arrived = true;
+    assert!(!e.conserved());
+    e.consumed += 1;
+    assert!(e.conserved());
 }
