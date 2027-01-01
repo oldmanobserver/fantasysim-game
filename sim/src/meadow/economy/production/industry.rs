@@ -210,13 +210,15 @@ impl Production {
         site: Id,
         day: u64,
     ) -> u8 {
-        let Some(&master) = workers
-            .iter()
-            .max_by_key(|&&who| careers.premium(who, Industry))
-        else {
+        let Some(&master) = workers.iter().max_by_key(|&&who| {
+            careers
+                .premium(who, Industry)
+                .max(i64::from(self.training.get(&who) == Some(&8)))
+        }) else {
             return 0;
         };
-        let rank = careers.premium(master, Industry) as u8;
+        let rank = (careers.premium(master, Industry) as u8)
+            .max(u8::from(self.training.get(&master) == Some(&8)));
         if rank > 0 && day.is_multiple_of(7) {
             if let Some(&student) = workers.iter().find(|&&who| {
                 who != master
@@ -225,13 +227,12 @@ impl Production {
             }) {
                 if self.use_units(site, Boards, 1) {
                     *self.training.entry(student).or_default() += 1;
+                    self.lessons.insert(site, (master, student));
                     return 0;
                 }
             }
         }
-        rank.max(u8::from(
-            workers.iter().any(|w| self.training.get(w) == Some(&8)),
-        ))
+        rank
     }
     pub(super) fn qualified(rank: u8, g: Good) -> bool {
         match g {
@@ -392,4 +393,23 @@ fn wheel_quality_follows_iron_and_offcuts_can_replace_timber() {
     assert_eq!(p.available(1, Offcut), 3);
     assert!(p.make(1, 4, (Charcoal, &[(Offcut, 3)])));
     assert!(p.balanced());
+}
+
+#[test]
+fn new_master_teaches_instead_of_filling_order() {
+    let mut p = Production::default();
+    p.training.insert(2, 8);
+    p.deposit(1, Boards, 1, 1);
+    assert_eq!(
+        p.artisan_grade(&[2, 3], &careers::Careers::default(), 1, 7),
+        0
+    );
+    assert_eq!(p.lessons[&1], (2, 3));
+    assert_eq!(p.training[&3], 1);
+    assert_eq!(p.available(1, Boards), 0);
+    assert_eq!(
+        p.artisan_grade(&[3], &careers::Careers::default(), 1, 14),
+        0
+    );
+    assert_eq!(p.training[&3], 1);
 }

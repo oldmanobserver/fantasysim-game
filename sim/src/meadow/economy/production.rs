@@ -87,6 +87,7 @@ pub struct Production {
     pub supplied: u64,
     pub shared_meals: u64,
     training: BTreeMap<u64, u8>,
+    pub lessons: BTreeMap<Id, (u64, u64)>,
     pub finished: BTreeMap<Id, Good>,
     orders: BTreeMap<Id, u32>,
     pub tailoring: BTreeMap<u64, Id>,
@@ -243,6 +244,14 @@ impl Production {
 impl City {
     pub fn production_summary(&self, id: Id) -> String {
         let p = &self.world.economy.production;
+        if let Some(&(mentor, student)) = p.lessons.get(&id) {
+            return format!(
+                "{} teaching {} · {} / 8",
+                mentor,
+                student,
+                p.training.get(&student).copied().unwrap_or_default()
+            );
+        }
         if let Some(g) = p.finished.get(&id) {
             return format!("Last made {:?} · {} free", g, p.available(id, *g));
         }
@@ -339,6 +348,7 @@ impl Production {
     pub(super) fn shift(&mut self, c: &mut City, e: &mut Economy) {
         let day = c.day();
         self.region = c.district_number();
+        self.lessons.clear();
         self.training.retain(|id, _| e.residents.contains_key(id));
 
         self.alterations(c, e);
@@ -565,7 +575,9 @@ impl Production {
 
             if kind == Industry && !c.extraction(site) {
                 let grade = self.artisan_grade(people, &c.world.careers, site, day);
-                self.commission(site, day, grade);
+                if !self.lessons.contains_key(&site) {
+                    self.commission(site, day, grade);
+                }
                 if e.spares < 12 && self.take_goods(site, Kit, 1) {
                     e.spares += 1;
                     self.supplied += 1;
