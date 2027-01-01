@@ -12,6 +12,8 @@ impl Production {
                 continue;
             }
             if r.job.is_none()
+                && r.target.is_none()
+                && !self.hauls.contains_key(&who)
                 && !r.shopping
                 && !r.leisure
                 && !r.blocked

@@ -187,6 +187,20 @@ fn sawyer_repairs_from_windfall() {
 }
 
 impl Production {
+    // Quotes and settlement must price the same lot in its current condition.
+    fn landed_price(&self, lot: &LotStock, haul: i64) -> i64 {
+        let labour = match lot.good {
+            Coach => 12,
+            Wagon => 8,
+            Cart | Armour => 4,
+            Tack | Blade | Shield | Bed | Table => 2,
+            Book | Coat | Wheel | Axle | Shoes | Chair | Tent | Barrel => 1,
+            _ => 0,
+        };
+        let scarce = i64::from(self.available(lot.place, lot.good) < 4);
+        let unit = ((1 + labour + scarce) * i64::from(lot.quality) + 50) / 100;
+        i64::from(lot.units) * unit.max(1) + haul
+    }
     pub(super) fn sell(
         &mut self,
         f: &mut finance::Finance,
@@ -218,8 +232,7 @@ impl Production {
         {
             return false;
         }
-        let price =
-            i64::from(lot.units) * (1 + i64::from(self.available(from, lot.good) < 4)) + haul;
+        let price = self.landed_price(lot, haul);
         let Some(seller) = f.firms.get(&from) else {
             return false;
         };
@@ -411,7 +424,7 @@ impl Production {
                         + (l.place / SIDE).abs_diff(site / SIDE);
                     let haul = i64::from(dist / 12);
                     let units = i64::from(l.units);
-                    let landed = units * (1 + i64::from(self.available(l.place, good) < 4)) + haul;
+                    let landed = self.landed_price(l, haul);
                     (landed * 100 / units, landed, haul, key)
                 })
                 .min();
@@ -598,11 +611,24 @@ fn school_order_uses_public_cash_and_waits_for_courier() {
     assert!(!p.sell_to(f, k, 3, 8, 1, true));
     f.cash = 8;
     assert!(p.sell_to(f, k, 3, 8, 1, true));
-    assert_eq!(f.cash, 5);
-    assert_eq!(f.firms[&2].cash, 3);
+    assert_eq!(f.cash, 4);
+    assert_eq!(f.firms[&2].cash, 4);
     assert_eq!(p.available(3, Book), 0);
     assert!(!p.use_units(3, Book, 1));
     assert_eq!(p.lots[&k].carrier, Some(8));
     assert!(!p.sell_to(f, k, 3, 9, 1, true));
-    assert_eq!(f.cash, 5);
+    assert_eq!(f.cash, 4);
+}
+
+#[test]
+fn lot_quote_distinguishes_condition_scarcity_and_work() {
+    let mut p = Production::default();
+    let k = p.deposit(1, Coach, 1, 1);
+    assert_eq!(p.landed_price(&p.lots[&k], 0), 14);
+    p.deposit(1, Coach, 3, 2);
+    assert_eq!(p.landed_price(&p.lots[&k], 0), 13);
+    p.lots.get_mut(&k).unwrap().quality = 40;
+    assert_eq!(p.landed_price(&p.lots[&k], 3), 8);
+    let t = p.deposit(1, Timber, 1, 1);
+    assert_eq!(p.landed_price(&p.lots[&t], 3), 5);
 }
