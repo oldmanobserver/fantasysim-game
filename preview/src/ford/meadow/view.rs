@@ -27,7 +27,7 @@ fn hash(i: u32) -> u32 {
 fn noise(i: u32) -> f32 {
     hash(i) as f32 / u32::MAX as f32
 }
-mod interior;
+pub(super) mod interior;
 pub(super) use interior::interior_key;
 pub(super) use interior::visit::Visit;
 mod regions;
@@ -1751,13 +1751,7 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         let start = m.0.len();
         let growth = g.city.life_scale(id);
         let growth = growth * indoor.map_or(1., |pose| pose.scale);
-        let width = 0.308 * growth;
-        let scale = (if dwarf && r.ancestry != 2 {
-            (height_scale(true) + height_scale(false)) * 0.5
-        } else {
-            height_scale(dwarf)
-        }) * growth
-            * (0.94 + 0.12 * noise(seed.rotate_left(3)));
+        let (width, scale) = interior::body_scale(r.ancestry, seed, growth);
         g.observation
             .walkers
             .borrow_mut()

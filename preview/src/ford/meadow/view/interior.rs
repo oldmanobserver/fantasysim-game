@@ -649,6 +649,34 @@ pub(super) fn institution(g: &Meadow, m: &mut Mesh, start: usize, id: Id, front:
 }
 
 // Only draw someone actually present; the caller skips their outdoor pose.
+// Match the street rig even in a very small room. Body proportions depend on
+// ancestry, individual stature and growth, never on the destination.
+pub(super) fn body_scale(ancestry: u8, seed: u32, growth: f32) -> (f32, f32) {
+    let dwarf = ancestry & 2 != 0;
+    let height = if dwarf && ancestry != 2 {
+        (height_scale(true) + height_scale(false)) * 0.5
+    } else {
+        height_scale(dwarf)
+    };
+    (
+        0.308 * growth,
+        height * growth * (0.94 + 0.12 * noise(seed.rotate_left(3))),
+    )
+}
+
+#[test]
+fn street_and_home_body_proportions() {
+    for ancestry in 1..=7 {
+        for id in 0..128 {
+            let (width, height) = body_scale(ancestry, id, 1.);
+            let (child_width, child_height) = body_scale(ancestry, id, 0.5);
+            assert_eq!((width, height), (2. * child_width, 2. * child_height));
+            assert_eq!(width, 0.308);
+            assert!((0.248..0.317).contains(&height));
+        }
+    }
+}
+
 pub(super) fn resident(g: &Meadow, m: &mut Mesh, layer: Id) -> Option<u64> {
     if g.visit.is_some() {
         return visit::companion(g, m, layer);
@@ -713,7 +741,7 @@ pub(super) fn resident(g: &Meadow, m: &mut Mesh, layer: Id) -> Option<u64> {
     let start = m.0.len();
     let seed = person as u32;
     let dwarf = r.ancestry & 2 != 0;
-    let scale = room.scale.x.min(1.) * height_scale(dwarf);
+    let (width, scale) = body_scale(r.ancestry, seed, g.city.life_scale(person));
     let phase = g.time() * 0.21 + noise(seed);
     figures::walker(
         m,
@@ -725,8 +753,8 @@ pub(super) fn resident(g: &Meadow, m: &mut Mesh, layer: Id) -> Option<u64> {
         false,
     );
     for v in &mut m.0[start..] {
-        smooth::turn(v, -dir.x, dir.z, 1., 1.);
-        let q = at + (V::new(dir.z, 0., -dir.x) * v[0] + V::Y * v[1] + dir * v[2]) * scale;
+        smooth::turn(v, dir.z, dir.x, 1., scale / width);
+        let q = at + (dir * v[0] + V::new(-dir.z, 0., dir.x) * v[2]) * width + V::Y * v[1] * scale;
         v[..3].copy_from_slice(&q.to_array());
     }
     Some(person)

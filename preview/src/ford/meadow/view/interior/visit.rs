@@ -223,7 +223,7 @@ pub(in crate::ford::meadow::view) fn pose(
         Some(V::new(0.49, 0.98 + 0.13 * cycle, 0.16))
     };
     Some(Pose {
-        scale: 1. + (room.scale.x.min(1.) - 1.) * approach,
+        scale: 1.,
         sleep: if sleeping { inside * v.rest } else { 0. },
         eating,
         prop: if v.companion.is_some() && !eating {
@@ -248,7 +248,14 @@ pub(in crate::ford::meadow::view) fn companion(g: &Meadow, m: &mut Mesh, layer: 
     let at = p - front * room.scale.z * 0.21;
     let first = m.0.len();
     let dwarf = r.ancestry & 2 != 0;
-    let scale = height_scale(dwarf) * g.city.life_scale(id) * room.scale.x.min(1.);
+    let growth = g.city.life_scale(id);
+    let width = 0.308 * growth;
+    let scale = (if dwarf && r.ancestry != 2 {
+        (height_scale(true) + height_scale(false)) * 0.5
+    } else {
+        height_scale(dwarf)
+    }) * growth
+        * (0.94 + 0.12 * noise((id as u32).rotate_left(3)));
     let phase = g.time() * 0.4;
     figures::draw_walker(
         m,
@@ -260,12 +267,10 @@ pub(in crate::ford::meadow::view) fn companion(g: &Meadow, m: &mut Mesh, layer: 
         Some(V::new(0.41, 1.16 + 0.16 * phase.sin(), 0.24)),
     );
     for vertex in &mut m.0[first..] {
-        smooth::turn(vertex, front.z, front.x, 1., 1.);
+        smooth::turn(vertex, front.z, front.x, 1., scale / width);
         let pt = at
-            + scale
-                * (front * vertex[0]
-                    + V::Y * vertex[1]
-                    + V::new(-front.z, 0., front.x) * vertex[2]);
+            + width * (front * vertex[0] + V::new(-front.z, 0., front.x) * vertex[2])
+            + scale * V::Y * vertex[1];
         vertex[..3].copy_from_slice(&pt.to_array());
     }
     Some(id)
