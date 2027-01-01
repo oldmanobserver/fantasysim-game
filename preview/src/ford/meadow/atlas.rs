@@ -3,11 +3,13 @@ use super::*;
 #[derive(Default)]
 pub(super) struct Guide {
     open: bool,
+    region: bool,
     index: usize,
 }
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Op {
     Toggle,
+    Region,
     Prev,
     Next,
     Visit,
@@ -68,9 +70,18 @@ fn audit(city: &City, id: Id) -> Vec<String> {
 impl Meadow {
     pub(super) fn atlas_action(&mut self, op: Op) {
         let ids = sites(&self.city);
-        let n = ids.len().max(1);
+        let n = if self.atlas.region {
+            self.city.region_report().len().div_ceil(9).max(1)
+        } else {
+            ids.len().max(1)
+        };
         match op {
+            Op::Region => {
+                self.atlas.region = !self.atlas.region;
+                self.atlas.index = 0;
+            }
             Op::Toggle => {
+                self.atlas.region = false;
                 self.atlas.open = !self.atlas.open;
                 if let Some(i) = ids.iter().position(|&id| Some(id) == self.selected) {
                     self.atlas.index = i
@@ -96,15 +107,46 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
         return;
     }
     let ids = sites(&g.city);
-    let i = g.atlas.index % ids.len().max(1);
+    let region = g.atlas.region;
+    let report = if region {
+        g.city.region_report()
+    } else {
+        vec![]
+    };
+    let count = if region {
+        report.len().div_ceil(9)
+    } else {
+        ids.len()
+    };
+    let i = g.atlas.index % count.max(1);
     c.buttons.clear();
     c.panel([375., 82., 530., 380.], BG);
-    c.text(396., 102., 1, "Visit Architecture", GOLD);
-    c.button([842., 96., 42., 30.], "X", Button::Atlas(Op::Toggle), false);
-    let rows = ids.get(i).map_or_else(
-        || vec!["Build a property to inspect it".to_string()],
-        |&id| audit(&g.city, id),
+    c.text(
+        396.,
+        102.,
+        1,
+        if region {
+            "Regional history"
+        } else {
+            "Visit Architecture"
+        },
+        GOLD,
     );
+    c.button(
+        [650., 96., 185., 30.],
+        if region { "Buildings" } else { "Region" },
+        Button::Atlas(Op::Region),
+        region,
+    );
+    c.button([842., 96., 42., 30.], "X", Button::Atlas(Op::Toggle), false);
+    let rows = if region {
+        report.into_iter().skip(9 * i).take(9).collect()
+    } else {
+        ids.get(i).map_or_else(
+            || vec!["Build a property to inspect it".to_string()],
+            |&id| audit(&g.city, id),
+        )
+    };
     for (j, line) in rows.iter().take(9).enumerate() {
         c.fitted(396., 148. + j as f32 * 26., 480., 0, line, WHITE);
     }
@@ -114,9 +156,12 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
         520.,
         412.,
         0,
-        &format!("{} / {}", (i + 1).min(ids.len()), ids.len()),
+        &format!("{} / {}", (i + 1).min(count), count),
         GOLD,
     );
+    if region || count == 0 {
+        return;
+    }
     c.button(
         [715., 404., 165., 35.],
         "Visit",
@@ -136,4 +181,17 @@ fn audit_visits() {
             assert!(audit(&city, id)[1].ends_with(" m"));
         }
     }
+}
+#[test]
+fn history_controls() {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    c.open_province(province::Extent::County);
+    let mut g = Meadow::from_city(c);
+    g.act(Button::Atlas(Op::Toggle));
+    g.act(Button::Atlas(Op::Region));
+    assert!(g.atlas.region);
+    g.act(Button::Atlas(Op::Next));
+    assert_eq!(g.atlas.index, 0);
+    g.act(Button::Atlas(Op::Toggle));
+    assert!(!g.atlas.open);
 }

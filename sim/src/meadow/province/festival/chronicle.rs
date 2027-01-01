@@ -6,6 +6,7 @@ type Kin = (Passport, [Passport; 2]);
 #[serde(default, deny_unknown_fields)]
 pub(in crate::meadow::province) struct Chronicle {
     kin: Vec<Kin>,
+    log: std::collections::VecDeque<String>,
     moves: u64,
     rescued: u64,
     grants: i64,
@@ -14,7 +15,9 @@ pub(in crate::meadow::province) struct Chronicle {
 }
 impl Chronicle {
     pub(in crate::meadow::province) fn valid(&self) -> bool {
-        self.moves < u64::MAX / 2
+        self.log.len() <= 64
+            && self.log.iter().all(|s| s.len() <= 120)
+            && self.moves < u64::MAX / 2
             && self.rescued <= self.moves
             && (0..i64::MAX / 2).contains(&self.grants)
             && self.kin.windows(2).all(|p| p[0].0 < p[1].0)
@@ -95,6 +98,16 @@ impl City {
         }
         for (home, away, score) in finals {
             book.record_game(home, away, score);
+            book.note(
+                now,
+                format!(
+                    "Skyball   #{}   {} - {}   #{}",
+                    home + 1,
+                    score[0],
+                    score[1],
+                    away + 1
+                ),
+            );
         }
         let mut used = std::collections::BTreeSet::new();
         for (a, b) in routes {
@@ -114,6 +127,7 @@ impl City {
             if used.contains(&from) || used.contains(&to) {
                 continue;
             }
+            let evacuated = book.rescued;
             let before = book.moves;
             let mut review =
                 |source: &mut City, target: &mut City| book.migrate(from, source, target, 0);
@@ -127,6 +141,20 @@ impl City {
                 p.others.insert(from, source);
             }
             if book.moves > before {
+                let action = if book.rescued > evacuated {
+                    "evacuated"
+                } else {
+                    "moved"
+                };
+                book.note(
+                    now,
+                    format!(
+                        "{} {action}   #{} to #{}",
+                        book.moves - before,
+                        from + 1,
+                        to + 1
+                    ),
+                );
                 used.extend([from, to]);
             }
         }
@@ -296,4 +324,76 @@ fn family_archive_keeps_original_parents() {
     assert!(book.valid());
     city.restore(&city.encode().unwrap()).unwrap();
     assert_eq!(city.regional_parents(7), Some(parents));
+}
+
+impl Chronicle {
+    fn note(&mut self, now: u64, line: String) {
+        if self.log.len() == 64 {
+            self.log.pop_front();
+        }
+        self.log
+            .push_back(format!("Day {}   {line}", 1 + now / 720));
+    }
+}
+impl City {
+    pub fn region_report(&self) -> Vec<String> {
+        let Some(p) = self.province.as_ref() else {
+            return vec!["Open a region to follow neighbouring towns.".into()];
+        };
+        let book = &p.state.chronicle;
+        let site = self.district_number();
+        let (districts, people) = self.region_totals();
+        let name = |i| {
+            self.town_name(i)
+                .unwrap_or_else(|| format!("#{}", u32::from(i) + 1))
+        };
+        let mut lines = vec![
+            format!(
+                "{}   #{}   /   {}",
+                name(site),
+                site + 1,
+                self.regional_resource(site).unwrap_or("Local")
+            ),
+            format!(
+                "{districts} districts   {people} residents   {} crossings",
+                self.regional_links().len()
+            ),
+            format!(
+                "{} moved   {} evacuated   {} cr relief",
+                book.moves - book.rescued,
+                book.rescued,
+                book.grants
+            ),
+            format!("{} family links across districts", book.kin.len()),
+        ];
+        if let Some((a, b, [x, y])) = book.last {
+            lines.push(format!("{}  {x} - {y}  {}", name(a), name(b)));
+        }
+        let mut standings: Vec<_> = book.table.iter().collect();
+        standings.sort_by_key(|(_, v)| std::cmp::Reverse(v[1]));
+        for (&id, [games, pts]) in standings {
+            lines.push(format!("{}   {games} games   {pts} points", name(id)));
+        }
+        lines.extend(self.traffic_lines());
+        lines.extend(book.log.iter().rev().cloned());
+        lines
+    }
+}
+#[test]
+fn history_round_trip() {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    c.open_province(Extent::County);
+    for i in 0..80 {
+        c.province
+            .as_mut()
+            .unwrap()
+            .state
+            .chronicle
+            .note(i * 720, "Road".into());
+    }
+    let data = c.encode().unwrap();
+    c.restore(&data).unwrap();
+    let lines = c.region_report();
+    assert_eq!(lines.len(), 68);
+    assert!(lines[4].starts_with("Day 80 "));
 }
