@@ -4,6 +4,10 @@ See [Proportions and neighbouring towns](Regions.md) for milestones A through D,
 
 Read the current block in [TASKS.md](TASKS.md) for the active review and [START-HERE.md](../../START-HERE.md) for session prompts. This replaces the Phase 0 launch brief. Work on the existing custom Rust and wgpu Observer Engine. Windows desktop is the primary target.
 
+## Management screen layout
+
+Use the [desktop UI design standard](../../../fantasysim-items/2026/Requirements/Fantasy_City_Builder_User_Interface_Design_v0.1.md#management-layout) when adding or revising management screens. Follow Royal Treasury and [Lantern Street](../../Lantern-Street.md). Navigate on the left, choose changes in the middle, and explain current conditions and review changes on the right. Keep global status above and the familiar toolbar below. Open the middle for map selection when needed. Browsing must never arm an edit.
+
 ## Finding properties | January 1
 
 Buildings beside People is the main directory for the current town. Keep the Atlas for property ledgers and regional reporting and Neighborhood life for sports and events. Evaluate lookup speed, map legibility and inspection in a mature town during independent play.
