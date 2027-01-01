@@ -50,6 +50,8 @@ pub enum Good {
     Pot,
     Wheel,
     Flax,
+    Tent,
+    Kit,
 }
 use Good::*;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -69,6 +71,8 @@ pub struct LotStock {
 #[serde(default, deny_unknown_fields)]
 pub struct Production {
     pub auctions: u64,
+    pub output: u64,
+    pub supplied: u64,
     training: BTreeMap<u64, u8>,
     pub finished: BTreeMap<Id, Good>,
     orders: BTreeMap<Id, u32>,
@@ -96,6 +100,7 @@ impl Production {
     fn deposit(&mut self, at: Id, g: Good, n: u16, day: u64) -> u64 {
         assert!(n > 0);
         self.next += 1;
+        self.output += u64::from(n);
         self.lots.insert(
             self.next,
             LotStock {
@@ -135,7 +140,9 @@ impl Production {
         true
     }
     pub(super) fn valid(&self, c: &City) -> bool {
-        self.next < u64::MAX / 2
+        self.balanced()
+            && self.output < u64::MAX / 2
+            && self.next < u64::MAX / 2
             && self.lots.iter().all(|(&key, l)| {
                 key > 0
                     && key <= self.next
@@ -231,8 +238,7 @@ struct Patch {
 }
 impl Patch {
     fn gather(&mut self, day: u64, limit: u16, interval: u64, want: u16) -> u16 {
-        if interval > 0 {
-            let cycles = day.saturating_sub(self.last) / interval;
+        if let Some(cycles) = day.saturating_sub(self.last).checked_div(interval) {
             self.amount = self
                 .amount
                 .saturating_add(cycles.min(65535) as u16)
@@ -245,7 +251,7 @@ impl Patch {
     }
 }
 impl Production {
-    fn harvest(&mut self, site: Id, g: Good, limit: u16, day: u64, n: u16) {
+    fn harvest(&mut self, site: Id, g: Good, limit: u16, day: u64, n: u16) -> Option<u64> {
         let interval = match g {
             Good::Stone | Ore | Clay => 0,
             Timber => 20,
@@ -263,9 +269,7 @@ impl Production {
                 last: day,
             });
         let taken = patch.gather(day, limit, interval, n);
-        if taken > 0 {
-            self.deposit(site, g, taken, day);
-        }
+        (taken > 0).then(|| self.deposit(site, g, taken, day))
     }
     pub(super) fn shift(&mut self, c: &mut City, e: &mut Economy) {
         let day = c.day();
@@ -343,14 +347,46 @@ impl Production {
             }
 
             if g == Timber {
+                if self.available(site, Timber) < 2 {
+                    if let Some((source, max)) = c
+                        .property(site)
+                        .into_iter()
+                        .filter(|&i| i != site)
+                        .filter_map(|i| {
+                            survey::scout(c, site, i, day as u32).map(|s| (i, s.timber))
+                        })
+                        .max_by_key(|&(_, n)| n)
+                        .filter(|&(_, n)| n > 0)
+                    {
+                        if let Some(key) = self.harvest(source, Timber, u16::from(max), day, hands)
+                        {
+                            let l = self.lots.get_mut(&key).unwrap();
+                            l.place = site;
+                            l.owner = site;
+                        }
+                    }
+                }
                 self.sawmill(site, day);
+                if self.available(site, Good::Stone) == 0 && self.available(site, Boards) > 0 {
+                    self.harvest(site, Good::Stone, u16::from(s.stone), day, 1);
+                }
             }
             if kind == Industry && !c.extraction(site) {
                 self.order(
                     c,
                     site,
                     people[0],
-                    &[Ore, Clay, Wool, Flax, Hide, Tallow, Grain, Good::Stone],
+                    &[
+                        Good::Stone,
+                        Ore,
+                        Clay,
+                        Wool,
+                        Flax,
+                        Hide,
+                        Tallow,
+                        Grain,
+                        Timber,
+                    ],
                 );
             }
             if kind == Farms {
@@ -433,6 +469,10 @@ impl Production {
             if kind == Industry && !c.extraction(site) {
                 let grade = self.artisan_grade(people, &c.world.careers, site, day);
                 self.commission(site, day, grade);
+                if e.spares < 12 && self.take_goods(site, Kit, 1) {
+                    e.spares += 1;
+                    self.supplied += 1;
+                }
             }
             if kind == Farms
                 && s.soil > 20
@@ -495,6 +535,17 @@ fn rain_spares_stored_grain() {
 }
 
 impl Production {
+    pub fn take_goods(&mut self, site: Id, good: Good, n: u16) -> bool {
+        n > 0 && self.use_units(site, good, n)
+    }
+    pub fn balanced(&self) -> bool {
+        let remaining = self
+            .lots
+            .values()
+            .map(|l| u128::from(l.units))
+            .sum::<u128>();
+        u128::from(self.output) == remaining + u128::from(self.lost) + u128::from(self.consumed)
+    }
     fn use_units(&mut self, site: Id, g: Good, mut n: u16) -> bool {
         if self.available(site, g) < u32::from(n) {
             return false;
@@ -1130,6 +1181,8 @@ const RECIPES: &[Recipe] = &[
     (Coach, &[(Wagon, 1), (Cloth, 2), (Chair, 1)]),
     (Wagon, &[(Wheel, 4), (Iron, 2), (Boards, 4)]),
     (Cart, &[(Wheel, 2), (Boards, 2)]),
+    (Tent, &[(Boards, 1), (Cloth, 1)]),
+    (Kit, &[(Good::Stone, 1), (Boards, 1)]),
     (Wheel, &[(Boards, 1), (Iron, 1)]),
     (Blade, &[(Iron, 2), (Timber, 1)]),
     (Shield, &[(Iron, 1), (Boards, 1)]),
@@ -1380,4 +1433,35 @@ fn retail_neither_mints_cash_nor_duplicates_clothing() {
     assert!(!p.settle_sale(f, 3, 2, Coat, 4));
     assert_eq!(f.households[&2].cash, 6);
     assert_eq!(f.firms[&3].cash, 4);
+}
+
+#[test]
+fn working_month() {
+    let mut c = super::tests::town();
+    for _ in 0..30 {
+        for _ in 0..720 {
+            c.step();
+        }
+        let e = &c.world.economy;
+        assert!(e.conserved());
+        assert!(e.production.balanced());
+        assert!(c.validate_economy());
+    }
+    let p = &c.world.economy.production;
+    assert!(p.consumed > 0 && p.sales > 0 && !p.finished.is_empty());
+    assert!(p.supplied > 0);
+    let site = *p.finished.keys().next().unwrap();
+    let save = serde_json::to_vec(&c.world.economy).unwrap();
+    let mut loaded = c.clone();
+    loaded.world.economy = serde_json::from_slice(&save).unwrap();
+    assert!(loaded.validate_economy());
+    for _ in 0..720 {
+        loaded.step();
+        c.step();
+    }
+    assert_eq!(c.world.economy, loaded.world.economy);
+    let old = c.world.economy.production.lost;
+    c.edit(site, site, Erase);
+    let p = &c.world.economy.production;
+    assert!(p.lost > old && p.balanced() && c.world.economy.conserved());
 }
