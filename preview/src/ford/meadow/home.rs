@@ -85,6 +85,7 @@ struct Slot {
 }
 #[derive(Default)]
 pub(super) struct Menu {
+    pub(super) example_return: Option<Box<Meadow>>,
     loading: Option<visits::CityLoad>,
     saving: Option<atlas::Saving>,
     pub(super) cabinet_open: bool,
@@ -323,9 +324,15 @@ impl Meadow {
         self.paused = true;
     }
     pub(super) fn open_menu(&mut self) {
+        if self.menu.example_return.is_some() {
+            return self.return_from_example();
+        }
         self.enter(Root);
     }
     pub(super) fn slots(&mut self, save: bool) {
+        if self.menu.example_return.is_some() {
+            return self.return_from_example();
+        }
         if save && self.realm.is_some() {
             self.realm_op(atlas::Op::SaveAll);
             return;
@@ -573,7 +580,44 @@ impl Meadow {
         self.install(city, false);
         self.menu.review = Some(start);
     }
+    pub(super) fn example(&mut self, i: usize) {
+        if self.menu.example_return.is_some() || self.menu.saving.is_some() {
+            return;
+        }
+        let mut visit = Self::from_city(City::new(46, self.city.capacity));
+        visit.size = self.size;
+        visit.cursor = self.cursor;
+        visit.enter(Visits);
+        visit.home_draw();
+        let Some((_, action)) = visit.menu.buttons.get(i).copied() else {
+            return;
+        };
+        visit.choose_home(action);
+        visit.poll_city_visit(true);
+        if !visit.menu.playing {
+            self.message = visit.menu.note;
+            return;
+        }
+        visit.access.large = self.access.large;
+        visit.access.gray = self.access.gray;
+        visit.access.still = self.access.still;
+        self.paused = true;
+        let town = std::mem::replace(self, visit);
+        self.menu.example_return = Some(Box::new(town));
+        self.refresh();
+    }
+    pub(super) fn return_from_example(&mut self) {
+        if let Some(mut town) = self.menu.example_return.take() {
+            town.cursor = self.cursor;
+            town.size = self.size;
+            *self = *town;
+            self.refresh();
+        }
+    }
     fn choose_home(&mut self, action: Action) {
+        if self.menu.example_return.is_some() {
+            return self.return_from_example();
+        }
         if self.menu.saving.is_some() {
             return;
         }

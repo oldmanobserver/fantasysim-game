@@ -7,11 +7,16 @@ pub(in crate::ford::meadow) enum Action {
     Index(u8),
     Advance(bool),
     Find,
+    Example,
+    Return,
 }
 use Action::*;
 use Button::Pioneer;
 impl Meadow {
     pub(in crate::ford::meadow) fn pioneer_action(&mut self, a: Action) {
+        if a == Return {
+            return self.return_from_example();
+        }
         let Some(mut p) = self.city.world.pioneers else {
             return;
         };
@@ -42,6 +47,13 @@ impl Meadow {
                     p.folded = false;
                 }
             }
+            Example => {
+                if let Some(i) = lesson(self, p).visit {
+                    self.example(i)
+                }
+                return;
+            }
+            Return => return,
             Find => {
                 if let Some(id) = p.founder {
                     if let Some(r) = self.city.world.economy.residents.get(&id) {
@@ -137,6 +149,15 @@ fn index(c: &mut Canvas<Button>, p: PioneerRecord, i: u8) {
     );
 }
 pub(in crate::ford::meadow) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
+    if g.menu.example_return.is_some() {
+        c.button(
+            [488., 55., 304., 36.],
+            "Return to your town   /   Esc",
+            Pioneer(Return),
+            true,
+        );
+        return;
+    }
     let Some(p) = g.city.world.pioneers else {
         return;
     };
@@ -179,8 +200,8 @@ pub(in crate::ford::meadow) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
     let area = [360., 53., 560., y - 10.];
     c.buttons.push((area, Button::Ignore));
     c.panel(area, BG);
-    c.fitted(375., 65., 406., 1, &format!("{n}/40   {}", l.title), GOLD);
-    c.button([799., 59., 108., 29.], "Fold", Pioneer(Fold), false);
+    c.fitted(375., 65., 336., 1, &format!("{n}/40   {}", l.title), GOLD);
+    c.button([830., 59., 77., 29.], "Fold", Pioneer(Fold), false);
     for (i, line) in lines.iter().enumerate() {
         c.fitted(375., 94. + 19. * i as f32, 526., 0, line, WHITE)
     }
@@ -216,8 +237,11 @@ pub(in crate::ford::meadow) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
     ] {
         c.button([x, y, w, 34.], s, Pioneer(a), a == Advance(true));
     }
+    if l.visit.is_some() {
+        c.button([660., y, 138., 34.], "Example", Pioneer(Example), false);
+    }
     if p.founder.is_some() {
-        c.button([660., y, 138., 34.], "Founder", Pioneer(Find), false);
+        c.button([718., 59., 108., 29.], "Founder", Pioneer(Find), false);
     }
 }
 #[test]

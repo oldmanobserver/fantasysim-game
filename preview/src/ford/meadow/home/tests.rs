@@ -816,3 +816,21 @@ fn capture_first_settlement() -> Result<(), Box<dyn std::error::Error>> {
     }
     Ok(())
 }
+#[test]
+fn example_preserves_the_live_settlement() {
+    let mut g = settled_start();
+    let original = g.city.encode().unwrap();
+    let site = g.selected;
+    for action in [
+        Button::Pioneer(pioneers::Action::Return),
+        Button::Save,
+        Button::Menu,
+    ] {
+        g.act(Button::Pioneer(pioneers::Action::Example));
+        assert!(g.menu.example_return.is_some() && g.menu.root.as_os_str().is_empty());
+        g.act(action);
+        assert!(g.menu.example_return.is_none() && g.paused);
+        assert_eq!(g.city.encode().unwrap(), original);
+        assert_eq!(g.selected, site);
+    }
+}

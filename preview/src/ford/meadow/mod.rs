@@ -1650,6 +1650,19 @@ impl Meadow {
         }
     }
     pub fn event(&mut self, event: &WindowEvent) {
+        if self.menu.example_return.is_some() {
+            match event {
+                WindowEvent::CloseRequested => self.return_from_example(),
+                WindowEvent::KeyboardInput { event: key, .. }
+                    if key.state.is_pressed()
+                        && !key.repeat
+                        && key.physical_key == PhysicalKey::Code(KeyCode::Escape) =>
+                {
+                    return self.return_from_example()
+                }
+                _ => {}
+            }
+        }
         if !matches!(event, WindowEvent::CursorMoved { .. }) {
             self.flush_pick();
         }
