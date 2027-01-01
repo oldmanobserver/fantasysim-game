@@ -2,6 +2,7 @@
 use super::*;
 mod camp;
 mod guide;
+mod show;
 use super::super::ui::{width, Canvas, BG, GOLD, SOFT, WHITE};
 pub(super) use guide::{draw, Action};
 mod realm;

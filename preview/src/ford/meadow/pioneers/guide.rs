@@ -5,6 +5,7 @@ pub(in crate::ford::meadow) enum Action {
     Read,
     Hide,
     Hint,
+    Show,
     Jump(u8),
     Index(u8),
     Advance(bool),
@@ -18,6 +19,12 @@ impl Meadow {
     pub(in crate::ford::meadow) fn pioneer_action(&mut self, a: Action) {
         if a == Return {
             return self.return_from_example();
+        }
+        if a == Show {
+            if let Some(p) = self.city.world.pioneers {
+                self.show_topic(p.chapter);
+            }
+            return;
         }
         let Some(mut p) = self.city.world.pioneers else {
             return;
@@ -48,7 +55,7 @@ impl Meadow {
             Fold => p.folded = !p.folded,
             Hide => {
                 p.hidden = true;
-                self.message = "Guide hidden. Press F1 and choose Settler guide to return.".into();
+                self.message = "Guide hidden. Open the Field Guide with F1 to return.".into();
             }
             Hint => self.guide_hint = !self.guide_hint,
             Index(i) => {
@@ -78,7 +85,7 @@ impl Meadow {
                 }
                 return;
             }
-            Return => return,
+            Return | Show => return,
             Find => {
                 self.guide_hint = false;
                 self.guide_story = !story;
@@ -96,6 +103,16 @@ impl Meadow {
         self.city.world.pioneers = Some(p);
     }
 }
+const STAGES: [&str; 8] = [
+    "Arrival",
+    "Survival",
+    "Homestead",
+    "Village",
+    "Town",
+    "Economy",
+    "Region",
+    "Legacy",
+];
 fn index(c: &mut Canvas<Button>, p: PioneerRecord, i: u8) {
     let area = [366., 62., 548., 480.];
     c.buttons.push((area, Button::Ignore));
@@ -105,26 +122,10 @@ fn index(c: &mut Canvas<Button>, p: PioneerRecord, i: u8) {
         77.,
         510.,
         1,
-        &format!(
-            "{} of 40 complete   /   {} skipped",
-            p.completed.count_ones(),
-            p.skipped.count_ones()
-        ),
+        &format!("{}    /    Choose a lesson", STAGES[i as usize]),
         GOLD,
     );
-    for (j, name) in [
-        "Arrival",
-        "Survival",
-        "Streets",
-        "Families",
-        "Town life",
-        "Economy",
-        "Region",
-        "Legacy",
-    ]
-    .iter()
-    .enumerate()
-    {
+    for (j, name) in STAGES.iter().enumerate() {
         c.button(
             [
                 382. + (j % 4) as f32 * 130.,
@@ -193,7 +194,7 @@ fn index(c: &mut Canvas<Button>, p: PioneerRecord, i: u8) {
     c.fitted(382., 447., 512., 0, response, SOFT);
     c.button(
         [382., 484., 170., 35.],
-        &format!("Review {target}"),
+        "Show solution",
         Pioneer(Jump(target)),
         false,
     );
@@ -225,7 +226,7 @@ fn index(c: &mut Canvas<Button>, p: PioneerRecord, i: u8) {
         };
         c.button(
             [382., 190. + j as f32 * 41., 516., 38.],
-            &format!("{n}   {t}   /   {state}"),
+            &format!("{t}   /   {state}"),
             Pioneer(Jump(n)),
             n == p.chapter,
         );
@@ -265,7 +266,7 @@ pub(in crate::ford::meadow) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
     if p.folded {
         c.button(
             [530., 54., 220., 33.],
-            &format!("Guide   {n} / 40"),
+            &format!("Guide   /   {}", STAGES[((n - 1) / 5) as usize]),
             Pioneer(Fold),
             false,
         );
@@ -289,17 +290,18 @@ pub(in crate::ford::meadow) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
             last.push_str(word);
         }
     }
-    let y = 126. + lines.len() as f32 * 19.;
+    let y = 149. + lines.len() as f32 * 19.;
     let area = [360., 53., 560., y - 10.];
     c.buttons.push((area, Button::Ignore));
     c.panel(area, BG);
     if cfg!(windows) {
         c.button([643., 59., 71., 29.], "Read", Pioneer(Read), false);
     }
-    c.fitted(375., 65., 263., 1, &format!("{n}/40   {}", l.title), GOLD);
+    c.fitted(375., 65., 263., 0, STAGES[((n - 1) / 5) as usize], GOLD);
+    c.fitted(375., 89., 526., 1, l.title, WHITE);
     c.button([830., 59., 77., 29.], "Fold", Pioneer(Fold), false);
     for (i, line) in lines.iter().enumerate() {
-        c.fitted(375., 94. + 19. * i as f32, 526., 0, line, WHITE)
+        c.fitted(375., 117. + 19. * i as f32, 526., 0, line, WHITE)
     }
     c.fitted(
         375.,
@@ -319,11 +321,11 @@ pub(in crate::ford::meadow) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
         return;
     }
     for (x, w, s, a) in [
-        (374., 72., "Back", Jump(n.saturating_sub(1))),
-        (450., 118., "Chapters", Index((n - 1) / 5)),
+        (374., 108., "Show me", Show),
+        (486., 102., "Stages", Index((n - 1) / 5)),
         (
-            572.,
-            84.,
+            592.,
+            85.,
             if g.guide_hint { "Lesson" } else { "Hint" },
             Hint,
         ),
@@ -343,7 +345,7 @@ pub(in crate::ford::meadow) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
         c.button([x, y, w, 34.], s, Pioneer(a), a == Advance(true));
     }
     if l.visit.is_some() {
-        c.button([660., y, 138., 34.], "Example", Pioneer(Example), false);
+        c.button([681., y, 117., 34.], "Example", Pioneer(Example), false);
     }
     if p.founder.is_some() {
         c.button([718., 59., 108., 29.], "Founder", Pioneer(Find), false);
