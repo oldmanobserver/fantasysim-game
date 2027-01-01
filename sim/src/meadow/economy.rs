@@ -2,6 +2,7 @@
 //! in farm stock until pickup. Demolition writes off stock explicitly.
 use super::*;
 mod daily;
+mod habits;
 fn is_zero(v: &u64) -> bool {
     *v == 0
 }
@@ -14,6 +15,8 @@ pub struct Economy {
     pub all_peoples: bool,
     #[serde(default)]
     pub(super) life: venues::StreetLife,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) habits: BTreeMap<u64, habits::Habit>,
     pub relief: Relief,
     pub short_shifts: bool,
     pub shift_harvest: u64,
@@ -370,6 +373,9 @@ impl City {
         self.run_economy(true)
     }
     fn run_economy(&mut self, advance: bool) {
+        if advance {
+            self.sample_rest();
+        }
         let mut e = std::mem::take(&mut self.world.economy);
         let mut sites = BTreeMap::new();
         let mut dwelling_count = 0;
@@ -435,6 +441,10 @@ impl City {
             });
             self.world.society.retain_population(&e, &sites);
             e.life.retain(&built_arenas, &sites, &e.residents);
+            e.habits.retain(|id, h| {
+                h.retain_site(&sites);
+                e.residents.contains_key(id)
+            });
         }
         let mut heads = BTreeMap::new();
         for (&id, r) in &e.residents {
@@ -889,6 +899,7 @@ impl City {
         let outings = (evening..1200).contains(&self.minute());
         let mut booked = BTreeMap::new();
         let mut arrivals = Vec::new();
+        let mut plans = BTreeMap::new();
         if advance && (outings || !events.is_empty()) {
             for t in e
                 .residents
@@ -916,6 +927,7 @@ impl City {
         // Build the address list once per tick. This roster belongs to the
         // service simulation, not the private employers or the payroll ledger.
         let mut public_shifts = BTreeMap::new();
+        let mut night_workers = BTreeSet::new();
         for (&site, service) in &self.world.services.sites {
             if service.progress != 6 || service.staffing == 2 || service.kind.is_sport() {
                 continue;
@@ -924,6 +936,9 @@ impl City {
                 continue;
             };
             for (slot, &worker) in service.crew().iter().enumerate() {
+                if service.kind == services::Kind::Shelter {
+                    night_workers.insert(worker);
+                }
                 if service.kind.shift(slot, self.minute()) {
                     public_shifts.insert(worker, (site, gate));
                 }
@@ -1226,6 +1241,7 @@ impl City {
                             && r.job.is_none()
                             && heads[&home] != id
                             && self.world.ticks % 48 == id.wrapping_mul(17) % 48
+                            && !e.habits.get(&id).is_some_and(habits::Habit::tired)
                             && !estate_staff.contains(&id)
                             && self.institution_job(id).is_none()
                         {
@@ -1235,6 +1251,8 @@ impl City {
                             );
                         } else if (outings || !events.is_empty())
                             && r.leisure_day != self.day()
+                            && !night_workers.contains(&id)
+                            && !e.habits.get(&id).is_some_and(habits::Habit::tired)
                             && e.stock[&home] >= self.family(home).0
                         {
                             if let Some(net) = network_for(self, home).filter(|net| {
@@ -1269,7 +1287,13 @@ impl City {
                                     *booked.entry(i).or_default() += 1;
                                     r.target = Some(i);
                                 } else if let Some(shops) = markets.get(&net).filter(|_| outings) {
-                                    r.target = e.life.choose(id, shops, &mut booked);
+                                    let preference =
+                                        self.outing_preference(id, r, &e.habits, shops, &plans);
+                                    r.target =
+                                        e.life.choose(id, shops, &mut booked, self, preference);
+                                    if let Some(site) = r.target {
+                                        plans.insert(id, site);
+                                    }
                                 }
                                 r.leisure = r.target.is_some();
                             }
@@ -1288,6 +1312,21 @@ impl City {
                 .play(self.day(), self.minute(), &arenas, &e.residents, self);
         }
         for (who, home, site) in arrivals {
+            if !arenas.contains(&site) {
+                e.habits.entry(who).or_default().visit(site);
+            }
+            let day = self.day();
+            if let Some(peer) = self.world.journals.peer(who) {
+                if e.residents.get(&peer).is_some_and(|other| {
+                    other.leisure
+                        && other.target == Some(site)
+                        && other.leisure_day == day
+                        && other.at == other.next
+                        && entrance(self, site) == Some(other.at)
+                }) {
+                    self.world.journals.shared_outing(who, peer, day);
+                }
+            }
             // A spectator can buy refreshments from the nearest open market on this road network.
             let vendor = if arenas.contains(&site) {
                 network_for(self, site)
@@ -1499,7 +1538,11 @@ impl City {
             }
             *counts.entry(r.home).or_default() += 1;
         }
-        if !e.life.valid(self)
+        if !e
+            .habits
+            .iter()
+            .all(|(&id, h)| e.residents.contains_key(&id) && h.valid())
+            || !e.life.valid(self)
             || e.tool_use.iter().any(|&n| n > 4)
             || e.spares > 1000
             || e.realm_in > u64::MAX / 4
@@ -1601,7 +1644,7 @@ mod tests {
         assert!(c.world.economy.conserved());
     }
 
-    fn town() -> City {
+    pub(super) fn town() -> City {
         let mut c = City::new(46, [36, 12, 16, 30, 24]);
         for (k, x, z, x2, z2) in [
             (Road, 1, 5, 45, 5),

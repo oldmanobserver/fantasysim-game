@@ -279,30 +279,28 @@ impl City {
         let child = age < lives::span(r.ancestry).grown;
         let young = age < 4 * lives::YEAR;
         let early = self.working_hours(id).is_some_and(|h| h.start <= 420);
-        let wake = if early {
-            300
-        } else if child {
-            390
-        } else {
-            360
-        };
-        let bedtime = if young {
-            1140
-        } else if child {
-            1230
-        } else if early {
-            1260
-        } else {
-            1320
-        };
-        if minute < wake || minute >= bedtime || young && (780..870).contains(&minute) {
+        let overnight = r.job.is_none()
+            && self.world.services.sites.values().any(|s| {
+                s.kind == services::Kind::Shelter
+                    && s.progress == 6
+                    && s.staffing != 2
+                    && s.crew().contains(&id)
+            });
+        let (wake, bedtime) = habits::sleep_hours(
+            young,
+            child,
+            early,
+            overnight,
+            e.habits.get(&id).is_some_and(habits::Habit::tired),
+        );
+        if habits::asleep(minute, wake, bedtime) || young && (780..870).contains(&minute) {
             return "Sleeping";
         }
         let food = e.stock.get(&r.home).copied().unwrap_or_default() > 0;
         if let Some(task) = self.care_task(id, r, minute, food) {
             return task;
         }
-        if minute < wake + 12 {
+        if (wake..wake + 12).contains(&minute) {
             return "Washing";
         }
 
@@ -343,7 +341,7 @@ impl City {
                 return name;
             }
         }
-        if minute >= bedtime - 20 {
+        if (bedtime - 20..bedtime).contains(&minute) {
             return "Washing";
         }
         if young {

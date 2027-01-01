@@ -24,8 +24,48 @@ fn style(id: Id) -> usize {
 pub fn kind(id: Id) -> &'static str {
     TYPES[style(id)]
 }
-fn seats(id: Id) -> u32 {
-    [24, 12, 16, 8, 18, 20, 12, 16, 32, 24][style(id)]
+/// The same places are reserved during the walk and drawn at the destination.
+/// One guest can take the darts line or the storytelling spot.
+#[derive(Clone, Copy, Debug)]
+pub struct Taproom {
+    pub wide: bool,
+    pub deep: bool,
+}
+impl Taproom {
+    pub fn indoor_pairs(self) -> usize {
+        1 + usize::from(self.deep)
+    }
+    pub fn patio_pairs(self) -> usize {
+        if self.deep {
+            1 + usize::from(self.wide)
+        } else {
+            0
+        }
+    }
+    pub fn stools(self) -> usize {
+        2 * usize::from(self.wide)
+    }
+    pub fn capacity(self) -> usize {
+        2 * (self.indoor_pairs() + self.patio_pairs()) + self.stools() + 1
+    }
+}
+impl City {
+    pub fn taproom(&self, id: Id) -> Option<Taproom> {
+        if !matches!(kind(id), "Pub" | "Tavern") || self.world.lots.get(&id)?.kind != Commerce {
+            return None;
+        }
+        let plot = self.world.plots.get(&id)?;
+        Some(Taproom {
+            wide: plot.width > 1,
+            deep: plot.depth > 1,
+        })
+    }
+    fn social_capacity(&self, id: Id) -> u32 {
+        self.taproom(id).map_or_else(
+            || [24, 3, 16, 8, 18, 3, 12, 16, 32, 24][style(id)],
+            |room| room.capacity() as u32,
+        )
+    }
 }
 fn event(id: Id) -> &'static str {
     match style(id) {
@@ -460,13 +500,17 @@ impl StreetLife {
         who: u64,
         shops: &[Id],
         booked: &mut BTreeMap<Id, u32>,
+        city: &City,
+        preferred: Option<Id>,
     ) -> Option<Id> {
-        let free = |s: Id| booked.get(&s).copied().unwrap_or_default() < seats(s);
+        let free = |s: Id| booked.get(&s).copied().unwrap_or_default() < city.social_capacity(s);
         let slot = who as usize % shops.len();
         let route = || shops[slot..].iter().chain(&shops[..slot]).copied().take(24);
         let fav = self.last_visit.get(&who).copied();
-        let place = fav
-            .filter(|s| free(*s) && shops.binary_search(s).is_ok())
+        let place = preferred
+            .into_iter()
+            .chain(fav)
+            .find(|s| shops.binary_search(s).is_ok() && free(*s))
             .or_else(|| route().find(|&s| free(s)))?;
         *booked.entry(place).or_default() += 1;
         Some(place)
@@ -735,7 +779,11 @@ impl City {
             self.venue_name(id),
             format!("{status}  /  {staff} staff"),
             format!("{}  {start}:00-21:00", event(id)),
-            format!("Guests {} of {}", self.venue_attendance(id), seats(id)),
+            format!(
+                "Guests {} of {}",
+                self.venue_attendance(id),
+                self.social_capacity(id)
+            ),
             format!(
                 "Groceries   {} portions",
                 e.stock.get(&id).copied().unwrap_or_default()
@@ -746,7 +794,17 @@ impl City {
                 book.meals, book.receipts
             ),
             format!("Furnishings delivered {}", book.fixtures),
-            "Groceries sold all day".into(),
+            self.taproom(id).map_or_else(
+                || "Groceries sold all day".into(),
+                |room| {
+                    format!(
+                        "{} inside   {} at bar   {} patio   1 performer",
+                        2 * room.indoor_pairs(),
+                        room.stools(),
+                        2 * room.patio_pairs()
+                    )
+                },
+            ),
         ]
     }
     pub fn carrying_goods(&self, id: u64) -> bool {
@@ -1008,5 +1066,29 @@ mod tests {
         );
         assert_eq!((life.issued, life.delivered, life.returned), (2, 1, 1));
         assert_eq!(life.ledgers[&19].fixtures, 1);
+    }
+    #[test]
+    fn taproom_booking_holds_each_seat_on_the_walk_to_the_venue() -> Result<(), String> {
+        let city = City::living_street([36, 12, 16, 30, 24])?;
+        let site = city
+            .venue_ids()
+            .into_iter()
+            .find(|&i| city.taproom(i).is_some())
+            .unwrap();
+        let life = StreetLife::default();
+        let mut booked = BTreeMap::new();
+        let places = city.taproom(site).unwrap().capacity();
+        for i in 0..places {
+            assert_eq!(
+                life.choose(i as u64, &[site], &mut booked, &city, Some(site)),
+                Some(site)
+            );
+        }
+        assert_eq!(
+            life.choose(9999, &[site], &mut booked, &city, Some(site)),
+            None
+        );
+        assert_eq!(booked[&site], places as u32);
+        Ok(())
     }
 }

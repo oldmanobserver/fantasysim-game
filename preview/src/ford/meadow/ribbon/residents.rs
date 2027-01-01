@@ -319,19 +319,22 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
         ],
     );
     c.text(289., y + 15., 2, "Personal history", GOLD);
+    c.fitted(292., y + 52., 570., 0, &city.rest_line(who), MINT);
+    c.fitted(292., y + 74., 570., 0, &city.tastes_line(who), WHITE);
+    c.fitted(292., y + 96., 570., 0, &city.friendship_line(who), SOFT);
     let entries = city.resident_history(who);
     for (i, event) in entries
         .iter()
-        .take(if g.lesson.is_some() { 6 } else { 9 })
+        .take(if g.lesson.is_some() { 5 } else { 9 })
         .enumerate()
     {
-        let row = y + 55. + i as f32 * 33.;
+        let row = y + 120. + i as f32 * 26.;
         if i % 2 == 0 {
-            c.panel([281., row, 580., 30.], PANEL);
+            c.panel([281., row, 580., 25.], PANEL);
         } else {
-            c.panel([281., row, 580., 30.], BG);
+            c.panel([281., row, 580., 25.], BG);
         }
-        c.text(292., row + 6., 0, event, WHITE);
+        c.text(292., row + 4., 0, event, WHITE);
     }
     if g.lesson.is_none() {
         c.text(289., 433., 1, "Family connections", GOLD);

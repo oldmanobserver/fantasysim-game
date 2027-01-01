@@ -28,6 +28,10 @@ struct Page {
     job: Option<Id>,
     hungry: bool,
     friend: Option<u64>,
+    #[serde(default)]
+    meetings: u32,
+    #[serde(default)]
+    met_day: u64,
     events: VecDeque<(u64, Event)>,
 }
 impl Page {
@@ -65,6 +69,26 @@ pub struct Journals {
 }
 
 impl Journals {
+    pub(super) fn meetings(&self, id: u64) -> u32 {
+        self.pages.get(&id).map_or(0, |p| p.meetings)
+    }
+    pub(super) fn peer(&self, id: u64) -> Option<u64> {
+        self.pages.get(&id)?.friend
+    }
+
+    pub(super) fn shared_outing(&mut self, a: u64, b: u64, day: u64) {
+        if self.peer(a) != Some(b) || self.peer(b) != Some(a) {
+            return;
+        }
+        for id in [a, b] {
+            let page = self.pages.get_mut(&id).unwrap();
+            if page.met_day != day {
+                page.met_day = day;
+                page.meetings = page.meetings.saturating_add(1);
+            }
+        }
+    }
+
     pub(super) fn moved(&mut self, id: u64, dest: Id, day: u64) {
         if let Some(page) = self.pages.get_mut(&id) {
             for (_, event) in &mut page.events {
@@ -288,6 +312,20 @@ impl City {
             .friend
             .filter(|i| self.world.economy.residents.contains_key(i))
     }
+    pub fn friendship_line(&self, id: u64) -> String {
+        let Some(friend) = self.journal_friend(id) else {
+            return "No close friend yet".into();
+        };
+        let page = &self.world.journals.pages[&id];
+        let name = self.resident_name(friend);
+        if page.meetings == 0 {
+            return format!("Friend   {name}");
+        }
+        format!(
+            "{name}    Shared outings   {}    Last met on day {}",
+            page.meetings, page.met_day
+        )
+    }
     pub fn resident_history(&self, who: u64) -> Vec<String> {
         let Some(r) = self.world.economy.residents.get(&who) else {
             return Vec::new();
@@ -410,6 +448,8 @@ impl City {
                 job: None,
                 hungry: false,
                 friend: None,
+                meetings: 0,
+                met_day: 0,
                 events: VecDeque::from([(day, Event::Home(r.home))]),
             });
             page.family = page.family.or(family);
@@ -424,6 +464,8 @@ impl City {
                 }
                 page.note(day, Event::Farewell(peer));
                 page.friend = None;
+                page.meetings = 0;
+                page.met_day = 0;
             }
             let Some(net) = self.district(r.home) else {
                 continue;
@@ -506,11 +548,18 @@ impl City {
                         .residents
                         .get(&id)
                         .is_none_or(|r| r.home == p.home)
+                    && p.met_day <= self.day()
+                    && u64::from(p.meetings) <= p.met_day
+                    && (p.meetings == 0) == (p.met_day == 0)
+                    && (p.meetings == 0 || p.friend.is_some())
                     && p.friend.is_none_or(|f| {
                         peer(f)
-                            && j.pages
-                                .get(&f)
-                                .is_some_and(|q| q.friend == Some(id) && q.home != p.home)
+                            && j.pages.get(&f).is_some_and(|q| {
+                                q.friend == Some(id)
+                                    && q.home != p.home
+                                    && q.meetings == p.meetings
+                                    && q.met_day == p.met_day
+                            })
                     })
                     && (1..=KEEP).contains(&p.events.len())
                     && p.events.iter().map(|e| e.0).is_sorted()
@@ -738,6 +787,8 @@ fn bounded_work_and_hardship_changes() {
         job: None,
         hungry: false,
         friend: None,
+        meetings: 0,
+        met_day: 0,
         events: VecDeque::new(),
     };
     for day in 1..40 {
