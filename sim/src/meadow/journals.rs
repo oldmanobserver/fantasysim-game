@@ -706,6 +706,9 @@ impl City {
             lines.push(format!("Children at home   {children}"))
         }
         lines.push(format!("Now   {}", self.activity(id)));
+        if let Some(whereabouts) = self.location_record(self.district_number(), id) {
+            lines.push(whereabouts);
+        }
         if let Some(cargo) = self.carrying_line(id) {
             lines.push(cargo)
         }

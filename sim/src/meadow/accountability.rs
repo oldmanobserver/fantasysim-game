@@ -56,3 +56,57 @@ fn accountability_camp_is_counted_once() {
     assert_eq!(lines[0], "0 in town / 6 in camp");
     assert!(lines[2].ends_with("0 conflicts"));
 }
+impl City {
+    pub fn location_record(&self, origin: u16, id: u64) -> Option<String> {
+        let home = self
+            .regional_city(origin)
+            .or_else(|| (origin == self.district_number()).then_some(self))?;
+        if let Some(c) = home
+            .world
+            .camp
+            .as_ref()
+            .filter(|c| c.people.contains_key(&id))
+        {
+            return Some(format!(
+                "Map {origin} / Camp {} / {:?}",
+                c.site, c.people[&id].duty
+            ));
+        }
+        let resident = home.world.economy.residents.get(&id)?;
+        for (job, trips) in [
+            ("Driver", self.regional_drivers()),
+            ("Passenger", self.regional_riders()),
+        ] {
+            if let Some((_, _, map, at)) = trips
+                .into_iter()
+                .find(|&(m, p, _, _)| m == origin && p == id)
+            {
+                return Some(format!("{job} / Map {map} at {at} / from {origin}"));
+            }
+        }
+        Some(format!(
+            "Map {origin} / {} to {}",
+            resident.at, resident.next
+        ))
+    }
+}
+#[test]
+fn accountability_no_cross_map_alias() {
+    let mut town = City::new_game(7, [8; 5]);
+    town.world.camp =
+        Some(settlers::Camp::new(settlers::Scenario::Homesteaders, &mut town, 6000, 2).unwrap());
+    let id = *town
+        .world
+        .camp
+        .as_ref()
+        .unwrap()
+        .people
+        .keys()
+        .next()
+        .unwrap();
+    assert!(town
+        .location_record(town.district_number(), id)
+        .unwrap()
+        .contains("Camp"));
+    assert_eq!(town.location_record(u16::MAX, id), None);
+}
