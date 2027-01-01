@@ -72,7 +72,7 @@ impl Meadow {
                 if let Some(k) = self.regional_selection {
                     match op {
                         Op::Family => {
-                            let families = self.city.expedition_families();
+                            let families = self.city.charter_candidates(self.charter);
                             self.charter.family = if let Some(id) = self.charter.family {
                                 families
                                     .iter()
@@ -645,20 +645,23 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
         false,
     );
     if g.proposals.as_ref().is_some_and(|e| e.0 == k) {
-        if !city.town_sponsor() {
-            let family = city
-                .expedition_families()
-                .into_iter()
-                .find(|f| Some(f.0) == g.charter.family)
-                .map_or_else(|| "Family / Auto".to_string(), |f| f.1);
+        {
+            let family = match g.charter.family {
+                Some(id) if city.town_sponsor() => city.resident_name(id),
+                Some(id) => city
+                    .expedition_families()
+                    .into_iter()
+                    .find(|f| f.0 == id)
+                    .map_or_else(|| "Unavailable".into(), |f| f.1),
+                None if city.town_sponsor() => "Volunteer / Auto".into(),
+                None => "Family / Auto".into(),
+            };
             c.button(
                 [l, 625., 194., 38.],
                 &family,
                 Button::RegionMap(Op::Family),
                 false,
             );
-        } else {
-            c.text(l, 634., 0, "Willing adult", GOLD);
         }
         let funding = g
             .charter

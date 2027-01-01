@@ -38,6 +38,19 @@ impl Charter {
     }
 }
 impl City {
+    pub fn charter_candidates(&self, plan: Charter) -> Vec<(u64, String)> {
+        if !self.town_sponsor() {
+            return self.expedition_families();
+        }
+        if !self.world.society.permits_migration() {
+            return vec![];
+        }
+        let offer = (plan.grant(self, false) / 12).min(250) as u32;
+        self.willing_volunteers(offer)
+            .into_iter()
+            .map(|id| (id, self.resident_name(id)))
+            .collect()
+    }
     pub fn expedition_families(&self) -> Vec<(u64, String)> {
         let Some(camp) = &self.world.camp else {
             return vec![];

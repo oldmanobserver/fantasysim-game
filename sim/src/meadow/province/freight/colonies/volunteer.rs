@@ -35,9 +35,6 @@ impl City {
         let side = self.region_size().ok_or("Select a region")?.side();
         let steps = (from / side).abs_diff(to / side) + (from % side).abs_diff(to % side);
         let now = self.region_tick();
-        if plan.family.is_some() {
-            return Err("Choose an eligible town volunteer".into());
-        }
         let grant = plan.grant(self, light);
         if !self.world.society.permits_migration() {
             return Err("Migration is closed".into());
@@ -49,7 +46,12 @@ impl City {
         self.province = atlas;
         let score = (grant / 12).min(250) as u32;
         let migrant = trial
-            .volunteer(1 + u64::from(self.world.seed), 1 + u64::from(from), score)
+            .invite_volunteer(
+                1 + u64::from(self.world.seed),
+                1 + u64::from(from),
+                score,
+                plan.family,
+            )
             .ok_or("No adult volunteered for this offer")?;
         let (id, age_days, savings) = migrant.frontier_member();
         let ancestry = migrant.roots()[0];
@@ -156,7 +158,21 @@ fn established_town_sends_an_eligible_adult() -> Result<(), String> {
         .unwrap()
         .team
         .serial;
-    c.sponsor_colony(to)?;
+    let before_offer = c.encode()?;
+    let mut charter = Charter {
+        family: Some(u64::MAX),
+        ..Default::default()
+    };
+    assert!(c.send_charter(to, false, charter).is_err());
+    assert_eq!(c.encode()?, before_offer);
+    let (invited, name) = c
+        .charter_candidates(Charter::default())
+        .pop()
+        .ok_or("No volunteers")?;
+    charter.family = Some(invited);
+    assert!(c.preview_charter(to, false, charter)?.contains(&name));
+    c.send_charter(to, false, charter)?;
+    assert!(!c.world.economy.residents.contains_key(&invited));
     assert!(!c.world.creator.depot.iter().any(|v| v.team.serial == team));
     assert!(c.expedition_report(to).unwrap().contains("wagon"));
     assert_eq!(c.world.economy.stock[&market] + 6, meals);
@@ -173,6 +189,8 @@ fn established_town_sends_an_eligible_adult() -> Result<(), String> {
     assert_eq!(c.world.creator.depot[0].team.serial, team);
     let camp = c.world.camp.as_ref().unwrap();
     let id = *camp.people.keys().next().unwrap();
+    assert_eq!(id, invited);
+    assert_eq!(camp.people[&id].name, name);
     assert_eq!(camp.cargo.food, 5);
     assert_eq!(
         c.world.society.passport(999, 999, id).map,

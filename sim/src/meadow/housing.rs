@@ -873,6 +873,27 @@ impl City {
         map: u64,
         score: u32,
     ) -> Option<Party> {
+        self.invite_volunteer(world, map, score, None)
+    }
+    pub(in crate::meadow) fn invite_volunteer(
+        &mut self,
+        world: u64,
+        map: u64,
+        score: u32,
+        invite: Option<u64>,
+    ) -> Option<Party> {
+        let eligible = self.willing_volunteers(score);
+        let id = match invite {
+            Some(id) if eligible.contains(&id) => id,
+            Some(_) => return None,
+            None => *eligible.first()?,
+        };
+        let w = &self.world;
+        let r = &w.economy.residents[&id];
+        let home = r.home;
+        self.depart_volunteer(world, map, id, home)
+    }
+    pub(in crate::meadow) fn willing_volunteers(&self, score: u32) -> Vec<u64> {
         let w = &self.world;
         let p = &w.society.population;
         let staff = self.estate_workers();
@@ -886,7 +907,7 @@ impl City {
                 0
             }
         };
-        let mut eligible = w.economy.residents.iter().filter(|&(&id, r)| {
+        let eligible = w.economy.residents.iter().filter(|&(&id, r)| {
             let h = r.home;
             let n = self.family(h).0;
             let crowded = n > self.room(h);
@@ -910,14 +931,19 @@ impl City {
                     + if self.hungry(h) { 15 } else { 0 }
                     > work + self.appeal(h) + 10
         });
-        let (&id, r) = if dynamic || self.living_cost().is_some() {
-            eligible.max_by_key(|(id, r)| {
-                (3 * pressure(r.home) + rent(r.home), std::cmp::Reverse(**id))
-            })
-        } else {
-            eligible.next()
-        }?;
-        let home = r.home;
+        let mut ids: Vec<_> = eligible.map(|(&id, _)| id).collect();
+        if dynamic || self.living_cost().is_some() {
+            ids.sort_by_key(|id| {
+                let home = w.economy.residents[id].home;
+                (std::cmp::Reverse(3 * pressure(home) + rent(home)), *id)
+            });
+        }
+        ids
+    }
+    fn depart_volunteer(&mut self, world: u64, map: u64, id: u64, home: Id) -> Option<Party> {
+        let w = &self.world;
+        let r = &w.economy.residents[&id];
+        let p = &w.society.population;
         let n = self.family(home).0;
         let pass = |i| w.society.passport(world, map, i);
         let identity = pass(id);
