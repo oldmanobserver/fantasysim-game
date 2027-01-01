@@ -61,6 +61,12 @@ impl Meadow {
         );
         let m = &self.menu;
         let f = m.focus;
+        if m.saving.is_some() {
+            c.panel([295., 295., 690., 122.], PINE);
+            c.text(348., 342., 2, "Saving connected towns...", GOLD);
+            self.menu.buttons.clear();
+            return c.mesh;
+        }
         if m.page == Atlas {
             self.atlas_draw(&mut c);
             self.menu.buttons = c.buttons;

@@ -84,6 +84,7 @@ struct Slot {
 #[derive(Default)]
 pub(super) struct Menu {
     loading: Option<visits::CityLoad>,
+    saving: Option<atlas::Saving>,
     pub(super) cabinet_open: bool,
     pub(super) government_open: bool,
     pub(super) crisis_open: bool,
@@ -570,6 +571,9 @@ impl Meadow {
         self.menu.review = Some(start);
     }
     fn choose_home(&mut self, action: Action) {
+        if self.menu.saving.is_some() {
+            return;
+        }
         self.hud = true;
         self.access.bells.select();
         if self.menu.loading.take().is_some() {
@@ -858,6 +862,13 @@ impl Meadow {
     }
     pub(super) fn home_event(&mut self, event: &WindowEvent) -> bool {
         use KeyCode::*;
+        if self.menu.saving.is_some() {
+            // Always finish a pending checkpoint before the normal exit prompt.
+            if !matches!(event, WindowEvent::CloseRequested) {
+                return self.menu_open();
+            }
+            self.poll_save(true);
+        }
         if matches!(event, WindowEvent::CloseRequested) {
             if matches!(self.menu.page, Settings(_)) {
                 self.rollback()

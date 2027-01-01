@@ -44,6 +44,87 @@ pub(super) enum Op {
     SaveAll,
 }
 use Op::*;
+pub(super) struct Saving {
+    worker: std::thread::JoinHandle<Result<observer_sim::meadow::connected::Book, String>>,
+}
+impl Meadow {
+    fn start_save(&mut self) -> Result<(), String> {
+        if self.menu.saving.is_some() {
+            return Err("Save in progress".into());
+        }
+        let root = self.menu.root.clone();
+        if root.as_os_str().is_empty() {
+            return Err("No profile folder".into());
+        }
+        let snapshot = self
+            .realm
+            .as_ref()
+            .ok_or("No connected map")?
+            .checkpoint(&self.city, None)?;
+        let worker = std::thread::Builder::new()
+            .name("realm-save".into())
+            .spawn(move || snapshot.write(&root))
+            .map_err(|e| format!("Save worker: {e}"))?;
+        self.enter(Atlas);
+        self.menu.saving = Some(Saving { worker });
+        Ok(())
+    }
+    pub(super) fn poll_save(&mut self, wait: bool) {
+        let Some(s) = &self.menu.saving else { return };
+        if !wait && !s.worker.is_finished() {
+            return;
+        }
+        let s = self.menu.saving.take().unwrap();
+        let result = s
+            .worker
+            .join()
+            .unwrap_or_else(|_| Err("Save worker stopped".into()));
+        match result {
+            Ok(book) => {
+                self.realm.as_mut().unwrap().book = book;
+                self.enter(Closed);
+                self.message = "All connected maps saved".into();
+            }
+            Err(error) => {
+                self.enter(Atlas);
+                self.menu.note = error;
+            }
+        }
+    }
+}
+#[test]
+fn deferred_save_keeps_live_town() -> Result<(), String> {
+    let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+    let dir = std::env::temp_dir().join(format!("defer-{}", getrandom::u64().unwrap()));
+    let mut w = Realm::create(42);
+    w.add(g.city.clone(), None)?;
+    w.add(g.city.clone(), None)?;
+    let (w, c) = w.activate(0)?;
+    g.city = c;
+    g.realm = Some(Box::new(w));
+    g.menu.root = dir.clone();
+    g.menu.playing = true;
+    let before = g.city.encode()?;
+    g.realm_op(SaveAll);
+    assert!(g.menu.saving.is_some());
+    assert!(g.start_save().is_err());
+    g.choose_home(Back);
+    assert!(g.menu_open());
+    g.poll_save(true);
+    assert!(!g.menu_open());
+    assert_eq!(g.city.encode()?, before);
+    let loaded = Realm::load(&dir, &g.city, false)?.unwrap();
+    assert_eq!(loaded.book.generation, 1);
+    assert_eq!(loaded.town(&g.city, 0).encode()?, before);
+    g.menu.root = dir.join("realms-a.sav");
+    g.realm_op(SaveAll);
+    g.poll_save(true);
+    assert!(g.menu_open() && !g.menu.note.is_empty());
+    assert_eq!(g.realm.as_ref().unwrap().book.generation, 1);
+    assert_eq!(g.city.encode()?, before);
+    std::fs::remove_dir_all(dir).unwrap();
+    Ok(())
+}
 impl Op {
     pub(super) fn prompt(self) -> String {
         match self {
@@ -147,7 +228,12 @@ impl Meadow {
         result
     }
     pub(super) fn realm_op(&mut self, op: Op) {
-        if let Err(e) = self.realm_change(op) {
+        let result = if op == SaveAll {
+            self.start_save()
+        } else {
+            self.realm_change(op)
+        };
+        if let Err(e) = result {
             self.enter(Atlas);
             self.menu.note = e;
         }

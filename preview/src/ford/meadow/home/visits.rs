@@ -51,6 +51,7 @@ impl Meadow {
         self.menu.note = "Growing The Great City / Esc cancels".into();
     }
     pub(in crate::ford::meadow) fn poll_city_visit(&mut self, wait: bool) {
+        self.poll_save(wait);
         let Some(job) = &self.menu.loading else {
             return;
         };
