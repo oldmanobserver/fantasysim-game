@@ -1,0 +1,96 @@
+//! Reconcile a food order with local stocks and shipments already on the road.
+//! Work in site order so changing the inspected district cannot change a bid.
+use super::*;
+use std::collections::{BTreeSet, VecDeque};
+impl City {
+    pub(super) fn clear_markets(&mut self) {
+        let mut graph = BTreeMap::<u16, BTreeSet<u16>>::new();
+        for (a, _, b, _) in self.regional_links() {
+            graph.entry(a).or_default().insert(b);
+            graph.entry(b).or_default().insert(a);
+        }
+        for &to in graph.keys() {
+            let buyer = self.regional_city(to).unwrap();
+            let Some(shop) = terminal(buyer, false) else {
+                continue;
+            };
+            let incoming =
+                self.wagons().iter().filter(|w| w.to == to).count() as u64 * u64::from(LOAD);
+            let target = u64::from(buyer.total.people) * 2;
+            if u64::from(buyer.world.economy.stock[&shop]) + incoming >= target {
+                continue;
+            }
+            let mut seen = BTreeSet::from([to]);
+            let mut queue = VecDeque::from([to]);
+            while let Some(from) = queue.pop_front() {
+                if from != to && self.surplus(from) > 0 && self.dispatch(from, to).is_ok() {
+                    break;
+                }
+                for &site in &graph[&from] {
+                    if seen.insert(site) {
+                        queue.push_back(site);
+                    }
+                }
+            }
+        }
+    }
+    fn surplus(&self, site: u16) -> u32 {
+        let c = self.regional_city(site).unwrap();
+        let Some(shop) = terminal(c, true) else {
+            return 0;
+        };
+        c.world.economy.stock[&shop].saturating_sub(c.total.people * 2 + LOAD - 1)
+    }
+}
+#[cfg(test)]
+pub(super) fn pair() -> Result<(City, u16, u16), String> {
+    let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
+    city.found_region(Extent::Village);
+    let from = city.district_number();
+    let to = from + 1;
+    for (site, x, first, last) in [(from, 94, 109, 123), (to, 6, 0, 5)] {
+        city.enter_district(site)?;
+        let a = tile(x, 46).unwrap();
+        city.author(creator::Action::Village, a, a)?;
+        city.edit(tile(first, 46).unwrap(), tile(last, 46).unwrap(), Road);
+    }
+    for _ in 0..150 {
+        city.step();
+    }
+    let seller = city
+        .province
+        .as_mut()
+        .unwrap()
+        .others
+        .get_mut(&from)
+        .unwrap();
+    let shop = terminal(seller, true).ok_or("No source")?;
+    let e = &mut seller.world.economy;
+    *e.stock.get_mut(&shop).unwrap() += 500;
+    e.produced += 500;
+    let shop = terminal(&city, false).ok_or("No buyer")?;
+    let e = &mut city.world.economy;
+    e.lost += u64::from(e.stock.insert(shop, 0).unwrap());
+    Ok((city, from, to))
+}
+#[test]
+fn automatic_order_from_inactive_town() -> Result<(), String> {
+    let (mut city, from, to) = pair()?;
+    assert!(city.journey_path(from, to).is_some());
+    let balance = city.world.finance.cash + city.regional_city(from).unwrap().world.finance.cash;
+    city.clear_markets();
+    city.clear_markets();
+    assert_eq!(city.wagons().len(), 1);
+    assert_eq!(
+        balance,
+        city.world.finance.cash + city.regional_city(from).unwrap().world.finance.cash
+    );
+    let due = city.wagons()[0].due;
+    city.restore(&city.encode()?)?;
+    while city.region_tick() < due {
+        city.step();
+    }
+    assert_eq!(city.world.economy.realm_in, u64::from(LOAD));
+    assert!(city.rigs()[0].returning);
+    Ok(())
+}

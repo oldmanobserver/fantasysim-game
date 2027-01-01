@@ -4,6 +4,7 @@ use super::*;
 use coaches::{Node, Rig};
 pub const LOAD: u32 = 8;
 mod coaches;
+mod market;
 pub(super) use coaches::Traffic;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -160,6 +161,9 @@ impl City {
     pub(in crate::meadow) fn unload_wagons(&mut self) {
         self.review_region();
         self.advance_fleet();
+        if self.region_independent() && self.region_tick() % 120 == 15 {
+            self.clear_markets();
+        }
         let now = self.region_tick();
         if !self.wagons().iter().any(|w| w.due <= now) {
             return;
