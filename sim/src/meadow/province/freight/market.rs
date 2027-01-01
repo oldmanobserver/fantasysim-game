@@ -3,6 +3,76 @@
 use super::*;
 use std::collections::{BTreeSet, VecDeque};
 impl City {
+    /// Trust follows completed exchanges. An overdue note suspends new joint spending.
+    pub fn trade_standing(&self, to: u16) -> i32 {
+        let Some(p) = &self.province else {
+            return 0;
+        };
+        let from = self.district_number();
+        let ledger = &p.state.traffic;
+        let shipments = ledger
+            .journal
+            .iter()
+            .filter(|(w, ..)| (w.from, w.to) == (from, to) || (w.to, w.from) == (from, to))
+            .count() as i32;
+        let default = ledger
+            .notes
+            .get(&to)
+            .is_some_and(|&(lender, _, due)| lender == from && due <= self.region_tick());
+        let support = self
+            .world
+            .crises
+            .recovery
+            .road_grant
+            .is_some_and(|(donor, _, left)| donor == to && left == 0);
+        if default {
+            -1
+        } else {
+            shipments + 2 * i32::from(support)
+        }
+    }
+    pub fn road_grant_offer(&self, to: u16) -> Option<(Id, u8)> {
+        let from = self.district_number();
+        if !self.region_independent() || from == to || self.world.finance.arrears > 0 {
+            return None;
+        }
+        let standing = self.trade_standing(to);
+        if standing < 0 || (standing == 0 && from != self.capital_number()) {
+            return None;
+        }
+        let town = self.regional_city(to)?;
+        let r = &town.world.crises.recovery;
+        if r.road_grant.is_some_and(|(_, _, n)| n > 0)
+            || town.world.economy.spares == 0
+            || town.world.finance.unlimited
+        {
+            return None;
+        }
+        r.sites.iter().find_map(|(&id, &days)| {
+            (id < PLANE
+                && town.world.lots.get(&id).is_some_and(|l| l.kind.road())
+                && self.world.finance.cash >= 4 * i64::from(days))
+            .then_some((id, days))
+        })
+    }
+    pub fn fund_road_crew(&mut self, to: u16) -> Result<(), String> {
+        let (site, days) = self
+            .road_grant_offer(to)
+            .ok_or("Need a damaged road, local spare and a funded partner")?;
+        let amount = i64::from(days) * 4;
+        let from = self.district_number();
+        let town = self.province.as_mut().unwrap().others.get_mut(&to).unwrap();
+        town.world.economy.spares -= 1;
+        town.world.crises.recovery.road_grant = Some((from, site, days));
+        town.undo.clear();
+        town.redo.clear();
+        // The sponsor pays the repair crew directly. The recipient cannot spend the grant twice.
+        self.world.finance.cash -= amount;
+        self.world.finance.outside += amount;
+        self.undo.clear();
+        self.redo.clear();
+        Ok(())
+    }
     pub(super) fn trade_limit(&self, seller: u16, buyer: u16) -> i64 {
         let Some(p) = &self.province else {
             return 0;
@@ -224,6 +294,34 @@ fn automatic_order_from_inactive_town() -> Result<(), String> {
     Ok(())
 }
 
+#[test]
+fn capital_sponsors_a_blocked_crossing_once() -> Result<(), String> {
+    let (mut c, from, to) = pair()?;
+    let (_, _, _, road) = c.regional_links()[0];
+    c.world.crises.recovery.sites.insert(road, 7);
+    c.world.finance.unlimited = false;
+    c.world.economy.spares = 1;
+    c.rebuild();
+    assert!(c.journey_path(from, to).is_none());
+    let cash = c.world.finance.cash;
+    c.enter_district(from)?;
+    let donor = c.world.finance.cash;
+    c.fund_road_crew(to)?;
+    assert!(c.fund_road_crew(to).is_err());
+    assert_eq!(c.world.finance.cash, donor - 28);
+    c.enter_district(to)?;
+    assert_eq!(c.world.economy.spares, 0);
+    for _ in 0..6 {
+        c.repair_day();
+        assert!(c.journey_path(from, to).is_none());
+    }
+    c.repair_day();
+    assert!(c.journey_path(from, to).is_some());
+    assert_eq!(c.trade_standing(from), 2);
+    assert_eq!(cash, c.world.finance.cash);
+    assert_eq!(c.world.crises.recovery.spent, 28);
+    Ok(())
+}
 #[test]
 fn broker_protects_cash_and_collects_repeat_credit() -> Result<(), String> {
     let (mut c, from, to) = pair()?;

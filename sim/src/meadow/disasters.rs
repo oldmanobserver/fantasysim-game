@@ -7,6 +7,9 @@ pub(super) struct Recovery {
     pub sites: BTreeMap<Id, u8>,
     pub finished: u64,
     pub spent: u64,
+    // Donor, funded road, and the number of prepaid crew days still to work.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub road_grant: Option<(u16, Id, u8)>,
     work: u64,
 }
 fn duration(kind: Use) -> u8 {
@@ -20,7 +23,14 @@ fn duration(kind: Use) -> u8 {
 impl City {
     pub(super) fn valid_recovery(&self) -> bool {
         let r = &self.world.crises.recovery;
-        r.spent.is_multiple_of(4)
+        r.road_grant.is_none_or(|(source, id, left)| {
+            source < 6400
+                && id < PLANE
+                && left <= 7
+                && (left == 0
+                    || (r.sites.get(&id) == Some(&left)
+                        && self.world.lots.get(&id).is_some_and(|l| l.kind.road())))
+        }) && r.spent.is_multiple_of(4)
             && r.work <= self.day()
             && r.spent / 4 <= r.work
             && r.finished <= r.work / 7
@@ -51,6 +61,9 @@ impl City {
         if sites.is_empty() {
             return "No damaged sites".into();
         }
+        if let Some((town, _, n)) = self.world.crises.recovery.road_grant.filter(|x| x.2 > 0) {
+            return format!("Road crew / {n} days paid by #{}", town + 1);
+        }
         let days: u32 = sites.values().map(|&n| u32::from(n)).sum();
         let f = &self.world.finance;
         if f.unlimited {
@@ -69,14 +82,18 @@ impl City {
     pub(super) fn repair_day(&mut self) {
         let w = &mut self.world;
         let r = &mut w.crises.recovery;
+        let paid = r.road_grant.filter(|x| x.2 > 0).map(|x| x.1);
         let Some((&id, left)) = r
             .sites
             .iter_mut()
-            .min_by_key(|(id, _)| duration(w.lots[id].kind))
+            .min_by_key(|(id, _)| (paid != Some(**id), duration(w.lots[id].kind)))
         else {
             return;
         };
-        if !w.finance.unlimited {
+        if paid == Some(id) {
+            r.road_grant.as_mut().unwrap().2 -= 1;
+            r.spent += 4;
+        } else if !w.finance.unlimited {
             if w.finance.arrears > 0 || w.finance.cash < 4 {
                 return;
             }

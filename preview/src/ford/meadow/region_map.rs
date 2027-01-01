@@ -16,6 +16,7 @@ pub(super) enum Op {
     Recall,
     Aid,
     SellHorse,
+    RoadGrant,
     Rename,
 }
 impl Meadow {
@@ -42,6 +43,14 @@ impl Meadow {
             self.menu.town_name_draft = None;
         }
         match op {
+            Op::RoadGrant => {
+                if let Some(k) = self.regional_selection {
+                    self.message = match self.city.fund_road_crew(k) {
+                        Ok(()) => "Road crew funded. Resume to see repairs.".into(),
+                        Err(e) => e,
+                    };
+                }
+            }
             Op::Aid => {
                 if let Some(k) = self.regional_selection {
                     self.message = match self.city.send_camp_aid(k) {
@@ -458,7 +467,12 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
             l + 10.,
             370.,
             0,
-            &format!("Treasury {}   Local day {}", t.world.finance.cash, t.day()),
+            &format!(
+                "Treasury {}   Day {}   Trust {}",
+                t.world.finance.cash,
+                t.day(),
+                city.trade_standing(k)
+            ),
             SOFT,
         );
         c.text(
@@ -523,7 +537,14 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
             } else {
                 format!("Town  {wards} wards / {people} people")
             };
-            if !editing
+            if let Some((_, days)) = (!editing).then(|| city.road_grant_offer(k)).flatten() {
+                c.button(
+                    [l + 173., 409., 325., 41.],
+                    &format!("Fund road crew / {} cr", days * 4),
+                    Button::RegionMap(Op::RoadGrant),
+                    false,
+                );
+            } else if !editing
                 && k != city.district_number()
                 && other
                     .and_then(|t| t.world.camp.as_ref())
