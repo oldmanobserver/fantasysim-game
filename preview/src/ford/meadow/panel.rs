@@ -267,7 +267,7 @@ fn roster(c: &mut Canvas<Button>, g: &Meadow, id: Id) {
         94.,
         1,
         &format!(
-            "{}   {n} / {} places",
+            "{}   {n} / {} beds",
             if n > city.household_room(id) as usize {
                 "Crowded"
             } else {
@@ -305,20 +305,27 @@ fn roster(c: &mut Canvas<Button>, g: &Meadow, id: Id) {
         c.rect([952., top + 3., 12., 5.], tint);
         c.rect([955., top + 10., 1., 2.], BG);
         c.rect([960., top + 10., 1., 2.], BG);
-        c.text(
+        let detail = if hot {
+            city.daily_action(pid).to_owned()
+        } else {
+            r.heritage().to_owned()
+        };
+        let right = 1246. - super::super::ui::width(0, &detail).min(139.);
+        c.fitted(
             972.,
             top + 4.,
+            right - 980.,
             0,
             &city.resident_name(pid),
             if hot { GOLD } else { WHITE },
         );
-        let heritage = r.heritage();
-        c.text(
-            1246. - super::super::ui::width(0, heritage),
+        c.fitted(
+            right,
             top + 4.,
+            1246. - right + 1.,
             0,
-            heritage,
-            SOFT,
+            &detail,
+            if hot { GOLD } else { SOFT },
         );
     }
     c.text(

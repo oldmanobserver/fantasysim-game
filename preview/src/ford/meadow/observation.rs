@@ -444,10 +444,39 @@ pub(super) fn card(c: &mut Canvas<Button>, g: &Meadow) -> bool {
     let x = 930.;
     ribbon::frame(c, [x - 14., 86., 338., 368.]);
     let [identity, _, _] = city.resident_profile(id).unwrap();
-    let destination = r
-        .target
-        .map(|t| format!("To  {}", city.street_address(t)))
-        .unwrap_or_else(|| "No current destination".into());
+    let destination = if let Some(t) = r.target {
+        let prefix = if r.blocked {
+            "No route"
+        } else if r.at == r.next && city.door(t).or_else(|| city.service_road(t)) == Some(r.at) {
+            "At"
+        } else {
+            "To"
+        };
+        format!("{prefix}  {}", city.street_address(t))
+    } else if let Some(hours) = city.working_hours(id) {
+        format!(
+            "Shift  {:02}:{:02} - {:02}:{:02}",
+            hours.start / 60,
+            hours.start % 60,
+            hours.end / 60,
+            hours.end % 60
+        )
+    } else if city.door(r.home) == Some(r.at) {
+        let bed = city
+            .world
+            .economy
+            .residents
+            .range(..=id)
+            .filter(|(_, other)| other.home == r.home)
+            .count();
+        if bed > city.household_room(r.home) as usize {
+            "Home  /  Needs a permanent bed".into()
+        } else {
+            format!("Home  /  Bed {bed}")
+        }
+    } else {
+        "No current destination".into()
+    };
     for (i, line) in [
         city.resident_name(id),
         identity,
@@ -545,7 +574,8 @@ pub(super) fn compact(c: &mut Canvas<Button>, g: &Meadow) {
         661.,
         290.,
         0,
-        g.visit.map_or_else(|| g.city.daily_action(id), |v| v.action),
+        g.visit
+            .map_or_else(|| g.city.daily_action(id), |v| v.action),
         WHITE,
     );
     c.text(
