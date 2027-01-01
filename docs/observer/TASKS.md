@@ -1,4 +1,11 @@
 # Fantasy Observer | Session tracker
+## Alert and advisor usability | 1 January 2027
+
+Seven local phases in fantasysim-game. Navigation ce118cb, decisions 7ba031b, destinations ef28316, alert purpose 0f85c32, action labels 6a54030, advisor routes and history 58a4d0e, then visual and interaction verification. Sibling fantasysim-items unchanged. No save format change.
+
+All eight alert routes and all 26 advisor buttons passed automated hit testing. The Scholars checks cover accepting, completing and letting a request close automatically. Reviewed 36 native 1280 by 720 captures including forced advisor topics for layout. A housing click could leave the pointer over another service, so zoning instructions now stay visible. Reproduce with `cargo test -p observer-preview --lib capture_alert_destinations -- --ignored`. Images go to target/alert-review. Forced topics exercise layout independently of trigger timing.
+
+Formatting and strict workspace Clippy passed. Locked workspace tests passed 1,042 with 47 ignored, including the GPU test run separately above. Windows release build and visit check passed the catalogue, sixteen visits and local response. First-time player acceptance and natural notification timing across longer play remain open. Continue the continuity work below.
 
 ## Continuity • V–AE • 1 January 2027
 

@@ -165,7 +165,7 @@ Use **Show me how** for a target outline in later lessons. **City needs** shows 
 ## Free play
 
 1. **1. **Clinic.** Open Civic > More buildings for 15 Services and 15 Signatures in free play. Choose Clinic directly for a preview. Healing shows daily recovery points per injured household, including the displayed bonus. Inspect the building later and hover over the recovery factors. A staffed clinic can add one permanent wing. A ward adds 50% of base capacity for 160 crowns. A trauma wing adds 20 recovery units a day for 220 crowns. Recovery is measured per injured household per day. A 30% bonus takes the daily rate from 100 to 130. The best eligible recovery bonus on a connected network applies. Care places measure capacity separately. A staffed hospital adds care places on its own road network.
-2. **City decisions.** Treasury distinguishes settled income from current population. In Balancing the Books, preview a tax change and cancel. In free play, browse Housing. Select Living goals, open Sound accounts and pin it to the map. In free play, use Treasury > Services to review a department, or Loans & trade to review a loan or relief. Apply confirms a change. History compares daily income and expenses for seven or thirty days. Goals shows automatic achievements alongside the petition ledger. Watch the first midnight review.
+2. **City decisions.** Treasury distinguishes settled income from current population. In Balancing the Books, preview a tax change and cancel. In free play, browse Housing. Select Living goals, open Sound accounts and pin it to the map. In free play, use Treasury > Services to review a department, or Loans & trade to review a loan or relief. Apply confirms a change. History compares daily income and expenses for seven or thirty days. Goals opens Petitions. Choose Living goals to see automatic achievements. Watch the first midnight review.
 3. **People.** Open Council > Journals. Use Find resident to type part of a name, then open a journal. Family tree links living relatives on record. Return through a relative's journal to explore another generation. Ages are available from arrival. Each workplace sets its hours. Council can shorten the town workday. Groceries travel home. Carriers can also take furnishings from a workshop to a business.
 4. **Homes.** Use Inspect on a zone or a building. Read the rule on the left and check the actual household on the right. Click a name for a journal. Apply parcel changes one property. Group updates adjacent matching plots together. Existing households stay.
 5. **Family projects.** Restricted determines who may settle. Style sets the surface appearance. For a treehouse, paint a clear 2 by 3 block of Elf-only Homes with Auto site beside a road. For a dwarf hall try 2 by 2 Dwarf-only Homes. Larger density choices require 3 by 3 or 4 by 4. Leave room for access, at least 502 crowns and no arrears. Inspect vacant lots for project status. Ordinary cottages can still develop where a family project does not fit.
@@ -596,7 +596,16 @@ Follow the gold outlines. Enter activates the highlighted button. As guidance fa
 
 Open **F1 > Advisor and history** to browse 26 topics or mute individual subjects. **Contextual** offers advice as issues arise. **Experienced** limits alerts to missed meals, arrears and danger. **Off** keeps the reference list available. Urgent warnings take priority. Watch for food planning and low reserves before a crisis. Vacancy and zone rule hints wait for move-ins to settle. Snooze pauses tips for 5 or 15 minutes in this session.
 
-**Shown** means a tip appeared. **Show me** and **Dismiss** mark it read. An issue can become **Resolved** and return if it happens again. Tips leave the clock and camera alone until you choose **Show me**. Resetting history keeps your muted topics. Preferences and history are shared across towns on this profile.
+**Shown** means a tip appeared. The topic action and **Dismiss** mark it read. An issue can become **Resolved** and return if it happens again. Tips leave the clock and camera alone until you choose a destination. Resetting history keeps your muted topics. Preferences and history are shared across towns on this profile.
+
+## Alerts and decisions
+
+Use the named action on an alert to visit the relevant report, property or event. **Remind tomorrow** hides the card until the next game day. **Dismiss alert** hides a notice without declining a request or changing policy. Open **History** and choose **Show again** to restore a hidden notice during this session. A hearing due today stays visible until you or the council decide.
+
+- **Review petition** opens the request from that group. Accept before meeting the goal to earn the reward. The city checks progress at midnight. A missed check restarts the count. The Scholars need one discovery, which continues to count on subsequent nights. Use **Open Research** to choose a priority or fund a grant. Declining or withdrawing sets a petition aside for 30 days.
+- **Compare rulings** shows the cost, effects and deadline for a hearing. **Let council decide** applies the council's choice now. **Decide later** leaves the issue pending until you act or the deadline passes.
+- **Inspect home** shows the sleeping arrangements and the household's own response. **Find housing** highlights **Zone homes** for families waiting for a home. Connect the lots to a road and give private builders time to develop them.
+- **Review unpaid bills** shows how much remains unpaid. Available cash pays bills automatically. Check the treasurer's advice before changing taxes or funding.
 
 ## Streets, neighbors and ruins
 
@@ -936,13 +945,13 @@ Open **P > Households** and click a home. Switch among Population, Families, Hou
 
 ## Feed the neighborhood
 
-Open **L > Food** or click the missed meals alert. **Homes short now** counts homes that lack enough food for their next meal. **Last meal** counts individual portions that went unserved. Choose **Next short home** to visit each affected property. A full basket on the road can still reach an empty pantry in time.
+Open **L > Food** or click the missed meals alert. **Homes short now** counts homes that lack enough food for their next meal. **Last meal** counts individual portions that went unserved. Choose **Next home needing food** to visit each affected property. A full basket on the road can still reach an empty pantry in time.
 
 **Between levels**  A lift carries carts. Stairs let people walk to a market on another level. Connect both landings to roads. To supply a mine or canopy without stairs, provide a staffed market on that level and a freight route to a working farm.
 
 **During a closure**  A cart that has crossed the break can finish its trip. A loaded cart cut off ahead tries another reachable market with room and waits if none is available. Uncollected stock stays at the farm. If the Food panel says **Check freight lifts or roads**, reconnect the route, give shoppers stairs to a supplied market, or fund temporary imports at a staffed market.
 
-Try a road with homes and commerce, leaving farms until later. Resume and watch the first supply run. **Local only** leaves provisioning to the town. Choose **24 / max 48 cr** or **96 / max 192 cr** to let the city buy the shortfall after every meal, every 3 hours and 12 minutes of street time. Each imported portion costs two crowns. The limit applies across all districts together. Full orders affordable divides the current treasury by the maximum charge. This estimate excludes future income and other bills. Switch back to Local only after supply recovers. Unlimited funds waive the charge.
+Try a road with homes and commerce, leaving farms until later. Resume and watch the first supply run. **Local food only** leaves provisioning to the town. Choose **Import up to 24 portions** or **Import up to 96 portions** to let the city buy the shortfall after every meal, every 3 hours and 12 minutes of street time. Each imported portion costs two crowns. The limit applies across all districts together. Full orders affordable divides the current treasury by the maximum charge. This estimate excludes future income and other bills. Switch back to Local only after supply recovers. Unlimited funds waive the charge.
 
 The order covers the next meal. It cannot undo a missed one. Only staffed markets can receive imports. Residents collect their share and carry it home. Restore broken routes, add local farms and switch back to local supply when the town can feed itself. Compare the next missed meal count and treasury balance.
 
@@ -1282,7 +1291,7 @@ For a repeatable stress test run `cargo run --release --locked -p observer-sim -
 
 ## R1 Independent food supply review
 
-L > Food > Last shortage cycles through affected addresses from the most recent missed meal, even after a delivery or reload. Next short home checks current stock. The report now identifies incoming carts and disconnected farms after workers lose access. In an independent automated start on seed 73, cutting the road left seven homes short. Restoring one road tile restarted local delivery without imports and replayed identically from a save.
+L > Food > Find past missed meals cycles through affected addresses from the most recent missed meal, even after a delivery or reload. Next home needing food checks current stock. The report now identifies incoming carts and disconnected farms after workers lose access. In an independent automated start on seed 73, cutting the road left seven homes short. Restoring one road tile restarted local delivery without imports and replayed identically from a save.
 
 ## R2 Extended seasonal balance
 

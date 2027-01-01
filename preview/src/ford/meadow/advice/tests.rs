@@ -254,3 +254,34 @@ fn advisor_opens_the_specific_page_without_spending_or_toggling_it_closed() {
     }
     assert_eq!(before, (g.city.day(), g.city.world.finance.cash, g.paused));
 }
+
+impl Meadow {
+    pub(in crate::ford::meadow) fn show_test_advice(&mut self, i: usize) {
+        self.access.advisor.current = Some(i);
+    }
+}
+#[test]
+fn every_toast_opens_without_spending_or_advancing_time() {
+    for i in 0..COUNT {
+        let mut g = Meadow::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
+        g.show_test_advice(i);
+        panel::draw(&mut g);
+        let ([x, y, w, h], b) = g
+            .buttons
+            .iter()
+            .copied()
+            .find(|(_, b)| *b == Access(Advice(Show(i))))
+            .unwrap();
+        g.cursor = (x + w / 2., y + h / 2.);
+        assert!(g.button() == Some(b), "Blocked topic {i}");
+        let before = (g.city.day(), g.city.world.finance.cash, g.paused);
+        g.act(b);
+        panel::draw(&mut g);
+        assert!(g.access.advisor.current.is_none());
+        assert_eq!(
+            before,
+            (g.city.day(), g.city.world.finance.cash, g.paused),
+            "Topic {i}"
+        );
+    }
+}

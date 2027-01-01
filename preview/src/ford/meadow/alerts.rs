@@ -601,7 +601,7 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn town() -> Meadow {
+    pub(super) fn town() -> Meadow {
         let mut c = City::new(46, [36, 12, 16, 30, 24]);
         c.edit(tile(1, 5).unwrap(), tile(45, 5).unwrap(), Road);
         c.edit(tile(1, 6).unwrap(), tile(12, 8).unwrap(), Homes);
@@ -827,3 +827,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "alert_review.rs"]
+mod review;

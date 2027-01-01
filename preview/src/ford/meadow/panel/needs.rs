@@ -88,15 +88,13 @@ pub(in crate::ford::meadow) fn draw_needs(c: &mut Canvas<Button>, g: &Meadow) {
             [x + 462., y + 1., 136., 26.],
             title,
             action,
-            hover || housing,
+            housing || (hover && !waiting),
         );
     }
     c.panel([x + 10., 537., 592., 44.], PANEL);
     let pending = g.city.total.households as i64 - f.households.len() as i64;
     let growth=format!("Coverage shows access. {pending} more homes since settlement.\nIncome and costs update at midnight. See Treasury > Development.");
-    let help = if waiting {
-        "Families need homes. Choose Zone homes beside a connected road.\nPrivate builders develop the lots. Check Home details for progress."
-    } else if pending > 0
+    let help = if pending > 0
         && f.arrears == 0
         && f.cash > f.net.saturating_neg() * 7
         && !g.city.tax_strike()
@@ -107,6 +105,28 @@ pub(in crate::ford::meadow) fn draw_needs(c: &mut Canvas<Button>, g: &Meadow) {
     } else {
         "Hover for details. Check the budget before building.\nReview suggests improvements. Optional buildings are your choice."
     };
+    if waiting {
+        // Alert clicks often leave the cursor over an unrelated service.
+        c.fitted(
+            x + 19.,
+            541.,
+            570.,
+            0,
+            "Zone homes along a connected road. Private builders develop the lots.",
+            GOLD,
+        );
+        c.fitted(
+            x + 19.,
+            559.,
+            570.,
+            0,
+            focus.map_or("Open Home details to follow waiting families.", |r| {
+                r.detail.lines().next().unwrap_or_default()
+            }),
+            WHITE,
+        );
+        return;
+    }
     let detail = focus.map_or(help, |r| r.detail.as_str());
     let mut y = 541.;
     for line in detail.lines() {

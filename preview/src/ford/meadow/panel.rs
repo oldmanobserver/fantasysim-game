@@ -271,7 +271,7 @@ fn roster(c: &mut Canvas<Button>, g: &Meadow, id: Id) {
         96.,
         if pages > 1 { 222. } else { 303. },
         0,
-        &format!("{n} people   {beds} beds   +{extra} temp"),
+        &format!("{n} people   {beds} beds   +{extra} temporary"),
         GOLD,
     );
     if pages > 1 {
