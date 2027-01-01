@@ -22,7 +22,7 @@ fn header(c: &mut Board, g: &Meadow, title: &str, subtitle: &str) {
 pub(super) fn draw(c: &mut Board, g: &Meadow) {
     let city = &g.city;
     match g.tray {
-        47 => places(c, g),
+        47 => buildings::draw(c, g),
         6 => treasury(c, g),
         8 if g.goals != 0 => goals(c, g),
         36 => goals(c, g),
@@ -148,126 +148,6 @@ pub(super) fn draw(c: &mut Board, g: &Meadow) {
         44 => venues(c, g),
         45 | 46 => residents(c, g),
         _ => {}
-    }
-}
-fn places(c: &mut Board, g: &Meadow) {
-    header(
-        c,
-        g,
-        "Places & map",
-        "Select a marker or address to fly there. Bookmarks last for this session.",
-    );
-    frame(c, [14., 64., 201., 385.]);
-    c.text(26., 80., 1, "Find a place", GOLD);
-    for (i, label) in [
-        "All buildings",
-        "Bookmarks",
-        "Homes",
-        "Workplaces",
-        "Civic buildings",
-        "Underground",
-        "Canopy",
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        c.button(
-            [24., 110. + i as f32 * 41., 181., 35.],
-            label,
-            PlaceFilter(i as u8),
-            g.place_filter == i as u8,
-        );
-    }
-    if let Some(id) = g.selected {
-        c.button(
-            [24., 405., 181., 34.],
-            if g.marks.contains(&id) {
-                "Unbookmark"
-            } else {
-                "Bookmark here"
-            },
-            Bookmark,
-            false,
-        );
-    }
-    let city = &g.city;
-    let mut ids: Vec<_> = city
-        .world
-        .lots
-        .iter()
-        .filter_map(|(&id, l)| {
-            let show = match g.place_filter {
-                1 => g.marks.contains(&id),
-                2 => l.kind == Homes,
-                3 => matches!(l.kind, Farms | Industry | Commerce),
-                4 => matches!(l.kind, Clinic | School),
-                5 => floor(id) == 1,
-                6 => floor(id) == 2,
-                _ => true,
-            };
-            (show && !matches!(l.kind, Road | Stone)).then_some(id)
-        })
-        .collect();
-    ids.extend(
-        g.marks
-            .iter()
-            .copied()
-            .filter(|id| g.place_filter <= 1 && !city.world.lots.contains_key(id)),
-    );
-    ids.sort_by_cached_key(|&id| (!g.marks.contains(&id), city.street_address(id)));
-    card(c, 245., 188., 623., 394., "Town map");
-    let pos = |id: Id| {
-        (
-            266. + 2.7 * f32::from(id % SIDE),
-            231. + 2.7 * f32::from(id % PLANE / SIDE),
-        )
-    };
-    for (&id, l) in &city.world.lots {
-        if matches!(l.kind, Road | Stone) {
-            let (x, y) = pos(id);
-            c.rect([x, y, 3., 3.], SOFT);
-        }
-    }
-    for &id in &ids {
-        let (x, y) = pos(id);
-        let rect = [x - 2., y - 2., 6., 6.];
-        c.rect(rect, if g.marks.contains(&id) { GOLD } else { JADE });
-        c.buttons.push((rect, Locate(id)));
-    }
-    line(c, 630., 244., "Buildings", JADE);
-    line(c, 630., 277., "Bookmarks", GOLD);
-    line(c, 630., 310., "Roads", SOFT);
-    line(c, 630., 383., "Inspect a place,", WHITE);
-    line(c, 630., 409., "then reopen this map", WHITE);
-    line(c, 630., 435., "to bookmark it.", WHITE);
-    frame(c, [906., 64., 360., 526.]);
-    let last = ids.len().saturating_sub(1) / 10;
-    let page = g.places_page.min(last);
-    c.text(
-        921.,
-        81.,
-        1,
-        &format!("{} places   /   {} of {}", ids.len(), page + 1, last + 1),
-        GOLD,
-    );
-    for (i, &id) in ids.iter().skip(page * 10).take(10).enumerate() {
-        let kind = city
-            .world
-            .lots
-            .get(&id)
-            .map_or("Pin".into(), |l| format!("{:?}", l.kind));
-        c.button(
-            [919., 121. + i as f32 * 40., 334., 35.],
-            &format!("{kind}  {}", city.street_address(id)),
-            Locate(id),
-            g.marks.contains(&id),
-        );
-    }
-    if page > 0 {
-        c.button([920., 534., 151., 37.], "Previous", Places(page - 1), false);
-    }
-    if page < last {
-        c.button([1080., 534., 170., 37.], "Next", Places(page + 1), false);
     }
 }
 fn next_share(n: u32) -> u32 {
@@ -1165,6 +1045,12 @@ fn residents(c: &mut Board, g: &Meadow) {
 }
 fn venues(c: &mut Board, g: &Meadow) {
     let city = &g.city;
+    c.button(
+        [1060., 76., 185., 32.],
+        "Buildings",
+        Buildings(buildings::Action::Open),
+        false,
+    );
     let ids = city.venue_ids();
     let n = g.venue_page.min(ids.len().saturating_sub(1) / 9);
     frame(c, [19., 65., 293., 523.]);

@@ -285,7 +285,15 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
         } else {
             g.city.site_label(id)
         };
-        c.fitted(26., 76., 260., 1, label, GOLD);
+        let business = (lot.kind == Commerce && lot.built()).then(|| g.city.venue_name(id));
+        c.fitted(
+            26.,
+            76.,
+            260.,
+            1,
+            business.as_deref().unwrap_or(label),
+            GOLD,
+        );
         let owner = if lot.kind == Homes {
             household(&g.city, id)
         } else if lot.built() {

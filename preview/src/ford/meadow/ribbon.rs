@@ -1063,6 +1063,7 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
                 ("C   Exploration", Breach(breach::Command::Toggle)),
                 ("H   Generations", History(history::Action::Toggle)),
                 ("J   Creator", Studio(studio::Command::Toggle)),
+                ("Ctrl+F   Buildings", Buildings(buildings::Action::Open)),
             ]);
             "City life"
         }
@@ -1351,7 +1352,12 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             c.button([19., 570., 203., 32.], "Return to Vale", Region(3), false);
         }
         if !g.guided() {
-            c.button([19., 611., 115., 28.], "Places & map", Places(0), false);
+            c.button(
+                [19., 611., 115., 28.],
+                "Buildings",
+                Buildings(buildings::Action::Open),
+                false,
+            );
             c.button([138., 611., 86., 28.], "People", Directory(0), false);
         }
         if g.guided() {

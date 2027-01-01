@@ -1,6 +1,7 @@
 use crate::diagnostics::event as log_event;
 mod alerts;
 mod atlas;
+mod buildings;
 mod district;
 mod flight;
 mod heights_view;
@@ -81,8 +82,7 @@ enum Button {
     ExploreBack,
     LessonFold,
     ContinueSchool,
-    Places(usize),
-    PlaceFilter(u8),
+    Buildings(buildings::Action),
     Bookmark,
     Journal(u64),
     SleepPage(Id, usize),
@@ -182,8 +182,7 @@ pub struct Meadow {
     pinned: Option<usize>,
     lesson_fold: bool,
     exploration: u8,
-    place_filter: u8,
-    places_page: usize,
+    buildings: buildings::Directory,
     marks: Vec<Id>,
     pending_budget: Option<finance::Action>,
     route_detail: bool,
@@ -311,8 +310,7 @@ impl Meadow {
             pinned: None,
             lesson_fold: false,
             exploration: 0,
-            place_filter: 0,
-            places_page: 0,
+            buildings: Default::default(),
             marks: vec![],
             pending_budget: None,
             route_detail: false,
@@ -962,14 +960,7 @@ impl Meadow {
                 self.focus_property(id, true);
                 self.message = "Double-click a property to focus. Home returns to ground.".into();
             }
-            Button::PlaceFilter(n) => {
-                self.place_filter = n;
-                self.places_page = 0;
-            }
-            Button::Places(page) => {
-                self.places_page = page;
-                self.tray = 47;
-            }
+            Button::Buildings(a) => self.building_action(a),
             Button::Bookmark => {
                 if let Some(id) = self.selected {
                     if self.marks.contains(&id) {
@@ -1645,6 +1636,9 @@ impl Meadow {
         }
         if self.home_event(event) {
             self.flight.held = [false; 6];
+            return;
+        }
+        if self.building_input(event) {
             return;
         }
         use KeyCode::*;

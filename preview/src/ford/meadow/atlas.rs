@@ -2,7 +2,7 @@ use super::super::ui::{Canvas, BG, GOLD, WHITE};
 use super::*;
 #[derive(Default)]
 pub(super) struct Guide {
-    open: bool,
+    pub(super) open: bool,
     region: bool,
     freight: bool,
     ledger: usize,
@@ -81,8 +81,9 @@ fn audit(city: &City, id: Id) -> Vec<String> {
         (w.lots[&id].kind.label(), x, z)
     };
     let m = province::DISTRICT_METRES as f32 / SIDE as f32;
+    let title = buildings::business(city, id).unwrap_or_else(|| name.to_owned());
     let mut rows = vec![
-        format!("{}   /   {}", name, city.street_address(id)),
+        format!("{}   /   {}", title, city.street_address(id)),
         format!(
             "Site   {x} x {z} cells     {:.1} x {:.1} m",
             x as f32 * m,
@@ -109,6 +110,16 @@ fn audit(city: &City, id: Id) -> Vec<String> {
     rows
 }
 impl Meadow {
+    pub(super) fn building_ledger(&mut self, id: Id) {
+        if let Some(index) = sites(&self.city).iter().position(|&i| i == id) {
+            self.atlas = Guide {
+                open: true,
+                index,
+                ledger: 1,
+                ..Default::default()
+            };
+        }
+    }
     pub(super) fn atlas_typing(&mut self, key: KeyCode, text: Option<&str>) -> bool {
         if !self.atlas.open || !self.atlas.searching {
             return false;
@@ -345,6 +356,14 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
             0,
             &format!("Find   {}_    Enter / Esc", g.atlas.query),
             WHITE,
+        );
+    }
+    if !region {
+        c.button(
+            [388., 94., 154., 34.],
+            "Buildings list",
+            Button::Buildings(buildings::Action::Open),
+            false,
         );
     }
     c.button([842., 96., 42., 30.], "X", Button::Atlas(Op::Toggle), false);
