@@ -11,6 +11,7 @@ pub(super) enum Op {
     Extend,
     Sponsor(bool),
     Recall,
+    Aid,
     SellHorse,
     Rename,
 }
@@ -24,6 +25,15 @@ impl Meadow {
             self.menu.town_name_draft = None;
         }
         match op {
+            Op::Aid => {
+                if let Some(k) = self.regional_selection {
+                    self.message = match self.city.send_camp_aid(k) {
+                        Ok(()) => "Relief wagon dispatched".into(),
+                        Err(e) => e,
+                    };
+                    self.regional_selection = None;
+                }
+            }
             Op::Recall => {
                 if let Some(k) = self.regional_selection {
                     self.message = match self.city.recall_expedition(k) {
@@ -455,7 +465,19 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow, k: u16) {
             } else {
                 format!("Town  {wards} wards / {people} people")
             };
-            if let Some(price) = (!editing).then(|| city.horse_quote(k).ok()).flatten() {
+            if !editing
+                && k != city.district_number()
+                && other
+                    .and_then(|t| t.world.camp.as_ref())
+                    .is_some_and(|camp| !camp.people.is_empty())
+            {
+                c.button(
+                    [l + 173., 409., 325., 41.],
+                    "Send 8 relief meals",
+                    Button::RegionMap(Op::Aid),
+                    false,
+                );
+            } else if let Some(price) = (!editing).then(|| city.horse_quote(k).ok()).flatten() {
                 c.button(
                     [l + 173., 409., 325., 41.],
                     &format!("Sell trained horse +{price}"),

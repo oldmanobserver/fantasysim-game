@@ -3,6 +3,7 @@
 use super::*;
 use coaches::{Node, Rig};
 pub const LOAD: u32 = 8;
+mod aid;
 mod coaches;
 mod depot;
 pub(in crate::meadow) use depot::Conveyance;

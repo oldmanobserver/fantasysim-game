@@ -95,6 +95,8 @@ impl Rig {
             format!("Tool van {load}/{}", specialty::CRATE)
         } else if matches!(self.outing, passengers::Outing::Barge) {
             format!("River grain {load}/{LOAD}")
+        } else if matches!(self.outing, passengers::Outing::Aid) {
+            format!("Relief {load}/{LOAD}")
         } else {
             format!("Grain wagon {load}/{LOAD}")
         }
@@ -159,6 +161,9 @@ pub(super) fn open(c: &City, i: Id) -> bool {
 }
 impl City {
     pub(super) fn route(&self, start: Node, end: Node) -> Option<Vec<Node>> {
+        self.route_to_camp(start, end, false)
+    }
+    pub(super) fn route_to_camp(&self, start: Node, end: Node, relief: bool) -> Option<Vec<Node>> {
         let size = self.region_size()?;
         if !open(self.regional_city(start.0)?, start.1) {
             return None;
@@ -187,7 +192,9 @@ impl City {
                     continue;
                 };
                 if !pred.contains_key(&next)
-                    && self.regional_city(next.0).is_some_and(|c| open(c, next.1))
+                    && self.regional_city(next.0).is_some_and(|c| {
+                        open(c, next.1) || (relief && next.0 == end.0 && aid::trail(c, next.1))
+                    })
                 {
                     pred.insert(next, n);
                     q.push_back(next);
@@ -283,7 +290,7 @@ impl City {
                     "Harness"
                 } else if r.at_bay() {
                     "Bay"
-                } else if !(self.regional_city(s).is_some_and(|c| open(c, i))
+                } else if !(self.regional_city(s).is_some_and(|c| r.accessible(c, i))
                     || matches!(r.outing, passengers::Outing::Barge) && river_tile(i))
                 {
                     "Blocked"
@@ -441,7 +448,7 @@ impl City {
                 let to = if r.vehicle.as_ref().is_none_or(|v| v.remaining > 0)
                     && site == town
                     && !queued
-                    && (open(self, j)
+                    && (r.accessible(self, j)
                         || matches!(r.outing, passengers::Outing::Barge) && river_tile(j))
                 {
                     j
@@ -532,6 +539,7 @@ fn border_routes_require_unbroken_roads() -> Result<(), String> {
 impl Rig {
     pub(super) fn carrying(&self, w: Wagon) -> bool {
         !self.returning
+            && !matches!(self.outing, passengers::Outing::Aid)
             && self.sale.is_none()
             && !self.tools
             && self.passenger.is_none()
@@ -745,7 +753,7 @@ impl City {
                 return true;
             }
             let (site, i) = r.next();
-            if !(self.regional_city(site).is_some_and(|c| open(c, i))
+            if !(self.regional_city(site).is_some_and(|c| r.accessible(c, i))
                 || matches!(r.outing, passengers::Outing::Barge) && river_tile(i))
             {
                 return true;
@@ -812,6 +820,10 @@ impl City {
             }
             if r.index + 1 < r.road.len() {
                 r.index += 1;
+            }
+            if matches!(r.outing, passengers::Outing::Aid) && r.index + 1 == r.road.len() {
+                self.deliver_relief(r);
+                return true;
             }
             if r.sale.is_some() && r.index + 1 == r.road.len() {
                 self.accept_horse(r);
