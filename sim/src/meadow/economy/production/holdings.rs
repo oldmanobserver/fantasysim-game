@@ -63,6 +63,10 @@ fn pasture_competes_with_fields() {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Soil {
+    #[serde(default)]
+    pub year: u64,
+    #[serde(default)]
+    pub fallow: u16,
     pub planted: u16,
     pub fertility: u16,
     pub water: u16,
@@ -82,6 +86,21 @@ impl Production {
             self.deposit(site, Hay, grazing, day);
         }
         let mut soil = self.soil.remove(&site).unwrap_or_default();
+        let year = (day - 1) / seasons::YEAR;
+        if soil.year != year {
+            soil.fertility = soil
+                .fertility
+                .saturating_add(soil.fallow.saturating_mul(3))
+                .min(100);
+            soil.harvested = 0;
+            soil.planted = 0;
+            soil.water = 0;
+            soil.year = year;
+        }
+        if soil.planted == 0 && date < 90 {
+            soil.fallow = if soil.fertility < 35 { fields / 3 } else { 0 };
+        }
+        let fields = fields.saturating_sub(soil.fallow);
         if date < 90 && soil.planted < fields {
             let n = workers
                 .min(fields - soil.planted)
@@ -112,10 +131,7 @@ impl Production {
             soil.planted = 0;
             soil.water = 0;
         }
-        if date == 0 {
-            soil.harvested = 0;
-            soil.fertility = (soil.fertility + 5).min(100);
-        }
+
         if self.available(site, Seed) < u32::from(fields) && self.use_units(site, Grain, 1) {
             self.deposit(site, Seed, 1, day);
         }
@@ -472,4 +488,16 @@ fn farm_growth_protects_sown_ground() {
     assert_eq!(p.space(2), 5);
     assert_eq!(p.farms[&2].pasture, 1);
     assert_eq!(p.soil[&2].planted, 7);
+}
+
+#[test]
+fn fallow_rebuilds_soil_but_not_a_missed_crop() {
+    let mut p = Production::default();
+    p.farms.insert(1, Holding::new(16, 0));
+    p.deposit(1, Seed, 12, 1);
+    p.tend(1, 1, 12, "Showers");
+    assert_eq!((p.soil[&1].planted, p.soil[&1].fallow), (8, 4));
+    p.tend(1, 470, 12, "Showers");
+    assert_eq!((p.soil[&1].planted, p.soil[&1].fertility), (0, 12));
+    assert_eq!(p.available(1, Seed), 4);
 }
