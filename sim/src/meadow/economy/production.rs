@@ -365,6 +365,22 @@ impl Production {
                 }
                 self.husbandry(site, day, s.water > 0, hands);
             }
+            if kind == Farms {
+                if let Some(camp) = c.world.camp.as_mut() {
+                    let n = camp.stores.horses;
+                    if n > 0 {
+                        let mut a =
+                            Animal::new(Species::Horse, camp.site, 1080, n.is_multiple_of(2));
+                        if camp.stores.wagons > 0 {
+                            a.training = 60;
+                        }
+                        if self.receive_animal(site, a).is_ok() {
+                            camp.stores.horses -= 1;
+                        }
+                    }
+                }
+                self.train(site, hands);
+            }
             // next shift
         }
     }
@@ -848,4 +864,66 @@ fn cow_cannot_be_both_meat_and_milk() {
     p.husbandry(3, 41, true, 1);
     assert_eq!(p.available(3, Milk), 1);
     assert_eq!(p.available(3, Meat), 6);
+}
+
+impl Animal {
+    pub fn ready(&self) -> bool {
+        self.species == Species::Horse
+            && self.training >= 60
+            && self.health >= 85
+            && self.age >= 720
+            && self.nursing == 0
+    }
+}
+impl Production {
+    pub fn spare_horses(&self, farm: Id) -> usize {
+        self.herds
+            .get(&farm)
+            .into_iter()
+            .flatten()
+            .filter(|a| a.ready())
+            .count()
+    }
+    pub fn take_horse(&mut self, farm: Id) -> Option<Animal> {
+        let herd = self.herds.get_mut(&farm)?;
+        let i = herd.iter().position(Animal::ready)?;
+        Some(herd.remove(i))
+    }
+    fn train(&mut self, site: Id, hands: u16) {
+        let Some(herd) = self.herds.get_mut(&site) else {
+            return;
+        };
+        for a in herd
+            .iter_mut()
+            .filter(|a| {
+                a.species == Species::Horse
+                    && a.age >= 660
+                    && a.health >= 85
+                    && a.nursing == 0
+                    && a.training < 60
+            })
+            .take(usize::from(hands))
+        {
+            a.training += 1;
+        }
+    }
+}
+#[test]
+fn transfer_removes_a_real_horse() {
+    let mut p = Production::default();
+    p.farms.insert(2, Holding::new(16, 6));
+    p.receive_animal(2, Animal::new(Species::Horse, 2, 700, true))
+        .unwrap();
+    for _ in 0..60 {
+        p.train(2, 1);
+    }
+    assert_eq!(p.spare_horses(2), 0);
+    p.herds.get_mut(&2).unwrap()[0].age = 750;
+    let horse = p.take_horse(2).unwrap();
+    assert!(p.take_horse(2).is_none());
+    let horse = p.receive_animal(5, horse).unwrap_err();
+    assert_eq!(horse.origin, 2);
+    p.receive_animal(2, horse).unwrap();
+    p.herds.get_mut(&2).unwrap()[0].nursing = 5;
+    assert_eq!(p.spare_horses(2), 0);
 }
