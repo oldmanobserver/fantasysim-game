@@ -1,5 +1,13 @@
 # Fantasy Observer | Session tracker
 
+## Prosperity & Trade | Stages A and B
+
+PT 1–10 cover Treasury wording, overview, Development, Income opportunities, Expenses, construction cards, advice, History, F1 lessons and F9 diagnostics. See [Reading the Treasury](../../Alder-Vale.md#reading-the-treasury). The preview collects session-only history in preview/src/ford/meadow/trends.rs and presents it through ribbon/desks.rs and ribbon/clarity.rs. sim/src/meadow/finance.rs exposes read-only observations. No changes to settlement formulas, save fields, or sibling fantasysim-items content.
+
+PT 11 and follow-ups cover the live and projected audits, GPU captures and findings from the screen review. PT 12 records the [balance review and reproduction steps](Prosperity-review.md). Keep the current balance. The pre-UI baseline and subsequent six-test run produced identical 84 matrix and two village readings. Workspace tests passed 690 with 37 skipped by default. Ran the four opt-in clarity trials and one GPU test separately. The full preview suite and strict workspace Clippy also passed after lesson wording changes. Keep generated captures and logs in target only.
+
+Open review includes independent play, original player saves if supplied, additional seeds, longer live testing for large cities and approval before Stage C. Current reports distinguish settled income from readiness and base staff costs. They cannot recover individual past fee payers or exact departmental payroll from old saves.
+
 ## Take a resident tour
 
 Phase 7 adds timed street-level tours of directory and family results. The pool is fixed at launch, with unavailable walkers skipped at each cut. Checked filtered rotation, pause, subject removal, camera restoration, manual controls, the preview suite, strict Clippy and offscreen captures. No tour state in saves.
