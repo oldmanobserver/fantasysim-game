@@ -23,6 +23,32 @@ impl Camp {
     pub fn knows_land(&self, site: Id) -> bool {
         self.site == site || self.field.surveyed.contains(&site)
     }
+    /// Walking time only through revealed, still passable land. Re-evaluate
+    /// after construction so a scout's old estimate cannot promise access.
+    pub fn return_minutes(&self, city: &City, dest: Id) -> Option<u16> {
+        let mut seen = BTreeSet::from([self.site]);
+        let mut queue = VecDeque::from([(self.site, 0u32)]);
+        while let Some((site, seconds)) = queue.pop_front() {
+            if site == dest {
+                return u16::try_from((seconds * 2).div_ceil(60)).ok();
+            }
+            for next in adjacent(site) {
+                if !self.knows_land(next)
+                    || city.world.lots.contains_key(&next)
+                    || !seen.insert(next)
+                {
+                    continue;
+                }
+                let Some(s) = scout(city, self.site, next, self.calendar_day()) else {
+                    continue;
+                };
+                if s.slope <= 55 {
+                    queue.push_back((next, seconds + 4 + u32::from(s.slope) / 5));
+                }
+            }
+        }
+        None
+    }
     pub(super) fn light_fire(&mut self, city: &City, id: u64, day: u32) -> Option<Duty> {
         if self.stores.fuel >= 4 {
             return None;
@@ -222,6 +248,17 @@ fn scouting_uses_a_worker_and_an_accessible_route() {
     assert_eq!(c.field.routes[&1], [c.site, parcel]);
     let restored: Camp = serde_json::from_slice(&serde_json::to_vec(&c).unwrap()).unwrap();
     assert!(restored.knows_land(parcel));
+    assert!(restored.return_minutes(&city, parcel).unwrap() > 0);
+    city.world.lots.insert(
+        parcel,
+        crate::meadow::Lot {
+            kind: crate::meadow::Use::Homes,
+            progress: 6,
+        },
+    );
+    assert_eq!(restored.return_minutes(&city, parcel), None);
+    city.world.lots.remove(&parcel);
+    assert!(restored.return_minutes(&city, parcel).is_some());
 }
 #[test]
 fn fuel_needs_real_brush_or_logs() {

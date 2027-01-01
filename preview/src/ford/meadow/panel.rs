@@ -1127,7 +1127,24 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                                 .iter()
                                 .enumerate()
                                 {
-                                    c.text(x, y + 158. + i as f32 * 20., 0, line, WHITE);
+                                    c.fitted(x, y + 149. + i as f32 * 18., 295., 0, line, WHITE);
+                                }
+                                if let Some(camp) = camp {
+                                    let route = camp.return_minutes(city, id).map_or_else(
+                                        || "Blocked".to_string(),
+                                        |m| format!("{m} min round trip"),
+                                    );
+                                    c.fitted(
+                                        x,
+                                        y + 203.,
+                                        295.,
+                                        0,
+                                        &format!(
+                                            "{route} / Slope {} / Pasture {} / Trees {}y",
+                                            s.slope, s.pasture, s.forest_years
+                                        ),
+                                        GOLD,
+                                    );
                                 }
                             }
                         }
