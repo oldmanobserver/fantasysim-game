@@ -488,7 +488,12 @@ impl Production {
                         fertility: u16::from(s.soil),
                         ..Default::default()
                     });
-                    if let Some(n) = e.stock.get_mut(&site).filter(|n| **n > 12) {
+                    let reserved = e
+                        .deliveries
+                        .get(&site)
+                        .filter(|d| !d.picked)
+                        .map_or(0, |d| d.cargo);
+                    if let Some(n) = e.stock.get_mut(&site).filter(|n| **n > reserved + 12) {
                         *n -= 1;
                         e.consumed += 1;
                         self.deposit(site, Seed, 1, day);

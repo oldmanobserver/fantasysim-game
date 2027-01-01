@@ -420,13 +420,17 @@ impl Production {
         let Some(n) = e.stock.get_mut(&home).filter(|n| **n < need) else {
             return;
         };
-        let need = need - *n;
-        for g in [Dried, Cheese, Eggs, Bread] {
-            let n_food = self.available(site, g).min(need);
+        for g in [Eggs, Bread, Cheese, Dried, Grain, Seed] {
+            let n_food = self
+                .available(site, g)
+                .min(need - *n)
+                .min(u32::from(u16::MAX));
             if n_food > 0 && self.use_units(site, g, n_food as u16) {
                 *n += n_food;
                 self.shared_meals += u64::from(n_food);
-                break;
+                if *n == need {
+                    break;
+                }
             }
         }
     }
@@ -567,4 +571,21 @@ fn cattle_keep_birth_tags_across_purchase_and_reload() {
     let loaded: Production = serde_json::from_slice(&serde_json::to_vec(&q).unwrap()).unwrap();
     assert_eq!(loaded.herds[&3][1].serial, id);
     assert_ne!(loaded.herds[&3][0].serial, id);
+}
+
+#[test]
+fn emergency_seed_reduces_next_sowing() {
+    let mut p = Production::default();
+    let mut e = Economy::default();
+    e.stock.insert(2, 0);
+    p.farms.insert(1, Holding::new(3, 0));
+    p.deposit(1, Dried, 1, 260);
+    p.deposit(1, Seed, 3, 260);
+    p.share(1, 2, 3, &mut e);
+    p.tend(1, 361, 3, "Clear");
+    assert_eq!(p.soil[&1].planted, 1);
+    assert_eq!(e.stock[&2], 3);
+    assert!(p.balanced());
+    e.production = p;
+    assert!(e.conserved());
 }
