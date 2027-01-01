@@ -143,6 +143,37 @@ impl Production {
     pub(super) fn valid(&self, c: &City) -> bool {
         self.balanced()
             && self.shared_meals <= self.consumed
+            && self.farms.iter().all(|(&site, f)| {
+                c.world
+                    .lots
+                    .get(&site)
+                    .is_some_and(|l| l.kind == Farms && l.built())
+                    && c.world.plots.get(&site).is_some_and(|plot| {
+                        let area = u32::from(plot.width) * u32::from(plot.depth);
+                        [f.fields, f.garden, f.barn, f.pasture, f.orchard, f.paths]
+                            .iter()
+                            .copied()
+                            .map(u32::from)
+                            .sum::<u32>()
+                            <= area
+                    })
+            })
+            && self.herds.iter().all(|(&site, v)| {
+                v.len() <= self.space(site)
+                    && v.iter().all(|a| {
+                        a.origin < SIZE
+                            && a.health > 0
+                            && a.health <= 100
+                            && a.training <= 60
+                            && a.nursing <= 120
+                    })
+            })
+            && self
+                .soil
+                .values()
+                .all(|s| s.fertility <= 100 && s.planted <= 64 && s.harvested <= 4096)
+            && self.sales <= u64::MAX / 2
+            && self.deaths <= u64::MAX / 2
             && self.output < u64::MAX / 2
             && self.next < u64::MAX / 2
             && self.lots.iter().all(|(&key, l)| {
@@ -313,6 +344,15 @@ impl Production {
             }
         }
         self.shop_day(c, &crews, e);
+        let untended: Vec<_> = self
+            .herds
+            .keys()
+            .filter(|&site| !crews.contains_key(site))
+            .copied()
+            .collect();
+        for site in untended {
+            self.husbandry(site, day, false, 0);
+        }
         for (&site, people) in &crews {
             let Some(lot) = c.world.lots.get(&site) else {
                 continue;
@@ -880,15 +920,31 @@ impl Animal {
 }
 impl Production {
     pub fn space(&self, site: Id) -> usize {
-        self.farms
-            .get(&site)
-            .map_or(0, |f| usize::from(f.pasture.min(8 * f.barn)))
+        self.farms.get(&site).map_or(0, |f| {
+            usize::from(
+                f.pasture
+                    .saturating_add(f.fields.saturating_sub(1))
+                    .min(8u16.saturating_mul(f.barn)),
+            )
+        })
     }
     pub fn receive_animal(&mut self, farm: Id, animal: Animal) -> Result<(), Animal> {
         if self.herds.get(&farm).map_or(0, Vec::len) >= self.space(farm) {
             return Err(animal);
         }
-        self.herds.entry(farm).or_default().push(animal);
+        // A newly imported animal can convert uncommitted field area into grazing.
+        let herd = self.herds.entry(farm).or_default();
+        let f = self
+            .farms
+            .get_mut(&farm)
+            .expect("space requires existing farm");
+        if usize::from(f.pasture) <= herd.len() {
+            f.graze((herd.len() + 1) as u16);
+            if let Some(soil) = self.soil.get_mut(&farm) {
+                soil.planted = soil.planted.min(f.fields);
+            }
+        }
+        herd.push(animal);
         Ok(())
     }
     pub fn butcher(&mut self, farm: Id, index: usize, day: u64) -> bool {
@@ -904,7 +960,7 @@ impl Production {
         true
     }
     fn husbandry(&mut self, site: Id, day: u64, water: bool, workers: u16) {
-        let capacity = self.space(site);
+        let capacity = self.farms.get(&site).map_or(0, |f| usize::from(f.pasture));
         let Some(mut herd) = self.herds.remove(&site) else {
             return;
         };
@@ -1473,4 +1529,54 @@ fn working_month() {
     c.edit(site, site, Erase);
     let p = &c.world.economy.production;
     assert!(p.lost > old && p.balanced() && c.world.economy.conserved());
+}
+
+#[test]
+fn market_farm_converts_field_only_on_arrival() {
+    let mut p = Production::default();
+    p.farms.insert(2, Holding::new(16, 0));
+    assert!(p.space(2) > 0);
+    assert_eq!(p.farms[&2].pasture, 0);
+    let old = p.farms[&2].fields;
+    p.receive_animal(2, Animal::new(Species::Horse, 7, 1000, true))
+        .unwrap();
+    assert_eq!(p.farms[&2].fields + 1, old);
+    assert_eq!(p.farms[&2].pasture, 1);
+    for day in 1..=25 {
+        p.husbandry(2, day, false, 0);
+    }
+    assert_eq!(p.deaths, 1);
+}
+#[test]
+fn settlers_keep_horse_custody_on_arrival() {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    let mut party = settlers::Camp::new(settlers::Scenario::Homesteaders, &mut c, 4500, 1).unwrap();
+    for _ in 0..8 {
+        party.advance_hour(&c);
+    }
+    assert_eq!(party.stores.horses, 2);
+    c.world.camp = Some(party);
+    for (k, x, z, x2, z2) in [
+        (Road, 1, 5, 45, 5),
+        (Homes, 1, 6, 12, 8),
+        (Farms, 1, 1, 4, 4),
+        (Commerce, 18, 3, 19, 4),
+    ] {
+        assert!(c.edit(tile(x, z).unwrap(), tile(x2, z2).unwrap(), k) > 0);
+    }
+    for _ in 0..720 * 6 {
+        c.step();
+    }
+    let p = &c.world.economy.production;
+    let transferred = p
+        .herds
+        .values()
+        .flatten()
+        .filter(|a| a.species == Species::Horse)
+        .count();
+    assert_eq!(transferred, 2);
+    assert_eq!(c.world.camp.as_ref().unwrap().stores.horses, 0);
+    assert_eq!(p.deaths, 0);
+    assert!(c.validate_economy());
+    assert!(p.balanced());
 }
