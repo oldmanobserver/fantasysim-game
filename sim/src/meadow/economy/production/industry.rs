@@ -147,12 +147,14 @@ impl Production {
             return false;
         }
         let mut quality = 100;
+        let mut sources = Vec::new();
         for &(g, n) in inputs {
             let mut need = n;
             for l in self.lots.values().filter(|l| {
                 l.good == g && l.place == site && l.carrier.is_none() && l.reserved.is_none()
             }) {
                 quality = quality.min(l.quality);
+                sources.push((g, l.origin, need.min(l.units)));
                 need = need.saturating_sub(l.units);
                 if need == 0 {
                     break;
@@ -171,6 +173,14 @@ impl Production {
             self.deposit(site, scrap, 1, day);
         }
         self.finished.insert(site, good);
+        self.batches.insert(
+            site,
+            Batch {
+                output: good,
+                day,
+                inputs: sources,
+            },
+        );
         true
     }
     pub(super) fn commission(&mut self, site: Id, day: u64, grade: u8) {
@@ -442,4 +452,15 @@ fn estate_auction_must_fit_before_payment() {
     assert!(p.take_goods(3, Iron, 1));
     assert!(p.fits(3, key, &capacity));
     assert!(p.balanced());
+}
+
+#[test]
+fn production_batch_traces_ingredients_after_consumption() {
+    let mut p = Production::default();
+    let key = p.deposit(1, Boards, 1, 1);
+    p.lots.get_mut(&key).unwrap().origin = 12;
+    assert!(p.make(1, 3, (Chair, &[(Boards, 1)])));
+    let p: Production = serde_json::from_slice(&serde_json::to_vec(&p).unwrap()).unwrap();
+    assert_eq!(p.latest_batch(1).unwrap(), "D3 Chair / 1 Boards #12");
+    assert!(p.available(1, Boards) == 0 && p.balanced());
 }

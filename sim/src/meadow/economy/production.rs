@@ -87,6 +87,7 @@ pub struct Production {
     waiting: BTreeSet<Id>,
     credit: BTreeMap<Id, (Id, i64, u64)>,
     supplier_events: VecDeque<SupplierEvent>,
+    batches: BTreeMap<Id, Batch>,
     pub written_off: u64,
     trading_day: u64,
     hauls: BTreeMap<u64, u64>,
@@ -136,7 +137,27 @@ struct Receipt {
     paid: i64,
     courier: u64,
 }
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct Batch {
+    output: Good,
+    day: u64,
+    inputs: Vec<(Good, Id, u16)>,
+}
 impl Production {
+    pub fn latest_batch(&self, site: Id) -> Option<String> {
+        let batch = self.batches.get(&site)?;
+        let sources = batch
+            .inputs
+            .iter()
+            .map(|(g, origin, n)| format!("{n} {g:?} #{origin}"))
+            .collect::<Vec<_>>();
+        Some(format!(
+            "D{} {:?} / {}",
+            batch.day,
+            batch.output,
+            sources.join(", ")
+        ))
+    }
     pub fn available(&self, at: Id, g: Good) -> u32 {
         self.lots
             .values()
@@ -190,6 +211,15 @@ impl Production {
     pub(super) fn valid(&self, c: &City) -> bool {
         let mut tags = BTreeSet::new();
         self.balanced()
+            && self.batches.iter().all(|(site, b)| {
+                c.world.plots.contains_key(site)
+                    && b.day <= c.day()
+                    && !b.inputs.is_empty()
+                    && b.inputs.len() <= 64
+                    && b.inputs
+                        .iter()
+                        .all(|(_, source, n)| *source < SIZE && *n > 0)
+            })
             && self.tags < (1 << 48)
             && self.tended.values().all(|&n| n <= 720)
             && self
@@ -273,6 +303,7 @@ impl Production {
             })
     }
     pub(super) fn retain(&mut self, sites: &BTreeMap<Id, Use>) {
+        self.batches.retain(|site, _| sites.contains_key(site));
         self.herds.retain(|id, v| {
             if sites.get(id) == Some(&Farms) {
                 true
@@ -385,6 +416,11 @@ impl City {
                 student,
                 p.training.get(&student).copied().unwrap_or_default()
             );
+        }
+        if (self.world.ticks / 12) % 3 == 2 {
+            if let Some(line) = p.latest_batch(id) {
+                return line;
+            }
         }
         if let Some(g) = p.finished.get(&id) {
             return format!("Last made {:?} · {} free", g, p.available(id, *g));
@@ -915,6 +951,7 @@ impl Production {
         }
         move_entry(&mut self.credit, old, new);
         move_entry(&mut self.herds, old, new);
+        move_entry(&mut self.batches, old, new);
         move_entry(&mut self.farms, old, new);
         move_entry(&mut self.receipts, old, new);
         move_entry(&mut self.finished, old, new);
