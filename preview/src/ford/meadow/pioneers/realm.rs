@@ -96,6 +96,33 @@ pub(super) fn lesson(g: &Meadow, n: u8, founder: Option<u64>) -> Lesson {
                 12,
             )
         }
+
+        35 => {
+            use observer_sim::meadow::settlers::Scenario;
+            let settled = sites(c)
+                .filter(|&k| {
+                    k != c.district_number()
+                        && c.regional_city(k)
+                            .and_then(|other| other.world.camp.as_ref())
+                            .is_some_and(|camp| camp.scenario == Scenario::Sponsored)
+                })
+                .count();
+            let side = c.region_size().map_or(0, |s| s.side());
+            let traveling = (0..side * side).any(|k| c.expedition_outbound(k));
+            (
+                "Sponsor a new settlement. A family or volunteer carries real supplies from home. Check the grant and what will remain before you send anyone.",
+                if settled > 0 {
+                    "Open Map and enter the new settlement. Check the family's food, water and shelter."
+                } else if traveling {
+                    "Close Map and resume time. The family must arrive. You can recall an outbound expedition from Map."
+                } else {
+                    "Select open land on Map and compare expedition costs. If supplies are low, wait for harvest or choose a smaller grant."
+                },
+                format!("{settled} sponsored camps elsewhere / {} people here", c.settlement_population()),
+                settled > 0,
+                6,
+            )
+        }
         _ => unreachable!(),
     };
     let _ = founder;
@@ -155,5 +182,30 @@ mod tests {
         let l = lesson(&g, 34, None);
         assert!(!l.done);
         assert!(l.hint.contains("Fund road crew"));
+    }
+
+    #[test]
+    fn arrival_not_dispatch_counts_as_a_second_founding() -> Result<(), String> {
+        use observer_sim::meadow::settlers::{Camp, Scenario};
+        let mut g = town();
+        let c = &mut g.city;
+        c.world.camp = Some(Camp::new(
+            Scenario::Wilderness,
+            c,
+            tile(38, 48).unwrap(),
+            1,
+        )?);
+        for _ in 0..120 {
+            c.step();
+        }
+        c.sponsor_colony(13)?;
+        let l = lesson(&g, 35, None);
+        assert!(!l.done && l.hint.contains("recall"));
+        for _ in 0..8 {
+            g.city.step();
+        }
+        assert!(lesson(&g, 35, None).done);
+        assert_eq!(g.city.region_totals(), (2, 6));
+        Ok(())
     }
 }
