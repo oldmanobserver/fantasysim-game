@@ -37,7 +37,7 @@ impl Default for ZoneRule {
 }
 impl ZoneRule {
     fn valid(self) -> bool {
-        (1..=7).contains(&self.mask)
+        self.mask != 0
             && self.mode <= 2
             && self.habitat <= 3
             && self.density <= 3
@@ -106,7 +106,7 @@ impl City {
     }
     pub fn name_group(&mut self, mask: u8, name: &str) -> bool {
         let name = name.trim();
-        if !(1..=7).contains(&mask) || !valid_name(name) {
+        if mask == 0 || !valid_name(name) {
             return false;
         }
         self.checkpoint();
@@ -270,7 +270,7 @@ impl City {
         true
     }
     pub fn allows(&self, id: Id, species: u8) -> bool {
-        species < 3 && self.zone_rule(id).eligible(1 << species)
+        species < 8 && self.zone_rule(id).eligible(1 << species)
     }
     pub fn habitat(&self, id: Id) -> u8 {
         self.zone_rule(id).habitat
@@ -347,9 +347,7 @@ impl City {
             && z.roads.iter().all(|(i, r)| {
                 r.valid() && *r == r.community() && lots.get(i).is_some_and(|l| l.kind.road())
             })
-            && z.groups
-                .iter()
-                .all(|(m, n)| (1..=7).contains(m) && valid_name(n))
+            && z.groups.iter().all(|(m, n)| *m != 0 && valid_name(n))
             && z.operators.iter().all(|(i, &s)| {
                 s < 3
                     && lots.get(i).is_some_and(|l| {
@@ -746,6 +744,25 @@ mod tests {
             mode: 2,
             ..Default::default()
         }
+    }
+    #[test]
+    fn expanded_households_respect_named_districts() {
+        let (mut c, p) = town();
+        c.welcome_all_peoples();
+        let a = p + SIDE;
+        c.edit(a, a + SIDE + 3, Homes);
+        assert!(c.set_district_rule(a, restricted(128)) > 0);
+        assert!(c.name_group(128, "Riverside"));
+        for _ in 0..20 {
+            c.step();
+        }
+        assert!(c.allows(a, 7) && !c.allows(a, 0) && !c.allows(a, 8));
+        let people = &c.world.economy.residents;
+        assert!(!people.is_empty());
+        assert!(people.values().all(|r| r.ancestry == 128));
+        let bytes = c.encode().unwrap();
+        c.restore(&bytes).unwrap();
+        assert_eq!(c.group_name(128), Some("Riverside"));
     }
     #[test]
     fn district_overrides_rehousing_and_save() {

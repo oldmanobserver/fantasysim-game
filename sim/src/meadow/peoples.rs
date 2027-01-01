@@ -49,14 +49,24 @@ impl City {
     pub(super) fn arriving_roots(&self, home: Id, id: u64, wide: bool) -> u8 {
         let traditional = Resident::founder(self.world.origins.get(&home), id);
         let rule = self.zone_rule(home);
-        if !wide || rule.mode != 0 {
+        if !wide && rule.mask <= 7 {
             return traditional;
         }
         // Households usually share a background. A minority of households
         // have partners from different peoples, independent of housing style.
         let seed = (u64::from(home) ^ u64::from(self.world.seed)).wrapping_mul(0x9e3779b97f4a7c15);
         let offset = if seed % 5 == 0 { id } else { 0 };
-        1 << (((seed >> 32).wrapping_add(offset)) % 8)
+        let eligible = match rule.mode {
+            2 => rule.mask,
+            1 if !(u32::from(home) ^ self.world.seed).is_multiple_of(4) => rule.mask,
+            _ => u8::MAX,
+        };
+        let index = (seed >> 32).wrapping_add(offset) % u64::from(eligible.count_ones());
+        (0..8)
+            .map(|bit| 1u8 << bit)
+            .filter(|v| v & eligible != 0)
+            .nth(index as usize)
+            .unwrap_or(traditional)
     }
 }
 
