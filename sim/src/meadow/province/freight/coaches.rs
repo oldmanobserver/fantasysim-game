@@ -352,7 +352,7 @@ impl City {
         Some([
             format!("{driver} / {} / {wear}% / yard {}", v.class(), v.owner),
             format!(
-                "Built {} / stud {} / wage {} / {}",
+                "Built {} / horse from {} / wage {} / {}",
                 v.builder,
                 v.team.origin,
                 1 + (r.road.len() - 1) / 30,
