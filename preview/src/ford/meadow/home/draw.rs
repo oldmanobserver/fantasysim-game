@@ -183,7 +183,7 @@ impl Meadow {
                 && !self.guided()
                 && (self.city.world.camp.is_some() || self.city.world.pioneers.is_some());
             c.button(
-                [475., 614., 605., 39.],
+                [475., 614., 465., 39.],
                 if resume {
                     "First Settlement   /   Open town guide"
                 } else {
