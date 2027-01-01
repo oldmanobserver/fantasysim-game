@@ -164,6 +164,8 @@ Start paused. Select a name in the camp list on the right, then choose **Next**.
 
 **Chapters** pauses the town. Choose a group and a lesson to revisit it. **Skip** records a skipped lesson separately. Moving around the list never awards credit. Some opportunities pass when people move away. The treasury and regional survey can register while their panels cover the guide. **Example** opens a separate visit. Press **Esc** to return to your paused town. You keep your own progress and supplies.
 
+**Founder** locates the selected person's camp or home and opens their story. After the move, check for camp memories, family ties and the latest recorded event. Choose **Return to lesson** to continue. **Read** asks Windows to read the visible lesson or hint aloud using the narration settings.
+
 **Fold** makes the guide smaller. **Chapters → Hide guide** removes it. Use **F1 → Settler guide** in a camp town to reopen it. Use the usual town save to keep your chapter and founder.
 
 ## Quick Start and town planning
