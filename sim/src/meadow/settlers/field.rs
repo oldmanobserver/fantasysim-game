@@ -127,7 +127,14 @@ impl Camp {
                 self.record_trip(id, site, &previous);
                 return Duty::Survey;
             }
-            let cap = [s.forage / 3, s.fish / 3, s.game / 4, s.timber / 5];
+            // Windfall on the forest floor is accessible without an axe.
+            // Standing timber must wait for a cutting tool.
+            let wood_supply = if self.stores.tools == 0 {
+                s.timber / 25
+            } else {
+                s.timber / 5
+            };
+            let cap = [s.forage / 3, s.fish / 3, s.game / 4, wood_supply];
             let used = self.field.taken.get(&site).copied().unwrap_or_default();
             let preference = worker.tradition.food_order();
             let kind = if wood {
@@ -214,9 +221,15 @@ impl Camp {
             for used in self.field.brush.values_mut() {
                 *used = used.saturating_sub(2);
             }
-            for taken in self.field.taken.values_mut() {
-                for n in &mut taken[..3] {
-                    *n = n.saturating_sub(1);
+        }
+        let elapsed = self.hours / 24;
+        let growing = (self.calendar_day() - 1) % 360 < 270;
+        for taken in self.field.taken.values_mut() {
+            // Plants regrow during the growing season. Fish and game
+            // repopulate more slowly. Coppiced timber takes several years.
+            for (i, interval) in [7, 14, 28, 1080].into_iter().enumerate() {
+                if elapsed > 0 && elapsed.is_multiple_of(interval) && (i != 0 || growing) {
+                    taken[i] = taken[i].saturating_sub(1);
                 }
             }
         }
@@ -309,4 +322,21 @@ fn field_access() {
     c.field.taken.insert(c.site, [100; 4]);
     assert_eq!(c.gather(&city, 1, 8), Duty::Search);
     assert_eq!(c.stores.food, 0);
+}
+
+#[test]
+fn regeneration_has_distinct_intervals_and_stops_for_frozen_plants() {
+    let (_, mut c) = tests::camp(Scenario::Wilderness);
+    c.field.taken.insert(c.site, [4; 4]);
+    c.hours = 7 * 24;
+    c.age_stores();
+    assert_eq!(c.field.taken[&c.site], [3, 4, 4, 4]);
+    c.winter.late_days = 270;
+    c.hours = 28 * 24;
+    c.age_stores();
+    assert_eq!(c.field.taken[&c.site], [3, 3, 3, 4]);
+    let mut restored: Camp = serde_json::from_slice(&serde_json::to_vec(&c).unwrap()).unwrap();
+    restored.hours = 1080 * 24;
+    restored.age_stores();
+    assert_eq!(restored.field.taken[&c.site][3], 3);
 }
