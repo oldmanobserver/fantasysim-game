@@ -63,3 +63,32 @@ fn observe_delivery() -> Result<(), String> {
 fn observe_season() -> Result<(), String> {
     replay(720 * 90)
 }
+
+#[test]
+fn interrupted_border_saves_keep_last_good_world() -> Result<(), String> {
+    let (mut city, from, to) = market::pair()?;
+    city.clear_markets();
+    let mut reference = city.clone();
+    let timer = std::time::Instant::now();
+    let mut peak = 0;
+    for turn in 0..12 {
+        for _ in 0..60 {
+            city.step();
+            reference.step();
+        }
+        city.enter_district(if turn % 2 == 0 { from } else { to })?;
+        let bytes = city.encode()?;
+        peak = peak.max(bytes.len());
+        assert!(city.restore(&bytes[..bytes.len() / 2]).is_err());
+        assert!(city.encode()? == bytes);
+        city.restore(&bytes)?;
+        assert!(city.encode()? == bytes);
+    }
+    reference.enter_district(to)?;
+    assert!(city.encode()? == reference.encode()?);
+    println!(
+        "12 restores with interrupted writes, peak save {peak} B, {:?}",
+        timer.elapsed()
+    );
+    Ok(())
+}
