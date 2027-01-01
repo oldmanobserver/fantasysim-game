@@ -109,7 +109,16 @@ pub(super) fn top(c: &mut Canvas<Button>, g: &Meadow) {
             GOLD,
         );
     }
-    c.text(34., 7., 3, "Alder Vale", WHITE);
+    if w.region_size().is_some() && g.realm.is_none() && !g.guided() {
+        c.button(
+            [31., 6., 147., 34.],
+            &format!("Map   {}", w.district_number() + 1),
+            Button::RegionMap(region_map::Op::Open),
+            false,
+        );
+    } else {
+        c.text(34., 7., 3, "Alder Vale", WHITE);
+    }
     c.text(
         188.,
         15.,

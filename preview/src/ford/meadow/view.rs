@@ -31,6 +31,7 @@ pub(super) mod interior;
 pub(super) use interior::interior_key;
 pub(super) use interior::visit::Visit;
 pub(super) use interior::workplace::shelter;
+pub(super) use interior::workplace::sports::Audience;
 mod regions;
 mod social;
 pub(super) mod walking;
@@ -1501,7 +1502,10 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
     let minute = g.city.minute();
     let workers = g.city.estate_workers();
     let mut groups = std::collections::BTreeMap::new();
-    let mut seats = std::collections::BTreeMap::new();
+    let mut audience = g.audience.borrow_mut();
+    if layer == 0 {
+        audience.prepare(g, poses.is_none().then_some(&mut m));
+    }
     let household = interior::visit::Household::new(g, layer);
     let stations = interior::visit::Stations::new(g, layer);
     if let Some(stations) = stations.as_ref().filter(|_| poses.is_none()) {
@@ -1692,6 +1696,7 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
         if layer == 0 && r.next < PLANE {
             pos.y = point(r.at).y + 0.016 + g.relief.rise(pos);
         }
+        let mut spectator = None;
         if let Some(root) = r.target.filter(|&i| {
             layer == 0
                 && r.leisure
@@ -1699,13 +1704,10 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
                 && g.city.sport_at(i).is_some()
                 && g.city.door(i) == Some(r.at)
         }) {
-            let seat = seats.entry(root).or_insert(0);
-            if let Some((spot, dir)) =
-                social::spectator(g, root, *seat, poses.is_none().then_some(&mut m))
-            {
-                *seat += 1;
+            if let Some((spot, dir, moving)) = audience.place(g, root, id) {
                 pos = spot;
                 facing = dir;
+                spectator = Some(interior::workplace::sports::watch(g, root, id, moving));
             }
         }
         // Finish the approach to a door before switching to the idle pose.
@@ -1713,7 +1715,8 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id) -> Mesh {
             .as_ref()
             .and_then(|h| h.pose(g, id, &mut pos, &mut facing))
             .or_else(|| stations.as_ref()?.pose(g, id, &mut pos, &mut facing))
-            .or_else(|| civic.as_ref()?.pose(g, id, &mut pos, &mut facing));
+            .or_else(|| civic.as_ref()?.pose(g, id, &mut pos, &mut facing))
+            .or(spectator);
         let indoor = indoor.map(|mut pose| {
             if let (Some(profile), Some(ref mut target)) =
                 (figures::visitors::profile(r.ancestry), &mut pose.reach)

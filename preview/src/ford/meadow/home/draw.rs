@@ -425,7 +425,7 @@ impl Meadow {
                 );
             }
         }
-        if matches!(m.page, Root | New | Load)
+        if matches!(m.page, Root | Load)
             && !self.in_district
             && self.training.previous.is_none()
             && !self.guided()
@@ -444,6 +444,25 @@ impl Meadow {
         if m.page == New {
             c.panel([632., 91., 470., 153.], PINE);
             c.text(656., 112., 1, "Free Play arrivals", GOLD);
+            c.panel([632., 261., 470., 153.], PINE);
+            c.text(656., 282., 1, "Free Play region", GOLD);
+            c.text(
+                656.,
+                315.,
+                0,
+                "Choose a size. Open land from the map.",
+                WHITE,
+            );
+            c.button(
+                [656., 351., 418., 43.],
+                &format!(
+                    "{}   /   {:.1} km across   >",
+                    m.extent.label(),
+                    m.extent.metres() as f32 / 1000.
+                ),
+                MapSize,
+                f == Some(c.buttons.len()),
+            );
             c.text(
                 656.,
                 145.,

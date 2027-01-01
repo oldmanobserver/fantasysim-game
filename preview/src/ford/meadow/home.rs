@@ -34,6 +34,7 @@ enum Action {
     Skip(u8),
     Landscape,
     Peoples,
+    MapSize,
     Start(bool),
     LivingStreet,
     ExtendedTour,
@@ -87,6 +88,7 @@ pub(super) struct Menu {
     progress: [tutorial::Progress; 11],
     landscape: Landform,
     all_peoples: bool,
+    extent: province::Extent,
     seed: u32,
 }
 fn slot_path(base: &Path, index: usize) -> PathBuf {
@@ -283,7 +285,7 @@ impl Meadow {
     fn install(&mut self, city: City, guided: bool) {
         self.replace_town(city, guided);
     }
-    fn replace_town(&mut self, city: City, guided: bool) -> City {
+    pub(super) fn replace_town(&mut self, city: City, guided: bool) -> City {
         log_event(format_args!(
             "town opened tick={} guided={guided}",
             city.world.ticks
@@ -439,6 +441,7 @@ impl Meadow {
             Go(LoadGame) => self.slots(false),
             Go(Tab(i)) => self.enter(Settings(i)),
             Resume => self.enter(Closed),
+            MapSize => self.menu.extent = self.menu.extent.next(),
             Peoples => self.menu.all_peoples = !self.menu.all_peoples,
             Landscape => {
                 self.menu.landscape = match self.menu.landscape {
@@ -471,6 +474,7 @@ impl Meadow {
                         town.welcome_all_peoples();
                     }
                     town.start_residential_growth();
+                    town.open_province(self.menu.extent);
                 }
                 self.install(town, guided);
             }

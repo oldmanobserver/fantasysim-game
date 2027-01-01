@@ -407,6 +407,11 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     );
     let city = &g.city;
     let d = &city.total;
+    if let Some(k) = g.regional_selection {
+        region_map::draw(&mut c, g, k);
+        g.buttons = c.buttons;
+        return c.mesh;
+    }
     if g.close_view() {
         observation::compact(&mut c, g);
         g.buttons = c.buttons;

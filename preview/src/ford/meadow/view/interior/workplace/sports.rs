@@ -1,6 +1,24 @@
 //! Open grounds use existing sport scenes. Grandstands get a balcony with
 //! real additional places rather than repeating the original ticket indices.
 use super::*;
+mod audience;
+mod plaza;
+pub(in crate::ford::meadow) use audience::Audience;
+
+pub(in crate::ford::meadow::view) fn frame(m: &mut Mesh, start: usize, k: Kind) {
+    for v in &mut m.0[start..] {
+        let p = audience::court(k, V::new(v[0], v[1], v[2]));
+        v[..3].copy_from_slice(&p.to_array());
+    }
+}
+
+pub(in crate::ford::meadow::view) fn finish(m: &mut Mesh, k: Kind, expanded: bool, staffed: bool) {
+    let start = m.0.len();
+    equipment(m, k, expanded);
+    frame(m, start, k);
+    plaza::draw(m, k, expanded, staffed);
+}
+
 use Kind::{Archery, Arena, Pavilion, RaceTrack, RuneField};
 
 #[derive(Clone, Copy)]
@@ -78,8 +96,12 @@ impl Gallery {
             );
             block(
                 m,
-                V::new(0., self.height, sign * (self.outer + 0.176)),
-                self.span,
+                V::new(
+                    if k == Archery { -0.181 } else { 0. },
+                    self.height,
+                    sign * (self.outer + 0.176),
+                ),
+                self.span - if k == Archery { 0.362 } else { 0. },
                 0.29,
                 0.036,
                 c,
@@ -187,4 +209,21 @@ fn extra_tickets_have_a_unique_supported_place_in_each_ground() {
             assert_eq!(ticket(k, limit, expanded), None);
         }
     }
+}
+
+pub(in crate::ford::meadow::view) fn watch(
+    g: &Meadow,
+    site: Id,
+    id: u64,
+    moving: bool,
+) -> interior::visit::Pose {
+    let mut pose = interior::visit::Pose::default();
+    pose.moving = moving;
+    if !moving && g.city.fixture_live(site) {
+        let cheer = (g.time() * 1.91 + noise(id as u32) * 2.4).sin();
+        if cheer > 0. {
+            pose.reach = Some(V::new(0.37, 1. + 0.757 * cheer, 0.23));
+        }
+    }
+    pose
 }

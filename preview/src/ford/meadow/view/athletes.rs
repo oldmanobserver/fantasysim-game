@@ -5,13 +5,41 @@ use services::Kind;
 
 const SILKS: [Color; 4] = [BERRY, [0.05, 0.55, 0.86], [0.31, 0.08, 0.56], COPPER];
 
-fn athlete(m: &mut Mesh, p: V, c: Color) {
-    for sign in [-1., 1.] {
-        block(m, p + V::X * (sign * 0.045), 0.067, 0.22, 0.079, DARK);
+fn athlete(m: &mut Mesh, p: V, c: Color, face: V, stride: f32, hands: [V; 2]) {
+    let side = face.cross(V::Y);
+    for (i, sign) in [-1., 1.].into_iter().enumerate() {
+        let hip = p + V::Y * 0.229 + side * sign * 0.052;
+        let heel = p + side * sign * 0.053 + face * sign * stride * 0.103 + V::Y * 0.034;
+        let knee = hip.lerp(heel, 0.5) + face * (0.022 + 0.044 * (1. - stride.abs()));
+        rod(m, hip, knee, 0.049, 0.035, DARK);
+        rod(m, knee, heel, 0.036, 0.027, WOOD);
+        block(
+            m,
+            heel + face * 0.023 - V::Y * 0.034,
+            0.071 + face.x.abs() * 0.035,
+            0.046,
+            0.071 + face.z.abs() * 0.035,
+            DARK,
+        );
+        let shoulder = p + side * (sign * 0.084) + V::Y * 0.425;
+        let elbow = shoulder.lerp(hands[i], 0.49) + side * (sign * 0.038) - V::Y * 0.051;
+        rod(m, shoulder, elbow, 0.043, 0.032, c);
+        rod(m, elbow, hands[i], 0.028, 0.021, CREAM);
     }
-    m.ring((p + V::Y * 0.19).to_array(), 0.12, 0.084, 0.29, 7, c);
-    m.ring((p + V::Y * 0.48).to_array(), 0.07, 0.092, 0.12, 7, CREAM);
-    m.ring((p + V::Y * 0.60).to_array(), 0.11, 0., 0.08, 7, c);
+    m.ring((p + V::Y * 0.194).to_array(), 0.114, 0.089, 0.273, 7, c);
+    m.ring((p + V::Y * 0.285).to_array(), 0.112, 0.109, 0.031, 7, DARK);
+    m.ring((p + V::Y * 0.467).to_array(), 0.063, 0.084, 0.121, 7, CREAM);
+    m.ring((p + V::Y * 0.588).to_array(), 0.099, 0.058, 0.057, 7, c);
+    for sign in [-1., 1.] {
+        block(
+            m,
+            p + V::Y * 0.541 + face * 0.069 + side * 0.028 * sign,
+            0.019,
+            0.022,
+            0.019,
+            DARK,
+        );
+    }
 }
 
 fn drake(m: &mut Mesh, angle: f32, t: f32, lane: usize) {
@@ -59,12 +87,16 @@ pub(super) fn draw(
             }
             Kind::Archery if out[i] == 0 => {
                 let x = (i as f32 - 1.5) * 0.59;
-                athlete(m, V::new(x, 0.12, 1.43), c);
                 let grip = V::new(x, 0.59, 1.19);
-                for y in [-0.25, 0.25] {
-                    rod(m, grip, grip + V::new(0., y, 0.09), 0.022, 0.012, CREAM);
-                }
                 let u = (phase * 0.62).fract();
+                let nock = grip + V::new(0., 0., 0.11 + 0.177 * u);
+                athlete(m, V::new(x, 0.12, 1.43), c, -V::Z, 0.32, [grip, nock]);
+                for y in [-0.25, 0.25] {
+                    let tip = grip + V::new(0., y, 0.09);
+                    rod(m, grip, tip, 0.022, 0.012, CREAM);
+                    rod(m, tip, nock, 0.004, 0.004, PLASTER);
+                }
+
                 let arrow = grip + V::new(0., 0.44 * u + 1.4 * u * (1. - u), -2.5 * u);
                 let path = V::new(0., 1.84 - 2.8 * u, -2.5).normalize();
                 rod(m, arrow - path * 0.32, arrow, 0.019, 0.012, CREAM);
@@ -72,7 +104,22 @@ pub(super) fn draw(
             }
             Kind::RuneField => {
                 let runner = V::new(side * (0.91 + 0.85 * phase.cos()), 0.16, sign * 0.36);
-                athlete(m, runner, if side < 0. { SILKS[2] } else { EMERALD });
+                let heading = V::X * (-side * phase.sin()).signum();
+                let stride = (4. * phase.cos()).sin();
+                let hands = [-1., 1.].map(|sign| {
+                    runner
+                        + V::Y * 0.347
+                        + heading.cross(V::Y) * (sign * 0.11)
+                        + heading * (0.061 - sign * stride * 0.122)
+                });
+                athlete(
+                    m,
+                    runner,
+                    if side < 0. { SILKS[2] } else { EMERALD },
+                    heading,
+                    stride,
+                    hands,
+                );
                 if i == 0 {
                     let y = 0.84 + 0.14 * (t * 2.).sin();
                     m.ring([0., y, 0.], 0., 0.135, 0.16, 5, CREAM);
@@ -81,9 +128,22 @@ pub(super) fn draw(
             }
             Kind::Pavilion => {
                 let p = V::new(side * 1.59, 0.08, sign * 1.56);
-                athlete(m, p, c);
                 let hand = p + V::new(0.16, 0.44, -sign * 0.14);
-                let tool = hand + V::new(0., 0.29 + 0.17 * (phase * 4.).sin(), -sign * 0.19);
+                let angle = 0.74 + 0.47 * (phase * 4.).sin();
+                let tool = hand + V::new(0., 0.376 * angle.sin(), -sign * 0.376 * angle.cos());
+                let rest = p + V::new(-0.122, 0.43, -sign * 0.185);
+                athlete(
+                    m,
+                    p,
+                    c,
+                    -V::Z * sign,
+                    0.15,
+                    if sign > 0. {
+                        [rest, hand]
+                    } else {
+                        [hand, rest]
+                    },
+                );
                 rod(m, hand, tool, 0.024, 0.021, WOOD);
                 block(m, tool, 0.16, 0.08, 0.08, CREAM);
             }

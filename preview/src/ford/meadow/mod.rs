@@ -25,6 +25,7 @@ mod medallions;
 mod observation;
 mod panel;
 mod people;
+mod region_map;
 mod regions;
 mod ribbon;
 mod riding;
@@ -47,6 +48,7 @@ use std::{fs, path::PathBuf};
 use Use::*;
 #[derive(Clone, Copy, PartialEq)]
 enum Button {
+    RegionMap(region_map::Op),
     Tour(cinema::Action),
     People(people::Action),
     Observe,
@@ -158,6 +160,7 @@ pub struct Meadow {
     watching: Option<observer_sim::meadow::connected::Key>,
     realm: Option<Box<observer_sim::meadow::connected::Realm>>,
     menu: home::Menu,
+    regional_selection: Option<u16>,
     training: tutorial::Training,
     lesson: Option<usize>,
     pulse: f32,
@@ -225,6 +228,7 @@ pub struct Meadow {
     relief: view::Relief,
     streets: std::cell::RefCell<view::walking::Street>,
     walking_memory: std::cell::RefCell<view::walking::Memory>,
+    audience: std::cell::RefCell<view::Audience>,
     approach: std::collections::HashMap<u64, (Id, Id)>,
     tour: cinema::State,
     people: people::State,
@@ -276,6 +280,7 @@ impl Meadow {
             watching: None,
             realm: None,
             menu: Default::default(),
+            regional_selection: None,
             training: Default::default(),
             lesson: None,
             pulse: 0.,
@@ -343,6 +348,7 @@ impl Meadow {
             relief: Default::default(),
             streets: Default::default(),
             walking_memory: Default::default(),
+            audience: Default::default(),
             approach: Default::default(),
             tour: Default::default(),
             people: Default::default(),
@@ -866,6 +872,7 @@ impl Meadow {
             self.follow = None;
         }
         match b {
+            Button::RegionMap(op) => self.region_map_action(op),
             Button::Alert(action) => self.alert_action(action),
             Button::Facility(k) => {
                 if self.tray == 5 {
@@ -1590,6 +1597,9 @@ impl Meadow {
                 }
             }
         }
+        if self.map_event(event) {
+            return;
+        }
         if self.home_event(event) {
             self.flight.held = [false; 6];
             return;
@@ -2000,6 +2010,9 @@ impl Meadow {
     }
     pub fn tick(&mut self, dt: f32) {
         self.preferences_tick(dt);
+        if self.regional_selection.is_some() {
+            return;
+        }
         if self.menu_open() {
             return;
         }

@@ -314,7 +314,11 @@ fn project(m: &mut Mesh, k: Kind, progress: u8, staff: u8, wonder: bool) {
     } else if wonder {
         wonders::build(m, k);
     } else {
+        let start = m.0.len();
         finished(m, k);
+        if k.is_sport() {
+            super::interior::workplace::sports::frame(m, start, k);
+        }
     }
     let q = V::new(-r + 0.18, 0., r - 0.19);
     let tint = if staff == 0 {
@@ -368,7 +372,12 @@ pub(super) fn draw(g: &Meadow, m: &mut Mesh) {
             seats.contains(&Some(id)),
         );
         if site.progress >= 6 && site.kind.is_sport() {
-            super::interior::workplace::sports::equipment(m, site.kind, site.grandstand);
+            super::interior::workplace::sports::finish(
+                m,
+                site.kind,
+                site.grandstand,
+                site.staff > 0,
+            );
         }
         if site.progress >= 6 && !site.kind.is_sport() && site.kind.signature().is_none() {
             public_sites::tradition(
