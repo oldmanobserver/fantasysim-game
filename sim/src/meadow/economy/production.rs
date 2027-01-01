@@ -1,6 +1,6 @@
 //! Parcel stores supplement the existing household meal ledger.
 use super::*;
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(PartialOrd, Ord, Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Good {
     Timber,
     Stone,
@@ -68,6 +68,7 @@ pub struct LotStock {
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Production {
+    patches: BTreeMap<Id, BTreeMap<Good, Patch>>,
     next: u64,
     pub lots: BTreeMap<u64, LotStock>,
     pub consumed: u64,
@@ -173,4 +174,110 @@ fn exclusive_order() {
     assert_eq!(p.available(4, Timber), 3);
     let save = serde_json::to_string(&p).unwrap();
     assert_eq!(p, serde_json::from_str(&save).unwrap());
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct Patch {
+    amount: u16,
+    last: u64,
+}
+impl Patch {
+    fn gather(&mut self, day: u64, limit: u16, interval: u64, want: u16) -> u16 {
+        if interval > 0 {
+            let cycles = day.saturating_sub(self.last) / interval;
+            self.amount = self
+                .amount
+                .saturating_add(cycles.min(65535) as u16)
+                .min(limit);
+            self.last += cycles * interval;
+        }
+        let n = self.amount.min(want);
+        self.amount -= n;
+        n
+    }
+}
+impl Production {
+    fn harvest(&mut self, site: Id, g: Good, limit: u16, day: u64, n: u16) {
+        let interval = match g {
+            Good::Stone | Ore | Clay => 0,
+            Timber => 20,
+            Game => 9,
+            Fish | Fruit => 3,
+            _ => 1,
+        };
+        let patch = self
+            .patches
+            .entry(site)
+            .or_default()
+            .entry(g)
+            .or_insert(Patch {
+                amount: limit,
+                last: day,
+            });
+        let taken = patch.gather(day, limit, interval, n);
+        if taken > 0 {
+            self.deposit(site, g, taken, day);
+        }
+    }
+    pub(super) fn shift(&mut self, c: &mut City, e: &mut Economy) {
+        let day = c.day();
+        let mut crews = BTreeMap::<Id, Vec<u64>>::new();
+        for (&id, r) in &e.residents {
+            let Some(job) = r.job else { continue };
+            if r.target == Some(job)
+                && r.at == r.next
+                && c.door(job) == Some(r.at)
+                && !r.blocked
+                && !r.shopping
+                && !r.leisure
+                && c.world.enterprises.open(job)
+                && !c.riding(id)
+                && !c.on_duty(id)
+            {
+                crews.entry(job).or_default().push(id);
+            }
+        }
+        for (&site, people) in &crews {
+            let Some(lot) = c.world.lots.get(&site) else {
+                continue;
+            };
+            let kind = lot.kind;
+            if !matches!(kind, Farms | Industry) {
+                continue;
+            }
+            let Some(s) = survey::scout(c, site, site, day as u32) else {
+                continue;
+            };
+            let hands = people.len().min(4) as u16;
+            let (g, limit) = if kind == Farms {
+                match day % 4 {
+                    0 => (Fish, s.fish),
+                    1 => (Game, s.game),
+                    2 => (Fruit, s.forage),
+                    _ => (Water, s.water),
+                }
+            } else if c.extraction(site) {
+                match c.craft(site) {
+                    0 => (Good::Stone, s.stone),
+                    1 => (Ore, s.stone / 2),
+                    _ => (Clay, s.clay),
+                }
+            } else {
+                (Timber, s.timber)
+            };
+            if self.available(site, g) < 12 {
+                self.harvest(site, g, u16::from(limit), day, hands);
+            }
+            // next shift
+        }
+    }
+}
+#[test]
+fn rest_helps_forest_not_ore() {
+    for (rate, left) in [(0, 0), (10, 2)] {
+        let mut p = Patch { amount: 4, last: 1 };
+        assert_eq!(p.gather(1, 4, rate, 6), 4);
+        assert_eq!(p.gather(2, 4, rate, 1), 0);
+        assert_eq!(p.gather(21, 4, rate, 4), left);
+    }
 }

@@ -1410,6 +1410,11 @@ impl City {
         if !advance {
             self.world.careers.retain(&e);
         }
+        if advance && self.minute() == 660 {
+            let mut production = std::mem::take(&mut e.production);
+            production.shift(self, &mut e);
+            e.production = production;
+        }
         self.world.economy = e;
     }
 
