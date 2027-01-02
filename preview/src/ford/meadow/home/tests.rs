@@ -1182,3 +1182,45 @@ fn phase428_guidance_changes_controls_not_construction() -> Result<(), String> {
     assert!(g.paused && !g.guided() && manual.encode()? == g.city.encode()?);
     Ok(())
 }
+#[test]
+#[ignore = "requires native GPU"]
+fn phase435_capture_lesson_targets() -> Result<(), Box<dyn std::error::Error>> {
+    let terrain = observer_content::read_terrain(
+        &include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../fantasysim-items/fixtures/observer/v1/terrain.json"
+        ))[..],
+    )?;
+    let mut gpu = pollster::block_on(Gpu::new(&wgpu::Instance::default(), None, terrain))?;
+    let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/lesson-review");
+    std::fs::create_dir_all(&out)?;
+    for (width, height) in [(1280, 720), (1920, 1080), (3840, 2054)] {
+        let color = gpu.texture(width, height, false);
+        let depth = gpu.texture(width, height, true);
+        for (label, step) in [
+            ("arrival", None),
+            ("road", Some(0)),
+            ("homes", Some(4)),
+            ("clinic", Some(23)),
+        ] {
+            let mut g = Meadow::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
+            g.size = (width, height);
+            if step == Some(23) {
+                g.walk_opening(23);
+            } else {
+                g.choose_home(FoundingTour);
+                if let Some(n) = step {
+                    click_arrival(&mut g);
+                    for _ in 0..n {
+                        g.exercise_step();
+                    }
+                }
+            }
+            g.refresh();
+            g.render(&mut gpu, width, height);
+            gpu.draw(&color, &depth, &g.surface_camera(), g.hour(), g.time());
+            gpu.save_frame(&color, &out, &format!("{label}-{width}"))?;
+        }
+    }
+    Ok(())
+}
