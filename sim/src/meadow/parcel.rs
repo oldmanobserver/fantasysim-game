@@ -134,6 +134,15 @@ impl City {
                 (Homes, 1, 0) => (tier + 1, tier + 1),
                 (Homes, 2, 0) => (tier + 1, (tier + 1).max(3)),
                 (Homes, _, _) => match rule.density {
+                    0 if self.world.settlement_source.is_some()
+                        && self
+                            .world
+                            .camp
+                            .as_ref()
+                            .is_some_and(|c| !c.people.is_empty()) =>
+                    {
+                        (1, 3)
+                    }
                     0 if self.world.family_plots && floor(id) == 0 => (2, 3),
                     0 => (1, 3),
                     1 => (1, 2),

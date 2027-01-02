@@ -218,6 +218,15 @@ impl City {
         let mut reserved = BTreeSet::new();
         let mut networks = BTreeSet::new();
         for layer in [1, 2] {
+            if self.world.settlement_source.is_some()
+                && !self
+                    .world
+                    .camp
+                    .as_ref()
+                    .is_some_and(|c| c.people.values().any(|p| p.ancestry & (1 << layer) != 0))
+            {
+                continue;
+            }
             let grants = &self.world.organic.landings[usize::from(layer - 1)];
             let offset = layer * PLANE;
             // Retain site history after clearing, but only count active projects against demand.

@@ -474,3 +474,102 @@ fn phase371_road_waits_for_labor() {
     assert!(c.world.lots[&id].built());
     assert_eq!(c.network[id as usize], id);
 }
+
+#[test]
+fn phase372_founders_build_first_street() -> Result<(), String> {
+    let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
+    city.world.family_plots = true;
+    city.begin_frontier(0)?;
+    assert!(city.world.works.is_some());
+    let front = tile(43, 46).unwrap();
+    assert_eq!(city.edit(front, tile(58, 46).unwrap(), Road), 16);
+    assert_eq!(
+        city.edit(tile(43, 47).unwrap(), tile(44, 49).unwrap(), Homes),
+        6
+    );
+    assert!(city.world.camp.is_none());
+    city.step();
+    let ids = city
+        .world
+        .camp
+        .as_ref()
+        .unwrap()
+        .people
+        .keys()
+        .copied()
+        .collect::<Vec<_>>();
+    assert_eq!(ids.len(), 6);
+    let mut stages = std::collections::BTreeSet::new();
+    let mut arrivals = Vec::new();
+    let mut moved = 0;
+    for i in 2..=7 * 720 {
+        city.step();
+        if i == 720 {
+            assert_eq!(city.total.households, 0);
+        }
+        if i % 30 == 0 {
+            let mut working = std::collections::BTreeSet::new();
+            for p in city.world.works.as_ref().unwrap().sites.values() {
+                assert!(p.workers.iter().all(|id| working.insert(*id)));
+                if p.kind == Homes {
+                    stages.insert(p.stage());
+                }
+            }
+            let now = city.world.camp.as_ref().unwrap().home.moved.len();
+            if now != moved {
+                arrivals.push((i, now));
+                moved = now;
+            }
+        }
+        if i == 720 || i == 2160 {
+            let save = city.encode()?;
+            city.restore(&save)?;
+        }
+    }
+    eprintln!("founder moves {arrivals:?}, stages {stages:?}");
+    assert!(city.world.lots[&front].built());
+    assert!(stages.len() >= 4);
+    eprintln!(
+        "plots {:?} sites {:?} cargo {:?} loan {:?}",
+        city.world.plots,
+        city.world.works,
+        city.world.camp.as_ref().unwrap().cargo,
+        city.world.camp.as_ref().unwrap().village.loan
+    );
+    assert!(ids
+        .iter()
+        .all(|id| city.world.economy.residents.contains_key(id)));
+    assert_eq!(city.total.households, 2);
+    assert_eq!(city.total.people, 6);
+    Ok(())
+}
+#[test]
+fn phase372_scenarios_short_of_tools() -> Result<(), String> {
+    for scenario in [
+        settlers::Scenario::Merchants,
+        settlers::Scenario::Wilderness,
+    ] {
+        let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+        let mut camp =
+            settlers::Camp::assemble(scenario, &mut c, tile(48, 43).unwrap(), 1, 2, false)?;
+        camp.cargo.tools = 0;
+        c.world.camp = Some(camp);
+        c.begin_frontier(0)?;
+        let front = tile(43, 46).unwrap();
+        c.edit(front, tile(45, 46).unwrap(), Road);
+        c.edit(tile(43, 47).unwrap(), tile(44, 49).unwrap(), Homes);
+        for _ in 0..7 * 720 {
+            c.step();
+        }
+        assert!(c.world.lots[&front].built(), "{scenario:?}");
+        let save = c.encode()?;
+        c.restore(&save)?;
+        eprintln!(
+            "{scenario:?} households {}, stock {:?}, work {:?}",
+            c.total.households,
+            c.world.camp.as_ref().unwrap().stores,
+            c.world.works.as_ref().unwrap().sites
+        );
+    }
+    Ok(())
+}
