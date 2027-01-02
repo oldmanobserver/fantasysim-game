@@ -116,6 +116,8 @@ pub(super) struct Meter {
     recorded: [bool; 5],
     wait: Option<Stop>,
     pub(super) sketch: Vec<Id>,
+    pub(super) paused_for_first: bool,
+    pub(super) last_work: Option<(u64, u64)>,
 }
 impl Meadow {
     pub(super) fn measure_time(&mut self, dt: f32) {

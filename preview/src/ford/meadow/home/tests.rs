@@ -1096,3 +1096,28 @@ fn map_options_match_the_actual_site_and_do_not_modify_the_active_town() {
     g.home_draw();
     assert!(g.menu.buttons.iter().any(|b| b.1 == Families));
 }
+
+#[test]
+fn phase426_first_move_pauses_and_skip_keeps_the_same_world() -> Result<(), String> {
+    let mut g = Meadow::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
+    g.choose_home(FoundingTour);
+    click_arrival(&mut g);
+    for _ in 0..6 {
+        g.exercise_step();
+    }
+    assert_eq!(g.lesson, Some(6));
+    assert!(g.speed == 12 && !g.paused);
+    for _ in 0..600 {
+        g.tick(1.);
+        if g.paused {
+            break;
+        }
+    }
+    assert!(g.paused && g.timing.paused_for_first);
+    assert_eq!(g.city.world.camp.as_ref().unwrap().home.moved.len(), 3);
+    let before = g.city.encode()?;
+    g.lesson_action(Button::LeaveLesson);
+    assert!(!g.guided() && g.paused);
+    assert!(before == g.city.encode()?);
+    Ok(())
+}

@@ -1563,6 +1563,9 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
         } else {
             &progress
         }
+    } else if g.founding_lesson() && matches!(task, Wait) {
+        progress = g.street_status();
+        &progress
     } else if main && matches!(task, Wait) {
         if g.paused {
             "Press Resume or Space"

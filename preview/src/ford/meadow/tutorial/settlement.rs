@@ -269,6 +269,10 @@ impl Meadow {
             .map(|(&id, _)| id)
     }
     pub(super) fn opening_tick(&mut self) {
+        if self.founding_lesson() && self.lesson == Some(6) {
+            self.first_street_tick();
+            return;
+        }
         let ready = match self.lesson {
             Some(6) => {
                 self.city
@@ -386,5 +390,82 @@ pub(super) const FOUNDING: &[Step] = &[
 impl Meadow {
     pub(in crate::ford::meadow) fn founding_lesson(&self) -> bool {
         self.settlement() && self.city.world.settlement_source.is_some()
+    }
+}
+
+impl Meadow {
+    fn moved_in(&self) -> usize {
+        self.city.world.camp.as_ref().map_or(0, |c| {
+            c.home
+                .moved
+                .keys()
+                .filter(|id| self.city.world.economy.residents.contains_key(id))
+                .count()
+        })
+    }
+    fn first_street_tick(&mut self) {
+        let housed = self.moved_in();
+        let done = housed == 6
+            && self
+                .city
+                .world
+                .camp
+                .as_ref()
+                .is_some_and(|c| c.people.is_empty());
+        let first = housed >= 3 && !self.timing.paused_for_first;
+        let tick = self.city.world.ticks;
+        let output = self.city.world.works.as_ref().map_or(0, |w| {
+            w.sites
+                .values()
+                .map(|p| u64::from(p.minutes) + u64::from(p.delivered) * 60)
+                .sum::<u64>()
+        });
+        let blocked = self
+            .timing
+            .last_work
+            .is_some_and(|(n, then)| n == output && tick.saturating_sub(then) >= 720);
+        if self.timing.last_work.is_none_or(|(n, _)| n != output) || blocked {
+            self.timing.last_work = Some((output, tick));
+        }
+        if first || done || blocked {
+            self.paused = true;
+            self.clock = 0.;
+            self.hud = true;
+            self.access.bells.protect_line();
+            if first {
+                self.timing.paused_for_first = true;
+            }
+            if done {
+                self.speed = 1;
+                self.advance();
+            }
+        }
+    }
+    pub(super) fn street_status(&self) -> String {
+        let moved = self.moved_in();
+        let w = &self.city.world;
+        let roads = w
+            .lots
+            .values()
+            .filter(|l| l.kind == Road && l.built())
+            .count();
+        if self.paused {
+            if moved >= 3 && self.timing.paused_for_first {
+                return "One family is home. Resume to finish the second cottage.".into();
+            }
+            return "Check the street and supplies. Resume to retry or Skip to make repairs."
+                .into();
+        }
+        let date = format!("Day {} / {}x", self.city.day(), self.speed);
+        if roads < 16 {
+            return format!("{date}   Building the street   {roads}/16   /   Crews rest at night");
+        }
+        for x in 43..=44 {
+            let site = tile(x, 47).unwrap();
+            if let Some(line) = self.city.construction_status(site) {
+                return format!("{date}   {moved}/6 housed   /   {line}");
+            }
+        }
+        format!("{date}   {moved}/6 housed   /   Preparing the cottage plots")
     }
 }
