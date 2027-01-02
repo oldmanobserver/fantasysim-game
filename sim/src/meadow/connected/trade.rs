@@ -1417,6 +1417,15 @@ pub(super) mod tests {
     }
     #[test]
     fn handoff() -> Result<(), String> {
+        run_handoff(false)
+    }
+    #[test]
+    fn phase432_break_reload_switch_recover() -> Result<(), String> {
+        run_handoff(true)?;
+        crisis_supply()?;
+        reverse_tools_survive_paused_grain()
+    }
+    fn run_handoff(disrupt: bool) -> Result<(), String> {
         let mut c = village();
         let (a, corner) = (tile(44, 46).unwrap(), tile(123, 46).unwrap());
         c.edit(a, corner, Road);
@@ -1447,6 +1456,34 @@ pub(super) mod tests {
         let income = seller.world.finance.cash;
         let cut = x.roads[0][x.roads[0].len() / 2];
         assert!(seller.edit(cut, cut, Erase) > 0);
+        if disrupt {
+            // Test both sides of an escrowed shipment while the supplier is cut off.
+            let before = (0..2)
+                .map(|i| {
+                    let city = w.town(&seller, i);
+                    (
+                        city.register(),
+                        city.world.finance.cash,
+                        city.world.economy.clone(),
+                    )
+                })
+                .collect::<Vec<_>>();
+            let shipment = serde_json::to_vec(&w.book.line(k).load).unwrap();
+            for active in [1, 0, 1, 0] {
+                (w, seller) = w.stage(&seller)?.activate(active)?;
+                for _ in 0..48 {
+                    w.match_orders(&mut seller);
+                }
+                assert_eq!(serde_json::to_vec(&w.book.line(k).load).unwrap(), shipment);
+                for (i, (people, cash, economy)) in before.iter().enumerate() {
+                    let town = w.town(&seller, i);
+                    assert_eq!(town.register(), *people);
+                    assert_eq!(town.world.finance.cash, *cash);
+                    assert!(town.world.economy == *economy);
+                    assert!(town.world.economy.conserved());
+                }
+            }
+        }
         for _ in 0..30 {
             w.match_orders(&mut seller);
         }
