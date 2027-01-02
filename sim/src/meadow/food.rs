@@ -149,11 +149,11 @@ impl City {
         if !self.hungry(h) {
             return "Ready for the next meal".into();
         }
-        if self.unreachable_meals(h) > 0 && !head.shopping && head.basket == 0 {
-            return format!(
-                "{} meals beyond reach / link roads",
-                self.unreachable_meals(h)
-            );
+        if floor(h) == 0 && !head.shopping && head.basket == 0 {
+            let meals = self.unreachable_meals(h);
+            if meals > 0 {
+                return format!("{meals} meals beyond reach / link roads");
+            }
         }
         if head.blocked {
             return "Shopper stuck - restore route".into();
