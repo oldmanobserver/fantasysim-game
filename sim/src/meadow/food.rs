@@ -136,6 +136,22 @@ impl City {
             .collect()
     }
 
+    fn local_farm_food(&self, home: Id) -> bool {
+        let Some(net) = self.district(home) else {
+            return false;
+        };
+        let e = &self.world.economy;
+        e.residents.values().filter_map(|r| r.job).any(|site| {
+            self.world.lots[&site].kind == Farms
+                && self.district(site) == Some(net)
+                && economy::nearby_farm(
+                    self.world.plots[&home].front,
+                    self.world.plots[&site].front,
+                )
+                && economy::farm_gate::available(&e.stock, &e.deliveries, site) > 0
+        })
+    }
+
     pub fn food_status(&self, h: Id) -> String {
         let e = &self.world.economy;
         let Some((_, head)) = e
@@ -148,6 +164,18 @@ impl City {
         };
         if !self.hungry(h) {
             return "Ready for the next meal".into();
+        }
+        if self.world.works.is_some() && head.basket == 0 && !head.blocked {
+            if head.shopping
+                && head
+                    .target
+                    .is_some_and(|id| self.world.lots.get(&id).is_some_and(|l| l.kind == Farms))
+            {
+                return "Collecting at the farm".into();
+            }
+            if !head.shopping && self.local_farm_food(h) {
+                return "Food available at a nearby farm".into();
+            }
         }
         if floor(h) == 0 && !head.shopping && head.basket == 0 {
             let meals = self.unreachable_meals(h);
@@ -223,6 +251,8 @@ impl City {
                 return "Check freight lifts or roads".into();
             }
             "Market empty - check farms"
+        } else if self.world.works.is_some() {
+            "Check nearby farm stock or add a shop"
         } else {
             "Need a staffed local market"
         }

@@ -66,6 +66,10 @@ impl Meadow {
         self.access.large = v["lens"] == true;
         self.access.still = v["steady"] == true;
         self.access.bells.music_off = v["mute_music"] == true;
+        self.menu.activity = v["activity"]
+            .as_u64()
+            .filter(|&n| n <= 2)
+            .unwrap_or_default() as u8;
         self.access.bells.ambience_off = v["mute_ambience"] == true;
         self.access.bells.voice_off = v["mute_voice"] == true;
         if let Some(n @ 0..=2) = v["audio"].as_u64() {
@@ -104,7 +108,7 @@ impl Meadow {
     pub(in crate::ford::meadow) fn persist(&mut self) {
         let p = &self.menu.prefs;
         let a = &self.access;
-        let data = serde_json::json!({"preferences":p.data,"fullscreen":p.full,"gray":a.gray,"lens":a.large,"steady":a.still,"mute_music":a.bells.music_off,"mute_ambience":a.bells.ambience_off,"mute_voice":a.bells.voice_off,"audio":a.bells.level,"speed":p.speed,"keys":p.keys.map(label)});
+        let data = serde_json::json!({"activity":self.menu.activity,"preferences":p.data,"fullscreen":p.full,"gray":a.gray,"lens":a.large,"steady":a.still,"mute_music":a.bells.music_off,"mute_ambience":a.bells.ambience_off,"mute_voice":a.bells.voice_off,"audio":a.bells.level,"speed":p.speed,"keys":p.keys.map(label)});
         let dir = &self.menu.root;
         let tmp = dir.join(format!("options-{}.tmp", std::process::id()));
         self.menu.note = if fs::create_dir_all(dir)

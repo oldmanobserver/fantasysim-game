@@ -264,6 +264,13 @@ impl City {
             f.arrears == 0,
             a.discoveries.contains(&STUDY),
         ];
+        let frontier = w.settlement_source.is_some();
+        let thresholds = if frontier {
+            [16, 31, 31, 31, 76, 31]
+        } else {
+            [1, 12, 8, 4, 1, 20]
+        };
+        let mut busy = a.hearings.active() || a.petitions.iter().any(|p| p.opened != 0);
         for (i, p) in a.petitions.iter_mut().enumerate() {
             if p.done > 0 || p.until > day {
                 continue;
@@ -281,7 +288,8 @@ impl City {
                 }
             } else if conditions[i] {
                 p.opened = 0
-            } else if p.opened == 0 && d.people >= [1, 12, 8, 4, 1, 20][i] {
+            } else if p.opened == 0 && d.people >= thresholds[i] && (!frontier || !busy) {
+                busy = true;
                 p.opened = day
             }
         }

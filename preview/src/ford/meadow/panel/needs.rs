@@ -282,7 +282,7 @@ fn draw_briefing(c: &mut Canvas<Button>, g: &Meadow) {
         }
     }
     c.panel([x + 9., 527., 594., 53.], PANEL);
-    if let Some(a) = focus.or_else(|| rows.first()) {
+    if let Some(a) = focus {
         c.fitted(
             x + 15.,
             531.,
@@ -299,6 +299,35 @@ fn draw_briefing(c: &mut Canvas<Button>, g: &Meadow) {
         for (i, line) in a.row.detail.lines().take(2).enumerate() {
             c.fitted(x + 15., 548. + 16. * i as f32, 580., 0, line, WHITE);
         }
+    } else if let Some(works) = &city.world.works {
+        let s = works.shift;
+        let gap = s.gap();
+        c.fitted(
+            x + 15.,
+            530.,
+            578.,
+            0,
+            &format!(
+                "Workforce / Last day shift    {} adults    {} young    {} jobs ({} farm)",
+                s.adults,
+                s.people.saturating_sub(s.adults),
+                s.employed,
+                s.farm_jobs
+            ),
+            GOLD,
+        );
+        c.fitted(
+            x + 15.,
+            547.,
+            578.,
+            0,
+            &format!(
+                "{} sites    {} eligible    {} building    {} crew slots    {} unfilled",
+                s.projects, s.candidates, s.assigned, s.slots, gap
+            ),
+            if gap > 0 { GOLD } else { WHITE },
+        );
+        c.fitted(x + 15., 564., 578., 0, &city.workforce_advice(), WHITE);
     }
 }
 #[test]

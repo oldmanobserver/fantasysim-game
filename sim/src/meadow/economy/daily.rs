@@ -328,7 +328,7 @@ impl City {
         })
     }
 
-    fn resting_at(&self, id: u64, minute: u16) -> bool {
+    pub(in crate::meadow) fn resting_at(&self, id: u64, minute: u16) -> bool {
         let night = self.night_watch(id)
             || self.world.services.sites.values().any(|s| {
                 s.kind == services::Kind::Shelter

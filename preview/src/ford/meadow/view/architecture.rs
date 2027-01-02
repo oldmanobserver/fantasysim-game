@@ -5,9 +5,46 @@ const GLASS: Color = [0.035, 0.12, 0.145];
 const GLOW: Color = [19., 1., 0.];
 const OAK: Color = [0.122, 0.048, 0.024];
 
+// Split at the same tile edges and diagonals used by Relief::rise.
+// Interpolating heights across a ridge would bury part of a lane.
+fn road_triangle(m: &mut Mesh, vertices: [[f32; 6]; 3]) {
+    for axis in 0..3 {
+        let d = vertices.map(|v| match axis {
+            0 => v[0] + SIDE as f32,
+            1 => v[2] + SIDE as f32,
+            _ => v[0] - v[2],
+        });
+        let lo = d.into_iter().fold(f32::INFINITY, f32::min);
+        let cut = ((lo + 0.0001) * 0.5).floor() * 2. + 2.;
+        if !d.iter().any(|&x| x > cut + 0.0001) {
+            continue;
+        }
+        for i in 0..3 {
+            let j = (i + 1) % 3;
+            if d[i].min(d[j]) >= cut - 0.0001 || d[i].max(d[j]) <= cut + 0.0001 {
+                continue;
+            }
+            let [a, b, c] = [vertices[i], vertices[j], vertices[(j + 1) % 3]];
+            let t = (cut - d[i]) / (d[j] - d[i]);
+            let p = std::array::from_fn(|k| a[k] + (b[k] - a[k]) * t);
+            road_triangle(m, [a, p, c]);
+            road_triangle(m, [p, b, c]);
+            return;
+        }
+    }
+    m.0.extend(vertices);
+}
+
 // Two half-segments sharing a quadratic tangent at each tile boundary.
 // The transverse coordinate rides in the dirt material for tire tracks and grass.
 fn curved_way(m: &mut Mesh, city: &City, id: Id, stone: bool) {
+    let start = m.0.len();
+    let fit_to_ground = |m: &mut Mesh| {
+        let triangles = m.0.split_off(start);
+        for tri in triangles.as_chunks::<3>().0 {
+            road_triangle(m, *tri);
+        }
+    };
     let mid = roads::center(city, id);
     let ink = [17., 1., if stone { 1. } else { -0.02 }];
     let radius = if stone { 0.82 } else { 0.9 };
@@ -43,10 +80,16 @@ fn curved_way(m: &mut Mesh, city: &City, id: Id, stone: bool) {
             strip(m, prev.0, next.0, prev.1, next.1);
             prev = next;
         }
+        fit_to_ground(m);
         return;
     }
-    for i in [one, two, three].into_iter().flatten().chain(legs) {
-        let b = spoke(i);
+    let ends: Vec<_> = [one, two, three]
+        .into_iter()
+        .flatten()
+        .chain(legs)
+        .map(spoke)
+        .collect();
+    for &b in &ends {
         let n = normal(b - mid);
         strip(m, mid, b, n, n);
     }
@@ -55,16 +98,24 @@ fn curved_way(m: &mut Mesh, city: &City, id: Id, stone: bool) {
         mid + V::new(c, 0., s) * radius
     };
     for j in 0..24 {
-        let first = m.0.len();
         m.tri(
             mid.to_array(),
             edge(j + 1).to_array(),
             edge(j).to_array(),
             ink,
         );
-        if !stone {
-            m.0[first + 1][5] = -1.02;
-            m.0[first + 2][5] = -1.02;
+    }
+    fit_to_ground(m);
+    // A shoulder shared with another branch is part of the roadway.
+    if !stone {
+        for v in &mut m.0[start..] {
+            let p = V::new(v[0], v[1], v[2]) - mid;
+            v[5] = -0.02 - p.length().min(radius) / radius;
+            for &end in &ends {
+                let leg = end - mid;
+                let t = (p.dot(leg) / leg.length_squared()).clamp(0., 1.);
+                v[5] = v[5].max(-0.02 - (p - leg * t).length() / radius);
+            }
         }
     }
 }
@@ -296,18 +347,37 @@ pub(super) fn build(m: &mut Mesh, p: V, l: Lot, id: Id, (w, d): (f32, f32), city
     if l.progress == 0 {
         return;
     }
-    let t = l.progress as f32;
+    let stage = l.progress;
     block(m, p, 1.47, 0.12, 1.28, ROCK);
+    if stage == 1 {
+        for i in 0..3 {
+            block(
+                m,
+                p + V::new(0., 0.12 + i as f32 * 0.105, -0.36),
+                1.29,
+                0.095,
+                0.17,
+                WOOD,
+            );
+        }
+        return;
+    }
     for x in [-0.70, 0.70] {
         for z in [-0.58, 0.58] {
-            block(m, p + V::new(x, 0., z), 0.075, t * 0.194, 0.075, WOOD)
+            block(m, p + V::new(x, 0., z), 0.09, 1.42, 0.09, WOOD);
         }
+        block(m, p + V::new(x, 1.35, 0.), 0.09, 0.1, 1.25, WOOD);
     }
-    if l.progress >= 3 {
-        block(m, p, 1.36, (t - 2.) * 0.23, 1.13, PLASTER)
+    for z in [-0.58, 0.58] {
+        block(m, p + V::new(0., 1.35, z), 1.49, 0.1, 0.1, WOOD);
     }
-    if l.progress >= 5 {
-        block(m, p + V::Y * 0.91, 1.56, 0.062, 1.32, WOOD)
+    if stage >= 3 {
+        let h = if stage == 3 { 0.59 } else { 1.25 };
+        block(m, p + V::Y * 0.12, 1.34, h, 1.12, PLASTER);
+        block(m, p + V::new(0., 0.12, 0.57), 0.41, h.min(1.06), 0.06, WOOD);
+    }
+    if stage >= 5 {
+        roof(m, p + V::Y * 1.45, 1.65, 1.44, 0.66, BRICK);
     }
 }
 
@@ -1392,6 +1462,45 @@ pub(super) fn stall(m: &mut Mesh, p: V, id: Id) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn offset_junction_follows_ground_and_keeps_branch_mouths_clear() {
+        let mut city = City::new(46, [10; 5]);
+        let id = tile(3, 3).unwrap();
+        for cell in [id, id - 1, id + SIDE, id - SIDE] {
+            city.edit(cell, cell, Road);
+        }
+        city.world.bends.insert(id, [62, -38]);
+        city.world.bends.insert(id + SIDE, [65, -55]);
+        city.world.bends.insert(id - SIDE, [-58, 47]);
+        let mid = roads::center(&city, id);
+        let west = point(id - 1);
+        let mut mesh = Mesh::default();
+        way(&mut mesh, point(id), id, Road, &city);
+        assert!(mesh.0.iter().any(|v| v[0] == west.x && v[2] == west.z));
+        assert!(mesh.0.iter().any(|v| v[5] < -0.95));
+        for tri in mesh.0.as_chunks::<3>().0 {
+            for v in tri {
+                let p = V::new(v[0], v[1], v[2]);
+                let leg = west - mid;
+                let t = ((p - mid).dot(leg) / leg.length_squared()).clamp(0., 1.);
+                if p.distance(mid + t * leg) < 0.4 {
+                    assert!(v[5] > -0.48, "grass across branch at {p:?}");
+                }
+            }
+            // Every triangle lies on one terrain face, even across the long west arm.
+            let center = |axis: usize| tri.iter().map(|v| v[axis]).sum::<f32>() / 3.;
+            let x = (center(0) + SIDE as f32) * 0.5;
+            let z = (center(2) + SIDE as f32) * 0.5;
+            for v in tri {
+                let a = (v[0] + SIDE as f32) * 0.5 - x.floor();
+                let b = (v[2] + SIDE as f32) * 0.5 - z.floor();
+                assert!((-0.0001..=1.0001).contains(&a));
+                assert!((-0.0001..=1.0001).contains(&b));
+                assert!((a - b) * (x.fract() - z.fract()) >= -0.0001);
+            }
+        }
+    }
+
     #[test]
     fn lane_tracks_follow_all_sixteen_connection_masks() {
         let i = tile(3, 3).unwrap();

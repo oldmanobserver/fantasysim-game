@@ -106,15 +106,95 @@ impl City {
     pub(super) fn families_at(camp: &settlers::Camp) -> BTreeSet<u64> {
         camp.people.values().map(|p| p.family).collect()
     }
+    /// Give each unplaced family one feasible entrance before extending other streets.
+    /// During work assignment the camp and projects are temporarily outside World.
+    pub(in crate::meadow) fn founding_gates(
+        &self,
+        camp: &settlers::Camp,
+        works: &works::Works,
+        owners: &BTreeMap<Id, u64>,
+    ) -> BTreeSet<Id> {
+        let mut gates = BTreeSet::new();
+        if self.world.settlement_source.is_none() || camp.people.is_empty() {
+            return gates;
+        }
+        let mut waiting = Self::families_at(camp);
+        for family in owners.values() {
+            waiting.remove(family);
+        }
+        if waiting.is_empty() {
+            return gates;
+        }
+        let mut roads = works
+            .sites
+            .iter()
+            .filter_map(|(&id, p)| {
+                if !p.kind.road() || p.paused || self.castle_blocked(id) {
+                    return None;
+                }
+                let distance =
+                    (camp.site % SIDE).abs_diff(id % SIDE) + (camp.site / SIDE).abs_diff(id / SIDE);
+                Some((p.minutes == 0, distance, id))
+            })
+            .collect::<Vec<_>>();
+        roads.sort_unstable();
+        let mut reserved = BTreeSet::new();
+        for (_, _, road) in roads {
+            if waiting.is_empty() {
+                break;
+            }
+            for root in adjacent(road) {
+                if !self
+                    .world
+                    .lots
+                    .get(&root)
+                    .is_some_and(|l| l.kind == Homes && l.progress == 0)
+                {
+                    continue;
+                }
+                let Some(plot) = self.founding_plot(root, road) else {
+                    continue;
+                };
+                let cells = plot.cells(root);
+                if cells.iter().any(|id| reserved.contains(id)) {
+                    continue;
+                }
+                if let Some(family) = waiting
+                    .iter()
+                    .copied()
+                    .find(|&f| self.family_fits(camp, f, root, plot))
+                {
+                    gates.insert(road);
+                    reserved.extend(cells);
+                    waiting.remove(&family);
+                    break;
+                }
+            }
+        }
+        gates
+    }
     pub(in crate::meadow) fn planned_families(&self, camp: &settlers::Camp) -> BTreeMap<Id, u64> {
         let mut assignments = BTreeMap::new();
         let mut free = Self::families_at(camp);
-        for (&id, &p) in &self.world.plots {
+        if free.is_empty() {
+            return assignments;
+        }
+        // Preserve work already invested if another, lower-numbered plot opens.
+        let mut plans: Vec<_> = self
+            .world
+            .plots
+            .iter()
+            .filter(|(id, _)| {
+                let l = self.world.lots[id];
+                l.kind == Homes && !l.built()
+            })
+            .collect();
+        plans.sort_by_key(|(id, _)| std::cmp::Reverse(self.world.lots[id].progress));
+        for (&id, &p) in plans {
             if free.is_empty() {
                 break;
             }
-            let l = self.world.lots[&id];
-            if l.kind != Homes || l.built() || self.district(id).is_none() {
+            if self.district(id).is_none() {
                 continue;
             }
             if let Some(family) = free
@@ -340,7 +420,9 @@ fn phase380_housing_only_is_not_an_immigration_source() -> Result<(), String> {
             }
         }
         assert_eq!(city.total.households, 2);
-        assert_eq!(city.total.people, 6);
+        let [joined, returned] = city.world.society.haven_traffic;
+        assert_eq!(u64::from(city.total.people) + returned, 6 + joined);
+        assert_eq!(city.world.settlement_source.as_ref().unwrap().arrived, 0);
         assert!(ids
             .iter()
             .all(|id| city.world.economy.residents.contains_key(id)));

@@ -1,9 +1,12 @@
 //! Material and labor accounts for settlements with real founding parties.
 use super::*;
+use std::collections::BTreeSet;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Works {
+    #[serde(default)]
+    pub shift: Workforce,
     #[serde(default)]
     pub history: super::briefing::Incidents,
     pub sites: BTreeMap<Id, Project>,
@@ -27,6 +30,8 @@ pub struct Works {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Project {
+    #[serde(default)]
+    pub last_progress: Option<u64>,
     #[serde(default)]
     pub opened: Option<u64>,
     pub kind: Use,
@@ -67,6 +72,7 @@ impl Project {
             kind,
             owner,
             tiles,
+            last_progress: None,
             minutes: 0,
             required: (hours + extra * 2) * 60,
             timber: timber + extra,
@@ -105,7 +111,44 @@ impl City {
         } else {
             None
         };
-        Project::plan(lot.kind, tiles, owner)
+        let mut p = Project::plan(lot.kind, tiles, owner)?;
+        if self.founding_phase() {
+            // Quote the starter build once. Existing contracts keep their bill.
+            let extra = u32::from(tiles.saturating_sub(4));
+            match lot.kind {
+                Road if !river_tile(id % PLANE) => {
+                    p.required = 24;
+                    p.crew = 1;
+                }
+                Homes | Farms | Commerce | Industry
+                    if !self
+                        .world
+                        .lots
+                        .values()
+                        .any(|l| l.kind == lot.kind && l.built() && lot.kind != Homes) =>
+                {
+                    let (minutes, bundles) = match lot.kind {
+                        Homes => (105, 2),
+                        Farms => (120, 2),
+                        Industry => (210, 4),
+                        _ => (150, 3),
+                    };
+                    p.required = minutes + extra * 6;
+                    p.timber = bundles + extra.div_ceil(4);
+                }
+                _ => {}
+            }
+        }
+        Some(p)
+    }
+
+    pub fn founding_phase(&self) -> bool {
+        self.world
+            .settlement_source
+            .as_ref()
+            .is_some_and(|o| o.arrived <= 3)
+            && self.world.economy.residents.len() <= 9
+            && (self.total.people < 9 || self.total.staffed[..3].contains(&0))
     }
 }
 
@@ -124,6 +167,57 @@ fn phase365_scope() {
 }
 
 impl City {
+    // Follow planned streets from household entrances to the nearest food
+    // and market frontage. Disconnected roads cannot supply a household.
+    fn starter_route(&self, works: &Works, gates: &BTreeSet<Id>) -> BTreeSet<Id> {
+        let mut queue = std::collections::VecDeque::new();
+        let mut prev = BTreeMap::new();
+        for id in
+            gates
+                .iter()
+                .copied()
+                .chain(self.world.plots.iter().filter_map(|(&id, p)| {
+                    (self.world.lots[&id].kind == Homes).then_some(p.front % PLANE)
+                }))
+        {
+            if prev.insert(id, id).is_none() {
+                queue.push_back(id);
+            }
+        }
+        let mut route = BTreeSet::new();
+        let mut targets = vec![Farms, Commerce, Industry];
+        targets.retain(|k| self.total.open[k.service().unwrap()] == 0);
+        if targets.is_empty() {
+            return route;
+        }
+        while let Some(id) = queue.pop_front() {
+            for next in adjacent(id) {
+                let Some(l) = self.world.lots.get(&next) else {
+                    continue;
+                };
+                if l.kind.road()
+                    && !works.sites.get(&next).is_some_and(|p| p.paused)
+                    && !self.castle_blocked(next)
+                {
+                    if let std::collections::btree_map::Entry::Vacant(e) = prev.entry(next) {
+                        e.insert(id);
+                        queue.push_back(next);
+                    }
+                } else if targets.contains(&l.kind) {
+                    targets.retain(|&k| k != l.kind);
+                    let mut at = id;
+                    while prev[&at] != at {
+                        route.insert(at);
+                        at = prev[&at];
+                    }
+                    if targets.is_empty() {
+                        return route;
+                    }
+                }
+            }
+        }
+        route
+    }
     pub(super) fn assign_works(&mut self, camp: &settlers::Camp) {
         let Some(mut works) = self.world.works.take() else {
             return;
@@ -152,6 +246,8 @@ impl City {
                 }
             }
         }
+        let opening = self.founding_phase();
+        let shift = if opening { 7..21 } else { 8..18 };
         let workers = camp
             .people
             .iter()
@@ -160,7 +256,8 @@ impl City {
             })
             .chain(self.world.economy.residents.iter().filter_map(|(&id, r)| {
                 let hour = (self.minute() / 60 + 23) % 24;
-                ((8..18).contains(&hour)
+                (shift.contains(&hour)
+                    && (!opening || !self.resting_at(id, hour * 60))
                     && self.can_work(id, r.ancestry)
                     && !self.on_duty(id)
                     && !r.shopping
@@ -174,55 +271,141 @@ impl City {
                 .then_some(id)
             }));
         let mut candidates = workers.collect::<Vec<_>>();
+        let daylight = shift.contains(&((self.minute() / 60 + 23) % 24));
+        if daylight {
+            let residents = &self.world.economy.residents;
+            works.shift = Workforce {
+                tick: self.world.ticks,
+                people: camp.people.len() + residents.len(),
+                adults: camp.people.values().filter(|p| p.adult()).count()
+                    + residents
+                        .iter()
+                        .filter(|(id, r)| self.can_work(**id, r.ancestry))
+                        .count(),
+                employed: residents.values().filter(|r| r.job.is_some()).count(),
+                farm_jobs: residents
+                    .values()
+                    .filter(|r| {
+                        r.job.is_some_and(|j| {
+                            self.world.lots.get(&j).is_some_and(|l| l.kind == Farms)
+                        })
+                    })
+                    .count(),
+                candidates: candidates.len(),
+                ..Default::default()
+            };
+        }
+        let owners = self.planned_families(camp);
+        let gates = self.founding_gates(camp, &works, &owners);
+        let route = if opening {
+            self.starter_route(&works, &gates)
+        } else {
+            BTreeSet::new()
+        };
         let mut order: Vec<_> = works.sites.keys().copied().collect();
         order.sort_by_key(|id| {
             let p = &works.sites[id];
             (
+                // Shelter and its access cannot be displaced by a civic override.
+                !((p.kind == Homes && owners.contains_key(id)) || gates.contains(id)),
                 !p.priority,
+                // After a day without a delivery or labor, the longest wait wins.
+                std::cmp::Reverse(
+                    if opening || p.kind.road() || p.idle_ticks(self.world.ticks) < 720 {
+                        0
+                    } else {
+                        p.idle_ticks(self.world.ticks)
+                    },
+                ),
                 match p.kind {
-                    Homes => 0,
-                    Road | Stone => 1,
-                    Farms => 2,
-                    _ => 3,
+                    Homes if owners.contains_key(id) => 0,
+                    Road | Stone if gates.contains(id) => 1,
+                    Homes if opening => 8,
+                    Homes => 2,
+                    Farms if opening && self.total.open[0] == 0 => 2,
+                    Industry if opening && self.total.open[2] == 0 => 4,
+                    Farms if opening => 5,
+                    Commerce if opening && self.total.open[1] == 0 => 3,
+                    Commerce if opening => 5,
+                    Road | Stone if route.contains(id) => 3,
+                    Road | Stone if opening => 6,
+                    _ if opening => 7,
+                    Road | Stone => 3,
+                    Farms => 4,
+                    Commerce | Industry => 5,
+                    _ => 6,
+                },
+                if opening {
+                    0
+                } else {
+                    p.required.saturating_sub(p.minutes)
                 },
                 *id,
             )
         });
-        let owners = self.planned_families(camp);
+
+        let mut bids = Vec::new();
         for site in order {
             let p = works.sites.get_mut(&site).unwrap();
             if p.kind == Homes {
                 p.owner = owners.get(&site).copied();
             }
-            if p.paused {
+            if opening
+                && !p.priority
+                && p.kind.road()
+                && !gates.is_empty()
+                && !gates.contains(&site)
+            {
+                p.workers.clear();
+                continue;
+            }
+            if p.paused || p.minutes >= p.required {
                 p.workers.clear();
                 continue;
             }
             p.workers.clear();
             if !p.kind.road() && self.district(site).is_none() {
+                if daylight {
+                    works.shift.disconnected += 1;
+                }
                 continue;
             }
+            if daylight {
+                works.shift.projects += 1;
+                works.shift.slots += usize::from(p.crew);
+            }
+            // Protect the opening sequence. Later, give each building a first
+            // worker before filling extra slots.
+            let protected = opening || p.priority || p.owner.is_some() || gates.contains(&site);
+            for slot in 0..p.crew {
+                bids.push((if protected { 0 } else { slot }, site));
+            }
+        }
+        bids.sort_by_key(|&(slot, _)| slot);
+        for (_, site) in bids {
+            if candidates.is_empty() {
+                break;
+            }
+            let p = &works.sites[&site];
             // Bid on urgent sites first. Qualified contractors and nearby workers
             // win ties, without double-booking a part-time resident.
             let trade = p.trade();
-            for _ in 0..p.crew {
-                let Some((index, &who)) = candidates.iter().enumerate().min_by_key(|&(_, id)| {
-                    let start = self
-                        .world
-                        .economy
-                        .residents
-                        .get(id)
-                        .map_or(camp.site, |r| r.home);
-                    let travel =
-                        (start % SIDE).abs_diff(site % SIDE) + (start / SIDE).abs_diff(site / SIDE);
-                    let fit = sourcing::trained(camp, &works.training, *id, trade);
-                    (u32::from(travel) + if fit { 0 } else { 12 }, *id)
-                }) else {
-                    break;
-                };
-                candidates.swap_remove(index);
-                works.offers.insert(who, site);
-            }
+            let Some((index, &who)) = candidates.iter().enumerate().min_by_key(|&(_, id)| {
+                let start = self
+                    .world
+                    .economy
+                    .residents
+                    .get(id)
+                    .map_or(camp.site, |r| r.home);
+                let travel =
+                    (start % SIDE).abs_diff(site % SIDE) + (start / SIDE).abs_diff(site / SIDE);
+                let fit = sourcing::trained(camp, &works.training, *id, trade);
+                (u32::from(travel) + if fit { 0 } else { 12 }, *id)
+            }) else {
+                break;
+            };
+            candidates.swap_remove(index);
+            works.offers.insert(who, site);
         }
         self.world.works = Some(works);
     }
@@ -230,7 +413,7 @@ impl City {
         let Some(mut works) = self.world.works.take() else {
             return;
         };
-        let shifts = std::mem::take(&mut works.offers)
+        let mut shifts = std::mem::take(&mut works.offers)
             .into_iter()
             .filter(|(id, _)| {
                 camp.people
@@ -238,6 +421,22 @@ impl City {
                     .is_none_or(|p| p.duty == settlers::Duty::Build)
             })
             .collect::<Vec<_>>();
+        // Workers are keyed by person, not project. A low worker ID must not
+        // consume all the timber before a waiting family's carriers get a turn.
+        let shelter = |p: &Project| p.kind == Homes && p.owner.is_some() && p.delivered < p.timber;
+        shifts.sort_by_key(|&(_, id)| {
+            let p = &works.sites[&id];
+            (!shelter(p), !p.priority)
+        });
+        let mut reserve: u32 = shifts
+            .iter()
+            .map(|&(_, site)| site)
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .map(|id| &works.sites[&id])
+            .filter(|p| shelter(p))
+            .map(|p| p.timber - p.delivered)
+            .sum();
         let mut teaching = BTreeMap::new();
         for (&site, p) in &works.sites {
             if p.delivered != p.timber || p.crew < 2 {
@@ -263,6 +462,10 @@ impl City {
             }
             let project = works.sites.get_mut(&site).unwrap();
             project.workers.push(who);
+            if works.shift.tick == self.world.ticks {
+                works.shift.assigned += 1;
+            }
+            let before = (project.minutes, project.delivered);
             if project.delivered == project.timber {
                 let origin = self
                     .world
@@ -306,13 +509,19 @@ impl City {
                     .get(&who)
                     .and_then(|r| self.world.plots.get(&r.home))
                     .map_or(camp.site, |p| p.front);
+                let home = shelter(project);
                 if let Some(cost) = self.collect_supplies(project, site) {
                     works.workshop_orders += 1;
                     works.workshop_cost += cost;
                 } else {
-                    project.deliver(self, camp, origin);
+                    project.deliver(self, camp, origin, if home { 0 } else { reserve });
                 }
-                continue;
+                if home {
+                    reserve -= project.delivered - before.1;
+                }
+            }
+            if before != (project.minutes, project.delivered) {
+                project.last_progress = Some(self.world.ticks);
             }
         }
         self.world.works = Some(works);
@@ -357,7 +566,7 @@ fn phase366_real_shifts() {
 }
 
 impl Project {
-    fn deliver(&mut self, city: &City, camp: &mut settlers::Camp, origin: Id) {
+    fn deliver(&mut self, city: &City, camp: &mut settlers::Camp, origin: Id, reserved: u32) {
         let remaining = self.timber - self.delivered;
         if remaining == 0 {
             return;
@@ -370,7 +579,11 @@ impl Project {
         } else {
             0
         };
-        let available = camp.stores.timber.saturating_sub(heat);
+        let available = camp
+            .stores
+            .timber
+            .saturating_sub(heat)
+            .saturating_sub(reserved);
         if available == 0 {
             camp.cut_for_works(city, origin);
             return;
@@ -387,8 +600,8 @@ fn phase367_no_double_booking() {
     camp.stores.timber = 5;
     let mut a = Project::plan(Homes, 3, None).unwrap();
     let mut b = a.clone();
-    a.deliver(&c, &mut camp, 4500);
-    b.deliver(&c, &mut camp, 4500);
+    a.deliver(&c, &mut camp, 4500, 0);
+    b.deliver(&c, &mut camp, 4500, 0);
     assert_eq!((a.delivered, b.delivered, camp.stores.timber), (4, 1, 0));
     let count = camp.cut_for_works(&c, 4500);
     assert_eq!(count, camp.stores.timber);
@@ -406,9 +619,13 @@ impl City {
     pub(super) fn work_stage_ready(&self, id: Id, progress: u8) -> bool {
         self.is_refit(id)
             || self.world.works.as_ref().is_none_or(|w| {
-                w.sites
-                    .get(&id)
-                    .is_some_and(|p| !p.paused && p.stage() > progress)
+                w.sites.get(&id).is_some_and(|p| {
+                    !p.paused && p.stage() > progress
+                        // Labor is booked hourly. Show the crew working through
+                        // its shift before the road opens to traffic.
+                        && (!p.kind.road() || p.workers.is_empty()
+                            || self.world.ticks % 30 + 1 >= u64::from(progress) * 6)
+                })
             })
     }
     pub fn construction_status(&self, id: Id) -> Option<String> {
@@ -604,15 +821,20 @@ fn phase372_founders_build_first_street() -> Result<(), String> {
     for i in 2..=7 * 720 {
         city.step();
         if i == 720 {
-            assert_eq!(city.total.households, 0);
+            assert_eq!(city.total.households, 2);
+        }
+        for lot in city
+            .world
+            .lots
+            .values()
+            .filter(|l| l.kind == Homes && l.progress > 0)
+        {
+            stages.insert(lot.progress);
         }
         if i % 30 == 0 {
             let mut working = std::collections::BTreeSet::new();
             for p in city.world.works.as_ref().unwrap().sites.values() {
                 assert!(p.workers.iter().all(|id| working.insert(*id)));
-                if p.kind == Homes {
-                    stages.insert(p.stage());
-                }
             }
             let now = city.world.camp.as_ref().unwrap().home.moved.len();
             if now != moved {
@@ -639,7 +861,9 @@ fn phase372_founders_build_first_street() -> Result<(), String> {
         .iter()
         .all(|id| city.world.economy.residents.contains_key(id)));
     assert_eq!(city.total.households, 2);
-    assert_eq!(city.total.people, 6);
+    let [joined, returned] = city.world.society.haven_traffic;
+    assert_eq!(u64::from(city.total.people) + returned, 6 + joined);
+    assert_eq!(city.world.settlement_source.as_ref().unwrap().arrived, 0);
     Ok(())
 }
 #[test]
@@ -674,3 +898,35 @@ fn phase372_scenarios_short_of_tools() -> Result<(), String> {
 }
 
 mod sourcing;
+mod workforce;
+pub use workforce::Workforce;
+
+#[test]
+fn founding_builders_open_home_gates_before_remote_roads() -> Result<(), String> {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.world.family_plots = true;
+    c.start_frontier()?;
+    let remote = tile(15, 44).unwrap();
+    let front = tile(43, 46).unwrap();
+    assert_eq!(c.edit(remote, remote + 12, Road), 13);
+    assert_eq!(c.edit(front, front + 1, Road), 2);
+    assert_eq!(c.edit(front + SIDE, front + 1 + 3 * SIDE, Homes), 6);
+    let mut started = false;
+    for _ in 0..720 * 8 {
+        c.step();
+        if c.total.households > 0 {
+            break;
+        }
+        if !started {
+            assert!(!c.world.lots[&remote].built());
+            started = c
+                .world
+                .plots
+                .keys()
+                .any(|id| c.world.lots[id].kind == Homes);
+        }
+    }
+    assert!(started && c.total.households > 0);
+    assert!(c.world.lots[&front].built() && c.world.lots[&(front + 1)].built());
+    Ok(())
+}

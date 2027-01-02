@@ -123,7 +123,7 @@ fn finite_source() {
     }
 }
 impl City {
-    fn invitation(&self, h: &Household) -> Result<Id, &'static str> {
+    fn invitation(&self, h: &Household, nearby: bool) -> Result<Id, &'static str> {
         if self.world.trade.closed {
             return Err("Trade route closed");
         }
@@ -133,13 +133,39 @@ impl City {
         }
         let household = h.members.values().next().ok_or("Empty household")?;
         if self.total.people > 0 {
-            if self.world.economy.relief.missed > 0 || self.total.needs[0] > 0 {
-                return Err("Food supply insecure");
-            }
             if self.world.finance.arrears > 0 {
                 return Err("Town in arrears");
             }
-            let jobs = self.vacancies().values().copied().sum::<u32>();
+            // A staffed farm and a backlog of street work can support two
+            // additional builders from the nearest household. Keep the same
+            // fiscal, border and plot checks as a permanent job offer.
+            let crew = nearby
+                && h.distance == 1
+                && self.total.staffed[0] > 0
+                && self.world.works.as_ref().is_some_and(|w| {
+                    w.sites
+                        .iter()
+                        .filter(|(id, p)| {
+                            p.kind.road()
+                                && !p.paused
+                                && p.minutes < p.required
+                                && !self.castle_blocked(**id)
+                        })
+                        .take(4)
+                        .count()
+                        == 4
+                });
+            // Neighbours bring provisions while they help connect the first street.
+            if (self.world.economy.relief.missed > 0 || self.total.needs[0] > 0)
+                && !(crew && h.meals >= 12 && h.water >= 12)
+            {
+                return Err(if self.world.economy.relief.missed > 0 {
+                    "Residents missed meals"
+                } else {
+                    "More farm capacity needed for arrivals"
+                });
+            }
+            let jobs = self.vacancies().values().copied().sum::<u32>() + 2 * u32::from(crew);
             let kin = self
                 .world
                 .origins
@@ -178,7 +204,7 @@ impl City {
             .ok_or("No regional roster")?;
         let mut reason = "No families left at origin";
         for h in &origin.waiting {
-            match self.invitation(h) {
+            match self.invitation(h, self.founding_phase() && origin.arrived == 0) {
                 Ok(front) => return Ok(front),
                 Err(e) => reason = e,
             }
@@ -201,6 +227,12 @@ impl Origin {
 }
 impl City {
     pub(in crate::meadow) fn advance_arrivals(&mut self) {
+        let opening = self.founding_phase()
+            && self
+                .world
+                .settlement_source
+                .as_ref()
+                .is_some_and(|o| o.arrived == 0);
         let Some(mut o) = self.world.settlement_source.take() else {
             return;
         };
@@ -231,15 +263,16 @@ impl City {
             } else {
                 o.road = Some((h, front, hours));
             }
-        } else if self.world.ticks.is_multiple_of(720) {
+        } else if opening || self.world.ticks.is_multiple_of(720) {
             let choice = o
                 .waiting
                 .iter()
                 .enumerate()
-                .find_map(|(i, h)| self.invitation(h).ok().map(|front| (i, front)));
+                .find_map(|(i, h)| self.invitation(h, opening).ok().map(|front| (i, front)));
             if let Some((i, front)) = choice {
                 let h = o.waiting.remove(i).unwrap();
-                let hours = h.distance * 24;
+                // The first willing neighbours travel from a nearby staging camp.
+                let hours = h.distance * if opening { 2 } else { 24 };
                 o.road = Some((h, front, hours));
             }
         }
@@ -428,7 +461,6 @@ impl City {
     pub fn arrival_timeline(&self) -> Option<String> {
         let origin = self.world.settlement_source.as_ref()?;
         if let Some((h, front, left)) = &origin.road {
-            let elapsed = (24 * h.distance).saturating_sub(*left);
             let lead = &h.members.values().next()?.name;
             let state = if self.world.trade.closed {
                 "border closed"
@@ -444,11 +476,12 @@ impl City {
             } else {
                 "travelling"
             };
-            return Some(format!("{lead} / {elapsed} h travelled / {state}"));
+            return Some(format!("{lead} / {left} h left / {state}"));
         }
         let family = origin.waiting.front()?;
         let lead = &family.members.values().next()?.name;
-        let state = match self.invitation(family) {
+        let state = match self.invitation(family, self.founding_phase() && origin.arrived == 0) {
+            Ok(_) if self.founding_phase() && origin.arrived == 0 => "next hourly review",
             Ok(_) => "next daily review",
             Err(reason) => reason,
         };

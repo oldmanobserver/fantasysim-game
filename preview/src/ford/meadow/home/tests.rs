@@ -1175,7 +1175,7 @@ fn phase428_guidance_changes_controls_not_construction() -> Result<(), String> {
         }
     }
     assert_eq!(g.lesson, Some(7));
-    assert!(manual.world.ticks > start + 720);
+    assert!((start + 1..=start + 720).contains(&manual.world.ticks));
     assert_eq!(manual.total.households, 2);
     assert!(manual.encode()? == g.city.encode()?);
     g.lesson_action(Button::Graduate);

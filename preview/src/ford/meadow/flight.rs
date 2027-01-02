@@ -44,6 +44,7 @@ impl Meadow {
         }
     }
     pub(super) fn release_focus(&mut self) {
+        self.finder.clear_focus();
         self.region.tracking = false;
         self.region.freight = None;
         self.region.household = None;

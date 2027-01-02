@@ -243,6 +243,14 @@ fn gesture(kind: Use, task: &'static str, time: f32, moving: bool, sleep: f32) -
 }
 
 impl Pose {
+    pub(in crate::ford::meadow::view) fn outdoor(reach: Option<V>, rest: bool) -> Self {
+        Self {
+            reach,
+            sit: if rest { 1. } else { 0. },
+            seat_top: 0.10,
+            ..Self::default()
+        }
+    }
     // Hip and knee pivots correspond to the standing rig in figures::boot.
     pub(in crate::ford::meadow::view) fn seated_drop(self, dwarf: bool, height: f32) -> f32 {
         let hip = if dwarf { 0.61 } else { 0.914 };

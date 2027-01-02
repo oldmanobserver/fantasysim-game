@@ -108,7 +108,10 @@ fn series(seed: u32, width: i32, days: u32) -> Result<(), String> {
                 );
             }
             if day == 1 {
-                assert!(count.present().len() <= 6);
+                assert!(
+                    s.arrived <= 3,
+                    "only the first nearby household can fast-track"
+                );
             }
             if day == 7 {
                 let saved = city.encode()?;
@@ -118,6 +121,78 @@ fn series(seed: u32, width: i32, days: u32) -> Result<(), String> {
     }
     Ok(())
 }
+#[test]
+fn first_street_at_normal_speed() -> Result<(), String> {
+    let mut city = district(46, 16)?;
+    for tick in 1..=720 {
+        city.step();
+        match tick {
+            150 => {
+                let bytes = city.encode()?;
+                city.restore(&bytes)?;
+            }
+            300 => assert_eq!(city.total.households, 2),
+            360 => assert!(city.total.open[0] > 0),
+            720 => assert_eq!(city.world.settlement_source.as_ref().unwrap().arrived, 3),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+#[test]
+fn mixed_zone_streets_grow_before_full_buildout() -> Result<(), String> {
+    for seed in [46, 47, 48, 211] {
+        for width in [16, 36] {
+            let mut c = district(seed, width)?;
+            if width == 36 {
+                for (x, y, a, b) in [
+                    (43, 46, 43, 34),
+                    (78, 46, 78, 34),
+                    (43, 34, 78, 34),
+                    (43, 40, 78, 40),
+                ] {
+                    c.edit(tile(x, y).unwrap(), tile(a, b).unwrap(), Road);
+                }
+            }
+            for tick in 1..=5760 {
+                c.step();
+                if tick == 720 {
+                    assert!(c.world.settlement_source.as_ref().unwrap().arrived >= 3);
+                    assert!(c.hearing_deadline().is_none());
+                }
+                if tick == 1440 {
+                    assert!(
+                        c.total.staffed[..3].iter().all(|&n| n > 0),
+                        "{seed} {width}"
+                    );
+                    if width == 36 {
+                        assert!(c.world.lots.values().any(|l| l.kind.road() && !l.built()));
+                    }
+                }
+            }
+            assert!(c.world.economy.residents.len() >= 9);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires OBSERVER_ACTIVITY_SAVE pointing at a stalled Day 7 town"]
+fn replay_stalled_mixed_town() -> Result<(), String> {
+    let mut c = district(46, 16)?;
+    let path = std::env::var_os("OBSERVER_ACTIVITY_SAVE").expect("Day 7 save path");
+    c.restore(&std::fs::read(path).map_err(|e| e.to_string())?)?;
+    let initial = c.world.economy.residents.len();
+    for _ in 0..1440 {
+        c.step();
+    }
+    assert!(c.world.economy.residents.len() > initial);
+    assert!(c.total.staffed[..3].iter().all(|&n| n > 0));
+    assert!(c.world.lots.values().any(|l| l.kind.road() && !l.built()));
+    c.restore(&c.encode()?)?;
+    Ok(())
+}
+
 #[test]
 fn phase430_opening() -> Result<(), String> {
     for width in [4, 16, 36] {

@@ -113,7 +113,19 @@ impl City {
             };
             let need = (self.family(home).0 * 5).saturating_sub(have);
             let front = self.world.plots.get(&home).map_or(home, |p| p.front);
-            let n = camp.forage_home(self, front, need);
+            // Upper and underground homes reach the surface through their
+            // street entrance. Only a finished street can serve as that exit.
+            let surface = front % PLANE;
+            if front >= PLANE
+                && !self
+                    .world
+                    .lots
+                    .get(&surface)
+                    .is_some_and(|l| l.kind.road() && l.built())
+            {
+                continue;
+            }
+            let n = camp.forage_home(self, surface, need);
             if n > 0 {
                 let e = &mut self.world.economy;
                 *e.stock.get_mut(&home).unwrap() += n;

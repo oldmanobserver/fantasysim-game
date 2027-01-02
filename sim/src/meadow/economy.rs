@@ -2,6 +2,11 @@
 //! in farm stock until pickup. Demolition writes off stock explicitly.
 use super::*;
 mod counter;
+pub(super) mod farm_gate;
+// Floor changes affect trip time, but an upstairs family shares its street's catchment.
+pub(super) fn nearby_farm(home: Id, gate: Id) -> bool {
+    (home % SIDE).abs_diff(gate % SIDE) + (home % PLANE / SIDE).abs_diff(gate % PLANE / SIDE) <= 24
+}
 mod daily;
 mod gatherings;
 mod habits;
@@ -149,6 +154,11 @@ impl City {
             "Delivering furnishings"
         } else if r.basket > 0 {
             "Taking food home"
+        } else if r.shopping
+            && r.target
+                .is_some_and(|t| self.world.lots.get(&t).is_some_and(|l| l.kind == Farms))
+        {
+            "Collecting food at a farm"
         } else if r.shopping {
             "Shopping"
         } else if let Some((site, service)) = r.target.and_then(|t| {
@@ -1008,6 +1018,7 @@ impl City {
                 depots.entry(key).or_default().push(id);
             }
         }
+        let direct = self.world.works.is_some();
         let received = e.received;
         self.freight(&mut e, sites, &active, &depots, advance, &needs);
         if meal {
@@ -1343,7 +1354,9 @@ impl City {
                 t != home
                     && (r.leisure || Some(t) != r.job)
                     && !((r.shopping || r.leisure)
-                        && ((active.contains(&t) && sites[&t] == Commerce)
+                        && ((active.contains(&t)
+                            && (sites[&t] == Commerce
+                                || direct && r.shopping && sites[&t] == Farms))
                             || (r.leisure && arenas.contains(&t)))
                         && network_for(self, t) == network_for(self, home))
             }) {
@@ -1356,6 +1369,23 @@ impl City {
                     .job
                     .map_or(0..0, |j| job_hours(j, sites[&j], e.short_shifts));
                 let working = r.job.is_some() && hours.contains(&minute);
+                // On the last work tick, take a household share home in the worker's basket.
+                if direct && minute == hours.end && !r.shopping && !r.leisure && r.basket == 0 {
+                    if let Some(farm) = r.job.filter(|&j| {
+                        sites.get(&j) == Some(&Farms)
+                            && r.target == Some(j)
+                            && entrance(self, j) == Some(r.at)
+                    }) {
+                        let want = (2 * household_size(self, home))
+                            .saturating_sub(e.stock[&home])
+                            .min(12);
+                        r.basket = farm_gate::collect(&mut e.stock, &e.deliveries, farm, want);
+                        if r.basket > 0 {
+                            r.target = Some(home);
+                            r.shopping = true;
+                        }
+                    }
+                }
                 if minute == hours.end
                     && !r.shopping
                     && !r.leisure
@@ -1439,11 +1469,9 @@ impl City {
                             if let Some(queued) = expected.get_mut(&t) {
                                 *queued = queued.saturating_sub(want);
                             }
-                            let n = e.stock.entry(t).or_default();
-                            r.basket = (*n).min(want);
+                            r.basket = farm_gate::collect(&mut e.stock, &e.deliveries, t, want);
                             e.records
                                 .visit(t, self.day(), self.minute(), id, Some(r.basket));
-                            *n -= r.basket;
                             // If a stall sold out, try a second market from
                             // here, without first returning empty-handed.
                             r.shopping = r.basket > 0;
@@ -1474,17 +1502,31 @@ impl City {
                         };
                         let shop = network_for(self, home).filter(|_| want > 0).and_then(|d| {
                             markets
-                                .get(&d)?
-                                .iter()
+                                .get(&d)
+                                .into_iter()
+                                .chain(farms.get(&d).filter(|_| direct))
+                                .flatten()
                                 .copied()
                                 .filter_map(|m| {
-                                    let spare = e.stock.get(&m)?.saturating_sub(
-                                        expected.get(&m).copied().unwrap_or_default(),
-                                    );
+                                    let spare = farm_gate::available(&e.stock, &e.deliveries, m)
+                                        .saturating_sub(
+                                            expected.get(&m).copied().unwrap_or_default(),
+                                        );
                                     if spare == 0 {
                                         return None;
                                     }
                                     let (length, back) = trip(m);
+                                    // Short farm walks work locally. Shops serve the wider district.
+                                    let gate = sites[&m] == Farms;
+                                    if gate
+                                        && r.job != Some(m)
+                                        && !nearby_farm(
+                                            self.world.plots[&home].front,
+                                            self.world.plots[&m].front,
+                                        )
+                                    {
+                                        return None;
+                                    }
                                     // Keep the current queue position unless the
                                     // alternative is strictly shorter and covers the order.
                                     if previous
@@ -1492,7 +1534,7 @@ impl City {
                                     {
                                         return None;
                                     }
-                                    Some(((spare < want, length, back), m))
+                                    Some(((spare < want, gate, length, back), m))
                                 })
                                 .min_by_key(|(rank, _)| *rank)
                                 .map(|(_, m)| m)
@@ -1752,7 +1794,9 @@ impl City {
             else {
                 continue;
             };
-            let cargo = e.stock[&farm].min(36);
+            // Keep a family meal available for pickup before dispatching surplus.
+            let local = if self.world.works.is_some() { 6 } else { 0 };
+            let cargo = (e.stock[&farm] - local).min(36);
             let Some(market) =
                 stalls::reserve(list, self.world.plots[&farm].front, &mut gaps, cargo)
             else {

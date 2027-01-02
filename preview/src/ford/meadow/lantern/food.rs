@@ -215,7 +215,9 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
             line(
                 c,
                 430.,
-                if stock(Commerce) == 0 {
+                if city.world.works.is_some() && stock(Farms) > 0 && stock(Commerce) == 0 {
+                    "Nearby homes can collect at the farm."
+                } else if stock(Commerce) == 0 {
                     "Check farm output and market roads."
                 } else {
                     "Allow time for food already on the road."

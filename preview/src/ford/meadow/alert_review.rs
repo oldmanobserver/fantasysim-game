@@ -93,6 +93,7 @@ fn exercise(mut capture: impl FnMut(&mut Meadow, &str)) {
             Key::Debt => assert_eq!(g.tray, 6),
             Key::Attack => assert!(g.breach.tab == Some(breach::Tab::Defense)),
             Key::Food => assert!(g.lantern.tab == Some(lantern::Tab::Food)),
+            Key::Construction(id) => assert_eq!(g.selected, Some(id)),
             Key::Fixture(id, _) => assert_eq!(g.venue_focus, Some(id)),
         }
         capture(&mut g, name);

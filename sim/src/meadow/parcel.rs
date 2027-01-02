@@ -123,6 +123,13 @@ impl City {
         self.placement_covering(id, k, id)
     }
     fn placement_covering(&self, id: Id, k: Use, click: Id) -> Option<Plot> {
+        self.find_plot(id, k, click, None)
+    }
+    // Preview one proposed gate without opening it to traffic or claiming land.
+    pub(super) fn founding_plot(&self, id: Id, front: Id) -> Option<Plot> {
+        self.find_plot(id, Homes, id, Some(front))
+    }
+    fn find_plot(&self, id: Id, k: Use, click: Id, gate: Option<Id>) -> Option<Plot> {
         if id >= SIZE {
             return None;
         }
@@ -134,12 +141,13 @@ impl City {
                 (Homes, 1, 0) => (tier + 1, tier + 1),
                 (Homes, 2, 0) => (tier + 1, (tier + 1).max(3)),
                 (Homes, _, _) => match rule.density {
-                    0 if self.world.settlement_source.is_some()
-                        && self
-                            .world
-                            .camp
-                            .as_ref()
-                            .is_some_and(|c| !c.people.is_empty()) =>
+                    0 if gate.is_some()
+                        || self.world.settlement_source.is_some()
+                            && self
+                                .world
+                                .camp
+                                .as_ref()
+                                .is_some_and(|c| !c.people.is_empty()) =>
                     {
                         (1, 3)
                     }
@@ -160,7 +168,10 @@ impl City {
                 continue;
             }
             for front in adjacent(id) {
-                let connected = self.network[front as usize] != SIZE;
+                if gate.is_some_and(|road| road != front) {
+                    continue;
+                }
+                let connected = gate.is_some() || self.network[front as usize] != SIZE;
                 if !connected
                     && (click != id
                         || !k.special()

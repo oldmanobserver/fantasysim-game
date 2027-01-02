@@ -1368,6 +1368,14 @@ pub(super) fn dock(c: &mut Canvas<Button>, g: &Meadow) {
             }
         }
     }
+    if !g.guided() && !g.in_district && g.tray <= 4 {
+        c.button(
+            [228., 611., 133., 28.],
+            ["Activity Auto", "Activity On", "Activity Off"][g.menu.activity as usize],
+            CycleWork,
+            g.menu.activity == 1,
+        );
+    }
     belt(c, g);
 }
 pub(super) fn belt(c: &mut Canvas<Button>, g: &Meadow) {

@@ -499,6 +499,92 @@ fn terrace(g: &Meadow, m: &mut Mesh, start: usize, cells: &[Id], front: Option<I
         }
     }
 }
+// Survey the route before paving. Keep shared edges open through bends and junctions.
+fn road_work(m: &mut Mesh, city: &City, id: Id) {
+    let p = point(id) + V::Y * 0.025;
+    rect(m, p, 2., 2., [0.19, 0.12, 0.075]);
+    let mut horizontal = false;
+    for axis in [V::X, -V::X, V::Z, -V::Z] {
+        if adjacent(id).any(|n| {
+            point(n) == point(id) + axis * 2.
+                && city.world.lots.get(&n).is_some_and(|l| l.kind.road())
+        }) {
+            horizontal |= axis.x != 0.;
+            continue;
+        }
+        let along = axis.cross(V::Y);
+        let size = axis.abs() * 0.09 + along.abs() * 0.42;
+        for offset in [-0.64, 0., 0.64] {
+            rect(
+                m,
+                p + axis * 0.87 + along * offset + V::Y * 0.025,
+                size.x,
+                size.z,
+                [1., 0.79, 0.34],
+            );
+        }
+    }
+    // A striped rail across the lane stays legible from overhead and at street height.
+    let across = if horizontal { V::Z } else { V::X };
+    let along = across.cross(V::Y);
+    let stage = city.world.lots[&id].progress;
+    if stage > 1 {
+        let width = 0.38 * (stage - 1) as f32;
+        let size = along.abs() * 1.97 + across * width;
+        let earth = if stage < 4 {
+            [0.36, 0.22, 0.11]
+        } else if city.world.lots[&id].kind == Stone {
+            ROCK
+        } else {
+            [0.63, 0.38, 0.17]
+        };
+        rect(m, p + V::Y * 0.015, size.x, size.z, earth);
+        for i in 0..(6 - stage) {
+            let at = p + along * (i as f32 * 0.35 - 0.56) + across * 0.72;
+            m.ring(at.to_array(), 0.16, 0.065, 0.15, 5, ROCK);
+        }
+    }
+    let p = p + along * 0.79;
+    for side in [-0.51, 0.51] {
+        block(m, p + across * side, 0.11, 0.48, 0.11, WOOD);
+    }
+    let size = across * 0.26 + across.cross(V::Y).abs() * 0.17;
+    for i in -2_i32..=2 {
+        let paint = if i % 2 == 0 {
+            [1., 0.21, 0.025]
+        } else {
+            [1., 0.93, 0.72]
+        };
+        block(
+            m,
+            p + across * (i as f32 * 0.26) + V::Y * 0.29,
+            size.x,
+            0.21,
+            size.z,
+            paint,
+        );
+    }
+}
+
+#[test]
+fn unfinished_road_markers_clear_when_paved() {
+    let id = tile(44, 46).unwrap();
+    for kind in [Road, Stone] {
+        let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
+        g.city.enable_works();
+        assert_eq!(g.city.edit(id, id, kind), 1);
+
+        let marked = |mesh: &Mesh| mesh.0.iter().any(|v| v[3..] == [1., 0.21, 0.025]);
+        let planned = properties(&g, 0);
+        assert!(marked(&planned));
+        assert!(!planned.0.iter().any(|v| (17.0..17.5).contains(&v[3])));
+        g.city.world.lots.get_mut(&id).unwrap().progress = 6;
+        let paved = properties(&g, 0);
+        assert!(!marked(&paved));
+        assert!(paved.0.iter().any(|v| (17.0..17.5).contains(&v[3])));
+    }
+}
+
 fn properties(g: &Meadow, layer: Id) -> Mesh {
     let open_site = interior::interior_key(g)
         .filter(|_| layer == g.layer)
@@ -584,6 +670,13 @@ fn properties(g: &Meadow, layer: Id) -> Mesh {
                 }
             }
             terrain_follow(g, &mut m.0[start..]);
+            continue;
+        }
+        if l.kind.road() && !l.built() {
+            road_work(&mut m, &g.city, id);
+            if layer == 0 {
+                terrain_follow(g, &mut m.0[start..]);
+            }
             continue;
         }
         if matches!(layer, 1 | 2) && l.kind.road() {
@@ -1314,42 +1407,15 @@ impl Meadow {
     }
 }
 
-pub(super) fn expedition_position(g: &Meadow, id: u64) -> Option<(V, bool)> {
-    use observer_sim::meadow::settlers::Duty;
-    let c = g.city.world.camp.as_ref()?;
-    let person = c.people.get(&id)?;
-    let index = c.people.keys().position(|&who| who == id)?;
-    let hour = ((g.city.world.ticks % 30) as f32 + g.clock) / 30.;
-    let base = point(c.site);
-    let mut pos = base
-        + V::new(
-            (index % 3) as f32 * 0.95 - 0.95,
-            0.,
-            (index / 3) as f32 * 0.87,
-        );
-    let mut walking = false;
-    if let Some(path) = c.field.routes.get(&id).filter(|path| path.len() > 1) {
-        let along = ((hour.min(1. - hour) * 3.).clamp(0., 1.)) * (path.len() - 1) as f32;
-        let step = (along as usize).min(path.len() - 2);
-        pos = point(path[step]).lerp(point(path[step + 1]), along - step as f32)
-            + (pos - base) * 0.26;
-        walking = along < (path.len() - 1) as f32;
-    } else if person.duty == Duty::Watch {
-        let a = hour * std::f32::consts::TAU;
-        pos = base + V::new(3.3 * a.cos(), 0., 3.6 * a.sin());
-        walking = true;
-    } else if person.duty == Duty::Sleep && (index / 3) < (c.pitched + c.cabins()) as usize {
-        let cabin = index / 3 < c.cabins() as usize;
-        pos = base
-            + V::new(
-                ((index / 3) - if cabin { 0 } else { c.cabins() as usize }) as f32 * 2.1 - 1.05
-                    + [-0.577, 0.577, 0.][index % 3],
-                0.1,
-                if cabin { 2.804 } else { -1.904 },
-            );
-    }
-    pos.y += g.relief.rise(pos) + 0.04;
-    Some((pos, walking))
+mod activity;
+pub(super) fn expedition_position(g: &Meadow, id: u64) -> Option<(V, Id)> {
+    activity::settler(g, id)
+        .or_else(|| {
+            activity::jobs(g)
+                .find(|(who, _)| *who == id)
+                .map(|(_, a)| a)
+        })
+        .map(|a| (a.feet, a.layer))
 }
 // The founding party is small and is inspected as a group. Keep faces and
 // clothing through the street view, then use the distant model per person.
@@ -1425,32 +1491,19 @@ fn people(g: &Meadow, players: &Players) -> Mesh {
                     figures::cart(&mut mesh, at, V::Z, 0., false, true);
                 }
             }
-            for (&id, p) in &camp.people {
-                let Some((pos, walking)) = expedition_position(g, id) else {
-                    continue;
-                };
-                let first = mesh.0.len();
-                figures::visitors::resident(
+            activity::camp_props(g, &mut mesh);
+        }
+    }
+    if let Some(camp) = &g.city.world.camp {
+        for (&id, p) in &camp.people {
+            if let Some(a) = activity::settler(g, id).filter(|a| a.layer == g.layer) {
+                a.draw(
+                    g,
                     &mut mesh,
-                    g.time() * 5.,
+                    id,
                     p.ancestry,
-                    g.city.world.seed.wrapping_add(id as u32),
-                    settler_detail(figures::distance(g, pos)),
-                    walking,
-                    None,
+                    if p.adult() { 1. } else { 0.68 },
                 );
-                let (width, scale) =
-                    interior::body_scale(p.ancestry, id as u32, if p.adult() { 1. } else { 0.68 });
-                for v in &mut mesh.0[first..] {
-                    if p.duty == observer_sim::meadow::settlers::Duty::Sleep {
-                        let y = v[1];
-                        v[1] = 0.14 - v[2];
-                        v[2] = y - 0.32;
-                    }
-                    v[0] = pos.x + width * v[0];
-                    v[1] = pos.y + scale * v[1];
-                    v[2] = pos.z + width * v[2];
-                }
             }
         }
     }
@@ -1697,7 +1750,36 @@ fn crowd(g: &Meadow, mut poses: Option<&mut Vec<(V, V)>>, layer: Id, players: &P
     let mut crowd = Vec::new();
     let mut walkers = Vec::new();
 
+    // A resident on a construction shift has one body, including during pick queries.
+    let crews: std::collections::BTreeMap<_, _> = activity::jobs(g).collect();
     for (&id, r) in &e.residents {
+        if let Some(work) = crews
+            .get(&id)
+            .filter(|_| !players.contains_key(&id) && !g.city.riding(id) && Some(id) != indoors)
+        {
+            if layer == work.layer {
+                if let Some(list) = &mut poses {
+                    list.push((work.feet, work.face));
+                } else {
+                    let growth = g.city.life_scale(id);
+                    let (_, scale) = interior::body_scale(r.ancestry, id as u32, growth);
+                    g.observation
+                        .walkers
+                        .borrow_mut()
+                        .push(observation::Walker {
+                            id,
+                            feet: work.feet + V::Y * height(layer),
+                            facing: work.face,
+                            layer,
+                            eyes: scale * figures::visitors::eyes(r.ancestry),
+                        });
+                    if !(g.follow == Some(Focus::Person(id)) && g.first_person()) {
+                        work.draw(g, &mut m, id, r.ancestry, growth);
+                    }
+                }
+            }
+            continue;
+        }
         if let Some(&(site, slot)) = players.get(&id) {
             if let Some((feet, facing)) = audience.player(site, g.time(), slot) {
                 if layer == 0 {

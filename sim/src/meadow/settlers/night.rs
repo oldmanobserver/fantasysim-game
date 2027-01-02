@@ -55,11 +55,23 @@ impl Camp {
         if land.flood >= 35 {
             self.stores.fuel -= 1;
         }
-        self.stores.water += 10;
+        self.stores.water += if city.founding_phase() && self.stores.horses > 0 {
+            50
+        } else {
+            10
+        };
         true
     }
     fn work(&mut self, city: &City, day: u32, id: u64) -> Duty {
         if self.unload() {
+            // Several short trips between the wagon and its adjacent stockpile.
+            if city.founding_phase() {
+                for _ in 1..5 {
+                    if !self.unload() {
+                        break;
+                    }
+                }
+            }
             return Duty::Unload;
         }
         if self.pitch() {

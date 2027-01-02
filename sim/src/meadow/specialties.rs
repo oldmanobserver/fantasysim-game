@@ -98,7 +98,14 @@ pub(super) fn distributed(n: u64, pct: u64, day: u64) -> u64 {
 }
 impl City {
     pub(super) fn storage_limit(&self, net: Id) -> u32 {
-        144 * (100 + self.district_effect(net, Granary, 2)) / 100
+        // Store actual surplus through 90 winter days and 15 days of spring growth.
+        // Allow half a year's harvest at rated capacity, including a buffer for losses.
+        let capacity = if self.world.works.is_some() {
+            self.capacity[0].min(256) * (180 * 720 / MEAL_INTERVAL as u32)
+        } else {
+            144
+        };
+        capacity.max(144) * (100 + self.district_effect(net, Granary, 2)) / 100
     }
     pub fn service_effect(&self, kind: Kind, style: u8) -> u32 {
         self.best_effect(None, kind, style)
@@ -138,7 +145,14 @@ impl City {
             let net = self.district(id).unwrap_or(SIZE);
             let age = day + u64::from(id);
             let spoil = distributed(
-                u64::from(stock - 36) / 12,
+                // Frontier farms dry surplus in their barns. Keep the first day's
+                // working stock perishable and the older bulk stores slow to spoil.
+                if self.world.works.is_some() {
+                    u64::from((stock - 36).min(108)) / 12
+                        + u64::from(stock.saturating_sub(144)) / 720
+                } else {
+                    u64::from(stock - 36) / 12
+                },
                 u64::from(100 - self.district_effect(net, Granary, 3)),
                 age,
             );

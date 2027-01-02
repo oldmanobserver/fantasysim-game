@@ -285,3 +285,13 @@ fn every_toast_opens_without_spending_or_advancing_time() {
         );
     }
 }
+
+#[test]
+fn frontier_farm_does_not_require_a_market() {
+    let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
+    city.begin_frontier(12).unwrap();
+    city.edit(tile(43, 45).unwrap(), tile(48, 43).unwrap(), Farms);
+    city.total.people = 6;
+    assert!(!relevant(&city, FOOD_PLAN));
+    assert!(!relevant(&city, 3));
+}

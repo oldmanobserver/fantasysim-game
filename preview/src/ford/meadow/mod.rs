@@ -4,9 +4,11 @@ mod atlas;
 mod buildings;
 mod desktop;
 mod district;
+mod finder;
 mod flight;
 mod heights_view;
 mod inspector;
+mod work_panel;
 use flight::height;
 mod review;
 #[derive(Clone, Copy, PartialEq)]
@@ -80,6 +82,11 @@ enum Button {
     LeaveLesson,
     Foreign(diplomacy::Action),
     Locate(Id),
+    FindSettlers,
+    FoldWork,
+    CloseWork,
+    CycleWork,
+    WorkOrder(Id, bool, bool),
     BudgetPage(u8),
     HistoryDays(usize),
     HistoryMetric,
@@ -262,6 +269,9 @@ pub struct Meadow {
     checkout: Option<(Id, u64)>,
     observation: observation::State,
     follow: Option<Focus>,
+    finder: finder::Finder,
+    work_folded: bool,
+    work_notice: Option<(u64, &'static str)>,
     ride: Option<riding::Ride>,
     detail_center: Option<V>,
     hidden: Vec<Id>,
@@ -395,6 +405,9 @@ impl Meadow {
             checkout: None,
             observation: Default::default(),
             follow: None,
+            finder: Default::default(),
+            work_folded: false,
+            work_notice: None,
             ride: None,
             detail_center: None,
             hidden: vec![],
@@ -995,6 +1008,40 @@ impl Meadow {
                     self.message = "Inspect a home to choose an address.".into();
                 }
             }
+            action @ (Button::CloseWork | Button::CycleWork) => {
+                self.menu.activity = if matches!(action, Button::CloseWork) {
+                    2
+                } else {
+                    // Reopen directly after X, even once the camp is gone.
+                    match self.menu.activity {
+                        2 => 1,
+                        1 => 0,
+                        _ if work_panel::show_activity(self) => 2,
+                        _ => 1,
+                    }
+                };
+                self.work_folded = false;
+                self.persist();
+                self.hud = true;
+            }
+            Button::WorkOrder(id, paused, priority) => {
+                if self.city.direct_works(id, paused, priority) {
+                    self.message = if paused {
+                        "Construction paused."
+                    } else if priority {
+                        "Priority requested for the next shift. Family shelter comes first."
+                    } else {
+                        "Normal construction scheduling resumes next shift."
+                    }
+                    .into();
+                    self.refresh();
+                }
+            }
+            Button::FoldWork => {
+                self.work_folded = !self.work_folded;
+                self.hud = true;
+            }
+            Button::FindSettlers => self.find_settlers(),
             Button::Locate(id) => {
                 self.act(Button::Tool(Inspect));
                 self.tray = 0;
@@ -1585,8 +1632,11 @@ impl Meadow {
                 }
                 if self.tool.special() && self.city.door(a).is_none() {
                     self.selected = Some(a);
-                    self.message =
-                        "Site reserved. Add a road at the gold gate to start construction.".into();
+                    self.message = if panel::waiting_for_road(&self.city, a) {
+                        "Site reserved. Waiting for the road at the gold gate.".into()
+                    } else {
+                        "Site reserved. Add a road at the gold gate to start construction.".into()
+                    };
                 }
             } else if self.city.world.finance.available() < self.city.build_cost(a, b, self.tool) {
                 self.message = "Insufficient crowns. Open Treasury for funding options.".into()
@@ -2024,6 +2074,7 @@ impl Meadow {
                     360. + (position.y as f32 - self.size.1 as f32 / 2.) / sc,
                 );
 
+                self.hud |= finder::over((x, y)) != finder::over(self.cursor);
                 let (dx, dy) = (x - self.cursor.0, y - self.cursor.1);
                 self.drag_view(dx, dy);
                 self.pick_pending = true;
@@ -2171,6 +2222,7 @@ impl Meadow {
             self.pulse = (self.pulse + dt * 0.93).fract();
             self.hud = true;
         }
+        self.tick_finder(dt);
         self.advisor_tick(dt);
         self.discovery_tick();
         self.track_region();
@@ -2242,6 +2294,8 @@ impl Meadow {
                     });
                 let before = self.city.world.legacy.wonder_count();
                 let day = self.city.day();
+                let homes = self.city.total.households;
+                let businesses = self.city.total.open;
                 let sound_before = bells::State::from(&self.city);
                 let trees = self.city.world.strata.trees.len();
                 let changed = if let Some(r) = self.realm.as_mut() {
@@ -2254,6 +2308,19 @@ impl Meadow {
                     self.trends.record(&self.city);
                 }
                 self.access.bells.compare(sound_before, &self.city);
+                let now = &self.city.total;
+                let notice = if now.households > homes {
+                    Some("Family moved in")
+                } else if now.open[0] > businesses[0] {
+                    Some("Farm built")
+                } else if now.open[1] > businesses[1] {
+                    Some("Shop built")
+                } else {
+                    None
+                };
+                if let Some(note) = notice {
+                    self.work_notice = Some((self.city.world.ticks + 20, note));
+                }
                 if self.city.world.ticks.is_multiple_of(60) {
                     crate::diagnostics::snapshot(&self.city, self.paused, self.speed, false);
                 }
@@ -2336,8 +2403,17 @@ impl Meadow {
                 self.flight.goal = y;
                 self.camera.target = V::new(p.x, 0.55, p.z);
                 if let Focus::Person(who) = f {
-                    if let Some((pos, _)) = view::expedition_position(self, who) {
-                        self.camera.target = pos + V::Y * 0.35;
+                    if let Some((pos, level)) = view::expedition_position(self, who) {
+                        if level == 1 && self.flight.y > -0.1 {
+                            self.camera.pitch = self.camera.pitch.max(1.18);
+                        }
+                        self.flight.goal = height(level);
+                        let terrain = if level == 0 {
+                            self.relief.rise(pos)
+                        } else {
+                            0.
+                        };
+                        self.camera.target = pos + V::Y * (0.35 - terrain);
                     } else if let Some(&(site, slot)) = self.city.active_players().get(&who) {
                         if let Some((feet, _)) =
                             self.audience.borrow().player(site, self.time(), slot)

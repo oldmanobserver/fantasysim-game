@@ -92,6 +92,9 @@ pub(super) struct Hearings {
     manual: u32,
 }
 impl Hearings {
+    pub(super) fn active(&self) -> bool {
+        self.pending.is_some()
+    }
     pub(super) fn effects(&self, day: u64) -> (i32, i32) {
         if let Some(r) = self.history.back() {
             if day > r.on && day <= r.on + TERM {
@@ -197,6 +200,7 @@ impl City {
             return;
         }
         if day < 2
+            || (w.settlement_source.is_some() && self.total.people < 16)
             || self.total.people == 0
             || h.history.back().is_some_and(|r| day < r.on + INTERVAL)
         {

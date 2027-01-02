@@ -118,6 +118,7 @@ pub(super) struct Menu {
     autosave: Slot,
     chart: Option<chart::Chart>,
     title_elapsed: f32,
+    pub(super) activity: u8,
     prefs: Prefs,
     session: settings::Session,
     binding: Option<usize>,

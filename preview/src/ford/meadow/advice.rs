@@ -127,7 +127,11 @@ fn missing_food_site(city: &City) -> bool {
             return false;
         }
     }
-    home && (!shop || !farm && city.world.economy.relief.policy.cap() == 0)
+    home && if city.world.works.is_some() {
+        !(farm || shop && city.world.economy.relief.policy.cap() > 0)
+    } else {
+        !shop || !farm && city.world.economy.relief.policy.cap() == 0
+    }
 }
 
 fn relevant(city: &City, i: usize) -> bool {
@@ -149,11 +153,15 @@ fn relevant(city: &City, i: usize) -> bool {
                         .iter()
                         .any(|r| r.returned.is_none() && r.pressure >= 5)
         }
+        11 if city.world.settlement_source.is_some() && !city.short_on_housing() => false,
         11..=13 | 16 | 18 | 20 => location(city, i).is_some(),
         19 => city.short_on_housing(),
         _ if t.people == 0 => false,
         2 => t.staffed[0] == 0 && w.economy.relief.imported == 0,
-        3 => t.staffed[1] == 0,
+        3 => {
+            t.staffed[1] == 0
+                && (w.works.is_none() || t.open[1] > 0 || w.economy.relief.policy.cap() > 0)
+        }
         4 | 5 => city.organic_focus((i - 3) as Id).is_some(),
         6 => advice(city) == 5,
         7 => city.day() >= 2,
@@ -229,7 +237,10 @@ fn action_label(g: &Meadow, i: usize) -> (&'static str, &'static str) {
         22 => ("View goals", "Stadtziele"),
         DANGER if g.city.world.defense.active => ("City defense", "Verteidigung"),
         DANGER => ("Check frontier", "Grenze pruefen"),
-        FOOD_PLAN if g.city.world.lots.values().any(|l| l.kind == Commerce) => {
+        FOOD_PLAN
+            if g.city.world.works.is_some()
+                || g.city.world.lots.values().any(|l| l.kind == Commerce) =>
+        {
             ("Zone farms", "Hoefe planen")
         }
         FOOD_PLAN => ("Zone markets", "Laeden planen"),
@@ -589,7 +600,9 @@ impl Meadow {
                 }
                 if i == FOOD_PLAN {
                     self.act(Button::Tool(
-                        if self.city.world.lots.values().any(|l| l.kind == Commerce) {
+                        if self.city.world.works.is_some()
+                            || self.city.world.lots.values().any(|l| l.kind == Commerce)
+                        {
                             Farms
                         } else {
                             Commerce
@@ -884,11 +897,12 @@ pub(super) fn toast(c: &mut Canvas<Button>, g: &Meadow) {
             "Response finished. Stand down to release residents."
         }
         (DANGER, false) if routine => "Defense drill. Review the response at the command post.",
-        (0, false) if staffed_shortage => {
-            "Check cart routes. Zone farms and shops near hungry homes."
-        }
+        (0, false) if staffed_shortage => "Check farm stores and roads. Shops serve distant homes.",
         (0, true) if staffed_shortage => {
-            "Pruefe Karrenwege. Plane Hoefe und Laeden nahe den Haeusern."
+            "Pruefe Hoflager und Wege. Laeden versorgen ferne Haeuser."
+        }
+        (FOOD_PLAN, false) if g.city.world.works.is_some() => {
+            "Zone a farm near homes. Families can collect food there."
         }
         (FOOD_PLAN, false) if !g.city.world.lots.values().any(|l| l.kind == Commerce) => {
             "Before dinner, zone a market on the road to a farm."

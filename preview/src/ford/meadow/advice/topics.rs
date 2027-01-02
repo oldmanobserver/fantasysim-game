@@ -23,7 +23,7 @@ pub(super) const TOPICS: [(&str, &str, &str, &str); COUNT] = [
         "Markets",
         "Markt",
         "No staffed shop. Check roads to farms and homes.",
-        "Haushalte brauchen Laeden. Pruefe den Weg zum Markt.",
+        "Laeden versorgen auch weit entfernte Haeuser.",
     ),
     (
         "Dwarven halls",
@@ -148,8 +148,8 @@ pub(super) const TOPICS: [(&str, &str, &str, &str); COUNT] = [
     (
         "Food plan",
         "Versorgung",
-        "Before meals, link homes, a farm and a market by road.",
-        "Verbinde Haus, Hof und Markt vor dem ersten Essen.",
+        "Link homes to food by road. Shops extend supply.",
+        "Verbinde Haus und Hof. Laeden liefern weiter.",
     ),
     (
         "Low reserves",

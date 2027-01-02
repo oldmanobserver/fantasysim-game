@@ -132,6 +132,23 @@ fn ground_status(g: &Meadow, id: Id) -> &'static str {
         _ => "Open land",
     }
 }
+// A claimed plot must use its gate. Vacant tiles can use any shared edge.
+pub(super) fn waiting_for_road(city: &City, id: Id) -> bool {
+    let id = city.root(id);
+    let pending = |i: Id| {
+        city.world
+            .lots
+            .get(&i)
+            .is_some_and(|l| l.kind.road() && !l.built())
+    };
+    city.district(id).is_none()
+        && city
+            .world
+            .plots
+            .get(&id)
+            .map_or_else(|| adjacent(id).any(pending), |p| pending(p.front))
+}
+
 fn site_choice(city: &City, id: Id) -> Option<(&'static str, &'static str, Button)> {
     if floor(id) != 0
         || city.world.lots.contains_key(&id)
@@ -147,6 +164,8 @@ fn site_choice(city: &City, id: Id) -> Option<(&'static str, &'static str, Butto
     }
     if city.door(id).is_some() {
         Some(("Road access / zone along edge", "Choose zone", Tray(2)))
+    } else if waiting_for_road(city, id) {
+        Some(("Road under construction", "Choose zone", Tray(2)))
     } else {
         Some((
             "No frontage / run a road beside it",
@@ -178,6 +197,23 @@ fn parcel_advice_tracks_frontage() {
     assert!(matches!(site_choice(&c, site), Some((_, _, Tray(2)))));
     c.edit(site, site, Homes);
     assert!(site_choice(&c, site).is_none());
+}
+#[test]
+fn unfinished_road_advice_respects_corner_access() {
+    let mut city = City::new(46, [36, 12, 16, 30, 24]);
+    let site = tile(17, 46).unwrap();
+    city.edit(site - 1, site - 1, Road);
+    city.enable_works();
+    city.edit(site - SIDE, site - SIDE, Stone);
+    assert!(!waiting_for_road(&city, site));
+    assert!(!waiting_for_road(&city, site + SIDE));
+    let other = site - SIDE + 1;
+    assert!(matches!(
+        site_choice(&city, other),
+        Some(("Road under construction", _, Tray(2)))
+    ));
+    city.edit(other, other, Commerce);
+    assert!(waiting_for_road(&city, other));
 }
 fn link_status(g: &Meadow, id: Id) -> String {
     let s = &g.city.world.strata;
@@ -861,22 +897,29 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                 } else {
                     l.kind.label()
                 };
-                let title = city.world.plots.get(&id).map_or_else(
-                    || label.to_owned(),
-                    |p| {
-                        format!(
-                            "{}  {}x{}  /  {}",
-                            label,
-                            p.width,
-                            p.depth,
-                            if network.is_some() {
-                                "Road linked"
-                            } else {
-                                "No road"
-                            }
-                        )
-                    },
-                );
+                let pending = network.is_none() && !l.kind.road() && waiting_for_road(city, id);
+                let title = if l.kind.road() && !l.built() && city.disaster_work(id).is_none() {
+                    format!("{label} / Under construction")
+                } else {
+                    city.world.plots.get(&id).map_or_else(
+                        || label.to_owned(),
+                        |p| {
+                            format!(
+                                "{}  {}x{}  /  {}",
+                                label,
+                                p.width,
+                                p.depth,
+                                if network.is_some() {
+                                    "Road linked"
+                                } else if pending {
+                                    "Road pending"
+                                } else {
+                                    "No road"
+                                }
+                            )
+                        },
+                    )
+                };
                 c.text(x, y + 37., 1, &title, WHITE);
                 let line = if let Some(days) = city.disaster_work(id) {
                     let status = if l.kind.road() {
@@ -896,6 +939,8 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                     } else {
                         "Isolated road".into()
                     }
+                } else if pending {
+                    "Waiting for road construction".into()
                 } else if l.progress == 0 && l.kind == Farms && city.placement(id, Farms).is_none()
                 {
                     "Extend to 3x2 or 2x3 at road edge".into()
@@ -943,7 +988,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                 } else {
                     "Vacant shift / check hiring and access".into()
                 };
-                if let Some(lines) = city.home_proposal(id) {
+                if let Some(lines) = city.home_proposal(id).filter(|_| !pending) {
                     for (row, text) in lines.iter().enumerate() {
                         c.fitted(
                             x,
@@ -1281,6 +1326,9 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
         "Begin with Stairs to connect this level to the surface."
     } else {
         match g.tool {
+            Road | Stone if g.city.world.works.is_some() && !g.shaped() => {
+                "Drag to lay out roads. Striped barriers stay until crews finish."
+            }
             Road | Stone if g.layer != 0 => {
                 "Drag roads across prepared ground. Zone homes along the road."
             }
@@ -1410,6 +1458,8 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
     floors::draw(&mut c, g);
     observation::tooltip(&mut c, g);
     discovery::draw(&mut c, g);
+    work_panel::draw(&mut c, g);
+    finder::draw(&mut c, g);
     access::controls(&mut c, g);
     atlas::draw(&mut c, g);
     pioneers::draw(&mut c, g);

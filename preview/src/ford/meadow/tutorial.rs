@@ -115,7 +115,7 @@ const STEPS: &[(Task, &str, &str)] = &[
     (
         Choose(Tool(Farms)),
         "Choose Farms",
-        "Farmers grow meals and ship them to market by road.",
+        "Farmers take food home. Neighbors can buy at the farm.",
     ),
     (
         Choose(Zone(zoning::Action::Mode(0))),
@@ -130,7 +130,7 @@ const STEPS: &[(Task, &str, &str)] = &[
     (
         Choose(Tool(Commerce)),
         "Choose Commerce",
-        "Shops collect farm deliveries and sell meals to families.",
+        "Shops bring farm produce closer to distant homes.",
     ),
     (
         Choose(Zone(zoning::Action::Race(1))),
@@ -1078,7 +1078,7 @@ impl Meadow {
         true
     }
 }
-fn project(g: &Meadow, mut p: V) -> (f32, f32) {
+pub(super) fn project(g: &Meadow, mut p: V) -> (f32, f32) {
     let cam = g.surface_camera();
     let (h, r) = cam.pitch.sin_cos();
     let vp = glam::Mat4::perspective_rh(0.78, g.size.0 as f32 / g.size.1 as f32, 0.08, 175.)

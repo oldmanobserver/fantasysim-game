@@ -1,10 +1,52 @@
 # Fantasy Observer | Session tracker
 
+## Workforce and construction | 2 January 2027
+
+In fantasysim-game, City Needs shows the last daytime assignment and conditional housing advice. Inspect a site for labor, crew and timber status, pause or priority. A warning points to one site after three days without deliveries or labor. Older saves fall back to project opening time until the first recorded progress. Family shelter and access take precedence, with camp timber protected for staffed family homes. After founding, ordinary projects share first crew slots and idle buildings move up after one day. Costs and work rates are unchanged. No items changes.
+
+Strict release Clippy passed. Workspace release tests passed 1,274 with 65 ignored. At 90 days all seven layouts across six seeds retained median population and housing. Two of three existing saves housed three fewer people at 90 days. All three housed everyone present at 120 days. Reports 15 and 16 lacked a save. Eight approximate replays and eight clinic priority variants ran for 120 days against 80-day controls. In the valley the second shop opened on day 12 instead of 43, the clinic on day 59 instead of 47. Clinic priority from day 23 brought it forward to day 54. Watch clinic waits and housing in live play. Human acceptance and distribution remain open.
+
+## Farm collection and first winter | 2 January 2027
+
+In fantasysim-game, settlement households can collect from staffed farms within 24 horizontal street tiles on the same walking network. Workers can carry a share home from farther away. A cart leaves six portions for local use and uncollected cargo stays reserved. Bulk stores hold up to half a year of rated demand before bonuses and spoil slowly. No schema change. The sibling fantasysim-items repository supplied the terrain fixture and was unchanged.
+
+Strict release Clippy passed. The release workspace suite passed 1,270 tests with 65 ignored. Off-tree runs covered 115 cases and 23,880 elapsed days, including three 1,080-day tests. On six seeds, nearby homes and farms alone reached a median 57 at 90 days with no missed meals after day 30 through day 90. The Day 7 Map 211 save missed 1,959 of 38,303 winter portions, previously 37,383. Watch early spring stocks, emergency import costs, rapid expansion and long-term waiting lists. Human acceptance and distribution remain open.
+
+## Mixed zoning and Map 211 | 2 January 2027
+
+The opening now follows settlement milestones instead of expiring on Day 3. Priorities cover household gates, the first farm, shop and workshop and the streets they need. The first nearby family may bring provisions to help a staffed farm with a street backlog during shortages. Homes on other levels forage from a finished surface entrance. Frontier hearings and petitions wait for at least 16 people. The Activity panel defaults to Auto and leaves when founders move in. Its close control and mode persist in options. Road stages and crew movement span the work hour. Travel between assignments remains abstract.
+
+The Day 7 save at tick 4425 had six residents and 48 finished roads. Replay reached nine housed at tick 5132 and all three trades staffed at 5160 with 59 of 114 roads finished. After 30 days it had 15 housed. Four seeds (46, 47, 48, 211) on compact and grid layouts reached 22 to 25 housed after 30 days. Before the harvest these towns can still miss meals, delaying subsequent arrivals. Track that balance separately. The release workspace suite passed 1266 tests. The ignored replay_stalled_mixed_town takes OBSERVER_ACTIVITY_SAVE pointing at the stalled Day 7 file. Use the earlier settlement file for capture_activities. Checked road work on a GPU capture and worker continuity at 1x, 4x and 12x.
+
+## Opening at normal speed | 2 January 2027
+
+Game sim/src/meadow/works.rs, pacing, settlers/night.rs and economy/daily.rs tune founding contracts, wagon unloading, water, evening availability, access streets, first farm and market, and the first nearby family. The founding window lasts up to three simulated days, nine housed residents and one incoming family. Existing contracts retain their quotes. The clock still advances one two-minute tick each second at 1x. No changes in fantasysim-items.
+
+Game preview/src/ford/meadow/work_panel.rs shows current activity, labor, materials and overnight timing. Completion notices and the first timber trip are visible. A fresh 16-tile street replay housed six people by tick 212, staffed a farm at 300 and a shop at 390, with three arrivals at 390. The saved map replay from tick 87 reached these milestones at 303, 393, 783 and 480 respectively. Check overnight quiet periods and wider layouts during playtesting. Release build and workspace tests passed (1264 tests), followed by the preview suite, fresh and saved GPU checks and strict workspace Clippy after the delivery animation adjustment.
+
+## Settler work and founding priorities | 2 January 2027
+
+Game preview/src/ford/meadow/view/activity.rs draws current camp duties and assigned crews. The follow camera uses the project level. Roadbeds and frames follow lot progress. The renderer interpolates trips and tool strokes within shifts. Construction assignments have no simulated commute, so a change of site can reposition a worker directly.
+
+Game sim/src/meadow/{works,parcel,pacing/shelter}.rs prioritizes assigned family homes and feasible road entrances while preserving manual priorities, basic needs, crew sizes and tick timing. No changes in fantasysim-items. In the saved town replay the first family moved at tick 2430 with three surface roads complete and the second at tick 2550. The release workspace suite passed. GPU checks covered unloading, water, roads, supplies and building across the surface, mine and canopy. Review visibility at normal play speeds and shift transitions in person.
+
+## Find settlers | 2 January 2027
+
+The free-play map has a temporary button beneath Menu. It centers the camp, cycles through campers and disappears when everyone moves in. The badge uses the live camp roster. Camera tracking accounts for surface height. Alerts leave room for the button. Game preview/src/ford/meadow/{finder,mod,panel,flight,tutorial,alerts}.rs only. No simulation, save or fantasysim-items changes. Release build passed on single-job retry, formatting and strict preview Clippy passed, preview library 486 passed and 19 ignored. Separate GPU test passed. Reviewed target/finder-review/{finder,camp,settler}.png. Confirm discoverability in playtesting.
+
+## Road construction visibility | 2 January 2027
+
+Game preview/src/ford/meadow/{view,panel,zoning,mod}.rs now shows survey lines and striped barriers until each road tile opens. Parcel, community and civic guidance recognizes unfinished frontage and respects active access on corner lots. Construction timing and routing are unchanged. No edits to fantasysim-items. Release build passed, preview library 484 passed / 18 ignored. Ran the GPU lesson capture separately and reviewed target/lesson-review/homes-1280.png. Check player recognition on busy junctions in playtesting.
+
 ## Settlement pacing AQ through AZ | 1 January 2027
 
 Phases 357–436 begin at db73ecd. See docs/observer/PacingMatrix.md and AY-First-Street-Playtest.md. New unguided towns opt into sim/src/meadow/pacing, works, provisions and briefing. The short guided street in preview/src/ford/meadow uses actual labor and preserves the two original families. In the report reconstruction the same six founders remain at tick 332. Thirty controlled towns yielded Day 90 medians of 9, 54 and 59 people. At year five on seed 46 the moderate layout had 52 housed and 10 waiting. Keep displacement and Haven returns separate in future tuning.
 
 Hold public rollout. Confirm first-time controls, narrator output, motion, winter travel and housing recovery on real maps. Check automatic guardians during succession, independent source economies, worksite wages and visuals, barter, clinic inventory and local services. Keep 24x and 48x experimental. The release workspace passed 1,255 tests with 62 ignored. Separate release tests cover the 90-day matrix and five years. The final Day 1 gate passed separately. Review local target/lesson-review, target/az-evidence and target/trafficAZ.log. Milestone executables through AY passed 18 visit captures each. Rebuild AZ after this commit. The adjacent junction work remains separate.
+
+## Curved road junctions | 1 January 2027
+
+Game preview/src/ford/meadow/view/architecture.rs follows terrain triangles and clears shared dirt shoulders at junctions. Routing and sibling fantasysim-items content unchanged. Added an offset three-way junction regression. Formatting, strict preview Clippy and release build passed. Preview tests passed 473 with 17 ignored. Check the reported junction visually in the original town on relaunch.
 
 ## Both families in the first cottages | 1 January 2027
 

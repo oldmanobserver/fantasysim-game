@@ -549,7 +549,13 @@ pub(super) fn controls(c: &mut Canvas<Button>, g: &Meadow) {
             false,
         );
         let affected = count.map_or_else(
-            || "No district. Connect a road.".to_string(),
+            || {
+                if panel::waiting_for_road(&g.city, id) {
+                    "Waiting for road construction".to_string()
+                } else {
+                    "No district. Connect a road.".to_string()
+                }
+            },
             |n| {
                 if n == 1 {
                     "1 lot inherits. Occupants stay.".into()

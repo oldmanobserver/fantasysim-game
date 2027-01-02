@@ -11,6 +11,7 @@ pub(super) enum Key {
     Petition(usize, u64, bool),
     Food,
     Crowding,
+    Construction(Id),
     Waiting,
     Debt,
     Attack,
@@ -115,6 +116,7 @@ impl Card {
             Key::Food => "Manage food",
             Key::Crowding => "Inspect home",
             Key::Waiting => "Find housing",
+            Key::Construction(_) => "Inspect project",
             Key::Debt => "Review unpaid bills",
             Key::Attack if self.priority == Information => "Watch drill",
             Key::Attack if self.priority == Decision => "Review stand-down",
@@ -253,6 +255,22 @@ fn notices(city: &City) -> Vec<Card> {
             )
             .at(Some(id)),
         );
+    }
+    if let Some(id) = city.delayed_site() {
+        let p = &w.works.as_ref().unwrap().sites[&id];
+        let days = p.idle_ticks(w.ticks) / 720;
+        out.push(Card::new(
+            Key::Construction(id),
+            Warning,
+            format!("{} stalled for {days} days", p.kind.label()),
+            format!(
+                "{}  /  Timber {} of {}",
+                city.work_blocker(id, p),
+                p.delivered,
+                p.timber
+            ),
+            Button::Locate(id),
+        ));
     }
     let waiting = w.society.waiting_families();
     if waiting > 0 {
@@ -433,6 +451,12 @@ impl Meadow {
                     _ => card.review,
                 };
                 self.act(button);
+                if matches!(key, Key::Construction(_)) {
+                    self.work_folded = false;
+                    if self.menu.activity == 2 {
+                        self.menu.activity = 0;
+                    }
+                }
                 if action == Review(Key::Food) {
                     // Keep the policy controls open while pointing to the problem.
                     let focus = if card.home.is_some() {
@@ -473,36 +497,47 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
     if count == 0 && b.log.is_empty() {
         return;
     }
+    let offset = if finder::visible(g) { 26. } else { 0. };
     let heading = format!("Alerts and Decisions ({count})");
     if b.folded {
-        c.button([940., 58., 324., 31.], &heading, Alert(Fold), count > 0);
+        c.button(
+            [940., 58. + offset, 324., 31.],
+            &heading,
+            Alert(Fold),
+            count > 0,
+        );
         return;
     }
     let total = if b.history { b.log.len() } else { count };
     let rows = total.saturating_sub(4 * b.page).clamp(1, 4);
-    let bottom = 124. + rows as f32 * 116.;
+    let bottom = 124. + offset + rows as f32 * 116.;
     let pages = b.pages();
     ribbon::frame(
         c,
         [
             940.,
-            58.,
+            58. + offset,
             324.,
-            bottom - 58. + if pages > 1 { 37. } else { 4. },
+            bottom - 58. - offset + if pages > 1 { 37. } else { 4. },
         ],
     );
     c.text(
         951.,
-        68.,
+        68. + offset,
         usize::from(width(1, &heading) < 225.),
         &heading,
         GOLD,
     );
-    c.button([1181., 64., 75., 23.], "Collapse", Alert(Fold), false);
+    c.button(
+        [1181., 64. + offset, 75., 23.],
+        "Collapse",
+        Alert(Fold),
+        false,
+    );
     for (i, label) in ["Current", "History"].into_iter().enumerate() {
         let history = i == 1;
         c.button(
-            [949. + 155. * i as f32, 92., 151., 25.],
+            [949. + 155. * i as f32, 92. + offset, 151., 25.],
             label,
             Alert(History(history)),
             b.history == history,
@@ -511,7 +546,7 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
     if total == 0 {
         line(
             c,
-            146.,
+            146. + offset,
             if b.history {
                 "No recent alerts."
             } else {
@@ -521,7 +556,7 @@ pub(super) fn draw(c: &mut Canvas<Button>, g: &Meadow) {
         );
     }
     for i in 0..rows.min(total) {
-        let y = 124. + 116. * i as f32;
+        let y = 124. + offset + 116. * i as f32;
         let index = b.page * 4 + i;
         c.panel([949., y, 307., 112.], [0.025, 0.039, 0.051]);
         if b.history {
@@ -845,3 +880,31 @@ mod tests {
 #[cfg(test)]
 #[path = "alert_review.rs"]
 mod review;
+
+#[test]
+fn delayed_project_can_be_found_and_managed() {
+    let mut city = City::new_game(46, [36, 12, 16, 250, 100]);
+    city.enable_works();
+    let id = tile(46, 46).unwrap();
+    city.edit(id, id, Road);
+    let mut p = observer_sim::meadow::works::Project::plan(Road, 1, None).unwrap();
+    p.opened = Some(0);
+    city.world.works.as_mut().unwrap().sites.insert(id, p);
+    city.world.ticks = 3 * 720;
+    let mut g = Meadow::from_city(city);
+    g.alerts.sync(&g.city);
+    let key = Key::Construction(id);
+    assert!(g.alerts.visible().any(|c| c.key == key));
+    g.act(Alert(Review(key)));
+    assert_eq!(g.selected, Some(id));
+    assert!(work_panel::show_activity(&g));
+    panel::draw(&mut g);
+    let order = Button::WorkOrder(id, false, true);
+    assert!(g.buttons.iter().any(|(_, b)| *b == order));
+    g.act(order);
+    assert!(g.city.world.works.as_ref().unwrap().sites[&id].priority);
+    g.act(Button::WorkOrder(id, true, true));
+    assert!(g.city.delayed_site().is_none());
+    g.act(Button::WorkOrder(id, false, false));
+    assert!(!g.city.world.works.as_ref().unwrap().sites[&id].paused);
+}
