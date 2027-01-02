@@ -282,7 +282,12 @@ impl City {
                 let h = &self.world.heritage;
                 format!("Coverage {capacity}   Staffed {} of {}   Injury care today {}   Waiting {}   Districts short {gaps}",d.staffed[i],d.open[i],h.treated,h.waiting)
             } else if i == 4 {
-                format!("Pupils {}    Places {capacity}    Staffed {} of {}    Building {}    Districts short {gaps}",d.pupils,d.staffed[i],d.open[i],d.pending[i])
+                {
+                    let ages = self.children_by_origin();
+                    let housed = ages.values().map(|a| a[0]).sum::<u32>();
+                    let camp = ages.values().map(|a| a[2]).sum::<u32>();
+                    format!("Children {housed} housed + {camp} camp   Pupils {}   Places {capacity}   Staffed {}/{}   Building {}   Gaps {gaps}",d.pupils,d.staffed[i],d.open[i],d.pending[i])
+                }
             } else {
                 format!("Capacity   {capacity}     Staffed sites   {} of {}     Under construction   {}     Districts short   {gaps}",d.staffed[i],d.open[i],d.pending[i])
             };

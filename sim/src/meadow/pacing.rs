@@ -77,3 +77,44 @@ fn relocation_is_not_migration() {
 }
 mod frontier;
 pub use frontier::Origin;
+impl City {
+    /// Counts of minors in housing, school demand in housing and minors at camp.
+    pub fn children_by_origin(&self) -> BTreeMap<u8, [u32; 3]> {
+        let mut result = BTreeMap::new();
+        for (&id, r) in &self.world.economy.residents {
+            if self.resident_age(id, r.ancestry) < lives::span(r.ancestry).grown {
+                let row = result.entry(r.ancestry).or_insert([0; 3]);
+                row[0] += 1;
+                row[1] += u32::from(self.requires_school(id, r.ancestry));
+            }
+        }
+        for c in self
+            .world
+            .camp
+            .iter()
+            .flat_map(|c| c.people.values())
+            .filter(|p| !p.adult())
+        {
+            result.entry(c.ancestry).or_insert([0; 3])[2] += 1;
+        }
+        result
+    }
+}
+#[test]
+fn count_children() {
+    for roots in 1..=7 {
+        let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+        c.world.camp = Some(
+            settlers::Camp::assemble(
+                settlers::Scenario::Homesteaders,
+                &mut c,
+                5380,
+                roots,
+                2,
+                false,
+            )
+            .unwrap(),
+        );
+        assert_eq!(c.children_by_origin()[&roots], [0, 0, 2]);
+    }
+}
