@@ -200,3 +200,65 @@ fn phase388_market_street() {
     c.restore(&data).unwrap();
     assert!(c.valid_capital());
 }
+
+#[test]
+fn phase420_report_replay_and_reference_district() -> Result<(), String> {
+    use crate::meadow::{
+        briefing::{Remedy, Urgency},
+        needs::Plan,
+        settlers::{Camp, Scenario},
+        tile,
+    };
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.world.camp = Some(Camp::new(
+        Scenario::Homesteaders,
+        &mut c,
+        tile(48, 43).unwrap(),
+        1,
+    )?);
+    c.begin_frontier(0)?;
+    assert_eq!(c.register().camping.len(), 6);
+    let opening = c.briefing();
+    assert_eq!(opening[0].row.action, Plan::Zone(Homes));
+    assert_eq!(opening[0].urgency, Urgency::Shortage);
+    assert!(opening[0].row.detail.contains("unplaced 2"));
+    let mut replay = City::new_game(46, [36, 12, 16, 30, 24]);
+    replay.world.family_plots = true;
+    replay.start_residential_growth();
+    for t in 0..332 {
+        for &(_, kind, a, b) in EDITS.iter().filter(|e| e.0 == t) {
+            replay.edit(a, b, kind);
+        }
+        replay.step();
+    }
+    let r = replay.planning_totals(None);
+    assert_eq!(r.missed, replay.world.economy.relief.missed);
+    assert_eq!(r.hungry as usize, replay.short_homes().len());
+    assert_eq!(
+        r.services[4].demand,
+        replay.districts.values().map(|d| d.pupils).sum::<u32>()
+    );
+    eprintln!("Report 11, recorded 532, reconstructed {}. {} homes short / {} missed / {} clinic places / {} schools",replay.total.people,r.hungry,r.missed,r.services[3].capacity,r.services[4].open);
+    // The incomplete edit log is not a save. Exercise the exact population
+    // separately as a planning fixture, without pretending it was replayed.
+    let mut reference = City::new_game(46, [36, 12, 16, 30, 24]);
+    reference.total.people = 532;
+    reference.total.open = [14, 34, 23, 2, 2];
+    reference.total.staffed = [14, 33, 23, 2, 2];
+    reference.total.needs[1] = 1;
+    reference.districts.insert(0, reference.total.clone());
+    reference.world.economy.relief.missed = 10;
+    let snapshot = reference.planning_totals(None);
+    assert_eq!(snapshot.services[3].demand, 532);
+    assert_eq!(snapshot.services[4].open, 2);
+    let rows = reference.briefing();
+    assert_eq!(rows[0].urgency, Urgency::Critical);
+    assert_eq!(
+        rows.iter()
+            .find(|a| a.row.action == Plan::Zone(Commerce))
+            .unwrap()
+            .remedy,
+        Remedy::Hire
+    );
+    Ok(())
+}
