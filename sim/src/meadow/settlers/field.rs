@@ -383,3 +383,43 @@ fn regeneration_has_distinct_intervals_and_stops_for_frozen_plants() {
     restored.age_stores();
     assert_eq!(restored.field.taken[&c.site][3], 3);
 }
+
+impl Camp {
+    /// A builder can pick up windfalls or fell timber on a reachable patch.
+    /// Debit the same patches as the subsistence gatherers.
+    pub(in crate::meadow) fn cut_for_works(&mut self, city: &City, origin: Id) -> u32 {
+        let origin = origin % PLANE;
+        let mut seen = BTreeSet::from([origin]);
+        let mut q = VecDeque::from([(origin, 0u16)]);
+        while let Some((site, distance)) = q.pop_front() {
+            let road = city
+                .world
+                .lots
+                .get(&site)
+                .is_some_and(|l| l.kind.road() && l.built());
+            let Some(land) = scout(city, origin, site, self.calendar_day()) else {
+                continue;
+            };
+            if distance > 0 && !road && (city.world.lots.contains_key(&site) || land.slope > 55) {
+                continue;
+            }
+            if !city.world.lots.contains_key(&site) && land.slope <= 55 {
+                let load =
+                    self.yields_at(site, &land)[3].min(if self.stores.tools > 0 { 3 } else { 1 });
+                if load > 0 {
+                    self.field.taken.entry(site).or_default()[3] += load;
+                    self.stores.timber += load;
+                    self.field.last = Some(site);
+                    self.field.surveyed.insert(site);
+                    return load;
+                }
+            }
+            if distance < 12 {
+                for n in adjacent(site).filter(|n| seen.insert(*n)) {
+                    q.push_back((n, distance + 1));
+                }
+            }
+        }
+        0
+    }
+}

@@ -157,6 +157,17 @@ impl City {
             }
             let project = works.sites.get_mut(&site).unwrap();
             project.workers.push(who);
+            if project.delivered < project.timber {
+                let origin = self
+                    .world
+                    .economy
+                    .residents
+                    .get(&who)
+                    .and_then(|r| self.world.plots.get(&r.home))
+                    .map_or(camp.site, |p| p.front);
+                project.deliver(self, camp, origin);
+                continue;
+            }
         }
         self.world.works = Some(works);
     }
@@ -197,4 +208,33 @@ fn phase366_real_shifts() {
         .sites
         .values()
         .all(|p| p.workers.is_empty()));
+}
+
+impl Project {
+    fn deliver(&mut self, city: &City, camp: &mut settlers::Camp, origin: Id) {
+        let remaining = self.timber - self.delivered;
+        if remaining == 0 {
+            return;
+        }
+        if camp.stores.timber == 0 {
+            camp.cut_for_works(city, origin);
+            return;
+        }
+        let load = camp.stores.timber.min(remaining).min(4);
+        camp.stores.timber -= load;
+        self.delivered += load;
+    }
+}
+#[test]
+fn phase367_no_double_booking() {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    let mut camp = settlers::Camp::new(settlers::Scenario::Homesteaders, &mut c, 4500, 1).unwrap();
+    camp.stores.timber = 5;
+    let mut a = Project::plan(Homes, 3, None).unwrap();
+    let mut b = a.clone();
+    a.deliver(&c, &mut camp, 4500);
+    b.deliver(&c, &mut camp, 4500);
+    assert_eq!((a.delivered, b.delivered, camp.stores.timber), (4, 1, 0));
+    let count = camp.cut_for_works(&c, 4500);
+    assert_eq!(count, camp.stores.timber);
 }
