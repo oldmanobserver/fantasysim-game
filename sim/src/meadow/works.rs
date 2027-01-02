@@ -4,6 +4,8 @@ use super::*;
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Works {
+    #[serde(default)]
+    pub history: super::briefing::Incidents,
     pub sites: BTreeMap<Id, Project>,
     #[serde(default)]
     pub workshop_orders: u64,

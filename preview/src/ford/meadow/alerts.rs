@@ -296,6 +296,7 @@ pub(super) struct Board {
     hidden: Vec<(Key, Option<u64>)>,
     log: std::collections::VecDeque<(Key, String, String)>,
     stamp: Option<(u32, u64, u64)>,
+    logged_food: Option<u64>,
     folded: bool,
     history: bool,
     page: usize,
@@ -313,7 +314,22 @@ impl Board {
         }
         self.stamp = Some(stamp);
         let next = notices(city);
+        // Only close paced food incidents at a serving. A returning shopper
+        // may change the forecast several times within a single incident.
+        if let Some(w) = city.world.works.as_ref() {
+            if let Some(t) = w.history.recovered.filter(|&t| self.logged_food != Some(t)) {
+                self.logged_food = Some(t);
+                self.log.push_front((
+                    Key::Food,
+                    "Meals restored".into(),
+                    city.food_history().unwrap_or_default(),
+                ));
+            }
+        }
         for card in &self.current {
+            if card.key == Key::Food && city.world.works.is_some() {
+                continue;
+            }
             if !next.iter().any(|c| c.key == card.key) {
                 self.log.push_front((
                     card.key,

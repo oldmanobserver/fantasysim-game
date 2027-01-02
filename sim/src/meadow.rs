@@ -1274,6 +1274,9 @@ impl City {
         mark("development");
         self.advance_economy();
         mark("economy");
+        if self.world.works.is_some() && self.world.ticks.is_multiple_of(MEAL_INTERVAL) {
+            self.record_supply();
+        }
         if self.world.ticks.is_multiple_of(MEAL_INTERVAL) && self.world.economy.relief.missed > 0 {
             self.world.objectives.missed = true;
         }

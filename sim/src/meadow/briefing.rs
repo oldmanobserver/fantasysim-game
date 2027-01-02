@@ -123,6 +123,11 @@ impl City {
                 },
             };
             let (remedy, price) = self.remedy_for(&row, urgency);
+            let urgency = if urgency == Urgency::Investment && self.sustained(row.action) {
+                Urgency::Emerging
+            } else {
+                urgency
+            };
             rows.push(Advice {
                 row,
                 urgency,
@@ -353,4 +358,105 @@ fn phase416_idle_site_before_new_zoning() {
     assert_eq!(a.remedy, Remedy::Hire);
     c.world.economy.relief.missed = 2;
     assert_eq!(c.briefing()[0].remedy, Remedy::Relief);
+}
+
+/// Sample at actual serving times. The simulation owns incident identity so
+/// reopening the same save or pausing cannot turn one gap into many notices.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Incidents {
+    pub start: Option<u64>,
+    pub last: u64,
+    pub recovered: Option<u64>,
+    pub peak_missed: u32,
+    pub count: u64,
+    trends: [u8; 5],
+}
+impl Incidents {
+    fn observe(&mut self, s: MealSignal, needs: [u32; 5]) {
+        if s.tick <= self.last {
+            return;
+        }
+        self.last = s.tick;
+        for (n, value) in self.trends.iter_mut().zip(needs) {
+            *n = if value == 0 { 0 } else { n.saturating_add(1) };
+        }
+        if s.missed > 0 || s.short > 0 {
+            if self.start.is_none() {
+                self.start = Some(s.tick);
+                self.count = self.count.saturating_add(1);
+                self.peak_missed = 0;
+                self.recovered = None;
+            }
+            self.peak_missed = self.peak_missed.max(s.missed);
+        } else if self.start.take().is_some() {
+            self.recovered = Some(s.tick);
+        }
+    }
+}
+impl City {
+    pub(super) fn record_supply(&mut self) {
+        let meals = self.meal_signal(None);
+        if let Some(works) = self.world.works.as_mut() {
+            works.history.observe(meals, self.total.needs);
+        }
+    }
+    fn sustained(&self, action: Plan) -> bool {
+        let Plan::Zone(kind) = action else {
+            return false;
+        };
+        SERVICES.iter().position(|k| *k == kind).is_some_and(|i| {
+            self.total.needs[i] > 0
+                && self
+                    .world
+                    .works
+                    .as_ref()
+                    .is_some_and(|w| w.history.trends[i] >= 8)
+        })
+    }
+    pub fn food_history(&self) -> Option<String> {
+        let h = &self.world.works.as_ref()?.history;
+        let tick = h.start.or(h.recovered)?;
+        let state = if h.start.is_some() {
+            "since"
+        } else {
+            "cleared"
+        };
+        Some(format!(
+            "Food #{} {state} day {} / peak missed {}",
+            h.count,
+            (tick + 240) / 720 + 1,
+            h.peak_missed
+        ))
+    }
+}
+#[test]
+fn phase417_interrupt_once() {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.begin_frontier(0).unwrap();
+    for _ in 0..96 {
+        c.step();
+    }
+    let mut h = Incidents::default();
+    for t in 1..=8 {
+        let sample = MealSignal {
+            tick: t * 96,
+            missed: if t == 1 { 4 } else { 1 },
+            ..Default::default()
+        };
+        h.observe(sample, [1; 5]);
+        h.observe(sample, [1; 5]);
+        h = serde_json::from_slice(&serde_json::to_vec(&h).unwrap()).unwrap();
+    }
+    assert_eq!((h.count, h.peak_missed, h.trends[0]), (1, 4, 8));
+    h.observe(
+        MealSignal {
+            tick: 9 * 96,
+            ..Default::default()
+        },
+        [0; 5],
+    );
+    assert_eq!((h.start, h.recovered, h.trends[0]), (None, Some(9 * 96), 0));
+    let bytes = c.encode().unwrap();
+    c.restore(&bytes).unwrap();
+    assert_eq!(c.world.works.unwrap().history.last, 96);
 }
