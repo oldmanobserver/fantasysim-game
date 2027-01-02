@@ -720,6 +720,13 @@ pub fn utility_check() -> Result<serde_json::Value, String> {
         serde_json::json!({"generation":f.sources*100,"conduit":f.capacity,"requested":f.demand(),"deficit":f.shortage(),"care":f.care.served,"descent_reserve":f.descent.served,"lift":f.lifts.served+f.descent.served,"lamps":f.lamps.served,"withdrawn":u.withdrawn,"treated":u.treated,"storm_ticks_enabled":3,"storm_ticks_disabled":0,"storage_intervals":3,"recovery":"oil","safe_landings":exposed.world.utilities.landings,"service_paid":exposed.world.utilities.service_paid}),
     )
 }
+impl City {
+    pub(super) fn brigade_water(&self, site: Id) -> bool {
+        self.utility_flow(site)
+            .is_some_and(|flow| flow.intake() > flow.water())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -754,12 +761,5 @@ mod tests {
         assert!(c.undo(false));
         c.world.utilities.nodes.get_mut(&100).unwrap().store = Some(22);
         assert!(!c.valid_utilities());
-    }
-}
-
-impl City {
-    pub(super) fn brigade_water(&self, site: Id) -> bool {
-        self.utility_flow(site)
-            .is_some_and(|flow| flow.intake() > flow.water())
     }
 }
