@@ -91,6 +91,7 @@ impl City {
             });
         }
         self.world.economy.next_id = next;
+        self.enable_works();
         self.world.settlement_source = Some(Origin {
             waiting,
             road: None,

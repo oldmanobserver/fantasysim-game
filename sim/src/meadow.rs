@@ -21,6 +21,7 @@ pub mod venues;
 mod visitors;
 mod wilds;
 mod workers;
+pub mod works;
 pub use wilds::*;
 mod roads;
 pub use metro::metro;
@@ -294,6 +295,8 @@ pub struct OpeningRecord {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct World {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub works: Option<works::Works>,
     #[serde(default)]
     capital: investment::Capital,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -403,6 +406,7 @@ impl City {
     pub fn new(seed: u32, capacity: [u32; 5]) -> Self {
         Self {
             world: World {
+                works: None,
                 camp: None,
                 settlement_source: None,
                 capital: Default::default(),
