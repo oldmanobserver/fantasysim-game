@@ -1495,3 +1495,5 @@ fn river_keeps_its_channel_between_bridges() -> Result<(), String> {
     c.restore(&c.encode()?)?;
     Ok(())
 }
+
+pub mod pacing;
