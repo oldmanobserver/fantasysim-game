@@ -55,6 +55,7 @@ fn phase405_activity_defines_profile() {
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Serialize, Deserialize)]
 enum Kind {
+    Council,
     Supper,
     Watch,
     Visit,
@@ -237,6 +238,27 @@ impl City {
             if let Some(worker) = hands.get_mut(&donor).and_then(Vec::pop) {
                 if share_supper(&mut self.world.economy.stock, donor, home, portions[&donor]) {
                     round.claim(worker, Kind::Supper, u64::from(home));
+                }
+            }
+        }
+        if self.day().is_multiple_of(7) && self.staffed_count(services::Kind::TownHall) == 0 {
+            let mut first = BTreeMap::new();
+            let mut met = std::collections::BTreeSet::new();
+            for (&home, adults) in &hands {
+                let Some(&adult) = adults.last() else {
+                    continue;
+                };
+                let Some(net) = self.district(home) else {
+                    continue;
+                };
+                if met.contains(&net) {
+                    continue;
+                }
+                let (host, chair) = *first.entry(net).or_insert((home, adult));
+                if host != home && self.within_visit(home, host) {
+                    round.claim(chair, Kind::Council, adult);
+                    round.claim(adult, Kind::Council, chair);
+                    met.insert(net);
                 }
             }
         }

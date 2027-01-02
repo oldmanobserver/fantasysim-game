@@ -545,7 +545,15 @@ impl City {
             .sum::<i64>();
         (
             (bills * i64::from(self.finance_budget()) + 9999) / 10000,
-            self.staffed_count(Bank) > 0,
+            if self.world.settlement_source.is_some() {
+                self.world.services.sites.values().any(|s| {
+                    s.kind == Bank
+                        && s.progress == 6
+                        && bank_ready(s.staff, s.served, self.world.finance.available())
+                })
+            } else {
+                self.staffed_count(Bank) > 0
+            },
         )
     }
     pub fn fit_grandstand(&mut self, id: Id) -> Result<(), String> {
@@ -1454,4 +1462,15 @@ fn stadium_admission_requires_crew_at_the_gate() -> Result<(), String> {
     }
     assert_eq!(c.open_places(root), 0);
     Ok(())
+}
+
+fn bank_ready(staff: u8, users: u32, reserves: i64) -> bool {
+    // Keep at least one startup advance liquid before advertising credit.
+    staff > 0 && users > 0 && reserves >= 100
+}
+#[test]
+fn phase410_a_bank_needs_capital_and_staff() {
+    assert!(!bank_ready(1, 4, 99));
+    assert!(!bank_ready(0, 4, 500));
+    assert!(bank_ready(1, 4, 100));
 }
