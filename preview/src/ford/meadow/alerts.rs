@@ -190,20 +190,18 @@ fn notices(city: &City) -> Vec<Card> {
             Tray(6),
         ));
     }
-    let mut hungry = None;
+    let signal = city.meal_signal(None);
+    let hungry = signal.first;
     let mut crowded = None;
     let mut uncovered = None;
-    let mut hungry_count = 0;
+    let hungry_count = signal.short;
     let mut crowded_count = 0;
     for &id in w.plots.keys() {
         let lot = w.lots[&id];
         if lot.kind != Homes || !lot.built() {
             continue;
         }
-        if city.hungry(id) {
-            hungry.get_or_insert(id);
-            hungry_count += 1;
-        }
+
         if city.family(id).0 > city.household_room(id) {
             crowded.get_or_insert(id);
             if city.crowding(id).3 < city.family(id).0.saturating_sub(city.household_room(id)) {
@@ -212,7 +210,7 @@ fn notices(city: &City) -> Vec<Card> {
             crowded_count += 1;
         }
     }
-    let missed = w.economy.relief.missed;
+    let missed = signal.missed;
     if missed > 0 || hungry.is_some() {
         let title = match hungry_count {
             0 => "Meals missed".into(),

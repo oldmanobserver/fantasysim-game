@@ -553,9 +553,9 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                 );
                 for (offset, label) in [
                     (13., "Service"),
-                    (109., "Capacity"),
+                    (109., "Usable"),
                     (178., "Staffed"),
-                    (252., "Needed"),
+                    (252., "Add sites"),
                 ] {
                     c.text(x + offset, 126., 0, label, SOFT);
                 }
@@ -929,10 +929,8 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                     )
                 } else if city.staffed(id) {
                     let i = l.kind.service().unwrap();
-                    let gap = local.map_or(0, |d| {
-                        (if i == 4 { d.pupils } else { d.people })
-                            .saturating_sub(totals.services[i].capacity)
-                    });
+                    let scope = &totals.services[i];
+                    let gap = scope.demand.saturating_sub(scope.covered);
                     let capacity = if l.kind.special() {
                         city.civic_capacity(id)
                     } else {

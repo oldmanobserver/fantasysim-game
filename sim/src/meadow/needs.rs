@@ -57,6 +57,9 @@ fn institution(k: Kind) -> &'static str {
 
 #[derive(Default)]
 pub struct PlanningTotals {
+    pub tick: u64,
+    pub missed: u32,
+    pub first_short: Option<Id>,
     pub services: [ServiceTotals; 5],
     pub hungry: u32,
     pub beds: u32,
@@ -66,6 +69,14 @@ pub struct PlanningTotals {
 
 #[derive(Default)]
 pub struct ServiceTotals {
+    /// Open sites and posted capacity differ from reachable, staffed places.
+    pub open: u32,
+    pub staffed: u32,
+    pub queued: u32,
+    pub nominal: u32,
+    /// Residents covered locally, not visits or hospital admissions.
+    pub covered: u32,
+    pub demand: u32,
     pub capacity: u32,
     pub need: u32,
     pub gaps: u32,
@@ -118,7 +129,7 @@ impl City {
     pub fn planning_totals(&self, network: Option<Id>) -> PlanningTotals {
         let mut beds = 0;
         let mut extra = 0;
-        let mut hungry = 0;
+        let meals = self.meal_signal(network);
         let mut building = 0;
         let mut seats = BTreeMap::<Id, [u32; 2]>::new();
         let mut extra_space = BTreeMap::<Id, [u32; 2]>::new();
@@ -148,7 +159,6 @@ impl City {
                     let room = self.household_room(id);
                     beds += room;
                     extra += self.family(id).0.saturating_sub(room);
-                    hungry += u32::from(self.hungry(id));
                 }
                 Homes => building += 1,
                 Clinic | School if lot.built() => {
@@ -177,6 +187,7 @@ impl City {
             let mut need = 0;
             let mut gaps = 0;
             let mut short = 0;
+            let mut row = ServiceTotals::default();
             for (&net, local) in &self.districts {
                 if network.is_some_and(|selected| net != selected) {
                     continue;
@@ -187,6 +198,19 @@ impl City {
                     seats.get(&net).map_or(0, |v| v[i - 3])
                 };
                 capacity += available;
+                row.open += local.open[i];
+                row.staffed += local.staffed[i];
+                row.queued += local.pending[i];
+                let demand = if i == 4 { local.pupils } else { local.people };
+                row.demand += demand;
+                row.covered += available.min(demand);
+                row.nominal += if i < 3 {
+                    local.open[i] * self.capacity[i]
+                } else {
+                    (local.open[i] * self.capacity[i]
+                        + extra_space.get(&net).map_or(0, |v| v[i - 3]))
+                    .max(available)
+                };
                 // A hospital or improved clinic can already cover the estimated shortfall.
                 let additional = if i < 3 {
                     local.needs[i]
@@ -208,11 +232,15 @@ impl City {
                 need,
                 gaps,
                 short,
+                ..row
             }
         });
         PlanningTotals {
+            tick: meals.tick,
+            missed: meals.missed,
+            first_short: meals.first,
             services,
-            hungry,
+            hungry: meals.short,
             beds,
             extra,
             building,
@@ -228,6 +256,7 @@ impl City {
             beds,
             extra,
             building,
+            ..
         } = self.planning_totals(None);
         let waiting = self.world.society.waiting_families();
         let population = d.people;
@@ -268,6 +297,7 @@ impl City {
                 need,
                 gaps,
                 short,
+                ..
             } = services[i];
             let (priority, reason) = if need > 0 {
                 (Shortage, format!("Extra sites needed   {need}"))

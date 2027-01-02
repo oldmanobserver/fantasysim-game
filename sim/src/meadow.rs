@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, LazyLock};
 mod accountability;
+pub mod briefing;
 mod investment;
 mod lives;
 mod metro;
