@@ -7,6 +7,8 @@ pub struct Works {
     pub sites: BTreeMap<Id, Project>,
     #[serde(default)]
     pub wear_minutes: u32,
+    #[serde(default)]
+    pub written_off: u64,
     #[serde(skip)]
     pub(super) offers: BTreeMap<u64, Id>,
 }
@@ -23,6 +25,10 @@ pub struct Project {
     pub delivered: u32,
     pub crew: u8,
     pub workers: Vec<u64>,
+    #[serde(default)]
+    pub paused: bool,
+    #[serde(default)]
+    pub priority: bool,
 }
 
 impl Project {
@@ -50,6 +56,8 @@ impl Project {
             delivered: 0,
             crew,
             workers: Vec::new(),
+            paused: false,
+            priority: false,
         })
     }
 }
@@ -134,7 +142,29 @@ impl City {
                         .is_some_and(|s| s.contains(&(hour * 60))))
                 .then_some(id)
             }));
-        for (&site, p) in &mut works.sites {
+        let mut order: Vec<_> = works.sites.keys().copied().collect();
+        order.sort_by_key(|id| {
+            let p = &works.sites[id];
+            (
+                !p.priority,
+                match p.kind {
+                    Homes => 0,
+                    Road | Stone => 1,
+                    Farms => 2,
+                    _ => 3,
+                },
+                *id,
+            )
+        });
+        for site in order {
+            let p = works.sites.get_mut(&site).unwrap();
+            if p.kind == Homes && p.owner.is_none() {
+                p.owner = camp.people.values().next().map(|p| p.family);
+            }
+            if p.paused {
+                p.workers.clear();
+                continue;
+            }
             p.workers.clear();
             if !p.kind.road() && self.district(site).is_none() {
                 continue;
@@ -293,6 +323,9 @@ impl City {
         let Some(p) = w.sites.get(&id) else {
             return Some("Waiting for first crew".into());
         };
+        if p.paused {
+            return Some("Work suspended".into());
+        }
         if p.delivered < p.timber {
             return Some(format!(
                 "Timber   {} / {}   Crew {}",
@@ -348,4 +381,54 @@ fn phase369_productive_time() {
     assert!(work_minutes(false, true, "Storm", 0, 0) < base);
     assert!(work_minutes(false, true, "Sunny", 40, 30) < base);
     assert!(work_minutes(true, true, "Sunny", 0, 0) > base);
+}
+
+impl City {
+    pub fn direct_works(&mut self, id: Id, paused: bool, priority: bool) -> bool {
+        let Some(p) = self.world.works.as_mut().and_then(|w| w.sites.get_mut(&id)) else {
+            return false;
+        };
+        if p.minutes >= p.required {
+            return false;
+        }
+        p.paused = paused;
+        p.priority = priority;
+        if paused {
+            p.workers.clear();
+        }
+        true
+    }
+    pub(super) fn cancel_works(&mut self, id: Id) {
+        let Some(w) = self.world.works.as_mut() else {
+            return;
+        };
+        let Some(p) = w.sites.remove(&id) else { return };
+        let used =
+            (u64::from(p.minutes) * u64::from(p.timber)).div_ceil(u64::from(p.required.max(1)));
+        let unused = u64::from(p.delivered).saturating_sub(used);
+        if let Some(c) = self.world.camp.as_mut() {
+            c.stores.timber += unused as u32;
+        }
+        w.written_off += u64::from(p.delivered) - unused;
+    }
+}
+#[test]
+fn phase370_cancel_once() {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.enable_works();
+    c.world.camp =
+        Some(settlers::Camp::new(settlers::Scenario::Homesteaders, &mut c, 4500, 1).unwrap());
+    let mut p = Project::plan(Homes, 3, None).unwrap();
+    p.delivered = 6;
+    p.minutes = p.required / 2;
+    p.workers.push(1);
+    c.world.works.as_mut().unwrap().sites.insert(4510, p);
+    assert!(c.direct_works(4510, true, true));
+    assert!(c.world.works.as_ref().unwrap().sites[&4510]
+        .workers
+        .is_empty());
+    c.cancel_works(4510);
+    c.cancel_works(4510);
+    assert_eq!(c.world.camp.unwrap().stores.timber, 3);
+    assert_eq!(c.world.works.unwrap().written_off, 3);
 }

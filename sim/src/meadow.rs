@@ -749,6 +749,7 @@ impl City {
                 self.world.zoning.paint(id, r);
             }
             if k == Erase {
+                self.cancel_works(id);
                 self.world.crises.recovery.sites.remove(&id);
                 if let Some(old) = &mut self.world.legacy_overlap {
                     old.remove(&id);
