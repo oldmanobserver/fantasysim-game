@@ -289,11 +289,20 @@ impl Project {
         if remaining == 0 {
             return;
         }
-        if camp.stores.timber == 0 {
+        let heat = if !camp.people.is_empty()
+            && camp.stores.fuel < 8
+            && (camp.calendar_day() - 1) % 360 >= 270
+        {
+            2
+        } else {
+            0
+        };
+        let available = camp.stores.timber.saturating_sub(heat);
+        if available == 0 {
             camp.cut_for_works(city, origin);
             return;
         }
-        let load = camp.stores.timber.min(remaining).min(4);
+        let load = available.min(remaining).min(4);
         camp.stores.timber -= load;
         self.delivered += load;
     }

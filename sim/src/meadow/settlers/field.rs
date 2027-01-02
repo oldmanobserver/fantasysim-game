@@ -404,8 +404,8 @@ impl Camp {
                 continue;
             }
             if !city.world.lots.contains_key(&site) && land.slope <= 55 {
-                let load =
-                    self.yields_at(site, &land)[3].min(if self.stores.tools > 0 { 3 } else { 1 });
+                let load = self.yields_at(site, &land)[3]
+                    .min(Self::carry_wood(distance, self.stores.tools > 0));
                 if load > 0 {
                     self.field.taken.entry(site).or_default()[3] += load;
                     self.stores.timber += load;
@@ -474,4 +474,33 @@ impl Camp {
         }
         0
     }
+}
+
+impl Camp {
+    // Five units of standing timber yield one construction bundle.
+    pub(in crate::meadow) fn standing_wood(&self, site: Id, potential: u8) -> u8 {
+        let taken = self.field.taken.get(&site).map_or(0, |v| v[3]);
+        potential.saturating_sub(taken.saturating_mul(5).min(255) as u8)
+    }
+    fn carry_wood(distance: u16, tools: bool) -> u32 {
+        if tools {
+            match distance {
+                0..=4 => 3,
+                5..=8 => 2,
+                _ => 1,
+            }
+        } else {
+            1
+        }
+    }
+}
+#[test]
+fn phase397_felling_before_occupation_reduces_the_next_cut() {
+    let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
+    let mut camp = Camp::new(Scenario::Homesteaders, &mut city, 4500, 1).unwrap();
+    camp.field.taken.entry(4500).or_default()[3] = 3;
+    assert_eq!(camp.standing_wood(4500, 18), 3);
+    assert_eq!(camp.standing_wood(4500, 14), 0);
+    assert_eq!(camp.standing_wood(4501, 18), 18);
+    assert!(Camp::carry_wood(10, true) < Camp::carry_wood(1, true));
 }

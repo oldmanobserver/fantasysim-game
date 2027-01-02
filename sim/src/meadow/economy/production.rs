@@ -820,7 +820,13 @@ impl Production {
                     _ => (Clay, s.clay),
                 }
             } else {
-                (Timber, s.timber)
+                (
+                    Timber,
+                    c.world
+                        .camp
+                        .as_ref()
+                        .map_or(s.timber, |camp| camp.standing_wood(site, s.timber)),
+                )
             };
             // Without a working axe a crew can only pick up loose windfall.
             let load = if g == Timber && self.available(site, Axe) == 0 {
@@ -839,7 +845,19 @@ impl Production {
                         .into_iter()
                         .filter(|&i| i != site)
                         .filter_map(|i| {
-                            survey::scout(c, site, i, day as u32).map(|s| (i, s.timber))
+                            let s = survey::scout(c, site, i, day as u32)?;
+                            let max = c
+                                .world
+                                .camp
+                                .as_ref()
+                                .map_or(s.timber, |camp| camp.standing_wood(i, s.timber));
+                            // Rank by remaining yield, so a depleted stand cannot starve a second plot.
+                            let mut remaining =
+                                self.patches.get(&i).and_then(|r| r.get(&Timber)).cloned();
+                            let supply = remaining.as_mut().map_or(u16::from(max), |p| {
+                                p.gather(day, u16::from(max), 20, u16::MAX)
+                            });
+                            (supply > 0).then_some((i, max))
                         })
                         .max_by_key(|&(_, n)| n)
                         .filter(|&(_, n)| n > 0)
