@@ -235,9 +235,11 @@ fn phase415_count_reserved_homes() {
     c.begin_frontier(0).unwrap();
     let h = c.housing_balance(0, 0, 0);
     assert!(h.contains("Mira") && h.contains("unplaced 2"), "{h}");
-    let mut s = needs::ServiceTotals::default();
-    s.demand = 31;
-    s.covered = 30;
+    let s = needs::ServiceTotals {
+        demand: 31,
+        covered: 30,
+        ..Default::default()
+    };
     assert!(c.service_balance(3, &s).contains("gap 1"));
 }
 
