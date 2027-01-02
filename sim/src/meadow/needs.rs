@@ -248,6 +248,9 @@ impl City {
     }
 
     pub fn city_needs(&self) -> Vec<Need> {
+        self.needs_from(self.planning_totals(None))
+    }
+    pub(super) fn needs_from(&self, totals: PlanningTotals) -> Vec<Need> {
         let d = &self.total;
         let mut rows = Vec::with_capacity(14);
         let PlanningTotals {
@@ -257,7 +260,7 @@ impl City {
             extra,
             building,
             ..
-        } = self.planning_totals(None);
+        } = totals;
         let waiting = self.world.society.waiting_families();
         let population = d.people;
         let pressure = self

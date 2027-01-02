@@ -53,3 +53,90 @@ fn phase413_seats_are_not_visits() {
     assert_eq!((s.services[4].demand, s.services[4].queued), (21, 1));
     assert_eq!(s.tick, city.meal_signal(None).tick);
 }
+
+use needs::{Need, Plan, Priority};
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Urgency {
+    Critical,
+    Shortage,
+    Emerging,
+    Investment,
+    Satisfied,
+    Optional,
+}
+impl Urgency {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Critical => "Critical",
+            Self::Shortage => "Shortage",
+            Self::Emerging => "Emerging demand",
+            Self::Investment => "Investment opportunity",
+            Self::Satisfied => "Satisfied",
+            Self::Optional => "Optional",
+        }
+    }
+}
+#[derive(Debug)]
+pub struct Advice {
+    pub row: Need,
+    pub urgency: Urgency,
+}
+impl City {
+    pub fn briefing(&self) -> Vec<Advice> {
+        let totals = self.planning_totals(None);
+        let missed = totals.missed;
+        let hungry = totals.hungry;
+        let care = totals.services[3].short;
+        let pupils = totals.services[4].short;
+        let housing = self.housing_pressure();
+        let camp = self.world.camp.as_ref().filter(|c| !c.people.is_empty());
+        let suffering = camp.is_some_and(|c| c.hungry > 0 || c.dry > 0 || c.winter.abandoned);
+        let mut rows = Vec::new();
+        for mut row in self.needs_from(totals) {
+            use Urgency::*;
+            let urgency = match row.action {
+                Plan::Zone(Farms) if missed > 0 || suffering => {
+                    row.reason = if missed > 0 {
+                        format!("{missed} missed portions")
+                    } else {
+                        "Camp needs relief".into()
+                    };
+                    Critical
+                }
+                Plan::Zone(Farms) if hungry > 0 => {
+                    row.reason = format!("{hungry} homes short next");
+                    Shortage
+                }
+                Plan::Zone(Homes) if housing.unplaced() > 0 || housing.overcrowded_beds > 0 => {
+                    Shortage
+                }
+                Plan::Zone(Clinic) if care > 0 && self.world.heritage.waiting > 0 => Shortage,
+                Plan::Zone(School) if pupils > 0 => Shortage,
+                Plan::Castle(_) => Optional,
+                _ => match row.priority {
+                    Priority::Covered => Satisfied,
+                    Priority::Optional => Optional,
+                    Priority::Shortage if row.action == Plan::Zone(Homes) => Shortage,
+                    _ => Investment,
+                },
+            };
+            rows.push(Advice { row, urgency });
+        }
+        rows.sort_by_key(|a| a.urgency);
+        rows
+    }
+}
+#[test]
+fn phase414_harm_beats_investment() {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.world.economy.relief.missed = 3;
+    let rows = c.briefing();
+    assert_eq!(rows[0].urgency, Urgency::Critical);
+    assert_eq!(rows[0].row.action, Plan::Zone(Farms));
+    assert!(rows
+        .iter()
+        .filter(|a| matches!(a.row.action, Plan::Castle(_)))
+        .all(|a| a.urgency == Urgency::Optional));
+    c.world.economy.relief.missed = 0;
+    assert!(c.briefing().iter().all(|a| a.urgency != Urgency::Critical));
+}
