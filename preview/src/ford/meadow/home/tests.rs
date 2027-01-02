@@ -1146,3 +1146,39 @@ fn phase427_home_and_clinic_stay_clear() {
         }
     }
 }
+
+#[test]
+fn phase428_guidance_changes_controls_not_construction() -> Result<(), String> {
+    let mut g = Meadow::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
+    g.choose_home(FoundingTour);
+    click_arrival(&mut g);
+    g.exercise_step();
+    g.exercise_step();
+    g.missed_lesson_start();
+    assert_eq!(g.timing.retries, 1);
+    for _ in 2..6 {
+        g.exercise_step();
+    }
+    assert_eq!(g.timing.retries, 0);
+    let mut manual = g.city.clone();
+    let start = manual.world.ticks;
+    for _ in 0..600 {
+        if g.lesson != Some(6) {
+            break;
+        }
+        if g.paused {
+            g.lesson_action(Button::Play);
+        }
+        g.tick(1.);
+        while manual.world.ticks < g.city.world.ticks {
+            manual.step();
+        }
+    }
+    assert_eq!(g.lesson, Some(7));
+    assert!(manual.world.ticks > start + 720);
+    assert_eq!(manual.total.households, 2);
+    assert!(manual.encode()? == g.city.encode()?);
+    g.lesson_action(Button::Graduate);
+    assert!(g.paused && !g.guided() && manual.encode()? == g.city.encode()?);
+    Ok(())
+}

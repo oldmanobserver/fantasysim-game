@@ -117,6 +117,8 @@ pub(super) struct Meter {
     wait: Option<Stop>,
     pub(super) sketch: Vec<Id>,
     pub(super) paused_for_first: bool,
+    pub(super) retries: u32,
+    last_step: f64,
     pub(super) last_work: Option<(u64, u64)>,
 }
 impl Meadow {
@@ -463,4 +465,23 @@ fn phase424_sketch_stays_out_of_the_world() -> Result<(), String> {
     control.step();
     assert!(g.city.encode()? == control.encode()?);
     Ok(())
+}
+
+impl Meadow {
+    pub(super) fn review_step(&mut self, event: &str) {
+        if !self.founding_lesson() {
+            return;
+        }
+        let t = &mut self.timing;
+        let elapsed = t.periods.iter().sum::<f64>();
+        log_event(format_args!(
+            "pacing review {event} step={} tick={} seconds={:.1} total={elapsed:.1} retries={}",
+            self.lesson.unwrap_or_default() + 1,
+            self.city.world.ticks,
+            elapsed - t.last_step,
+            t.retries
+        ));
+        t.last_step = elapsed;
+        t.retries = 0;
+    }
 }

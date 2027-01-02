@@ -463,6 +463,11 @@ impl Meadow {
         self.zoom = self.camera.radius;
     }
     fn lesson_end(&mut self) {
+        self.review_step(if self.lesson == Some(7) {
+            "finished"
+        } else {
+            "skipped"
+        });
         self.lesson = None;
         if self.region.return_to.is_some() {
             self.region_action(3);
@@ -482,6 +487,7 @@ impl Meadow {
     fn advance(&mut self) {
         if let Some(i) = self.lesson {
             let was_road = self.road_view();
+            self.review_step("advance");
             self.lesson = Some(i + 1);
             self.exploration = 0;
             self.lesson_fold = false;
@@ -694,6 +700,7 @@ impl Meadow {
         if self.arriving() {
             match b {
                 NextGuide => {
+                    self.review_step("arrival acknowledged");
                     self.training.arrival = false;
                     self.lesson_camera();
                     if !self.founding_lesson() {
@@ -820,6 +827,15 @@ impl Meadow {
         }
     }
     pub(super) fn missed_lesson_start(&mut self) {
+        if self.founding_lesson()
+            && self
+                .lesson
+                .is_some_and(|i| matches!(self.guided_step(i).0, Paint(..)))
+        {
+            self.timing.retries = self.timing.retries.saturating_add(1);
+            self.training.error = "Start at one gold corner. Drag to the opposite corner.";
+            self.hud = true;
+        }
         if self.shaped()
             && self
                 .lesson
@@ -880,6 +896,7 @@ impl Meadow {
             return;
         }
         if !self.lesson_allows(a) || !self.lesson_allows(b) || (a == b && (x != u || z != v)) {
+            self.timing.retries = self.timing.retries.saturating_add(1);
             self.training.error = "Drag between opposite gold corners";
             return;
         }
