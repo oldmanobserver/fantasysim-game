@@ -1062,6 +1062,7 @@ impl City {
         mark("neighbours");
         self.world.ticks += 1;
         if self.world.ticks.is_multiple_of(30) {
+            self.advance_arrivals();
             if let Some(mut camp) = self.world.camp.take() {
                 camp.advance_in_town(self);
                 self.world.camp = Some(camp);

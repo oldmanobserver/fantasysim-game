@@ -3,6 +3,8 @@ use settlers::{Camp, Scenario, Settler};
 #[derive(Debug, PartialEq, Eq, Clone, Serialize, Deserialize)]
 pub struct Origin {
     waiting: VecDeque<Household>,
+    #[serde(default)]
+    road: Option<(Household, Id, u32)>,
     pub arrived: u32,
 }
 #[derive(Debug, PartialEq, Eq, Clone, Serialize, Deserialize)]
@@ -19,30 +21,38 @@ impl Origin {
     pub(in crate::meadow) fn valid(&self, w: &World) -> bool {
         let mut ids = BTreeSet::new();
         self.waiting.len() <= 120
-            && self.waiting.iter().all(|h| {
-                let Some((&first, _)) = h.members.first_key_value() else {
-                    return false;
-                };
-                h.members.len() == 3
-                    && (1..=7).contains(&h.distance)
-                    && h.meals <= 24
-                    && h.water <= 24
-                    && h.members.iter().enumerate().all(|(i, (&id, p))| {
-                        first > 0
-                            && id <= w.economy.next_id
-                            && id < u64::MAX / 16
-                            && id == first + i as u64
-                            && p.family == first
-                            && ids.insert(id)
-                            && (1..=7).contains(&p.ancestry)
-                            && p.age_days < u32::MAX / 2
-                            && p.name.len() <= 48
-                            && !w.economy.residents.contains_key(&id)
-                            && !w.camp.as_ref().is_some_and(|c| {
-                                c.people.contains_key(&id) || c.home.moved.contains_key(&id)
-                            })
-                    })
-            })
+            && self
+                .road
+                .as_ref()
+                .is_none_or(|(h, i, t)| *i < PLANE && *t <= h.distance.saturating_mul(24))
+            && self
+                .waiting
+                .iter()
+                .chain(self.road.iter().map(|v| &v.0))
+                .all(|h| {
+                    let Some((&first, _)) = h.members.first_key_value() else {
+                        return false;
+                    };
+                    h.members.len() == 3
+                        && (1..=7).contains(&h.distance)
+                        && h.meals <= 24
+                        && h.water <= 24
+                        && h.members.iter().enumerate().all(|(i, (&id, p))| {
+                            first > 0
+                                && id <= w.economy.next_id
+                                && id < u64::MAX / 16
+                                && id == first + i as u64
+                                && p.family == first
+                                && ids.insert(id)
+                                && (1..=7).contains(&p.ancestry)
+                                && p.age_days < u32::MAX / 2
+                                && p.name.len() <= 48
+                                && !w.economy.residents.contains_key(&id)
+                                && !w.camp.as_ref().is_some_and(|c| {
+                                    c.people.contains_key(&id) || c.home.moved.contains_key(&id)
+                                })
+                        })
+                })
     }
 }
 impl City {
@@ -83,6 +93,7 @@ impl City {
         self.world.economy.next_id = next;
         self.world.settlement_source = Some(Origin {
             waiting,
+            road: None,
             arrived: 0,
         });
         Ok(())
@@ -172,4 +183,88 @@ fn invitation_needs_receiver() {
     assert_eq!(c.migration_outlook(), Err("No receiving camp"));
     c.world.trade.closed = true;
     assert_eq!(c.migration_outlook(), Err("Trade route closed"));
+}
+impl Origin {
+    pub fn traveling(&self) -> usize {
+        self.road.as_ref().map_or(0, |v| v.0.members.len())
+    }
+}
+impl City {
+    pub(in crate::meadow) fn advance_arrivals(&mut self) {
+        let Some(mut o) = self.world.settlement_source.take() else {
+            return;
+        };
+        if let Some((mut h, front, mut hours)) = o.road.take() {
+            let clear = !self.world.trade.closed
+                && self
+                    .world
+                    .lots
+                    .get(&front)
+                    .is_some_and(|l| l.kind.road() && l.built());
+            if clear && hours > 0 {
+                hours -= 1;
+                if hours.is_multiple_of(24) {
+                    h.meals = h.meals.saturating_sub(3);
+                    h.water = h.water.saturating_sub(3);
+                }
+            }
+            if let Some(c) = self
+                .world
+                .camp
+                .as_mut()
+                .filter(|c| clear && hours == 0 && c.people.is_empty())
+            {
+                c.people = h.members;
+                c.stores.food += h.meals;
+                c.stores.water += h.water;
+                o.arrived += c.people.len() as u32;
+            } else {
+                o.road = Some((h, front, hours));
+            }
+        } else if self.world.ticks.is_multiple_of(720) {
+            let choice = o
+                .waiting
+                .iter()
+                .enumerate()
+                .find_map(|(i, h)| self.invitation(h).ok().map(|front| (i, front)));
+            if let Some((i, front)) = choice {
+                let h = o.waiting.remove(i).unwrap();
+                let hours = h.distance * 24;
+                o.road = Some((h, front, hours));
+            }
+        }
+        self.world.settlement_source = Some(o);
+    }
+}
+#[test]
+fn road_closure_preserves_people() {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    let mut camp = Camp::assemble(Scenario::Homesteaders, &mut c, 5380, 1, 2, false).unwrap();
+    for _ in 0..24 {
+        camp.advance_hour(&c);
+    }
+    c.world.camp = Some(camp);
+    c.begin_frontier(1).unwrap();
+    c.edit(5747, 5762, Road);
+    let o = c.world.settlement_source.as_mut().unwrap();
+    o.road = Some((o.waiting.pop_front().unwrap(), 5747, 1));
+    c.world.trade.closed = true;
+    c.advance_arrivals();
+    let data = c.encode().unwrap();
+    c.restore(&data).unwrap();
+    assert_eq!(c.world.settlement_source.as_ref().unwrap().traveling(), 3);
+    c.world.trade.closed = false;
+    c.advance_arrivals();
+    assert_eq!(
+        c.world
+            .settlement_source
+            .as_ref()
+            .unwrap()
+            .road
+            .as_ref()
+            .unwrap()
+            .2,
+        0
+    );
+    assert_eq!(c.register().camping.len(), 6);
 }
