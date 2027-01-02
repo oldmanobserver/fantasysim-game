@@ -132,3 +132,57 @@ fn phase399_training_charges_the_teacher_and_follows_the_worker() {
     assert!(!trained(&camp, &log, 1, 1));
     assert_eq!(teach(60, &mut log.get_mut(&1).unwrap()[2]), 60);
 }
+
+#[test]
+fn phase404_cottage_supply_and_road_closure() -> Result<(), String> {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.begin_frontier(0)?;
+    let shop = tile(43, 47).unwrap();
+    let house = tile(48, 47).unwrap();
+    let crossing = tile(45, 46).unwrap();
+    assert_eq!(
+        c.edit(tile(43, 46).unwrap(), tile(48, 46).unwrap(), Road),
+        6
+    );
+    for l in c.world.lots.values_mut().filter(|l| l.kind == Road) {
+        l.progress = 6;
+    }
+    c.connect();
+    c.world.lots.insert(
+        shop,
+        Lot {
+            kind: Industry,
+            progress: 6,
+        },
+    );
+    c.world.lots.insert(
+        house,
+        Lot {
+            kind: Homes,
+            progress: 1,
+        },
+    );
+    c.world.finance.firms.entry(shop).or_default();
+    let cash = c.world.finance.cash;
+    let old = c.world.finance.firms[&shop].cash;
+    let mut p = Project::plan(Homes, 3, None).unwrap();
+    c.world.economy.production.deposit(shop, Good::Boards, 5, 1);
+    let price = c.collect_supplies(&mut p, house).expect("nearby stock");
+    assert_eq!(p.delivered, 4);
+    assert_eq!(c.world.finance.cash, cash - price);
+    assert_eq!(c.world.finance.firms[&shop].cash, old + price);
+    c.world
+        .works
+        .as_mut()
+        .unwrap()
+        .sites
+        .insert(house, p.clone());
+    assert!(c.construction_status(house).unwrap().contains("Workshop"));
+    c.world.lots.remove(&crossing);
+    c.connect();
+    assert!(c.collect_supplies(&mut p, house).is_none());
+    assert!(c.construction_status(house).unwrap().contains("offline"));
+    assert_eq!(c.world.economy.production.available(shop, Good::Boards), 1);
+    assert!(c.world.economy.production.balanced());
+    Ok(())
+}

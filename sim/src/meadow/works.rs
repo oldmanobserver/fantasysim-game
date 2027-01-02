@@ -417,11 +417,24 @@ impl City {
             return Some("Work suspended".into());
         }
         if p.delivered < p.timber {
+            let route = if let Some(shop) = p.last_supplier {
+                if self.district(shop) != self.district(id)
+                    || self.district(shop).is_none()
+                    || !self.world.finance.firms.contains_key(&shop)
+                    || self.premises(shop).closed
+                {
+                    "Supplier offline / hand work".to_owned()
+                } else {
+                    format!("Workshop {shop} / {} units", p.workshop_units)
+                }
+            } else if p.workers.is_empty() {
+                "Waiting for carriers".to_owned()
+            } else {
+                "Gathering locally".to_owned()
+            };
             return Some(format!(
-                "Timber   {} / {}   Crew {}",
-                p.delivered,
-                p.timber,
-                p.workers.len()
+                "Materials {} / {}   {route}",
+                p.delivered, p.timber
             ));
         }
         let names = match floor(id) {

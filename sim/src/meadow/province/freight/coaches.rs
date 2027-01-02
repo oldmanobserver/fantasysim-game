@@ -1477,3 +1477,9 @@ fn phase401_driver_has_one_assignment() -> Result<(), String> {
     assert!(!c.on_build_shift(id));
     Ok(())
 }
+
+#[test]
+fn phase404_closure_and_parked_axle() -> Result<(), String> {
+    cart_waits_at_closed_border_and_returns()?;
+    broken_axle_keeps_its_load_and_driver_through_reload()
+}
