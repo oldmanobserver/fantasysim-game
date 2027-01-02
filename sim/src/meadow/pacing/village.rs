@@ -55,6 +55,7 @@ fn phase405_activity_defines_profile() {
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Serialize, Deserialize)]
 enum Kind {
+    Supper,
     Watch,
     Visit,
     Lesson,
@@ -198,6 +199,47 @@ impl City {
                 round.claim(watcher, Kind::Watch, u64::from(home));
             }
         }
+        let mut portions = BTreeMap::<Id, u32>::new();
+        for r in self.world.economy.residents.values() {
+            *portions.entry(r.home).or_default() += 1;
+        }
+        let mut donors = BTreeMap::<Id, Vec<Id>>::new();
+        for (&home, &heads) in &portions {
+            if hands.get(&home).is_some_and(|adults| !adults.is_empty())
+                && self
+                    .world
+                    .economy
+                    .stock
+                    .get(&home)
+                    .copied()
+                    .unwrap_or_default()
+                    > 2 * heads
+            {
+                if let Some(net) = self.district(home) {
+                    donors.entry(net).or_default().push(home);
+                }
+            }
+        }
+        for &home in portions.keys() {
+            if self.world.economy.stock.get(&home) != Some(&0) {
+                continue;
+            }
+            let Some(group) = self.district(home).and_then(|net| donors.get_mut(&net)) else {
+                continue;
+            };
+            let Some(index) = group
+                .iter()
+                .position(|&giver| self.within_visit(giver, home))
+            else {
+                continue;
+            };
+            let donor = group.swap_remove(index);
+            if let Some(worker) = hands.get_mut(&donor).and_then(Vec::pop) {
+                if share_supper(&mut self.world.economy.stock, donor, home, portions[&donor]) {
+                    round.claim(worker, Kind::Supper, u64::from(home));
+                }
+            }
+        }
         self.world.village_round = Some(round);
     }
 }
@@ -254,4 +296,26 @@ fn phase408_unconnected_brigade_has_no_water() {
     let mut round = Round::default();
     assert!(round.claim(1, Kind::Watch, 5));
     assert!(!round.claim(1, Kind::Visit, 2));
+}
+
+fn share_supper(stock: &mut BTreeMap<Id, u32>, giver: Id, recipient: Id, heads: u32) -> bool {
+    if stock.get(&recipient) != Some(&0)
+        || stock
+            .get(&giver)
+            .is_none_or(|&food| food <= heads.saturating_mul(2))
+    {
+        return false;
+    }
+    *stock.get_mut(&giver).unwrap() -= 1;
+    *stock.get_mut(&recipient).unwrap() = 1;
+    true
+}
+#[test]
+fn phase409_a_shared_meal_has_a_source() {
+    let mut stock = BTreeMap::from([(1, 6), (2, 0), (3, 0)]);
+    assert!(!share_supper(&mut stock, 1, 2, 3));
+    assert!(share_supper(&mut stock, 1, 2, 2));
+    assert!(!share_supper(&mut stock, 3, 2, 1));
+    assert_eq!(stock[&2], 1);
+    assert_eq!(stock.values().sum::<u32>(), 6);
 }
