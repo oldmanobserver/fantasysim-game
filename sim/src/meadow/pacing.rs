@@ -102,7 +102,7 @@ impl City {
 }
 #[test]
 fn count_children() {
-    for roots in 1..=7 {
+    for roots in 1..=u8::MAX {
         let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
         c.world.camp = Some(
             settlers::Camp::assemble(

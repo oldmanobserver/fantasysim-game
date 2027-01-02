@@ -1028,6 +1028,9 @@ impl Meadow {
                     town.found_region(self.menu.extent);
                 }
                 self.install(town, guided);
+                if !guided {
+                    self.message="Plan a dirt road and zone homes three tiles deep. Resume to welcome two families.".into();
+                }
             }
             Read(i) => {
                 let mut city = self.blank();

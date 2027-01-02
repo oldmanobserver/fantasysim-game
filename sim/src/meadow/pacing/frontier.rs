@@ -44,7 +44,7 @@ impl Origin {
                                 && id == first + i as u64
                                 && p.family == first
                                 && ids.insert(id)
-                                && (1..=7).contains(&p.ancestry)
+                                && p.ancestry != 0
                                 && p.age_days < u32::MAX / 2
                                 && p.name.len() <= 48
                                 && !w.economy.residents.contains_key(&id)
@@ -66,7 +66,8 @@ impl City {
         let mut source = City::new(self.world.seed, self.capacity);
         for n in 0..families {
             source.world.economy.next_id = 0;
-            let roots = [1, 2, 4][(n as usize + self.world.seed as usize) % 3];
+            let kinds = if self.world.economy.all_peoples { 8 } else { 3 };
+            let roots = 1u8 << ((n as usize + self.world.seed as usize) % kinds);
             let party = Camp::assemble(Scenario::Wilderness, &mut source, 5380, roots, 1, false)?;
             let first = next.checked_add(1).ok_or("No identity available")?;
             let mut members = BTreeMap::new();
@@ -247,6 +248,13 @@ fn road_closure_preserves_people() {
     c.world.camp = Some(camp);
     c.begin_frontier(1).unwrap();
     c.edit(5747, 5762, Road);
+    for _ in 0..1440 {
+        c.step();
+        if c.world.lots[&5747].built() {
+            break;
+        }
+    }
+    assert!(c.world.lots[&5747].built());
     let o = c.world.settlement_source.as_mut().unwrap();
     o.road = Some((o.waiting.pop_front().unwrap(), 5747, 1));
     c.world.trade.closed = true;

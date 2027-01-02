@@ -431,10 +431,27 @@ fn free_play_from_terrain_picker_to_resident_journal() -> Result<(), String> {
     g.commit(site, site);
     choose(&mut g, Button::Tray(2));
     g.act(Button::Tool(Homes));
+    // A one-tile strip cannot shelter either three-person household.
     g.commit(site, site + 4);
-    for _ in 0..1440 {
+    for _ in 0..720 {
         g.city.step();
     }
+    assert!(g.city.world.economy.residents.is_empty());
+    let founders = g.city.register().camping;
+    assert_eq!(founders.len(), 6);
+    g.commit(site + SIDE, site + 4 + 2 * SIDE);
+    for _ in 0..7 * 720 {
+        g.city.step();
+        if founders
+            .iter()
+            .all(|id| g.city.world.economy.residents.contains_key(id))
+        {
+            break;
+        }
+    }
+    assert!(founders
+        .iter()
+        .all(|id| g.city.world.economy.residents.contains_key(id)));
     let (&pid, person) = g
         .city
         .world
