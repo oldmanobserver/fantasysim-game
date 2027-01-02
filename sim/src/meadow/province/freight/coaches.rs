@@ -376,6 +376,33 @@ impl City {
                 late
             ));
         }
+        for rig in self.rigs().iter().filter(|r| {
+            r.road.first().is_some_and(|n| n.0 == site)
+                || r.road.last().is_some_and(|n| n.0 == site)
+        }) {
+            let Some(who) = rig.driver else { continue };
+            let Some(home) = self.regional_city(rig.road[0].0) else {
+                continue;
+            };
+            let Some(v) = &rig.vehicle else { continue };
+            let phase = if v.remaining == 0 {
+                "Axle repair"
+            } else if rig.returning {
+                "Returning"
+            } else if rig.index == 0 {
+                "Departing"
+            } else {
+                "In transit"
+            };
+            rows.push(format!(
+                "{} / team {} / {} / {}/{}",
+                home.resident_name(who),
+                v.team.serial,
+                phase,
+                rig.index + 1,
+                rig.road.len()
+            ));
+        }
         let mut recent = std::collections::BTreeSet::new();
         for &(w, tick, shop, driver, serial) in p
             .state
@@ -528,6 +555,7 @@ impl City {
                     && self.castle_job(id).is_none()
                     && self.can_work(id, r.ancestry)
                     && !self.riding(id)
+                    && !self.on_build_shift(id)
                     && !self.recovering(id)
                     && !r.shopping
                     && r.basket == 0
@@ -1413,5 +1441,36 @@ fn driver_must_reach_the_stable_before_harnessing() -> Result<(), String> {
     assert_eq!(c.rigs()[0].index, 0);
     c.advance_fleet();
     assert_eq!(c.rigs()[0].index, 1);
+    Ok(())
+}
+
+impl City {
+    fn on_build_shift(&self, id: u64) -> bool {
+        self.world.works.as_ref().is_some_and(|w| {
+            w.offers.contains_key(&id)
+                || w.sites
+                    .values()
+                    .any(|p| !p.paused && p.workers.contains(&id))
+        })
+    }
+}
+#[test]
+fn phase401_driver_has_one_assignment() -> Result<(), String> {
+    let (mut c, from, to) = market::pair()?;
+    c.clear_markets();
+    let r = &c.rigs()[0];
+    let id = r.driver.unwrap();
+    let serial = r.vehicle.as_ref().unwrap().team.serial;
+    for endpoint in [from, to] {
+        assert!(c
+            .freight_journal(endpoint)
+            .iter()
+            .any(|s| s.contains(&format!("team {serial} /"))));
+    }
+    c.enable_works();
+    c.world.works.as_mut().unwrap().offers.insert(id, 23);
+    assert!(c.on_build_shift(id));
+    c.world.works.as_mut().unwrap().offers.clear();
+    assert!(!c.on_build_shift(id));
     Ok(())
 }
