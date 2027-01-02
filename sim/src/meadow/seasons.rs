@@ -122,11 +122,19 @@ impl City {
             format!("In {next} days   {forecast} {expected}%"),
             format!("Season ends in {} days", 90 - date % 90),
             format!("Field output {}%", self.crop_rate()),
-            "Indoor farms stay at 100%".into(),
+            if self.world.works.is_some() {
+                if date >= 90 {
+                    "Sowing closed until spring".into()
+                } else {
+                    format!("{} days to sow / 14 wet days", 90 - date)
+                }
+            } else {
+                "Indoor farms stay at 100%".into()
+            },
             format!("Aid policy   {}", if s.cover { "on" } else { "off" }),
             format!("Paid today   {}", if s.funded { "Yes" } else { "No" }),
             format!("3 crowns per field   {} total", self.cover_cost()),
-            "Bad weather only at midnight".into(),
+            self.provision_forecast(),
             "Irrigation and covers to 95%".into(),
             format!("Spent {} crowns", s.spent),
             format!("Farm {}   Market {}", stock[0], stock[1]),

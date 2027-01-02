@@ -198,3 +198,62 @@ impl City {
         remote
     }
 }
+
+impl City {
+    pub fn provision_forecast(&self) -> String {
+        let show = |n: Option<u32>| n.map_or_else(|| "-".into(), |n| n.to_string());
+        if let Some(camp) = self.world.camp.as_ref().filter(|c| !c.people.is_empty()) {
+            let (food, heat, hay) = camp.winter_days();
+            return format!(
+                "Camp days / food {} heat {} hay {}",
+                show(food),
+                show(heat),
+                show(hay)
+            );
+        }
+        let e = &self.world.economy;
+        let food = e
+            .residents
+            .values()
+            .map(|r| r.home)
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .filter_map(|h| {
+                let count = self.family(h).0;
+                let meals = e
+                    .stock
+                    .get(&h)
+                    .copied()
+                    .unwrap_or_default()
+                    .checked_div(count)?;
+                Some((u64::from(meals) * food::MEAL_INTERVAL / 720) as u32)
+            })
+            .min();
+        let hay = e
+            .production
+            .herds
+            .keys()
+            .filter_map(|&site| e.production.feed_days(site))
+            .min();
+        format!("Fewest days / home {} hay {}", show(food), show(hay))
+    }
+}
+#[test]
+fn phase395_ready_stock_only() {
+    let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
+    let mut c = settlers::Camp::new(
+        settlers::Scenario::Homesteaders,
+        &mut city,
+        tile(48, 43).unwrap(),
+        1,
+    )
+    .unwrap();
+    c.stores.food = 12;
+    c.stores.fuel = 9;
+    c.stores.horses = 1;
+    c.stores.livestock = 1;
+    c.stores.fodder = 7;
+    assert_eq!(c.winter_days(), (Some(2), Some(2), Some(3)));
+    c.stores.food = 0;
+    assert_eq!(c.winter_days().0, Some(0));
+}

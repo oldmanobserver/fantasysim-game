@@ -244,3 +244,17 @@ fn seed_grain_is_last_resort_and_reduces_planting() {
     assert_eq!(restored.build(&city, 361, 1), Some(Duty::Sow));
     assert_eq!(restored.home.planted + restored.stores.seed, 2);
 }
+
+impl Camp {
+    /// Conservative winter endurance. Do not count packed stock, unsplit
+    /// logs, seed or living animals as immediately usable provisions.
+    pub fn winter_days(&self) -> (Option<u32>, Option<u32>, Option<u32>) {
+        let mouths = self.people.len() as u32;
+        let herd = self.stores.horses + self.stores.livestock.div_ceil(4);
+        (
+            (self.stores.food + self.cooked + self.home.dried).checked_div(mouths),
+            (mouths > 0).then_some(self.stores.fuel / 4),
+            self.stores.fodder.checked_div(herd),
+        )
+    }
+}
