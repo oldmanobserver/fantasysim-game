@@ -257,3 +257,78 @@ fn phase395_ready_stock_only() {
     c.stores.food = 0;
     assert_eq!(c.winter_days().0, Some(0));
 }
+
+#[test]
+fn phase396_first_winter_balance() -> Result<(), String> {
+    use settlers::{Camp, Scenario, Stores};
+    fn stock(c: &Camp) -> u32 {
+        c.stores.food
+            + c.cargo.food
+            + c.cooked
+            + c.home.dried
+            + c.village.grain.values().sum::<u32>()
+            + c.stores.seed
+            + c.cargo.seed
+            + c.home.planted
+    }
+    for scenario in [
+        Scenario::Wilderness,
+        Scenario::Merchants,
+        Scenario::Sponsored,
+    ] {
+        let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
+        let site = tile(48, 43).unwrap();
+        let mut c = if scenario == Scenario::Sponsored {
+            let mut donor = Camp::new(Scenario::Homesteaders, &mut city, site, 1)?;
+            donor.stores = std::mem::take(&mut donor.cargo);
+            let before = stock(&donor);
+            let away = donor.split(
+                1,
+                site + 1,
+                Stores {
+                    food: 24,
+                    seed: 3,
+                    tools: 1,
+                    ..Default::default()
+                },
+            )?;
+            assert_eq!(stock(&donor) + stock(&away), before);
+            away
+        } else {
+            Camp::new(scenario, &mut city, site, 1)?
+        };
+        let ids: Vec<_> = c.people.keys().copied().collect();
+        let opening = stock(&c);
+        let mut eaten = 0;
+        let mut sown = 0;
+        for day in 1..=361 {
+            for _ in 0..24 {
+                let dawn = (c.hours + 8) % 24 == 5 && !c.winter.abandoned;
+                let planted = c.home.planted;
+                c.advance_hour(&city);
+                if dawn {
+                    eaten += c.people.len() as u32 - c.hungry;
+                }
+                if planted > 0 && c.people.values().any(|p| p.duty == settlers::Duty::Reap) {
+                    sown += planted;
+                }
+            }
+            assert_eq!(
+                opening + c.field.harvested + c.home.harvest,
+                stock(&c) + eaten + sown + c.field.spoiled,
+                "{scenario:?} day {day}"
+            );
+            assert!(ids.iter().all(|id| c.people.contains_key(id)));
+            if day == 270 {
+                let json = serde_json::to_vec(&c).unwrap();
+                c = serde_json::from_slice(&json).unwrap();
+            }
+        }
+        assert_eq!(c.calendar_day(), 362);
+        eprintln!(
+            "{scenario:?}: {eaten} eaten, {} spoiled, {} cold nights, {} animals lost, stranded {}",
+            c.field.spoiled, c.winter.cold_nights, c.winter.animals_lost, c.winter.abandoned
+        );
+    }
+    Ok(())
+}
