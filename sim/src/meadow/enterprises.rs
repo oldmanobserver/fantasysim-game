@@ -43,6 +43,8 @@ struct Book {
     #[serde(default)]
     normal_sales: i64,
     #[serde(default)]
+    repeat_sales: u8,
+    #[serde(default)]
     training: u8,
     profitable: u8,
     short: u8,
@@ -80,6 +82,7 @@ impl Book {
             founded: day,
             building: Default::default(),
             normal_sales: 0,
+            repeat_sales: 0,
             training: 0,
             profitable: 0,
             short: 0,
@@ -441,6 +444,13 @@ impl City {
             } else {
                 0
             };
+            let repeat = w.settlement_source.is_none()
+                || book.sales_window(
+                    account.profit() > 0
+                        && account.net_sales() > 0
+                        && staffed.contains_key(&id)
+                        && book.bankrupt.is_none(),
+                );
             let commercial = matches!(book.kind, Commerce | Industry);
             if commercial || book.building.grade > 0 {
                 if book.bankrupt.is_some()
@@ -536,6 +546,7 @@ impl City {
             if book.short == 3 || f.leases.get(&id).is_some_and(|l| l.defaulted()) {
                 book.interrupted = 0;
                 book.training = 0;
+                book.repeat_sales = 0;
                 book.bankrupt = Some(now);
                 book.stake = None;
                 if commercial || book.building.grade > 0 {
@@ -641,7 +652,7 @@ impl City {
                     rebuild = true;
                     continue;
                 }
-                book.growth = if !book.large && profit > 0 && staff >= 3 {
+                book.growth = if repeat && !book.large && profit > 0 && staff >= 3 {
                     (book.growth + progress).min(RUN)
                 } else if f.market.is_some() && staff >= 3 {
                     book.growth.saturating_sub(2)
@@ -661,7 +672,7 @@ impl City {
                 }
             }
             if !book.expanded {
-                if account.profit() > 0 && staffed.contains_key(&id) {
+                if repeat && account.profit() > 0 && staffed.contains_key(&id) {
                     book.profitable = (book.profitable + progress).min(RUN);
                 } else if roll.hiring && f.market.is_some() && staffed.contains_key(&id) {
                     // A quiet day delays investment without wiping out weeks of gains.
@@ -763,6 +774,7 @@ impl City {
                     && (b.interrupted == 0 || b.bankrupt.is_none())
                     && b.short < 3
                     && b.losses < 7
+                    && b.repeat_sales < 128
                     && (0..=10000).contains(&b.normal_sales)
                     && b.growth <= RUN
                     && (b.expanded || (!b.large && b.growth == 0 && b.losses == 0))
@@ -1239,4 +1251,27 @@ fn premises_capacity_baseline() {
         assert_eq!(site_jobs(kind, 6), small);
         assert_eq!(site_jobs(kind, 16), large);
     }
+}
+
+impl Book {
+    fn sales_window(&mut self, viable: bool) -> bool {
+        self.repeat_sales = ((self.repeat_sales << 1) | u8::from(viable)) & 127;
+        self.repeat_sales.count_ones() >= 4
+    }
+}
+#[test]
+fn phase387_a_rush_cannot_fund_an_expansion() {
+    let mut book = Book::new(Commerce, 1);
+    for _ in 0..3 {
+        assert!(!book.sales_window(true));
+    }
+    assert!(book.sales_window(true));
+    for _ in 0..3 {
+        assert!(book.sales_window(false));
+    }
+    assert!(!book.sales_window(false));
+    for _ in 0..7 {
+        assert!(!book.sales_window(false));
+    }
+    assert_eq!(book.repeat_sales, 0);
 }
