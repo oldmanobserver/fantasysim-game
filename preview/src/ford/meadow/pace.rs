@@ -366,3 +366,54 @@ fn phase422_wait_cancels_or_stops_on_a_tick() {
     assert!(g.paused && g.speed == 4);
     assert_eq!(g.city.minute(), 360);
 }
+
+impl Meadow {
+    pub(super) fn rate_label(&self) -> String {
+        let rate = self.timing.rate;
+        if self.running()
+            && self.timing.requested == self.speed
+            && rate > 0.
+            && rate + 0.5 < self.speed as f64
+        {
+            format!("{:.0}/{}x", rate, self.speed)
+        } else {
+            format!("{}x", self.speed)
+        }
+    }
+}
+#[test]
+fn phase423_candidates_keep_event_order() -> Result<(), String> {
+    let mut source = City::new_game(46, [36, 12, 16, 30, 24]);
+    source.begin_frontier(0)?;
+    source.edit(tile(43, 46).unwrap(), tile(58, 46).unwrap(), Road);
+    source.edit(tile(43, 47).unwrap(), tile(44, 49).unwrap(), Homes);
+    let mut expected = source.clone();
+    for _ in 0..720 {
+        expected.step();
+    }
+    let bytes = expected.encode()?;
+    for speed in [1, 4, 12, 24, 48] {
+        let mut g = Meadow::from_city(source.clone());
+        g.speed = speed;
+        g.paused = false;
+        let mut slowest = Duration::ZERO;
+        let start = Instant::now();
+        // Sixteen input polls per simulated wall second. At most three ticks per poll.
+        for _ in 0..720 * 16 / speed {
+            let poll = Instant::now();
+            g.tick(1. / 16.);
+            slowest = slowest.max(poll.elapsed());
+        }
+        eprintln!(
+            "{speed}x   CPU {:?}   worst poll {slowest:?}",
+            start.elapsed()
+        );
+        assert_eq!(g.city.world.ticks, 720);
+        assert!(g.city.encode()? == bytes, "diverged at {speed}x");
+        g.timing.rate = speed as f64 / 2.;
+        if speed >= 4 {
+            assert!(g.rate_label().contains('/'));
+        }
+    }
+    Ok(())
+}

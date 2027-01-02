@@ -171,7 +171,7 @@ pub(super) fn top(c: &mut Canvas<Button>, g: &Meadow) {
     }
     for (i, (text, b)) in [
         (if g.paused { "Resume" } else { "Pause" }, Play),
-        (&format!("{}x", g.speed), Speed),
+        (&g.rate_label(), Speed),
         ("Undo", Undo),
         ("Redo", Redo),
         ("Save", Save),
