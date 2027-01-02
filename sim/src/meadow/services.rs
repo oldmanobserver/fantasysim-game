@@ -541,7 +541,14 @@ impl City {
             .sites
             .values()
             .filter(|s| s.progress == 6)
-            .map(|s| i64::from(s.daily_upkeep() * self.world.budgets.service(s.kind)))
+            .map(|s| {
+                let cost = if self.world.settlement_source.is_some() {
+                    village_upkeep(s.daily_upkeep(), s.demand, s.staff, s.kind.required())
+                } else {
+                    s.daily_upkeep()
+                };
+                i64::from(cost * self.world.budgets.service(s.kind))
+            })
             .sum::<i64>();
         (
             (bills * i64::from(self.finance_budget()) + 9999) / 10000,
@@ -668,7 +675,10 @@ impl City {
             }
             let workers = pool.entry(net).or_default();
             let required = s.kind.required();
-            s.staff = workers.len().min(if s.staffing == 1 {
+            let reduced = self.world.settlement_source.is_some()
+                && s.kind.local_shift()
+                && s.demand <= s.kind.capacity() / u32::from(required.max(1));
+            s.staff = workers.len().min(if s.staffing == 1 || reduced {
                 1
             } else {
                 usize::from(required)
@@ -1473,4 +1483,20 @@ fn phase410_a_bank_needs_capital_and_staff() {
     assert!(!bank_ready(1, 4, 99));
     assert!(!bank_ready(0, 4, 500));
     assert!(bank_ready(1, 4, 100));
+}
+
+fn village_upkeep(base: u32, demand: u32, staff: u8, required: u8) -> u32 {
+    if demand == 0 {
+        return base.div_ceil(4);
+    }
+    if staff > 0 && staff < required {
+        return base.div_ceil(2);
+    }
+    base
+}
+#[test]
+fn phase411_standby_keeps_the_building() {
+    assert_eq!(village_upkeep(12, 0, 0, 3), 3);
+    assert_eq!(village_upkeep(12, 3, 1, 3), 6);
+    assert_eq!(village_upkeep(12, 90, 3, 3), 12);
 }

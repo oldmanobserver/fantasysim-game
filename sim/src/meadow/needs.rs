@@ -448,6 +448,30 @@ impl City {
             detail: format!("{why}     Shelter for {shelter} of {population} residents"),
             action: Plan::Castle(kind),
         });
+        if self.world.settlement_source.is_some() {
+            let h = self.total.households;
+            let sheltered = self
+                .world
+                .camp
+                .as_ref()
+                .is_none_or(|c| c.hungry == 0 && c.dry == 0);
+            let peaceful =
+                !self.world.defense.active && self.world.wilds.militia.wounded.is_empty();
+            if h == 0 && peaceful && sheltered {
+                for row in &mut rows {
+                    if matches!(
+                        row.action,
+                        Plan::Service(_) | Plan::Zone(School | Clinic) | Plan::Castle(_)
+                    ) {
+                        row.priority = Optional;
+                        row.reason = "Informal care and watch".into();
+                        row.detail =
+                            "Use the camp roster to check duties before opening a public site."
+                                .into();
+                    }
+                }
+            }
+        }
         rows
     }
 }
