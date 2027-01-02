@@ -130,3 +130,12 @@ fn phase430_ninety_days() -> Result<(), String> {
     }
     Ok(())
 }
+#[test]
+fn phase431_first_week() -> Result<(), String> {
+    series(SEEDS[0], 16, 7)
+}
+#[test]
+#[ignore = "five-year release sweep"]
+fn phase431_long_run() -> Result<(), String> {
+    series(SEEDS[0], 16, 1800)
+}
