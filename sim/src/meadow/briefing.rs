@@ -80,6 +80,8 @@ impl Urgency {
 pub struct Advice {
     pub row: Need,
     pub urgency: Urgency,
+    pub remedy: Remedy,
+    pub price: i64,
 }
 impl City {
     pub fn briefing(&self) -> Vec<Advice> {
@@ -120,7 +122,13 @@ impl City {
                     _ => Investment,
                 },
             };
-            rows.push(Advice { row, urgency });
+            let (remedy, price) = self.remedy_for(&row, urgency);
+            rows.push(Advice {
+                row,
+                urgency,
+                remedy,
+                price,
+            });
         }
         rows.sort_by_key(|a| a.urgency);
         rows
@@ -226,4 +234,123 @@ fn phase415_count_reserved_homes() {
     s.demand = 31;
     s.covered = 30;
     assert!(c.service_balance(3, &s).contains("gap 1"));
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Remedy {
+    Restock,
+    Hire,
+    Repair,
+    Route,
+    Prioritize,
+    Relief,
+    Funding,
+    Develop,
+    Monitor,
+}
+impl Remedy {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Restock => "Restock market",
+            Self::Hire => "Find workers",
+            Self::Repair => "Repair damage",
+            Self::Route => "Restore route",
+            Self::Prioritize => "Check queue",
+            Self::Relief => "Food relief",
+            Self::Funding => "Review funds",
+            Self::Develop => "Build",
+            Self::Monitor => "Review",
+        }
+    }
+}
+impl City {
+    fn remedy_for(&self, row: &Need, urgency: Urgency) -> (Remedy, i64) {
+        use Remedy::*;
+        let cost = match row.action {
+            Plan::Zone(k) => finance::cost(k),
+            Plan::Service(k) => i64::from(self.service_price(k)),
+            Plan::Castle(k) => k.price(),
+        };
+        let can_pay = self.world.finance.unlimited || self.world.finance.available() >= cost;
+        let open = if cost > 0 && !can_pay {
+            Funding
+        } else {
+            Develop
+        };
+        let Plan::Zone(k) = row.action else {
+            return (
+                if matches!(urgency, Urgency::Optional | Urgency::Satisfied) {
+                    Monitor
+                } else {
+                    open
+                },
+                cost,
+            );
+        };
+        if self
+            .world
+            .lots
+            .iter()
+            .any(|(&id, l)| l.kind == k && self.disaster_work(id).is_some())
+        {
+            return (Repair, cost);
+        }
+        if k == Farms && matches!(urgency, Urgency::Critical | Urgency::Shortage) {
+            let e = &self.world.economy;
+            let cut = e.deliveries.values().any(|d| d.blocked)
+                || self
+                    .short_homes()
+                    .first()
+                    .is_some_and(|&h| self.district(h).is_none() || self.unreachable_meals(h) > 0);
+            return (
+                if cut {
+                    Route
+                } else if urgency == Urgency::Critical {
+                    Relief
+                } else if self.total.open[1] > self.total.staffed[1] {
+                    Hire
+                } else {
+                    Restock
+                },
+                cost,
+            );
+        }
+        if let Some(i) = SERVICES.iter().position(|kind| *kind == k) {
+            if self.total.open[i] > self.total.staffed[i] {
+                return (Hire, cost);
+            }
+            if self.total.pending[i] > 0 {
+                return (Prioritize, cost);
+            }
+            if i >= 3 && (self.finance_budget() < 100 || self.world.budgets.civic(k) < 100) {
+                return (Funding, cost);
+            }
+        } else if k == Homes
+            && self.housing_pressure().pending > 0
+            && self.housing_pressure().unplaced() == 0
+        {
+            return (Prioritize, cost);
+        }
+        (
+            if matches!(urgency, Urgency::Satisfied | Urgency::Optional) {
+                Monitor
+            } else {
+                open
+            },
+            cost,
+        )
+    }
+}
+#[test]
+fn phase416_idle_site_before_new_zoning() {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.total.open[1] = 1;
+    let a = c
+        .briefing()
+        .into_iter()
+        .find(|a| a.row.action == Plan::Zone(Commerce))
+        .unwrap();
+    assert_eq!(a.remedy, Remedy::Hire);
+    c.world.economy.relief.missed = 2;
+    assert_eq!(c.briefing()[0].remedy, Remedy::Relief);
 }
