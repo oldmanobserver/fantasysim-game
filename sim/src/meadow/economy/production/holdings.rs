@@ -855,3 +855,46 @@ fn phase392_feed_and_sale() {
     assert!(p.take_horse(2).is_some());
     assert!(p.take_horse(2).is_none());
 }
+
+impl Production {
+    /// A hand quern or the oven takes the day's spare shift. Leave the
+    /// seed bin alone. A real fuel lot must be available for baking.
+    pub(super) fn hand_mill(&mut self, site: Id, day: u64) {
+        if self.available(site, Bread) >= 4 {
+            return;
+        }
+        if self.available(site, Flour) == 0 {
+            self.make(site, day, (Flour, &[(Grain, 1)]));
+        } else if !self.make(site, day, (Bread, &[(Flour, 1), (Charcoal, 1)])) {
+            self.make(site, day, (Bread, &[(Flour, 1), (Timber, 1)]));
+        }
+    }
+}
+#[test]
+fn phase393_household_flour_and_fuel() {
+    let mut p = Production::default();
+    p.deposit(2, Seed, 1, 1);
+    p.deposit(2, Grain, 1, 1);
+    p.hand_mill(2, 1);
+    p.hand_mill(2, 2);
+    assert_eq!(
+        (
+            p.available(2, Grain),
+            p.available(2, Flour),
+            p.available(2, Bread)
+        ),
+        (0, 1, 0)
+    );
+    p.deposit(2, Timber, 1, 3);
+    p.hand_mill(2, 3);
+    assert_eq!(
+        (
+            p.available(2, Seed),
+            p.available(2, Timber),
+            p.available(2, Flour),
+            p.available(2, Bread)
+        ),
+        (1, 0, 0, 1)
+    );
+    assert!(p.balanced());
+}

@@ -982,6 +982,9 @@ impl Production {
             }
             if kind == Farms {
                 self.preserve(site, day, matches!(c.weather(), "Heavy rain" | "Storm"));
+                if c.world.works.is_some() {
+                    self.hand_mill(site, day);
+                }
                 if e.relief.missed > 0 {
                     for who in people {
                         let home = e.residents[who].home;
