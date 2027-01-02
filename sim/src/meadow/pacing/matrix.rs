@@ -97,15 +97,13 @@ fn series(seed: u32, width: i32, days: u32) -> Result<(), String> {
                 println!("Day {day}, waiting {}", count.waiting.len());
             }
             {
-                let guests = city
-                    .world
-                    .plots
-                    .keys()
-                    .map(|id| city.world.society.arrival(*id))
-                    .sum::<u32>();
+                let [joined, returned] = city.world.society.haven_traffic;
+                if day > 90 {
+                    println!("Haven guests {joined} in, {returned} out");
+                }
                 assert_eq!(
-                    count.present().len() as u64 + count.deaths,
-                    6 + u64::from(s.arrived + guests) + count.births,
+                    count.present().len() as u64 + count.deaths + returned,
+                    6 + u64::from(s.arrived) + count.births + joined,
                     "{seed} {width} day {day}"
                 );
             }

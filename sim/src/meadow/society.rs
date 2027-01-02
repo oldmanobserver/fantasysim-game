@@ -70,6 +70,10 @@ pub struct Society {
     next_vote: u64,
     strikes: u64,
     moves: u64,
+    /// Cumulative guest arrivals and returns. A displaced guest loses the
+    /// host address but still counts toward the original arrival balance.
+    #[serde(default)]
+    pub(super) haven_traffic: [u64; 2],
     last_tick: u64,
 }
 impl Default for Society {
@@ -96,6 +100,7 @@ impl Default for Society {
             next_vote: 7,
             strikes: 0,
             moves: 0,
+            haven_traffic: [0; 2],
             last_tick: 0,
         }
     }
@@ -331,6 +336,7 @@ impl City {
                 w.economy.residents.remove(&rid);
                 w.society.arrivals.remove(&home);
                 w.realms.haven_population = (w.realms.haven_population + 1).min(600);
+                w.society.haven_traffic[1] += 1;
                 w.society.post(d, Event::Departure, home);
                 w.society.moves += 1;
                 return true;
@@ -425,6 +431,7 @@ impl City {
         w.society.arrivals.insert(home, rid);
         w.realms.haven_population -= 1;
         w.society.moves += 1;
+        w.society.haven_traffic[0] += 1;
         w.society.post(d, Event::Arrival, home);
         true
     }
