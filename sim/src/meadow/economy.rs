@@ -903,6 +903,9 @@ impl City {
             }
             let n = e.stock.get(&id).copied().unwrap_or_default();
             let mut tended = e.production.tended.get(&id).copied().unwrap_or_default();
+            if !self.field_ready(&e.production, id) {
+                return (id, district, kind, 0, 0);
+            }
             let staffed = attending.contains(&id);
             if advance && staffed {
                 tended = tended.saturating_add(6).min(720);
@@ -983,8 +986,10 @@ impl City {
                             + 2 * u32::from(self.world.cultures.benefit(1))
                             + u32::from(self.world.ambitions.metallurgy())
                             + u32::from(self.world.ambitions.wonder());
-                        let yield_bonus =
-                            yield_bonus * crop / 100 * u32::from(attending.contains(&farm));
+                        let yield_bonus = yield_bonus * crop / 100
+                            * u32::from(
+                                attending.contains(&farm) && self.field_ready(&e.production, farm),
+                            );
                         if *stock
                             <= self.storage_limit(network_for(self, farm).unwrap()) - yield_bonus
                         {
@@ -1414,6 +1419,7 @@ impl City {
                             }
                         } else if !r.shopping {
                             if sites[&t] == Farms
+                                && self.field_ready(&e.production, t)
                                 && crop > 0
                                 && self
                                     .world

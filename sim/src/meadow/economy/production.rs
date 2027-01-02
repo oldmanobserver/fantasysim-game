@@ -919,6 +919,19 @@ impl Production {
                 {
                     self.tenant_rotation(site);
                 }
+                // Set aside one real portion of planting stock per staffed day.
+                if c.world.works.is_some()
+                    && (day - 1) % seasons::YEAR < 90
+                    && self.soil[&site].planted < self.farms[&site].fields
+                    && self.available(site, Seed) == 0
+                {
+                    if let Some(camp) = c.world.camp.as_mut().filter(|camp| camp.stores.seed > 0) {
+                        camp.stores.seed -= 1;
+                        self.deposit(site, Seed, 1, day);
+                    } else if self.use_units(site, Fruit, 1) {
+                        self.deposit(site, Seed, 1, day);
+                    }
+                }
                 self.tend(site, day, hands, c.weather());
             }
             if kind == Farms {

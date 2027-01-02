@@ -138,3 +138,39 @@ fn phase390_each_harvest_debits_the_patch() {
         assert_eq!(camp.forage_home(&city, site, 0), 0);
     }
 }
+
+impl City {
+    /// Fresh vegetables need a fortnight of moist growth. A main harvest
+    /// sustains autumn picking. Unheated fields shut down at first frost.
+    pub(super) fn field_ready(&self, p: &economy::production::Production, id: Id) -> bool {
+        if self.world.works.is_none() {
+            return true;
+        }
+        let since = self.day() - 1;
+        p.soil.get(&id).is_some_and(|s| {
+            s.year == since / seasons::YEAR
+                && (floor(id) == 1 || self.operator(id) == 1 || since % seasons::YEAR < 270)
+                && (s.harvested > 0 || (s.planted > 0 && s.water >= 14))
+        })
+    }
+}
+#[test]
+fn phase391_no_instant_produce() {
+    let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
+    let site = tile(48, 43).unwrap();
+    let mut p = economy::production::Production::default();
+    assert!(city.field_ready(&p, site));
+    city.begin_frontier(0).unwrap();
+    assert!(!city.field_ready(&p, site));
+    p.soil.insert(
+        site,
+        economy::production::Soil {
+            planted: 1,
+            water: 13,
+            ..Default::default()
+        },
+    );
+    assert!(!city.field_ready(&p, site));
+    p.soil.get_mut(&site).unwrap().water += 1;
+    assert!(city.field_ready(&p, site));
+}
