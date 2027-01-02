@@ -5,6 +5,8 @@ use super::*;
 #[serde(deny_unknown_fields)]
 pub struct Works {
     pub sites: BTreeMap<Id, Project>,
+    #[serde(default)]
+    pub wear_minutes: u32,
     #[serde(skip)]
     pub(super) offers: BTreeMap<u64, Id>,
 }
@@ -158,7 +160,31 @@ impl City {
             let project = works.sites.get_mut(&site).unwrap();
             project.workers.push(who);
             if project.delivered == project.timber {
-                let earned = 60;
+                let origin = self
+                    .world
+                    .economy
+                    .residents
+                    .get(&who)
+                    .map_or(camp.site, |r| r.home);
+                let skilled = camp
+                    .people
+                    .get(&who)
+                    .map(|p| p.skill)
+                    .or_else(|| camp.home.memories.get(&who).map(|m| m.skill))
+                    == Some(settlers::Skill::Carpentry);
+                let slope = survey::scout(self, origin % PLANE, site % PLANE, camp.calendar_day())
+                    .map_or(0, |s| s.slope);
+                let travel = (origin % SIDE).abs_diff(site % SIDE)
+                    + (origin % PLANE / SIDE).abs_diff(site % PLANE / SIDE);
+                let equipped = camp.stores.tools > 0;
+                let earned = work_minutes(skilled, equipped, self.weather(), slope, travel);
+                if equipped {
+                    works.wear_minutes += earned;
+                    if works.wear_minutes >= 7200 {
+                        works.wear_minutes -= 7200;
+                        camp.stores.tools -= 1;
+                    }
+                }
                 project.minutes = project.minutes.saturating_add(earned).min(project.required);
             }
             if project.delivered < project.timber {
@@ -298,4 +324,28 @@ fn phase368_stages_require_deliveries_and_effort() {
         p.minutes = p.required * step / 5;
         assert_eq!(p.stage(), step as u8 + 1);
     }
+}
+
+/// Productive minutes at the standard rate. Longer walks displace work.
+fn work_minutes(skilled: bool, tools: bool, weather: &str, slope: u8, travel: u16) -> u32 {
+    let time = 60 - u32::from((travel / 2).min(50));
+    let grade = 100 - u32::from(slope.min(60));
+    let exposure = match weather {
+        "Heavy rain" | "Storm" | "Hard frost" => 60,
+        "Snow" | "Drought" => 80,
+        _ => 100,
+    };
+    let skill = if skilled { 125 } else { 100 };
+    let equipment = if tools { 100 } else { 55 };
+    ((u64::from(time) * u64::from(grade) * exposure * skill * equipment / 100_000_000) as u32)
+        .max(1)
+}
+#[test]
+fn phase369_productive_time() {
+    let base = work_minutes(false, true, "Sunny", 0, 0);
+    assert_eq!(base, 60);
+    assert!(work_minutes(false, false, "Sunny", 0, 0) < base);
+    assert!(work_minutes(false, true, "Storm", 0, 0) < base);
+    assert!(work_minutes(false, true, "Sunny", 40, 30) < base);
+    assert!(work_minutes(true, true, "Sunny", 0, 0) > base);
 }
