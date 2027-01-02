@@ -123,3 +123,5 @@ fn count_children() {
 
 mod shelter;
 pub use shelter::HousingPressure;
+#[cfg(test)]
+mod matrix;
