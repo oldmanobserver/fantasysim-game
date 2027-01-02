@@ -341,3 +341,77 @@ fn phase409_a_shared_meal_has_a_source() {
     assert_eq!(stock[&2], 1);
     assert_eq!(stock.values().sum::<u32>(), 6);
 }
+
+#[test]
+fn phase412_named_households_and_service_costs() {
+    for seed in [3, 46] {
+        for homes in [2u16, 20, 200] {
+            let mut c = City::new(seed, [36, 12, 16, 30, 24]);
+            c.begin_frontier(0).unwrap();
+            // Controlled roster, independent of immigration, paint and construction timing.
+            for n in 0..homes {
+                let front = SIDE * (1 + 3 * (n / 100)) + n % 100;
+                let home = front + SIDE;
+                std::sync::Arc::make_mut(&mut c.network)[front as usize] = front - n % 100;
+                c.world.lots.insert(
+                    home,
+                    Lot {
+                        kind: Homes,
+                        progress: 6,
+                    },
+                );
+                c.world.plots.insert(
+                    home,
+                    Plot {
+                        front,
+                        width: 1,
+                        depth: 1,
+                        reverse: false,
+                    },
+                );
+                c.settle(home, 50 * lives::YEAR);
+                c.settle(home, 50 * lives::YEAR);
+                c.settle(home, 8 * lives::YEAR);
+                c.world
+                    .economy
+                    .stock
+                    .insert(home, if n % 2 == 0 { 8 } else { 0 });
+            }
+            c.total.households = u32::from(homes);
+            c.total.people = 3 * u32::from(homes);
+            c.world.ticks = 30;
+            c.household_round();
+            let r = c.world.village_round.as_ref().unwrap();
+            let lessons = r.work.values().filter(|(k, _)| *k == Kind::Lesson).count();
+            assert_eq!(lessons, usize::from(homes));
+            assert_eq!(
+                c.world.economy.stock.values().sum::<u32>(),
+                u32::from(homes) * 4
+            );
+            assert!(c.valid_round());
+            assert!(r
+                .work
+                .keys()
+                .all(|id| c.world.economy.residents.contains_key(id)));
+            println!(
+                "{} residents / {} provider hours / {:?}",
+                c.total.people,
+                r.work.len(),
+                c.village_report().iter().take(6).collect::<Vec<_>>()
+            );
+        }
+    }
+}
+#[test]
+fn phase412_camp_has_no_institution_mandate() {
+    let mut c = City::new_game(3, [8; 5]);
+    c.world.camp =
+        Some(settlers::Camp::new(settlers::Scenario::Wilderness, &mut c, 6000, 1).unwrap());
+    c.start_frontier().unwrap();
+    assert_eq!(c.register().camping.len(), 6);
+    assert!(c
+        .city_needs()
+        .iter()
+        .filter(|row| matches!(row.action, needs::Plan::Service(_)))
+        .all(|row| row.priority == needs::Priority::Optional));
+}
