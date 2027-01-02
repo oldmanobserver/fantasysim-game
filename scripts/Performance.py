@@ -61,15 +61,19 @@ def stress(package, filters, path):
 
 def ladder(data):
     rows = re.findall(r'LADDER target=(\d+) towns=\d+ start=\d+ p50_us=\d+ p95_us=(\d+)', data)
-    if [int(k) for k,_ in rows] != [100,1000,10000,50000,100000,500000]:
+    if [int(k) for k,_ in rows] != [100,532,1000,5000,10000,50000,100000,500000]:
         raise ValueError("Incomplete population sweep")
     results = {f'serial.{k}.step_us.p95': int(t) for k,t in rows}
     for line in data.splitlines():
         if 'BASELINE {' in line:
             row = json.loads(line.split('BASELINE ')[-1])
             if row['pass']=='repeat':
-                results[row['scenario']+'.step_us.p95'] = row['step_ns'][1]/1000
-    if not all(k+'.step_us.p95' in results for k in ('camp','homestead','metro','match','six')):
+                case = row['scenario']
+                results[case+'.step_us.p95'] = row['step_ns'][1]/1000
+                results[case+'.step_us.p99'] = row['step_ns'][2]/1000
+                for field in ('save_us','restore_us'):
+                    results[case+'.'+field] = row[field]
+    if not all(k+'.step_us.p95' in results for k in ('camp','homestead','metro','match','six','paced_queue')):
         raise ValueError("Missing reference town")
     return results
 

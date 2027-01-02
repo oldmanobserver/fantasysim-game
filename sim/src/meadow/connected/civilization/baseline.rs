@@ -166,12 +166,13 @@ fn reference_worlds() -> Result<(), String> {
 #[ignore = "release scale sweep including a half-million resident research load"]
 fn scale_ladder() -> Result<(), String> {
     sample_town("founders", camp(0)?, None)?;
+    sample_town("paced_queue", paced_queue()?, None)?;
     for rows in [1, 4, 19] {
         let mut city = metro(rows)?;
         for goal in match rows {
             1 => &[100usize][..],
-            4 => &[1000][..],
-            _ => &[10000, 50000, 100000, 500000][..],
+            4 => &[532, 1000][..],
+            _ => &[5000, 10000, 50000, 100000, 500000][..],
         } {
             while (city.total.people as usize) < *goal.min(&10000) && city.world.ticks < 1440 {
                 city.step();
@@ -203,4 +204,26 @@ fn scale_ladder() -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+fn paced_queue() -> Result<City, String> {
+    let mut city = camp(0)?;
+    city.start_frontier()?;
+    for z in [43, 47, 51, 55] {
+        city.edit(tile(24, z).unwrap(), tile(78, z).unwrap(), Road);
+        city.edit(tile(24, z + 1).unwrap(), tile(78, z + 2).unwrap(), Homes);
+    }
+    let waiting = city
+        .world
+        .lots
+        .values()
+        .filter(|lot| lot.kind.road() && !lot.built())
+        .count();
+    assert!(waiting >= 100);
+    println!("QUEUE claimed_road_tiles={waiting}");
+    Ok(city)
+}
+#[test]
+fn phase434_queue_probe() -> Result<(), String> {
+    sample_town("paced_queue", paced_queue()?, None)
 }
