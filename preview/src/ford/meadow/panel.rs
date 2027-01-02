@@ -885,7 +885,10 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                         "Ruined"
                     };
                     format!("{status} / {days} workdays left")
-                } else if let Some(status) = city.construction_status(id) {
+                } else if let Some(status) = city
+                    .project_timeline(id)
+                    .or_else(|| city.construction_status(id))
+                {
                     status
                 } else if l.kind.road() {
                     if network.is_some() {
@@ -938,7 +941,7 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                     };
                     format!("{capacity} places    Local gap {gap}")
                 } else {
-                    "No worker / Connect more homes".into()
+                    "Vacant shift / check hiring and access".into()
                 };
                 if let Some(lines) = city.home_proposal(id) {
                     for (row, text) in lines.iter().enumerate() {

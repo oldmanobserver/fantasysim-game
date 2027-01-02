@@ -413,3 +413,39 @@ impl City {
         });
     }
 }
+
+impl City {
+    /// Report elapsed travel and the actual obstacle rather than an ETA.
+    pub fn arrival_timeline(&self) -> Option<String> {
+        let origin = self.world.settlement_source.as_ref()?;
+        if let Some((h, front, left)) = &origin.road {
+            let elapsed = (24 * h.distance).saturating_sub(*left);
+            let lead = &h.members.values().next()?.name;
+            let state = if self.world.trade.closed {
+                "border closed"
+            } else if self
+                .world
+                .lots
+                .get(front)
+                .is_none_or(|l| !l.built() || !l.kind.road())
+            {
+                "repair crossing"
+            } else if *left == 0 {
+                "waiting for camp"
+            } else {
+                "travelling"
+            };
+            return Some(format!("{lead} / {elapsed} h travelled / {state}"));
+        }
+        let family = origin.waiting.front()?;
+        let lead = &family.members.values().next()?.name;
+        let state = match self.invitation(family) {
+            Ok(_) => "next daily review",
+            Err(reason) => reason,
+        };
+        Some(format!(
+            "{lead} / {state} / {} regional families",
+            origin.waiting.len()
+        ))
+    }
+}

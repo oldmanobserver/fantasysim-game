@@ -27,6 +27,8 @@ pub struct Works {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Project {
+    #[serde(default)]
+    pub opened: Option<u64>,
     pub kind: Use,
     pub owner: Option<u64>,
     pub tiles: u16,
@@ -75,6 +77,7 @@ impl Project {
             workers: Vec::new(),
             paused: false,
             priority: false,
+            opened: None,
         })
     }
 }
@@ -143,6 +146,8 @@ impl City {
             }
             if let std::collections::btree_map::Entry::Vacant(entry) = works.sites.entry(id) {
                 if let Some(project) = self.construction_plan(id) {
+                    let mut project = project;
+                    project.opened = Some(self.world.ticks);
                     entry.insert(project);
                 }
             }

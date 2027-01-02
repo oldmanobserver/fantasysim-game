@@ -460,3 +460,49 @@ fn phase417_interrupt_once() {
     c.restore(&bytes).unwrap();
     assert_eq!(c.world.works.unwrap().history.last, 96);
 }
+
+impl City {
+    pub fn project_timeline(&self, id: Id) -> Option<String> {
+        let p = self.world.works.as_ref()?.sites.get(&id)?;
+        let elapsed = p.opened.map_or_else(
+            || "Earlier".into(),
+            |t| format!("{}h elapsed", self.world.ticks.saturating_sub(t) / 30),
+        );
+        let name = p.workers.first().copied().or(p.owner).map_or_else(
+            || "Unassigned".into(),
+            |id| {
+                self.world
+                    .camp
+                    .as_ref()
+                    .and_then(|c| c.people.get(&id))
+                    .map_or_else(|| self.resident_name(id), |p| p.name.clone())
+            },
+        );
+        let state = if p.paused {
+            "paused".into()
+        } else if p.delivered < p.timber {
+            self.construction_status(id)
+                .unwrap_or_else(|| format!("need {} materials", p.timber - p.delivered))
+        } else if p.workers.is_empty() {
+            "awaiting crew".into()
+        } else {
+            format!(
+                "{} worker-hours left",
+                p.required.saturating_sub(p.minutes).div_ceil(60)
+            )
+        };
+        Some(format!("{name} / {elapsed} / {state}"))
+    }
+}
+#[test]
+fn phase418_no_false_finish_date() {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.begin_frontier(1).unwrap();
+    let mut p = works::Project::plan(Homes, 3, None).unwrap();
+    p.opened = Some(0);
+    c.world.ticks = 300;
+    c.world.works.as_mut().unwrap().sites.insert(3, p);
+    let line = c.project_timeline(3).unwrap();
+    assert!(line.contains("10h elapsed") && line.contains("materials"));
+    assert!(c.arrival_timeline().unwrap().contains("regional"));
+}
