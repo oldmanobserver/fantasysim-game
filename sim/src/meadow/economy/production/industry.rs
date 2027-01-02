@@ -483,12 +483,19 @@ impl Production {
         e: &Economy,
         capacity: &BTreeMap<Id, u32>,
     ) {
+        let mut counters = BTreeMap::<Id, Vec<Id>>::new();
         let mut shops = BTreeMap::<Id, Id>::new();
         for &site in crews.keys() {
             if c.world.lots.get(&site).is_some_and(|l| l.kind == Commerce)
                 && !c.premises(site).closed
             {
                 if let Some(net) = c.freight_district(site) {
+                    if c.world.settlement_source.is_some()
+                        && !crews[&site].is_empty()
+                        && c.world.enterprises.open(site)
+                    {
+                        counters.entry(net).or_default().push(site);
+                    }
                     shops.insert(net, site);
                 }
             }
@@ -498,9 +505,7 @@ impl Production {
             .keys()
             .filter(|h| c.world.lots.get(h).is_some_and(|l| l.kind == Homes))
         {
-            let Some(&shop) = c.freight_district(home).and_then(|net| shops.get(&net)) else {
-                continue;
-            };
+            let net = c.freight_district(home);
             if (u64::from(home) + c.day()).is_multiple_of(14)
                 && !c.world.textiles.clothed(home, c.world.ticks)
             {
@@ -514,8 +519,20 @@ impl Production {
                     if c.coat_days(who) > 0 {
                         continue;
                     }
-                    if !self.settle_sale(&mut c.world.finance, shop, home, Coat, 4) {
-                        break;
+                    if c.world.settlement_source.is_some() {
+                        let stores = net
+                            .and_then(|n| counters.get(&n))
+                            .map_or(&[][..], Vec::as_slice);
+                        if !self.buy_coat(&mut c.world.finance, home, stores) {
+                            continue;
+                        }
+                    } else {
+                        let Some(&shop) = net.and_then(|n| shops.get(&n)) else {
+                            break;
+                        };
+                        if !self.settle_sale(&mut c.world.finance, shop, home, Coat, 4) {
+                            break;
+                        }
                     }
                     c.world
                         .textiles
@@ -811,4 +828,49 @@ fn phase382_no_fabric_no_fitting() {
     assert_eq!(p.orders[&2], 1);
     assert!(p.balanced());
     assert_eq!(p.consumed, 3);
+}
+
+impl Production {
+    fn buy_coat(&mut self, f: &mut finance::Finance, home: Id, stores: &[Id]) -> bool {
+        use orders::ResultOfOrder::*;
+        let outcome = if stores.is_empty() {
+            NoRoute
+        } else if f.households.get(&home).is_none_or(|a| a.cash < 4) {
+            Unaffordable
+        } else if let Some(&seller) = stores
+            .iter()
+            .find(|&&s| self.settle_sale(f, s, home, Coat, 4))
+        {
+            Booked {
+                seller,
+                price: 4,
+                haul: 0,
+            }
+        } else if stores.iter().all(|&s| self.available(s, Coat) == 0) {
+            Stockout
+        } else {
+            Unavailable
+        };
+        let filled = matches!(outcome, Booked { .. });
+        self.enquire(home, Coat, outcome);
+        filled
+    }
+}
+#[test]
+fn phase385_no_crew_no_sale() {
+    let mut c = City::new(46, [1; 5]);
+    let f = &mut c.world.finance;
+    f.households.insert(2, Default::default());
+    f.households.get_mut(&2).unwrap().cash = 8;
+    f.firms.insert(3, Default::default());
+    f.firms.insert(4, Default::default());
+    let mut p = Production::default();
+    p.deposit(4, Coat, 1, 1);
+    assert!(!p.buy_coat(f, 2, &[]));
+    assert!(!p.buy_coat(f, 2, &[3]));
+    assert!(p.buy_coat(f, 2, &[3, 4]));
+    assert!(!p.buy_coat(f, 2, &[3, 4]));
+    assert_eq!(f.households[&2].cash, 4);
+    assert_eq!(p.sales, 4);
+    assert!(p.balanced());
 }

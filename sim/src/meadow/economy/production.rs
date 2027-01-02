@@ -724,6 +724,10 @@ impl Production {
                 && c.world.enterprises.open(job)
                 && !c.riding(id)
                 && !c.on_duty(id)
+                && (c.world.settlement_source.is_none()
+                    || (c.can_work(id, r.ancestry)
+                        && !c.recovering(id)
+                        && !self.hauls.contains_key(&id)))
             {
                 crews.entry(job).or_default().push(id);
             }
