@@ -387,3 +387,11 @@ fn first_street_control() {
         assert_eq!(after, c.register());
     }
 }
+
+impl Origin {
+    pub fn incoming_people(&self) -> usize {
+        self.road
+            .as_ref()
+            .map_or(0, |(party, _, _)| party.members.len())
+    }
+}

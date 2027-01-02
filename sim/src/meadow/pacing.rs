@@ -118,3 +118,6 @@ fn count_children() {
         assert_eq!(c.children_by_origin()[&roots], [0, 0, 2]);
     }
 }
+
+mod shelter;
+pub use shelter::HousingPressure;

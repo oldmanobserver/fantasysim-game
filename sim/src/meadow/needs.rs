@@ -231,19 +231,37 @@ impl City {
         } = self.planning_totals(None);
         let waiting = self.world.society.waiting_families();
         let population = d.people;
-        let (priority, reason) = if waiting > 0 {
-            (Shortage, format!("Families waiting   {waiting}"))
-        } else if extra > 0 {
-            (Shortage, format!("Extra beds needed   {extra}"))
-        } else if population == 0 {
-            (Consider, "Zone beside a road".into())
-        } else if beds == population {
-            (Consider, "All beds occupied".into())
-        } else {
-            (Covered, format!("{population} of {beds} beds used"))
-        };
+        let pressure = self
+            .world
+            .settlement_source
+            .as_ref()
+            .map(|_| self.housing_pressure());
+        let (priority, reason) =
+            if let Some(r) = pressure.filter(|r| r.campers > 0 || r.displaced > 0) {
+                if r.unplaced() > 0 {
+                    (
+                        Shortage,
+                        format!("Families needing plots   {}", r.unplaced()),
+                    )
+                } else {
+                    (Consider, "Waiting for completion".into())
+                }
+            } else if waiting > 0 {
+                (Shortage, format!("Families waiting   {waiting}"))
+            } else if extra > 0 {
+                (Shortage, format!("Extra beds needed   {extra}"))
+            } else if population == 0 {
+                (Consider, "Zone beside a road".into())
+            } else if beds == population {
+                (Consider, "All beds occupied".into())
+            } else {
+                (Covered, format!("{population} of {beds} beds used"))
+            };
         rows.push(Need{category:category(Homes),priority,reason,detail:format!("Families waiting   {waiting}     Extra beds needed   {extra}     Under construction   {building}"),action:Plan::Zone(Homes)});
 
+        if let Some(r) = pressure {
+            rows[0].detail=format!("Camp {} / Exposed {} / Displaced {} / Pending {} / Extra beds {} / First lease districts {} / In transit {}",r.campers,r.exposed,r.displaced,r.pending,r.overcrowded_beds,r.independent_districts,r.traveling);
+        }
         for (i, kind) in SERVICES.into_iter().enumerate() {
             let ServiceTotals {
                 capacity,
