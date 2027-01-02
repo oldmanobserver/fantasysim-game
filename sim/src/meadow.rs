@@ -1061,6 +1061,7 @@ impl City {
         }
         mark("neighbours");
         self.world.ticks += 1;
+        self.receive_founders();
         if self.world.ticks.is_multiple_of(30) {
             self.advance_arrivals();
             if let Some(mut camp) = self.world.camp.take() {
@@ -1108,6 +1109,12 @@ impl City {
             let Some(key) = self.district(id) else {
                 continue;
             };
+            if l.kind == Homes
+                && l.progress == 5
+                && !self.can_settle(id, self.world.plots[&id], true)
+            {
+                continue;
+            }
             if l.kind == Homes && l.progress == 5 {
                 if let Some(m) = &mut self.world.finance.housing {
                     if m.unavailable(id, self.world.ticks) {
@@ -1135,6 +1142,9 @@ impl City {
                     && l.kind == Homes
                     && p.cells(id).iter().any(|i| reserved.contains(i))
                 {
+                    continue;
+                }
+                if l.kind == Homes && !self.can_settle(id, p, false) {
                     continue;
                 }
                 let front_net = self.network[p.front as usize];

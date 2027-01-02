@@ -359,7 +359,8 @@ impl City {
                 changed = true;
             }
             // Review local vacancies each season. Births take priority.
-            else if day >= u64::from(YEAR)
+            else if self.world.settlement_source.is_none()
+                && day >= u64::from(YEAR)
                 && (day + u64::from(home) * 17).is_multiple_of(u64::from(YEAR) / 4)
                 && hiring_market
                 && s.population.deaths > s.population.settlers

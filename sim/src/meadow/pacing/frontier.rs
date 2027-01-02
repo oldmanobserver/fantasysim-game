@@ -268,3 +268,92 @@ fn road_closure_preserves_people() {
     );
     assert_eq!(c.register().camping.len(), 6);
 }
+impl City {
+    pub fn start_frontier(&mut self) -> Result<(), String> {
+        let count = match self.world.camp.as_ref().map(|c| c.scenario) {
+            Some(Scenario::Wilderness | Scenario::Sponsored) => 0,
+            _ => 120,
+        };
+        self.begin_frontier(count)
+    }
+    pub(in crate::meadow) fn receive_founders(&mut self) {
+        if self.world.settlement_source.is_none()
+            || self.world.camp.is_some()
+            || !self.world.economy.residents.is_empty()
+        {
+            return;
+        }
+        let Some(site) = self
+            .world
+            .lots
+            .iter()
+            .filter(|(i, l)| **i < PLANE && l.kind.road())
+            .flat_map(|(&i, _)| adjacent(i))
+            .find(|i| !river_tile(*i) && !self.world.lots.contains_key(i))
+        else {
+            return;
+        };
+        let mut town = Self::new(self.world.seed, self.capacity);
+        if let Ok(mut c) = Camp::assemble(Scenario::Homesteaders, &mut town, site, 1, 2, false) {
+            let base = self.world.economy.next_id;
+            c.people = std::mem::take(&mut c.people)
+                .into_iter()
+                .map(|(id, mut p)| {
+                    p.family += base;
+                    (id + base, p)
+                })
+                .collect();
+            self.world.economy.next_id += 6;
+            self.world.camp = Some(c);
+        }
+    }
+    pub(in crate::meadow) fn can_settle(&self, id: Id, p: Plot, completion: bool) -> bool {
+        if self.world.settlement_source.is_none() {
+            return true;
+        }
+        let Some(c) = self.world.camp.as_ref() else {
+            return false;
+        };
+        let Some(head) = c.people.values().next() else {
+            return false;
+        };
+        let rule = self.zone_rule(id);
+        let family = c.people.values().filter(|s| s.family == head.family);
+        let size = family.clone().count();
+        if size > p.sleeping_bays(self.world.family_plots) as usize
+            || family.clone().any(|s| !rule.eligible(s.ancestry))
+        {
+            return false;
+        }
+        if completion {
+            return c.village.loan.is_none()
+                && (size < c.people.len() || c.cargo == Default::default());
+        }
+        let pending = self
+            .world
+            .plots
+            .keys()
+            .filter(|i| self.world.lots[i].kind == Homes && !self.world.lots[i].built())
+            .count();
+        pending
+            < c.people
+                .values()
+                .map(|s| s.family)
+                .collect::<BTreeSet<_>>()
+                .len()
+    }
+}
+#[test]
+fn founding_sources() {
+    for scenario in Scenario::ALL {
+        let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+        c.world.camp = Some(Camp::assemble(scenario, &mut c, 5380, 1, 2, false).unwrap());
+        c.start_frontier().unwrap();
+        assert_eq!(
+            c.world.settlement_source.as_ref().unwrap().waiting() == 0,
+            scenario == Scenario::Wilderness
+        );
+        let bytes = c.encode().unwrap();
+        c.restore(&bytes).unwrap();
+    }
+}
