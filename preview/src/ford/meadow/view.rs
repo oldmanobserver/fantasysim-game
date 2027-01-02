@@ -959,6 +959,11 @@ fn flat_brush(g: &Meadow) -> Mesh {
             outline(&mut m, i, [0.05, 0.93, 1.])
         }
     }
+    if !g.guided() && g.layer == 0 {
+        for &id in &g.timing.sketch {
+            outline(&mut m, id, [0.6, 0.5, 1.]);
+        }
+    }
     if g.hover.is_some_and(|i| g.city.estate_at(i).is_some())
         && matches!(g.tool, Inspect | Erase)
         && g.build.is_none()

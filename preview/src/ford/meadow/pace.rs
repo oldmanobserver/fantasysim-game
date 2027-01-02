@@ -115,6 +115,7 @@ pub(super) struct Meter {
     periods: [f64; 4],
     recorded: [bool; 5],
     wait: Option<Stop>,
+    pub(super) sketch: Vec<Id>,
 }
 impl Meadow {
     pub(super) fn measure_time(&mut self, dt: f32) {
@@ -215,6 +216,13 @@ struct Stop {
 impl Meadow {
     pub(super) fn wait_key(&mut self, key: KeyCode) -> bool {
         use KeyCode::*;
+        if key == Digit0 {
+            self.timing.sketch.clear();
+            self.message = "Draft cleared".into();
+            self.mark = true;
+            self.hud = true;
+            return true;
+        }
         if !matches!(key, Digit1 | Digit2 | Digit3 | Digit4 | Digit5) {
             return false;
         }
@@ -415,5 +423,42 @@ fn phase423_candidates_keep_event_order() -> Result<(), String> {
             assert!(g.rate_label().contains('/'));
         }
     }
+    Ok(())
+}
+
+impl Meadow {
+    pub(super) fn sketch(&mut self, a: Id, b: Id) {
+        let cells = if self.shaped() {
+            let plan = self.city.road_plan(&self.knots(b), self.tool);
+            self.path.clear();
+            plan.path
+        } else {
+            area(a, b, self.tool)
+        };
+        self.message = format!(
+            "Draft only   {} tiles / Ctrl+0 clears / drag normally to build",
+            cells.len()
+        );
+        self.timing.sketch = cells;
+        self.hud = true;
+        self.mark = true;
+    }
+}
+#[test]
+fn phase424_sketch_stays_out_of_the_world() -> Result<(), String> {
+    let mut g = Meadow::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
+    let mut control = g.city.clone();
+    for kind in [Road, Homes, Farms] {
+        g.tool = kind;
+        g.sketch(tile(43, 46).unwrap(), tile(48, 46).unwrap());
+        assert_eq!(g.timing.sketch.len(), 6);
+        assert!(g.city.encode()? == control.encode()?);
+        g.wait_key(KeyCode::Digit0);
+        assert!(g.timing.sketch.is_empty());
+    }
+    g.paused = false;
+    g.tick(1.);
+    control.step();
+    assert!(g.city.encode()? == control.encode()?);
     Ok(())
 }

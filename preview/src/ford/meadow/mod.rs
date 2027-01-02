@@ -1664,6 +1664,17 @@ impl Meadow {
         } else if let (Some(a), Some(b)) = (self.stroke.take(), self.hit()) {
             if self.guided() {
                 self.finish_lesson_stroke(a, b);
+            } else if self.control
+                && self.layer == 0
+                && self.build.is_none()
+                && self.estate.is_none()
+                && self.facility.is_none()
+                && matches!(
+                    self.tool,
+                    Road | Stone | Homes | Farms | Industry | Commerce
+                )
+            {
+                self.sketch(a, b);
             } else {
                 self.commit(a, b);
             }
