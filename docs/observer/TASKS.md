@@ -1,5 +1,11 @@
 # Fantasy Observer | Session tracker
 
+## Settlement pacing AQ through AZ | 1 January 2027
+
+Phases 357–436 begin at db73ecd. See docs/observer/PacingMatrix.md and AY-First-Street-Playtest.md. New unguided towns opt into sim/src/meadow/pacing, works, provisions and briefing. The short guided street in preview/src/ford/meadow uses actual labor and preserves the two original families. In the report reconstruction the same six founders remain at tick 332. Thirty controlled towns yielded Day 90 medians of 9, 54 and 59 people. At year five on seed 46 the moderate layout had 52 housed and 10 waiting. Keep displacement and Haven returns separate in future tuning.
+
+Hold public rollout. Confirm first-time controls, narrator output, motion, winter travel and housing recovery on real maps. Check automatic guardians during succession, independent source economies, worksite wages and visuals, barter, clinic inventory and local services. Keep 24x and 48x experimental. The release workspace passed 1,255 tests with 62 ignored. Separate release tests cover the 90-day matrix and five years. The final Day 1 gate passed separately. Review local target/lesson-review, target/az-evidence and target/trafficAZ.log. Milestone executables through AY passed 18 visit captures each. Rebuild AZ after this commit. The adjacent junction work remains separate.
+
 ## Both families in the first cottages | 1 January 2027
 
 Game b11005c through 93e9746. Sibling content 5caf9e4 unchanged. In preview/src/ford/meadow, 208af1c restores Kokoro af_heart for arrival (scripts/Render-Voice.py, clip 699), 6db9d6b clears the Civic panel and 93e9746 updates clips 605–606, home.rs, tutorial/settlement.rs, home/tests.rs and Alder-Vale.md. The original zone fits two households. The last family needed to unload before competing for housing. Tutorial Map simulates the prior camp day and waits for both moves. Free Play unchanged.

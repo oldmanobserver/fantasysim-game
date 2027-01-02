@@ -262,3 +262,42 @@ fn phase420_report_replay_and_reference_district() -> Result<(), String> {
     );
     Ok(())
 }
+
+/// The historical trace records user edits, not all fields of a saved game.
+/// Check the complete arrival balance at each observed timestamp.
+#[test]
+fn phase436_report_release_gate() -> Result<(), String> {
+    let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
+    city.world.family_plots = true;
+    city.start_residential_growth();
+    city.start_frontier()?;
+    let mut original = None;
+    for t in 0..332 {
+        for &(_, kind, a, b) in EDITS.iter().filter(|e| e.0 == t) {
+            city.edit(a, b, kind);
+        }
+        city.step();
+        if [60, 120, 180, 240, 300, 332].contains(&(t + 1)) {
+            let people = city.register();
+            let ids = people.present();
+            assert_eq!(ids.len(), 6);
+            assert_eq!(&ids, original.get_or_insert_with(|| ids.clone()));
+            assert_eq!(city.world.settlement_source.as_ref().unwrap().arrived, 0);
+            println!(
+                "Tick {} present {} housed {} homes {} open {:?} pending {:?} pupils {} missed {}",
+                t + 1,
+                ids.len(),
+                people.housed.len(),
+                city.total.households,
+                city.total.open,
+                city.total.pending,
+                city.total.pupils,
+                city.world.economy.relief.missed
+            );
+        }
+    }
+    let saved = city.encode()?;
+    city.restore(&saved)?;
+    assert_eq!(Some(city.register().present()), original);
+    Ok(())
+}
