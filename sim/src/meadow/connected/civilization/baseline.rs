@@ -227,3 +227,82 @@ fn paced_queue() -> Result<City, String> {
 fn phase434_queue_probe() -> Result<(), String> {
     sample_town("paced_queue", paced_queue()?, None)
 }
+
+#[test]
+fn phase435_journey_smoke() -> Result<(), String> {
+    journey(1)
+}
+#[test]
+#[ignore = "Full winter review, use release with a fresh evidence directory"]
+fn phase435_journey_winter() -> Result<(), String> {
+    journey(360)
+}
+fn journey(days: u32) -> Result<(), String> {
+    let mut city = City::new_game(46, CAP);
+    city.world.camp = Some(Camp::new(
+        Scenario::Homesteaders,
+        &mut city,
+        tile(38, 48).unwrap(),
+        1,
+    )?);
+    let founder = *city
+        .world
+        .camp
+        .as_ref()
+        .unwrap()
+        .people
+        .keys()
+        .next()
+        .unwrap();
+    city.world.family_plots = true;
+    city.start_residential_growth();
+    city.start_frontier()?;
+    for (a, b, k) in [
+        (5747, 5762, Road),
+        (5871, 6120, Homes),
+        (5375, 5625, Farms),
+        (5630, 5632, Commerce),
+    ] {
+        city.edit(a, b, k);
+    }
+    let mut first = None;
+    for day in 1..=days {
+        for _ in 0..720 {
+            city.step();
+            if first.is_none() && city.world.ticks.is_multiple_of(30) {
+                first = city.world.lots.iter().find_map(|(&id, lot)| {
+                    (matches!(lot.kind, Commerce | Industry | Farms) && lot.progress > 0)
+                        .then_some(id)
+                });
+            }
+        }
+        if day == 1 || day % 30 == 0 || day == days {
+            let pop = city.register();
+            let firm = first.map(|site| (site, city.investment_report(site)));
+            let place = if pop.camping.contains(&founder) {
+                "camp"
+            } else if pop.housed.contains(&founder) {
+                "housed"
+            } else {
+                "absent"
+            };
+            let bytes = city.encode()?;
+            println!(
+                "JOURNEY {}",
+                json!({"day":day,"clock":city.world.ticks,"founder":founder,"place":place,"firm":firm,"village":city.village_report(),"homes":city.total.households,"people":pop.present().len(),"bytes":bytes.len()})
+            );
+            let mut restored = city.clone();
+            restored.restore(&bytes)?;
+            assert_eq!(restored.register(), pop);
+            assert!(restored.world == city.world);
+            if let Some(dir) = std::env::var_os("PACING_EVIDENCE") {
+                use std::io::Write;
+                let path = std::path::PathBuf::from(dir).join(format!("journey-{day}.save"));
+                std::fs::File::create_new(path)
+                    .and_then(|mut f| f.write_all(&bytes))
+                    .map_err(|e| e.to_string())?;
+            }
+        }
+    }
+    Ok(())
+}
