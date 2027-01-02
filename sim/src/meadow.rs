@@ -375,6 +375,8 @@ pub struct World {
     pub camp: Option<settlers::Camp>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub settlement_source: Option<pacing::Origin>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    village_round: Option<pacing::Round>,
     pub seed: u32,
     pub ticks: u64,
     pub economy: Economy,
@@ -410,6 +412,7 @@ impl City {
                 works: None,
                 camp: None,
                 settlement_source: None,
+                village_round: None,
                 capital: Default::default(),
                 journey: None,
                 pioneers: None,
@@ -1083,6 +1086,9 @@ impl City {
         mark("neighbours");
         self.world.ticks += 1;
         self.receive_founders();
+        if self.world.settlement_source.is_some() && self.world.ticks % 720 == 30 {
+            self.household_round();
+        }
         if self.world.ticks.is_multiple_of(30) {
             self.advance_arrivals();
             if let Some(mut camp) = self.world.camp.take() {
@@ -1369,6 +1375,7 @@ impl City {
             || !candidate.valid_legacy()
             || !candidate.valid_banking()
             || !candidate.valid_careers()
+            || !candidate.valid_round()
             || !candidate.valid_wealth()
             || !candidate.valid_justice()
             || !candidate.valid_textiles()

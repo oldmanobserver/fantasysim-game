@@ -4,6 +4,7 @@ mod baseline;
 mod village;
 use super::*;
 use std::collections::BTreeSet;
+pub(super) use village::Round;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Register {

@@ -108,6 +108,7 @@ impl City {
     pub(super) fn on_duty(&self, id: u64) -> bool {
         let d = &self.world.defense;
         self.recovering(id)
+            || self.helping_neighbor(id)
             || d.active && (d.team.contains(&id) || d.evacuation && d.civilians.contains(&id))
     }
     // A staffed district can organize its own drill. Explicit player orders take precedence.

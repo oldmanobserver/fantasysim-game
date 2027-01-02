@@ -297,6 +297,7 @@ impl City {
         if tick % 720 != 480 || tick <= self.world.careers.last_tick {
             return;
         }
+        let family_lessons = self.family_lessons();
         let mut seats = self.learning_places();
         let schools = self.school_or_clinic(School);
         let mut learners = Vec::new();
@@ -311,7 +312,12 @@ impl City {
                 && !self.on_duty(id)
                 && !person.blocked
                 && !(adult && self.world.society.care_interrupted(person.home));
+            let taught = pupil && family_lessons.contains(&id);
             let record = self.world.careers.records.entry(id).or_default();
+            if taught {
+                record.lessons = (record.lessons + 1).min(35);
+                continue;
+            }
             if let Some(index) = employed {
                 record.practice[index] = record.practice[index].saturating_add(1).min(70);
             }
