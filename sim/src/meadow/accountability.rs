@@ -102,6 +102,9 @@ impl City {
         if let Some(c) = &w.camp {
             report.push(c.summary());
         }
+        if w.settlement_source.is_some() {
+            report.extend(self.village_report());
+        }
         report
     }
 }

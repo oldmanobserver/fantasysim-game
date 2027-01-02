@@ -1,6 +1,7 @@
 //! Settlement growth, with explicit sources and destinations.
 #[cfg(test)]
 mod baseline;
+mod village;
 use super::*;
 use std::collections::BTreeSet;
 
