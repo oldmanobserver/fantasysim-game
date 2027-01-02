@@ -99,6 +99,7 @@ fn landing(c: &mut Board, m: &Menu) {
     }
     add(c, y + 55., "Settings", Go(Tab(0)));
     add(c, y + 110., "Quit", Quit);
+    c.center(mid, top + h - 29., 0, env!("OBSERVER_VERSION"), SOFT);
 }
 impl Meadow {
     pub(in super::super) fn home_draw(&mut self) -> Vec<[f32; 6]> {

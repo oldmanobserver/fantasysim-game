@@ -1,1 +1,25 @@
 101 ICON "observer.ico"
+
+#include "version.h"
+1 VERSIONINFO
+ FILEVERSION OBSERVER_NUMBERS
+ PRODUCTVERSION OBSERVER_NUMBERS
+ FILEOS 0x40004L
+ FILETYPE 1
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "Fantasy Observer"
+            VALUE "FileVersion", OBSERVER_FILE
+            VALUE "ProductName", "Fantasy Observer"
+            VALUE "ProductVersion", OBSERVER_PRODUCT
+            VALUE "OriginalFilename", "fantasy-observer.exe"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
