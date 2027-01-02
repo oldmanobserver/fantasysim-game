@@ -506,3 +506,17 @@ fn phase418_no_false_finish_date() {
     assert!(line.contains("10h elapsed") && line.contains("materials"));
     assert!(c.arrival_timeline().unwrap().contains("regional"));
 }
+
+#[test]
+fn phase419_briefing_quotes_civic_costs() {
+    let c = City::new_game(46, [36, 12, 16, 30, 24]);
+    let rows = c.briefing();
+    assert!(rows.windows(2).all(|w| w[0].urgency <= w[1].urgency));
+    assert_eq!(
+        rows.iter()
+            .find(|a| a.row.action == Plan::Zone(Clinic))
+            .unwrap()
+            .price,
+        finance::cost(Clinic)
+    );
+}

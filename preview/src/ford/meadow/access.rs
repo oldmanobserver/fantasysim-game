@@ -25,7 +25,7 @@ pub(super) struct Menu {
     german: bool,
     pub(super) bells: bells::Bells,
     pub(super) still: bool,
-    focus: Option<Button>,
+    pub(super) focus: Option<Button>,
     advisor: alerts::Advisor,
 }
 #[derive(Clone, Copy, PartialEq)]
@@ -33,6 +33,7 @@ pub(super) enum Action {
     Field(field::Op),
     Captions,
     MoneyGuide(usize),
+    CouncilPlan(observer_sim::meadow::needs::Plan),
     Sports,
     Train(Sport),
     EndPractice,
@@ -77,6 +78,47 @@ impl Meadow {
         self.stroke = None;
         match a {
             Field(o) => self.field_act(o),
+            CouncilPlan(plan) => {
+                use observer_sim::meadow::{briefing::Remedy, needs::Plan};
+                let Some(a) = self
+                    .city
+                    .briefing()
+                    .into_iter()
+                    .find(|a| a.row.action == plan)
+                else {
+                    return;
+                };
+                let b = match a.remedy {
+                    Remedy::Hire => Button::Tray(19),
+                    Remedy::Restock | Remedy::Relief => {
+                        Button::Lantern(lantern::Command::Page(lantern::Tab::Food))
+                    }
+                    Remedy::Funding => Button::Tray(6),
+                    Remedy::Repair | Remedy::Prioritize => {
+                        let target = match plan {
+                            Plan::Zone(k) => self.city.world.lots.iter().find_map(|(&id, l)| {
+                                (l.kind == k
+                                    && if a.remedy == Remedy::Repair {
+                                        self.city.disaster_work(id).is_some()
+                                    } else {
+                                        l.progress > 0 && !l.built()
+                                    })
+                                .then_some(id)
+                            }),
+                            _ => None,
+                        };
+                        target.map_or(Button::Tool(Inspect), Button::Locate)
+                    }
+                    Remedy::Route => Button::Tool(Road),
+                    _ => match plan {
+                        Plan::Zone(k) => Button::Tool(k),
+                        Plan::Castle(k) => Button::Estate(k),
+                        Plan::Service(k) => Button::Facility(k),
+                    },
+                };
+                self.access.focus = None;
+                self.act(b);
+            }
             MoneyGuide(n) => {
                 self.access.money = (n < 12).then_some(n);
                 self.access.focus = None;

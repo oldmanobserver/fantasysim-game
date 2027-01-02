@@ -36,6 +36,9 @@ fn status(row: &Need) -> (&'static str, [f32; 3]) {
 }
 
 pub(in crate::ford::meadow) fn draw_needs(c: &mut Canvas<Button>, g: &Meadow) {
+    if g.city.world.works.is_some() {
+        return draw_briefing(c, g);
+    }
     let rows = g.city.city_needs();
     let x = 654.;
     ribbon::frame(c, [x, 64., 612., 526.]);
@@ -192,4 +195,133 @@ fn city_needs_buttons_open_tools_from_both_menus() -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+fn draw_briefing(c: &mut Canvas<Button>, g: &Meadow) {
+    use observer_sim::meadow::briefing::{Remedy, Urgency};
+    let city = &g.city;
+    let x = 654.;
+    ribbon::frame(c, [x, 64., 612., 526.]);
+    let f = &city.world.finance;
+    c.text(x + 14., 75., 1, "City needs", GOLD);
+    let net = if f.booked_day() > 0 {
+        format!("Last day {:+} / 7d estimate {:+}", f.net, f.weekly_net())
+    } else {
+        format!("Cash {} / first day open", f.cash)
+    };
+    c.fitted(x + 126., 77., 251., 0, &net, WHITE);
+    c.button([x + 386., 71., 87., 26.], "Homes", Tray(18), false);
+    c.button(
+        [x + 478., 71., 121., 26.],
+        "F1 Field Guide",
+        Access(access::Action::Guide),
+        false,
+    );
+    for (dx, t) in [
+        (14., "Need"),
+        (126., "Urgency"),
+        (252., "Evidence"),
+        (409., "Build"),
+        (469., "Next action"),
+    ] {
+        c.text(x + dx, 105., 0, t, SOFT);
+    }
+    let rows = city.briefing();
+    let mut focus = None;
+    let mut count = 0;
+    for a in rows
+        .iter()
+        .filter(|a| a.urgency != Urgency::Optional || matches!(a.row.action, Plan::Castle(_)))
+    {
+        let y = 126. + count as f32 * 28.;
+        let b = Access(access::Action::CouncilPlan(a.row.action));
+        let hover =
+            (x + 10. ..x + 602.).contains(&g.cursor.0) && (y..y + 27.).contains(&g.cursor.1);
+        let active = g.access.focus == Some(b) || hover;
+        if active {
+            focus = Some(a);
+        }
+        let tint = match a.urgency {
+            Urgency::Critical => RED,
+            Urgency::Shortage | Urgency::Emerging => GOLD,
+            Urgency::Investment => WHITE,
+            _ => SOFT,
+        };
+        c.panel(
+            [x + 9., y, 594., 27.],
+            if active || count % 2 == 0 { PANEL } else { BG },
+        );
+        c.fitted(x + 14., y + 6., 106., 0, a.row.category, WHITE);
+        c.fitted(x + 126., y + 6., 120., 0, a.urgency.label(), tint);
+        c.fitted(x + 252., y + 6., 149., 0, &a.row.reason, WHITE);
+        let price = if a.price > 0 {
+            a.price.to_string()
+        } else {
+            "-".into()
+        };
+        c.fitted(x + 409., y + 6., 46., 0, &price, GOLD);
+        let label = if matches!(a.remedy, Remedy::Develop | Remedy::Monitor) {
+            shortcut(a.row.action).1
+        } else {
+            a.remedy.label()
+        };
+        c.button([x + 462., y, 136., 26.], label, b, active);
+        count += 1;
+    }
+    let history = city.food_history();
+    let travel = city.arrival_timeline();
+    if count < 14 {
+        let y = 128. + count as f32 * 28.;
+        for (i, line) in travel
+            .into_iter()
+            .chain(history)
+            .take(14 - count)
+            .enumerate()
+        {
+            c.fitted(x + 14., y + i as f32 * 28., 577., 0, &line, SOFT);
+        }
+    }
+    c.panel([x + 9., 527., 594., 53.], PANEL);
+    if let Some(a) = focus.or_else(|| rows.first()) {
+        c.fitted(
+            x + 15.,
+            531.,
+            580.,
+            0,
+            &format!(
+                "{} / {} / {}",
+                a.row.category,
+                a.urgency.label(),
+                a.row.reason
+            ),
+            GOLD,
+        );
+        for (i, line) in a.row.detail.lines().take(2).enumerate() {
+            c.fitted(x + 15., 548. + 16. * i as f32, 580., 0, line, WHITE);
+        }
+    }
+}
+#[test]
+fn phase419_field_guide_and_advice_targets() {
+    let t=serde_json::from_str(r#"{"schema_version":1,"id":"terrain.preview.valley","seed":46,"side_samples":33,"spacing_cm":100}"#).unwrap();
+    let mut g = Meadow::new(&t);
+    g.city.enable_works();
+    g.act(Tray(5));
+    super::draw(&mut g);
+    let buttons: Vec<_> = g
+        .buttons
+        .iter()
+        .filter(|(_, b)| matches!(b, Access(access::Action::CouncilPlan(_))))
+        .copied()
+        .collect();
+    assert!(!buttons.is_empty());
+    for ([x, y, w, h], a) in buttons {
+        assert!(x + w < 1280. && y + h < 527.);
+        g.cursor = (x + w / 2., y + h / 2.);
+        assert!(g.button() == Some(a));
+    }
+    assert!(g
+        .buttons
+        .iter()
+        .any(|(_, b)| *b == Access(access::Action::Guide)));
 }
