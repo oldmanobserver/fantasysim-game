@@ -294,6 +294,9 @@ impl City {
         if let Some(r) = pressure {
             rows[0].detail=format!("Camp {} / Exposed {} / Displaced {} / Pending {} / Extra beds {} / First lease districts {} / In transit {}",r.campers,r.exposed,r.displaced,r.pending,r.overcrowded_beds,r.independent_districts,r.traveling);
         }
+        if self.world.works.is_some() {
+            rows[0].detail = self.housing_balance(beds, extra, building);
+        }
         for (i, kind) in SERVICES.into_iter().enumerate() {
             let ServiceTotals {
                 capacity,
@@ -341,6 +344,11 @@ impl City {
                 }
             } else {
                 format!("Capacity   {capacity}     Staffed sites   {} of {}     Under construction   {}     Districts short   {gaps}",d.staffed[i],d.open[i],d.pending[i])
+            };
+            let detail = if self.world.works.is_some() {
+                self.service_balance(i, &services[i])
+            } else {
+                detail
             };
             rows.push(Need {
                 category: category(kind),

@@ -140,3 +140,90 @@ fn phase414_harm_beats_investment() {
     c.world.economy.relief.missed = 0;
     assert!(c.briefing().iter().all(|a| a.urgency != Urgency::Critical));
 }
+
+impl City {
+    pub(super) fn service_balance(&self, i: usize, s: &needs::ServiceTotals) -> String {
+        let first = format!(
+            "Open {} / staffed {} / queued {} / extra sites {}",
+            s.open, s.staffed, s.queued, s.need
+        );
+        let second = if i == 0 {
+            let r = self.provision_audit();
+            format!(
+                "Short homes {} / missed {} / carts {} / baskets {}",
+                r.short_homes, r.missed, r.freight, r.baskets
+            )
+        } else {
+            let measure = if i == 4 { "Pupils" } else { "People" };
+            format!(
+                "{measure} {} / nominal {} / usable {} / local gap {}",
+                s.demand,
+                s.nominal,
+                s.capacity,
+                s.demand.saturating_sub(s.covered)
+            )
+        };
+        format!("{first}\n{second}")
+    }
+    pub(super) fn housing_balance(&self, beds: u32, extra: u32, building: u32) -> String {
+        let h = self.housing_pressure();
+        let crowded = self
+            .world
+            .economy
+            .residents
+            .iter()
+            .find(|(_, r)| self.family(r.home).0 > self.household_room(r.home));
+        let first = if let Some((&id, r)) = crowded {
+            let n = self.family(r.home).0 - self.household_room(r.home);
+            format!(
+                "{} at {},{} / {n} beds short",
+                self.resident_name(id),
+                r.home % SIDE,
+                r.home % PLANE / SIDE
+            )
+        } else if let Some(camp) = self.world.camp.as_ref().filter(|c| !c.people.is_empty()) {
+            let reservations = self.planned_families(camp);
+            let p = camp
+                .people
+                .values()
+                .find(|p| !reservations.values().any(|f| *f == p.family))
+                .unwrap_or_else(|| camp.people.values().next().unwrap());
+            let claim = reservations
+                .iter()
+                .find(|(_, f)| **f == p.family)
+                .map_or_else(
+                    || "no plot reserved".into(),
+                    |(&id, _)| format!("reserved {},{}", id % SIDE, id % PLANE / SIDE),
+                );
+            format!("{} / {claim} / {} waiting", p.name, h.unplaced())
+        } else {
+            format!("Beds {beds} / extra needed {extra} / building {building}")
+        };
+        let empty =
+            beds.saturating_sub((self.world.economy.residents.len() as u32).saturating_sub(extra));
+        format!(
+            "{first}\nSpare beds {empty} / building {building} / reserved {} / unplaced {}",
+            h.pending,
+            h.unplaced()
+        )
+    }
+}
+#[test]
+fn phase415_count_reserved_homes() {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    let camp = settlers::Camp::new(
+        settlers::Scenario::Homesteaders,
+        &mut c,
+        tile(48, 43).unwrap(),
+        1,
+    )
+    .unwrap();
+    c.world.camp = Some(camp);
+    c.begin_frontier(0).unwrap();
+    let h = c.housing_balance(0, 0, 0);
+    assert!(h.contains("Mira") && h.contains("unplaced 2"), "{h}");
+    let mut s = needs::ServiceTotals::default();
+    s.demand = 31;
+    s.covered = 30;
+    assert!(c.service_balance(3, &s).contains("gap 1"));
+}
