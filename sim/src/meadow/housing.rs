@@ -610,8 +610,11 @@ fn displaced_family_takes_a_served_plot() {
     }
     let id = *c.world.society.population.families.keys().next().unwrap();
     let n = c.family(id).0;
+    let before = c.register();
     assert!(c.edit(id, id, Erase) > 0);
     assert!(c.world.society.awaiting());
+    assert_eq!(before.present(), c.register().present());
+    assert_eq!(c.register().waiting.len(), n as usize);
     let mut restored = c.clone();
     restored.restore(&c.encode().unwrap()).unwrap();
     for city in [&mut c, &mut restored] {
@@ -773,6 +776,13 @@ impl Society {
         } else {
             "Camp funding enabled."
         }
+    }
+    pub(in crate::meadow) fn waiting_people(&self) -> impl Iterator<Item = u64> + '_ {
+        self.population
+            .housing
+            .waiting
+            .iter()
+            .flat_map(|g| g.members.iter().map(|&(id, _)| id))
     }
     pub fn waiting_families(&self) -> usize {
         self.population.housing.waiting.len()

@@ -10,13 +10,19 @@ pub(super) use village::Round;
 pub struct Register {
     pub housed: BTreeSet<u64>,
     pub camping: BTreeSet<u64>,
+    pub waiting: BTreeSet<u64>,
     pub births: u64,
     pub deaths: u64,
     pub recruits: u64,
 }
 impl Register {
     pub fn present(&self) -> BTreeSet<u64> {
-        self.housed.union(&self.camping).copied().collect()
+        self.housed
+            .iter()
+            .chain(&self.camping)
+            .chain(&self.waiting)
+            .copied()
+            .collect()
     }
     pub fn changes_since(&self, old: &Self) -> (Vec<u64>, Vec<u64>) {
         let before = old.present();
@@ -31,6 +37,7 @@ impl City {
     pub fn register(&self) -> Register {
         let [births, deaths, recruits] = self.demographics();
         Register {
+            waiting: self.world.society.waiting_people().collect(),
             housed: self.world.economy.residents.keys().copied().collect(),
             camping: self
                 .world

@@ -89,7 +89,14 @@ fn series(seed: u32, width: i32, days: u32) -> Result<(), String> {
             );
             assert!(count.housed.is_disjoint(&count.camping));
             assert_eq!(count.recruits, 0);
-            if day <= 90 {
+            assert!(
+                count.waiting.is_disjoint(&count.housed)
+                    && count.waiting.is_disjoint(&count.camping)
+            );
+            if day > 90 {
+                println!("Day {day}, waiting {}", count.waiting.len());
+            }
+            {
                 let guests = city
                     .world
                     .plots
