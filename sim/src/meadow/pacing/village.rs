@@ -55,6 +55,7 @@ fn phase405_activity_defines_profile() {
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Serialize, Deserialize)]
 enum Kind {
+    Visit,
     Lesson,
 }
 #[derive(Default, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -141,6 +142,37 @@ impl City {
                 pupils.entry(r.home).or_default().push(who);
             }
         }
+        let mut patients = Vec::new();
+        for (&who, &until) in &self.world.wilds.militia.wounded {
+            let Some(patient) = self.world.economy.residents.get(&who) else {
+                continue;
+            };
+            if until <= round.tick
+                || self.door(patient.home) != Some(patient.at)
+                || self.riding(who)
+            {
+                continue;
+            }
+            let home = patient.home;
+            let Some(donor) = hands
+                .iter()
+                .filter(|(_, adults)| !adults.is_empty())
+                .filter(|&(&site, _)| self.within_visit(site, home))
+                .map(|(&site, _)| site)
+                .min_by_key(|&site| site != home)
+            else {
+                continue;
+            };
+            let worker = hands.get_mut(&donor).unwrap().pop().unwrap();
+            if round.claim(worker, Kind::Visit, who) {
+                let clinic = self
+                    .district(home)
+                    .and_then(|d| self.districts.get(&d))
+                    .is_some_and(|d| d.staffed[3] > 0);
+                patients.push((who, convalescence(until, round.tick, clinic)));
+            }
+        }
+        self.world.wilds.militia.wounded.extend(patients);
         for (home, kids) in pupils {
             let Some(adults) = hands.get_mut(&home) else {
                 continue;
@@ -161,4 +193,41 @@ fn phase406_one_teacher_one_hour() {
     assert!(!r.claim(1, Kind::Lesson, 3));
     assert!(r.busy(1, 29));
     assert!(!r.busy(1, 30));
+}
+
+fn convalescence(end: u64, now: u64, clinic: bool) -> u64 {
+    end.saturating_sub(if clinic { 90 } else { 30 })
+        .max(now + 1)
+        .min(end)
+}
+impl City {
+    fn within_visit(&self, from: Id, to: Id) -> bool {
+        if from == to {
+            return true;
+        }
+        let (Some(mut at), Some(dest)) = (self.door(from), self.door(to)) else {
+            return false;
+        };
+        if self.district(from) != self.district(to) {
+            return false;
+        }
+        for _ in 0..=5 {
+            if at == dest {
+                return true;
+            }
+            let Some(step) = self.route_step(at, dest, false) else {
+                return false;
+            };
+            at = step;
+        }
+        false
+    }
+}
+#[test]
+fn phase407_care_takes_an_hour() {
+    let mut r = Round::default();
+    assert!(r.claim(1, Kind::Visit, 3));
+    assert!(!r.claim(1, Kind::Lesson, 2));
+    assert_eq!(convalescence(100, 20, false), 70);
+    assert_eq!(convalescence(100, 20, true), 21);
 }
