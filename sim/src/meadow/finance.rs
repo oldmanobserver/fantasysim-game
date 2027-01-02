@@ -1230,7 +1230,11 @@ impl City {
         };
         let mut lines = vec![
             format!("{}   /   {} crowns", f.condition(), f.cash),
-            format!("Day {}  Net {:+} per day", f.through, f.net),
+            if self.world.settlement_source.is_some() && f.through == 0 {
+                "First day / books still open".into()
+            } else {
+                format!("Day {}  Net {:+} per day", f.through, f.net)
+            },
             format!("Income {}   Expenses {}", f.revenue, f.spending),
             format!("Levy {}%   Services {}%", f.tax, self.finance_budget()),
             format!("Works {}   Duties {}", f.construction, f.customs),
@@ -1258,11 +1262,39 @@ impl City {
                 if f.bank { "local" } else { "outside" }
             ),
             format!("Homes {}   At risk {}", f.households.len(), f.hardship),
-            format!("Businesses {}   Settled day {}", f.firms.len(), f.through),
+            if self.world.settlement_source.is_some() && f.through == 0 {
+                format!("Businesses {}   Awaiting close", f.firms.len())
+            } else {
+                format!("Businesses {}   Settled day {}", f.firms.len(), f.through)
+            },
         ];
         if let Some(id) = selected.filter(|&i| i < SIZE).map(|i| self.root(i)) {
             let home = f.households.get(&id);
             if let Some(a) = home.or_else(|| f.firms.get(&id)) {
+                if self.world.settlement_source.is_some() && home.is_none() {
+                    let stock: u64 = self
+                        .world
+                        .economy
+                        .production
+                        .available_lots()
+                        .filter(|l| l.place == id)
+                        .map(|l| u64::from(l.units))
+                        .sum();
+                    lines.push(format!(
+                        "Now   Stock {stock}   Debt {}   Cash {}",
+                        self.world.banking.firm_debt(id),
+                        a.cash
+                    ));
+                    if f.through > 0 {
+                        lines.push(format!(
+                            "D{}   Sales {} less costs {}   Margin {:+}",
+                            f.through,
+                            a.sales,
+                            a.overhead + a.wages + a.levy,
+                            a.trading_margin()
+                        ));
+                    }
+                }
                 lines.extend([
                     format!(
                         "{} {}  Value {}",
@@ -1500,4 +1532,28 @@ fn village_first_fortnight() {
     assert!(c.world.economy.conserved() && c.valid_finance());
     assert!(c.world.legacy.honors().any(|(_, name)| name == "Borough"));
     c.restore(&c.encode().unwrap()).unwrap();
+}
+
+#[test]
+fn phase386_close_and_reload() {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.start_frontier().unwrap();
+    assert!(c.finance_lines(None)[1].contains("still open"));
+    for _ in 0..721 {
+        c.step();
+    }
+    let before = c.finance_lines(None);
+    assert!(c.world.finance.booked_day() > 0);
+    assert!(!before[1].contains("still open"));
+    let data = c.encode().unwrap();
+    c.restore(&data).unwrap();
+    assert_eq!(before, c.finance_lines(None));
+    let a = Account {
+        sales: 50,
+        overhead: 7,
+        wages: 13,
+        levy: 4,
+        ..Default::default()
+    };
+    assert_eq!(a.trading_margin(), 26);
 }
