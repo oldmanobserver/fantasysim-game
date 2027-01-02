@@ -357,3 +357,32 @@ fn founding_sources() {
         c.restore(&bytes).unwrap();
     }
 }
+#[test]
+fn first_street_control() {
+    for wide in [false, true] {
+        let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+        c.world.family_plots = true;
+        c.start_residential_growth();
+        c.start_frontier().unwrap();
+        c.edit(5747, 5762, Road);
+        c.edit(5871, if wide { 6134 } else { 6120 }, Homes);
+        c.step();
+        let party = c.register();
+        assert_eq!(party.camping.len(), 6);
+        for _ in 1..332 {
+            c.step();
+        }
+        let after = c.register();
+        println!(
+            "wide={wide} housed={} camp={} pupils={}",
+            after.housed.len(),
+            after.camping.len(),
+            c.total.pupils
+        );
+        assert_eq!(after.changes_since(&party), (vec![], vec![]));
+        assert!(c.total.households <= 2);
+        let data = c.encode().unwrap();
+        c.restore(&data).unwrap();
+        assert_eq!(after, c.register());
+    }
+}

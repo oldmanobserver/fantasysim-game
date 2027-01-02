@@ -1184,8 +1184,18 @@ impl City {
             changes.push(id)
         }
         let developed = !changes.is_empty();
+        // Move-in runs during advance_economy. Only promise a founding household
+        // once per pass, then re-check the next family's actual cargo and beds.
+        let mut admitted = false;
         for id in changes {
-            self.world.lots.get_mut(&id).unwrap().progress += 1
+            let lot = self.world.lots.get_mut(&id).unwrap();
+            if self.world.settlement_source.is_some() && lot.kind == Homes && lot.progress == 5 {
+                if admitted {
+                    continue;
+                }
+                admitted = true;
+            }
+            lot.progress += 1;
         }
         mark("development");
         self.advance_economy();
