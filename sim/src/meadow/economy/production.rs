@@ -954,7 +954,16 @@ impl Production {
                         }
                     }
                 }
-                self.husbandry(site, day, s.water > 0, hands);
+                let mut watered = s.water > 0;
+                if c.world.works.is_some() && self.herds.get(&site).is_some_and(|h| !h.is_empty()) {
+                    if let Some(camp) = c.world.camp.as_mut() {
+                        self.move_hay(site, day, camp);
+                    }
+                    if !watered || c.weather() == "Drought" {
+                        watered = self.use_units(site, Water, 1);
+                    }
+                }
+                self.husbandry(site, day, watered, hands);
             }
             if kind == Farms {
                 if let Some(camp) = c.world.camp.as_mut() {

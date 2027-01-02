@@ -810,3 +810,48 @@ fn mixed_ranch_needs_two_fed_parents_and_conditioning_before_sale() {
     assert!(p.herds[&2].iter().any(|a| a.serial == tag && a.ready()));
     assert!(p.balanced());
 }
+
+impl Production {
+    // Reserve two days for every animal still pulling loads at camp.
+    pub(super) fn move_hay(
+        &mut self,
+        site: Id,
+        day: u64,
+        camp: &mut crate::meadow::settlers::Camp,
+    ) {
+        let left = camp.stores.horses + camp.stores.livestock.div_ceil(4);
+        let herd = self.herds.get(&site).map_or(0, Vec::len) as u32;
+        let need = (2 * herd).saturating_sub(self.available(site, Hay));
+        let n = camp.stores.fodder.saturating_sub(2 * left).min(need).min(8);
+        if n > 0 {
+            camp.stores.fodder -= n;
+            self.deposit(site, Hay, n as u16, day);
+        }
+    }
+}
+#[test]
+fn phase392_feed_and_sale() {
+    let mut city = crate::meadow::City::new_game(46, [36, 12, 16, 30, 24]);
+    use crate::meadow::settlers::{Camp, Scenario};
+    let mut camp = Camp::new(
+        Scenario::Homesteaders,
+        &mut city,
+        crate::meadow::tile(48, 43).unwrap(),
+        1,
+    )
+    .unwrap();
+    camp.stores.horses = 1;
+    camp.stores.livestock = 0;
+    camp.stores.fodder = 3;
+    let mut p = Production::default();
+    p.farms.insert(2, Holding::new(16, 6));
+    let mut a = Animal::new(Species::Horse, 2, 800, true);
+    a.training = 60;
+    p.receive_animal(2, a).unwrap();
+    p.move_hay(2, 271, &mut camp);
+    p.move_hay(2, 271, &mut camp);
+    assert_eq!(p.feed_days(2), Some(1));
+    assert_eq!(camp.stores.fodder, 2);
+    assert!(p.take_horse(2).is_some());
+    assert!(p.take_horse(2).is_none());
+}
