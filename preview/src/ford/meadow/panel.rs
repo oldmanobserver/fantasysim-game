@@ -942,7 +942,18 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                 } else {
                     "No worker / Connect more homes".into()
                 };
-                if l.progress == 0
+                if let Some(lines) = city.home_proposal(id) {
+                    for (row, text) in lines.iter().enumerate() {
+                        c.fitted(
+                            x,
+                            y + 65. + row as f32 * 23.,
+                            299.,
+                            0,
+                            text,
+                            if row == 0 { GOLD } else { SOFT },
+                        );
+                    }
+                } else if l.progress == 0
                     && matches!(l.kind, Farms | Commerce | Industry)
                     && network.is_some()
                     && city.disaster_work(id).is_none()

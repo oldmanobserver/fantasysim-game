@@ -227,3 +227,75 @@ fn phase378_displaced_take_the_next_suitable_address() {
     assert_eq!(c.world.economy.residents.len(), people);
     assert_eq!(c.displaced_site(), None);
 }
+
+impl City {
+    pub fn home_proposal(&self, id: Id) -> Option<Vec<String>> {
+        self.world.settlement_source.as_ref()?;
+        let l = self.world.lots.get(&id)?;
+        if l.kind != Homes || l.built() {
+            return None;
+        }
+        let r = self.housing_pressure();
+        let plot = self
+            .world
+            .plots
+            .get(&id)
+            .copied()
+            .or_else(|| self.placement(id, Homes));
+        let owner = self.world.camp.as_ref().and_then(|c| {
+            let assignments = self.planned_families(c);
+            let f = *assignments.get(&id)?;
+            c.people.values().find(|p| p.family == f)
+        });
+        let title = if let Some(p) = owner {
+            format!("{} / owner build", p.name)
+        } else if self.displaced_site() == Some(id) {
+            "Reserved for relocation".into()
+        } else {
+            "Unclaimed home zone".into()
+        };
+        let status = if self.district(id).is_none() {
+            "Connect a road to this plot".into()
+        } else if plot.is_none() {
+            "Needs open frontage and depth".into()
+        } else if r.unplaced() == 0 && owner.is_none() && self.displaced_site() != Some(id) {
+            "No household waiting here".into()
+        } else if l.progress == 5 && !self.can_settle(id, plot.unwrap(), true) {
+            "Awaiting eligible move-in".into()
+        } else {
+            self.construction_status(id)
+                .unwrap_or_else(|| "Reviewing access and family fit".into())
+        };
+        let beds = plot.map_or(0, |p| p.sleeping_bays(self.world.family_plots));
+        let fees = if owner.is_some() {
+            "Cooperative labor / no rent".into()
+        } else if let Some(price) = self
+            .world
+            .finance
+            .housing
+            .as_ref()
+            .and_then(|m| m.asking_rent())
+        {
+            format!("Town average rent  {price} crowns")
+        } else {
+            "No rental quote yet".into()
+        };
+        Some(vec![
+            title,
+            format!("{beds} beds / {} families waiting", r.unplaced()),
+            fees,
+            status,
+        ])
+    }
+}
+#[test]
+fn phase379_proposal_explains_missing_access() {
+    let mut c = founding();
+    assert!(c.edit(5871, 6120, Homes) > 0);
+    assert!(c
+        .home_proposal(5871)
+        .unwrap()
+        .iter()
+        .any(|s| s.contains("road")));
+    assert!(c.home_proposal(5747).is_none());
+}
