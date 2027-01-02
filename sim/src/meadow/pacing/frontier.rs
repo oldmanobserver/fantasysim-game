@@ -101,3 +101,75 @@ fn finite_source() {
         assert_eq!(c.world.settlement_source.unwrap().waiting(), n as usize);
     }
 }
+impl City {
+    fn invitation(&self, h: &Household) -> Result<Id, &'static str> {
+        if self.world.trade.closed {
+            return Err("Trade route closed");
+        }
+        let c = self.world.camp.as_ref().ok_or("No receiving camp")?;
+        if !c.people.is_empty() {
+            return Err("Settle waiting families first");
+        }
+        let household = h.members.values().next().ok_or("Empty household")?;
+        if self.total.people > 0 {
+            if self.world.economy.relief.missed > 0 || self.total.needs[0] > 0 {
+                return Err("Food supply insecure");
+            }
+            if self.world.finance.arrears > 0 {
+                return Err("Town in arrears");
+            }
+            let jobs = self.vacancies().values().copied().sum::<u32>();
+            let kin = self
+                .world
+                .origins
+                .values()
+                .any(|x| *x == household.ancestry);
+            let services = self.total.staffed[3..].iter().filter(|n| **n > 0).count() as u32;
+            let appeal = self.opportunity() / 10 + services + 2 * u32::from(kin) + jobs.min(4) * 2;
+            if jobs == 0 && self.world.enterprises.hiring {
+                return Err("No work offered");
+            }
+            if appeal < 3 + h.distance {
+                return Err("Prospects do not cover travel");
+            }
+        }
+        self.world
+            .lots
+            .iter()
+            .find_map(|(&id, l)| {
+                if l.kind != Homes
+                    || l.progress != 0
+                    || !self.zone_rule(id).eligible(household.ancestry)
+                {
+                    return None;
+                }
+                let p = self.placement(id, Homes)?;
+                (p.sleeping_bays(self.world.family_plots) >= h.members.len() as u32)
+                    .then_some(p.front)
+            })
+            .ok_or("No suitable roadside plot")
+    }
+    pub fn migration_outlook(&self) -> Result<Id, &'static str> {
+        let origin = self
+            .world
+            .settlement_source
+            .as_ref()
+            .ok_or("No regional roster")?;
+        let mut reason = "No families left at origin";
+        for h in &origin.waiting {
+            match self.invitation(h) {
+                Ok(front) => return Ok(front),
+                Err(e) => reason = e,
+            }
+        }
+        Err(reason)
+    }
+}
+#[test]
+fn invitation_needs_receiver() {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.begin_frontier(1).unwrap();
+    assert_eq!(c.migration_outlook(), Err("No receiving camp"));
+    c.world.trade.closed = true;
+    assert_eq!(c.migration_outlook(), Err("Trade route closed"));
+}
