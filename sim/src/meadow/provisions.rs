@@ -174,3 +174,27 @@ fn phase391_no_instant_produce() {
     p.soil.get_mut(&site).unwrap().water += 1;
     assert!(city.field_ready(&p, site));
 }
+
+impl City {
+    /// Surface a broken connection only when no stocked market is local.
+    pub fn unreachable_meals(&self, home: Id) -> u64 {
+        let net = self.district(home);
+        let mut remote = 0;
+        for (&site, &n) in &self.world.economy.stock {
+            if n == 0
+                || self
+                    .world
+                    .lots
+                    .get(&site)
+                    .is_none_or(|l| l.kind != Commerce || !l.built())
+            {
+                continue;
+            }
+            if net.is_some() && self.district(site) == net {
+                return 0;
+            }
+            remote += u64::from(n);
+        }
+        remote
+    }
+}

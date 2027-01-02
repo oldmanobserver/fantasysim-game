@@ -149,6 +149,12 @@ impl City {
         if !self.hungry(h) {
             return "Ready for the next meal".into();
         }
+        if self.unreachable_meals(h) > 0 && !head.shopping && head.basket == 0 {
+            return format!(
+                "{} meals beyond reach / link roads",
+                self.unreachable_meals(h)
+            );
+        }
         if head.blocked {
             return "Shopper stuck - restore route".into();
         }
@@ -342,6 +348,39 @@ mod tests {
         }
         assert_eq!(c.world.economy.relief.unposted, 0);
         assert!(c.valid_finance());
+    }
+    #[test]
+    fn phase394_market_across_a_broken_road() {
+        let mut c = village();
+        let home = *c
+            .world
+            .economy
+            .residents
+            .values()
+            .map(|r| &r.home)
+            .min()
+            .unwrap();
+        let shop = c
+            .world
+            .plots
+            .keys()
+            .copied()
+            .find(|s| c.world.lots[s].kind == Commerce)
+            .unwrap();
+        *c.world.economy.stock.entry(shop).or_default() += 32;
+        c.world.economy.produced += 32;
+        let road = tile(13, 5).unwrap();
+        assert_eq!(c.unreachable_meals(home), 0);
+        c.edit(road, road, Erase);
+        c.step();
+        assert!(c.unreachable_meals(home) >= 32);
+        c.edit(road, road, Road);
+        assert!(c.hungry(home));
+        for _ in 0..96 {
+            c.step();
+        }
+        assert_eq!(c.unreachable_meals(home), 0);
+        assert!(c.world.economy.conserved());
     }
     #[test]
     fn funds_routes_and_pause_limit_orders() {
