@@ -369,6 +369,8 @@ pub struct World {
     origins: BTreeMap<Id, u8>,
     #[serde(default)]
     pub camp: Option<settlers::Camp>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settlement_source: Option<pacing::Origin>,
     pub seed: u32,
     pub ticks: u64,
     pub economy: Economy,
@@ -402,6 +404,7 @@ impl City {
         Self {
             world: World {
                 camp: None,
+                settlement_source: None,
                 capital: Default::default(),
                 journey: None,
                 pioneers: None,
@@ -1229,7 +1232,8 @@ impl City {
         self.restore_province(&data[12..])
     }
     fn restore_world(&mut self, w: World) -> Result<(), String> {
-        if w.camp.as_ref().is_some_and(|c| !c.valid_in(&w))
+        if w.settlement_source.as_ref().is_some_and(|o| !o.valid(&w))
+            || w.camp.as_ref().is_some_and(|c| !c.valid_in(&w))
             || !w.valid_plots(&self.civic)
             || w.seed != self.world.seed
             || w.ticks > u64::MAX / 2

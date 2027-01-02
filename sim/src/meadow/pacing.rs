@@ -75,3 +75,5 @@ fn relocation_is_not_migration() {
     c.restore(&bytes).unwrap();
     assert_eq!(c.register(), after);
 }
+mod frontier;
+pub use frontier::Origin;
