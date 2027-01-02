@@ -423,6 +423,13 @@ impl City {
         // Limited public support reaches the lowest reserves per resident first.
         // Break ties by eviction risk, rotating equal claims daily.
         let branches = self.owner_families();
+        // Existing investments continue paying. A fresh acquisition needs a credible
+        // tenant market beyond unfinished homes and boarded inventory.
+        let rental_review = self
+            .world
+            .settlement_source
+            .as_ref()
+            .map(|_| self.housing_pressure());
         let contracts = &f.housing.as_ref().unwrap().contracts;
         let count = quotes.len().max(1);
         quotes.rotate_left(((self.world.ticks / 720) % count as u64) as usize);
@@ -516,7 +523,7 @@ impl City {
                 f.outside -= n;
             }
         }
-        if m.development {
+        if m.development && rental_review.is_none_or(|r| m.can_expand_rentals(r)) {
             m.invest(&mut f.households, &mut f.outside, &branches);
         }
         if !evict.is_empty() {
@@ -1311,4 +1318,32 @@ fn phase376_owner_labor_retains_equity_without_a_loan() {
     m.turnover.insert(101, 12);
     m.owner_build(101, 2, 6);
     assert!(!m.owns(101));
+}
+
+impl HousingMarket {
+    fn can_expand_rentals(&self, r: pacing::HousingPressure) -> bool {
+        // Keep the existing price/rent yield, family concentration and cash reserve
+        // checks in invest(). No borrowing against inquiries from distant households.
+        self.turnover.is_empty()
+            && self.orders.is_empty()
+            && (r.unplaced() > 0
+                || r.independent_districts > 0
+                || (r.traveling > 0 && r.pending == 0))
+    }
+}
+#[test]
+fn phase377_rental_risk() {
+    let mut market = HousingMarket::default();
+    let mut demand = pacing::HousingPressure {
+        outside_region: 120,
+        ..Default::default()
+    };
+    assert!(!market.can_expand_rentals(demand));
+    demand.traveling = 3;
+    assert!(market.can_expand_rentals(demand));
+    market.turnover.insert(128, 1);
+    assert!(!market.can_expand_rentals(demand));
+    market.turnover.clear();
+    demand.pending = 1;
+    assert!(!market.can_expand_rentals(demand));
 }
