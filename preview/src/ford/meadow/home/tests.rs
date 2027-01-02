@@ -1121,3 +1121,28 @@ fn phase426_first_move_pauses_and_skip_keeps_the_same_world() -> Result<(), Stri
     assert!(before == g.city.encode()?);
     Ok(())
 }
+
+#[test]
+fn phase427_home_and_clinic_stay_clear() {
+    for size in [(1280, 720), (1920, 1080), (3840, 2054)] {
+        for kind in [Homes, Clinic] {
+            let mut g = Meadow::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
+            g.size = size;
+            if kind == Homes {
+                g.choose_home(FoundingTour);
+                click_arrival(&mut g);
+                for _ in 0..4 {
+                    g.exercise_step();
+                }
+            } else {
+                g.walk_opening(23);
+            }
+            panel::draw(&mut g);
+            let bounds = |b| g.buttons.iter().find(|(_, x)| *x == b).unwrap().0;
+            let [x, y, w, h] = bounds(Button::Tool(kind));
+            assert!(x + w + 5. < bounds(Button::LeaveLesson)[0] - 517.);
+            g.cursor = (x + w / 2., y + h / 2.);
+            assert!(g.button() == Some(Button::Tool(kind)));
+        }
+    }
+}

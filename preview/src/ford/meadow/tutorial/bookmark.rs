@@ -83,6 +83,12 @@ impl Meadow {
                 self.act(Tool(Inspect));
             }
             self.training.start_tick = record.start_tick.min(self.city.world.ticks);
+            self.timing.paused_for_first = self
+                .city
+                .world
+                .camp
+                .as_ref()
+                .is_some_and(|c| !c.home.moved.is_empty());
             self.paused = true;
             self.clock = 0.;
             self.speed = if self.lesson == Some(6) { 12 } else { 1 };
@@ -261,4 +267,29 @@ mod tests {
         }
         assert!(game.visit_end());
     }
+}
+
+#[test]
+fn phase427_restore_paced_wait_uses_original_pause_clip() -> Result<(), String> {
+    let mut g = Meadow::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
+    g.city.begin_frontier(0)?;
+    g.start_tutorial();
+    g.lesson = Some(6);
+    g.city.world.journey = g.journey_record();
+    let data = g.city.encode()?;
+    let mut r = Meadow::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
+    r.city.restore(&data)?;
+    r.restore_journey();
+    assert!(r.paused && r.founding_lesson());
+    assert_eq!(r.narration_line(), Some(MAIN_VOICE + 30));
+    r.access.bells.level = 1;
+    r.access.bells.voice_off = true;
+    r.coach_action(Coach::Replay);
+    assert!(!r.access.bells.voice_off);
+    r.lesson_action(Play);
+    assert_eq!(r.narration_line(), Some(MAIN_VOICE + 6));
+    for i in 0..r.steps().len() {
+        assert!(duration(r.lesson_line(i)) > 0.5);
+    }
+    Ok(())
 }

@@ -1272,13 +1272,7 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
     if g.arriving() {
         c.panel([324., 60., 632., 148.], BG);
         c.center(640., 74., 2, title, GOLD);
-        c.center(
-            640.,
-            108.,
-            0,
-            "Two families are camping here. Their first homes will need a street.",
-            WHITE,
-        );
+        c.center(640., 108., 0, ARRIVAL, WHITE);
         let rect = [462., 148., 356., 42.];
         c.button(rect, "Build the first road   /   Enter", NextGuide, true);
         outline(c, rect, pulse);
@@ -1463,8 +1457,12 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
             79. + dy,
             0,
             &format!(
-                "F11 {}   F12 {}",
-                sound.label(),
+                "{}   F12 {}",
+                if g.founding_lesson() {
+                    "F6 Replay".to_string()
+                } else {
+                    format!("F11 {}", sound.label())
+                },
                 if sound.voice_off || sound.level == 0 {
                     "Voice off"
                 } else {
