@@ -315,33 +315,20 @@ impl City {
         let Some(c) = self.world.camp.as_ref() else {
             return false;
         };
-        let Some(head) = c.people.values().next() else {
-            return false;
-        };
-        let rule = self.zone_rule(id);
-        let family = c.people.values().filter(|s| s.family == head.family);
-        let size = family.clone().count();
-        if size > p.sleeping_bays(self.world.family_plots) as usize
-            || family.clone().any(|s| !rule.eligible(s.ancestry))
-        {
+        if c.people.is_empty() {
             return false;
         }
+        let reserved = self.planned_families(c);
         if completion {
+            let Some(&f) = reserved.get(&id) else {
+                return false;
+            };
             return c.village.loan.is_none()
-                && (size < c.people.len() || c.cargo == Default::default());
+                && (c.people.values().any(|p| p.family != f) || c.cargo == Default::default());
         }
-        let pending = self
-            .world
-            .plots
-            .keys()
-            .filter(|i| self.world.lots[i].kind == Homes && !self.world.lots[i].built())
-            .count();
-        pending
-            < c.people
-                .values()
-                .map(|s| s.family)
-                .collect::<BTreeSet<_>>()
-                .len()
+        Self::families_at(c).into_iter().any(|family| {
+            !reserved.values().any(|&f| f == family) && self.family_fits(c, family, id, p)
+        })
     }
 }
 #[test]

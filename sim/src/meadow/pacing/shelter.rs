@@ -42,6 +42,7 @@ impl City {
                 .collect::<BTreeSet<_>>()
                 .len();
             r.exposed = c.exposed();
+            r.pending = self.planned_families(c).len();
         }
         for &id in self.world.plots.keys() {
             let l = self.world.lots[&id];
@@ -51,7 +52,9 @@ impl City {
             if l.built() {
                 r.overcrowded_beds += self.family(id).0.saturating_sub(self.household_room(id));
             } else if l.progress > 0 && self.district(id).is_some() {
-                r.pending += 1;
+                if self.world.camp.is_none() {
+                    r.pending += 1;
+                }
             }
         }
         r
@@ -78,4 +81,73 @@ fn phase373_regional_interest_does_not_count_as_local_need() {
     );
     assert!(c.city_needs()[0].reason.contains("2"));
     assert_eq!(HousingPressure { pending: 2, ..r }.unplaced(), 0);
+}
+
+impl City {
+    /// A plot must house every family member without emergency beds.
+    pub(super) fn family_fits(
+        &self,
+        camp: &settlers::Camp,
+        family: u64,
+        id: Id,
+        plot: Plot,
+    ) -> bool {
+        let rule = self.zone_rule(id);
+        let mut count = 0;
+        for p in camp.people.values().filter(|p| p.family == family) {
+            if !rule.eligible(p.ancestry) {
+                return false;
+            }
+            count += 1;
+        }
+        count > 0 && count <= plot.sleeping_bays(self.world.family_plots)
+    }
+    pub(super) fn families_at(camp: &settlers::Camp) -> BTreeSet<u64> {
+        camp.people.values().map(|p| p.family).collect()
+    }
+    pub(in crate::meadow) fn planned_families(&self, camp: &settlers::Camp) -> BTreeMap<Id, u64> {
+        let mut assignments = BTreeMap::new();
+        let mut free = Self::families_at(camp);
+        for (&id, &p) in &self.world.plots {
+            if free.is_empty() {
+                break;
+            }
+            let l = self.world.lots[&id];
+            if l.kind != Homes || l.built() || self.district(id).is_none() {
+                continue;
+            }
+            if let Some(family) = free
+                .iter()
+                .copied()
+                .find(|&f| self.family_fits(camp, f, id, p))
+            {
+                free.remove(&family);
+                assignments.insert(id, family);
+            }
+        }
+        assignments
+    }
+}
+#[test]
+fn phase374_beds_and_zoning_must_fit_every_member() {
+    let mut c = founding();
+    let rule = ZoneRule {
+        mode: 2,
+        mask: 1,
+        ..Default::default()
+    };
+    c.edit(5747, 5762, Road);
+    c.edit_zone(5871, 6120, Homes, rule);
+    let mut camp = c.world.camp.take().unwrap();
+    let mut p = Plot {
+        front: 5747,
+        width: 1,
+        depth: 1,
+        reverse: false,
+    };
+    assert!(!c.family_fits(&camp, 1, 5871, p));
+    p.depth = 2;
+    assert!(c.family_fits(&camp, 1, 5871, p));
+    camp.people.get_mut(&3).unwrap().ancestry = 2;
+    assert!(!c.family_fits(&camp, 1, 5871, p));
 }
