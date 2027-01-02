@@ -175,7 +175,6 @@ impl City {
         w.society.population.ages.insert(id, age);
         id
     }
-    #[cfg(test)]
     pub(in crate::meadow) fn demographics(&self) -> [u64; 3] {
         let p = &self.world.society.population;
         [p.births, p.deaths, p.recruits]
