@@ -756,3 +756,10 @@ mod tests {
         assert!(!c.valid_utilities());
     }
 }
+
+impl City {
+    pub(super) fn brigade_water(&self, site: Id) -> bool {
+        self.utility_flow(site)
+            .is_some_and(|flow| flow.intake() > flow.water())
+    }
+}

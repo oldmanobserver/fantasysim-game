@@ -303,6 +303,14 @@ impl City {
                     self.world.services.sites.iter().any(|(&id, s)| {
                         s.kind == services::Kind::Fire
                             && s.served > 0
+                            && (self.world.settlement_source.is_none()
+                                || s.kind != services::Kind::Fire
+                                || (self.brigade_water(id)
+                                    && s.workers.iter().any(|&worker| {
+                                        self.world.economy.residents.contains_key(&worker)
+                                            && !self.on_duty(worker)
+                                            && !self.riding(worker)
+                                    })))
                             && self.world.civics.get(id).permits(roots)
                             && s.road.is_some_and(|r| self.network[r as usize] == n)
                     })

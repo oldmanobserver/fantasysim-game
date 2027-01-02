@@ -55,6 +55,7 @@ fn phase405_activity_defines_profile() {
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Serialize, Deserialize)]
 enum Kind {
+    Watch,
     Visit,
     Lesson,
 }
@@ -183,6 +184,20 @@ impl City {
                 }
             }
         }
+        if self.threats_enabled() || self.world.defense.active {
+            let mut seen = std::collections::BTreeSet::new();
+            for (&home, adults) in &mut hands {
+                let Some(net) = self.district(home) else {
+                    continue;
+                };
+                if adults.is_empty() || !seen.insert(net) {
+                    continue;
+                }
+                let index = (self.day() as usize) % adults.len();
+                let watcher = adults.swap_remove(index);
+                round.claim(watcher, Kind::Watch, u64::from(home));
+            }
+        }
         self.world.village_round = Some(round);
     }
 }
@@ -230,4 +245,13 @@ fn phase407_care_takes_an_hour() {
     assert!(!r.claim(1, Kind::Lesson, 2));
     assert_eq!(convalescence(100, 20, false), 70);
     assert_eq!(convalescence(100, 20, true), 21);
+}
+
+#[test]
+fn phase408_unconnected_brigade_has_no_water() {
+    let c = City::new(46, [1; 5]);
+    assert!(!c.brigade_water(200));
+    let mut round = Round::default();
+    assert!(round.claim(1, Kind::Watch, 5));
+    assert!(!round.claim(1, Kind::Visit, 2));
 }
