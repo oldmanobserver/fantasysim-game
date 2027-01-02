@@ -170,3 +170,33 @@ fn report_11() {
     replay(true);
     replay(false);
 }
+
+#[test]
+fn phase388_market_street() {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.world.family_plots = true;
+    c.start_residential_growth();
+    c.start_frontier().unwrap();
+    for t in 0..332 {
+        for &(_, k, a, b) in EDITS.iter().filter(|x| x.0 == t) {
+            c.edit(a, b, k);
+        }
+        c.step();
+    }
+    println!(
+        "Report 11 / 37 shops and 23 workshops. Paced day one {:?}, pending {:?}",
+        c.total.open, c.total.pending
+    );
+    assert!(c.total.open[1] + c.total.pending[1] < 37);
+    assert!(c.total.open[2] + c.total.pending[2] < 23);
+    assert!(c.valid_capital());
+    for (&site, l) in &c.world.lots {
+        if matches!(l.kind, Commerce | Industry) && l.progress > 0 {
+            assert!(c.world.capital.projects.contains_key(&site));
+            println!("Funded {site} {:?}", c.investment_report(site));
+        }
+    }
+    let data = c.encode().unwrap();
+    c.restore(&data).unwrap();
+    assert!(c.valid_capital());
+}

@@ -519,3 +519,25 @@ fn phase384_reuse_draws_only_shortfall() {
     assert!(c.renovate(4, 16));
     assert_eq!(c.subscribed, [32, 16, 0]);
 }
+
+#[test]
+fn phase388_decline_an_empty_street() {
+    let mut c = City::new(46, [36, 12, 16, 250, 100]);
+    c.edit(124, 163, Road);
+    c.edit(248, 287, Commerce);
+    let p = c.placement(248, Commerce).unwrap();
+    let mut d = District::default();
+    assert_eq!(c.business_case(248, Commerce, &d, p), Err("No orders"));
+    d.people = 12;
+    d.needs[1] = 1;
+    d.open[1] = 1;
+    assert_eq!(
+        c.business_case(248, Commerce, &d, p),
+        Err("Use existing sites")
+    );
+    d.open[1] = 0;
+    assert_eq!(c.business_case(248, Commerce, &d, p), Err("No supplier"));
+    d.staffed[0] = 1;
+    assert_eq!(c.business_case(248, Commerce, &d, p), Err("No operator"));
+    assert_eq!(c.world.capital.subscribed, [0; 3]);
+}
