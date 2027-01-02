@@ -5,6 +5,10 @@ use super::*;
 #[serde(deny_unknown_fields)]
 pub struct Works {
     pub sites: BTreeMap<Id, Project>,
+    #[serde(default)]
+    pub workshop_orders: u64,
+    #[serde(default)]
+    pub workshop_cost: i64,
     // Exists only between development and enrollment within the same tick.
     #[serde(skip)]
     pub(super) handovers: BTreeMap<Id, u64>,
@@ -26,6 +30,10 @@ pub struct Project {
     pub required: u32,
     pub timber: u32,
     pub delivered: u32,
+    #[serde(default)]
+    pub workshop_units: u32,
+    #[serde(default)]
+    pub last_supplier: Option<Id>,
     pub crew: u8,
     pub workers: Vec<u64>,
     #[serde(default)]
@@ -57,6 +65,8 @@ impl Project {
             required: (hours + extra * 2) * 60,
             timber: timber + extra,
             delivered: 0,
+            workshop_units: 0,
+            last_supplier: None,
             crew,
             workers: Vec::new(),
             paused: false,
@@ -238,7 +248,12 @@ impl City {
                     .get(&who)
                     .and_then(|r| self.world.plots.get(&r.home))
                     .map_or(camp.site, |p| p.front);
-                project.deliver(self, camp, origin);
+                if let Some(cost) = self.collect_supplies(project, site) {
+                    works.workshop_orders += 1;
+                    works.workshop_cost += cost;
+                } else {
+                    project.deliver(self, camp, origin);
+                }
                 continue;
             }
         }
@@ -586,3 +601,5 @@ fn phase372_scenarios_short_of_tools() -> Result<(), String> {
     }
     Ok(())
 }
+
+mod sourcing;
