@@ -370,3 +370,21 @@ fn first_neighborhood() {
         assert_eq!(g.city.world.economy.relief.shortage_tick, 0);
     }
 }
+
+// Stable clip indices for the full Town Planning course and its bookmarks.
+// The primary launch has its own short road-to-homes route.
+pub(super) const FOUNDING: &[Step] = &[
+    STEPS[0],
+    OPENING[0],
+    OPENING[1],
+    OPENING[2],
+    OPENING[3],
+    OPENING[5],
+    OPENING[6],
+    OPENING[29],
+];
+impl Meadow {
+    pub(in crate::ford::meadow) fn founding_lesson(&self) -> bool {
+        self.settlement() && self.city.world.settlement_source.is_some()
+    }
+}

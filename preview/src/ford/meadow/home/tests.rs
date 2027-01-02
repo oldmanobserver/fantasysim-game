@@ -786,17 +786,17 @@ fn click_arrival(g: &mut Meadow) {
     assert!(!g.arriving() && g.settlement());
 }
 #[test]
-fn guided_road_launch_from_new_game() {
+fn phase425_guided_road_launch_from_new_game() {
     let mut g = Meadow::from_city(City::new(46, [36, 12, 16, 30, 24]));
     g.choose_home(Go(NewGame));
     g.home_draw();
-    assert!(g.menu.buttons[0].1 == ExtendedTour);
+    assert!(g.menu.buttons[0].1 == FoundingTour);
     assert!(g
         .menu
         .buttons
         .iter()
         .map(|b| b.1)
-        .eq([ExtendedTour, Pick, Back]));
+        .eq([FoundingTour, Pick, Back]));
     let start = g.menu.buttons[0].1;
     g.choose_home(start);
     assert!(g.paused && g.guided() && g.settlement() && !g.menu_open());
@@ -818,24 +818,28 @@ fn guided_road_launch_from_new_game() {
     g.lesson_action(Button::Tool(Road));
     assert!(g.arriving());
     click_arrival(&mut g);
-    assert_eq!(g.tray, 1);
+    assert_eq!(g.tray, 0);
+    assert!(g.founding_lesson());
     let first = g.narration_line().unwrap();
     assert_ne!(first, bells::READ);
     assert_ne!(first, tutorial::ARRIVAL_VOICE);
     g.lesson_action(Button::Tray(2));
-    assert_eq!(g.tray, 1);
+    assert_eq!(g.tray, 0);
     assert_eq!(g.lesson, Some(0));
-    g.lesson_action(Button::Tool(Road));
+    g.lesson_action(Button::Tray(1));
     assert_eq!(g.lesson, Some(1));
     assert_ne!(g.narration_line(), Some(first));
     for _ in 1..6 {
         g.exercise_step();
     }
-    for _ in 0..80 {
-        g.tick(1.);
-        if g.paused {
+    for _ in 0..600 {
+        if g.lesson != Some(6) {
             break;
         }
+        if g.paused {
+            g.lesson_action(Button::Play);
+        }
+        g.tick(1.);
     }
     assert_eq!(g.lesson, Some(7));
     let camp = g.city.world.camp.as_ref().unwrap();

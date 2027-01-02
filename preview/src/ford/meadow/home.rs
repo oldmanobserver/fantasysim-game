@@ -63,6 +63,7 @@ enum Action {
     Architecture,
     Neighbours,
     ExtendedTour,
+    FoundingTour,
     Read(usize),
     Write(usize),
     Quit,
@@ -738,7 +739,9 @@ impl Meadow {
             )) => true,
             RealmOp(atlas::Op::Visit(_)) => self.menu.playing && self.realm.is_none(),
             FieldTrip(_) | Depart | GuideStart | Start(_) | LivingStreet | Festival
-            | Neighbours | Architecture | HouseWalk | ExtendedTour | Read(_) => self.menu.playing,
+            | Neighbours | Architecture | HouseWalk | ExtendedTour | FoundingTour | Read(_) => {
+                self.menu.playing
+            }
             Write(i) => self.menu.slots[i].occupied,
             Quit => true,
             _ => false,
@@ -766,6 +769,7 @@ impl Meadow {
                     | Architecture
                     | HouseWalk
                     | ExtendedTour
+                    | FoundingTour
                     | Read(_)
                     | Quit
             )
@@ -984,7 +988,7 @@ impl Meadow {
                 }
                 Err(error) => self.menu.note = error,
             },
-            ExtendedTour => {
+            ExtendedTour | FoundingTour => {
                 let mut town = City::new_game(46, self.city.capacity);
                 town.civic = self.city.civic;
                 let at = tile(48, 43).unwrap();
@@ -1009,6 +1013,14 @@ impl Meadow {
                     party.advance_hour(&town);
                 }
                 town.world.camp = Some(party);
+                if action == FoundingTour {
+                    town.world.family_plots = true;
+                    town.start_residential_growth();
+                    if let Err(e) = town.begin_frontier(3) {
+                        self.menu.note = e;
+                        return;
+                    }
+                }
                 self.install(town, true);
                 self.begin_arrival(at);
             }

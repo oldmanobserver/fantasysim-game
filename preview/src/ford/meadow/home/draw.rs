@@ -126,7 +126,7 @@ impl Meadow {
                 (
                     240.,
                     "Tutorial Map",
-                    ExtendedTour,
+                    FoundingTour,
                     "Recommended for new players",
                     "Follow the gold highlights to build your first road.",
                 ),
@@ -615,6 +615,7 @@ impl Meadow {
                                         | Architecture
                                         | Neighbours
                                         | ExtendedTour
+                                        | FoundingTour
                                 ) =>
                             {
                                 "Save all maps and leave?".into()
@@ -662,7 +663,7 @@ impl Meadow {
                             match a {
                                 Quit => "Quit to Desktop",
                                 Launch(..) => "Replay chapter",
-                                ExtendedTour => "Start a new journey",
+                                ExtendedTour | FoundingTour => "Start a new journey",
                                 RealmOp(_) => "Confirm",
                                 Write(_) => "Overwrite",
                                 Read(_) => "Load Game",

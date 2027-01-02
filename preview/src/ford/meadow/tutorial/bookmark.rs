@@ -69,6 +69,26 @@ impl Meadow {
     // or a clock advance to reconstruct a missing inspector or tool selection.
     fn restore_opening(&mut self, record: OpeningRecord) {
         self.start_tutorial();
+        if self.founding_lesson() {
+            self.lesson = Some(match record.step {
+                0 => 0,
+                1 | 2 => 1,
+                3..=5 => 3,
+                6 => 6,
+                _ => 7,
+            });
+            if self.lesson == Some(0) {
+                self.begin_arrival(tile(48, 43).unwrap())
+            } else if self.lesson != Some(1) {
+                self.act(Tool(Inspect));
+            }
+            self.training.start_tick = record.start_tick.min(self.city.world.ticks);
+            self.paused = true;
+            self.clock = 0.;
+            self.speed = if self.lesson == Some(6) { 12 } else { 1 };
+            self.refresh();
+            return;
+        }
         let i = match record.step {
             0..=1 => 0,
             2..=5 => 2,

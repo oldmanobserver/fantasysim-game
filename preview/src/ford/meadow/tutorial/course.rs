@@ -183,6 +183,8 @@ impl Meadow {
     pub(super) fn steps(&self) -> &'static [Step] {
         if let Some(s) = self.journey_steps() {
             s
+        } else if self.founding_lesson() {
+            settlement::FOUNDING
         } else if self.settlement() {
             settlement::OPENING
         } else if self.training.number == 0 {
@@ -210,6 +212,15 @@ impl Meadow {
                     return MAIN_VOICE + 31;
                 }
                 return REPORT_START + index;
+            }
+            if self.founding_lesson() {
+                if i == 0 {
+                    return line(0, self.paused);
+                }
+                if i == 6 && self.paused {
+                    return MAIN_VOICE + 30;
+                }
+                return MAIN_VOICE + [0, 0, 1, 2, 3, 5, 6, 29][i];
             }
             if self.settlement() {
                 return MAIN_VOICE

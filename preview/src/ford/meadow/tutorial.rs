@@ -554,6 +554,8 @@ impl Meadow {
             if matches!(self.steps()[i + 1].0, Wait | Run(_)) {
                 self.speed = if self.training.journey != 0 {
                     self.journey_speed()
+                } else if self.founding_lesson() && i + 1 == 6 {
+                    12
                 } else if self.settlement() && i + 1 == 6 {
                     1
                 } else if self.settlement() && i + 1 == 27 {
@@ -694,7 +696,9 @@ impl Meadow {
                 NextGuide => {
                     self.training.arrival = false;
                     self.lesson_camera();
-                    self.act(Tray(1));
+                    if !self.founding_lesson() {
+                        self.act(Tray(1));
+                    }
                     self.refresh();
                 }
                 LeaveLesson => {
@@ -773,7 +777,12 @@ impl Meadow {
                         return;
                     }
                     let opening = self.settlement();
+                    let founding = self.founding_lesson();
                     self.lesson_end();
+                    if founding {
+                        self.message="Both families have homes. Check food and plan a farm. F1 opens the Field Guide.".into();
+                        return;
+                    }
                     if opening {
                         self.message =
                             "Resume to grow. Try zoning Industry by the market for jobs.".into();
@@ -1276,6 +1285,21 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
         c.button([850., 153., 88., 32.], "Skip", LeaveLesson, false);
         return;
     }
+    if g.founding_lesson() && target == Some(Graduate) {
+        c.panel([324., 60., 632., 148.], BG);
+        c.center(640., 74., 2, "Both families are home", GOLD);
+        c.center(
+            640.,
+            108.,
+            0,
+            "Your town continues here. Check food and plan a farm next.",
+            WHITE,
+        );
+        let rect = [462., 148., 356., 42.];
+        c.button(rect, "Continue in town   /   Enter", Graduate, true);
+        outline(c, rect, pulse);
+        return;
+    }
     if main && target == Some(Graduate) {
         presentation::summary(g, c);
         return;
@@ -1335,7 +1359,17 @@ pub(super) fn draw(g: &Meadow, c: &mut Canvas<Button>, i: usize) {
         GOLD,
     );
     if main {
-        presentation::header(c, x, 79. + dy, i, g.steps().len());
+        if g.founding_lesson() {
+            c.text(
+                x + 12.,
+                79. + dy,
+                0,
+                &format!("First street    /    Step {} of {}", i + 1, g.steps().len()),
+                GOLD,
+            );
+        } else {
+            presentation::header(c, x, 79. + dy, i, g.steps().len());
+        }
     } else {
         c.text(
             x + 12.,
