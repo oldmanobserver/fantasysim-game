@@ -109,6 +109,7 @@ pub mod mana;
 pub mod neighbors;
 pub mod objectives;
 pub mod politics;
+pub mod provisions;
 pub mod rites;
 pub mod seasons;
 pub mod textiles;

@@ -131,7 +131,10 @@ impl City {
             format!("Spent {} crowns", s.spent),
             format!("Farm {}   Market {}", stock[0], stock[1]),
             format!("Home stock {}   Need {}", stock[2], self.total.people),
-            "Need per meal, all districts".into(),
+            {
+                let a = self.provision_audit();
+                format!("Missed {} / {} homes short next", a.missed, a.short_homes)
+            },
         ]
     }
 }
