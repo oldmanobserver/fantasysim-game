@@ -14,6 +14,8 @@ pub(super) struct Capital {
     day: u64,
     committed: [u32; 3],
     #[serde(default)]
+    subscribed: [u32; 3],
+    #[serde(default)]
     exports: [Option<(Id, u64)>; 3],
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -81,7 +83,7 @@ impl City {
             .flatten()
             .all(|&(id, day)| id < SIZE && day > 0 && day <= self.day())
             && c.day <= self.day()
-            && (0..3).all(|i| c.committed[i] <= BUDGET[i])
+            && (0..3).all(|i| c.committed[i] <= BUDGET[i] && c.subscribed[i] <= BUDGET[i])
             && c.projects.iter().all(|(id, p)| {
                 p.investor < 3
                     && matches!(p.equity, 200 | 300)
@@ -106,7 +108,14 @@ impl City {
         } else {
             d.needs[i] == 0
         };
-        let investor = self.investor(id);
+        let investor = if self.world.settlement_source.is_some() {
+            let Ok(owner) = self.business_case(id, k, d, p) else {
+                return false;
+            };
+            owner
+        } else {
+            self.investor(id)
+        };
         let loan = speculative
             && investor == 2
             && !self.world.cycles.frozen()
@@ -121,7 +130,11 @@ impl City {
         }
         // Ordinary demand attracts individual incoming operators. Speculative
         // projects compete for each syndicate's daily subscriptions.
-        if speculative && !regional {
+        if self.world.settlement_source.is_some() {
+            if !capital.subscribe(investor, equity) {
+                return false;
+            }
+        } else if speculative && !regional {
             if capital.committed[investor] + equity > BUDGET[investor] {
                 return false;
             }
@@ -212,7 +225,13 @@ impl City {
             return Some("Build".into());
         }
         let d = self.districts.get(&self.district(id)?)?;
-        self.placement(id, l.kind)?;
+        let plot = self.placement(id, l.kind)?;
+        if self.world.settlement_source.is_some() {
+            return Some(
+                self.business_case(id, l.kind, d, plot)
+                    .map_or_else(str::to_owned, |_| "Funded bid".into()),
+            );
+        }
         let needed = if self.extraction(id) {
             d.extractors < d.people.div_ceil(self.effective_capacity(2).max(1))
         } else {
@@ -256,6 +275,8 @@ impl City {
             };
             out.push(if !self.finance_allows(l.kind) {
                 "High taxes delay new bids".into()
+            } else if self.world.settlement_source.is_some() {
+                format!("Proposal   {badge}")
             } else if badge == "Need" {
                 "Local demand / priority bid".into()
             } else {
@@ -303,6 +324,11 @@ impl City {
             return d.needs[..2] == [0, 0] || self.world.ticks.is_multiple_of(5);
         }
         let Some(i) = k.service() else { return false };
+        if i < 3 && self.world.settlement_source.is_some() {
+            return self
+                .placement(id, k)
+                .is_some_and(|p| self.business_case(id, k, d, p).is_ok());
+        }
         let needed = if self.extraction(id) {
             d.people.div_ceil(self.effective_capacity(2).max(1)) > d.extractors
         } else {
@@ -383,4 +409,76 @@ fn private_development_without_residents() {
         other.step();
     }
     assert_eq!(c.encode().unwrap(), other.encode().unwrap());
+}
+
+impl Capital {
+    fn room(&self, owner: usize) -> u32 {
+        BUDGET[owner].saturating_sub(self.subscribed[owner])
+    }
+    pub(super) fn subscribe(&mut self, owner: usize, amount: u32) -> bool {
+        if amount > self.room(owner) {
+            return false;
+        }
+        self.subscribed[owner] += amount;
+        true
+    }
+}
+impl City {
+    fn business_case(&self, id: Id, k: Use, d: &District, p: Plot) -> Result<usize, &'static str> {
+        let i = k.service().ok_or("No market")?;
+        let net = self.district(id).ok_or("No road")?;
+        if d.people == 0 || (d.needs[i] == 0 && !self.regional_bid(id, i) && !(i < 2 && d.food_gap))
+        {
+            return Err("No orders");
+        }
+        if d.pending[i] > 0 || d.staffed[i] < d.open[i] {
+            return Err("Use existing sites");
+        }
+        if i > 0 && d.staffed[i - 1] == 0 && !self.regional_bid(id, i) {
+            return Err("No supplier");
+        }
+        let wage = self.world.enterprises.base_wage(id, k);
+        let cost = 4 * i64::from(p.width) * i64::from(p.depth) + 7 * wage;
+        let commute = self
+            .world
+            .economy
+            .residents
+            .iter()
+            .filter_map(|(&who, r)| {
+                if r.job.is_some()
+                    || self.district(r.home) != Some(net)
+                    || !self.can_work(who, r.ancestry)
+                    || self.recovering(who)
+                {
+                    return None;
+                }
+                Some(
+                    1 + i64::from(
+                        (r.home % SIDE).abs_diff(id % SIDE)
+                            + (r.home / SIDE % SIDE).abs_diff(id / SIDE % SIDE),
+                    ) / 10,
+                )
+            })
+            .min()
+            .ok_or("No operator")?;
+        if cost + 7 * commute > 300 {
+            return Err("Costs exceed funds");
+        }
+        let first = self.investor(id);
+        (0..3)
+            .map(|offset| (first + offset) % 3)
+            .find(|&owner| self.world.capital.room(owner) >= 300)
+            .ok_or("No capital")
+    }
+}
+#[test]
+fn phase383_finite_subscriptions() {
+    let mut c = Capital::default();
+    for _ in 0..4 {
+        assert!(c.subscribe(0, 300))
+    }
+    c.day += 1;
+    assert!(!c.subscribe(0, 300));
+    assert!(c.subscribe(1, 300));
+    assert_eq!(c.room(1), 1500);
 }
