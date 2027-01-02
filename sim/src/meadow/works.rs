@@ -8,6 +8,8 @@ pub struct Works {
     #[serde(default)]
     pub workshop_orders: u64,
     #[serde(default)]
+    pub training: BTreeMap<u64, [u16; 3]>,
+    #[serde(default)]
     pub workshop_cost: i64,
     // Exists only between development and enrollment within the same tick.
     #[serde(skip)]
@@ -143,7 +145,7 @@ impl City {
                 }
             }
         }
-        let mut workers = camp
+        let workers = camp
             .people
             .iter()
             .filter_map(|(&id, p)| {
@@ -164,6 +166,7 @@ impl City {
                         .is_some_and(|s| s.contains(&(hour * 60))))
                 .then_some(id)
             }));
+        let mut candidates = workers.collect::<Vec<_>>();
         let mut order: Vec<_> = works.sites.keys().copied().collect();
         order.sort_by_key(|id| {
             let p = &works.sites[id];
@@ -192,7 +195,25 @@ impl City {
             if !p.kind.road() && self.district(site).is_none() {
                 continue;
             }
-            for who in workers.by_ref().take(p.crew.into()) {
+            // Bid on urgent sites first. Qualified contractors and nearby workers
+            // win ties, without double-booking a part-time resident.
+            let trade = p.trade();
+            for _ in 0..p.crew {
+                let Some((index, &who)) = candidates.iter().enumerate().min_by_key(|&(_, id)| {
+                    let start = self
+                        .world
+                        .economy
+                        .residents
+                        .get(id)
+                        .map_or(camp.site, |r| r.home);
+                    let travel =
+                        (start % SIDE).abs_diff(site % SIDE) + (start / SIDE).abs_diff(site / SIDE);
+                    let fit = sourcing::trained(camp, &works.training, *id, trade);
+                    (u32::from(travel) + if fit { 0 } else { 12 }, *id)
+                }) else {
+                    break;
+                };
+                candidates.swap_remove(index);
                 works.offers.insert(who, site);
             }
         }
@@ -202,7 +223,30 @@ impl City {
         let Some(mut works) = self.world.works.take() else {
             return;
         };
-        for (who, site) in std::mem::take(&mut works.offers) {
+        let shifts = std::mem::take(&mut works.offers)
+            .into_iter()
+            .filter(|(id, _)| {
+                camp.people
+                    .get(id)
+                    .is_none_or(|p| p.duty == settlers::Duty::Build)
+            })
+            .collect::<Vec<_>>();
+        let mut teaching = BTreeMap::new();
+        for (&site, p) in &works.sites {
+            if p.delivered != p.timber || p.crew < 2 {
+                continue;
+            }
+            let mut team = shifts.iter().filter(|(_, s)| *s == site).map(|(id, _)| *id);
+            let trade = p.trade();
+            let mentor = team
+                .clone()
+                .find(|&who| sourcing::trained(camp, &works.training, who, trade));
+            let learner = team.find(|&who| !sourcing::trained(camp, &works.training, who, trade));
+            if let (Some(m), Some(a)) = (mentor, learner) {
+                teaching.insert(m, (a, trade));
+            }
+        }
+        for (who, site) in shifts {
             if camp
                 .people
                 .get(&who)
@@ -219,18 +263,25 @@ impl City {
                     .residents
                     .get(&who)
                     .map_or(camp.site, |r| r.home);
-                let skilled = camp
-                    .people
-                    .get(&who)
-                    .map(|p| p.skill)
-                    .or_else(|| camp.home.memories.get(&who).map(|m| m.skill))
-                    == Some(settlers::Skill::Carpentry);
+                let skilled = sourcing::trained(camp, &works.training, who, project.trade());
                 let slope = survey::scout(self, origin % PLANE, site % PLANE, camp.calendar_day())
                     .map_or(0, |s| s.slope);
                 let travel = (origin % SIDE).abs_diff(site % SIDE)
                     + (origin % PLANE / SIDE).abs_diff(site % PLANE / SIDE);
                 let equipped = camp.stores.tools > 0;
-                let earned = work_minutes(skilled, equipped, self.weather(), slope, travel);
+                let mut earned = work_minutes(skilled, equipped, self.weather(), slope, travel);
+                let trade = project.trade();
+                if !skilled && !teaching.values().any(|&(a, _)| a == who) && earned >= 30 {
+                    // A full unaided practice shift teaches one tenth as much.
+                    let n = &mut works.training.entry(who).or_default()[trade];
+                    *n = n.saturating_add(1).min(120);
+                }
+                if let Some(&(learner, trade)) = teaching.get(&who) {
+                    earned = sourcing::teach(
+                        earned,
+                        &mut works.training.entry(learner).or_default()[trade],
+                    );
+                }
                 if equipped {
                     works.wear_minutes += earned;
                     if works.wear_minutes >= 7200 {

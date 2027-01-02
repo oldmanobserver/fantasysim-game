@@ -84,3 +84,51 @@ fn phase398_stone_is_infill_not_a_frame() {
     assert_eq!(project.requirement(Good::Boards), 3);
     assert_eq!(project.requirement(Good::Clay), 0);
 }
+
+impl Project {
+    pub(super) fn trade(&self) -> usize {
+        match self.stage() {
+            _ if self.kind == Stone => 1,
+            2 => 1, // masonry
+            4 => 2, // roofing
+            _ => 0, // carpentry
+        }
+    }
+}
+pub(super) fn trained(
+    camp: &settlers::Camp,
+    log: &BTreeMap<u64, [u16; 3]>,
+    who: u64,
+    trade: usize,
+) -> bool {
+    log.get(&who).is_some_and(|r| r[trade] >= 120)
+        || (trade == 0
+            && camp
+                .people
+                .get(&who)
+                .map(|p| p.skill)
+                .or_else(|| camp.home.memories.get(&who).map(|m| m.skill))
+                == Some(settlers::Skill::Carpentry))
+}
+pub(super) fn teach(minutes: u32, learned: &mut u16) -> u32 {
+    let lesson = minutes
+        .min(10)
+        .min(u32::from(120u16.saturating_sub(*learned)));
+    *learned += lesson as u16;
+    minutes - lesson
+}
+#[test]
+fn phase399_training_charges_the_teacher_and_follows_the_worker() {
+    let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
+    let camp = settlers::Camp::new(settlers::Scenario::Homesteaders, &mut city, 4500, 1).unwrap();
+    let mut log = BTreeMap::<u64, [u16; 3]>::new();
+    let mut charged = 0;
+    for _ in 0..12 {
+        charged += 60 - teach(60, &mut log.entry(1).or_default()[2]);
+    }
+    assert_eq!(charged, 120);
+    assert!(trained(&camp, &log, 1, 2));
+    assert!(!trained(&camp, &log, 2, 2));
+    assert!(!trained(&camp, &log, 1, 1));
+    assert_eq!(teach(60, &mut log.get_mut(&1).unwrap()[2]), 60);
+}
