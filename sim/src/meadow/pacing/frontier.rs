@@ -316,7 +316,17 @@ impl City {
             return false;
         };
         if c.people.is_empty() {
-            return false;
+            if !self.world.society.awaiting() {
+                return false;
+            }
+            if let Some(site) = self.displaced_site() {
+                return completion && site == id;
+            }
+            return !completion
+                && self
+                    .world
+                    .society
+                    .displaced_fit(self.zone_rule(id), p.sleeping_bays(self.world.family_plots));
         }
         let reserved = self.planned_families(c);
         if completion {

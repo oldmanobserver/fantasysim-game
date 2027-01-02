@@ -43,6 +43,9 @@ impl City {
                 .len();
             r.exposed = c.exposed();
             r.pending = self.planned_families(c).len();
+            if c.people.is_empty() && r.displaced > 0 && self.displaced_site().is_some() {
+                r.pending += 1;
+            }
         }
         for &id in self.world.plots.keys() {
             let l = self.world.lots[&id];
@@ -167,4 +170,60 @@ fn phase375_cottages_may_finish_in_reverse_order() {
     let (last, _) = camp.move_reserved(3, rule, Some(1)).unwrap();
     assert_eq!(last.iter().map(|p| p.0).collect::<Vec<_>>(), [1, 2, 3]);
     assert!(camp.people.is_empty());
+}
+
+impl City {
+    /// Offer empty, accessible dwellings before commissioning a replacement.
+    /// Release one address at a time so the next tick sees the smaller queue.
+    pub(super) fn displaced_site(&self) -> Option<Id> {
+        self.world
+            .plots
+            .keys()
+            .copied()
+            .filter(|&id| {
+                let l = self.world.lots[&id];
+                l.kind == Homes
+                    && !l.built()
+                    && self.district(id).is_some()
+                    && self
+                        .world
+                        .society
+                        .displaced_fit(self.zone_rule(id), self.room(id))
+            })
+            .max_by_key(|&id| {
+                (
+                    self.world
+                        .finance
+                        .housing
+                        .as_ref()
+                        .is_some_and(|m| m.vacancy(id, self.world.ticks).is_some()),
+                    self.world.lots[&id].progress,
+                    self.appeal(id),
+                )
+            })
+    }
+}
+
+#[test]
+fn phase378_displaced_take_the_next_suitable_address() {
+    let mut c = City::new(46, [36, 12, 16, 30, 24]);
+    c.edit(5747, 5762, Road);
+    c.edit(5871, 6119, Homes);
+    for _ in 0..10 {
+        c.step();
+    }
+    let people = c.world.economy.residents.len();
+    assert!(people > 0);
+    c.edit(5871, 5871, Erase);
+    assert!(c.world.society.awaiting());
+    c.edit(5874, 6122, Homes);
+    c.step();
+    let site = c.displaced_site().unwrap();
+    assert_eq!(site, 5874);
+    for _ in 0..10 {
+        c.step();
+    }
+    assert!(!c.world.society.awaiting());
+    assert_eq!(c.world.economy.residents.len(), people);
+    assert_eq!(c.displaced_site(), None);
 }

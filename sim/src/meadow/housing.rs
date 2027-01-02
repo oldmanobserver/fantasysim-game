@@ -1485,3 +1485,13 @@ impl City {
         true
     }
 }
+
+impl Society {
+    pub(in crate::meadow) fn displaced_fit(&self, rule: ZoneRule, beds: u32) -> bool {
+        self.population
+            .housing
+            .waiting
+            .iter()
+            .any(|g| g.members.len() <= beds as usize && g.roots.iter().all(|&r| rule.eligible(r)))
+    }
+}
