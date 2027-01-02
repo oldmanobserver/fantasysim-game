@@ -1024,7 +1024,9 @@ impl Production {
                         }
                     }
                 }
-                if e.spares < 12 && self.take_goods(site, Kit, 1) {
+                if e.spares < 12
+                    && self.pack_repair(site, c.world.settlement_source.is_some(), e.spares == 0)
+                {
                     e.spares += 1;
                     self.supplied += 1;
                 }
@@ -1255,5 +1257,37 @@ fn demolition_salvage_stays_on_site_and_is_reused_once() {
     assert!(p.build_with(5, 2, 2, &[(5, 0, 0)]));
     assert_eq!(p.reused, 2);
     assert!(!p.build_with(5, 3, 1, &[(5, 0, 0)]));
+    assert!(p.balanced());
+}
+
+impl Production {
+    /// A roadside axle replacement includes a packed fitting kit. Reserve the
+    /// last pair of axles for a chassis unless the repair depot is empty.
+    fn pack_repair(&mut self, site: Id, paced: bool, urgent: bool) -> bool {
+        if !paced {
+            return self.take_goods(site, Kit, 1);
+        }
+        if self.available(site, Kit) == 0
+            || self.available(site, Axle) <= if urgent { 0 } else { 2 }
+        {
+            return false;
+        }
+        // Both counts above exclude freight and reserved batches.
+        self.take_goods(site, Kit, 1) && self.take_goods(site, Axle, 1)
+    }
+}
+#[test]
+fn phase400_stock_a_roadside_axle() {
+    let mut p = Production::default();
+    p.deposit(10, Kit, 1, 1);
+    assert!(!p.pack_repair(10, true, true));
+    let key = p.deposit(10, Axle, 1, 1);
+    assert!(p.reserve(key, 5));
+    assert!(!p.pack_repair(10, true, true));
+    assert_eq!(p.available(10, Kit), 1);
+    assert!(p.cancel(key, 5));
+    assert!(!p.pack_repair(10, true, false));
+    assert!(p.pack_repair(10, true, true));
+    assert_eq!(p.available(10, Axle) + p.available(10, Kit), 0);
     assert!(p.balanced());
 }
