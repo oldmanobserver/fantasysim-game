@@ -299,3 +299,54 @@ fn phase379_proposal_explains_missing_access() {
         .any(|s| s.contains("road")));
     assert!(c.home_proposal(5747).is_none());
 }
+
+#[test]
+fn phase380_housing_only_is_not_an_immigration_source() -> Result<(), String> {
+    for last in [44, 58] {
+        let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
+        city.begin_frontier(0)?;
+        city.start_residential_growth();
+        assert_eq!(
+            city.edit(tile(43, 46).unwrap(), tile(58, 46).unwrap(), Road),
+            16
+        );
+        assert!(city.edit(tile(43, 47).unwrap(), tile(last, 49).unwrap(), Homes) > 0);
+        city.step();
+        let ids = city
+            .world
+            .camp
+            .as_ref()
+            .unwrap()
+            .people
+            .keys()
+            .copied()
+            .collect::<Vec<_>>();
+        assert_eq!(ids.len(), 6);
+        for tick in 2..=7 * 720 {
+            city.step();
+            if tick % 720 == 0 {
+                let p = city.housing_pressure();
+                assert!(p.pending <= p.campers);
+                assert_eq!(p.displaced, 0);
+                assert!(
+                    city.world
+                        .plots
+                        .keys()
+                        .filter(|id| city.world.lots[id].kind == Homes)
+                        .count()
+                        <= 2
+                );
+                let bytes = city.encode()?;
+                city.restore(&bytes)?;
+                assert_eq!(city.housing_pressure(), p);
+            }
+        }
+        assert_eq!(city.total.households, 2);
+        assert_eq!(city.total.people, 6);
+        assert!(ids
+            .iter()
+            .all(|id| city.world.economy.residents.contains_key(id)));
+        assert_eq!(city.housing_pressure().campers, 0);
+    }
+    Ok(())
+}
