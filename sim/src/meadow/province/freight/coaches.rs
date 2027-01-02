@@ -380,6 +380,9 @@ impl City {
             r.road.first().is_some_and(|n| n.0 == site)
                 || r.road.last().is_some_and(|n| n.0 == site)
         }) {
+            if let Some(sale) = &rig.sale {
+                rows.push(sale.invoice(self.region_tick()));
+            }
             let Some(who) = rig.driver else { continue };
             let Some(home) = self.regional_city(rig.road[0].0) else {
                 continue;

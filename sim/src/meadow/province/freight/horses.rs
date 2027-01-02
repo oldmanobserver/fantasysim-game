@@ -5,6 +5,8 @@ use economy::production::{Animal, Production};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(super) struct Sale {
     pub(super) animal: Animal,
+    #[serde(default)]
+    dispatch: Option<(Id, i64, u64)>,
     target: Id,
 }
 struct Offer {
@@ -100,6 +102,7 @@ impl City {
             return Err("No available wagon team");
         };
         self.world.passengers.insert(handler);
+        let dispatch = Some((source, price, self.region_tick()));
         let p = self.province.as_mut().unwrap();
         let buyer = p.others.get_mut(&to).unwrap();
         buyer.world.finance.cash -= price;
@@ -117,7 +120,11 @@ impl City {
             teammates: Vec::new(),
             passenger: None,
             driver: Some(handler),
-            sale: Some(Sale { animal, target }),
+            sale: Some(Sale {
+                animal,
+                target,
+                dispatch,
+            }),
             outing: Default::default(),
             venue: None,
             tools: false,
@@ -127,7 +134,12 @@ impl City {
         Ok(())
     }
     pub(super) fn accept_horse(&mut self, r: &mut Rig) {
-        let Some(Sale { target, animal }) = r.sale.take() else {
+        let Some(Sale {
+            target,
+            animal,
+            dispatch,
+        }) = r.sale.take()
+        else {
             return;
         };
         let town = r.current().0;
@@ -143,7 +155,11 @@ impl City {
         };
         let p = &mut c.world.economy.production;
         if let Err(animal) = p.receive_animal(target, animal) {
-            r.sale = Some(Sale { animal, target });
+            r.sale = Some(Sale {
+                animal,
+                target,
+                dispatch,
+            });
             return;
         }
         c.undo.clear();
@@ -192,6 +208,7 @@ fn discovery_full_barn_holds_horse_until_a_space_opens() -> Result<(), String> {
         driver: Some(1),
         sale: Some(Sale {
             animal: animal.clone(),
+            dispatch: Some((9, 64, 0)),
             target,
         }),
         outing: Default::default(),
@@ -231,4 +248,45 @@ fn discovery_full_barn_holds_horse_until_a_space_opens() -> Result<(), String> {
     assert!(r.sale.is_none() && r.returning);
     assert_eq!(c.world.economy.production.herds[&target], vec![animal]);
     Ok(())
+}
+
+impl Sale {
+    pub(super) fn invoice(&self, now: u64) -> String {
+        let mut line = format!(
+            "Horse {} / bred at {} / to {}",
+            self.animal.serial, self.animal.origin, self.target
+        );
+        if let Some((source, cost, tick)) = self.dispatch {
+            line.push_str(&format!(
+                " / farm {source} / {cost} crowns / {} min",
+                now.saturating_sub(tick).saturating_mul(2)
+            ));
+        }
+        line
+    }
+}
+#[test]
+fn phase402_horse_waybill_retains_ranch_and_elapsed_time() -> Result<(), String> {
+    let sale = Sale {
+        animal: Animal {
+            serial: 7,
+            species: economy::production::Species::Horse,
+            origin: 5,
+            age: 920,
+            health: 99,
+            female: false,
+            training: 62,
+            nursing: 0,
+        },
+        target: 12,
+        dispatch: Some((9, 64, 80)),
+    };
+    let data = serde_json::to_vec(&sale).map_err(|e| e.to_string())?;
+    let after: Sale = serde_json::from_slice(&data).map_err(|e| e.to_string())?;
+    assert_eq!(
+        after.invoice(140),
+        "Horse 7 / bred at 5 / to 12 / farm 9 / 64 crowns / 120 min"
+    );
+    no_horse_trading_without_breeders()?;
+    discovery_full_barn_holds_horse_until_a_space_opens()
 }
