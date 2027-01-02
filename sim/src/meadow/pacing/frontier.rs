@@ -2,6 +2,9 @@ use super::*;
 use settlers::{Camp, Scenario, Settler};
 #[derive(Debug, PartialEq, Eq, Clone, Serialize, Deserialize)]
 pub struct Origin {
+    // Unversioned founding ledgers already had this representation.
+    #[serde(default = "pacing_schema")]
+    schema: u16,
     waiting: VecDeque<Household>,
     #[serde(default)]
     road: Option<(Household, Id, u32)>,
@@ -20,7 +23,11 @@ impl Origin {
     }
     pub(in crate::meadow) fn valid(&self, w: &World) -> bool {
         let mut ids = BTreeSet::new();
-        self.waiting.len() <= 120
+        self.schema == pacing_schema()
+            && self.arrived.is_multiple_of(3)
+            && self.arrived <= 360
+            && self.waiting.len() + usize::from(self.road.is_some()) + self.arrived as usize / 3
+                <= 120
             && self
                 .road
                 .as_ref()
@@ -94,6 +101,7 @@ impl City {
         self.world.economy.next_id = next;
         self.enable_works();
         self.world.settlement_source = Some(Origin {
+            schema: pacing_schema(),
             waiting,
             road: None,
             arrived: 0,
@@ -407,6 +415,7 @@ impl City {
     pub(in crate::meadow) fn accept_sponsorship(&mut self) {
         self.enable_works();
         self.world.settlement_source = Some(Origin {
+            schema: pacing_schema(),
             waiting: VecDeque::new(),
             road: None,
             arrived: 0,
@@ -448,4 +457,51 @@ impl City {
             origin.waiting.len()
         ))
     }
+}
+
+fn pacing_schema() -> u16 {
+    1
+}
+impl Origin {
+    pub(in crate::meadow) fn supported(&self) -> bool {
+        self.schema == pacing_schema()
+    }
+}
+#[test]
+fn phase433_migrate_and_refuse_without_mutation() -> Result<(), String> {
+    let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
+    city.world.camp = Some(Camp::new(Scenario::Homesteaders, &mut city, 5380, 1)?);
+    city.begin_frontier(2)?;
+    let old = city.world.settlement_source.as_ref().unwrap();
+    let mut unversioned = serde_json::to_value(old).unwrap();
+    unversioned.as_object_mut().unwrap().remove("schema");
+    let migrated: Origin = serde_json::from_value(unversioned).unwrap();
+    assert_eq!(&migrated, old);
+    let before = city.encode()?;
+    let mut future = city.clone();
+    future.world.settlement_source.as_mut().unwrap().schema = 2;
+    assert!(city.restore(&future.encode()?).is_err());
+    assert!(city.encode()? == before);
+    let mut duplicate = migrated;
+    duplicate.arrived = 360;
+    assert!(!duplicate.valid(&city.world));
+    let mut replay = city.clone();
+    city.edit(5747, 5762, Road);
+    for _ in 0..31 {
+        city.step();
+    }
+    replay.restore(&city.encode()?)?;
+    for _ in 0..12 {
+        for _ in 0..12 {
+            city.step();
+        }
+        for _ in 0..3 {
+            for _ in 0..4 {
+                replay.step();
+            }
+        }
+    }
+    assert_eq!(city.register(), replay.register());
+    assert!(city.encode()? == replay.encode()?);
+    Ok(())
 }

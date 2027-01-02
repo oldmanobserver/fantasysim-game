@@ -1330,6 +1330,12 @@ impl City {
         self.restore_province(&data[12..])
     }
     fn restore_world(&mut self, w: World) -> Result<(), String> {
+        if w.settlement_source.as_ref().is_some_and(|o| !o.supported()) {
+            return Err(
+                "Unsupported settlement economy version. Keep this map for a compatible build."
+                    .into(),
+            );
+        }
         if w.settlement_source.as_ref().is_some_and(|o| !o.valid(&w))
             || w.camp.as_ref().is_some_and(|c| !c.valid_in(&w))
             || !w.valid_plots(&self.civic)
