@@ -54,10 +54,8 @@ impl City {
             }
             if l.built() {
                 r.overcrowded_beds += self.family(id).0.saturating_sub(self.household_room(id));
-            } else if l.progress > 0 && self.district(id).is_some() {
-                if self.world.camp.is_none() {
-                    r.pending += 1;
-                }
+            } else if l.progress > 0 && self.district(id).is_some() && self.world.camp.is_none() {
+                r.pending += 1;
             }
         }
         r
