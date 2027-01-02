@@ -1374,10 +1374,14 @@ impl Meadow {
                 self.selected = None
             }
             Button::Play => {
+                if self.cancel_wait() {
+                    return;
+                }
                 self.paused = !self.paused;
                 log_event(format_args!("paused={}", self.paused));
             }
             Button::Speed => {
+                self.cancel_wait();
                 self.speed = match self.speed {
                     1 => 4,
                     4 => 12,
@@ -1892,6 +1896,9 @@ impl Meadow {
                         });
                         return;
                     }
+                    if self.control && !self.guided() && !self.in_district && self.wait_key(k) {
+                        return;
+                    }
                     let b = match k {
                         F4 if self.in_district => District(district::Command::Switch),
                         KeyR if self.in_district => Reset,
@@ -2271,6 +2278,7 @@ impl Meadow {
                 self.hud = true;
                 self.timing.ticks += 1;
                 self.measure_milestones();
+                self.check_wait();
                 self.lesson_tick();
                 if self.paused {
                     break;

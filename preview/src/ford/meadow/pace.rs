@@ -114,6 +114,7 @@ pub(super) struct Meter {
     pub(super) rate: f64,
     periods: [f64; 4],
     recorded: [bool; 5],
+    wait: Option<Stop>,
 }
 impl Meadow {
     pub(super) fn measure_time(&mut self, dt: f32) {
@@ -193,4 +194,175 @@ fn phase421_meter_keeps_planning_out_of_throughput() {
         assert_eq!(g.timing.rate, f64::from(speed));
         assert_eq!(720. / g.timing.rate, if speed == 1 { 720. } else { 60. });
     }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Event {
+    Dawn,
+    Completion(Id, Use),
+    Delivery(u64),
+    Arrival(usize),
+    Harvest(u64, u32),
+}
+#[derive(Clone, Copy, Debug)]
+struct Stop {
+    target: Event,
+    deadline: u64,
+    missed: u32,
+    speed: u32,
+    paused: bool,
+}
+impl Meadow {
+    pub(super) fn wait_key(&mut self, key: KeyCode) -> bool {
+        use KeyCode::*;
+        if !matches!(key, Digit1 | Digit2 | Digit3 | Digit4 | Digit5) {
+            return false;
+        }
+        if self.cancel_wait() {
+            return true;
+        }
+        let c = &self.city;
+        let e = &c.world.economy;
+        let (target, label) = match key {
+            Digit1 => (Event::Dawn, "dawn"),
+            Digit2 => {
+                let id = self
+                    .selected
+                    .map(|i| c.root(i))
+                    .or_else(|| c.world.works.as_ref()?.sites.keys().next().copied());
+                let Some((id, l)) = id
+                    .and_then(|id| Some((id, c.world.lots.get(&id)?)))
+                    .filter(|(_, l)| !l.built())
+                else {
+                    self.message = "Select an unfinished site first".into();
+                    self.hud = true;
+                    return true;
+                };
+                (Event::Completion(id, l.kind), "completion")
+            }
+            Digit3 => (Event::Delivery(e.received), "delivery"),
+            Digit4 => (
+                Event::Arrival(
+                    e.residents.len() + c.world.camp.as_ref().map_or(0, |p| p.people.len()),
+                ),
+                "arrival",
+            ),
+            Digit5 => (
+                Event::Harvest(
+                    e.shift_harvest,
+                    c.world.camp.as_ref().map_or(0, |p| p.home.harvest),
+                ),
+                "harvest",
+            ),
+            _ => unreachable!(),
+        };
+        self.timing.wait = Some(Stop {
+            target,
+            deadline: c.world.ticks + 720,
+            missed: e.relief.missed,
+            speed: self.speed,
+            paused: self.paused,
+        });
+        self.message = format!("Until {label} / review after one day / Space cancels");
+        self.speed = 12;
+        self.paused = false;
+        self.clock = 0.;
+        self.hud = true;
+        self.check_wait();
+        true
+    }
+    pub(super) fn cancel_wait(&mut self) -> bool {
+        let Some(s) = self.timing.wait.take() else {
+            return false;
+        };
+        self.speed = s.speed;
+        self.paused = s.paused;
+        self.clock = 0.;
+        self.hud = true;
+        self.message = "Event wait canceled".into();
+        true
+    }
+    pub(super) fn check_wait(&mut self) {
+        let Some(s) = self.timing.wait else { return };
+        let c = &self.city;
+        let e = &c.world.economy;
+        let reason = if e.relief.missed > s.missed
+            || c.world
+                .camp
+                .as_ref()
+                .is_some_and(|p| !p.people.is_empty() && p.stores.food == 0 && p.cargo.food == 0)
+        {
+            Some("Food shortage / review supplies")
+        } else {
+            match s.target {
+                Event::Dawn if c.minute() == 360 => Some("Dawn"),
+                Event::Delivery(n) if e.received > n => Some("Delivery received"),
+                Event::Arrival(n)
+                    if e.residents.len() + c.world.camp.as_ref().map_or(0, |p| p.people.len())
+                        > n =>
+                {
+                    Some("People arrived")
+                }
+                Event::Harvest(n, m)
+                    if e.shift_harvest > n
+                        || c.world.camp.as_ref().is_some_and(|p| p.home.harvest > m) =>
+                {
+                    Some("Harvest collected")
+                }
+                Event::Completion(id, k) => match c.world.lots.get(&id) {
+                    None => Some("Project removed"),
+                    Some(l) if l.kind != k => Some("Plan changed"),
+                    Some(l) if l.built() => Some("Construction complete"),
+                    _ if c
+                        .world
+                        .works
+                        .as_ref()
+                        .and_then(|w| w.sites.get(&id))
+                        .is_some_and(|p| p.paused) =>
+                    {
+                        Some("Work suspended / resume the site")
+                    }
+                    _ if !k.road()
+                        && c.district(id).is_none()
+                        && !c.world.lots.values().any(|l| l.kind.road() && !l.built()) =>
+                    {
+                        Some("Connect the site to a road")
+                    }
+                    _ => None,
+                },
+                _ => None,
+            }
+        };
+        if let Some(note) = reason
+            .or_else(|| (c.world.ticks >= s.deadline).then_some("One day passed / check progress"))
+        {
+            self.cancel_wait();
+            self.paused = true;
+            self.message = note.into();
+        }
+    }
+}
+#[test]
+fn phase422_wait_cancels_or_stops_on_a_tick() {
+    let mut g = Meadow::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
+    g.speed = 4;
+    g.paused = true;
+    g.wait_key(KeyCode::Digit1);
+    assert!(!g.paused && g.speed == 12);
+    g.act(Button::Play);
+    assert!(g.paused && g.speed == 4);
+    let i = tile(43, 46).unwrap();
+    g.city.enable_works();
+    g.city.edit(i, i, Road);
+    g.selected = Some(i);
+    g.wait_key(KeyCode::Digit2);
+    g.city.world.lots.remove(&i);
+    g.check_wait();
+    assert!(g.paused && g.speed == 4 && g.message.contains("removed"));
+    g.wait_key(KeyCode::Digit1);
+    for _ in 0..62 {
+        g.tick(1.);
+    }
+    assert!(g.paused && g.speed == 4);
+    assert_eq!(g.city.minute(), 360);
 }
