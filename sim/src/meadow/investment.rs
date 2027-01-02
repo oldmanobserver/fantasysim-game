@@ -412,6 +412,18 @@ fn private_development_without_residents() {
 }
 
 impl Capital {
+    pub(super) fn renovate(&mut self, site: Id, cost: i64) -> bool {
+        let Ok(amount) = u32::try_from(cost) else {
+            return false;
+        };
+        let preferred = self
+            .projects
+            .get(&site)
+            .map_or(usize::from(site) % 3, |p| p.investor);
+        (0..3)
+            .map(|i| (preferred + i) % 3)
+            .any(|owner| self.subscribe(owner, amount))
+    }
     fn room(&self, owner: usize) -> u32 {
         BUDGET[owner].saturating_sub(self.subscribed[owner])
     }
@@ -430,6 +442,20 @@ impl City {
         if d.people == 0 || (d.needs[i] == 0 && !self.regional_bid(id, i) && !(i < 2 && d.food_gap))
         {
             return Err("No orders");
+        }
+        if self.world.lots.iter().any(|(&site, lot)| {
+            lot.kind == k
+                && lot.built()
+                && self.district(site) == Some(net)
+                && self.world.enterprises.for_sale(site, self.world.ticks)
+                && !self
+                    .world
+                    .finance
+                    .leases
+                    .get(&site)
+                    .is_some_and(|l| l.defaulted())
+        }) {
+            return Err("Reuse vacant premises");
         }
         if d.pending[i] > 0 || d.staffed[i] < d.open[i] {
             return Err("Use existing sites");
@@ -481,4 +507,15 @@ fn phase383_finite_subscriptions() {
     assert!(!c.subscribe(0, 300));
     assert!(c.subscribe(1, 300));
     assert_eq!(c.room(1), 1500);
+}
+
+#[test]
+fn phase384_reuse_draws_only_shortfall() {
+    let mut c = Capital::default();
+    assert!(!c.renovate(3, -1));
+    assert!(!c.renovate(3, 3000));
+    assert!(c.renovate(3, 32));
+    assert_eq!(c.subscribed, [32, 0, 0]);
+    assert!(c.renovate(4, 16));
+    assert_eq!(c.subscribed, [32, 16, 0]);
 }

@@ -493,14 +493,24 @@ impl City {
                         .copied()
                         .unwrap_or(0)
                         >= 4;
+                let bridge = (refinance || convert)
+                    && account.cash < 4 * PAYROLL
+                    && !w.banking.city_owned(id);
+                if bridge && w.settlement_source.is_some() {
+                    if f.leases.get(&id).is_some_and(|l| l.defaulted())
+                        || !w.capital.renovate(id, 4 * PAYROLL - account.cash)
+                    {
+                        continue;
+                    }
+                    book.wear = 0;
+                }
                 if convert {
                     book.cooperative = true;
                     book.founded = day;
                     book.wear = 0;
                     roll.opened += 1;
                 }
-                if (refinance || convert) && account.cash < 4 * PAYROLL && !w.banking.city_owned(id)
-                {
+                if bridge {
                     let investment = 4 * PAYROLL - account.cash;
                     f.outside -= investment;
                     account.cash += investment;
