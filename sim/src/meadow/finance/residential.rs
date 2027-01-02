@@ -1265,3 +1265,50 @@ mod tests {
         Ok(())
     }
 }
+
+impl HousingMarket {
+    /// The founding cooperative paid in completed work and materials, not in crowns.
+    /// Record tenure without an artificial sale, rent charge or new loan.
+    pub(in crate::meadow) fn owner_build(&mut self, id: Id, day: u64, area: u32) {
+        if !self.active
+            || self.turnover.contains_key(&id)
+            || self.rentals.values().any(|&h| h == id)
+        {
+            return;
+        }
+        if let std::collections::btree_map::Entry::Vacant(entry) = self.contracts.entry(id) {
+            // Initial replacement cost until midnight calculates the market quote.
+            let project = works::Project::plan(Homes, area as u16, None).expect("residential plan");
+            let value = project.required.div_ceil(60) + project.timber;
+            entry.insert(Tenure {
+                owned: true,
+                price: i64::from(value),
+                rent: 1,
+                ..Default::default()
+            });
+            self.deeds.insert(
+                id,
+                estate::Deed {
+                    since: day,
+                    ..Default::default()
+                },
+            );
+        }
+    }
+}
+#[test]
+fn phase376_owner_labor_retains_equity_without_a_loan() {
+    let mut m = HousingMarket {
+        active: true,
+        ..Default::default()
+    };
+    m.owner_build(100, 2, 6);
+    assert!(m.owns(100));
+    assert_eq!(m.contracts[&100].debt, 0);
+    assert_eq!((m.purchases, m.loans, m.rents), (0, 0, 0));
+    m.owner_build(100, 5, 3);
+    assert_eq!(m.deeds[&100].since, 2);
+    m.turnover.insert(101, 12);
+    m.owner_build(101, 2, 6);
+    assert!(!m.owns(101));
+}

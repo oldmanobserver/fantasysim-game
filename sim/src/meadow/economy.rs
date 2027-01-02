@@ -612,6 +612,17 @@ impl City {
                                 self.world.society.founder_age(rid, p.age_days);
                                 roots.insert(rid, p.ancestry);
                             }
+                            if owner.is_some() && !self.world.finance.leases.contains_key(&id) {
+                                let day = self.day();
+                                let plot = self.world.plots[&id];
+                                if let Some(m) = self.world.finance.housing.as_mut() {
+                                    m.owner_build(
+                                        id,
+                                        day,
+                                        u32::from(plot.width) * u32::from(plot.depth),
+                                    );
+                                }
+                            }
                             provisions = Some(food);
                         }
                     }
