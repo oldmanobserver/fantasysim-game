@@ -157,6 +157,10 @@ impl City {
             }
             let project = works.sites.get_mut(&site).unwrap();
             project.workers.push(who);
+            if project.delivered == project.timber {
+                let earned = 60;
+                project.minutes = project.minutes.saturating_add(earned).min(project.required);
+            }
             if project.delivered < project.timber {
                 let origin = self
                     .world
@@ -237,4 +241,61 @@ fn phase367_no_double_booking() {
     assert_eq!((a.delivered, b.delivered, camp.stores.timber), (4, 1, 0));
     let count = camp.cut_for_works(&c, 4500);
     assert_eq!(count, camp.stores.timber);
+}
+
+impl Project {
+    pub fn stage(&self) -> u8 {
+        if self.delivered < self.timber || self.required == 0 {
+            return 1;
+        }
+        1 + (self.minutes.saturating_mul(5) / self.required).min(5) as u8
+    }
+}
+impl City {
+    pub(super) fn work_stage_ready(&self, id: Id, progress: u8) -> bool {
+        self.world
+            .works
+            .as_ref()
+            .is_none_or(|w| w.sites.get(&id).is_some_and(|p| p.stage() > progress))
+    }
+    pub fn construction_status(&self, id: Id) -> Option<String> {
+        let w = self.world.works.as_ref()?;
+        let l = self.world.lots.get(&id)?;
+        if l.progress == 0 || l.built() {
+            return None;
+        }
+        let Some(p) = w.sites.get(&id) else {
+            return Some("Waiting for first crew".into());
+        };
+        if p.delivered < p.timber {
+            return Some(format!(
+                "Timber   {} / {}   Crew {}",
+                p.delivered,
+                p.timber,
+                p.workers.len()
+            ));
+        }
+        let names = match floor(id) {
+            1 => ["Cut rock", "Footings", "Shoring", "Vaulting", "Finish"],
+            2 => ["Survey", "Anchors", "Platform", "Roof", "Finish"],
+            _ => ["Clear", "Footings", "Frame", "Roof", "Finish"],
+        };
+        let stage = names[usize::from(l.progress - 1)];
+        Some(format!(
+            "{stage}   {} h left   Crew {}",
+            (p.required - p.minutes).div_ceil(60),
+            p.workers.len()
+        ))
+    }
+}
+#[test]
+fn phase368_stages_require_deliveries_and_effort() {
+    let mut p = Project::plan(Homes, 3, None).unwrap();
+    p.minutes = p.required;
+    assert_eq!(p.stage(), 1);
+    p.delivered = p.timber;
+    for step in 0..=5 {
+        p.minutes = p.required * step / 5;
+        assert_eq!(p.stage(), step as u8 + 1);
+    }
 }

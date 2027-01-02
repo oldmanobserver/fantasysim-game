@@ -885,6 +885,8 @@ pub fn draw(g: &mut Meadow) -> Vec<[f32; 6]> {
                         "Ruined"
                     };
                     format!("{status} / {days} workdays left")
+                } else if let Some(status) = city.construction_status(id) {
+                    status
                 } else if l.kind.road() {
                     if network.is_some() {
                         "Connected road".into()

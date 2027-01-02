@@ -1121,6 +1121,9 @@ impl City {
             {
                 continue;
             }
+            if l.progress > 0 && !self.work_stage_ready(id, l.progress) {
+                continue;
+            }
             if l.kind == Homes && l.progress == 5 {
                 if let Some(m) = &mut self.world.finance.housing {
                     if m.unavailable(id, self.world.ticks) {
