@@ -400,7 +400,15 @@ impl Production {
             .sum()
     }
     pub(super) fn order(&mut self, c: &mut City, site: Id, driver: u64, wants: &[Good], room: u32) {
+        let paced = c.world.settlement_source.is_some();
         let Some(net) = c.district(site) else {
+            if paced {
+                for &good in wants {
+                    if self.available(site, good) < 2 {
+                        self.enquire(site, good, orders::ResultOfOrder::NoRoute);
+                    }
+                }
+            }
             return;
         };
         for &good in wants {
@@ -451,18 +459,59 @@ impl Production {
                     Some((landed * 100 / units, landed, haul, key, booking))
                 })
                 .min();
-            if let Some((_, _, haul, key, booking)) = offer {
+            if let Some((_, price, haul, key, booking)) = offer {
                 let public = c
                     .world
                     .lots
                     .get(&site)
                     .is_some_and(|l| matches!(l.kind, School | Clinic));
+                let seller = self.lots[&key].place;
                 if self.sell_to(&mut c.world.finance, key, site, driver, haul, public) {
+                    if paced {
+                        self.enquire(
+                            site,
+                            good,
+                            orders::ResultOfOrder::Booked {
+                                seller,
+                                price,
+                                haul,
+                            },
+                        );
+                    }
                     if let Some(b) = booking {
                         self.book(driver, b);
                     }
                     return;
                 }
+                if paced {
+                    let cash = if public {
+                        c.world.finance.cash
+                    } else {
+                        c.world.finance.firms.get(&site).map_or(0, |a| a.cash)
+                    };
+                    self.enquire(
+                        site,
+                        good,
+                        if cash < price {
+                            orders::ResultOfOrder::Unaffordable
+                        } else {
+                            orders::ResultOfOrder::Unavailable
+                        },
+                    );
+                }
+            } else if paced {
+                let mut outcome = orders::ResultOfOrder::Stockout;
+                for lot in self
+                    .available_lots()
+                    .filter(|l| l.place != site && l.good == good)
+                {
+                    if c.district(lot.place) == Some(net) {
+                        outcome = orders::ResultOfOrder::Unavailable;
+                        break;
+                    }
+                    outcome = orders::ResultOfOrder::NoRoute;
+                }
+                self.enquire(site, good, outcome);
             }
         }
     }

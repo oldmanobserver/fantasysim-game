@@ -2,6 +2,7 @@
 use super::*;
 mod holdings;
 mod industry;
+mod orders;
 mod porter;
 mod stock;
 pub use holdings::{Animal, Holding, Soil, Species};
@@ -104,6 +105,8 @@ pub struct LotStock {
 #[derive(Default, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Production {
+    #[serde(default, skip_serializing_if = "VecDeque::is_empty")]
+    enquiries: VecDeque<orders::Enquiry>,
     waiting: BTreeSet<Id>,
     credit: BTreeMap<Id, (Id, i64, u64)>,
     supplier_events: VecDeque<SupplierEvent>,
@@ -298,6 +301,7 @@ impl Production {
         let mut tags = BTreeSet::new();
         self.balanced()
             && self.valid_bookings()
+            && self.valid_enquiries(c.day())
             && self
                 .embedded
                 .iter()
@@ -455,32 +459,38 @@ impl City {
     /// Same transfer on both sides of a sale. Payment dates can differ
     /// from delivery and from later instalments on supplier credit.
     pub fn supplier_history(&self, id: Id) -> Vec<String> {
-        self.world
-            .economy
-            .production
-            .supplier_events
-            .iter()
-            .filter_map(|event| {
-                let (verb, other) = if id == event.buyer {
-                    ("paid", event.seller)
-                } else if id == event.seller {
-                    ("from", event.buyer)
-                } else {
-                    return None;
-                };
-                let item = event
-                    .purchase
-                    .map_or_else(|| "Debt".to_string(), |(good, n)| format!("{n} {good:?}"));
-                let balance = if event.remaining == 0 {
-                    String::new()
-                } else {
-                    format!(" / {} due", event.remaining)
-                };
-                Some(format!(
-                    "D{} {item} / {} {verb} #{other}{balance}",
-                    event.day, event.paid
-                ))
-            })
+        let requests = self.world.economy.production.enquiry_lines(id);
+        requests
+            .into_iter()
+            .chain(
+                self.world
+                    .economy
+                    .production
+                    .supplier_events
+                    .iter()
+                    .filter_map(|event| {
+                        let (verb, other) = if id == event.buyer {
+                            ("paid", event.seller)
+                        } else if id == event.seller {
+                            ("from", event.buyer)
+                        } else {
+                            return None;
+                        };
+                        let item = event.purchase.map_or_else(
+                            || "Debt".to_string(),
+                            |(good, n)| format!("{n} {good:?}"),
+                        );
+                        let balance = if event.remaining == 0 {
+                            String::new()
+                        } else {
+                            format!(" / {} due", event.remaining)
+                        };
+                        Some(format!(
+                            "D{} {item} / {} {verb} #{other}{balance}",
+                            event.day, event.paid
+                        ))
+                    }),
+            )
             .take(8)
             .collect()
     }
