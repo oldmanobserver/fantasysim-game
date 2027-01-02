@@ -80,3 +80,61 @@ fn phase389_meals_in_motion() {
         (21, 7, 3, 0, 0, 0)
     );
 }
+
+impl City {
+    pub(super) fn provision_homes(&mut self, camp: &mut settlers::Camp) {
+        // Use only hours outside construction shifts, before normal work or after supper.
+        let hour = (self.minute() / 60 + 23) % 24;
+        if self.world.works.is_none() || !matches!(hour, 6 | 7 | 18 | 19) {
+            return;
+        }
+        let homes: Vec<_> = self
+            .world
+            .economy
+            .residents
+            .iter()
+            .filter_map(|(&id, r)| {
+                (self.can_work(id, r.ancestry)
+                    && !self.on_duty(id)
+                    && !r.shopping
+                    && !self.riding(id)
+                    && !r.leisure
+                    && !r.blocked
+                    && r.target.is_none()
+                    && !self
+                        .working_hours(id)
+                        .is_some_and(|s| s.contains(&(hour * 60))))
+                .then_some(r.home)
+            })
+            .collect();
+        for home in homes {
+            let Some(&have) = self.world.economy.stock.get(&home) else {
+                continue;
+            };
+            let need = (self.family(home).0 * 5).saturating_sub(have);
+            let front = self.world.plots.get(&home).map_or(home, |p| p.front);
+            let n = camp.forage_home(self, front, need);
+            if n > 0 {
+                let e = &mut self.world.economy;
+                *e.stock.get_mut(&home).unwrap() += n;
+                e.produced += u64::from(n);
+            }
+        }
+    }
+}
+#[test]
+fn phase390_each_harvest_debits_the_patch() {
+    for roots in [1, 2, 4, 8, 16, 32, 64, 128, 31] {
+        let mut city = City::new_game(46, [36, 12, 16, 30, 24]);
+        let site = tile(48, 43).unwrap();
+        let mut camp =
+            settlers::Camp::new(settlers::Scenario::Homesteaders, &mut city, site, roots).unwrap();
+        let mut total = 0;
+        for _ in 0..12 {
+            total += camp.forage_home(&city, site, 3);
+        }
+        assert!(total > 0 && total <= 36);
+        assert_eq!(total, camp.field.harvested);
+        assert_eq!(camp.forage_home(&city, site, 0), 0);
+    }
+}

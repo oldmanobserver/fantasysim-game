@@ -423,3 +423,55 @@ impl Camp {
         0
     }
 }
+
+impl Camp {
+    /// One round trip from the front door. Share depletion with the camp.
+    pub(in crate::meadow) fn forage_home(&mut self, city: &City, origin: Id, need: u32) -> u32 {
+        if need == 0 || origin >= PLANE {
+            return 0;
+        }
+        let mut seen = BTreeSet::from([origin]);
+        let mut q = VecDeque::from([(origin, 0u16)]);
+        let day = self.calendar_day();
+        while let Some((site, d)) = q.pop_front() {
+            let Some(s) = scout(city, origin, site, day) else {
+                continue;
+            };
+            if d > 0
+                && (s.slope > 55
+                    || river_tile(site)
+                    || city
+                        .world
+                        .lots
+                        .get(&site)
+                        .is_some_and(|l| !l.kind.road() || !l.built()))
+            {
+                continue;
+            }
+            if !city.world.lots.contains_key(&site) && s.minutes <= 25 {
+                let yields = self.yields_at(site, &s);
+                for (k, ok) in [
+                    (0, (day - 1) % 360 < 270),
+                    (1, self.field.gear),
+                    (2, self.stores.tools > 0),
+                ] {
+                    if ok && yields[k] > 0 {
+                        let n = yields[k]
+                            .min(need)
+                            .min(4u32.saturating_sub(u32::from(d) / 3).max(1));
+                        self.field.taken.entry(site).or_default()[k] += n;
+                        self.field.harvested += n;
+                        self.field.surveyed.insert(site);
+                        return n;
+                    }
+                }
+            }
+            if d < 6 {
+                for n in adjacent(site).filter(|n| seen.insert(*n)) {
+                    q.push_back((n, d + 1));
+                }
+            }
+        }
+        0
+    }
+}

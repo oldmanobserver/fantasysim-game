@@ -150,6 +150,13 @@ impl Camp {
             return;
         }
         if self.people.is_empty() {
+            // Households still use the same patches after leaving camp.
+            if city.world.works.is_some() {
+                self.hours += 1;
+                if hour == 5 {
+                    self.age_stores();
+                }
+            }
             return;
         }
         let day = self.calendar_day();
