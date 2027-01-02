@@ -43,6 +43,51 @@ impl Production {
                     .then_some(id)
             })
             .collect();
+        if c.world.settlement_source.is_some() {
+            // Reserved benches are not shared between paid fittings and repairs.
+            for (&who, r) in &e.residents {
+                if c.coat_days(who) > 0 || !(c.day() + who % 14).is_multiple_of(14) {
+                    continue;
+                }
+                let Some(net) = c.district(r.home) else {
+                    continue;
+                };
+                let Some(tailors) = available.get_mut(&net) else {
+                    continue;
+                };
+                let Some(index) = tailors.iter().position(|(home, _)| *home != r.home) else {
+                    continue;
+                };
+                let (provider, maker) = tailors[index];
+                let supply = self
+                    .available_lots()
+                    .find(|l| {
+                        l.good == Cloth
+                            && c.district(l.place) == Some(net)
+                            && !c.premises(l.place).closed
+                            && self.available(l.place, Cloth) >= 2
+                            && self.available(l.place, Thread) > 0
+                            && c.world.finance.firms.contains_key(&l.place)
+                            && e.residents.values().any(|seller| {
+                                seller.job == Some(l.place)
+                                    && seller.target == Some(l.place)
+                                    && c.door(l.place) == Some(seller.at)
+                                    && seller.at == seller.next
+                                    && !seller.blocked
+                            })
+                    })
+                    .map(|l| l.place);
+                let Some(supplier) = supply else { continue };
+                if self.sew_for(&mut c.world.finance, r.home, provider, supplier) {
+                    tailors.swap_remove(index);
+                    self.tailoring.insert(maker, r.home);
+                    let child = !c.can_work(who, r.ancestry);
+                    c.world
+                        .textiles
+                        .fit_piece(r.home, tick, who, child, r.ancestry);
+                }
+            }
+        }
         for id in customers {
             let Some(providers) = c.district(id).and_then(|d| available.get_mut(&d)) else {
                 continue;
@@ -701,4 +746,69 @@ fn delivered_coach_keeps_chassis_and_timber_provenance() {
     assert!(q.take_goods(6, Coach, 1));
     assert!(q.body_lot(6, Coach).is_none());
     assert!(q.balanced());
+}
+
+impl Production {
+    fn sew_for(&mut self, f: &mut finance::Finance, home: Id, tailor: Id, supplier: Id) -> bool {
+        // Two lengths of cloth and a spool, one crown to the tailor.
+        if home == tailor
+            || self.available(supplier, Cloth) < 2
+            || self.available(supplier, Thread) < 1
+            || f.households.get(&home).is_none_or(|a| a.cash < 4)
+            || f.households
+                .get(&tailor)
+                .is_none_or(|a| a.cash >= finance::LIMIT)
+            || f.firms
+                .get(&supplier)
+                .is_none_or(|a| a.cash > finance::LIMIT - 3)
+        {
+            return false;
+        }
+        self.use_units(supplier, Cloth, 2);
+        self.use_units(supplier, Thread, 1);
+        f.households.get_mut(&home).unwrap().cash -= 4;
+        f.households.get_mut(&tailor).unwrap().cash += 1;
+        f.firms.get_mut(&supplier).unwrap().cash += 3;
+        self.sales += 3;
+        let n = self.orders.entry(tailor).or_default();
+        *n = n.saturating_add(1);
+        self.enquire(
+            home,
+            Coat,
+            orders::ResultOfOrder::Booked {
+                seller: tailor,
+                price: 4,
+                haul: 0,
+            },
+        );
+        true
+    }
+}
+#[test]
+fn phase382_no_fabric_no_fitting() {
+    let mut c = City::new(46, [1; 5]);
+    let f = &mut c.world.finance;
+    f.households.insert(1, Default::default());
+    f.households.get_mut(&1).unwrap().cash = 4;
+    f.households.insert(2, Default::default());
+    f.firms.insert(3, Default::default());
+    let mut p = Production::default();
+    p.deposit(3, Cloth, 2, 1);
+    assert!(!p.sew_for(f, 1, 2, 3));
+    let spool = p.deposit(3, Thread, 1, 1);
+    assert!(p.reserve(spool, 8));
+    assert!(!p.sew_for(f, 1, 2, 3));
+    assert!(p.cancel(spool, 8));
+    assert!(p.sew_for(f, 1, 2, 3));
+    assert_eq!(
+        (
+            f.households[&1].cash,
+            f.households[&2].cash,
+            f.firms[&3].cash
+        ),
+        (0, 1, 3)
+    );
+    assert_eq!(p.orders[&2], 1);
+    assert!(p.balanced());
+    assert_eq!(p.consumed, 3);
 }
