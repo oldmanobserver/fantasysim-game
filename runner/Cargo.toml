@@ -6,5 +6,5 @@ edition = "2021"
 [dependencies]
 crc32fast = "1"
 serde_json = "1"
-observer-content = { path = "../content" }
-observer-sim = { path = "../sim" }
+observer-content = { path = "../../observer-sim/content" }
+observer-sim = { path = "../../observer-sim/sim" }

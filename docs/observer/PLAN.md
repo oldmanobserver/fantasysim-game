@@ -84,13 +84,13 @@ Read [Frontier defense](../../Alder-Vale.md#frontier-defense). Local weekly recr
 
 Read [Route security](../../Alder-Vale.md#route-security). The connected book owns one camp per trading pair and one shared insurance balance. Both dispatch paths decide cover after reserving cargo. Trade settlement resolves a raid on successful progress to tick 360. Remaining goods count against inbound capacity and the original payment is still due to the seller. Closure and storage checks run before progress.
 
-Run `cargo test --locked -p observer-sim --lib security` for theft, peaceful and sanctioned towns, two-way claims, insurance, guard contracts and patrols. The two-way fixture crosses 30 grain and 30 tools in opposite directions. Ten premium crowns are available to both claims together. It verifies both surviving quantities, combined treasury value and the saved camp after switching towns. Inspect connected_security in settings_offscreen. The capture shows five grain stolen and five crowns reimbursed.
+Run `cargo test --locked --manifest-path ../observer-sim/Cargo.toml -p observer-sim --lib security` for theft, peaceful and sanctioned towns, two-way claims, insurance, guard contracts and patrols. The two-way fixture crosses 30 grain and 30 tools in opposite directions. Ten premium crowns are available to both claims together. It verifies both surviving quantities, combined treasury value and the saved camp after switching towns. Inspect connected_security in settings_offscreen. The capture shows five grain stolen and five crowns reimbursed.
 
 The current design models camps between maps. No settlement tile is occupied. Test whether the first processed load exhausting the pool leaves later claims too exposed and compare alternative allocation methods before changing policy. Faction targeting and prices await player review.
 
 ## Road wardens | December 30
 
-See [bounty board and caravan guards](../../Alder-Vale.md#bounty-board-and-caravan-guards). Run `cargo test --locked -p observer-sim --lib warden -- --nocapture`. The seed 46 village reaches seven natural sites in the repeat-work fixture. Over 120 peaceful days, a switch to threats, a blocked return and 60 further days, the two copies converge with ten surveys and nine hunts. No extra site is consumed. The two-map freight check exercises advance payment, one rider reservation, a severed road, visiting hires, return cargo and early release from an unguarded delay.
+See [bounty board and caravan guards](../../Alder-Vale.md#bounty-board-and-caravan-guards). Run `cargo test --locked --manifest-path ../observer-sim/Cargo.toml -p observer-sim --lib warden -- --nocapture`. The seed 46 village reaches seven natural sites in the repeat-work fixture. Over 120 peaceful days, a switch to threats, a blocked return and 60 further days, the two copies converge with ten surveys and nine hunts. No extra site is consumed. The two-map freight check exercises advance payment, one rider reservation, a severed road, visiting hires, return cargo and early release from an unguarded delay.
 
 The town clock governs local wages and seven-day coverage. The realm clock governs travel between towns. Review competing demand from multiple trading partners and watch for local spending crowding out construction or new commissions.
 
@@ -98,7 +98,7 @@ The town clock governs local wages and seven-day coverage. The realm clock gover
 
 Read [Careers and cave rescues](../../Alder-Vale.md#careers-and-cave-rescues). Validate a partial armory unlock and reload, blocked stretcher, gear debit, den arrival and live map. The existing mine breach remains separate.
 
-Run the extended comparison with `cargo test --locked -p observer-sim --lib year_of_contracts -- --ignored --nocapture`. Each trial starts with the same village layout and Guild, advances 365 periods of 720 ticks and reloads every 30 periods. Grants alone use seeds 46, 47, 48 and 97. Dues alone use 97. Repeat each with threats off and on.
+Run the extended comparison with `cargo test --locked --manifest-path ../observer-sim/Cargo.toml -p observer-sim --lib year_of_contracts -- --ignored --nocapture`. Each trial starts with the same village layout and Guild, advances 365 periods of 720 ticks and reloads every 30 periods. Grants alone use seeds 46, 47, 48 and 97. Dues alone use 97. Repeat each with threats off and on.
 
 | Policy | Trials | Contracts completed / posted | Rescues / injuries | Final guild balance per trial |
 | --- | ---: | ---: | ---: | ---: |
@@ -187,7 +187,7 @@ Sellers keep the larger of their own coverage target and the export reserve. The
 
 ### Closure and recovery checks
 
-Run `cargo test --release --locked -p observer-sim --lib supply_` for reserve, consent, price selection, budget floor, pause, handoff and interrupted-cart checks. Run `cargo test --release --locked -p observer-sim --lib supply_year -- --ignored --nocapture` for two workshop towns supplying an agricultural partner with Markets and Crews. The trial serializes and changes the active town every 30 days.
+Run `cargo test --release --locked --manifest-path ../observer-sim/Cargo.toml -p observer-sim --lib supply_` for reserve, consent, price selection, budget floor, pause, handoff and interrupted-cart checks. Run `cargo test --release --locked --manifest-path ../observer-sim/Cargo.toml -p observer-sim --lib supply_year -- --ignored --nocapture` for two workshop towns supplying an agricultural partner with Markets and Crews. The trial serializes and changes the active town every 30 days.
 
 | Period | Tool units dispatched to Agriculture |
 | --- | ---: |
@@ -207,7 +207,7 @@ Stone, ore and resin feed workshops of the corresponding craft. Wares are mercha
 
 ### Verification
 
-Run `cargo test --release --locked -p observer-sim --lib connected::trade` for settlement, inventory and reload checks. Run `cargo test --release --locked -p observer-sim --lib industry_decade -- --ignored --nocapture` for ten simulated years with a monthly reload and town switch. The previous trial used fixed tool orders. The new trial enables Auto tools on both sides and leaves the grain terms unchanged.
+Run `cargo test --release --locked --manifest-path ../observer-sim/Cargo.toml -p observer-sim --lib connected::trade` for settlement, inventory and reload checks. Run `cargo test --release --locked --manifest-path ../observer-sim/Cargo.toml -p observer-sim --lib industry_decade -- --ignored --nocapture` for ten simulated years with a monthly reload and town switch. The previous trial used fixed tool orders. The new trial enables Auto tools on both sides and leaves the grain terms unchanged.
 
 | Ten-year result | Fixed | Adaptive tools |
 | --- | ---: | ---: |
@@ -239,7 +239,7 @@ Two villages ran ten 360-day years with monthly handoffs, 10-unit weekly contrac
 
 ### Sustained simulation cost
 
-Run `cargo test --release --locked -p observer-sim --lib sustained_industry -- --ignored --nocapture`. The test warms up 11,376 residents for two days, then runs six copies with alternating focuses, Crews and Markets over 2,160 shared ticks including three daily settlements. It validates accounts, stock conservation and a full state round trip outside the timed section. Time measures simulation only, excluding rendering and saves.
+Run `cargo test --release --locked --manifest-path ../observer-sim/Cargo.toml -p observer-sim --lib sustained_industry -- --ignored --nocapture`. The test warms up 11,376 residents for two days, then runs six copies with alternating focuses, Crews and Markets over 2,160 shared ticks including three daily settlements. It validates accounts, stock conservation and a full state round trip outside the timed section. Time measures simulation only, excluding rendering and saves.
 
 | Median across three runs per build | Before roster change | After |
 | --- | ---: | ---: |
@@ -249,7 +249,7 @@ Run `cargo test --release --locked -p observer-sim --lib sustained_industry -- -
 
 All six runs agreed on each town's population, treasury, spare tools and sector sales. Plot-indexed rosters are temporary. Small settlements retain sparse allocation. Counting already funded posts relies on every district assigning all allocated posts. Debug builds check that invariant after hiring. The three-day benchmark does not cover weekly labour swaps or a seasonal demand change. Test a wider range of freight layouts and worker availability before setting default town policies.
 
-Run `cargo test --release --locked -p observer-sim --lib market_metros -- --ignored --nocapture` for the eight-day trial and substitute `industry_decade` for the long trade test.
+Run `cargo test --release --locked --manifest-path ../observer-sim/Cargo.toml -p observer-sim --lib market_metros -- --ignored --nocapture` for the eight-day trial and substitute `industry_decade` for the long trade test.
 
 ## Regional markets | December 30
 
@@ -259,7 +259,7 @@ At daily settlement each sector cycles through orders for 65, 85, 75 and 55 batc
 
 Run these ignored release checks separately for timing.
 
-- `cargo test --release --locked -p observer-sim --lib market_ -- --ignored --nocapture` runs three metropolitan economies and a decade with annual reloads.
+- `cargo test --release --locked --manifest-path ../observer-sim/Cargo.toml -p observer-sim --lib market_ -- --ignored --nocapture` runs three metropolitan economies and a decade with annual reloads.
 - `cargo test --release --locked -p observer-preview --lib six_metros -- --ignored --nocapture` checks standard settings. Substitute `market_six` for Markets with Crews. Both check the six-town ring against an independent replay with a different active map.
 
 In the eight-day trial, each town ended with 1,121 adults, 425 without a formal role and payroll of 8,048 crowns. The prior Crews trial had 420 without a role and payroll of 7,564. On the final day farms sold 223 of 256 batches at 12 crowns, shops sold all 252 at 15 and workshops sold all 186 at 18. The three identical starting layouts still had identical sector outcomes despite different inventories.
@@ -279,19 +279,19 @@ This short timing window covers 78 ticks after two days of warmup. It excludes d
 
 See [player instructions](../../Alder-Vale.md#connected-realms), sibling GDD 8.3, CR01-CR08 and roadmap section 18. The first local implementation uses a separate alternating world bundle with stable member IDs, a shared clock and an in-memory city per member. The active city belongs to Meadow. Each tick runs the remaining cities once before settlement. This favors exact parity over the proposed economic summaries. The [six-city review](Connected-Realms-Review.md) measures parallel city steps and checkpoint costs. Test mixed layouts and longer sessions before increasing the limit.
 
-Check the connected simulation tests and the Atlas menu test, then run the ignored release trial with `cargo test --release --locked -p observer-sim --lib connected::trade::tests::decade -- --ignored --nocapture`. The two-map trial serializes and reloads each year. Separate disk tests exercise recovery. Use the ignored settings_offscreen test to review connected_atlas and connected_orders. Manual review should cover six developed towns, road visibility at both exits, controller and keyboard usability and the cost of saving large worlds.
+Check the connected simulation tests and the Atlas menu test, then run the ignored release trial with `cargo test --release --locked --manifest-path ../observer-sim/Cargo.toml -p observer-sim --lib connected::trade::tests::decade -- --ignored --nocapture`. The two-map trial serializes and reloads each year. Separate disk tests exercise recovery. Use the ignored settings_offscreen test to review connected_atlas and connected_orders. Manual review should cover six developed towns, road visibility at both exits, controller and keyboard usability and the cost of saving large worlds.
 
 ## Living Frontiers | LF-A through LF-F
 
 See the [player guide](../../Alder-Vale.md#living-frontiers). Connected maps support multiple surveyed sites, local growth, optional weekly moves and independent councils. Sites use their original surface anchor as a stable key. Checkpoints accept the legacy single site and council. Loading verifies non-overlap and matching blocks. Independent villages control their surface zoning and negotiate mutual aid with their host. They share the map’s transport, services, external treaties and customs gate.
 
-Run the frontier tests in both simulation and preview, including the menu journey. The ignored settings_offscreen test includes lf_council and lf_village. Run `cargo test --release --locked -p observer-sim --lib frontier_endurance -- --ignored --nocapture` for the ten-year regional trial. The default suite includes a one-year version.
+Run the frontier tests in both simulation and preview, including the menu journey. The ignored settings_offscreen test includes lf_council and lf_village. Run `cargo test --release --locked --manifest-path ../observer-sim/Cargo.toml -p observer-sim --lib frontier_endurance -- --ignored --nocapture` for the ten-year regional trial. The default suite includes a one-year version.
 
 ### Crew hiring and business expansion
 
 The [player guide](../../Alder-Vale.md#hire-crews-and-expand-businesses) describes the switch, wages, growth stages and downsizing. Hiring belongs to each city's enterprise ledger. It defaults to a single worker per site. Employment matching reserves the first position at each active workplace before assigning extra posts by road district. The additional workers use the resident commute, career and payroll paths. Physical output bonuses use actual filled posts. The town counts cash-backed vacancies to score voluntary migration destinations.
 
-Run `cargo test --locked -p observer-sim --lib labour` for hiring, payroll, expansion and rebate checks. Run `cargo test --release --locked -p observer-sim --lib connected:: -- --ignored --nocapture --skip decade --skip frontier_endurance` for the crew-enabled metropolitan and ten-year trials. The existing frontier_endurance trial keeps Single hiring. The preview frontier_menu test exercises the Town planning switch.
+Run `cargo test --locked --manifest-path ../observer-sim/Cargo.toml -p observer-sim --lib labour` for hiring, payroll, expansion and rebate checks. Run `cargo test --release --locked --manifest-path ../observer-sim/Cargo.toml -p observer-sim --lib connected:: -- --ignored --nocapture --skip decade --skip frontier_endurance` for the crew-enabled metropolitan and ten-year trials. The existing frontier_endurance trial keeps Single hiring. The preview frontier_menu test exercises the Town planning switch.
 
 | Eight-day metropolitan sample, per town | Single | Crews |
 | --- | ---: | ---: |

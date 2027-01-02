@@ -59,7 +59,8 @@ def main():
     state['revision'] = run('revision', ['git','rev-parse','HEAD']).strip()
     state['working_tree'] = run('status', ['git','status','--porcelain']).strip()
     def tests(label, package, filters, ignored=False):
-        return run(label, ['cargo','test','--locked','--release','-p',package,'--lib','--',
+        manifest = ['--manifest-path', '../observer-sim/Cargo.toml'] if package == 'observer-sim' else []
+        return run(label, ['cargo','test',*manifest,'--locked','--release','-p',package,'--lib','--',
                            '--test-threads=1','--nocapture',*(['--ignored'] if ignored else []),
                            *filters], filters)
 

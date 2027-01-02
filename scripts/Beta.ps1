@@ -9,7 +9,7 @@ try {
     Write-Host "Beta evidence $out"
     function Invoke-FundedTrial([string]$example,[string[]]$options) {
         $log=Join-Path $out "$example.log"
-        & cargo run --release --locked -p observer-sim --example $example -- @options > $log
+        & cargo run --release --locked --manifest-path ../observer-sim/Cargo.toml -p observer-sim --example $example -- @options > $log
         if ($LASTEXITCODE) {throw "$example failed. See $log"}
         Get-Content -LiteralPath $log | ForEach-Object {($_ -replace '^seed \d+ ','') | ConvertFrom-Json}
     }
@@ -37,7 +37,7 @@ try {
         $prevented=($local[0].hazards.hazards | Measure-Object losses -Sum).Sum - ($assisted[0].hazards.hazards | Measure-Object losses -Sum).Sum
         if ($prevented -le 0) {throw "Emergency response ineffective at seed $seed"}
     }
-    cargo test --locked -p observer-sim --test independent --test market_routes --test supply > (Join-Path $out 'interruptions.log')
+    cargo test --locked --manifest-path ../observer-sim/Cargo.toml -p observer-sim --test independent --test market_routes --test supply > (Join-Path $out 'interruptions.log')
     if ($LASTEXITCODE) {throw 'Interruption checks failed'}
     [ordered]@{status='passed';years=$Years;growth=$growth.Count;scale=$scale.Count;campaigns=$end;replays=($end|Measure-Object quarterly_replays -Sum).Sum} |
         ConvertTo-Json -Depth 9 | Set-Content -LiteralPath (Join-Path $out 'report.json') -Encoding UTF8

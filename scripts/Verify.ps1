@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$ItemsRoot, [switch]$HeadlessOnly, [switch]$Prebuilt)
+param([string]$ItemsRoot, [switch]$HeadlessOnly, [switch]$Prebuilt, [switch]$Release, [switch]$FunctionalOnly)
 $ErrorActionPreference='Stop'
 $scriptFolder = Split-Path -Parent $MyInvocation.MyCommand.Path
 $root = Split-Path -Parent $scriptFolder
@@ -67,8 +67,19 @@ try {
         $report.compiler= & rustc -V
         if ($LASTEXITCODE) {throw 'rustc unavailable'}
         Get-Command cargo -ErrorAction Stop | Out-Null
+        $engine = Join-Path (Split-Path -Parent $root) 'observer-sim'
+        $report.engine = Get-TreeState $engine
+        $manifest = @('--manifest-path', (Join-Path $engine 'Cargo.toml'))
+        $profileFlags = @()
+        if ($Release) { $profileFlags = @('--release') }
+        $engineScope = $manifest + @('--workspace') + $profileFlags
+        Invoke-Check engine-format (@('fmt','--all')+$manifest+@('--','--check'))
+        Invoke-Check engine-build (@('build','--locked')+$engineScope)
+        Invoke-Check engine-lint (@('clippy','--locked','--all-targets')+$engineScope+@('--','-D','warnings'))
+        Invoke-Check engine-tests (@('test','--locked')+$engineScope)
         $scope=@('--workspace')
-        if ($HeadlessOnly) {$scope=@('-p','observer-runner','-p','observer-sim','-p','observer-content')}
+        if ($HeadlessOnly) {$scope=@('-p','observer-runner')}
+        $scope += $profileFlags
         Invoke-Check format @('fmt','--all','--','--check')
         Invoke-Check build (@('build','--locked')+$scope)
         Invoke-Check lint (@('clippy','--locked','--all-targets')+$scope+@('--','-D','warnings'))
@@ -135,7 +146,11 @@ try {
             Invoke-Check capture @('run','--release','--locked','-p','observer-preview','--',$fixture,'--capture',$out)
         }
         $report.alder=Get-Content (Join-Path $out 'alder-interaction.json') -Raw | ConvertFrom-Json
-        if ($report.alder.runs.Count -ne 6) {throw 'Missing Alder Vale workloads'}
+        foreach ($populated in $false, $true) {
+            $speeds = @($report.alder.runs | Where-Object { $_.populated -eq $populated } |
+                ForEach-Object { $_.speed } | Sort-Object)
+            if (($speeds -join ',') -ne '0,1,4,12') {throw "Unexpected Alder Vale speeds for populated=$populated"}
+        }
         foreach ($run in $report.alder.runs) {
             if ($run.frame_us.samples.Count -ne 24 -or ($run.populated -and $run.people -lt 100)) {throw 'Incomplete Alder Vale interaction trial'}
         }
@@ -165,14 +180,16 @@ try {
         $report.performanceReview=if (@($tour.profiles | Where-Object {!$_.within_trial}).Count -gt 0) {'review required'} else {'route targets met'}
         Write-Host "Route performance - $($report.performanceReview)"
         Write-Host "Return cache median preparation savings (ms) - $($report.density.median_prepare_saved_ms)"
-        if (!$portable) {
+        if ($FunctionalOnly) {
+            $report.checks += @{name='release-performance';status='skipped';reason='FunctionalOnly'}
+        } elseif (!$portable) {
             Write-Host 'Checking release performance'
             $perf = Join-Path $out 'performance'
             & python scripts/Performance.py --extended --milestone --out $perf
             if ($LASTEXITCODE) {throw 'Release performance verification failed'}
             $report.milestoneMetrics = Get-Content (Join-Path $perf 'metrics.json') -Raw | ConvertFrom-Json
         }
-        $report.status='passed'
+        $report.status=if ($FunctionalOnly) {'functional passed'} else {'passed'}
     }
     if ($portable) { $report.status='prebuilt runtime only - '+$report.status }
 } catch {

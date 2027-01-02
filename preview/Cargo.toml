@@ -8,8 +8,8 @@ name = "fantasy-observer"
 path = "src/main.rs"
 
 [dependencies]
-observer-sim = { path = "../sim" }
-observer-content = { path = "../content" }
+observer-sim = { path = "../../observer-sim/sim" }
+observer-content = { path = "../../observer-sim/content" }
 wgpu = "0.19.4"
 winit = {version="0.29",default-features=false,features=["x11","rwh_06"]}
 pollster = "0.3"

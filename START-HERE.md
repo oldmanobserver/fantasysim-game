@@ -1,6 +1,6 @@
 # Fantasy Observer | Starting or continuing on desktop
 
-Open a local coding session with both existing folders accessible. A chat with only an attachment can work on that copy. Confirm the actual workspace before editing. The two repositories stay independent.
+Open a local coding session with fantasysim-game, observer-sim and fantasysim-items accessible as sibling folders. A chat with only an attachment can work on that copy. Confirm the actual workspace before editing. The three repositories stay independent.
 
 Open **C > Frontiers > Regional alliances** to [compare council support and treaty renewal](Alder-Vale.md#regional-alliances).
 
@@ -67,7 +67,7 @@ Start fresh in Meadow-v16. Run Verify.cmd for replay, recovery, accessibility an
 Paste this into a local session when ready to implement the proposed next update.
 
 ```text
-Work directly in D:\data\github\fantasysim-game and D:\data\github\fantasysim-items. Read both AGENTS.md files, the game START-HERE.md, docs/observer/PLAN.md and the current block of TASKS.md, then the items docs/observer/CONTENT.md, Requirements section 2 and Development Roadmap section 13 under 2026/Requirements. Check both Git states and current source before editing. Preserve my changes.
+Work directly in D:\data\github\fantasysim-game and its siblings observer-sim and fantasysim-items. Read both AGENTS.md files, the game START-HERE.md, docs/observer/PLAN.md and the current block of TASKS.md, then the items docs/observer/CONTENT.md, Requirements section 2 and Development Roadmap section 13 under 2026/Requirements. Check all three Git states and current source before editing. Preserve my changes.
 
 Resume the active review recorded in TASKS.md. Read Generations.md for H, archive limits and forks. Read Creator.md for J, F1, verification and local packages. The Breach, Lantern Street and Three Neighborhoods are integrated into Alder Vale Free Build. Apply AV14–16. Focus development on autonomous simulation, visible causes and consequences, and fewer construction steps. Castles are one-click special buildings alongside clinics and schools. C opens expeditions and defense. See The-Breach.md. L opens street, trade and utility tools. See Lantern-Street.md and Three-Neighborhoods.md. R/F raise and lower the camera, Home returns to ground, and F7/F8 visit the hall and treehouse. Double-click a home to focus, Esc to leave. Construction targets are set separately under Land, Zone or Civic. Keep player acceptance separate from automated verification. Manage parallel agents yourself when useful. Integrate, build, test, inspect captures and update the tracker. I start fresh. No backward compatibility work until I request it. Keep going through the full review unless genuinely blocked. No branches or pushes. Follow the current owner instructions for milestone commits. Give me one playable result, the verification summary and a short list of things to look at.
 ```
@@ -104,6 +104,6 @@ For interactive review run .\Play.cmd after successful source verification. Use 
 
 ### Closing a session
 
-Update the current block in docs/observer/TASKS.md in place and append a dated entry. Record milestone, owner decisions versus suggestions, both revisions or snapshot names, touched paths, commands, results and skips, evidence location, unresolved issues, first next action and acceptance status. Update PLAN and live items requirements when scope changes. Do not silently close a player review.
+Update the current block in docs/observer/TASKS.md in place and append a dated entry. Record milestone, owner decisions versus suggestions, all three revisions or snapshot names, touched paths, commands, results and skips, evidence location, unresolved issues, first next action and acceptance status. Update PLAN and live items requirements when scope changes. Do not silently close a player review.
 
-Local sessions edit the files directly. If a ZIP is requested, compare against both starting trees, include just changed and new files with both root names intact, and report deletions separately. Include rebuilt optimized Windows executables only for requested playable packages, with matching launch and verification paths. Exclude caches, saves, .git and unrelated files. Check the overlay on a clean copy.
+Local sessions edit the files directly. If a ZIP is requested, compare against the starting trees, include just changed and new files with the repository names intact, and report deletions separately. Include rebuilt optimized Windows executables only for requested playable packages, with matching launch and verification paths. Exclude caches, saves, .git and unrelated files. Check the overlay on a clean copy.

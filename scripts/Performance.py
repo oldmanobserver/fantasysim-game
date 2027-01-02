@@ -48,7 +48,8 @@ def metro(samples):
 
 def stress(package, filters, path):
     try:
-        data = run('cargo', 'test', '--locked', '--release', '-p', package, '--lib', '--',
+        manifest = ['--manifest-path', '../observer-sim/Cargo.toml'] if package == 'observer-sim' else []
+        data = run('cargo', 'test', *manifest, '--locked', '--release', '-p', package, '--lib', '--',
                    '--ignored', '--nocapture', '--test-threads=1', *filters)
     except subprocess.CalledProcessError as failure:
         path.write_text(failure.output, encoding='utf8')

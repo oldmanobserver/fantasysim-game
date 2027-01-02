@@ -1163,7 +1163,7 @@ Start a fresh game and choose the village option in F1 or lay out your own neigh
 
 ## P37 Daily accounts and a working village
 
-F1 > Start village now connects seven homes, a farm, a market and a workshop on the same street. Residents prefer nearby stocked markets. The seed 46 starter reached Borough on day 8 and missed no portions over the first fortnight. The previous layout had no suppliers and all seven homes were in hardship by day 120. Projections now post every day and carry fractional taxes forward. B shows the thirty-day operating trend, including the effect of tax above 15% on cottage income. Repaying a private account blocks another draw until tomorrow. The regular-funds trials replace the unlimited overrides. Run cargo run --locked --release -p observer-sim --example balance for the tax comparison with live streets through day 15. The larger layout at 75% funding stayed solvent at 15% and 20% tax, but 25% put 43 homes in hardship by day 365. These are layout-specific results.
+F1 > Start village now connects seven homes, a farm, a market and a workshop on the same street. Residents prefer nearby stocked markets. The seed 46 starter reached Borough on day 8 and missed no portions over the first fortnight. The previous layout had no suppliers and all seven homes were in hardship by day 120. Projections now post every day and carry fractional taxes forward. B shows the thirty-day operating trend, including the effect of tax above 15% on cottage income. Repaying a private account blocks another draw until tomorrow. The regular-funds trials replace the unlimited overrides. Run cargo run --locked --release --manifest-path ../observer-sim/Cargo.toml -p observer-sim --example balance for the tax comparison with live streets through day 15. The larger layout at 75% funding stayed solvent at 15% and 20% tax, but 25% put 43 homes in hardship by day 365. These are layout-specific results.
 
 ## P38 Paying for civilization
 
@@ -1178,15 +1178,15 @@ In **O > Civilization**, Chartered city and later stages now require no more tha
 3. Check that the pledge has completed before raising tax. The trial moves to 20% on day 100, keeps services at 100% and funds Irrigation. Compare treasury trends and household risk before adopting this rate in another town.
 4. After Irrigation and Sanitation, commission the Hanging Gardens at a staffed temple. The test commissions on day 481. Use H > Mode > Ledger for long projections. It preserves the street snapshot while the economy and civilization advance. Return to live play to check current deliveries.
 
-Run `cargo run --release --locked -p observer-sim --example campaign` to reproduce the comparison. Review campaign-check.json in a verification folder. The dates reflect this particular town and its choices.
+Run `cargo run --release --locked --manifest-path ../observer-sim/Cargo.toml -p observer-sim --example campaign` to reproduce the comparison. Review campaign-check.json in a verification folder. The dates reflect this particular town and its choices.
 
 ## P39 Get groceries home before the meal
 
-Shoppers account for baskets already headed to a stall, prefer enough stock for the family, include the return distance and can stop on their way home or retry at another stall. Arrivals at serving time count once. Stock still changes hands only on pickup and delivery. Seed 46 missed 24 portions in rapid expansion and 19 with staged housing before this change. The regular treasury village grew from seven to 58 homes with zero missed portions during days 8–30 in both openings on seeds 46, 7, 23 and 91. Repeat with cargo run --release -p observer-sim --example growth. Genuine shortfalls and disconnected roads still need supply or relief.
+Shoppers account for baskets already headed to a stall, prefer enough stock for the family, include the return distance and can stop on their way home or retry at another stall. Arrivals at serving time count once. Stock still changes hands only on pickup and delivery. Seed 46 missed 24 portions in rapid expansion and 19 with staged housing before this change. The regular treasury village grew from seven to 58 homes with zero missed portions during days 8–30 in both openings on seeds 46, 7, 23 and 91. Repeat with cargo run --release --manifest-path ../observer-sim/Cargo.toml -p observer-sim --example growth. Genuine shortfalls and disconnected roads still need supply or relief.
 
 ## P41 Feed neighborhoods across freight lifts
 
-Lifts move farm carts between levels. Each separate walking district needs a staffed market. Dispatch now ranks next-meal shortages ahead of reserves and accounts for pantries, shoppers and inbound loads. Households share first servings before collecting reserves. In nine seed 46 layouts the first twelve meals went from 102 missed portions in total to zero. All 36 combinations of farm level, largest neighborhood and seed (46, 7, 23, 91) passed with no imports, borrowing, arrears or unlimited funds. Run cargo test --locked -p observer-sim --test supply -- --nocapture.
+Lifts move farm carts between levels. Each separate walking district needs a staffed market. Dispatch now ranks next-meal shortages ahead of reserves and accounts for pantries, shoppers and inbound loads. Households share first servings before collecting reserves. In nine seed 46 layouts the first twelve meals went from 102 missed portions in total to zero. All 36 combinations of farm level, largest neighborhood and seed (46, 7, 23, 91) passed with no imports, borrowing, arrears or unlimited funds. Run cargo test --locked --manifest-path ../observer-sim/Cargo.toml -p observer-sim --test supply -- --nocapture.
 
 ## P43 Aging and population in Free Build
 
@@ -1341,7 +1341,7 @@ H defaults to Living. Advance a day, month, year, decade or to a wedding. Each j
 
 Give each new neighborhood a nearby market and farm before opening hundreds of homes at once. Carts prioritize district shortages, then stock including deliveries in transit. Equally supplied stalls favor shorter estimated trips. A new town can miss its second meal while deliveries are still moving. Check L > Food before expanding again.
 
-For a repeatable stress test run `cargo run --release --locked -p observer-sim --example scale66 -- 60 25`. The arguments are live days and Ledger years. Each town starts with normal funds. The report includes opening misses, timings, process memory where available, save sizes and a replay check. Ledger can accumulate large surpluses by extending current tax and staffing conditions. Use Living to follow changes in households and local supply.
+For a repeatable stress test run `cargo run --release --locked --manifest-path ../observer-sim/Cargo.toml -p observer-sim --example scale66 -- 60 25`. The arguments are live days and Ledger years. Each town starts with normal funds. The report includes opening misses, timings, process memory where available, save sizes and a replay check. Ledger can accumulate large surpluses by extending current tax and staffing conditions. Use Living to follow changes in households and local supply.
 
 ## R1 Independent food supply review
 
@@ -1373,7 +1373,7 @@ Shoppers already walking to market now reconsider when a cart arrives. They swit
 
 ## R8 Metropolitan scale
 
-Work allocation checks age, duty and district once per resident. Run cargo run --locked --release -p observer-sim --example metro with 2 or 19 rows per level. The funded seven-day city reached 11,700 residents in 3,344 homes across 76 districts with 9,219 crowns minimum, no arrears, imports or missed portions. The final day replayed exactly. Headless median tick time was 5.34 ms versus 0.48 ms for 1,241 people. The weekly review took 22.17 ms. The 10 MB save restored in 46 ms. Peak process memory including two copies was 80.4 MB. Interactive performance at this size remains unverified.
+Work allocation checks age, duty and district once per resident. Run cargo run --locked --release --manifest-path ../observer-sim/Cargo.toml -p observer-sim --example metro with 2 or 19 rows per level. The funded seven-day city reached 11,700 residents in 3,344 homes across 76 districts with 9,219 crowns minimum, no arrears, imports or missed portions. The final day replayed exactly. Headless median tick time was 5.34 ms versus 0.48 ms for 1,241 people. The weekly review took 22.17 ms. The 10 MB save restored in 46 ms. Peak process memory including two copies was 80.4 MB. Interactive performance at this size remains unverified.
 
 ## R9 Cultural patronage
 

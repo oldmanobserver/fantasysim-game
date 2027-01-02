@@ -1,5 +1,27 @@
 # Fantasy Observer | Session tracker
 
+## Shared engine migration complete | 2 January 2027
+
+Removed the 233 tracked files under fantasysim-game/sim and content after confirming clean trees identical to observer-sim. Both preview and runner use the sibling crates. The owner approved tracking performance separately. A fresh locked release build passed with an empty target directory. After removal, scripts/Verify.ps1 -Release -FunctionalOnly passed both builds, formatting, strict Clippy, 781 engine and 493 game tests (65 ignored), replay, recovery and 276 captures. The catalog, pacing smoke, ten Python tests and four byte-for-byte archive checks also passed. Evidence is in target/reviews/20270102-074521-741 and target/migration-ab.
+
+## Open rendering performance follow-up | 2 January 2027
+
+Repeat paused single-city rendering at 1080p and QHD under quiet conditions. Compare first-frame and steady-state costs and 4x preparation time. Keep the historical timing limits. The default release verifier still includes the performance suite. Functional verification explicitly marks it skipped.
+
+## Shared engine performance review | 2 January 2027
+
+Restored the original opt-level 2 for both standalone development packages in observer-sim/Cargo.toml and aligned its Cargo.lock with the original game for serde_json, syn and proc-macro2. No game or MMO lock changes. Verified both compiler flags, worker replay and matching dependency features. The standalone sim release test code section matched the embedded control byte for byte.
+
+Full release review 20270102-072818-919 passed 1,274 tests with 65 ignored, Clippy, replay, four exact saves and graphics. The unchanged January 1 timing limits flagged 12 of 119 metrics and 20 in a separate rerun, with three flags in common. Matched builds on the same drive showed median six-city saves of 223 ms embedded versus 224 ms shared. Only single-city paused first-scene p95 exceeded both thresholds in the matched 1080p and QHD comparisons. Investigate that rendering cost under quiet conditions. Other apps were active during measurement. See target/migration-ab/comparison.md and background.txt.
+
+## Shared engine | 2 January 2027
+
+Fantasy Observer at 16febf2 now builds preview and runner against sibling observer-sim a42b847 (sim and content). Items 5caf9e4 unchanged. The original crates were retained during the initial checks. The game and shared engine Cargo locks both passed unchanged. Scripts and build instructions now use the two workspaces. The engine extraction check uses SOURCE. No gameplay changes.
+
+Verify.ps1 -Release passed formatting, builds, strict Clippy, 493 game and 781 shared tests (65 ignored total), replay, recovery and 276 graphics captures. Checked all eight empty/populated speed cases and documented the existing stadium for the 36-service catalog. Pacing smoke and ten Python performance tests passed. The January 1 save fixtures failed with the original embedded build as well. Preserved them in target/performance-reference/cities-20270101. All four fresh 16febf2 checkpoints matched the shared engine byte for byte.
+
+Release performance remains open. Against the unchanged host baseline, 47 timings exceeded limits in target/reviews/20270102-070550-657/performance, 31 in target/shared-perf-repeat and 34 in target/embedded-perf-16febf2. See target/shared-comparison.md. The later matched comparison is recorded above. No release or player acceptance implied.
+
 ## Workforce and construction | 2 January 2027
 
 In fantasysim-game, City Needs shows the last daytime assignment and conditional housing advice. Inspect a site for labor, crew and timber status, pause or priority. A warning points to one site after three days without deliveries or labor. Older saves fall back to project opening time until the first recorded progress. Family shelter and access take precedence, with camp timber protected for staffed family homes. After founding, ordinary projects share first crew slots and idle buildings move up after one day. Costs and work rates are unchanged. No items changes.

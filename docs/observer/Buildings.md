@@ -241,6 +241,7 @@ Every row needs a recognizable exterior, a believable operating space, a staffed
 
 | Site | Specific spaces and activity |
 |---|---|
+| Skyball stadium | Professional venue with a built-in seating bowl for 240 spectators. Check admission with and without gate staff. |
 | Skyball arena | Team preparation, field, officials, spectator entrances and stands. Watch a substitute join and return. |
 | Drake racing grounds | Pens, feeding and care, staging, track, finish and spectator separation. Follow a handler before and after racing. |
 | Rune capture field | Team staging, objectives, reset crew and protected sightlines. Show a round reset. |
