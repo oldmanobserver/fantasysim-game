@@ -151,3 +151,20 @@ fn phase374_beds_and_zoning_must_fit_every_member() {
     camp.people.get_mut(&3).unwrap().ancestry = 2;
     assert!(!c.family_fits(&camp, 1, 5871, p));
 }
+
+#[test]
+fn phase375_cottages_may_finish_in_reverse_order() {
+    let mut c = founding();
+    let mut camp = c.world.camp.take().unwrap();
+    for _ in 0..24 {
+        camp.advance_hour(&c);
+    }
+    let rule = ZoneRule::default();
+    assert!(camp.move_reserved(3, rule, Some(9)).is_none());
+    let (first, _) = camp.move_reserved(3, rule, Some(4)).unwrap();
+    assert_eq!(first.iter().map(|p| p.0).collect::<Vec<_>>(), [4, 5, 6]);
+    assert!(camp.move_reserved(3, rule, Some(4)).is_none());
+    let (last, _) = camp.move_reserved(3, rule, Some(1)).unwrap();
+    assert_eq!(last.iter().map(|p| p.0).collect::<Vec<_>>(), [1, 2, 3]);
+    assert!(camp.people.is_empty());
+}

@@ -592,13 +592,18 @@ impl City {
                     let at = self.world.plots[&id].front;
                     let mut provisions = None;
                     if !slots.contains_key(&id) && self.world.camp.is_some() {
+                        let owner = self
+                            .world
+                            .works
+                            .as_mut()
+                            .and_then(|w| w.handovers.remove(&id));
                         let limit = self.household_limit(id);
                         let rule = self.zone_rule(id);
                         if let Some((family, food)) = self
                             .world
                             .camp
                             .as_mut()
-                            .and_then(|c| c.move_in(limit, rule))
+                            .and_then(|c| c.move_reserved(limit, rule, owner))
                         {
                             count = family.len() as u32;
                             self.world.society.grown_family(id, count);

@@ -1219,6 +1219,29 @@ impl City {
         // once per pass, then re-check the next family's actual cargo and beds.
         let mut admitted = false;
         let mut connect = false;
+        if changes
+            .iter()
+            .any(|id| self.world.lots[id].kind == Homes && self.world.lots[id].progress == 5)
+        {
+            if let Some(camp) = self
+                .world
+                .camp
+                .as_ref()
+                .filter(|_| self.world.settlement_source.is_some())
+            {
+                let mut owners = self.planned_families(camp);
+                if let Some(w) = self.world.works.as_mut() {
+                    for &id in &changes {
+                        if self.world.lots[&id].progress == 5 && w.sites.contains_key(&id) {
+                            if let Some(family) = owners.remove(&id) {
+                                w.handovers.insert(id, family);
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
         for id in changes {
             let lot = self.world.lots.get_mut(&id).unwrap();
             if self.world.settlement_source.is_some() && lot.kind == Homes && lot.progress == 5 {

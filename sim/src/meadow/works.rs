@@ -5,6 +5,9 @@ use super::*;
 #[serde(deny_unknown_fields)]
 pub struct Works {
     pub sites: BTreeMap<Id, Project>,
+    // Exists only between development and enrollment within the same tick.
+    #[serde(skip)]
+    pub(super) handovers: BTreeMap<Id, u64>,
     #[serde(default)]
     pub wear_minutes: u32,
     #[serde(default)]
@@ -165,10 +168,11 @@ impl City {
                 *id,
             )
         });
+        let owners = self.planned_families(camp);
         for site in order {
             let p = works.sites.get_mut(&site).unwrap();
-            if p.kind == Homes && p.owner.is_none() {
-                p.owner = camp.people.values().next().map(|p| p.family);
+            if p.kind == Homes {
+                p.owner = owners.get(&site).copied();
             }
             if p.paused {
                 p.workers.clear();

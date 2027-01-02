@@ -180,7 +180,18 @@ impl Camp {
         None
     }
     pub fn move_in(&mut self, capacity: u32, rule: crate::meadow::ZoneRule) -> Option<FamilyMove> {
-        let family = self.people.values().next()?.family;
+        self.move_reserved(capacity, rule, None)
+    }
+    pub(in crate::meadow) fn move_reserved(
+        &mut self,
+        capacity: u32,
+        rule: crate::meadow::ZoneRule,
+        reserved: Option<u64>,
+    ) -> Option<FamilyMove> {
+        let family = reserved.unwrap_or(self.people.values().next()?.family);
+        if !self.people.values().any(|p| p.family == family) {
+            return None;
+        }
         let ids: Vec<_> = self
             .people
             .iter()
