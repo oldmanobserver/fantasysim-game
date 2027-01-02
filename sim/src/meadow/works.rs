@@ -115,7 +115,15 @@ impl City {
                 .get(id)
                 .is_some_and(|l| l.kind == p.kind && !l.built())
         });
-        for &id in self.world.plots.keys() {
+        let streets = self
+            .world
+            .lots
+            .iter()
+            .filter_map(|(&id, l)| (l.kind.road() && !l.built()).then_some(id));
+        for id in self.world.plots.keys().copied().chain(streets) {
+            if self.is_refit(id) {
+                continue;
+            }
             if let std::collections::btree_map::Entry::Vacant(entry) = works.sites.entry(id) {
                 if let Some(project) = self.construction_plan(id) {
                     entry.insert(project);
@@ -134,6 +142,7 @@ impl City {
                     && self.can_work(id, r.ancestry)
                     && !self.on_duty(id)
                     && !r.shopping
+                    && !self.riding(id)
                     && !r.leisure
                     && !r.blocked
                     && r.target.is_none()
@@ -309,10 +318,12 @@ impl Project {
 }
 impl City {
     pub(super) fn work_stage_ready(&self, id: Id, progress: u8) -> bool {
-        self.world
-            .works
-            .as_ref()
-            .is_none_or(|w| w.sites.get(&id).is_some_and(|p| p.stage() > progress))
+        self.is_refit(id)
+            || self.world.works.as_ref().is_none_or(|w| {
+                w.sites
+                    .get(&id)
+                    .is_some_and(|p| !p.paused && p.stage() > progress)
+            })
     }
     pub fn construction_status(&self, id: Id) -> Option<String> {
         let w = self.world.works.as_ref()?;
@@ -431,4 +442,35 @@ fn phase370_cancel_once() {
     c.cancel_works(4510);
     assert_eq!(c.world.camp.unwrap().stores.timber, 3);
     assert_eq!(c.world.works.unwrap().written_off, 3);
+}
+
+impl City {
+    fn is_refit(&self, id: Id) -> bool {
+        self.world
+            .finance
+            .housing
+            .as_ref()
+            .and_then(|m| m.vacancy(id, self.world.ticks))
+            .is_some()
+    }
+}
+#[test]
+fn phase371_road_waits_for_labor() {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.enable_works();
+    c.world.camp =
+        Some(settlers::Camp::new(settlers::Scenario::Homesteaders, &mut c, 4500, 1).unwrap());
+    let id = tile(43, 46).unwrap();
+    assert_eq!(c.edit(id, id, Road), 1);
+    assert!(!c.world.lots[&id].built());
+    assert_eq!(c.network[id as usize], SIZE);
+    c.restore(&c.encode().unwrap()).unwrap();
+    for _ in 0..1440 {
+        c.step();
+        if c.world.lots[&id].built() {
+            break;
+        }
+    }
+    assert!(c.world.lots[&id].built());
+    assert_eq!(c.network[id as usize], id);
 }

@@ -770,7 +770,17 @@ impl City {
                     Lot {
                         kind: k,
                         progress: if k.road() {
-                            6
+                            if self.world.works.is_some()
+                                && !self
+                                    .world
+                                    .lots
+                                    .get(&id)
+                                    .is_some_and(|l| l.kind.road() && l.built())
+                            {
+                                1
+                            } else {
+                                6
+                            }
                         } else {
                             u8::from(k.special() && id == a)
                         },
@@ -880,6 +890,7 @@ impl City {
         let mut districts = BTreeMap::new();
         for (&start, l) in &self.world.lots {
             if !l.kind.road()
+                || !l.built()
                 || self.castle_blocked(start)
                 || freight && !self.cart_open(start)
                 || net[start as usize] != SIZE
@@ -896,7 +907,11 @@ impl City {
                     if net[n as usize] == SIZE
                         && !self.castle_blocked(n)
                         && (!freight || self.cart_open(n))
-                        && self.world.lots.get(&n).is_some_and(|l| l.kind.road())
+                        && self
+                            .world
+                            .lots
+                            .get(&n)
+                            .is_some_and(|l| l.kind.road() && l.built())
                     {
                         net[n as usize] = start;
                         q.push_back(n)
@@ -1113,6 +1128,12 @@ impl City {
             {
                 continue;
             }
+            if l.kind.road() {
+                if self.work_stage_ready(id, l.progress) {
+                    changes.push(id);
+                }
+                continue;
+            }
             let Some(key) = self.district(id) else {
                 continue;
             };
@@ -1197,6 +1218,7 @@ impl City {
         // Move-in runs during advance_economy. Only promise a founding household
         // once per pass, then re-check the next family's actual cargo and beds.
         let mut admitted = false;
+        let mut connect = false;
         for id in changes {
             let lot = self.world.lots.get_mut(&id).unwrap();
             if self.world.settlement_source.is_some() && lot.kind == Homes && lot.progress == 5 {
@@ -1206,6 +1228,16 @@ impl City {
                 admitted = true;
             }
             lot.progress += 1;
+            if lot.built() {
+                connect |= lot.kind.road();
+                if let Some(w) = self.world.works.as_mut() {
+                    w.sites.remove(&id);
+                }
+            }
+        }
+        if connect {
+            self.connect();
+            self.census();
         }
         mark("development");
         self.advance_economy();
@@ -1271,7 +1303,7 @@ impl City {
             || w.lots.iter().any(|(&id, l)| {
                 id >= SIZE
                     || l.progress > 6
-                    || l.kind.road() && !l.built()
+                    || l.kind.road() && !l.built() && (w.works.is_none() || l.progress == 0)
                     || matches!(l.kind, Erase | Inspect)
             })
         {
