@@ -225,6 +225,7 @@ pub struct Meadow {
     naming: Option<(Id, String)>,
     paused: bool,
     speed: u32,
+    timing: pace::Meter,
     clock: f32,
     tool: Use,
     estate: Option<CastleKind>,
@@ -357,6 +358,7 @@ impl Meadow {
             naming: None,
             paused: true,
             speed: 1,
+            timing: Default::default(),
             clock: 0.,
             tool: Road,
             estate: None,
@@ -2194,6 +2196,7 @@ impl Meadow {
         self.ride_tick(dt);
         self.studio_tick();
         self.history_tick();
+        self.measure_time(dt);
         if self.running() {
             self.clock += dt * self.speed as f32;
             while self.clock >= 1. {
@@ -2266,6 +2269,8 @@ impl Meadow {
                     || self.breach.tab.is_some();
                 self.vegetation |= changed && !self.city.world.strata.terrain.is_empty();
                 self.hud = true;
+                self.timing.ticks += 1;
+                self.measure_milestones();
                 self.lesson_tick();
                 if self.paused {
                     break;

@@ -103,3 +103,94 @@ fn field_guide_holds_the_clock_and_restores_play() {
     g.tick(2.);
     assert!(g.city.world.ticks > start);
 }
+
+/// Session observations only. Neither performance samples nor the player's
+/// reading time enter the saved simulation or affect its event order.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Meter {
+    pub(super) ticks: u64,
+    active: f64,
+    requested: u32,
+    pub(super) rate: f64,
+    periods: [f64; 4],
+    recorded: [bool; 5],
+}
+impl Meadow {
+    pub(super) fn measure_time(&mut self, dt: f32) {
+        if !dt.is_finite() || dt <= 0. || self.access.help {
+            return;
+        }
+        let running = self.running();
+        let blocked = self
+            .city
+            .world
+            .works
+            .as_ref()
+            .is_some_and(|w| !w.sites.is_empty() && w.sites.values().all(|p| p.paused));
+        let activity = if !running || self.stroke.is_some() {
+            0
+        } else if self.observing() {
+            1
+        } else if blocked {
+            2
+        } else {
+            3
+        };
+        let m = &mut self.timing;
+        m.periods[activity] += f64::from(dt);
+        if !running {
+            return;
+        }
+        if m.requested != self.speed {
+            m.requested = self.speed;
+            m.ticks = 0;
+            m.active = 0.;
+            m.rate = 0.;
+        }
+        if m.active >= 2. {
+            m.rate = m.ticks as f64 / m.active;
+            m.ticks = 0;
+            m.active = 0.;
+            self.hud = true;
+        }
+        m.active += f64::from(dt);
+    }
+    pub(super) fn measure_milestones(&mut self) {
+        let c = &self.city;
+        let camp = c.world.camp.as_ref();
+        let states = [
+            ("road plan", !c.world.lots.is_empty()),
+            (
+                "shelter",
+                camp.is_some_and(|p| !p.people.is_empty() && p.exposed() == 0)
+                    || c.total.households > 0,
+            ),
+            ("home", c.total.households > 0),
+            ("sale", c.world.economy.production.sales > 0),
+            ("winter", (c.day() - 1) % 360 >= 270),
+        ];
+        let m = &mut self.timing;
+        for (i, (name, hit)) in states.into_iter().enumerate() {
+            if hit && !m.recorded[i] {
+                m.recorded[i] = true;
+                log_event(format_args!("pace {name} tick={} requested={} actual={:.2} seconds planning/observing/suspended/waiting={:?}",c.world.ticks,self.speed,m.rate,m.periods));
+            }
+        }
+    }
+}
+#[test]
+fn phase421_meter_keeps_planning_out_of_throughput() {
+    for speed in [1, 12] {
+        let mut g = Meadow::from_city(City::new_game(46, [36, 12, 16, 30, 24]));
+        g.paused = true;
+        g.measure_time(10.);
+        g.paused = false;
+        g.speed = speed;
+        for _ in 0..9 {
+            g.tick(0.25);
+        }
+        assert_eq!(g.timing.periods[0], 10.);
+        assert_eq!(g.timing.rate, f64::from(speed));
+        assert_eq!(720. / g.timing.rate, if speed == 1 { 720. } else { 60. });
+    }
+}
