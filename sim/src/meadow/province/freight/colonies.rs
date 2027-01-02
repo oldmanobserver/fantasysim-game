@@ -301,11 +301,8 @@ impl City {
             "foot"
         };
         Some(format!(
-            "{status} #{}/{mode} / {} people / {} food / {} kg",
-            here + 1,
-            x.headcount(),
-            cargo.food,
-            cargo.kg()
+            "{status} #{}/{mode} / {} people / {} food / {} kg / {} tools / {} seed / {} horses / {} crowns",
+            here + 1,x.headcount(),cargo.food,cargo.kg(),cargo.tools,cargo.seed,cargo.horses,x.grant+x.savings
         ))
     }
     pub fn expedition_outbound(&self, to: u16) -> bool {
@@ -409,6 +406,7 @@ impl City {
                 continue;
             }
             let origin = self.regional_city(column.from).unwrap();
+            let paced = origin.world.settlement_source.is_some();
             let identities: Vec<_> = column
                 .party
                 .people
@@ -445,6 +443,9 @@ impl City {
             }
             let mut party = column.party;
             party.winter.late_days = ((now / 720) % 360) as u32;
+            if paced {
+                self.accept_sponsorship();
+            }
             self.world.camp = Some(party);
             self.enter_district(active)
                 .expect("return to watching district");
@@ -751,4 +752,36 @@ fn base_game_review() -> Result<(), String> {
     c.restore(&c.encode()?)?;
     assert_eq!(c.last_delivery(home), Some(receipt));
     Ok(())
+}
+
+#[test]
+fn phase403_paced_sponsor_transfers_only_its_actual_party() -> Result<(), String> {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.found_region(Extent::Village);
+    c.world.camp = Some(Camp::new(
+        Scenario::Wilderness,
+        &mut c,
+        tile(38, 48).unwrap(),
+        1,
+    )?);
+    c.begin_frontier(0)?;
+    for _ in 0..120 {
+        c.step();
+    }
+    let to = c.district_number() + 1;
+    c.sponsor_colony(to)?;
+    assert_eq!(c.settlement_population(), 3);
+    let cargo = c.expedition_report(to).unwrap();
+    assert!(cargo.contains("tools") && cargo.contains("seed"));
+    c.restore(&c.encode()?)?;
+    assert_eq!(c.expedition_report(to).unwrap(), cargo);
+    for _ in 0..8 {
+        c.step();
+    }
+    assert_eq!(c.region_totals(), (2, 6));
+    let child = c.regional_city(to).unwrap();
+    assert_eq!(child.world.settlement_source.as_ref().unwrap().waiting(), 0);
+    assert!(child.world.works.is_some());
+    c.restore(&c.encode()?)?;
+    recall_keeps_time_population_and_unconsumed_stock()
 }

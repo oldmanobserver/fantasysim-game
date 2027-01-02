@@ -400,3 +400,16 @@ impl Origin {
             .map_or(0, |(party, _, _)| party.members.len())
     }
 }
+
+impl City {
+    // A charter transfers a real party into a district with its own local clock.
+    // Never allocate another starting party or copy the sponsor's applicants.
+    pub(in crate::meadow) fn accept_sponsorship(&mut self) {
+        self.enable_works();
+        self.world.settlement_source = Some(Origin {
+            waiting: VecDeque::new(),
+            road: None,
+            arrived: 0,
+        });
+    }
+}
