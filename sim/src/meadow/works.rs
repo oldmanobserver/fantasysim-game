@@ -5,6 +5,8 @@ use super::*;
 #[serde(deny_unknown_fields)]
 pub struct Works {
     pub sites: BTreeMap<Id, Project>,
+    #[serde(skip)]
+    pub(super) offers: BTreeMap<u64, Id>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -89,4 +91,110 @@ fn phase365_scope() {
     assert!(Project::plan(Inspect, 1, None).is_none());
     c.restore(&c.encode().unwrap()).unwrap();
     assert!(c.world.works.unwrap().sites.is_empty());
+}
+
+impl City {
+    pub(super) fn assign_works(&mut self, camp: &settlers::Camp) {
+        let Some(mut works) = self.world.works.take() else {
+            return;
+        };
+        works.offers.clear();
+        works.sites.retain(|id, p| {
+            self.world
+                .lots
+                .get(id)
+                .is_some_and(|l| l.kind == p.kind && !l.built())
+        });
+        for &id in self.world.plots.keys() {
+            if let std::collections::btree_map::Entry::Vacant(entry) = works.sites.entry(id) {
+                if let Some(project) = self.construction_plan(id) {
+                    entry.insert(project);
+                }
+            }
+        }
+        let mut workers = camp
+            .people
+            .iter()
+            .filter_map(|(&id, p)| {
+                (p.adult() && p.injured_until <= camp.hours && p.fatigue < 10).then_some(id)
+            })
+            .chain(self.world.economy.residents.iter().filter_map(|(&id, r)| {
+                let hour = (self.minute() / 60 + 23) % 24;
+                ((8..18).contains(&hour)
+                    && self.can_work(id, r.ancestry)
+                    && !self.on_duty(id)
+                    && !r.shopping
+                    && !r.leisure
+                    && !r.blocked
+                    && r.target.is_none()
+                    && !self
+                        .working_hours(id)
+                        .is_some_and(|s| s.contains(&(hour * 60))))
+                .then_some(id)
+            }));
+        for (&site, p) in &mut works.sites {
+            p.workers.clear();
+            if !p.kind.road() && self.district(site).is_none() {
+                continue;
+            }
+            for who in workers.by_ref().take(p.crew.into()) {
+                works.offers.insert(who, site);
+            }
+        }
+        self.world.works = Some(works);
+    }
+    pub(super) fn staff_works(&mut self, camp: &mut settlers::Camp) {
+        let Some(mut works) = self.world.works.take() else {
+            return;
+        };
+        for (who, site) in std::mem::take(&mut works.offers) {
+            if camp
+                .people
+                .get(&who)
+                .is_some_and(|p| p.duty != settlers::Duty::Build)
+            {
+                continue;
+            }
+            let project = works.sites.get_mut(&site).unwrap();
+            project.workers.push(who);
+        }
+        self.world.works = Some(works);
+    }
+}
+#[test]
+fn phase366_real_shifts() {
+    let mut c = City::new_game(46, [36, 12, 16, 30, 24]);
+    c.enable_works();
+    let mut camp =
+        settlers::Camp::assemble(settlers::Scenario::Homesteaders, &mut c, 4500, 1, 2, false)
+            .unwrap();
+    for id in 4510..4520 {
+        c.world.lots.insert(
+            id,
+            Lot {
+                kind: Road,
+                progress: 1,
+            },
+        );
+        c.world
+            .works
+            .as_mut()
+            .unwrap()
+            .sites
+            .insert(id, Project::plan(Road, 1, None).unwrap());
+    }
+    c.assign_works(&camp);
+    let offers = &c.world.works.as_ref().unwrap().offers;
+    assert_eq!(offers.len(), 4);
+    assert!(offers.keys().all(|id| camp.people[id].adult()));
+    camp.advance_hour(&c);
+    c.staff_works(&mut camp);
+    assert!(c
+        .world
+        .works
+        .as_ref()
+        .unwrap()
+        .sites
+        .values()
+        .all(|p| p.workers.is_empty()));
 }

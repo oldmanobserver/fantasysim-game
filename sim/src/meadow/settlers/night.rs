@@ -92,6 +92,18 @@ impl Camp {
             self.teach_children(id);
             return Duty::Care;
         }
+        if city
+            .world
+            .works
+            .as_ref()
+            .is_some_and(|w| w.offers.contains_key(&id))
+        {
+            // Food, water, care and basic shelter retain priority.
+            if self.stores.food < 12 {
+                return self.gather(city, id, day);
+            }
+            return Duty::Build;
+        }
         if self.hours < 22 {
             return Duty::Rest;
         }

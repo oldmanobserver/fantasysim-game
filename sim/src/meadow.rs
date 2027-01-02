@@ -1069,7 +1069,9 @@ impl City {
         if self.world.ticks.is_multiple_of(30) {
             self.advance_arrivals();
             if let Some(mut camp) = self.world.camp.take() {
+                self.assign_works(&camp);
                 camp.advance_in_town(self);
+                self.staff_works(&mut camp);
                 self.world.camp = Some(camp);
             }
         }
